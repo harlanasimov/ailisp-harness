@@ -197,4 +197,6 @@
    #:curl-config-quote
    #:parse-http-status-line
    #:parse-http-header-line
-   #:join-response-lines))
+   #:join-response-lines
+   #:redact-secret
+   #:redact-secrets))

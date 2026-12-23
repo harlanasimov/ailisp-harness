@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Package dependency edges | 204 |
+| Package dependency edges | 202 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5725 |
-| Production Lisp source files | 399 |
-| Production Lisp source | 105390 |
+| Total exported symbols | 5751 |
+| Production Lisp source files | 401 |
+| Production Lisp source | 105593 |
 
 ## 3. Per-package export counts
 
@@ -59,19 +59,19 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-llm` | 420 |
 | `ailh-kernel` | 392 |
 | `ailh-persistence` | 385 |
-| `ailh-execution-core` | 342 |
+| `ailh-execution-core` | 366 |
 | `ailh-agent` | 287 |
 | `ailh-tools` | 250 |
 | `ailh-control` | 221 |
+| `ailh-services` | 191 |
 | `ailh-integrations` | 175 |
 | `ailh-session` | 168 |
 | `ailh-context` | 165 |
 | `ailh-platform` | 165 |
 | `ailh-security` | 159 |
-| `ailh-services` | 191 |
 | `ailh-agent-lifecycle` | 158 |
 | `ailh-llm-providers` | 156 |
-| `ailh-transport` | 149 |
+| `ailh-transport` | 151 |
 | `ailh-runtime` | 135 |
 | `ailh-execution-adapters` | 130 |
 | `ailh-content` | 114 |
@@ -157,13 +157,19 @@ under `templates/new-module/` and compliance tests for layer, package, and
 documentation boundaries without changing production source, package edges, or
 exports; R6-05 maps future M36–M40 RFC domains to owner modules, protocols, and
 dependencies in [Future RFC Module Map](future-module-map.md) with no feature
-code or production metric change. The reviewed mapping and
-approved split budgets are in the
+code or production metric change; R6-06 extracts the advanced execution adapter
+port into `ailh-execution-core` (`advanced.lisp`, 24 exports) and its concrete
+methods into `ailh-execution-adapters` (`advanced-protocol.lisp`), moves shared
+HTTP secret redaction into `ailh-transport` (`http.lisp`, 2 exports), and
+removes both temporary dependency exceptions. The final baseline is 38
+packages, 202 edges, 0 cycles, 5751 exports, 401 source files, and 105593
+production lines; residual waivers: none. The reviewed mapping and approved
+split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed after R6-03):
+Top 15 production Lisp files by line count (refreshed after R6-06):
 
 | File | Lines |
 | --- | ---: |
@@ -181,7 +187,7 @@ Top 15 production Lisp files by line count (refreshed after R6-03):
 | `src/tools/boundaries.lisp` | 739 |
 | `src/llm/fake.lisp` | 734 |
 | `src/persistence/snapshot.lisp` | 728 |
-| `src/llm/recorded.lisp` | 705 |
+| `src/foundation/transport/http.lisp` | 713 |
 
 The compliance limit is 1000 lines per source file and 600 lines per
 `package.lisp`. R4-05 split the former orchestration hotspots
@@ -204,26 +210,30 @@ remote hotspot. R6-03 split config schema (`schema.lisp` 974->484,
 application service (`application.lisp` 889->111, `application-profile.lisp`
 132, `application-control.lisp` 245, `application-diagnostics.lisp` 190,
 `application-management.lisp` 120, `application-orchestration.lisp` 73,
-`application-recovery.lisp` 36), removing both former hotspots. The remaining
-hotspots are scheduled for responsibility-based splits in R2–R6; they must not
-grow further, and files at the limit should be split before adding new
-responsibilities.
+`application-recovery.lisp` 36), removing both former hotspots. R6-06 adds the
+execution-core advanced adapter port (`advanced.lisp`, 84 lines) and adapter
+method file (`advanced-protocol.lisp`, 109 lines), and moves shared HTTP secret
+redaction into `src/foundation/transport/http.lisp` (713 lines, now a top-15
+hotspot); `execution.lisp` remains at 740 lines. The remaining hotspots were
+scheduled for responsibility-based splits in R2–R6; they must not grow further,
+and files at the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **38 packages, 204 edges, and 0 cycles**. R0-03
-forbidden-dependency rules currently have **0 unlisted violations** and **2
-explicit temporary exceptions**:
+The package dependency graph has **38 packages, 202 edges, and 0 cycles**. R0-03
+forbidden-dependency rules have **0 unlisted violations** and **0 temporary
+exceptions** after the R6-06 closeout:
 
-| Rule | From | To | Owner | Removal milestone |
-| --- | --- | --- | --- | --- |
-| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R6-06 (final allowlist closeout) | R6 |
-| Core/concrete adapter | `ailh-integrations` | `ailh-llm-providers` | R6-01 (integrations/transport) | R6 |
+- `ailh-builtins` consumes the `ailh-execution-core` advanced execution adapter
+  port instead of importing concrete `ailh-execution-adapters` symbols;
+- `ailh-integrations` consumes shared HTTP transport and redaction primitives
+  from `ailh-transport` instead of `ailh-llm-providers`.
 
-The complete edge list and exception rationale are in
+The complete edge list and closeout rationale are in
 [Package Dependency Graph](package-dependencies.md). The architecture tests
 fail on new package cycles, unlisted forbidden edges, stale exceptions, or a new
-production package without a target-layer classification.
+production package without a target-layer classification. Residual architecture
+waivers: none.
 
 ## 6. Refactoring freeze rule (R0–R6)
 
@@ -235,8 +245,8 @@ During the R0–R6 refactoring series:
 - Put new code in the target module or protocol module first, following the
   [target ownership matrix](architecture.md#target-module-ownership-and-dependency-matrix-r0)
   and [ADR-0101](architecture-decisions.md#adr-0101-establish-target-module-ownership-and-dependency-direction-for-the-refactoring).
-- Treat existing legacy edges as explicit temporary exceptions only; a new
-  dependency or feature must not rely on an old monolith boundary.
+- No temporary dependency exceptions remain after R6-06; a new dependency or
+  feature must not reintroduce an old monolith or concrete-adapter boundary.
 - Update the relevant docs, contract inventory, and architecture
   tests in the same change. Rerun `./scripts/architecture-metrics.sh` after a
   migration task and record intentional baseline changes in the roadmap/task

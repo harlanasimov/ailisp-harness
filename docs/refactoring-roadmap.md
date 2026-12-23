@@ -301,7 +301,7 @@ temporary exceptions.
 | R6-03 | Split foundation config schema and application service files by responsibility after R5 config/service extraction. | P2 | M | R5-04, R5-05 | Public packages remain stable; tests pass; no implementation logic remains in facade files. | Done |
 | R6-04 | Add the new-module template and compliance tests. Document protocol/model/conditions/validation/runtime/adapters/tests/docs structure in both developer guides; enforce layer, package, and documentation rules in architecture tests. | P1 | M | R5 exit gate | Template contains a minimal example module or fixture; compliance tests fail when a new module omits boundaries or required docs. | Done |
 | R6-05 | Map future RFC modules (M36–M40) to the stabilized target modules: memory, DSL, evaluation/workbench/testing, identity/governance, and image/deployment/HA. | P1 | M | R5 exit gate | A table assigns each RFC domain to owner modules/protocols/dependencies; `docs/roadmap.md` M36–M40 and architecture docs reference the boundaries; no feature code is added. | Done |
-| R6-06 | Final verification and series closeout. Remove temporary dependency allowlists, run the complete quality gate, and record final metrics and residual waivers (expected: none). | P0 | S | R6-01, R6-02, R6-03, R6-04, R6-05 | `./scripts/check.sh` passes with zero warnings; architecture tests pass with no temporary exceptions; metrics and known limitations are recorded. | Planned |
+| R6-06 | Final verification and series closeout. Remove temporary dependency allowlists, run the complete quality gate, and record final metrics and residual waivers (expected: none). | P0 | S | R6-01, R6-02, R6-03, R6-04, R6-05 | `./scripts/check.sh` passes with zero warnings; architecture tests pass with no temporary exceptions; metrics and known limitations are recorded. | Done |
 
 Exit gate R6:
 
@@ -310,6 +310,17 @@ Exit gate R6:
 - Future RFC work has explicit module ownership and dependency rules.
 - This roadmap and the architecture/developer docs reflect the final
   implementation state.
+
+R6-06 closeout record: the advanced execution adapter port lives in
+`src/execution/execution-core/advanced.lisp` with adapter methods in
+`src/execution/adapters/advanced-protocol.lisp`, shared HTTP secret redaction
+lives in `src/foundation/transport/http.lisp`, and
+`*dependency-rule-exceptions*` is empty. Final reproducible metrics are 38
+packages, 202 package edges, 0 cycles, 5751 exported symbols, 401 production
+source files, and 105593 production lines; residual architecture waivers and
+unresolved closeout TODOs are none. The complete `./scripts/check.sh` gate
+passes with zero compiler warnings and 18746 FiveAM checks (18744 pass, 2
+opt-in live-provider skips, 0 failures).
 
 ## 11. Final completion criteria
 

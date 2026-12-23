@@ -6402,3 +6402,58 @@ reintroduce cross-cutting changes into the old monoliths.
   single-node default).
 - Production metrics remain 38 packages, 204 edges, 0 cycles, 5725 exports, 399
   source files, and 105390 production lines; documentation-only change.
+
+## ADR-0137: Close out dependency allowlist and final verification (R6-06)
+
+**Status:** Accepted (R6-06)
+
+**Context:** After R6-01 through R6-05, the architecture still retained two
+explicit temporary dependency exceptions: `ailh-builtins ->
+ailh-execution-adapters` (builtins called the concrete advanced execution
+facade directly) and `ailh-integrations -> ailh-llm-providers` (MCP/LSP
+integrations imported HTTP transport and secret redaction symbols through the
+provider package). R6-06 requires removing the temporary allowlist, passing the
+complete quality gate with zero warnings, and recording final metrics and
+residual waivers.
+
+**Decision:**
+
+- Define the advanced execution adapter port in
+  `src/execution/execution-core/advanced.lisp` (`ailh-execution-core`): generic
+  operations for terminal shell/discovery, code executables, worktree git
+  executable, active workspace resolution, terminal sessions, run_code,
+  browser/computer actions, and worktree lifecycle, plus the
+  `advanced-execution-error` base condition and per-adapter subclasses.
+- Implement those generics for `advanced-execution` in
+  `src/execution/adapters/advanced-protocol.lisp`; make the existing adapter
+  conditions inherit the corresponding port conditions so caller catches and
+  reports remain compatible. Builtins depend on `ailh-execution`, import only
+  execution-core port symbols, and remove the `make-advanced-execution`
+  fallback; runtime keeps injecting the concrete execution facade.
+- Move `redact-secret`/`redact-secrets` from provider credentials into shared
+  `src/foundation/transport/http.lisp` (`ailh-transport`), re-export them from
+  `ailh-llm-providers` for compatibility, and import HTTP transport/redaction
+  symbols in `ailh-integrations` directly from `ailh-transport`; remove the
+  `ailh-integrations -> ailh-llm-providers` import edge.
+- Set `*dependency-rule-exceptions*` in
+  `t/architecture/package-graph-tests.lisp` to `NIL` and strengthen guards:
+  package-graph tests assert no temporary exceptions and builtins imports the
+  execution core rather than concrete adapters; architecture tests update the
+  R3-04 builtins dependency expectation and the model/execution protocol file
+  checks. Update architecture, package-dependency, baseline, roadmap,
+  developer-guide, contract-inventory, and ADR documentation.
+
+**Consequences:**
+
+- No temporary architecture allowlist or residual architecture waivers remain.
+  The final package graph is 38 packages, 202 edges, 0 cycles, and 5751 exported
+  symbols across 401 production source files and 105593 production lines.
+- Existing built-in advanced tool IDs, permissions, approvals, sandbox
+  routing, JSON result shapes, and condition catch/report behavior are
+  preserved; the direct `ailh-execution-adapters` public API and tests remain
+  compatible.
+- The full `./scripts/check.sh` quality gate passes with zero compiler warnings,
+  18746 FiveAM checks (18744 pass, 2 opt-in live-provider skips, 0 failures),
+  Emacs checks, CLI smoke checks, documentation consistency, benchmark,
+  coverage, and release checks. Known limitations remain those documented in
+  the user guide; no unresolved R6 closeout TODOs remain.

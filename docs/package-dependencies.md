@@ -84,16 +84,23 @@ package imports or edges, keeping 38 packages, 204 edges, and no cycles; R6-04
 adds the new-module template and compliance guards without changing production
 source packages or edges, keeping 38 packages, 204 edges, and no cycles; R6-05
 maps future M36–M40 RFC domains to planned owner modules and dependencies
-without adding packages or edges, keeping 38 packages, 204 edges, and no cycles.
+without adding packages or edges, keeping 38 packages, 204 edges, and no cycles;
+R6-06 extracts the advanced execution adapter port into `ailh-execution-core`
+(builtins now imports `ailh-execution-core` instead of
+`ailh-execution-adapters`), moves shared HTTP secret redaction into
+`ailh-transport` so MCP/LSP integrations import transport directly instead of
+`ailh-llm-providers`, and removes the now-unused kernel import from
+`ailh-execution-adapters` conditions. The final graph has 38 packages, 202
+edges, and no cycles, with no temporary dependency exceptions.
 
 ```text
-Package dependency graph: 38 packages, 204 edges
+Package dependency graph: 38 packages, 202 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
   ailh-attachments -> ailh-content
-  ailh-builtins -> ailh-config, ailh-content, ailh-execution-adapters, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+  ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
   ailh-config -> ailh-kernel
   ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
@@ -102,9 +109,9 @@ Package dependency graph: 38 packages, 204 edges
   ailh-control -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-session, ailh-tools
   ailh-definition-registry -> ailh-kernel, ailh-platform
   ailh-event-registry -> ailh-kernel
-  ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
+  ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
   ailh-execution-core -> ailh-kernel, ailh-platform, ailh-security
-  ailh-integrations -> ailh-config, ailh-context, ailh-json, ailh-kernel, ailh-llm-providers, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
+  ailh-integrations -> ailh-config, ailh-context, ailh-json, ailh-kernel, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-ir -> ailh-definition-registry, ailh-kernel
   ailh-json -> ailh-kernel
   ailh-kernel -> ailh-platform
@@ -129,9 +136,11 @@ Package dependency graph: 38 packages, 204 edges
 Cycles: none
 ```
 
-The baseline includes the known legacy edges that later roadmap tasks remove
-(for example `ailh-builtins` to `ailh-execution-adapters`); those are architecture findings,
-not approved target edges. The architecture tests enforce the **no-cycle**
+The R6-06 closeout resolves the remaining legacy edges: `ailh-builtins`
+consumes the advanced execution adapter port from `ailh-execution-core`
+instead of importing concrete adapters, and `ailh-integrations` consumes
+shared HTTP transport and redaction primitives directly from `ailh-transport`
+instead of `ailh-providers`. The architecture tests enforce the **no-cycle**
 guard on every run and use a seeded cycle fixture to prove that the guard fails
 when a cycle is introduced.
 
@@ -153,17 +162,16 @@ The architecture tests enforce four rule families:
    `ailh-control`, kernel/foundation, capability, runtime/management,
    product-adapter, or product packages are rejected.
 
-Temporary exceptions are explicit in the architecture test and must carry an
-owner and a removal milestone. A violation without an entry fails, and a stale
+Historical R0–R6 exceptions were explicit in the architecture test with an
+owner and removal milestone; a violation without an entry fails, and a stale
 entry that no longer matches a current violation also fails. Seeded tests prove
 that each rule family rejects forbidden edges.
 
-Current temporary exceptions:
-
-| Rule | From | To | Owner | Removal milestone | Reason |
-| --- | --- | --- | --- | --- | --- |
-| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R6-06 (final allowlist closeout) | R6 | Builtins now live in standalone `ailh-builtins` and consume the advanced execution facade; resolve via execution protocol extraction or final allowlist closeout. |
-| Core/concrete adapter | `ailh-integrations` | `ailh-llm-providers` | R6-01 (integrations/transport) | R6 | MCP HTTP client reuses provider HTTP transport; split the MCP client and move the shared HTTP transport boundary. |
+Final closeout (R6-06): `*dependency-rule-exceptions*` is empty and no
+temporary exceptions remain. The prior `ailh-builtins ->
+ailh-execution-adapters` edge is replaced by the execution-core advanced
+adapter port, and the prior `ailh-integrations -> ailh-llm-providers` edge is
+removed by shared `ailh-transport` HTTP/redaction ownership.
 
 ## Related documents
 

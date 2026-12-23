@@ -304,6 +304,7 @@
                   "src/security/capability.lisp"
                   "src/security/approval.lisp"
                   "src/security/pipeline.lisp"
+                  "src/execution/execution-core/advanced.lisp"
                   "src/execution/execution-core/ledger.lisp"
                   "src/execution/execution-core/isolation.lisp"
                   "src/execution/execution-core/container.lisp"
@@ -317,7 +318,8 @@
                   "src/execution/adapters/run-code.lisp"
                   "src/execution/adapters/terminal.lisp"
                   "src/execution/adapters/worktree.lisp"
-                  "src/execution/adapters/execution.lisp"))
+                  "src/execution/adapters/execution.lisp"
+                  "src/execution/adapters/advanced-protocol.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
   (is (not (probe-file
@@ -343,13 +345,12 @@
          (product-deps (%direct-system-dependencies "ailh-product"))
          (offenders '()))
     (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-security"
-                        "ailh-content" "ailh-tools"
-                        "ailh-execution-adapters"))
+                        "ailh-content" "ailh-tools" "ailh-execution"))
       (is (member required builtins-deps :test #'string=)
           "builtins must depend on ~A" required))
-    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
-                         "ailh-services" "ailh-protocols" "ailh-cli"
-                         "ailh-product"))
+    (dolist (forbidden '("ailh-execution-adapters" "ailh-control" "ailh-runtime"
+                         "ailh-management" "ailh-services" "ailh-protocols"
+                         "ailh-cli" "ailh-product"))
       (is (not (member forbidden builtins-deps :test #'string=))
           "builtins must not depend on ~A" forbidden))
     (is (member "ailh-builtins" control-deps :test #'string=))
@@ -2076,3 +2077,25 @@
     (is (search "(defun application-service-recovery" application-recovery))
     (is (not (search "(defun application-service-plugin-list"
                      application-recovery)))))
+
+(test r606-dependency-closeout-and-shared-transport-boundaries
+  (let ((builtins-deps (%direct-system-dependencies "ailh-builtins"))
+        (integrations-package (%m29-read-file "src/integrations/package.lisp")))
+    (is (member "ailh-execution" builtins-deps :test #'string=))
+    (is (not (member "ailh-execution-adapters" builtins-deps :test #'string=)))
+    (is (search "(:import-from #:ailh-transport" integrations-package))
+    (is (not (search "ailh-llm-providers" integrations-package)))
+    (is (not (search "ailh-execution-adapters"
+                     (%m29-read-file "src/builtins/package.lisp")))))
+  (let ((port-source (%m29-read-file "src/execution/execution-core/advanced.lisp"))
+        (adapter-source (%m29-read-file "src/execution/adapters/advanced-protocol.lisp"))
+        (transport-source (%m29-read-file "src/foundation/transport/http.lisp")))
+    (is (search "(defgeneric advanced-terminal-open" port-source))
+    (is (search "(define-condition advanced-execution-error" port-source))
+    (is (search "ailh-execution-core:advanced-terminal-open" adapter-source))
+    (is (search "(defun redact-secret" transport-source))
+    (dolist (name '("REDACT-SECRET" "REDACT-SECRETS"))
+      (is (eq (find-symbol name :ailh-transport)
+              (find-symbol name :ailh-llm-providers)))))
+  (let ((package-source (%m29-read-file "src/execution/execution-core/package.lisp")))
+    (is (search "#:advanced-execution-error" package-source))))

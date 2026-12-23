@@ -49,13 +49,17 @@
 (defun %builtin-permission-for (tool-id read-roots write-roots shell-executable
                                 workspace-root execution-runtime)
   (flet ((terminal-shell ()
-           (let ((shell (advanced-execution-terminal-shell execution-runtime)))
+           (let ((shell (and execution-runtime
+                             (advanced-terminal-shell execution-runtime))))
              (if shell (list shell) '())))
          (git-executable ()
-           (let ((git (advanced-execution-worktree-git-executable execution-runtime)))
+           (let ((git (and execution-runtime
+                           (advanced-worktree-git-executable execution-runtime))))
              (if git (list git) '())))
          (code-executables ()
-           (advanced-execution-code-executables execution-runtime)))
+           (if execution-runtime
+               (advanced-code-executables execution-runtime)
+               '())))
     (case tool-id
       ((:read :glob :grep :read_image)
        (make-tool-permission :tool-id tool-id
@@ -170,14 +174,13 @@ tool pipeline, permissions, approval, and sandbox policy."
                       :test (lambda (left right)
                               (string= (namestring left) (namestring right)))))
          (write-roots (list workspace-root))
-         (effective-execution
-           (or execution-runtime
-               (make-advanced-execution :workspace-root workspace-root
-                                        :workspace-directory workspace-directory)))
+         (effective-execution execution-runtime)
          (workspace-provider
            (lambda (execution-context)
-             (advanced-execution-workspace-for
-              effective-execution execution-context workspace-directory)))
+             (if effective-execution
+                 (advanced-workspace-for
+                  effective-execution execution-context workspace-directory)
+                 workspace-directory)))
          (handlers (append (make-filesystem-handlers workspace-provider)
                            (make-image-handlers workspace-provider
                                                 effective-attachment-store)

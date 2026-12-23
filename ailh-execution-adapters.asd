@@ -16,5 +16,6 @@
    (:file "terminal")
    (:file "worktree")
    (:file "execution")
+   (:file "advanced-protocol")
   )
 )

@@ -148,12 +148,10 @@
       (authorize-tool-path execution-context directory :read)
       (handler-case
           (%advanced-json-output
-           (terminal-manager-open
-            (advanced-execution-terminal-manager execution)
-            execution-context
-            :working-directory directory
-            :mode mode))
-        (terminal-error (condition)
+           (advanced-terminal-open execution execution-context
+                                    :working-directory directory
+                                    :mode mode))
+        (advanced-terminal-error (condition)
           (%builtin-error "Terminal open failed: ~A" condition))))))
 
 (defun %make-terminal-send-handler (execution-runtime)
@@ -162,14 +160,12 @@
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
-           (terminal-manager-send
-            (advanced-execution-terminal-manager execution)
-            execution-context
-            (getf arguments :session-id)
-            (getf arguments :input)
-            :newline (getf arguments :newline)
-            :wait-ms (getf arguments :wait-ms)))
-        (terminal-error (condition)
+           (advanced-terminal-send execution execution-context
+                                   (getf arguments :session-id)
+                                   (getf arguments :input)
+                                   :newline (getf arguments :newline)
+                                   :wait-ms (getf arguments :wait-ms)))
+        (advanced-terminal-error (condition)
           (%builtin-error "Terminal send failed: ~A" condition))))))
 
 (defun %make-terminal-read-handler (execution-runtime)
@@ -178,12 +174,10 @@
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
-           (terminal-manager-read
-            (advanced-execution-terminal-manager execution)
-            execution-context
-            (getf arguments :session-id)
-            :wait-ms (getf arguments :wait-ms)))
-        (terminal-error (condition)
+           (advanced-terminal-read execution execution-context
+                                   (getf arguments :session-id)
+                                   :wait-ms (getf arguments :wait-ms)))
+        (advanced-terminal-error (condition)
           (%builtin-error "Terminal read failed: ~A" condition))))))
 
 (defun %make-terminal-close-handler (execution-runtime)
@@ -192,11 +186,9 @@
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
-           (terminal-manager-close
-            (advanced-execution-terminal-manager execution)
-            (getf arguments :session-id)
-            :execution-context execution-context))
-        (terminal-error (condition)
+           (advanced-terminal-close execution (getf arguments :session-id)
+                                    :execution-context execution-context))
+        (advanced-terminal-error (condition)
           (%builtin-error "Terminal close failed: ~A" condition))))))
 
 (defun %make-terminal-list-handler (execution-runtime)
@@ -208,8 +200,7 @@
        (list :sessions
              (make-json-array
               (mapcar #'%advanced-json-value
-                      (terminal-manager-list
-                       (advanced-execution-terminal-manager execution)))))))))
+                      (advanced-terminal-list execution))))))))
 
 ;;; run_code tool
 
@@ -252,10 +243,8 @@
                          workspace-directory execution-context
                          (getf arguments :working-directory))))
         (handler-case
-            (run-code-adapter-execute
-             (advanced-execution-run-code-adapter execution)
-             execution-context workspace directory arguments)
-          (code-execution-error (condition)
+            (advanced-run-code execution execution-context workspace directory arguments)
+          (advanced-code-execution-error (condition)
             (%builtin-error "~A" condition)))))))
 
 ;;; Browser and computer-use tools
@@ -324,14 +313,14 @@
         (%advanced-check-browser-network execution-context (getf arguments :url)))
       (handler-case
           (%advanced-json-output
-           (advanced-execution-browser-action
+           (advanced-browser-action
             execution action
             :session-id (getf arguments :session-id)
             :url (getf arguments :url)
             :selector (getf arguments :selector)
             :text (getf arguments :text)
             :execution-context execution-context))
-        (browser-adapter-error (condition)
+        (advanced-browser-adapter-error (condition)
           (%builtin-error "Browser action failed: ~A" condition))))))
 
 (defun %make-computer-handler (execution-runtime)
@@ -340,7 +329,7 @@
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
-           (advanced-execution-computer-action
+           (advanced-computer-action
             execution (getf arguments :action)
             :x (getf arguments :x)
             :y (getf arguments :y)
@@ -348,7 +337,7 @@
             :text (getf arguments :text)
             :key (getf arguments :key)
             :execution-context execution-context))
-        (computer-use-adapter-error (condition)
+        (advanced-computer-use-adapter-error (condition)
           (%builtin-error "Computer action failed: ~A" condition))))))
 
 ;;; Worktree tools
@@ -428,12 +417,10 @@
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
-           (worktree-manager-create
-            (advanced-execution-worktree-manager execution)
-            execution-context
-            (getf arguments :name)
-            :branch (getf arguments :branch)))
-        (worktree-error (condition)
+           (advanced-worktree-create execution execution-context
+                                      (getf arguments :name)
+                                      :branch (getf arguments :branch)))
+        (advanced-worktree-error (condition)
           (%builtin-error "Worktree create failed: ~A" condition))))))
 
 (defun %make-worktree-enter-handler (execution-runtime)
@@ -442,10 +429,9 @@
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
-           (worktree-manager-enter
-            (advanced-execution-worktree-manager execution)
-            execution-context (getf arguments :name)))
-        (worktree-error (condition)
+           (advanced-worktree-enter execution execution-context
+                                    (getf arguments :name)))
+        (advanced-worktree-error (condition)
           (%builtin-error "Worktree enter failed: ~A" condition))))))
 
 (defun %make-worktree-exit-handler (execution-runtime)
@@ -455,9 +441,8 @@
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
-           (worktree-manager-exit
-            (advanced-execution-worktree-manager execution) execution-context))
-        (worktree-error (condition)
+           (advanced-worktree-exit execution execution-context))
+        (advanced-worktree-error (condition)
           (%builtin-error "Worktree exit failed: ~A" condition))))))
 
 (defun %make-worktree-list-handler (execution-runtime)
@@ -469,13 +454,10 @@
        (list :worktrees
              (make-json-array
               (mapcar #'%advanced-json-value
-                      (worktree-manager-list
-                       (advanced-execution-worktree-manager execution)
-                       :execution-context execution-context)))
+                      (advanced-worktree-list execution
+                                              :execution-context execution-context)))
              :active
-             (worktree-manager-active
-              (advanced-execution-worktree-manager execution)
-              execution-context))))))
+             (advanced-worktree-active execution execution-context))))))
 
 (defun %make-worktree-remove-handler (execution-runtime)
   (lambda (arguments execution-context)
@@ -483,10 +465,9 @@
                          (%builtin-error "Advanced execution runtime is unavailable."))))
       (handler-case
           (%advanced-json-output
-           (worktree-manager-remove
-            (advanced-execution-worktree-manager execution)
-            execution-context (getf arguments :name)))
-        (worktree-error (condition)
+           (advanced-worktree-remove execution execution-context
+                                     (getf arguments :name)))
+        (advanced-worktree-error (condition)
           (%builtin-error "Worktree remove failed: ~A" condition))))))
 
 (defun builtin-advanced-definitions ()

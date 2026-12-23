@@ -89,36 +89,30 @@
                 #:http-transport-error-message
                 #:http-transport-unavailable
                 #:transport-error-reason)
-  (:import-from #:ailh-execution-adapters
-                #:advanced-execution
-                #:make-advanced-execution
-                #:advanced-execution-workspace-for
-                #:advanced-execution-report
-                #:advanced-execution-terminal-manager
-                #:advanced-execution-worktree-manager
-                #:advanced-execution-run-code-adapter
-                #:advanced-execution-terminal-shell
-                #:advanced-execution-code-executables
-                #:advanced-execution-worktree-git-executable
-                #:advanced-execution-browser-action
-                #:advanced-execution-computer-action
-                #:run-code-adapter-execute
-                #:code-execution-error
-                #:terminal-manager-open
-                #:terminal-manager-send
-                #:terminal-manager-read
-                #:terminal-manager-close
-                #:terminal-manager-list
-                #:terminal-error
-                #:browser-adapter-error
-                #:computer-use-adapter-error
-                #:worktree-manager-create
-                #:worktree-manager-enter
-                #:worktree-manager-exit
-                #:worktree-manager-list
-                #:worktree-manager-remove
-                #:worktree-manager-active
-                #:worktree-error)
+  (:import-from #:ailh-execution-core
+                #:advanced-terminal-error
+                #:advanced-code-execution-error
+                #:advanced-browser-adapter-error
+                #:advanced-computer-use-adapter-error
+                #:advanced-worktree-error
+                #:advanced-terminal-shell
+                #:advanced-code-executables
+                #:advanced-worktree-git-executable
+                #:advanced-workspace-for
+                #:advanced-terminal-open
+                #:advanced-terminal-send
+                #:advanced-terminal-read
+                #:advanced-terminal-close
+                #:advanced-terminal-list
+                #:advanced-run-code
+                #:advanced-browser-action
+                #:advanced-computer-action
+                #:advanced-worktree-create
+                #:advanced-worktree-enter
+                #:advanced-worktree-exit
+                #:advanced-worktree-list
+                #:advanced-worktree-active
+                #:advanced-worktree-remove)
   (:import-from #:ailh-platform
                 #:platform-file-kind
                 #:current-platform

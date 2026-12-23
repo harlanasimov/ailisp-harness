@@ -75,7 +75,9 @@
                 #:http-transport-error-kind
                 #:http-transport-error-exit-code
                 #:http-transport-error-url
-                #:http-transport-error-message)
+                #:http-transport-error-message
+                #:redact-secret
+                #:redact-secrets)
   (:import-from #:ailh-ir
                 #:tool-call
                 #:make-tool-call

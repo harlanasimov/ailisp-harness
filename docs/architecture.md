@@ -168,28 +168,28 @@ Capability-specific target edges:
   persistence, and their declared domain protocols; they do not extend
   `session` or `control` internals.
 
-The current repository has known legacy edges (for example
-`ailh-builtins` to `ailh-execution-adapters` and `ailh-integrations` to
-`ailh-llm-providers`). Observability was extracted from `ailh-control` in R5-01
-and now depends only on kernel, foundation, and session protocols; R5-02
-extracted `ailh-runtime` and promoted `ailh-product-adapter` to a standalone
-system so the composition root no longer lives inside `ailh-control`; R5-03
-extracted `ailh-management` into `src/management/` as a standalone system
-depending only on kernel/foundation and public runtime APIs; R5-04 extracted
-`ailh-services` (`src/services/`), `ailh-protocols` (`src/protocols/`), and
-moved `ailh-product-adapter` to `src/product-adapter/`, leaving `src/control/`
-with the control host/plane/client/transport/inspect/human-command; R5-06
-adapted CLI and Emacs to public application services/protocol clients and
-separated human commands from query operations; R5-07 adds offline
+Observability was extracted from `ailh-control` in R5-01 and now depends only
+on kernel, foundation, and session protocols; R5-02 extracted `ailh-runtime`
+and promoted `ailh-product-adapter` to a standalone system so the composition
+root no longer lives inside `ailh-control`; R5-03 extracted `ailh-management`
+into `src/management/` as a standalone system depending only on
+kernel/foundation and public runtime APIs; R5-04 extracted `ailh-services`
+(`src/services/`), `ailh-protocols` (`src/protocols/`), and moved
+`ailh-product-adapter` to `src/product-adapter/`, leaving `src/control/` with
+the control host/plane/client/transport/inspect/human-command; R5-06 adapted
+CLI and Emacs to public application services/protocol clients and separated
+human commands from query operations; R5-07 adds offline
 application/control/observability contract tests for profile precedence,
-control lifecycle, query/command separation, and span/event correlation. R0-03
-records the remaining edges as explicit temporary exceptions and removes them
-according to the roadmap gates; new violations must fail. The
-R0-02 package dependency baseline and the offline cycle check are documented in
+control lifecycle, query/command separation, and span/event correlation. R6-06
+closes out the dependency allowlist by routing builtins through the
+`ailh-execution-core` advanced execution adapter port and moving shared HTTP
+secret redaction into `ailh-transport`, eliminating both legacy edges. No
+temporary dependency exceptions remain; new violations must fail. The R0-02
+package dependency baseline and the offline cycle check are documented in
 [Package Dependency Graph](package-dependencies.md) and run with
 `./scripts/check-package-dependencies.sh`. R0-03 enforces the forbidden
 capability/application, core/concrete-adapter, and UI/internal-state edges with
-the explicit temporary exception registry in the same document. The R0-04
+the exception registry (now empty) in the same document. The R0-04
 cross-domain contract ownership, producer/consumer map, and duplication
 register are in
 [Cross-Domain Contract and Duplication Inventory](contract-inventory.md). The
@@ -826,10 +826,12 @@ M25.3 added advanced execution services over the existing tool pipeline:
   terminal manager, run_code adapter, git worktree manager with per-agent active
   workspace state, browser/computer-use adapter protocols, and an
   `advanced-execution` facade; `ailh-tools` depends only on the execution core
-  protocol and does not include adapter implementations;
+  protocol and does not include adapter implementations; `advanced-protocol.lisp`
+  implements the `ailh-execution-core` advanced execution adapter port;
 - built-in tools (`src/builtins/advanced.lisp`) for terminal sessions,
   sandboxed external `run_code`, browser/computer adapter actions, and worktree
-  create/enter/exit/list/remove;
+  create/enter/exit/list/remove, calling only the execution-core adapter port
+  generics;
 - runtime profile keys `:terminal`, `:run-code`, `:worktrees`, runtime
   `:execution` injection/browser/computer adapters, `:execution` reporting in
   effective config/schema/diagnostics, and active-worktree workspace resolution
@@ -952,9 +954,9 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
 | `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, unified authorization/approval/governance pipeline with correlated audit records, context injection, and policy definition descriptor adapter |
 | `ailh-execution` | `src/execution/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`); consumes the `ailh-security` protocol |
-| `ailh-execution-adapters` | `src/execution/adapters/` | Terminal (`terminal.lisp`), browser/computer-use (`adapters.lisp`), worktree (`worktree.lisp`), and run-code (`run-code.lisp`) adapters plus validated configuration, executable discovery, and the `advanced-execution` facade; separate ASDF system above `ailh-execution` and `ailh-tools` |
+| `ailh-execution-adapters` | `src/execution/adapters/` | Terminal (`terminal.lisp`), browser/computer-use (`adapters.lisp`), worktree (`worktree.lisp`), and run-code (`run-code.lisp`) adapters plus validated configuration, executable discovery, the `advanced-execution` facade, and execution-core port methods (`advanced-protocol.lisp`); separate ASDF system above `ailh-execution` and `ailh-tools` |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution`), not adapter implementations |
-| `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; standalone ASDF system with no control or runtime dependency |
+| `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), advanced execution through the `ailh-execution-core` adapter port, web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; standalone ASDF system with no control, runtime, or concrete-adapter dependency |
 | `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and pure context primitives (`context/`) plus agent-side context bridge (`context-bridge/`); implements `ailh-agent-protocol` |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Provider-, session-, and control-independent agent runtime protocol: run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry; package boundary inside the `ailh-agent` ASDF system |
 | `ailh-agent-codec` | `src/agent/codec/` | Owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry`; package boundary inside the `ailh-agent` ASDF system |
@@ -1172,8 +1174,9 @@ Load order inside `ailh-tools` is serial:
 
 Load order inside `ailh-execution-adapters` (`src/execution/adapters/`) is serial:
 
-1. `package.lisp` — exports advanced execution conditions, configuration,
-   adapters, managers, run-code adapter, and facade APIs.
+1. `package.lisp` — imports core/tool/security protocols and exports advanced
+   execution conditions, configuration, adapters, managers, run-code adapter,
+   and facade APIs.
 2. `conditions.lisp` — execution/terminal/run-code/browser/worktree conditions.
 3. `telemetry.lisp` — shared telemetry attribute/record helpers.
 4. `config.lisp` — executable discovery and validated `terminal-config`,
@@ -1187,6 +1190,8 @@ Load order inside `ailh-execution-adapters` (`src/execution/adapters/`) is seria
 8. `worktree.lisp` — `worktree-manager` and per-agent active workspace state.
 9. `execution.lisp` — `advanced-execution` facade and shared execution service
    backend registration for terminal/browser/computer/worktree/local-process.
+10. `advanced-protocol.lisp` — methods implementing the `ailh-execution-core`
+    advanced execution adapter protocol over the facade and managers.
 
 `ailh-execution-adapters` is a separate ASDF system depending on
 `ailh-execution`, `ailh-tools`, security, config/telemetry, kernel/foundation,
@@ -1560,7 +1565,8 @@ Load order inside `ailh-builtins` (`src/builtins/`) is serial:
 6. `image.lisp` — guarded `read_image` handler over attachment stores.
 7. `process.lisp` — guarded one-shot `bash` tool definition/handler.
 8. `advanced.lisp` — terminal/run_code/browser/computer/worktree built-in
-   definitions and handlers delegating to advanced execution adapters.
+   definitions and handlers delegating through the execution-core advanced
+   adapter port.
 9. `web.lisp` — `web-transport`/request/response protocol, shared curl HTTP
    transport adapter, URL policy, redirects, untrusted wrapping, and
    `web_fetch`/`web_search`.
@@ -2002,6 +2008,33 @@ integrations as listed in the map. Future task implementation must use the
 R6-04 module template and add its package to the layer map and documentation
 guards before adding code.
 
+## Dependency closeout and final verification (R6-06)
+
+R6-06 removes the final temporary dependency allowlist entries and closes the
+R0–R6 refactoring series:
+
+- `ailh-execution-core/advanced.lisp` defines the advanced execution adapter
+  port (generic functions and condition hierarchy); `ailh-execution-adapters`
+  implements it in `advanced-protocol.lisp`; `ailh-builtins` depends on
+  `ailh-execution` and imports no concrete adapter symbols. Condition
+  inheritance preserves existing terminal/run-code/browser/computer/worktree
+  catch behavior.
+- Shared HTTP secret redaction (`redact-secret`/`redact-secrets`) lives in
+  `ailh-transport` (`http.lisp`) and is re-exported by `ailh-llm-providers`
+  for compatibility; `ailh-integrations` imports HTTP/redaction symbols from
+  `ailh-transport`, removing `ailh-integrations -> ailh-llm-providers`.
+- `*dependency-rule-exceptions*` in `t/architecture/package-graph-tests.lisp`
+  is empty; architecture guards assert no temporary exceptions, the builtins
+  dependency boundary, and the final package graph. No residual architecture
+  waivers remain.
+
+Final reproducible metrics are 38 packages, 202 package edges, 0 cycles, 5751
+exported symbols, 401 production Lisp source files, and 105593 production
+lines (see [Architecture Baseline Metrics](architecture-baseline.md)). The full
+quality gate passes with zero compiler warnings; 18746 FiveAM checks run
+(18744 pass, 2 opt-in live-provider skips, 0 failures), plus Emacs, CLI smoke,
+documentation consistency, benchmark, coverage, and release checks.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -2015,7 +2048,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
 | `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
-| `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, TCP socket adapter/facade, HTTP transport/curl fallback, and transport conditions |
+| `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, TCP socket adapter/facade, HTTP transport/curl fallback, secret redaction helpers, and transport conditions |
 | `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; re-exports shared IR symbols |
 | `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, model gateway middleware/stream/API, retry/errors, fake/recorded/replay providers |
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
@@ -2033,7 +2066,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-product-adapter` | Standalone application-layer orchestration product adapter (`ailh-product-adapter.asd`, `src/product-adapter/`): runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 and extracted from `ailh-control.asd` in R5-02; source moved out of `src/control/` in R5-04 |
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
-| `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
+| `ailh-builtins` | Built-in tool definitions/handlers, advanced execution through the `ailh-execution-core` adapter port, web config/policy over shared HTTP transport, catalog registration and permissions |
 | `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system: registries, versioned control protocol/host with disjoint query/command method sets, sessions/agents/runs, live assistant/tool event bridge, separate human-command host dispatch, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
 | `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): headless profiles over management composition/safe reader/directory helpers, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, public human-command/control-client/query-command/console facades, auth-token/protocol-version helpers, export/reload/report/plugin facades |
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
@@ -2683,11 +2716,13 @@ them by id, preserving the provider-agnostic agent loop.
 
 `ailh-transport` owns the shared `http-transport` boundary exposing
 `http-transport-send` (buffered) and `http-transport-open-stream` (headers
-parsed before body lines are consumed). `ailh-providers` re-exports
-these symbols for compatibility and keeps a provider-specific
+parsed before body lines are consumed), plus shared credential/secret
+redaction helpers (`redact-secret`/`redact-secrets`). `ailh-providers`
+re-exports these symbols for compatibility and keeps a provider-specific
 `make-http-request` wrapper that maps validation failures to
-`invalid-provider-config`; built-in web tools and OTLP export use the shared
-transport directly. The default `curl-http-transport` invokes a configured
+`invalid-provider-config`; built-in web tools, MCP/LSP integrations, and OTLP
+export use the shared transport directly without importing provider packages.
+The default `curl-http-transport` invokes a configured
 curl executable (default `/usr/bin/curl`) as an isolated subprocess:
 
 - request method/URL/headers/body are passed through curl's stdin config
@@ -4110,7 +4145,11 @@ browser/computer, and worktree operation.
 ### Execution core and service (`src/execution/execution-core/`)
 
 - The `ailh-execution-core` package lives in the `ailh-execution` system,
-  which depends on kernel, foundation, and `ailh-security`. It defines
+  which depends on kernel, foundation, and `ailh-security`. `advanced.lisp`
+  defines the advanced execution adapter port: discovery/workspace generics,
+  terminal/run-code/browser/computer/worktree operation generics, and the base
+  condition hierarchy (`advanced-execution-error` and per-adapter subclasses)
+  consumed by builtins without importing concrete adapters. It defines
   `execution-profile` (isolation level
   `:L0`–`:L5`, allowed operations, filesystem/network/process/resource/secret/
   audit policies, default/trusted/restricted-shell/browser-sandbox factories),
@@ -5060,9 +5099,10 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
 
 ## External integrations: MCP and LSP tools (M17)
 
-`ailh-integrations` is a separate ASDF system depending on
-`ailh`, `ailh-tools`, `ailh-context`, and
-`ailh-providers`. It never executes external tool results directly and
+`ailh-integrations` is a separate ASDF system depending on kernel/foundation,
+`ailh-tools`, `ailh-agent`, and `ailh-llm`; it consumes the shared HTTP
+transport and redaction helpers directly from `ailh-transport` (not
+`ailh-llm-providers`). It never executes external tool results directly and
 exposes every external capability through normal `tool-definition` /
 `tool-executor` registrations so the M11 pipeline (permission, guards,
 approval, sandbox, audit observers, timeout/cancellation) and M10 spill

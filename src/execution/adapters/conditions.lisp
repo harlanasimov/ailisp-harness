@@ -1,6 +1,6 @@
 (in-package #:ailh-execution-adapters)
 
-(define-condition execution-error (harness-error)
+(define-condition execution-error (advanced-execution-error)
   ((reason :initarg :reason :reader execution-error-reason))
   (:report (lambda (condition stream)
              (format stream "~A" (execution-error-reason condition))))
@@ -10,7 +10,7 @@
   ()
   (:documentation "Signaled when terminal/run-code/worktree configuration is invalid."))
 
-(define-condition terminal-error (execution-error)
+(define-condition terminal-error (execution-error advanced-terminal-error)
   ()
   (:documentation "Base condition for persistent terminal/PTY sessions."))
 
@@ -34,11 +34,11 @@
   ()
   (:documentation "Signaled when writing to or reading a closed terminal session."))
 
-(define-condition code-execution-error (execution-error)
+(define-condition code-execution-error (execution-error advanced-code-execution-error)
   ()
   (:documentation "Signaled for run_code configuration or execution-boundary failures."))
 
-(define-condition browser-adapter-error (execution-error)
+(define-condition browser-adapter-error (execution-error advanced-browser-adapter-error)
   ()
   (:documentation "Base condition for browser adapter failures."))
 
@@ -46,7 +46,7 @@
   ()
   (:documentation "Signaled when no usable browser adapter is configured."))
 
-(define-condition computer-use-adapter-error (execution-error)
+(define-condition computer-use-adapter-error (execution-error advanced-computer-use-adapter-error)
   ()
   (:documentation "Base condition for computer-use adapter failures."))
 
@@ -54,7 +54,7 @@
   ()
   (:documentation "Signaled when no usable computer-use adapter is configured."))
 
-(define-condition worktree-error (execution-error)
+(define-condition worktree-error (execution-error advanced-worktree-error)
   ()
   (:documentation "Base condition for workspace worktree operations."))
 

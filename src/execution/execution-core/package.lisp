@@ -401,6 +401,31 @@ they must not resolve identity or evaluate authorization/trust/governance policy
    #:remote-protocol-error-worker-id
    #:remote-protocol-error-execution-id
    #:remote-protocol-error-reason
+   ;; Advanced execution adapter port
+   #:advanced-execution-error
+   #:advanced-terminal-error
+   #:advanced-code-execution-error
+   #:advanced-browser-adapter-error
+   #:advanced-computer-use-adapter-error
+   #:advanced-worktree-error
+   #:advanced-terminal-shell
+   #:advanced-code-executables
+   #:advanced-worktree-git-executable
+   #:advanced-workspace-for
+   #:advanced-terminal-open
+   #:advanced-terminal-send
+   #:advanced-terminal-read
+   #:advanced-terminal-close
+   #:advanced-terminal-list
+   #:advanced-run-code
+   #:advanced-browser-action
+   #:advanced-computer-action
+   #:advanced-worktree-create
+   #:advanced-worktree-enter
+   #:advanced-worktree-exit
+   #:advanced-worktree-list
+   #:advanced-worktree-active
+   #:advanced-worktree-remove
    ;; Context injection
    #:+execution-service-context-key+
    #:install-execution-service

@@ -91,20 +91,7 @@
 (defparameter *concrete-adapter-packages*
   '("ailh-llm-providers" "ailh-execution-adapters"))
 
-(defparameter *dependency-rule-exceptions*
-  (list
-   (list :rule :core-concrete-adapter
-         :from "ailh-builtins"
-         :to "ailh-execution-adapters"
-         :owner "R6-06 (final allowlist closeout)"
-         :removal-milestone "R6"
-         :reason "Builtins now live in standalone ailh-builtins and consume the advanced execution facade; resolve via execution protocol extraction or final allowlist closeout.")
-   (list :rule :core-concrete-adapter
-         :from "ailh-integrations"
-         :to "ailh-llm-providers"
-         :owner "R6-01 (integrations/transport)"
-         :removal-milestone "R6"
-         :reason "MCP HTTP client reuses provider HTTP transport; split the MCP client and move the shared HTTP transport boundary.")))
+(defparameter *dependency-rule-exceptions* nil)
 
 (defun %dependency-layer-packages (layer)
   (cdr (assoc layer *dependency-layer-packages*)))
@@ -277,6 +264,8 @@
                  (asdf:system-source-directory "ailh")))
          (actual (mapcar #'%dependency-violation-key
                          (%dependency-violations graph))))
+    (is (null *dependency-rule-exceptions*)
+        "final architecture closeout must not retain temporary dependency exceptions")
     (dolist (exception *dependency-rule-exceptions*)
       (is (not (null (getf exception :owner)))
           "exception must name an owner: ~S" exception)
@@ -364,12 +353,22 @@
          (dependencies (cdr (assoc "ailh-builtins" graph :test #'string=))))
     (is (not (null dependencies)))
     (is (member "ailh-tools" dependencies :test #'string=))
-    (is (member "ailh-execution-adapters" dependencies :test #'string=))
+    (is (member "ailh-execution-core" dependencies :test #'string=))
+    (is (not (member "ailh-execution-adapters" dependencies :test #'string=)))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
                          "ailh-services" "ailh-protocols" "ailh-cli"
                          "ailh-product"))
       (is (not (member forbidden dependencies :test #'string=))
           "builtins imports application/UI dependency ~A" forbidden))))
+
+(test integrations-capability-consumes-shared-transport
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (dependencies (cdr (assoc "ailh-integrations" graph :test #'string=))))
+    (is (not (null dependencies)))
+    (is (member "ailh-transport" dependencies :test #'string=))
+    (is (not (member "ailh-llm-providers" dependencies :test #'string=)))
+    (is (not (member "ailh-control" dependencies :test #'string=)))))
 
 (test persistence-capability-depends-only-on-kernel-and-foundation
   (let* ((graph (%package-graph-from-root

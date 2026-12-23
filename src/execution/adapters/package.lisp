@@ -9,8 +9,6 @@
                 #:register-default-config-domain
                 #:validate-config-keys
                 #:config-normalize-keyword)
-  (:import-from #:ailh-kernel
-                #:harness-error)
   (:import-from #:ailh-tools
                 #:tool-execution-context
                 #:make-tool-execution-context
@@ -41,6 +39,12 @@
                 #:security-manager
                 #:default-security-manager)
   (:import-from #:ailh-execution-core
+                #:advanced-execution-error
+                #:advanced-terminal-error
+                #:advanced-code-execution-error
+                #:advanced-browser-adapter-error
+                #:advanced-computer-use-adapter-error
+                #:advanced-worktree-error
                 #:execution-service
                 #:make-execution-service
                 #:make-default-execution-profile

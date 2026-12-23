@@ -48,8 +48,7 @@ ailh-kernel
   -> ailh-foundation
   -> ailh-content / ailh-security / ailh-llm / ailh-execution
   -> ailh-tools
-  -> ailh-execution-adapters
-  -> ailh-builtins
+  -> ailh-execution-adapters / ailh-builtins
   -> ailh-agent
   -> ailh-persistence
   -> ailh-session / ailh-agent-lifecycle
@@ -69,7 +68,7 @@ The dependencies of specific modules may be narrower, and the corresponding `.as
 - Capability modules should generally be able to be loaded and tested in a stand-alone ASDF system.Public dependencies and initialization entries should be exposed first through packages, context, registry, services or protocols;
 Don't rely on arbitrary exported symbols or package nicknames just to facilitate cross-module calling.
 - `ailh-tools` depends only on the execution core protocol (`ailh-execution`); concrete terminal, browser/computer-use, worktree, and run-code adapters live in `ailh-execution-adapters` (`src/execution/adapters/`), which consumes the execution, tools, and security protocols without any reverse import.
-- First-party builtins live in standalone `ailh-builtins` (`src/builtins/`); register them through public tool registry/executor APIs and runtime wiring. Builtins must not import `ailh-control`/`ailh-runtime` or mutate control internals.
+- First-party builtins live in standalone `ailh-builtins` (`src/builtins/`); register them through public tool registry/executor APIs and runtime wiring. Builtins consume advanced execution only through the `ailh-execution-core` adapter port (`src/execution/execution-core/advanced.lisp`), never by importing `ailh-execution-adapters`, and must not import `ailh-control`/`ailh-runtime` or mutate control internals.
 - Workflow definitions, versioned DAG execution, durable projections, approvals, timers/signals, retry/compensation, and workflow persistence codecs live in standalone `ailh-workflow` (`src/workflow/`). It imports capability/protocol packages, public orchestration budget contracts, and the `ailh-skills` facade; it must not import orchestration internals or `ailh-control`/`ailh-runtime`/`ailh-services`/`ailh-cli`.
 - Skill definitions, registries, selection, descriptor loading, layered catalogs, lazy loader tool binding, and the skill definition adapter live in standalone `ailh-skills` (`src/skills/`). It imports kernel/foundation/LLM/tools/agent/session protocols only and must not import orchestration, workflow, or application/control packages.
 - `ailh-config` (`src/foundation/config/`) owns the single declarative schema and layer-resolution protocol: `schema.lisp` (domain/field model, registration/inheritance, metadata, bounds, merge policy, dumps), `schema-normalizers.lisp` (built-in keyword/URL/env-variable/domain-list/path normalizers), `schema-validation.lisp` (field type/numeric validation, normalizer/validator application, plist normalization/validation, effective values), `layers.lisp` (`config-layer`, `resolve-config-layers`, safe S-expression reader, generic normalization helpers), and `domains.lisp` (`register-default-config-domain` and cached default registry assembly). Domain modules declare their own schema keys/defaults/validation with `register-default-config-domain`; foundation must not hardcode domain fields, and kernel plugin-local configuration (`src/kernel/config.lisp`) stays separate. Errors must preserve domain/key/layer/source attribution.
@@ -90,9 +89,9 @@ The architecture refactoring runs as the R0–R6 workstream in the
   may move existing code out of them.
 - New code belongs in the target module or protocol module described in the
   [target ownership matrix](architecture.md) and ADR-0101.
-- Legacy dependencies are allowed only as explicit temporary exceptions in the
-  architecture tests, with an owner and removal milestone. Do not build new
-  features on them.
+- No temporary dependency exceptions remain after the R6-06 closeout; the
+  architecture tests require `*dependency-rule-exceptions*` to stay empty. Do
+  not reintroduce legacy monolith or concrete-adapter edges.
 - Keep the reproducible baseline in
   [Architecture Baseline Metrics](architecture-baseline.md); run
   `./scripts/architecture-metrics.sh` after a migration task and record
@@ -303,7 +302,12 @@ native compatibility tests may use implementation-specific helpers directly.
   `application-recovery.lisp`; R6-04 adds the new-module template under
   `templates/new-module/` and compliance tests for layer/package/documentation
   boundaries; R6-05 maps future M36–M40 RFC domains to owner modules,
-  protocols, and dependencies in the [Future RFC Module Map](future-module-map.md).
+  protocols, and dependencies in the [Future RFC Module Map](future-module-map.md);
+  R6-06 adds the `ailh-execution-core` advanced execution adapter port
+  (`advanced.lisp`) and adapter method file (`advanced-protocol.lisp`), moves
+  shared HTTP secret redaction into `ailh-transport`/`http.lisp`, removes both
+  temporary dependency exceptions, and records the final metrics and zero
+  residual waivers in the baseline.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -655,6 +659,20 @@ Keep components in `ailh-foundation.asd`/`ailh-services.asd` serial order,
 update the `r603` architecture guard when responsibilities change, and run
 `:ailh-config`, `:ailh-configuration`, `:ailh-services`, `:ailh-protocols`, and
 `:ailh-protocols-m25` to confirm unchanged behavior.
+
+Dependency-boundary changes must preserve the R6-06 closeout: builtins
+consume advanced execution only through `ailh-execution-core` generics
+(`advanced-terminal-*`, `advanced-run-code`, `advanced-browser-action`,
+`advanced-computer-action`, `advanced-worktree-*`, discovery/workspace helpers,
+and `advanced-*-error` conditions) implemented by
+`src/execution/adapters/advanced-protocol.lisp`; shared HTTP transport and
+`redact-secret`/`redact-secrets` stay in `ailh-transport`, which
+`ailh-llm-providers` re-exports for compatibility and `ailh-integrations`
+imports directly. Keep `*dependency-rule-exceptions*` empty, update the
+architecture/package-graph guards when edges change, and run
+`:ailh-builtins-m20`, `:ailh-execution-adapters-m25`, `:ailh-integrations`,
+`:ailh-integrations-m25`, `:ailh-architecture`, and `:ailh-compliance` to
+confirm unchanged behavior.
 
 Application/control/observability contract changes must extend
 `t/conformance/application-control-observability-contract-tests.lisp`

@@ -682,3 +682,32 @@ on the command line or in logs."))
                           :body (join-response-lines (nreverse lines))
                           :url (http-stream-url stream)))
       (http-stream-close stream))))
+
+(defun redact-secret (text secret)
+  "Return TEXT with every occurrence of SECRET replaced by [REDACTED]."
+  (cond
+    ((not (stringp text)) text)
+    ((or (null secret) (zerop (length secret))) text)
+    (t
+     (let ((redacted (with-output-to-string (output)
+                       (let ((start 0)
+                             (length (length text))
+                             (secret-length (length secret)))
+                         (loop
+                           (let ((found (search secret text :start2 start)))
+                             (if (null found)
+                                 (progn
+                                   (write-string text output :start start :end length)
+                                   (return))
+                                 (progn
+                                   (write-string text output :start start :end found)
+                                   (write-string "[REDACTED]" output)
+                                   (setf start (+ found secret-length))))))))))
+       redacted))))
+
+(defun redact-secrets (text secrets)
+  "Return a copy of TEXT with credential-like secret values redacted."
+  (let ((result text))
+    (dolist (secret secrets result)
+      (when secret
+        (setf result (redact-secret result secret))))))

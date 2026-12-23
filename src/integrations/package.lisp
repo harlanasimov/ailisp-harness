@@ -121,8 +121,7 @@
                 #:transport-write-content-length-message
                 #:transport-process-stderr
                 #:transport-process-alive-p
-                #:transport-process-close)
-  (:import-from #:ailh-llm-providers
+                #:transport-process-close
                 #:http-transport
                 #:http-transport-send
                 #:curl-http-transport
