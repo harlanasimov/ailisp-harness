@@ -1,8 +1,8 @@
 (defpackage #:ailh-cli
   (:use #:cl)
   (:import-from #:ailh-services
-                #:harness-error
-                #:unknown-session
+                #:service-error-kind
+                #:service-unknown-session
                 #:+cli-version+
                 #:headless-profile
                 #:make-headless-profile
@@ -72,11 +72,11 @@
                 #:application-service-sleep
                 #:application-service-call-with-interrupt-handler
                 #:+cli-release+
-                #:control-resync-required
-                #:control-protocol-error-code
-                #:control-protocol-error-reason
-                #:control-client-transport-error
-                #:control-remote-error
+                #:service-control-resync-required
+                #:service-control-error-code
+                #:service-control-error-reason
+                #:service-control-client-transport-error
+                #:service-control-remote-error
                 #:application-service-session-summaries
                 #:application-service-session-detail
                 #:application-service-session-projection
@@ -133,13 +133,13 @@
                 #:application-service-dump-config-data
                 #:application-service-dump-schema-data
                 #:application-service-default-config-dump
-                #:read-safe-profile-file
+                #:service-read-profile-file
                 #:application-service-context-report
                 #:application-service-export-otlp
                 #:application-service-reload
                 #:application-service-health-report
-                #:format-health-report
-                #:format-plugin-report
+                #:service-format-health-report
+                #:service-format-plugin-report
                 #:application-service-plugin-list
                 #:application-service-plugin-add
                 #:application-service-plugin-remove

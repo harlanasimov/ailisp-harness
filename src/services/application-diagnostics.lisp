@@ -119,7 +119,7 @@
                          service :id session-id :limit 1))
              (summary (first summaries)))
         (unless summary
-          (error 'unknown-session :session-id session-id))
+          (error 'service-unknown-session :session-id session-id))
         (let* ((projection (application-service-session-projection
                             service session-id))
                (backend (application-service-session-backend service))

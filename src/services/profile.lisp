@@ -2,22 +2,9 @@
 
 (defparameter +cli-version+ +ailisp-harness-version+)
 
-(define-condition cli-error (harness-error)
-  ((reason :initarg :reason :reader cli-error-reason)
-   (exit-code :initarg :exit-code :initform 1 :reader cli-error-exit-code))
-  (:report (lambda (condition stream)
-             (format stream "~A" (cli-error-reason condition))))
-  (:documentation "Base condition for CLI/profile failures."))
-
-(define-condition invalid-cli-arguments (cli-error)
-  ()
-  (:default-initargs :exit-code 2)
-  (:documentation "Signaled for malformed CLI arguments."))
-
-(define-condition invalid-headless-profile (cli-error)
-  ()
-  (:default-initargs :exit-code 4)
-  (:documentation "Signaled for invalid headless profile files or plugin/provider setup."))
+(defun service-read-profile-file (pathname)
+  "Read a safe S-expression profile or params file through the service facade."
+  (read-safe-profile-file pathname))
 
 (defclass headless-profile ()
   ((id :initarg :id :reader headless-profile-id)

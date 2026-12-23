@@ -106,6 +106,14 @@
      :plugin-store store
      :composition (and profile (headless-profile-composition profile)))))
 
+(defun service-format-health-report (report)
+  "Format a service health REPORT for UI consumers."
+  (format-health-report report))
+
+(defun service-format-plugin-report (report)
+  "Format a service plugin REPORT for UI consumers."
+  (format-plugin-report report))
+
 ;;; Attachment ingestion facade (keeps runtime config/store out of CLI)
 
 (defun application-service-ingest-attachments (service prompt explicit-paths)

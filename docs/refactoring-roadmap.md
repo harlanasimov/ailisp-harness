@@ -333,7 +333,12 @@ split (ADR-0140) then promoted `ailh-platform`, `ailh-llm-providers`,
 `ailh-context-bridge` to standalone systems with exact package-derived direct
 dependencies (31 production module systems, 35 canonical ASDF systems), added
 the system-vs-package boundary test, and left the package graph and production
-metrics unchanged; the full gate passes with 18944 FiveAM checks (18942 pass,
+metrics unchanged. The service-owned facade cleanup (ADR-0141) then replaced
+the 12 lower-layer re-exports in `ailh-services` with service-owned APIs,
+removed two duplicate service export entries, and added
+`src/services/conditions.lisp`; the package graph remains 37 packages, 211
+edges, 0 cycles, with 5363 export entries, 400 source files, and 104794
+production lines. The full gate passes with 18995 FiveAM checks (18993 pass,
 2 opt-in live-provider skips, 0 failures).
 
 ## 11. Final completion criteria

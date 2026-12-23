@@ -116,7 +116,7 @@
      (format nil "Plugin ~A reloaded status=~A replaced=~A transaction=~A~%"
              (getf result :plugin-id) (getf result :status)
              (getf result :replaced-p) (or (getf result :transaction-status) "-")))
-    (t (format-plugin-report result))))
+    (t (service-format-plugin-report result))))
 
 (defun %handle-plugin (context service positional options)
   (let* ((subcommand (or (second positional) "list"))
@@ -127,7 +127,7 @@
        (%cli-write-json-or-text
         context
         (application-service-plugin-list service :plugin-dir plugin-dir)
-        #'format-plugin-report))
+        #'service-format-plugin-report))
       ((string= subcommand "add")
        (if (getf options :system)
            (let ((id (or (getf options :id) arg))
@@ -146,7 +146,7 @@
                :description description
                :force (getf options :force)
                :plugin-dir plugin-dir)
-              #'format-plugin-report))
+              #'service-format-plugin-report))
            (progn
              (unless arg
                (%usage-error "plugin add requires a local plugin path or --system."))
@@ -157,7 +157,7 @@
                :path arg
                :force (getf options :force)
                :plugin-dir plugin-dir)
-              #'format-plugin-report))))
+              #'service-format-plugin-report))))
       ((string= subcommand "remove")
        (unless arg (%usage-error "plugin remove requires PLUGIN-ID."))
        (%cli-write-json-or-text
@@ -169,13 +169,13 @@
        (%cli-write-json-or-text
         context
         (application-service-plugin-why service arg :plugin-dir plugin-dir)
-        #'format-plugin-report))
+        #'service-format-plugin-report))
       ((string= subcommand "doctor")
        (%cli-write-json-or-text
         context
         (application-service-plugin-doctor
          service :id arg :plugin-dir plugin-dir)
-        #'format-plugin-report))
+        #'service-format-plugin-report))
       ((string= subcommand "reload")
        (unless arg (%usage-error "plugin reload requires PLUGIN-ID."))
        (%cli-write-json-or-text
@@ -195,4 +195,4 @@
   (%cli-write-json-or-text
    context
    (application-service-health-report service :plugin-dir (getf options :plugin-dir))
-   #'format-health-report))
+   #'service-format-health-report))

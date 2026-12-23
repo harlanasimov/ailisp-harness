@@ -8,6 +8,7 @@
   :serial t
   :components (
    (:file "package")
+   (:file "conditions")
    (:file "profile")
    (:file "application-profile")
    (:file "attachments")

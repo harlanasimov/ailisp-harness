@@ -200,4 +200,4 @@
                (let ((found (application-service-session-summaries
                              service :id trimmed :limit 1)))
                  (or (first found)
-                     (error 'unknown-session :session-id trimmed))))))))))
+                     (error 'service-unknown-session :session-id trimmed))))))))))

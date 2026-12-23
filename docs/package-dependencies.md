@@ -196,7 +196,11 @@ system cycles, enforces one package per system (except the seven-package
 `ailh-foundation` shared bundle and `ailh-execution` owning
 `ailh-execution-core`), and requires `ailh-product` to depend on all 31
 production module systems. The package graph remains 37 packages, 211 edges, and
-0 cycles.
+0 cycles. The service-owned facade cleanup (ADR-0141) replaces 12 lower-layer
+re-exports in `ailh-services` with service-owned APIs (including service-owned
+conditions, UI error classification, report formatters, and safe profile
+reader) without changing package imports or edges; the graph remains 37
+packages, 211 edges, and 0 cycles.
 
 ## Related documents
 

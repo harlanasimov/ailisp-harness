@@ -6509,10 +6509,11 @@ final ownership model.
   exports dropped by 359 and package edges increased by 9 because canonical
   modules are imported explicitly instead of through compatibility re-exports.
 - Callers must import from canonical owner packages and use
-  `session-backend` APIs for durable session storage. The 12 symbols exported
-  by `ailh-services` from lower layers (control conditions, report formatters,
-  `read-safe-profile-file`, `harness-error`, `unknown-session`) remain an
-  intentional UI-facing service facade, not a compatibility alias.
+  `session-backend` APIs for durable session storage. The 12 symbols originally
+  exported by `ailh-services` from lower layers (control conditions, report
+  formatters, `read-safe-profile-file`, `harness-error`, `unknown-session`)
+  were later replaced by service-owned APIs in ADR-0141; the re-export facade
+  no longer exists.
 - The full quality gate passes with zero compiler warnings and 18697 FiveAM
   checks (18695 pass, 2 opt-in live-provider skips, 0 failures); targeted
   architecture, compliance, services, content, JSON, session, control, and CLI
@@ -6675,4 +6676,81 @@ there was no automated contract between package dependencies and ASDF
   updating scripts and mocks; the full `./scripts/check.sh` gate passes with zero
   compiler warnings and 18944 FiveAM checks (18942 pass, 2 opt-in live-provider
   skips, 0 failures), Emacs 7/7, documentation consistency, benchmark, coverage
+  (minimum 40%), and reproducible release checks.
+
+## ADR-0141: Replace the services re-export facade with service-owned APIs
+
+**Status:** Accepted (post-R6 architecture hardening)
+
+**Context:** ADR-0138 left 12 lower-layer symbols exported by `ailh-services`
+as an intentional UI-facing facade because `ailh-cli` may depend only on
+`ailh-services` and `ailh-protocols`: `harness-error`, `unknown-session`, seven
+control conditions (`control-protocol-error`, `control-protocol-error-code`,
+`control-protocol-error-reason`, `control-client-error`,
+`control-client-transport-error`, `control-remote-error`,
+`control-resync-required`), `read-safe-profile-file`, and
+`format-health-report`/`format-plugin-report`. Those symbols were interned in
+lower packages, so `ailh-services` still leaked lower-layer implementation
+types and helpers through its public package surface. The services `:export`
+list also contained duplicate `application-service-orchestration` and
+`application-service-diagnostics` entries.
+
+**Decision:**
+
+- Define a service-owned condition hierarchy in `src/services/conditions.lisp`:
+  internal `service-error` (derived from the lower `harness-error` internally
+  imported but not exported), `cli-error`/`invalid-cli-arguments`/
+  `invalid-headless-profile` derived from it, `service-unknown-session`, and
+  the exported control conditions `service-control-error`,
+  `service-control-error-code`, `service-control-error-reason`,
+  `service-control-client-error`, `service-control-client-transport-error`,
+  `service-control-remote-error`, and `service-control-resync-required`.
+- Export `service-error-kind` as the UI classification API (`:not-found` for
+  service or lower `unknown-session`, `:error` for harness/service errors,
+  `:unexpected` otherwise); `ailh-cli` catches `cli-error` explicitly and uses
+  `service-error-kind` for its generic handler instead of importing
+  `harness-error` or `unknown-session`.
+- Translate escaped lower `control-protocol-error` conditions at the service
+  boundary (`%with-service-control-errors`) for the control-host follow/
+  subscribe/poll/request/dispatch/result operations and public control client/
+  server/connect/default-call operations, preserving code/reason/details/cause
+  and resync cursor/earliest or remote response fields. `application-service-
+  context-report` signals the service-owned unknown-session condition.
+- Add service-owned wrappers `service-read-profile-file`,
+  `service-format-health-report`, and `service-format-plugin-report` in
+  `src/services/profile.lisp` and `application-management.lisp`, delegating
+  internally to management helpers without exporting those helpers. Update
+  `ailh-cli` to import and call only these service-owned names and the new
+  service control conditions/accessors.
+- Remove the 12 old symbols from the `ailh-services` export list and replace
+  them with the 12 service-owned APIs; remove the two duplicate service export
+  entries. Add `services-export-surface-is-service-owned` in
+  `t/architecture/system-boundary-tests.lisp` (all external services symbols
+  must be interned in `ailh-services`, old re-export names absent, new APIs
+  present, source `:export` duplicate-free) and behavioral tests in
+  `t/services/services-extraction-tests.lisp` (UI classification and
+  control resync/transport error translation).
+- Update architecture, developer, baseline, package-dependency, contract
+  inventory, roadmap, and refactoring-roadmap documentation.
+
+**Consequences:**
+
+- `ailh-services` has no lower-layer re-exports: all of its 183 external
+  symbols are service-owned. The 12 UI-facing names are replaced one-for-one by
+  service-owned APIs, CLI/UI behavior (exit codes, error envelopes/messages,
+  profile reading, report formatting) is preserved, and the duplicate export
+  entries are gone.
+- Reported production export entries drop from 5365 to 5363 solely because the
+  two duplicate `:export` entries were removed (the package graph remains 37
+  packages, 211 edges, 0 cycles). Adding `src/services/conditions.lisp` changes
+  production source files from 399 to 400 and lines from 104631 to 104794.
+- Lower-layer control/management/kernel/session conditions still exist and are
+  used internally by the service layer; UI clients must use the service-owned
+  conditions/accessors and `service-error-kind` instead of importing lower
+  layers or relying on re-exports. Future UI-facing helpers belong in
+  `ailh-services` as owned APIs or in protocol adapters rather than as
+  re-exports.
+- The full `./scripts/check.sh` gate passes with zero compiler warnings and
+  18995 FiveAM checks (18993 pass, 2 opt-in live-provider skips, 0 failures),
+  Emacs 7/7, CLI smoke, documentation consistency, benchmark, coverage 66.1%
   (minimum 40%), and reproducible release checks.

@@ -362,24 +362,26 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
              (format error-output "ailisp-harness: ~A~%" (cli-error-reason condition))
              (finish-output error-output)
              (cli-error-exit-code condition))
-           (unknown-session (condition)
-             (when json-mode-p
-               (%cli-json-write output (cli-json-error-envelope condition :code :not-found)))
-             (format error-output "ailisp-harness: ~A~%" condition)
-             (finish-output error-output)
-             +exit-not-found+)
-           (harness-error (condition)
-             (when json-mode-p
-               (%cli-json-write output (cli-json-error-envelope condition :code :error)))
-             (format error-output "ailisp-harness: ~A~%" condition)
-             (finish-output error-output)
-             +exit-error+)
            (error (condition)
-             (when json-mode-p
-               (%cli-json-write output (cli-json-error-envelope condition :code :error)))
-             (format error-output "ailisp-harness: unexpected error: ~A~%" condition)
-             (finish-output error-output)
-             +exit-error+))
+             (case (service-error-kind condition)
+               (:not-found
+                (when json-mode-p
+                  (%cli-json-write output (cli-json-error-envelope condition :code :not-found)))
+                (format error-output "ailisp-harness: ~A~%" condition)
+                (finish-output error-output)
+                +exit-not-found+)
+               (:error
+                (when json-mode-p
+                  (%cli-json-write output (cli-json-error-envelope condition :code :error)))
+                (format error-output "ailisp-harness: ~A~%" condition)
+                (finish-output error-output)
+                +exit-error+)
+               (t
+                (when json-mode-p
+                  (%cli-json-write output (cli-json-error-envelope condition :code :error)))
+                (format error-output "ailisp-harness: unexpected error: ~A~%" condition)
+                (finish-output error-output)
+                +exit-error+))))
       (close-service-runtimes (cli-context-owned-runtimes context)))))
 
 (defun cli-main (&optional arguments)

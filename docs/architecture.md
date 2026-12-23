@@ -48,7 +48,7 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-runtime` | `src/runtime/` | runtime composition root: profile/config normalization, system assembly, capability registration, and reports |
 | `ailh-management` | `src/management/` | management plane: layered profiles, bundles, local plugin store/management, health, reload |
 | `ailh-control` | `src/control/` | control host/plane/client/transport/inspect/human-command with query/command method classification |
-| `ailh-services` | `src/services/` | application facade over control/runtime/management/observability services, profiles, attachments, human-command/control-client facades, and export/reload/report delegates |
+| `ailh-services` | `src/services/` | application facade over control/runtime/management/observability services, profiles, attachments, human-command/control-client facades, and export/reload/report delegates; exports only service-owned APIs, including service-owned conditions, UI error classification, report formatters, and safe profile file reader (ADR-0141) |
 | `ailh-protocols` | `src/protocols/` | ACP, SDK JSON-RPC 2.0, and control wire/event-envelope adapters over the public application service facade, including the default protocol client call |
 | `ailh-cli` | `src/cli/` | CLI and interactive interfaces over public services/protocol clients only; reports and human commands separated |
 | `ailh-product` | all of the above | complete product umbrella |
@@ -108,7 +108,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L3 Application and control | `product-adapter` | `src/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; R5-02 extracted it into its own ASDF system so runtime can depend on it one-way; imports public orchestration/skills/workflow and tools/agent/session/platform/kernel APIs only |
 | L3 Application and control | `runtime` | `src/runtime/` (`ailh-runtime`) | Extracted in R5-02: composition root with profile/config normalization, system assembly, capability registration, and runtime reports; depends on capability systems and `ailh-product-adapter`, never imported by capability modules |
 | L3 Application and control | `management` | `src/management/` (`ailh-management`) | Extracted in R5-03: layered profiles, bundles, local plugin store/management, health reports, and reload helpers; imports kernel/foundation plus public runtime APIs only, with no control or capability-internal imports |
-| L3 Application and control | `services` | `src/services/` (`ailh-services`) | Extracted in R5-04: headless profile/attachment loading and the application service facade over control host, runtime, management, observability, product-adapter, and capability setup; R5-06 adds the public human-command, control-client/query-command, and console facades; depends one-way on control and never on protocols/CLI/product |
+| L3 Application and control | `services` | `src/services/` (`ailh-services`) | Extracted in R5-04: headless profile/attachment loading and the application service facade over control host, runtime, management, observability, product-adapter, and capability setup; R5-06 adds the public human-command, control-client/query-command, and console facades; ADR-0141 owns the UI-facing error classification, control condition translation, report formatters, and safe profile reader as service APIs instead of re-exporting lower layers; depends one-way on control and never on protocols/CLI/product |
 | L3 Application and control | `protocols` | `src/protocols/` (`ailh-protocols`) | Extracted in R5-04: control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapter over the public `ailh-services` facade; R5-06 adds protocol event-envelope helpers and the public `protocol-control-default-call` client bridge; no direct `ailh-control` or capability internals |
 | L3 Application and control | `control` | `src/control/` root and `src/control/host-services/` (`ailh-control`) | Extracted services/protocols/product-adapter/management/runtime in R5; retains host/plane/client/transport/inspect/human-command and event handlers; R5-06 classifies protocol query/command methods and isolates human-command host dispatch in `host-services/human-command.lisp` |
 | L4 Experience and operations | `cli` / `emacs` / `devtools` / `testing` | `src/cli/`, `emacs/`, future `src/devtools/` (`ailh-devtools`), future `src/testing/` (`ailh-testing`) | R5-06: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`; reports/queries stay separate from human commands, Emacs consumes the public protocol client; M38 workbench/testing consume public services/protocols and read APIs; see [Future RFC Module Map](future-module-map.md) |
@@ -125,7 +125,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | Capability domains | `kernel`, `foundation`, and the lower capability protocols listed below | `control`, `runtime`, `services`, `protocols`, `cli`, `product`, UI, or concrete provider/storage/execution/exporter implementations from core code |
 | `runtime` | Any capability module (composition root only) | UI; capability modules must never import `runtime` |
 | `management` / `services` / `control` / `protocols` | kernel/foundation plus `runtime` and public service/protocol APIs from lower layers | Capability internal packages, mutable runtime internals, cycles, UI |
-| `cli` / Emacs / future workbench | `services` and public protocol clients only (`ailh-cli` depends only on `ailh-services` and `ailh-protocols`) | Capability internals, `ailh-control`/runtime/management/product-adapter internals, direct state mutation, persistence internals; `ailh-cli` may not call `control-host-*` or reference mutable runtime/control state |
+| `cli` / Emacs / future workbench | `services` and public protocol clients only (`ailh-cli` depends only on `ailh-services` and `ailh-protocols`); service exports are service-owned APIs, never lower-layer re-exports | Capability internals, `ailh-control`/runtime/management/product-adapter internals, direct state mutation, persistence internals; `ailh-cli` may not call `control-host-*` or reference mutable runtime/control state |
 | `product` | Umbrella dependency on capability systems | Business logic or hidden re-exports |
 
 Capability-specific target edges:
@@ -1004,7 +1004,7 @@ cannot satisfy or pollute a system.
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
 | `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade, runtime reload orchestration, and health error conditions |
 | `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-services/`, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; no services/protocols modules |
-| `ailh-services` | `src/services/` | Standalone application facade (`package`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): safe headless profile loading, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, console helpers, export/reload/report/plugin facades |
+| `ailh-services` | `src/services/` | Standalone application facade (`package`, `conditions`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, reports, human commands, handlers, and transports; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-product` | all production module systems | Complete product umbrella depending exactly on all 31 production module systems above |
@@ -1638,35 +1638,41 @@ serial:
 Load order inside `ailh-services` (`src/services/`, standalone in R5-04) is
 serial:
 
-1. `package.lisp` — exports profile, attachment, application service, auth/
-   protocol helpers, human-command/query-command/control-client facades, and
-   facade APIs.
-2. `profile.lisp` — headless profile loader/validation over shared management
-   profile composition, schema, and directory-resolution helpers.
-3. `application-profile.lisp` — service profile/session-backend resolution,
+1. `package.lisp` — exports profile, attachment, application service, service-
+   owned condition/error/report/profile APIs, auth/protocol helpers,
+   human-command/query-command/control-client facades, and facade APIs.
+2. `conditions.lisp` — service-owned condition hierarchy (`service-error`,
+   `service-unknown-session`, `service-control-*`), `service-error-kind` UI
+   classification, and internal control condition translation.
+3. `profile.lisp` — headless profile loader/validation over shared management
+   profile composition, schema, directory-resolution helpers, and the
+   service-owned `service-read-profile-file`.
+4. `application-profile.lisp` — service profile/session-backend resolution,
    runtime override cloning, and owned-runtime cleanup.
-4. `attachments.lisp` — bounded text/multimodal CLI attachment ingestion and
+5. `attachments.lisp` — bounded text/multimodal CLI attachment ingestion and
    `@file` completion policy.
-5. `application.lisp` — `application-service`, component service classes,
+6. `application.lisp` — `application-service`, component service classes,
    profile/control-host-to-service construction, coercion, and shared service
    accessors only (no domain facade implementation).
-6. `application-control.lisp` — control-host delegating facades for events/
-   transports, sessions, agents, approvals/questions, and orchestration.
-7. `application-diagnostics.lisp` — diagnostics, runtime reports, config/schema
+7. `application-control.lisp` — control-host delegating facades for events/
+   transports, sessions, agents, approvals/questions, and orchestration;
+   translates control protocol failures to service-owned conditions.
+8. `application-diagnostics.lisp` — diagnostics, runtime reports, config/schema
    dumps, context report, OTLP export, and reload facade.
-8. `application-management.lisp` — plugin store, health report, and attachment
-   ingestion facade.
-9. `application-orchestration.lisp` — plan-mode/todo/goal/job/skill service
-   helpers.
-10. `application-recovery.lisp` — startup recovery facade over the service
+9. `application-management.lisp` — plugin store, health report, service-owned
+   report formatters, and attachment ingestion facade.
+10. `application-orchestration.lisp` — plan-mode/todo/goal/job/skill service
+    helpers.
+11. `application-recovery.lisp` — startup recovery facade over the service
     session backend.
-11. `human-commands.lisp` — public human-command registry, registration,
+12. `human-commands.lisp` — public human-command registry, registration,
     dispatch, names/descriptions, find, and parse facade kept separate from query
     operations.
-12. `control-client.lisp` — public control serve/socket server, client, default
+13. `control-client.lisp` — public control serve/socket server, client, default
     control call, error-code reference, and query/command method classification
-    facade.
-13. `console.lisp` — public CLI console helpers (`+cli-release+`, new id, sleep,
+    facade; translates control client/transport/remote errors to service-owned
+    conditions.
+14. `console.lisp` — public CLI console helpers (`+cli-release+`, new id, sleep,
     interrupt handler).
 
 Load order inside `ailh-protocols` (`src/protocols/`, standalone in R5-04) is
@@ -2063,13 +2069,17 @@ layered configuration in favor of a minimal kernel configuration protocol.
 The current reproducible metrics are 37 packages, 211 package edges, 0 cycles,
 5365 exported symbols, 399 production Lisp source files, and 104631 production
 lines (see [Architecture Baseline Metrics](architecture-baseline.md)).
-The full quality gate passes with zero compiler warnings, including 18944
-FiveAM checks (18942 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
+The full quality gate passes with zero compiler warnings, including 18995
+FiveAM checks (18993 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
 CLI smoke, documentation consistency, benchmark, coverage (66.1%), and release
-checks. The ASDF granularity split (ADR-0140) then promoted platform, providers,
-and the four agent subpackages to standalone systems with exact package-derived
-dependencies and added system-vs-package boundary tests without changing the
-package graph, exports, or production source metrics.
+checks. The ASDF granularity
+split (ADR-0140) promoted platform, providers, and the four agent subpackages to
+standalone systems with exact package-derived dependencies without changing the
+package graph. The service facade cleanup (ADR-0141) replaced the 12 lower-layer
+re-exports with service-owned APIs, removed two duplicate service export
+entries, and added `src/services/conditions.lisp`; current production metrics
+are 37 packages, 211 edges, 0 cycles, 5363 exported symbol entries, 400 source
+files, and 104794 lines.
 
 ## Post-R6 compatibility cleanup (ADR-0138)
 
@@ -2096,10 +2106,10 @@ incremental migration were removed:
 Runtime, file-format, and protocol compatibility remain intact: legacy session
 snapshot files and migrations, legacy task statuses, event upcasters, control
 `:inspect/*` methods, and profile/control/ACP/SDK schemas keep their documented
-behavior. After cleanup, `ailh-services` intentionally exports a small
-UI-facing facade of control conditions, report formatters, and safe profile
-readers because the CLI UI layer may depend only on `ailh-services` and
-`ailh-protocols`.
+behavior. ADR-0138 initially kept a 12-symbol UI-facing facade of lower-layer
+control conditions, report formatters, and safe profile readers in
+`ailh-services`; ADR-0141 removes that re-export facade in favor of
+service-owned APIs (see below).
 
 ## Unified configuration ownership (ADR-0139)
 
@@ -2155,6 +2165,41 @@ unchanged by the system split (37 packages, 211 edges, 0 cycles, 5365 exports,
 399 source files, 104631 lines). All existing CLI, profile, control/ACP/SDK,
 session, and event compatibility surfaces remain unchanged.
 
+## Service-owned UI facade (ADR-0141)
+
+The 12 lower-layer symbols that `ailh-services` previously re-exported are
+replaced by service-owned APIs, so every external symbol of `ailh-services` is
+interned in that package:
+
+- `harness-error` → `service-error-kind` (classifies a condition as
+  `:not-found`, `:error`, or `:unexpected` for UI adapters; service errors and
+  lower harness conditions map to `:error`, missing session conditions map to
+  `:not-found`);
+- `unknown-session` → `service-unknown-session` (service-owned condition; the
+  service classifier also recognizes lower `unknown-session` from session
+  stores and reports it as `:not-found`);
+- the seven control condition re-exports map to service-owned
+  `service-control-error`, `service-control-error-code`,
+  `service-control-error-reason`, `service-control-client-error`,
+  `service-control-client-transport-error`, `service-control-remote-error`, and
+  `service-control-resync-required`; the service control facade translates
+  escaped lower `control-protocol-error` conditions into this hierarchy;
+- `read-safe-profile-file` → `service-read-profile-file`;
+- `format-health-report` / `format-plugin-report` →
+  `service-format-health-report` / `service-format-plugin-report`.
+
+The services package export list also removes duplicate
+`application-service-orchestration` and `application-service-diagnostics`
+entries. `t/architecture/system-boundary-tests.lisp`
+(`services-export-surface-is-service-owned`) asserts every external services
+symbol has home package `ailh-services`, rejects the 12 old re-export names,
+requires the 12 replacement APIs, and checks the source `:export` list has no
+duplicates. `t/services/services-extraction-tests.lisp` covers UI error
+classification and service-owned control error translation. The package graph
+remains 37 packages / 211 edges / 0 cycles; production metrics are 5363 export
+entries (two duplicate service entries removed), 400 source files, and 104794
+lines.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.
@@ -2187,7 +2232,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, advanced execution through the `ailh-execution-core` adapter port, web config/policy over shared HTTP transport, catalog registration and permissions |
 | `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system: registries, versioned control protocol/host with disjoint query/command method sets, sessions/agents/runs, live assistant/tool event bridge, separate human-command host dispatch, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
-| `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): headless profiles over management composition/safe reader/directory helpers, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, public human-command/control-client/query-command/console facades, auth-token/protocol-version helpers, export/reload/report/plugin facades |
+| `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): service-owned conditions/UI error classification/control error translation, headless profiles over management composition/safe reader/directory helpers with `service-read-profile-file`, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, public human-command/control-client/query-command/console facades, auth-token/protocol-version helpers, `service-format-health-report`/`service-format-plugin-report`, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
 | `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |

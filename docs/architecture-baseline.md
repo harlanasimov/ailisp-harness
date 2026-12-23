@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), and the ASDF granularity split (ADR-0140)
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), and the service-owned facade cleanup (ADR-0141)
 from the current production tree:
 
 | Metric | Baseline |
@@ -44,9 +44,9 @@ from the current production tree:
 | Production packages | 37 |
 | Package dependency edges | 211 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5365 |
-| Production Lisp source files | 399 |
-| Production Lisp source | 104631 |
+| Total exported symbols | 5363 |
+| Production Lisp source files | 400 |
+| Production Lisp source | 104794 |
 
 ## 3. Per-package export counts
 
@@ -179,9 +179,16 @@ The ASDF granularity split (ADR-0140) makes `ailh-platform`, `ailh-llm-providers
 `ailh-context-bridge` standalone systems with exact package-derived direct
 dependencies (31 production module systems, 35 canonical ASDF systems
 including entry/umbrella/example/tests) and adds the system-vs-package
-boundary tests; package graph, exports, and production source metrics are
-unchanged (37 packages, 211 edges, 0 cycles, 5365 exports, 399 source files,
-104631 production lines).
+boundary tests; package graph, exports, and production source metrics were
+unchanged by that split (37 packages, 211 edges, 0 cycles, 5365 exports, 399
+source files, 104631 production lines). The service-owned facade cleanup
+(ADR-0141) replaces the 12 lower-layer re-exports in `ailh-services` with 12
+service-owned APIs, removes the two duplicate service export entries, and adds
+`src/services/conditions.lisp`, producing the current baseline: 37 packages,
+211 edges, 0 cycles, 5363 export entries, 400 production source files, and
+104794 production lines (the services package external symbol count remains
+183; the reported total drops by two because duplicate `:export` entries are
+removed).
 The canonical imports add package edges even though a package and its
 compatibility re-exports are removed. The reviewed mapping and approved split
 budgets are in the

@@ -14,19 +14,22 @@
 
 (defun application-service-follow (service &key after (limit nil))
   "Subscribe to control events after the current cursor for SERVICE."
-  (control-host-follow (%service-host service)
-                       :after after
-                       :limit (or limit 64)))
+  (%with-service-control-errors
+    (control-host-follow (%service-host service)
+                         :after after
+                         :limit (or limit 64))))
 
 (defun application-service-subscribe (service &key after (limit nil))
   "Subscribe to control events from SERVICE."
-  (control-host-subscribe (%service-host service)
-                          :after after
-                          :limit (or limit 64)))
+  (%with-service-control-errors
+    (control-host-subscribe (%service-host service)
+                            :after after
+                            :limit (or limit 64))))
 
 (defun application-service-subscription-poll (subscription &key (limit nil))
   "Poll control SUBSCRIPTION for new events."
-  (control-subscription-poll subscription :limit limit))
+  (%with-service-control-errors
+    (control-subscription-poll subscription :limit limit)))
 
 (defun application-service-subscription-close (subscription)
   "Close control SUBSCRIPTION."
@@ -52,19 +55,23 @@
 
 (defun application-service-dispatch (service request)
   "Dispatch control REQUEST through SERVICE."
-  (control-host-dispatch (%service-host service) request))
+  (%with-service-control-errors
+    (control-host-dispatch (%service-host service) request)))
 
 (defun application-service-request (service method &key params token)
   "Send a control request METHOD to SERVICE."
-  (control-host-request (%service-host service) method :params params :token token))
+  (%with-service-control-errors
+    (control-host-request (%service-host service) method :params params :token token)))
 
 (defun application-service-call (service method &key params token)
   "Invoke control method METHOD on SERVICE and return the unwrapped result."
-  (control-host-call (%service-host service) method :params params :token token))
+  (%with-service-control-errors
+    (control-host-call (%service-host service) method :params params :token token)))
 
 (defun application-service-result (response)
   "Return the payload of response from SERVICE."
-  (control-host-result response))
+  (%with-service-control-errors
+    (control-host-result response)))
 
 ;;; Session facade
 

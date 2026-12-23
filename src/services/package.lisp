@@ -211,12 +211,16 @@
                 #:control-query-method-p
                 #:control-command-method-p
                 #:control-resync-required
+                #:control-resync-required-cursor
+                #:control-resync-required-earliest
                 #:control-protocol-error
                 #:control-protocol-error-code
                 #:control-protocol-error-reason
+                #:control-protocol-error-details
                 #:control-client-error
                 #:control-client-transport-error
                 #:control-remote-error
+                #:control-remote-error-response
                 #:control-host-compact-agent
                 #:control-host-agent-context
                 #:control-host-snapshot
@@ -297,8 +301,9 @@
    #:headless-profile-composition
    #:headless-profile-plugin-directories
    #:headless-profile-effective-plist
-   #:unknown-session
-   #:harness-error
+   #:service-error-kind
+   #:service-unknown-session
+   #:service-read-profile-file
    #:cli-error
    #:cli-error-reason
    #:cli-error-exit-code
@@ -320,9 +325,7 @@
    #:application-service-session
    #:application-service-agent
    #:application-service-approval
-   #:application-service-orchestration
    #:application-service-management
-   #:application-service-diagnostics
    #:application-service-events
    #:application-service-transport
    #:application-service-export
@@ -368,13 +371,13 @@
    #:application-service-new-id
    #:application-service-sleep
    #:application-service-call-with-interrupt-handler
-   #:control-resync-required
-   #:control-protocol-error
-   #:control-protocol-error-code
-   #:control-protocol-error-reason
-   #:control-client-error
-   #:control-client-transport-error
-   #:control-remote-error
+   #:service-control-resync-required
+   #:service-control-error
+   #:service-control-error-code
+   #:service-control-error-reason
+   #:service-control-client-error
+   #:service-control-client-transport-error
+   #:service-control-remote-error
    ;; Session facade
    #:application-service-session-summaries
    #:application-service-session-detail
@@ -449,13 +452,12 @@
    #:application-service-dump-config-data
    #:application-service-dump-schema-data
    #:application-service-default-config-dump
-   #:read-safe-profile-file
    #:application-service-context-report
    #:application-service-export-otlp
    #:application-service-reload
    #:application-service-health-report
-   #:format-health-report
-   #:format-plugin-report
+   #:service-format-health-report
+   #:service-format-plugin-report
    #:application-service-plugin-list
    #:application-service-plugin-add
    #:application-service-plugin-remove

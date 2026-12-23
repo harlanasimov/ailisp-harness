@@ -774,7 +774,9 @@ Delivered:
   ADR-0139 so schema/layer/effective resolution is exclusively owned by
   `ailh-config`; the post-R6 ASDF granularity split in ADR-0140 promotes
   platform, providers, and agent subpackages to standalone systems with exact
-  package-derived dependencies): named priority-ordered layers
+  package-derived dependencies, and ADR-0141 replaces the 12 lower-layer
+  re-exports in `ailh-services` with service-owned UI error/report/profile
+  APIs): named priority-ordered layers
   (defaults < bundle < profile < project < local), schema/type/default/required
   validation, unknown-key rejection, deterministic effective config, schema and
   effective dumps/renderers, and kernel startup configuration diagnostics.

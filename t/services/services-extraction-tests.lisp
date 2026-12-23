@@ -99,3 +99,47 @@
     (let ((response (ailh-services:application-service-request
                      service :snapshot :params '())))
       (is (getf response :ok)))))
+
+(test r507-service-owned-error-api-and-control-error-translation
+  (is (eq :not-found
+          (ailh-services:service-error-kind
+           (make-condition 'ailh-services:service-unknown-session
+                           :session-id "missing"))))
+  (is (eq :not-found
+          (ailh-services:service-error-kind
+           (make-condition 'unknown-session :session-id "missing"))))
+  (is (eq :error
+          (ailh-services:service-error-kind
+           (make-condition 'ailh-services:invalid-cli-arguments
+                           :reason "bad arguments"))))
+  (is (eq :unexpected
+          (ailh-services:service-error-kind (make-condition 'simple-error
+                                                            :format-control "boom"))))
+  (let* ((host (make-control-host :event-limit 1 :auth-token "r507-resync"))
+         (service (ailh-services:ensure-application-service host)))
+    (ailh-services:application-service-emit service :test.r507-one nil)
+    (ailh-services:application-service-emit service :test.r507-two nil)
+    (let ((condition
+            (handler-case
+                (progn
+                  (ailh-services:application-service-follow
+                   service :after 0 :limit 8)
+                  nil)
+              (ailh-services:service-control-resync-required (caught) caught))))
+      (is (not (null condition)))
+      (is (eq :resync-required
+              (ailh-services:service-control-error-code condition)))
+      (is (search "fresh snapshot"
+                  (ailh-services:service-control-error-reason condition)))))
+  (let ((condition
+          (handler-case
+              (progn
+                (ailh-services:application-service-connect-control-client
+                 :host "example.com" :port 1234 :token "r507-token")
+                nil)
+            (ailh-services:service-control-client-transport-error (caught) caught))))
+    (is (not (null condition)))
+    (is (eq :transport-error
+            (ailh-services:service-control-error-code condition)))
+    (is (plusp (length
+                (ailh-services:service-control-error-reason condition))))))

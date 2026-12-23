@@ -11,15 +11,15 @@
   (unless pathname
     (return-from %remote-read-params nil))
   (handler-case
-      (read-safe-profile-file pathname)
+      (service-read-profile-file pathname)
     (error (condition)
       (%usage-error (format nil "Could not read --params-file ~A: ~A" pathname condition)))))
 
 (defun %remote-print-error (context condition)
   (when (cli-context-json-mode-p context)
     (%cli-json-write (cli-context-output context)
-                     (list :error (list :code (control-protocol-error-code condition)
-                                        :message (control-protocol-error-reason condition)))))
+                     (list :error (list :code (service-control-error-code condition)
+                                        :message (service-control-error-reason condition)))))
   (format (cli-context-error-output context) "ailisp-harness: ~A~%" condition)
   (finish-output (cli-context-error-output context)))
 
@@ -75,9 +75,9 @@
                                    command))))))
                  (%print-data (cli-context-output context) result)
                  +exit-ok+)
-             (control-remote-error (condition)
+             (service-control-remote-error (condition)
                (%remote-print-error context condition)
-               (let ((code (control-protocol-error-code condition)))
+               (let ((code (service-control-error-code condition)))
                  (cond
                    ((member code '(:not-found :unknown-approval :unknown-question :no-host)
                             :test #'eq)
@@ -87,7 +87,7 @@
                             :test #'eq)
                     +exit-usage+)
                    (t +exit-error+))))
-             (control-client-transport-error (condition)
+             (service-control-client-transport-error (condition)
                (%remote-print-error context condition)
                +exit-error+))
         (application-service-control-client-close client)))))

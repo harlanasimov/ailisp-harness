@@ -73,6 +73,15 @@
                  (push (%system-boundary-designator-name designator) dependencies))))))))
     (sort (remove-duplicates dependencies :test #'string=) #'string<)))
 
+(defun %system-boundary-defpackage-export-names (form)
+  (let ((export-option
+          (find-if (lambda (option)
+                     (and (consp option)
+                          (eq (first option) :export)))
+                   (cddr form))))
+    (when export-option
+      (mapcar #'%system-boundary-designator-name (rest export-option)))))
+
 (defun %system-boundary-package-names (system)
   (sort (mapcar (lambda (pathname)
                   (let ((form (%system-boundary-defpackage-form pathname)))
@@ -190,3 +199,55 @@
                (sort (%direct-system-dependencies "ailh-product") #'string<))
         "ailh-product must depend on exactly every production module system")
     (is (equal '("ailh-product") (%direct-system-dependencies "ailh")))))
+
+(test services-export-surface-is-service-owned
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (package (find-package :ailh-services))
+         (form (%system-boundary-defpackage-form
+                (merge-pathnames "src/services/package.lisp" root)))
+         (exports (%system-boundary-defpackage-export-names form))
+         (re-exports '()))
+    (is (not (null form)))
+    (is (not (null exports)))
+    (is (= (length exports)
+           (length (remove-duplicates exports :test #'string=)))
+        "ailh-services :export list must not contain duplicate symbols")
+    (do-external-symbols (symbol package)
+      (unless (eq (symbol-package symbol) package)
+        (push (symbol-name symbol) re-exports)))
+    (is (null (sort re-exports #'string<))
+        "ailh-services must not re-export symbols owned by lower layers: ~{~A~^, ~}"
+        re-exports)
+    (dolist (name '("HARNESS-ERROR"
+                    "UNKNOWN-SESSION"
+                    "CONTROL-RESYNC-REQUIRED"
+                    "CONTROL-PROTOCOL-ERROR"
+                    "CONTROL-PROTOCOL-ERROR-CODE"
+                    "CONTROL-PROTOCOL-ERROR-REASON"
+                    "CONTROL-CLIENT-ERROR"
+                    "CONTROL-CLIENT-TRANSPORT-ERROR"
+                    "CONTROL-REMOTE-ERROR"
+                    "READ-SAFE-PROFILE-FILE"
+                    "FORMAT-HEALTH-REPORT"
+                    "FORMAT-PLUGIN-REPORT"))
+      (multiple-value-bind (symbol status) (find-symbol name package)
+        (declare (ignore symbol))
+        (is (not (eq status :external))
+            "old services re-export ~A must not remain external" name)))
+    (dolist (name '("SERVICE-ERROR-KIND"
+                    "SERVICE-UNKNOWN-SESSION"
+                    "SERVICE-CONTROL-RESYNC-REQUIRED"
+                    "SERVICE-CONTROL-ERROR"
+                    "SERVICE-CONTROL-ERROR-CODE"
+                    "SERVICE-CONTROL-ERROR-REASON"
+                    "SERVICE-CONTROL-CLIENT-ERROR"
+                    "SERVICE-CONTROL-CLIENT-TRANSPORT-ERROR"
+                    "SERVICE-CONTROL-REMOTE-ERROR"
+                    "SERVICE-READ-PROFILE-FILE"
+                    "SERVICE-FORMAT-HEALTH-REPORT"
+                    "SERVICE-FORMAT-PLUGIN-REPORT"))
+      (multiple-value-bind (symbol status) (find-symbol name package)
+        (is (eq status :external)
+            "service-owned API ~A must be exported" name)
+        (is (eq package (symbol-package symbol))
+            "service-owned API ~A must be interned in ailh-services" name)))))

@@ -740,7 +740,7 @@ final run summary plist."
                  (resync nil))
              (handler-case
                  (setf batch (application-service-follow service :after cursor :limit 128))
-               (control-resync-required () (setf resync t)))
+               (service-control-resync-required () (setf resync t)))
              (if resync
                  (let* ((snapshot (application-service-snapshot service))
                         (summary (%find-run-summary snapshot run-id)))
