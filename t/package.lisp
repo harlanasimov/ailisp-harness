@@ -356,9 +356,18 @@
                 #:plugin-store-find-descriptor #:plugin-install #:plugin-install-system #:plugin-remove #:plugin-why #:plugin-doctor
                 #:plugin-reload #:plugin-restart #:plugin-store-upgrade #:management-health-report #:runtime-reload-all #:format-health-report)
   (:import-from #:ailh-observability
-                #:invalid-otlp-config #:otlp-export-error #:make-otlp-exporter #:otlp-exporter-endpoint #:otlp-exporter-traces-endpoint #:otlp-exporter-metrics-endpoint
+                #:observability-error #:invalid-otlp-config #:otlp-export-error #:make-otlp-exporter #:otlp-exporter-endpoint #:otlp-exporter-traces-endpoint #:otlp-exporter-metrics-endpoint
                 #:otlp-export-events #:otlp-export-session-log #:otlp-trace-payload #:otlp-metrics-payload #:session-telemetry-summary #:otlp-export-traces
-                #:otlp-export-metrics #:make-otlp-telemetry-exporter #:otlp-telemetry-span-payload #:otlp-telemetry-metrics-payload #:otlp-telemetry-logs-payload)
+                #:otlp-export-metrics #:make-otlp-telemetry-exporter #:otlp-telemetry-span-payload #:otlp-telemetry-metrics-payload #:otlp-telemetry-logs-payload
+                #:invalid-provenance-record #:invalid-cost-record #:invalid-observability-hook
+                #:make-provenance-record #:provenance-record-id #:provenance-record-run-id #:provenance-record-source-type #:provenance-record-source-id
+                #:provenance-record-source-version #:provenance-record-content-hash #:provenance-record-parent-references #:provenance-record-trust-level
+                #:provenance-record-timestamp #:provenance-record-metadata #:provenance-record-data #:provenance-record-from-data #:provenance-record-attributes
+                #:provenance-hook #:provenance-hook-id #:apply-provenance-hook #:make-function-provenance-hook #:normalize-provenance-hooks #:collect-provenance-records
+                #:make-cost-record #:cost-record-id #:cost-record-run-id #:cost-record-operation-id #:cost-record-type #:cost-record-provider
+                #:cost-record-quantity #:cost-record-unit #:cost-record-amount #:cost-record-currency #:cost-record-pricing-version
+                #:cost-record-calculation-source #:cost-record-timestamp #:cost-record-metadata #:cost-record-data #:cost-record-from-data #:cost-record-attributes
+                #:cost-hook #:cost-hook-id #:apply-cost-hook #:make-function-cost-hook #:normalize-cost-hooks #:collect-cost-records #:aggregate-cost-records)
   (:import-from #:ailh-orchestration
                 #:subagent #:make-subagent #:subagent-id #:subagent-provider-id
                 #:subagent-model #:subagent-system-prompt #:subagent-tool-registry #:subagent-scope #:subagent-tool-executor #:subagent-max-turns

@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Package dependency edges | 208 |
+| Package dependency edges | 209 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5599 |
-| Production Lisp source files | 368 |
-| Production Lisp source | 103926 |
+| Total exported symbols | 5650 |
+| Production Lisp source files | 371 |
+| Production Lisp source | 104699 |
 
 ## 3. Per-package export counts
 
@@ -78,6 +78,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-workflow` | 102 |
 | `ailh-cli` | 98 |
 | `ailh-telemetry` | 91 |
+| `ailh-observability` | 89 |
 | `ailh-protocols` | 79 |
 | `ailh-agent-protocol` | 67 |
 | `ailh-config` | 67 |
@@ -88,7 +89,6 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-attachments` | 50 |
 | `ailh-builtins` | 42 |
 | `ailh-json` | 39 |
-| `ailh-observability` | 38 |
 | `ailh-product-adapter` | 35 |
 | `ailh-ir` | 32 |
 | `ailh-agent-codec` | 25 |
@@ -110,9 +110,12 @@ skills domain into `ailh-skills` (approved 56-symbol
 facade) and removed its 62 symbols from orchestration; R4-05 split the large
 orchestration modules by responsibility and made the final two excluded
 internal helpers non-exported, reducing orchestration to its approved
-474-export facade; the current baseline is 474 orchestration exports,
-102 workflow exports, 56 skills exports, and 5599 total exports. The reviewed
-mapping and approved split budgets are in the
+474-export facade; R5-01 extracted observability into the standalone
+`ailh-observability` system (`src/observability/`), preserving its existing 38
+exports and adding provenance/cost records, hooks, conditions, and aggregation
+(89 exports total). The current baseline is 474 orchestration exports, 102
+workflow exports, 56 skills exports, 89 observability exports, and 5650 total
+exports. The reviewed mapping and approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
@@ -149,7 +152,7 @@ the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **38 packages, 208 edges, and 0 cycles**. R0-03
+The package dependency graph has **38 packages, 209 edges, and 0 cycles**. R0-03
 forbidden-dependency rules currently have **0 unlisted violations** and **2
 explicit temporary exceptions**:
 

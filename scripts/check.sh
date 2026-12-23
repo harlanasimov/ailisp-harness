@@ -23,6 +23,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-skills" :force t)' \
   --eval '(asdf:compile-system "ailh-workflow" :force t)' \
   --eval '(asdf:compile-system "ailh-integrations" :force t)' \
+  --eval '(asdf:compile-system "ailh-observability" :force t)' \
   --eval '(asdf:compile-system "ailh-control" :force t)' \
   --eval '(asdf:compile-system "ailh-cli" :force t)' \
   --eval '(asdf:compile-system "ailh-product" :force t)' \

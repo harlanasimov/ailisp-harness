@@ -54,11 +54,15 @@ extracted skill definitions, selection, descriptor loading, layered catalogs,
 lazy loader binding, conditions, and the skill descriptor adapter into the
 standalone `ailh-skills` package/system under `src/skills/` (workflow,
 product-adapter, and runtime import the skills facade; orchestration has no
-skill files or skills dependency); the current production graph has 38
-packages, 208 edges, and no cycles.
+skill files or skills dependency); R5-01 extracted observability into the
+standalone `ailh-observability` system under `src/observability/`, adding a
+platform-time import edge for provenance/cost timestamps while keeping
+observability dependent only on kernel/foundation/session protocols and removing
+the module from control ownership; the current production graph has 38
+packages, 209 edges, and no cycles.
 
 ```text
-Package dependency graph: 38 packages, 208 edges
+Package dependency graph: 38 packages, 209 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -82,7 +86,7 @@ Package dependency graph: 38 packages, 208 edges
   ailh-llm -> ailh-config, ailh-ir, ailh-kernel, ailh-platform, ailh-telemetry
   ailh-llm-providers -> ailh-config, ailh-ir, ailh-json, ailh-kernel, ailh-llm, ailh-platform, ailh-transport
   ailh-management -> ailh-config, ailh-kernel, ailh-runtime
-  ailh-observability -> ailh-event-registry, ailh-json, ailh-kernel, ailh-session, ailh-telemetry, ailh-transport
+  ailh-observability -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-session, ailh-telemetry, ailh-transport
   ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)

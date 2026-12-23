@@ -3,6 +3,8 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+)
+  (:import-from #:ailh-platform
+                #:platform-universal-time)
   (:import-from #:ailh-session
                 #:session-log
                 #:session-handle
@@ -47,7 +49,7 @@
                 #:export-telemetry-logs
                 #:telemetry-exporter-health
                 #:dispose-telemetry-exporter)
-  (:documentation "Optional OTLP/HTTP log/event exporter; session logs remain the primary durable record.")
+  (:documentation "Observability bridge: event/span derivation, optional OTLP/HTTP exporters, provenance and cost hooks, and future evaluation/quality extension seams. Session logs remain the durable source of truth.")
   (:export
    #:observability-error
    #:observability-error-reason
@@ -86,4 +88,55 @@
    #:otlp-telemetry-logs-payload
    #:otlp-export-collected-spans
    #:otlp-export-collected-metrics
-   #:otlp-export-collected-logs))
+   #:otlp-export-collected-logs
+   #:invalid-provenance-record
+   #:invalid-cost-record
+   #:invalid-observability-hook
+   #:provenance-record
+   #:make-provenance-record
+   #:provenance-record-id
+   #:provenance-record-run-id
+   #:provenance-record-source-type
+   #:provenance-record-source-id
+   #:provenance-record-source-version
+   #:provenance-record-content-hash
+   #:provenance-record-parent-references
+   #:provenance-record-trust-level
+   #:provenance-record-timestamp
+   #:provenance-record-metadata
+   #:provenance-record-data
+   #:provenance-record-from-data
+   #:provenance-record-attributes
+   #:provenance-hook
+   #:provenance-hook-id
+   #:apply-provenance-hook
+   #:function-provenance-hook
+   #:make-function-provenance-hook
+   #:normalize-provenance-hooks
+   #:collect-provenance-records
+   #:cost-record
+   #:make-cost-record
+   #:cost-record-id
+   #:cost-record-run-id
+   #:cost-record-operation-id
+   #:cost-record-type
+   #:cost-record-provider
+   #:cost-record-quantity
+   #:cost-record-unit
+   #:cost-record-amount
+   #:cost-record-currency
+   #:cost-record-pricing-version
+   #:cost-record-calculation-source
+   #:cost-record-timestamp
+   #:cost-record-metadata
+   #:cost-record-data
+   #:cost-record-from-data
+   #:cost-record-attributes
+   #:cost-hook
+   #:cost-hook-id
+   #:apply-cost-hook
+   #:function-cost-hook
+   #:make-function-cost-hook
+   #:normalize-cost-hooks
+   #:collect-cost-records
+   #:aggregate-cost-records))

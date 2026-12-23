@@ -112,6 +112,10 @@
     :serial t
     :components ((:file "integrations-m17-tests")
                  (:file "m25-advanced-protocol-tests")))
+   (:module "observability"
+    :pathname "observability"
+    :serial t
+    :components ((:file "observability-tests")))
    (:module "control"
     :pathname "control"
     :serial t

@@ -115,6 +115,10 @@
   :in :ailh-orchestration
   :description "M15 layered skill catalog, durable tasks, planning, background jobs, managed subagents, and durable workflows.")
 
+(def-suite :ailh-observability
+  :in :ailh
+  :description "Observability event bridge, OTLP export, provenance/cost hooks, and extension-seam tests.")
+
 (def-suite :ailh-control
   :in :ailh
   :description "Emacs/SLY control plane and inspection tests.")

@@ -19,3 +19,15 @@
                      (otlp-export-error-status condition)
                      (observability-error-reason condition))))
   (:documentation "Signaled when an OTLP HTTP export request fails."))
+
+(define-condition invalid-provenance-record (observability-error)
+  ()
+  (:documentation "Signaled when a provenance record is malformed or not safe serializable."))
+
+(define-condition invalid-cost-record (observability-error)
+  ()
+  (:documentation "Signaled when a cost record is malformed or not safe serializable."))
+
+(define-condition invalid-observability-hook (observability-error)
+  ()
+  (:documentation "Signaled when an observability hook or hook result is invalid."))

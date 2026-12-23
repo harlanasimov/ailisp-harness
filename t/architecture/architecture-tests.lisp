@@ -993,12 +993,90 @@
             "orchestration source ~A references out-of-scope package ~A"
             (file-namestring pathname) forbidden)))))
 
+(defun %r501-files-under (relative)
+  (labels ((walk (directory)
+             (append (uiop:directory-files directory "*.lisp")
+                     (mapcan (lambda (subdirectory)
+                               (walk subdirectory))
+                             (uiop:subdirectories directory)))))
+    (let ((target (merge-pathnames relative
+                                   (asdf:system-source-directory "ailh"))))
+      (when (uiop:directory-exists-p target)
+        (walk target)))))
+
+(test r501-observability-extraction-and-dependency-boundaries
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (observability-dir (merge-pathnames "src/observability/" root)))
+    (is (probe-file (merge-pathnames "ailh-observability.asd" root))
+        "ailh-observability must be a standalone ASDF system")
+    (is (uiop:directory-exists-p observability-dir)
+        "observability source must live under src/observability/")
+    (is (not (uiop:directory-exists-p
+              (merge-pathnames "src/control/observability/" root)))
+        "src/control/observability/ must be removed after R5-01")
+    (dolist (file '("package.lisp" "conditions.lisp" "support.lisp" "otlp.lisp"
+                    "telemetry.lisp" "telemetry-bridge.lisp"
+                    "provenance.lisp" "cost.lisp"))
+      (is (probe-file (merge-pathnames file observability-dir))
+          "missing observability source ~A" file)))
+  (let ((dependencies (%direct-system-dependencies "ailh-observability")))
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-session"))
+      (is (member required dependencies :test #'string=)
+          "ailh-observability must depend on ~A" required))
+    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+                         "ailh-protocols" "ailh-management" "ailh-product"
+                         "ailh-product-adapter" "ailh-cli" "ailh-llm"
+                         "ailh-tools" "ailh-agent" "ailh-orchestration"
+                         "ailh-workflow" "ailh-skills"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "ailh-observability must not depend on ~A" forbidden)))
+  (let ((control-asd (uiop:read-file-string
+                      (merge-pathnames "ailh-control.asd"
+                                       (asdf:system-source-directory "ailh"))))
+        (product-asd (uiop:read-file-string
+                      (merge-pathnames "ailh-product.asd"
+                                       (asdf:system-source-directory "ailh"))))
+        (root-asd (uiop:read-file-string
+                   (merge-pathnames "ailh.asd"
+                                    (asdf:system-source-directory "ailh")))))
+    (is (search "\"ailh-observability\"" control-asd)
+        "ailh-control must depend on ailh-observability")
+    (is (not (search "(:module \"observability\"" control-asd))
+        "ailh-control must not keep an observability module")
+    (is (search "\"ailh-observability\"" product-asd)
+        "ailh-product must depend on ailh-observability")
+    (is (search "\"ailh-observability\"" root-asd)
+        "ailh.asd must register ailh-observability for local loading"))
+  (dolist (domain '("kernel" "foundation" "llm" "content" "security"
+                    "execution" "tools" "builtins" "agent" "persistence"
+                    "session" "agent-lifecycle" "orchestration" "skills"
+                    "workflow" "integrations"))
+    (dolist (pathname (%r501-files-under (format nil "src/~A/" domain)))
+      (let ((source (uiop:read-file-string pathname)))
+        (is (not (search "ailh-observability" source))
+            "capability source ~A must not import ailh-observability"
+            (namestring pathname))
+        (is (not (search "make-otlp-exporter" source))
+            "capability source ~A must not reference OTLP exporter implementation"
+            (namestring pathname)))))
+  (dolist (pathname (%r501-files-under "src/observability/"))
+    (let ((source (string-downcase (uiop:read-file-string pathname))))
+      (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+                           "ailh-protocols" "ailh-management" "ailh-product"
+                           "ailh-product-adapter" "ailh-cli" "ailh-llm"
+                           "ailh-tools" "ailh-agent" "ailh-orchestration"
+                           "ailh-workflow" "ailh-skills"))
+        (is (not (search forbidden source))
+            "observability source ~A references out-of-scope package ~A"
+            (file-namestring pathname) forbidden)))))
+
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
                       "ailh-builtins" "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
-                      "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-control" "ailh-cli"
+                      "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
+                      "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)

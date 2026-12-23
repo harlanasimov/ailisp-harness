@@ -374,6 +374,22 @@ demonstrate the complete path end-to-end offline.
      policy evaluation to `src/execution/adapters/`, execution backends, tool
      handlers, or prompts; keep `ailh-security` free of concrete identity or
      governance dependencies.
+10. **Observability, provenance, cost, and evaluation seams**
+   - Keep generic telemetry context/records/collector in
+     `src/foundation/telemetry/` (`ailh-telemetry`); keep the session-event
+     span/metric bridge, OTLP exporters, and provenance/cost hooks in
+     `src/observability/` (`ailh-observability`).
+   - Capability domains do not import `ailh-observability` or OTLP exporter
+     implementation. Attach provenance/cost hooks explicitly through `:hooks`
+     on `collect-provenance-records`/`collect-cost-records` using validated
+     `provenance-record`/`cost-record` records and safe-data metadata; do not
+     add a mutable global hook registry.
+   - Future evaluation and quality work (`future-evaluation`,
+     `future-quality`) consumes telemetry/provenance/cost/session records,
+     lives outside execution adapters and observability core, and does not add
+     evaluator or model-provider dependencies to `ailh-observability`; follow
+     the R5-01 extension-seam section in
+     [Architecture](architecture.md#future-evaluation-and-quality-extension-seams-r5-01).
 
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
@@ -396,7 +412,8 @@ demonstrate the complete path end-to-end offline.
 | Durable sequential/versioned workflows, approvals, timers/signals, retries/compensation, projections, workflow codecs | `src/workflow/` (`ailh-workflow`) |
 | Product adapter (orchestration runtime, model tools, projections, workflow loading) | `src/control/product-adapter/` (`ailh-product-adapter`) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
-| Built-ins, runtime, management, control, services, protocols, observability | `src/control/` (`ailh-control`) |
+| Observability event/span bridge, OTLP exporters, provenance/cost hooks, evaluation/quality seams | `src/observability/` (`ailh-observability`) |
+| Runtime, management, control, services, protocols, product adapter | `src/control/` (`ailh-control`) |
 | CLI and interactive interfaces | `src/cli/` (`ailh-cli`) |
 | Full product umbrella | `ailh-product` |
 | Emacs interface | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
@@ -411,9 +428,9 @@ t/
 ├── package.lisp, suite.lisp   # test package and FiveAM suite hierarchy
 ├── support/                   # shared helpers, conformance sample module, test plugins, mock servers
 ├── fixtures/                  # deterministic test data
-├── kernel/, foundation/, llm/, content/, execution/, tools/, builtins/, agent/,
-│   session/, agent-lifecycle/, orchestration/, integrations/, control/, cli/,
-│   plugins/, acceptance/, conformance/, architecture/
+├── kernel/, foundation/, llm/, content/, security/, execution/, tools/, builtins/, agent/,
+│   session/, agent-lifecycle/, orchestration/, integrations/, observability/,
+│   control/, cli/, plugins/, acceptance/, conformance/, architecture/
 ├── property/                  # property-style invariants (:ailh-property)
 ├── portability/               # adapter/encoding portability (:ailh-portability)
 └── stress/                    # bounded stress workloads (:ailh-stress)
@@ -444,6 +461,14 @@ uncertain policy handling, timeout/cancellation, sandbox/quota/isolation
 policy, audit correlation, external adapter errors, and portability
 boundaries. `ailh-tools` tests stay under `t/tools/`, and first-party built-in
 tool tests live under `t/builtins/`.
+
+Observability changes must extend
+`t/observability/observability-tests.lisp` (`:ailh-observability`), covering
+OTLP payload/batching/errors, the collector-to-OTLP bridge, provenance/cost
+record validation and hooks, deterministic cost aggregation, and documented
+extension seams. Generic telemetry context/collector tests remain with
+foundation/LLM telemetry tests, and architecture tests enforce that capability
+domains do not import `ailh-observability` or OTLP exporter implementations.
 
 Orchestration/workflow/skills changes must extend
 `t/conformance/orchestration-conformance-tests.lisp`

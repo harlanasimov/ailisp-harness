@@ -26,6 +26,7 @@
                       "ailh-session"
                       "ailh-orchestration"
                       "ailh-integrations"
+                      "ailh-observability"
                       "ailh-control"
                       "ailh-cli"
                       "ailh-product"

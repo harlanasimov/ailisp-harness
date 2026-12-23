@@ -584,7 +584,7 @@ release smoke checks.
   only when present (v1 fixture compatible). Runtime assembly installs a model
   gateway and reports its health; MCP sampling routes through it.
 - **Optional OTLP bridge:** existing session-log OTLP log/trace/metric APIs are
-  unchanged; `otlp-telemetry-exporter` (`src/control/observability/telemetry-bridge.lisp`)
+  unchanged; `otlp-telemetry-exporter` (`src/observability/telemetry-bridge.lisp`)
   implements the generic exporter protocol over the shared HTTP transport for
   collected spans, metrics, and logs without adding a provider/transport
   dependency to observability.
@@ -942,7 +942,7 @@ release/executable smoke checks.
   [--port N]`, and CLI `remote` (`ping|capabilities|snapshot|follow|approvals|
   questions|request METHOD [--params-file FILE]`) mapping remote codes to exit
   codes. Single-user loopback/tunneled design, not multi-user/TLS deployment.
-- **OTLP traces/metrics (`src/control/observability/telemetry.lisp`):**
+- **OTLP traces/metrics (`src/observability/telemetry.lisp`):**
   deterministic `otlp-trace-payload` turn/step spans with trace/span IDs,
   parent relationships, status, token attributes, and timestamp-function
   fallback; `otlp-metrics-payload` cumulative session counters/token sums;

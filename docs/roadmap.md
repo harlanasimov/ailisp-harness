@@ -988,7 +988,7 @@ Delivered:
   `diagnostics report`, and `export otlp`, with options `--with-messages`,
   `--with-trace`, `--case-sensitive`, `--endpoint`, `--header`,
   `--max-records`.
-- New `ailh-observability` ASDF system (`src/control/observability/`) with
+- New `ailh-observability` ASDF system (`src/observability/`) with
   `otlp-exporter`, validated OTLP/HTTP configuration, OTLP JSON log payloads
   (resource/scope/attributes/optional timestamps), bounded batching, injected
   transport or curl HTTP POST, and typed `observability-error`/

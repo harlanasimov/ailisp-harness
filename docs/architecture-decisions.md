@@ -3234,7 +3234,7 @@ to the session-log format.
   fixture bytes and decode compatibility.
 - Keep OTLP optional and provider-transport-independent: existing session-log
   OTLP logs/traces/metrics APIs remain unchanged, and
-  `src/control/observability/telemetry-bridge.lisp` adds an
+  `src/observability/telemetry-bridge.lisp` adds an
   `otlp-telemetry-exporter` implementing the generic telemetry exporter
   protocol over the shared HTTP transport for collected spans, metrics, and
   logs. Observability gains only a `ailh-telemetry` dependency; no
@@ -4224,7 +4224,7 @@ code moves, otherwise new modules can recreate the same coupling.
   | L2 | `orchestration` | `src/orchestration/` (slim to coordination/tasks in R4) |
   | L2 | `workflow` / `skills` | Currently inside `src/orchestration/`; extract in R4 |
   | L2 | `integrations` | `src/integrations/` |
-  | L2 | `observability` | `src/control/observability/` (extract to `src/observability/` in R5) |
+  | L2 | `observability` | `src/observability/` (extracted from `src/control/observability/` in R5-01) |
   | L2 | future `memory` / `governance` / `dsl` | No current directory; add only through M36/M39/M37 after gates |
   | L3 | `runtime` / `management` / `services` / `protocols` | `src/control/runtime/`, `management/`, `services/`, `protocols/` (extract in R5) |
   | L3 | `control` | `src/control/` root and `src/control/host-services/` (host/plane/client/transport/inspect/human commands) |
@@ -5673,3 +5673,68 @@ dependency guard.
   and dependency boundaries against regressions.
 - The tests run deterministically offline and leave no global or filesystem
   state; production metrics and facade budgets remain unchanged.
+
+## ADR-0125: Extract observability into a standalone system with provenance/cost hooks and evaluation seams (R5-01)
+
+**Status:** Accepted (R5-01)
+
+**Context:** `ailh-observability` existed only as a package/module inside
+`ailh-control` even though architecture documents described it as a separate
+system. The observability implementation already stayed independent of provider
+and control internals, while provenance and cost contracts from RFC-0011 and
+future evaluation/quality attachment points had no explicit owner. Keeping
+observability under control forced capability packaging and tests to treat
+control as its owner and made boundaries hard to enforce.
+
+**Decision:**
+
+- Extract `src/control/observability/` into the standalone `ailh-observability`
+  ASDF system under `src/observability/` with serial components: `package`,
+  `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`,
+  `provenance`, and `cost`. Dependencies are limited to `ailh-kernel`,
+  `ailh-foundation`, and `ailh-session`; `ailh-control` and `ailh-product`
+  depend on it instead of hosting its module, and `ailh.asd`, `scripts/check.sh`,
+  and `scripts/coverage-run.lisp` register it for loading/coverage.
+- Keep generic telemetry context, records, bounded collector, and exporter
+  protocol in `ailh-foundation` (`ailh-telemetry`). The observability system owns
+  only the session-event span/metric bridge, OTLP/HTTP JSON exporters
+  (`otlp-exporter`, `otlp-telemetry-exporter`), provenance/cost records, and
+  their hook protocols.
+- Add RFC-0011-inspired `provenance-record` and `cost-record` CLOS records with
+  strict validation, safe-data metadata copies, portable data roundtrips, and
+  deterministic telemetry attributes. Add explicit `provenance-hook`/`cost-hook`
+  protocols and `collect-provenance-records`/`collect-cost-records` with
+  injected `:hooks` (no global mutable hook registry), plus deterministic
+  `aggregate-cost-records` totals/counts. New conditions
+  `invalid-provenance-record`, `invalid-cost-record`, and
+  `invalid-observability-hook` derive from `observability-error`, and a bounded
+  shared validation/support module prevents duplication.
+- Document future evaluation and quality seams in architecture and
+  `docs/observability.md`: future `future-evaluation`/`future-quality` modules
+  consume session/telemetry/provenance/cost records through injected hooks,
+  collector listeners, or exporter/persistence boundaries. They stay outside
+  execution adapters and observability core; no evaluator engine, datasets,
+  scoring, quality judgments, or LLM-as-judge dependencies are added.
+- Add `t/observability/observability-tests.lisp` (`:ailh-observability`) with
+  offline tests for OTLP log/trace/metric payloads and errors, the
+  collector-to-OTLP bridge, provenance/cost validation/roundtrips/hooks,
+  deterministic aggregation, and extension-seam documentation. Add architecture
+  guards proving the old control module is gone, system dependencies stay
+  downward, capability domains do not import `ailh-observability` or OTLP
+  exporter implementation, and observability sources do not reference
+  out-of-scope packages.
+
+**Consequences:**
+
+- Observability is independently loadable and testable; capability domains keep
+  depending on foundation telemetry only, and application services consume the
+  public observability system through the existing `ailh-control` dependency.
+- Baseline metrics become 38 packages, 209 edges, 0 cycles, 5650 exported
+  symbols, 371 source files / 104699 production lines; `ailh-observability`
+  exports 89 symbols (38 preserved + 51 provenance/cost/hook/condition exports).
+- Existing OTLP log/trace/metric semantics, CLI export behavior, session log
+  compatibility, and error condition superclass are preserved; only new
+  provenance/cost records, hooks, and conditions are added.
+- Evaluation and quality remain intentionally unimplemented seams; future
+  modules must add versioned schemas/migrations and offline tests without
+  adding evaluator/model dependencies to `ailh-observability`.

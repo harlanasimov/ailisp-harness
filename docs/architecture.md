@@ -37,7 +37,8 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-skills` | `src/skills/` | skill definitions, registries, selection, layered catalogs, lazy loading, and tool binding |
 | `ailh-workflow` | `src/workflow/` | durable sequential and versioned DAG workflows, approvals, timers/signals, retry/compensation, projections, and workflow persistence codecs |
 | `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
-| `ailh-control` | `src/control/` | runtime, management, control plane, services, protocols, observability, product adapter |
+| `ailh-observability` | `src/observability/` | span/event bridge, OTLP/HTTP JSON exporters, provenance/cost hooks, and evaluation/quality extension seams |
+| `ailh-control` | `src/control/` | runtime, management, control plane, services, protocols, product adapter |
 | `ailh-cli` | `src/cli/` | CLI and interactive interfaces |
 | `ailh-product` | all of the above | complete product umbrella |
 
@@ -81,7 +82,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
 | L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 56-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, and skill definition adapter; imports kernel/foundation, LLM, tools, agent, and session protocols only |
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
-| L2 Capability domain | `observability` | `src/control/observability/` (`ailh-observability`) | Extract to `src/observability/` in R5; keep generic telemetry context in foundation |
+| L2 Capability domain | `observability` | `src/observability/` (`ailh-observability`) | Extracted in R5-01: event/span/metric bridge, OTLP exporters, provenance/cost hooks, and future evaluation/quality seams; generic telemetry context remains in foundation |
 | L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
 | L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; imports public orchestration/skills/workflow and tools/agent/session/platform/kernel APIs only |
 | L3 Application and control | `runtime` | `src/control/runtime/` (`ailh-runtime`) | Extract composition root to `src/runtime/` in R5 |
@@ -144,9 +145,10 @@ Capability-specific target edges:
 
 The current repository has known legacy edges (for example
 `ailh-builtins` to `ailh-execution-adapters` and `ailh-integrations` to
-`ailh-llm-providers`, plus `control` ownership of observability until R5).
-R0-03 records these as explicit temporary exceptions and removes them according
-to the roadmap gates; new violations must fail. The
+`ailh-llm-providers`). Observability was extracted from `ailh-control` in R5-01
+and now depends only on kernel, foundation, and session protocols. R0-03
+records the remaining edges as explicit temporary exceptions and removes them
+according to the roadmap gates; new violations must fail. The
 R0-02 package dependency baseline and the offline cycle check are documented in
 [Package Dependency Graph](package-dependencies.md) and run with
 `./scripts/check-package-dependencies.sh`. R0-03 enforces the forbidden
@@ -923,7 +925,8 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
 | `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, and retained subagents (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP client/manager, and guarded integration tools |
-| `ailh-control` | `src/control/` | Default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and observability (`observability/`) |
+| `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
+| `ailh-control` | `src/control/` | Default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and product adapter |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
 | `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
 | `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
@@ -1460,13 +1463,23 @@ The remaining `ailh-control` modules load serially:
 
 Load order inside `ailh-observability` is serial:
 
-1. `package.lisp` — exports OTLP exporter classes/accessors and conditions.
-2. `conditions.lisp` — invalid OTLP configuration and export failure conditions.
-3. `otlp.lisp` — endpoint/header/signal validation, OTLP JSON log payload
+1. `package.lisp` — exports OTLP exporter classes/accessors, conditions,
+   provenance/cost records, and hook protocols.
+2. `conditions.lisp` — invalid OTLP configuration, export failure, and
+   provenance/cost/hook validation conditions.
+3. `support.lisp` — bounded safe-data validation, callable/hook checks, and
+   event-info helpers shared by hook collection.
+4. `otlp.lisp` — endpoint/header/signal validation, OTLP JSON log payload
    construction, batching, HTTP POST via injected transport or curl, typed errors.
-4. `telemetry.lisp` — deterministic OTLP trace spans/metrics derived from session
+5. `telemetry.lisp` — deterministic OTLP trace spans/metrics derived from session
    events via registered telemetry summary/span handlers, trace/metric export
    helpers.
+6. `telemetry-bridge.lisp` — `otlp-telemetry-exporter` adapter implementing
+   generic telemetry collector exporter methods for spans, metrics, and logs.
+7. `provenance.lisp` — RFC-0011 provenance records, validation/data roundtrip,
+   and explicit provenance hook collection.
+8. `cost.lisp` — RFC-0011 cost records, validation/data roundtrip, explicit cost
+   hook collection, and deterministic run-level aggregation.
 
 Load order inside `ailh-builtins` (`src/builtins/`) is serial:
 
@@ -1699,7 +1712,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
 | `ailh-control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
-| `ailh-observability` | OTLP/HTTP JSON log exporter, payload/batch construction, export conditions |
+| `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
 | `ailh-runtime` | Profile v2 runtime config/schema, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, slash commands, TUI facade, stdio control server, exit codes |
 | `ailh-plugin-example` | Example plugin and its greeting service |
@@ -3612,7 +3625,7 @@ the agent, tools, integrations, execution, and session events.
   only when present, so events outside a telemetry context and existing v1
   fixtures remain byte-compatible; decode restores optional fields.
 - Existing session-log OTLP log/trace/metric export is unchanged. The optional
-  `src/control/observability/telemetry-bridge.lisp` adds `otlp-telemetry-exporter`
+  `src/observability/telemetry-bridge.lisp` adds `otlp-telemetry-exporter`
   implementing the generic telemetry exporter methods over the shared HTTP
   transport for collected spans, metrics, and logs, without adding a provider
   or transport implementation dependency.
@@ -3629,6 +3642,45 @@ the agent, tools, integrations, execution, and session events.
 - Agent/session correlation fields are attached from the current dynamic
   context; events created before a run (for example initial conversation
   projections) remain uncorrelated. OTLP protobuf/gRPC is still unsupported.
+
+### Future evaluation and quality extension seams (R5-01)
+
+R5-01 extracts observability into the standalone `ailh-observability` system
+under `src/observability/` and documents where future evaluation and quality
+work attaches. Generic telemetry records/context/collector stay in
+`ailh-telemetry` (`src/foundation/telemetry/`); the event-to-span/metric bridge,
+OTLP exporters, and provenance/cost hooks live in `ailh-observability`; durable
+session logs remain the source of truth. No new protocol, registry, package, or
+feature implementation is added here: the existing records, hooks, telemetry
+collector, and session-event protocols are the seams.
+
+| Area | Current contract/seam | Future owner and attachment point | Invariant |
+| --- | --- | --- | --- |
+| Evaluation records | `provenance-record` (`:source-type :evaluation-record`), `cost-record`, session events, and telemetry context/records | Future `future-evaluation` modules attach through explicit `provenance-hook`/`cost-hook` injection (`collect-provenance-records`/`collect-cost-records`), session-event consumers, or collector listeners; they own evaluator definitions, datasets, scoring, and evaluation reports | Evaluation consumes observability records/events; observability never evaluates model output, invokes an evaluator, or depends on a model-provider package |
+| Quality signals and reports | `telemetry-metric`/`telemetry-log`, `provenance-record`, `cost-record`, deterministic `aggregate-cost-records` | Future `future-quality` modules derive quality reports from versioned session/provenance/cost data and publish results through injected exporter or persistence boundaries | Quality signals are derived and never mutate session history; score/quality schemas require versioned serialization and explicit migrations; quality modules remain outside execution adapters |
+| Exporter and sink boundaries | `telemetry-exporter` protocol plus `otlp-telemetry-exporter`, `otlp-exporter`, `otlp-log-payload`/trace/metric payload helpers | Alternative OTLP/HTTP, trace/metric, or quality exporters implement the generic exporter protocol or injected hooks outside capability domains and application services | Capability domains do not import `ailh-observability`; exporter failures never alter session durability or agent behavior; observability exports are synchronous and outbound only |
+
+#### Current non-goals and dependency direction
+
+- Not implemented in R5-01: an evaluator engine, datasets, scoring/ranking,
+  LLM-as-judge, quality judgments, evaluation persistence, human review
+  workflow, or quality dashboards. `future-evaluation` and `future-quality` are
+  named extension seams only.
+- No new evaluator, model, or exporter dependency is added to
+  `ailh-observability`; its ASDF dependencies are limited to `ailh-kernel`,
+  `ailh-foundation`, and `ailh-session`, and its sources import no `control`,
+  `runtime`, `services`, `protocols`, `management`, `cli`, `product`, `llm`,
+  `tools`, `agent`, `orchestration`, `workflow`, or `skills` package.
+- Provenance and cost hooks are injected explicitly through `:hooks` on
+  `collect-provenance-records`/`collect-cost-records` with no global mutable
+  hook registry. Hook inputs expose event type, sequence, turn, step, session
+  id, the event, and its encoded form; outputs are validated safe plists or
+  records, and invalid outputs signal `invalid-observability-hook` or the
+  corresponding record condition.
+- Changing provenance, cost, or telemetry record schemas requires versioned
+  serialization or migrations; offline contract tests live under
+  `t/observability/observability-tests.lisp` (`:ailh-observability`) and
+  architecture guards in `t/architecture/architecture-tests.lisp`.
 
 ## Unified execution backends and security manager (M32)
 
@@ -4894,7 +4946,7 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
   `:provider-capability-catalog`. This is not multi-user/TLS deployment; remote
   hosts are expected to be reached via SSH/local port forwarding.
 
-### OTLP traces, metrics, and telemetry summary (`src/control/observability/telemetry.lisp`)
+### OTLP traces, metrics, and telemetry summary (`src/observability/telemetry.lisp`)
 
 - `otlp-trace-payload` derives deterministic `resourceSpans` from session events:
   turn spans and child model/tool step spans (only step-start/end and assistant
@@ -4947,8 +4999,9 @@ advertise `:session-projections`, `:session-search`, `:error-codes`, and
 
 ### OTLP/HTTP JSON log exporter
 
-`ailh-observability` is a separate ASDF system depending on the core
-kernel, session, and providers systems. `otlp-exporter` validates an absolute
+`ailh-observability` is a separate ASDF system (`src/observability/`, extracted
+from `ailh-control` in R5-01) depending only on `ailh-kernel`,
+`ailh-foundation`, and `ailh-session`. `otlp-exporter` validates an absolute
 `http(s)` endpoint, explicit header alist, service/scope/version metadata,
 positive timeout, record batch limit, and transport. `otlp-log-payload` builds
 an OTLP JSON `resourceLogs` payload (canonical event S-expression bodies plus
@@ -5797,8 +5850,10 @@ continue to use the existing M4/M11 condition hierarchy.
 
 M18 adds `observability-error` with `invalid-otlp-config` and
 `otlp-export-error` (carrying HTTP status and exported-record count) in
-`ailh-observability`. The control error-code reference is documentation
-data, not a new condition hierarchy.
+`ailh-observability`; R5-01 adds `invalid-provenance-record`,
+`invalid-cost-record`, and `invalid-observability-hook` beneath the same
+condition hierarchy (all carry `observability-error-reason`). The control
+error-code reference is documentation data, not a new condition hierarchy.
 
 Conditions carry reader accessors for programmatic inspection. Replayed trace
 conditions use `session-replayed-condition`, a direct `error` subclass carrying
