@@ -217,7 +217,7 @@
                  (is (member "SHARED" (getf skills :ids) :test #'string=))
                  (is (member "WORKSPACE-ONLY" (getf skills :ids) :test #'string=))
                  (is (member "PROFILE-ONLY" (getf skills :ids) :test #'string=))
-                 (is (eq :profile (skill-catalog-layer-of catalog :shared)))
+                 (is (eq :profile (ailh-skills::skill-catalog-layer-of catalog :shared)))
                  (is (string= "PROFILE_SHARED_INSTRUCTIONS"
                               (skill-instructions (skill-catalog-find catalog :shared))))
                  (is (equal '(:project :profile)

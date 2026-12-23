@@ -781,7 +781,8 @@
         (product-deps (%direct-system-dependencies "ailh-product")))
     (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-llm"
                         "ailh-security" "ailh-agent" "ailh-session"
-                        "ailh-persistence" "ailh-orchestration"))
+                        "ailh-persistence" "ailh-skills"
+                        "ailh-orchestration"))
       (is (member required workflow-deps :test #'string=)
           "workflow must depend on ~A" required))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
@@ -845,12 +846,101 @@
     (is (eq :external (nth-value 1 (find-symbol symbol-name :ailh-workflow)))
         "workflow must export ~A" symbol-name)))
 
+(test r404-skills-extraction-boundaries
+  (dolist (path '("src/skills/package.lisp"
+                  "src/skills/conditions.lisp"
+                  "src/skills/support.lisp"
+                  "src/skills/skill.lisp"
+                  "src/skills/skill-catalog.lisp"))
+    (is (probe-file (merge-pathnames path
+                                     (asdf:system-source-directory "ailh")))
+        "missing skills module ~A" path)
+    (is (<= (%m29-file-line-count path) 1000)
+        "skills module ~A remains oversized" path))
+  (is (probe-file (merge-pathnames "ailh-skills.asd"
+                                   (asdf:system-source-directory "ailh"))))
+  (is (null (directory (merge-pathnames "src/orchestration/skill*.lisp"
+                                        (asdf:system-source-directory "ailh"))))
+      "skill source file remains in src/orchestration")
+  (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration"))
+        (skills-deps (%direct-system-dependencies "ailh-skills"))
+        (workflow-deps (%direct-system-dependencies "ailh-workflow"))
+        (control-deps (%direct-system-dependencies "ailh-control"))
+        (product-deps (%direct-system-dependencies "ailh-product")))
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-llm"
+                        "ailh-tools" "ailh-agent" "ailh-session"))
+      (is (member required skills-deps :test #'string=)
+          "skills must depend on ~A" required))
+    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+                         "ailh-protocols" "ailh-management" "ailh-builtins"
+                         "ailh-execution-adapters" "ailh-orchestration"
+                         "ailh-workflow" "ailh-cli" "ailh-product"))
+      (is (not (member forbidden skills-deps :test #'string=))
+          "skills must not depend on ~A" forbidden))
+    (is (not (member "ailh-skills" orchestration-deps :test #'string=)))
+    (is (member "ailh-skills" workflow-deps :test #'string=))
+    (is (member "ailh-skills" control-deps :test #'string=))
+    (is (member "ailh-skills" product-deps :test #'string=)))
+  (let* ((skills-package (%m29-read-file "src/skills/package.lisp"))
+         (orchestration-package (%m29-read-file "src/orchestration/package.lisp"))
+         (orchestration-conditions (%m29-read-file "src/orchestration/conditions.lisp"))
+         (skills-conditions (%m29-read-file "src/skills/conditions.lisp"))
+         (workflow-package (%m29-read-file "src/workflow/package.lisp")))
+    (is (not (search "(:import-from #:ailh-orchestration" skills-package)))
+    (is (not (search "ailh-orchestration::" skills-package)))
+    (is (not (search "define-condition skill-error" orchestration-conditions)))
+    (is (search "define-condition skill-error" skills-conditions))
+    (is (search "(:import-from #:ailh-skills" workflow-package))
+    (dolist (name '("skill-registry" "skill-registry-missing"
+                    "resolve-skill" "render-skill-prompt"))
+      (is (search (format nil "#:~A" name) workflow-package)
+          "workflow must import ~A from ailh-skills" name))
+    (let* ((orchestration-import-start
+             (search "(:import-from #:ailh-orchestration" workflow-package))
+           (orchestration-import
+             (and orchestration-import-start
+                  (subseq workflow-package orchestration-import-start
+                          (search ")" workflow-package :start2 orchestration-import-start)))))
+      (is (not (null orchestration-import)))
+      (is (not (search "skill" (string-downcase (or "" orchestration-import))))))
+    (dolist (name '("SKILL-ERROR" "MAKE-SKILL" "MAKE-SKILL-CATALOG"
+                    "SKILL-REGISTRY-MISSING" "MAKE-SKILL-LAYER"
+                    "UNKNOWN-SKILL" "INVALID-SKILL-LAYER"))
+      (is (not (eq :external (nth-value 1 (find-symbol name :ailh-orchestration))))
+          "~A must not be exported from ailh-orchestration after R4-04" name)
+      (is (eq :external (nth-value 1 (find-symbol name :ailh-skills)))
+          "~A must be exported from ailh-skills" name))
+    (is (not (search "skill-catalog-add-layer" orchestration-package)))
+    (is (not (search "skill-error" orchestration-package)))
+    (is (subtypep 'ailh-skills:skill-error 'ailh-kernel:harness-error))
+    (is (not (subtypep 'ailh-skills:skill-error
+                       'ailh-orchestration:orchestration-error)))
+    (dolist (name '("+SKILL-REGISTRY-CONTEXT-KEY+" "SKILL-CATALOG-ADD-LAYER"
+                    "SKILL-CATALOG-REMOVE-LAYER" "SKILL-CATALOG-LAYER-OF"
+                    "SKILL-CATALOG-INJECTED-P"
+                    "INVALIDATE-SKILL-CATALOG-VISIBILITY"))
+      (is (not (eq :external (nth-value 1 (find-symbol name :ailh-skills))))
+          "~A must remain internal to ailh-skills" name)))
+  (dolist (pathname (directory (merge-pathnames "src/skills/*.lisp"
+                                                 (asdf:system-source-directory "ailh"))))
+    (let ((source (uiop:read-file-string pathname)))
+      (is (not (search "ailh-orchestration::" source))
+          "skills source ~A uses orchestration internals" (file-namestring pathname))
+      (is (not (search "src/control" source))
+          "skills source ~A references control layer" (file-namestring pathname))))
+  (dolist (symbol-name '("SKILL" "MAKE-SKILL" "SKILL-CATALOG"
+                         "MAKE-SKILL-CATALOG" "SELECT-SKILL" "LOAD-SKILL-FILE"
+                         "SKILL-LOADER-TOOL-DEFINITION"
+                         "MAKE-SKILL-LOADER-EXECUTOR"))
+    (is (eq :external (nth-value 1 (find-symbol symbol-name :ailh-skills)))
+        "skills must export ~A" symbol-name)))
+
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
                       "ailh-builtins" "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
-                      "ailh-workflow" "ailh-integrations" "ailh-control" "ailh-cli"
+                      "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)

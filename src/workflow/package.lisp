@@ -67,7 +67,8 @@
                 #:orchestration-budget
                 #:charge-budget
                 #:check-budget
-                #:orchestration-budget-exceeded
+                #:orchestration-budget-exceeded)
+  (:import-from #:ailh-skills
                 #:skill-registry
                 #:skill-registry-missing
                 #:resolve-skill

@@ -13,8 +13,6 @@
    (:file "budget")
    (:file "agent-registry")
    (:file "message")
-   (:file "skill")
-   (:file "skill-catalog")
    (:file "task")
    (:file "planning")
    (:file "scheduler")

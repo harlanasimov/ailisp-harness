@@ -68,9 +68,10 @@ application-layer package and module:
   and are internal there; orchestration additionally exposes the 11 reviewed
   accessors listed in section 3 so the product adapter can inspect task, job,
   and managed-subagent records without internal package access.
-- Current `ailh-orchestration` exports are 538 after R4-03 (mapping 684 minus
-  the moved 35-symbol product group, six internal product tool builders, and
-  the 105-symbol workflow group now owned by `ailh-workflow`).
+- Current `ailh-orchestration` exports are 476 after R4-04 (mapping 684 minus
+  the moved 35-symbol product group, six internal product tool builders, the
+  105-symbol workflow group now owned by `ailh-workflow`, and the 62-symbol
+  skill group now owned by `ailh-skills`).
 
 ## 2. Group ownership and export budgets
 
@@ -80,7 +81,7 @@ application-layer package and module:
 | `task/registry` | 126 | 120 | `task.lisp`, `planning.lisp`, `agent-registry.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/task/`, `registry/`, `planning/`) |
 | `coordination` | 135 | 134 | `coordinator.lisp`, `scheduler.lisp`, `supervisor.lisp`, `group.lisp`, `coordination-strategy.lisp`, `coordination-strategies.lisp`, `coordination-run.lisp`, `selection.lisp`, coordination/group/selection conditions | `ailh-orchestration` core (`src/orchestration/coordination/`, `group/`, `supervisor/`) |
 | `workflow` | 105 | 102 | Moved to `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) | `ailh-workflow` package in `ailh-workflow.asd` (R4-03 complete) |
-| `skills` | 62 | 56 | `skill.lisp`, `skill-catalog.lisp`, skill conditions | new `ailh-skills` (`src/skills/`) in R4-04 |
+| `skills` | 62 | 56 | Moved to `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) | `ailh-skills` package in `ailh-skills.asd` (R4-04 complete) |
 | `subagent` | 88 | 88 | `subagent.lisp`, `subagent-runtime.lisp`, subagent conditions | `ailh-orchestration` subagent module (`src/orchestration/subagent/`) retained under orchestration package budget until a future extraction |
 | `product-adapter` | 35 | 35 | Moved to `src/control/product-adapter/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) | application-layer `ailh-product-adapter` package in `ailh-control.asd` (R4-02 complete) |
 | **Total** | **684** | **667** | | |
@@ -91,10 +92,10 @@ Approved package/module budgets and the R4-02..R4-05 target state:
 
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
-| `ailh-orchestration` | 538 | 474 |
+| `ailh-orchestration` | 476 | 474 |
 | `ailh-product-adapter` | 35 | 35 |
 | `ailh-workflow` | 102 | 102 |
-| `ailh-skills` | 0 | 56 |
+| `ailh-skills` | 56 | 56 |
 
 <!-- r401-package-budgets:end -->
 
@@ -118,8 +119,9 @@ product adapter (task/registry: `task-title`, `job-kind`,
 `managed-subagent-agent`, `subagent-manager-max-active-subagents`,
 `subagent-manager-max-depth`). The current `ailh-orchestration` external set
 is this mapping minus the moved product-adapter group, the six internal
-product tool builders, and the workflow group now owned by `ailh-workflow`;
-those 538 symbols are checked by the architecture export-budget test.
+product tool builders, the workflow group now owned by `ailh-workflow`, and
+the skills group now owned by `ailh-skills`; those 476 symbols are checked by
+the architecture export-budget test.
 
 <!-- r401-mapping:start -->
 
@@ -754,8 +756,9 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
   approved 102-symbol facade; the three excluded event/payload helpers remain
   internal to the workflow package.
 - Workflow depends on capability protocols (agent/session/security/llm) and
-  public foundation/persistence/orchestration budget and skill contracts; it
-  imports no orchestration internals and no control layer. Workflow conditions
+  public foundation/persistence/orchestration budget contracts and the
+  `ailh-skills` facade; it imports no orchestration internals and no control
+  layer. Workflow conditions
   and codec registration moved with it; `"orchestration-workflow-version"`
   remains the historical snapshot source reference while codec ownership is
   `:workflow`.
@@ -763,15 +766,23 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
   `workflow`/`workflow-version` formats remain compatible; orchestration core
   no longer contains or imports workflow modules.
 
-### R4-04 — Extract skills
+### R4-04 — Extract skills (Done)
 
-- Extract skill definitions, registries, catalog layers, selection, lazy
-  loader tool binding, and capability binding into `src/skills/`
-  (`ailh-skills`) with the approved 56-symbol facade.
-- `ailh-skills` has no control dependency; orchestration, workflow, and
-  agents consume skills through the public skill protocol. Keep skill
-  discovery/selection conditions and version/conflict semantics covered by
-  focused tests.
+- Extracted skill definitions, registries, catalog layers, selection, lazy
+  loader tool binding, capability binding, conditions, and local support into
+  `src/skills/` (`ailh-skills`) with the approved 56-symbol facade; the six
+  context-key/catalog helpers remain internal. `skill-error` derives from
+  `harness-error` so skills is independent of orchestration; condition names,
+  readers, and behavior are unchanged, and the skill descriptor owner is
+  `:skills`.
+- `ailh-skills` depends on kernel/foundation/llm/tools/agent/session protocols
+  only and has no control/runtime/orchestration dependency. Workflow imports
+  the skill facade for step/activity skill resolution; product-adapter and
+  runtime import the skill facade for catalog/tool wiring; orchestration
+  contains no skill files or exports and does not depend on skills.
+- Skill discovery/selection/conflict conditions and lazy loading stay covered
+  by the existing orchestration/M15/M23 tests plus architecture conformance
+  guards; `skill.sexp` remains a keyword property-list descriptor format.
 
 ### R4-05 — Slim orchestration core and enforce the budget
 
@@ -800,10 +811,11 @@ checks that:
 
 - the ownership mapping is exhaustive and disjoint, and the expected current
   `ailh-orchestration` external set equals the mapping minus the moved product
-  adapter, six internal product tool builders, and workflow groups;
-- `src/orchestration/package.lisp` and `src/workflow/package.lisp` have no
-  duplicate `:export` entries, orchestration stays within its 538-symbol
-  current ceiling, and workflow matches its approved 102-symbol facade;
+  adapter, six internal product tool builders, workflow, and skills groups;
+- `src/orchestration/package.lisp`, `src/workflow/package.lisp`, and
+  `src/skills/package.lisp` have no duplicate `:export` entries, orchestration
+  stays within its 476-symbol current ceiling, workflow matches its approved
+  102-symbol facade, and skills matches its approved 56-symbol facade;
 - `ailh-product-adapter` exports exactly its approved 35-symbol facade and has
   no application-package dependency cycle;
 - every approved facade symbol is a member of its group mapping, every group

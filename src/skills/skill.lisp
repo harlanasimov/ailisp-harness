@@ -1,4 +1,4 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-skills)
 
 ;;; Skill model
 
@@ -267,7 +267,7 @@ be a positive integer capping the returned list."
       (with-open-file (stream pathname :direction :input :external-format :utf-8)
         (handler-case
             (let ((*read-eval* nil)
-                  (*package* (find-package '#:ailh-orchestration))
+                  (*package* (find-package '#:ailh-skills))
                   (*readtable* (copy-readtable nil))
                   (eof (gensym "EOF")))
               (let ((form (read stream nil eof)))
@@ -405,7 +405,9 @@ Skills are registered sorted by skill id for deterministic order."
 ;;; Skill registry in kernel context
 
 (defconstant +skill-registry-context-key+ :ailh-orchestration/skill-registry
-  "Context key under which a SKILL-REGISTRY is stored.")
+  "Context key under which a SKILL-REGISTRY is stored.
+
+The historical keyword value is retained for context compatibility.")
 
 (defun context-skill-registry (context)
   "Return the skill registry installed in CONTEXT.
@@ -430,7 +432,7 @@ Signal SKILL-REGISTRY-MISSING when none is installed."
      :version +definition-default-version+
      :schema :skill-v1
      :source (or (getf metadata :source) :builtin)
-     :owner :orchestration
+     :owner :skills
      :status :active
      :metadata metadata
      :content (list :id (skill-id skill)

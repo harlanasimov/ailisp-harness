@@ -10,7 +10,7 @@
          (directory (make-pathname :name nil :type nil :defaults this-file)))
     (dolist (name '("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content" "ailh-security" "ailh-execution"
                     "ailh-tools" "ailh-execution-adapters" "ailh-builtins" "ailh-agent" "ailh-persistence" "ailh-session"
-                    "ailh-agent-lifecycle" "ailh-orchestration" "ailh-workflow"
+                    "ailh-agent-lifecycle" "ailh-orchestration" "ailh-skills" "ailh-workflow"
                     "ailh-integrations" "ailh-control" "ailh-cli"
                     "ailh-product" "ailh-plugin-example" "ailh-tests"))
       (let ((asd (merge-pathnames (concatenate 'string name ".asd") directory)))

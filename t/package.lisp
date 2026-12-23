@@ -360,21 +360,12 @@
                 #:otlp-export-events #:otlp-export-session-log #:otlp-trace-payload #:otlp-metrics-payload #:session-telemetry-summary #:otlp-export-traces
                 #:otlp-export-metrics #:make-otlp-telemetry-exporter #:otlp-telemetry-span-payload #:otlp-telemetry-metrics-payload #:otlp-telemetry-logs-payload)
   (:import-from #:ailh-orchestration
-                #:skill #:make-skill #:skill-id #:skill-name #:skill-description #:skill-instructions
-                #:skill-keywords #:skill-metadata #:skill-registry #:make-skill-registry #:skill-registry-register #:skill-registry-find
-                #:skill-registry-remove #:skill-registry-skills #:skill-registry-ids #:skill-registry-scope #:skill-registry-attach-scope #:resolve-skill
-                #:select-skill #:select-skills #:render-skill-prompt #:load-skill-file #:discover-skill-files #:load-skill-registry
-                #:context-skill-registry #:install-skill-registry
                 #:subagent #:make-subagent #:subagent-id #:subagent-provider-id
                 #:subagent-model #:subagent-system-prompt #:subagent-tool-registry #:subagent-scope #:subagent-tool-executor #:subagent-max-turns
                 #:subagent-max-tool-calls #:subagent-temperature #:subagent-max-tokens #:subagent-retry-policy #:subagent-timeout #:subagent-run-result-subagent-id
                 #:subagent-run-result-task #:subagent-run-result-status #:subagent-run-result-condition #:subagent-run-result-agent-run-result #:subagent-run-result-output #:subagent-run-result-stop-reason
                 #:subagent-run-result-turns #:subagent-run-result-tool-call-count #:subagent-run-result-budget-exceeded-p #:subagent-run-result-agent #:subagent-run-result-context #:make-isolated-subagent-context
                 #:run-subagent #:run-subagent-tasks #:subagent-run-result-name #:subagent-run-result-session-id #:subagent-run-result-depth #:subagent-run-result-forked-p
-                #:make-skill-layer #:skill-layer-name #:skill-layer-priority #:make-skill-catalog #:skill-catalog-layers #:skill-catalog-registry
-                #:skill-catalog-revision #:skill-catalog-remove-layer #:skill-catalog-reload #:skill-catalog-ids #:skill-catalog-find #:skill-catalog-layer-of
-                #:render-skill-catalog #:skill-catalog-injected-p #:inject-skill-catalog #:invalidate-skill-catalog-visibility #:skill-loader-tool-definition #:install-skill-loader
-                #:make-skill-loader-executor
                 #:task-result #:make-task-result #:task-result-status #:task-result-content
                 #:task-result-artifacts #:task-result-metadata #:task-result-from-plist #:task-id #:task-status #:task-state
                 #:task-input #:task-assigned-agent-id #:task-parent-task-id #:task-blocked-by #:task-owner #:task-result-of
@@ -390,11 +381,9 @@
                 #:subagent-provider-ids #:managed-subagent-session-id #:managed-subagent-parent-name #:managed-subagent-depth #:managed-subagent-forked-from #:managed-subagent-status
                 #:managed-subagent-result #:managed-subagent-session-handle #:managed-subagent-interrupted-p #:make-subagent-manager #:subagent-manager-providers #:subagent-manager-backend
                 #:subagent-manager-active-count #:subagent-manager-names #:subagent-manager-session-ids #:subagent-manager-find #:subagent-manager-spawn #:subagent-manager-fork
-                #:subagent-status #:subagent-wait #:subagent-cancel #:subagent-interrupt #:subagent-send-message #:invalid-skill
-                #:duplicate-skill #:duplicate-skill-id #:unknown-skill #:unknown-skill-id #:skill-registry-missing #:invalid-skill-descriptor
-                #:skill-load-error #:invalid-skill-selection
+                #:subagent-status #:subagent-wait #:subagent-cancel #:subagent-interrupt #:subagent-send-message
                 #:invalid-subagent #:invalid-subagent-execution
-                #:subagent-budget-exceeded #:subagent-budget-exceeded-kind #:subagent-budget-exceeded-limit #:subagent-budget-exceeded-used #:subagent-budget-exceeded-tool-id #:invalid-skill-layer
+                #:subagent-budget-exceeded #:subagent-budget-exceeded-kind #:subagent-budget-exceeded-limit #:subagent-budget-exceeded-used #:subagent-budget-exceeded-tool-id
                 #:invalid-task #:invalid-task-transition #:unknown-task
                 #:duplicate-task #:task-revision-conflict #:task-dependency-cycle #:invalid-planning-state #:invalid-job #:unknown-job
                 #:duplicate-job #:unknown-subagent-provider #:subagent-capacity-exceeded #:subagent-depth-exceeded #:duplicate-managed-subagent #:make-orchestration-budget
@@ -444,6 +433,20 @@
                 #:blackboard-access-denied #:invalid-agent-result #:aggregation-conflict #:invalid-coordination #:agent-selection-denied #:agent-selection-denied-reason
                 #:agent-selection-denied-agent-id #:agent-selection-denied-task-id #:agent-selection-denied-decision #:agent-selection-denied-denied-agent-ids #:invalid-agent-group #:duplicate-agent-group
                 #:invalid-agent-group-transition)
+  (:import-from #:ailh-skills
+                #:context-skill-registry #:discover-skill-files #:duplicate-skill #:duplicate-skill-id
+                #:inject-skill-catalog #:install-skill-loader #:install-skill-registry #:invalid-skill
+                #:invalid-skill-descriptor #:invalid-skill-layer #:invalid-skill-selection #:load-skill-file
+                #:load-skill-registry #:make-skill #:make-skill-catalog #:make-skill-layer
+                #:make-skill-loader-executor #:make-skill-registry #:render-skill-catalog #:render-skill-prompt
+                #:resolve-skill #:select-skill #:select-skills #:skill
+                #:skill-catalog-find #:skill-catalog-ids #:skill-catalog-layers #:skill-catalog-registry
+                #:skill-catalog-reload #:skill-catalog-revision #:skill-description #:skill-id
+                #:skill-instructions #:skill-keywords #:skill-layer-name #:skill-layer-priority
+                #:skill-load-error #:skill-loader-tool-definition #:skill-metadata #:skill-name
+                #:skill-registry #:skill-registry-attach-scope #:skill-registry-find #:skill-registry-ids
+                #:skill-registry-missing #:skill-registry-register #:skill-registry-remove #:skill-registry-scope
+                #:skill-registry-skills #:unknown-skill #:unknown-skill-id)
   (:import-from #:ailh-workflow
                 #:duplicate-workflow #:duplicate-workflow-id #:duplicate-workflow-step #:duplicate-workflow-step-id
                 #:duplicate-workflow-version #:invalid-workflow #:invalid-workflow-activity #:invalid-workflow-execution

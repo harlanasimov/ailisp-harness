@@ -148,31 +148,18 @@
   (:import-from #:ailh-context-bridge
                 #:make-context-governor)
   (:import-from #:ailh-orchestration
-                #:skill-registry
-                #:make-skill-registry
-                #:load-skill-registry
-                #:install-skill-registry
-                #:skill-registry-ids
-                #:skill-layer
-                #:make-skill-layer
-                #:skill-layer-name
-                #:skill-layer-priority
-                #:skill-layer-directory
-                #:skill-catalog
-                #:make-skill-catalog
-                #:skill-catalog-registry
-                #:skill-catalog-reload
-                #:skill-catalog-ids
-                #:skill-catalog-layers
-                #:skill-catalog-skills
-                #:skill-catalog-revision
-                #:inject-skill-catalog
                 #:subagent-manager
                 #:make-subagent-manager
                 #:subagent-manager-list
                 #:subagent-manager-active-count
                 #:managed-subagent-status
                 #:subagent-cancel)
+  (:import-from #:ailh-skills
+                #:inject-skill-catalog #:install-skill-registry #:load-skill-registry #:make-skill-catalog
+                #:make-skill-layer #:make-skill-registry #:skill-catalog #:skill-catalog-ids
+                #:skill-catalog-layers #:skill-catalog-registry #:skill-catalog-reload #:skill-catalog-revision
+                #:skill-catalog-skills #:skill-layer #:skill-layer-directory #:skill-layer-name
+                #:skill-layer-priority #:skill-registry #:skill-registry-ids)
   (:import-from #:ailh-workflow
                 #:make-workflow-registry #:workflow-description #:workflow-id #:workflow-registry
                 #:workflow-registry-ids #:workflow-registry-workflows #:workflow-step-count)

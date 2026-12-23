@@ -33,7 +33,8 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, recovery, and adapters |
 | `ailh-session` | `src/session/` | sessions, attachments, backend-backed compatibility stores, session persistence adapter bridge and codec registrations |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
-| `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, skills, subagents |
+| `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, subagents |
+| `ailh-skills` | `src/skills/` | skill definitions, registries, selection, layered catalogs, lazy loading, and tool binding |
 | `ailh-workflow` | `src/workflow/` | durable sequential and versioned DAG workflows, approvals, timers/signals, retry/compensation, projections, and workflow persistence codecs |
 | `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
 | `ailh-control` | `src/control/` | runtime, management, control plane, services, protocols, observability, product adapter |
@@ -76,13 +77,13 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`; compatibility package `ailh-attachments` in `src/content/compat/`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
-| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface with the audited 474-export package facade (386 core + 88 retained subagent); product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extract in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
-| L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols and public orchestration budget/skill contracts only |
-| L2 Capability domain | `skills` | Currently inside `src/orchestration/` | Extract skill catalog/selection/loading to `src/skills/` in R4 with the approved 56-export facade |
+| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface with the audited 474-export package facade (386 core + 88 retained subagent); product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
+| L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
+| L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 56-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, and skill definition adapter; imports kernel/foundation, LLM, tools, agent, and session protocols only |
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
 | L2 Capability domain | `observability` | `src/control/observability/` (`ailh-observability`) | Extract to `src/observability/` in R5; keep generic telemetry context in foundation |
 | L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
-| L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; imports public orchestration/workflow and tools/agent/session/platform/kernel APIs only |
+| L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; imports public orchestration/skills/workflow and tools/agent/session/platform/kernel APIs only |
 | L3 Application and control | `runtime` | `src/control/runtime/` (`ailh-runtime`) | Extract composition root to `src/runtime/` in R5 |
 | L3 Application and control | `management` | `src/control/management/` (`ailh-management`) | Extract to `src/management/` in R5 |
 | L3 Application and control | `services` | `src/control/services/` (`ailh-services`) | Extract application facade to `src/services/` in R5 |
@@ -129,9 +130,12 @@ Capability-specific target edges:
   orchestration/workflow facades and never provides imports back to
   orchestration.
 - `workflow` imports kernel/foundation, definition-registry, LLM/agent/
-  session/persistence/security protocols, and public orchestration budget/skill
-  contracts until skills extraction; it imports no orchestration internals and
-  no control/runtime/services/CLI packages.
+  session/persistence/security protocols, public orchestration budget
+  contracts, and the `ailh-skills` facade; it imports no orchestration
+  internals and no control/runtime/services/CLI packages.
+- `skills` imports kernel/foundation, definition-registry, LLM, tools, agent,
+  and session protocols; it imports no orchestration, workflow, or
+  control/runtime/services/CLI packages.
 - `observability` imports foundation telemetry plus event/persistence protocols;
   it does not import `control` or concrete exporters from domain code.
 - Future `memory` and `governance` modules import foundation, security,
@@ -301,7 +305,9 @@ M5 added session persistence and replay in `ailh-session`:
   memory/file stores, malformed/traversal/eval-injection files, replayed
   condition metadata, context integration, and replay isolation.
 
-M6 added skills, workflows, and subagents in `ailh-orchestration`:
+M6 added skills, workflows, and subagents in `ailh-orchestration` (workflows
+were extracted to `ailh-workflow` in R4-03 and skills to `ailh-skills` in
+R4-04):
 
 - `skill`, `skill-registry`, deterministic selection
   (`select-skill`/`select-skills`), prompt rendering, safe `skill.sexp`
@@ -518,7 +524,7 @@ M15 evolved orchestration in `ailh-orchestration` (now depending on
 `ailh-session`) and added generic durable extension events to the agent
 event model/session codec:
 
-- layered skill catalog (`skill-catalog.lisp`) with project/local/user/bundled
+- layered skill catalog (`src/skills/skill-catalog.lisp`, extracted to `ailh-skills` in R4-04) with project/local/user/bundled
   discovery priority, provenance, scoped resolution, durable superseding
   catalog instruction messages, visibility invalidation, and lazy `:skill`
   loader tool/executor;
@@ -1318,10 +1324,9 @@ Load order inside `ailh-context-bridge` is serial:
 
 Load order inside `ailh-orchestration` is serial:
 
-1. `package.lisp` — exports the public orchestration API (538 current exports
-   after R4-03; target 474).
-2. `conditions.lisp` — skill/catalog/task/planning/subagent/runtime condition
-   hierarchy.
+1. `package.lisp` — exports the public orchestration API (476 current exports
+   after R4-04; target 474).
+2. `conditions.lisp` — task/planning/subagent/runtime condition hierarchy.
 3. `util.lisp` — list/metadata/file validation, safe-data/digest helpers, and
    durable extension-event append/projection helpers for logs and handles.
 4. `budget.lisp` — hierarchical resource budgets, deadlines, charging/checking,
@@ -1329,40 +1334,50 @@ Load order inside `ailh-orchestration` is serial:
 5. `agent-registry.lisp` — versioned immutable agent descriptors and
    capability/task discovery.
 6. `message.lisp` — typed orchestration messages and publish/subscribe router.
-7. `skill.lisp` — `skill`, registry, selection, rendering, descriptor loading,
-   context helpers.
-8. `skill-catalog.lisp` — layered discovery, provenance, catalog rendering,
-   durable superseding injection, visibility invalidation, lazy `:skill` tool.
-9. `task.lisp` — `task-record`, task DAG store, CAS updates, projections.
-10. `planning.lisp` — todo events, soft plan mode, same-session goals,
-    background job host/schedules.
-11. `scheduler.lisp` — FIFO/priority ready-task waves, bounded concurrency,
-    and task-graph execution.
-12. `handoff.lisp` — delegation contexts, handoff state machine, routing, and
+7. `task.lisp` — `task-record`, task DAG store, CAS updates, projections.
+8. `planning.lisp` — todo events, soft plan mode, same-session goals,
+   background job host/schedules.
+9. `scheduler.lisp` — FIFO/priority ready-task waves, bounded concurrency,
+   and task-graph execution.
+10. `handoff.lisp` — delegation contexts, handoff state machine, routing, and
     durable projection.
-13. `supervisor.lisp` — delegated children, depth/budget limits, durable state,
+11. `supervisor.lisp` — delegated children, depth/budget limits, durable state,
     cancellation propagation, and restore.
-14. `persistence-codecs.lisp` — orchestration agent-descriptor snapshot codec
+12. `persistence-codecs.lisp` — orchestration agent-descriptor snapshot codec
     and durable event payload codecs.
-15. `result-aggregation.lisp` — result records, validation, conflict resolution,
+13. `result-aggregation.lisp` — result records, validation, conflict resolution,
     and aggregation policies.
-16. `blackboard.lisp` — versioned shared artifacts/context and durable
+14. `blackboard.lisp` — versioned shared artifacts/context and durable
     projections/restore.
-17. `selection.lisp` — security-aware agent selection and budget feedback.
-18. `coordination-run.lisp` — durable coordination-run events/projections.
-19. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
+15. `selection.lisp` — security-aware agent selection and budget feedback.
+16. `coordination-run.lisp` — durable coordination-run events/projections.
+17. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
     coordination and cancellation propagation.
-20. `coordination-strategy.lisp` — unified strategy generic phases and
+18. `coordination-strategy.lisp` — unified strategy generic phases and
     factories.
-21. `coordination-strategies.lisp` — built-in coordination strategies and
+19. `coordination-strategies.lisp` — built-in coordination strategies and
     `run-coordination-strategy`.
-22. `group.lisp` — agent-group membership/lifecycle, durable events, and
+20. `group.lisp` — agent-group membership/lifecycle, durable events, and
     group coordination.
-23. `subagent.lisp` — `subagent`, isolated contexts, budgeted executor,
+21. `subagent.lisp` — `subagent`, isolated contexts, budgeted executor,
     synchronous results, `run-subagent`, `run-subagent-tasks`.
-24. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
+22. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
     async `managed-subagent` handles, manager limits, durable sessions,
     messaging/interrupt/wait/cancel.
+
+Load order inside `ailh-skills` is serial:
+
+1. `package.lisp` — exports the approved 56-symbol skills facade.
+2. `conditions.lisp` — skill model/registry/selection/catalog conditions
+   (derived from `harness-error`).
+3. `support.lisp` — skill-local validation, UTF-8 reading, and durable
+   instruction-event append/log helpers.
+4. `skill.lisp` — `skill`, registry/scoping, deterministic selection, prompt
+   rendering, safe `skill.sexp` loading, context helpers, and definition
+   descriptor adapter.
+5. `skill-catalog.lisp` — layered discovery, provenance, revisioned catalog
+   rendering, durable superseding injection, visibility invalidation, and lazy
+   `:skill` tool/executor binding.
 
 Load order inside `ailh-workflow` is serial:
 
@@ -1393,7 +1408,8 @@ Load order inside `ailh-workflow` is serial:
 The M23 product runtime, durable orchestration projections, and model-tool
 wiring moved out of orchestration in R4-02; product/runtime glue now lives in
 `src/control/product-adapter/` (`ailh-product-adapter`) and consumes the
-`ailh-workflow` facade for workflow definitions and projections.
+`ailh-skills` and `ailh-workflow` facades for skills, workflow definitions, and
+projections.
 
 Load order inside `ailh-control` starts with the `product-adapter` module:
 
@@ -1591,7 +1607,7 @@ mapped to shared descriptors through the domain adapters:
 | `workflow` | `:workflow` | `:workflow-definition-v1` | `:workflow` |
 | `workflow-version` | `:workflow` | `:workflow-version-v1` | `:workflow` |
 | `security-policy` | `:policy` | `:security-policy-v1` | `:security` |
-| `skill` | `:skill` | `:skill-v1` | `:orchestration` |
+| `skill` | `:skill` | `:skill-v1` | `:skills` |
 
 ## Protocol conformance fixtures and sample module (R1-06)
 
@@ -1647,7 +1663,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
 | `ailh-persistence` | Persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery manager, and domain adapter protocol |
 | `ailh-session` | Session snapshots, context-resolved stores, registered projections, replay/inspection, and session persistence bridge; public session error boundary over descriptor-backed event serialization/upcasting (attachments live in `ailh-content`) |
-| `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, scope-aware skill registry, isolated and managed/fork subagents, coordination, and durable orchestration records |
+| `ailh-orchestration` | Durable task DAG, planning/jobs, isolated and managed/fork subagents, coordination, and durable orchestration records |
+| `ailh-skills` | Skill definitions/registries, deterministic selection, prompt rendering, safe `skill.sexp` loading, layered catalogs, lazy loader tool binding, context helpers, and skill definition descriptor adapter |
 | `ailh-workflow` | Durable sequential and versioned DAG workflows: definitions/registries, prompt templates, approvals, cancellation, timers/signals, retries/compensation, durable events/projections, and workflow persistence codecs |
 | `ailh-product-adapter` | Application-layer orchestration product adapter: runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 |
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
@@ -3219,13 +3236,17 @@ application packages.
 ## Skills, workflows, and subagents (M6)
 
 The `ailh-orchestration` system depends on kernel, tools, LLM, agent,
-and session (session dependency added in M15). It provides skills, subagents,
+and session (session dependency added in M15). It provides subagents,
 task/planning/job primitives, and durable orchestration records without
 modifying the agent loop; workflow definitions and execution were extracted to
-`ailh-workflow` in R4-03. The original M6 capabilities are extended by the M15
-section below.
+`ailh-workflow` in R4-03 and skills to `ailh-skills` in R4-04. The original M6
+capabilities are extended by the M15 section below.
 
 ### Skills
+
+Skill definitions, registries, selection, descriptor loading, and layered
+catalogs live in `ailh-skills` (`src/skills/`) after R4-04; the behavior and
+public facade documented here are unchanged.
 
 - `skill` holds a non-nil symbol `id`, non-empty `name` and `instructions`,
   a `description`, keyword symbols, and metadata plist. `make-skill` validates
@@ -3321,6 +3342,9 @@ logs/fixtures, and let orchestration subsystems project durable state without
 coupling the agent event model to domain classes.
 
 ### Layered skill catalog and lazy loader
+
+Skill catalog/lazy-loader behavior lives in `ailh-skills`
+(`src/skills/skill-catalog.lisp`) after R4-04.
 
 `skill-layer` names a directory with priority (standard `:bundled` 0,
 `:user` 10, `:local` 20, `:project` 30; unknown 100, explicit override allowed).
@@ -4226,12 +4250,14 @@ the product-adapter group (35 exports), six internal model-tool builders, and
 their projections/runtime files to `src/control/product-adapter/`
 (`ailh-product-adapter`) and promoted 11 reviewed read accessors. R4-03
 extracted the workflow group (105 current symbols, 102-symbol approved facade)
-to `src/workflow/` (`ailh-workflow`), reducing `ailh-orchestration` to 538
-current exports with a target package facade of 474 exports (386 core + 88
-retained subagent); skills (56) extract in R4-04. The audit also removed two
-duplicate `:export` entries without changing the external symbol set.
-`t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping
-exhaustiveness, duplicate-free exports, facade subsets, and budget totals.
+to `src/workflow/` (`ailh-workflow`), and R4-04 extracted the skills group (62
+current symbols, 56-symbol approved facade) to `src/skills/` (`ailh-skills`),
+reducing `ailh-orchestration` to 476 current exports with a target package
+facade of 474 exports (386 core + 88 retained subagent). The audit also
+removed two duplicate `:export` entries without changing the external symbol
+set. `t/architecture/orchestration-export-budget-tests.lisp` enforces the
+mapping exhaustiveness, duplicate-free exports, facade subsets, and budget
+totals.
 
 ### Extracted workflow package (`ailh-workflow`)
 
@@ -4252,6 +4278,24 @@ exhaustiveness, duplicate-free exports, facade subsets, and budget totals.
 - `ailh-product-adapter` and `ailh-runtime` consume the `ailh-workflow` facade;
   `ailh-orchestration` contains no workflow files and does not depend on
   `ailh-workflow`.
+
+### Extracted skills package (`ailh-skills`)
+
+- `src/skills/skill.lisp` owns `skill`, registries/scoped contributions,
+  deterministic selection, `skill.sexp` descriptor loading, prompt rendering,
+  context helpers, and the `:skill` definition descriptor adapter (owner
+  `:skills`).
+- `src/skills/skill-catalog.lisp` owns layered discovery/priority, revisioned
+  catalog visibility/injection, provenance, and lazy `:skill` tool/executor
+  binding.
+- `src/skills/conditions.lisp` owns skill conditions derived from
+  `harness-error`; `src/skills/support.lisp` owns local validation/UTF-8 and
+  durable instruction-event helpers so skills imports no orchestration
+  internals or orchestration package.
+- `ailh-workflow`, `ailh-product-adapter`, and `ailh-runtime` consume the
+  `ailh-skills` facade; `ailh-orchestration` contains no skill files or
+  exports and does not depend on `ailh-skills`. The six context-key/catalog
+  internal helpers remain internal to `ailh-skills`.
 
 ### Decomposed orchestration modules
 
@@ -5655,15 +5699,15 @@ harness-error
 │   ├── invalid-content-store
 │   ├── invalid-artifact
 │   └── artifact-not-found
+├── skill-error
+│   ├── invalid-skill
+│   ├── duplicate-skill
+│   ├── unknown-skill
+│   ├── skill-registry-missing
+│   ├── invalid-skill-descriptor
+│   ├── skill-load-error
+│   └── invalid-skill-selection
 ├── orchestration-error
-│   ├── skill-error
-│   │   ├── invalid-skill
-│   │   ├── duplicate-skill
-│   │   ├── unknown-skill
-│   │   ├── skill-registry-missing
-│   │   ├── invalid-skill-descriptor
-│   │   ├── skill-load-error
-│   │   └── invalid-skill-selection
 │   ├── workflow-error
 │   │   ├── invalid-workflow
 │   │   ├── invalid-workflow-step

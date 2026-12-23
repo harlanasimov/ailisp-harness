@@ -164,16 +164,8 @@
                 #:platform-timeout
                 #:make-lock
                 #:with-lock)
-  (:documentation "Skills, tasks, coordination, and bounded subagent orchestration.")
+  (:documentation "Tasks, coordination, and bounded subagent orchestration.")
   (:export
-   ;; Skills
-   #:skill #:make-skill #:skill-id #:skill-name
-   #:skill-description #:skill-instructions #:skill-keywords #:skill-metadata
-   #:skill-registry #:make-skill-registry #:skill-registry-register #:skill-registry-find
-   #:skill-registry-remove #:skill-registry-skills #:skill-registry-ids #:skill-registry-scope
-   #:skill-registry-attach-scope #:resolve-skill #:select-skill #:select-skills
-   #:render-skill-prompt #:load-skill-file #:discover-skill-files #:load-skill-registry
-   #:+skill-registry-context-key+ #:context-skill-registry #:install-skill-registry
    ;; Subagents
    #:subagent #:make-subagent #:subagent-id #:subagent-provider-id
    #:subagent-model #:subagent-system-prompt #:subagent-tool-registry #:subagent-scope
@@ -184,13 +176,6 @@
    #:subagent-run-result-tool-call-count #:subagent-run-result-budget-exceeded-p #:subagent-run-result-agent #:subagent-run-result-context
    #:make-isolated-subagent-context #:run-subagent #:run-subagent-tasks #:subagent-run-result-name
    #:subagent-run-result-session-id #:subagent-run-result-depth #:subagent-run-result-forked-p
-   ;; M15 skills catalog
-   #:skill-layer #:make-skill-layer #:skill-layer-name #:skill-layer-directory
-   #:skill-layer-priority #:skill-catalog #:make-skill-catalog #:skill-catalog-layers
-   #:skill-catalog-registry #:skill-catalog-revision #:skill-catalog-add-layer #:skill-catalog-remove-layer
-   #:skill-catalog-reload #:skill-catalog-skills #:skill-catalog-ids #:skill-catalog-find
-   #:skill-catalog-layer-of #:render-skill-catalog #:skill-catalog-injected-p #:inject-skill-catalog
-   #:invalidate-skill-catalog-visibility #:skill-loader-tool-definition #:install-skill-loader #:make-skill-loader-executor
    ;; M15 task DAG and RFC-0003 task lifecycle
    #:task-result #:make-task-result #:task-result-task-id #:task-result-status
    #:task-result-content #:task-result-artifacts #:task-result-metadata #:task-result-from-plist
@@ -228,12 +213,9 @@
    #:subagent-wait #:subagent-cancel #:subagent-interrupt #:subagent-send-message
    #:subagent-lineage
    ;; Conditions
-   #:orchestration-error #:skill-error #:invalid-skill #:duplicate-skill
-   #:duplicate-skill-id #:unknown-skill #:unknown-skill-id #:skill-registry-missing
-   #:invalid-skill-descriptor #:skill-load-error #:invalid-skill-selection
+   #:orchestration-error
    #:subagent-error #:invalid-subagent #:invalid-subagent-execution #:subagent-budget-exceeded
    #:subagent-budget-exceeded-kind #:subagent-budget-exceeded-limit #:subagent-budget-exceeded-used #:subagent-budget-exceeded-tool-id
-   #:invalid-skill-layer
    #:invalid-task #:invalid-task-transition #:unknown-task
    #:duplicate-task #:task-revision-conflict #:task-dependency-cycle #:invalid-planning-state
    #:invalid-job #:unknown-job #:duplicate-job #:unknown-subagent-provider

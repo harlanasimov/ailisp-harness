@@ -24,7 +24,7 @@
   (:import-from #:ailh-orchestration
                 #:cancel-session-goal #:complete-session-goal
                 #:continue-session-goal #:duplicate-job #:enter-plan-mode
-                #:exit-plan-mode #:inject-skill-catalog #:invalid-skill-selection
+                #:exit-plan-mode
                 #:invalid-subagent-execution #:invalid-task
                 #:job-condition #:job-id #:job-kind
                 #:job-manager #:job-manager-find #:job-manager-jobs
@@ -43,12 +43,7 @@
                 #:project-coordination-runs #:project-handoffs
                 #:project-supervisors #:project-todos
                 #:session-goal #:set-session-goal
-                #:skill-catalog #:skill-catalog-ids #:skill-catalog-layers
-                #:skill-catalog-registry #:skill-catalog-reload
-                #:skill-catalog-revision #:skill-catalog-skills #:skill-id
-                #:skill-instructions #:skill-layer-directory #:skill-layer-name
-                #:skill-layer-priority #:skill-loader-tool-definition
-                #:skill-metadata #:skill-name #:subagent #:subagent-cancel
+                #:subagent #:subagent-cancel
                 #:subagent-interrupt #:subagent-manager
                 #:subagent-manager-active-count #:subagent-manager-find
                 #:subagent-manager-fork #:subagent-manager-list
@@ -65,8 +60,13 @@
                 #:task-revision #:task-status #:task-store #:task-store-create
                 #:task-store-query #:task-store-update #:task-title
                 #:task-write-scopes #:unknown-job #:unknown-managed-subagent
-                #:unknown-skill
                 #:write-todos)
+  (:import-from #:ailh-skills
+                #:inject-skill-catalog #:invalid-skill-selection #:skill-catalog #:skill-catalog-ids
+                #:skill-catalog-layers #:skill-catalog-registry #:skill-catalog-reload #:skill-catalog-revision
+                #:skill-catalog-skills #:skill-id #:skill-instructions #:skill-layer-directory
+                #:skill-layer-name #:skill-layer-priority #:skill-loader-tool-definition #:skill-metadata
+                #:skill-name #:unknown-skill)
   (:import-from #:ailh-workflow
                 #:invalid-workflow #:invalid-workflow-execution #:make-workflow #:make-workflow-registry
                 #:make-workflow-step #:project-workflow-run #:project-workflow-runs #:project-workflow-version-runs
@@ -77,7 +77,7 @@
                 #:workflow-run-result-step-results #:workflow-run-result-stop-reason #:workflow-run-result-structured-outputs #:workflow-run-result-workflow-id
                 #:workflow-step-count #:workflow-step-max-turns #:workflow-step-result-condition #:workflow-step-result-output
                 #:workflow-step-result-status #:workflow-step-result-step-id #:workflow-step-result-structured-output)
-  (:documentation "Application-layer product adapter wiring orchestration primitives into runtime APIs and model tools.")
+  (:documentation "Application-layer product adapter wiring orchestration, skills, and workflow primitives into runtime APIs and model tools.")
   (:export
    #:+orchestration-runtime-context-key+ #:context-orchestration-runtime
    #:install-orchestration-runtime #:load-workflow-file #:load-workflow-registry

@@ -11,7 +11,7 @@
     ("subagent" . 88)
     ("product-adapter" . 35)))
 
-(defparameter *r401-current-export-ceiling* 538)
+(defparameter *r401-current-export-ceiling* 476)
 
 (defparameter *r402-moved-tool-builders*
   '("TASK-TOOL-DEFINITIONS" "MAKE-TASK-TOOL-EXECUTOR"
@@ -173,10 +173,13 @@
                        "src/orchestration/package.lisp" "AILH-ORCHESTRATION"))
              (workflow-entries (%r401-package-export-entries
                                 "src/workflow/package.lisp" "AILH-WORKFLOW"))
+             (skills-entries (%r401-package-export-entries
+                              "src/skills/package.lisp" "AILH-SKILLS"))
              (product-symbols (getf (%r401-section sections "product-adapter") :symbols))
              (workflow-symbols (getf (%r401-section sections "workflow") :symbols))
+             (skills-symbols (getf (%r401-section sections "skills") :symbols))
              (moved (append product-symbols *r402-moved-tool-builders*
-                            workflow-symbols))
+                            workflow-symbols skills-symbols))
              (expected-current
                (sort (remove-if (lambda (symbol)
                                   (member symbol moved :test #'string=))
@@ -186,7 +189,7 @@
             "ailh-orchestration external symbol count changed; refresh the split plan")
         (is (<= (length current) *r401-current-export-ceiling*))
         (is (equal expected-current current)
-            "current orchestration exports must equal mapping minus product, tool builders, and workflow groups")
+            "current orchestration exports must equal mapping minus product, tool builders, workflow, and skills groups")
         (is (= (length entries) (length (remove-duplicates entries :test #'string=)))
             "orchestration package.lisp must not contain duplicate :export entries")
         (is (equal (sort (copy-list entries) #'string<) current)
@@ -196,7 +199,13 @@
             "workflow package.lisp must not contain duplicate :export entries")
         (is (equal (sort (copy-list workflow-entries) #'string<)
                    (%r401-external-symbols :ailh-workflow))
-            "workflow package export entries must match its external symbols")))))
+            "workflow package export entries must match its external symbols")
+        (is (= (length skills-entries)
+               (length (remove-duplicates skills-entries :test #'string=)))
+            "skills package.lisp must not contain duplicate :export entries")
+        (is (equal (sort (copy-list skills-entries) #'string<)
+                   (%r401-external-symbols :ailh-skills))
+            "skills package export entries must match its external symbols")))))
 
 (test orchestration-export-facades-match-approved-budgets
   (let* ((plan (%r401-read-relative "docs/orchestration-split-plan.md"))
@@ -252,7 +261,7 @@
           (is (not (null product-row)))
           (is (not (null workflow-row)))
           (is (not (null skills-row)))
-          (is (= (second orchestration-row) 538))
+          (is (= (second orchestration-row) 476))
           (is (= (third orchestration-row) 474))
           (is (= (third orchestration-row)
                  (+ (cdr (assoc "protocol" group-budgets :test #'string=))
@@ -275,9 +284,14 @@
                (sort (%r401-external-symbols :ailh-workflow) #'string<)
                (sort (getf (%r401-section facades "workflow") :symbols)
                      #'string<)))
-          (is (= (second skills-row) 0))
+          (is (= (second skills-row) 56))
           (is (= (third skills-row)
-                 (cdr (assoc "skills" group-budgets :test #'string=)))))))))
+                 (cdr (assoc "skills" group-budgets :test #'string=))))
+          (is (= (length (%r401-external-symbols :ailh-skills)) 56))
+          (is (equal
+               (sort (%r401-external-symbols :ailh-skills) #'string<)
+               (sort (getf (%r401-section facades "skills") :symbols)
+                     #'string<))))))))
 
 (test orchestration-split-plan-is-linked-and-records-migration
   (let ((plan (%r401-read-relative "docs/orchestration-split-plan.md")))

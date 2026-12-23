@@ -5504,3 +5504,64 @@ workflow APIs through the orchestration monolith.
 - Baseline metrics become 37 packages, 199 edges, 0 cycles, 5607 exported
   symbols, 347 source files / 103760 production lines; `ailh-orchestration`
   exports 538 and `ailh-workflow` exports 102.
+
+## ADR-0122: Extract skills into a standalone capability package (R4-04)
+
+**Status:** Accepted (R4-04)
+
+**Context:** R4-01 approved extracting the 62-symbol skills group from
+`ailh-orchestration` with a 56-symbol facade. Skill definitions, registries,
+selection, descriptor loading, layered catalogs, lazy loader tool binding, and
+the skill definition adapter still lived in orchestration and relied on its
+private validation/log-event helpers and condition hierarchy. That coupling
+prevented skills from being loaded and tested independently and kept workflow,
+product-adapter, and runtime consumers importing skill APIs through the
+orchestration monolith.
+
+**Decision:**
+
+- Add standalone ASDF system `ailh-skills` under `src/skills/` with package
+  `ailh-skills`, loading `package`, `conditions`, `support`, `skill`, and
+  `skill-catalog` serially. It depends only on kernel/foundation, LLM, tools,
+  agent, and session protocols and has no orchestration, workflow, or
+  control/runtime dependency.
+- Export exactly the approved 56-symbol skills facade; keep the six approved
+  context-key/catalog helpers internal:
+  `+skill-registry-context-key+`, `skill-catalog-add-layer`,
+  `skill-catalog-remove-layer`, `skill-catalog-layer-of`,
+  `skill-catalog-injected-p`, and `invalidate-skill-catalog-visibility`.
+- Move skill conditions into `src/skills/conditions.lisp` as subclasses of
+  `harness-error` so skills is independent of orchestration while condition
+  names, readers, reports, and behavior remain unchanged. Move skill-local
+  validation, UTF-8, and durable instruction-event helpers into
+  `src/skills/support.lisp`; the skill context key retains its historical
+  keyword value for context compatibility.
+- Move the skill definition descriptor adapter with skills and change its
+  owner metadata to `:skills`. Keep `skill.sexp` as a safe property-list
+  descriptor format; no durable session/event/schema format changes are
+  introduced.
+- Remove skill files, exports, conditions, and the definition adapter from
+  `ailh-orchestration`; add `ailh-skills` before workflow/control/product
+  consumers in the ASDF load list and dependencies; update workflow,
+  product-adapter, runtime, and test package imports to the skills facade.
+- Update architecture/export-budget tests and the split plan: orchestration
+  current exports drop from 538 to 476 (target 474), skills exports 56,
+  mapping stays 684 and approved facade total stays 667. Add R4-04 boundary
+  checks for file ownership, system dependencies, no orchestration internals,
+  facade size, package imports, and condition relocation.
+
+**Consequences:**
+
+- Skills can be loaded and tested independently through `ailh-skills`
+  (`src/skills/`) with no orchestration, workflow, or control dependency.
+  Workflow, product-adapter, and runtime consume the public skills facade;
+  orchestration contains no skill files or exports and does not depend on
+  skills.
+- Skill behavior, selection, catalog layering, lazy loading, descriptor
+  format, condition names/readers, and context helper behavior remain
+  compatible. Only codec-like owner metadata for the skill definition
+  descriptor changes to `:skills`, and `skill-error` now derives from
+  `harness-error` instead of `orchestration-error`.
+- Baseline metrics become 38 packages, 208 edges, 0 cycles, 5601 exported
+  symbols, 350 source files / 103873 production lines; `ailh-orchestration`
+  exports 476 and `ailh-skills` exports 56.

@@ -1,4 +1,4 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-skills)
 
 ;;; Layered skill discovery and durable catalog
 
@@ -214,7 +214,7 @@ Duplicate skill ids within a single layer signal DUPLICATE-SKILL."
 
 (defun %latest-skill-catalog-instruction (target)
   (let ((found nil))
-    (dolist (event (%orchestration-log-events target) found)
+    (dolist (event (%skill-log-events target) found)
       (when (and (typep event 'instruction-event)
                  (equal "skill-catalog" (instruction-event-source event)))
         (setf found event)))))
@@ -257,7 +257,7 @@ the previous catalog instruction. Returns the current or newly appended event."
                                  (skill-catalog-revision catalog)
                                  :skill-catalog-digest digest
                                  :skill-ids (copy-list (skill-catalog-ids catalog))))))
-          (%append-orchestration-event target event :flush t)))))
+          (%append-skill-event target event :flush t)))))
 
 (defun invalidate-skill-catalog-visibility (catalog target)
   "Invalidate CATALOG visibility and inject a fresh superseding catalog message."

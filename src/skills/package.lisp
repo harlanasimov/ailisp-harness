@@ -1,0 +1,54 @@
+(defpackage #:ailh-skills
+  (:use #:cl)
+  (:import-from #:ailh-kernel
+                #:harness-error
+                #:context
+                #:context-get
+                #:context-set
+                #:scope
+                #:scope-find
+                #:scope-effective-entries
+                #:scope-register)
+  (:import-from #:ailh-definition-registry
+                #:+definition-default-version+
+                #:definition-descriptor-of
+                #:make-definition-descriptor)
+  (:import-from #:ailh-tools
+                #:tool-executor
+                #:make-tool-executor
+                #:tool-registry-register
+                #:make-tool-definition
+                #:make-tool-parameter)
+  (:import-from #:ailh-llm
+                #:make-system-message)
+  (:import-from #:ailh-agent
+                #:make-instruction-event
+                #:instruction-event
+                #:instruction-event-source
+                #:instruction-event-metadata
+                #:instruction-event-supersedes
+                #:session-event-sequence
+                #:session-log
+                #:session-log-events
+                #:session-log-append)
+  (:import-from #:ailh-session
+                #:session-handle
+                #:session-handle-log
+                #:session-handle-append-event
+                #:session-handle-flush)
+  (:documentation "Skill definitions, registries, selection, layered catalogs, lazy loading, and tool binding.")
+  (:export
+   #:context-skill-registry #:discover-skill-files #:duplicate-skill #:duplicate-skill-id
+   #:inject-skill-catalog #:install-skill-loader #:install-skill-registry #:invalid-skill
+   #:invalid-skill-descriptor #:invalid-skill-layer #:invalid-skill-selection #:load-skill-file
+   #:load-skill-registry #:make-skill #:make-skill-catalog #:make-skill-layer
+   #:make-skill-loader-executor #:make-skill-registry #:render-skill-catalog #:render-skill-prompt
+   #:resolve-skill #:select-skill #:select-skills #:skill
+   #:skill-catalog #:skill-catalog-find #:skill-catalog-ids #:skill-catalog-layers
+   #:skill-catalog-registry #:skill-catalog-reload #:skill-catalog-revision #:skill-catalog-skills
+   #:skill-description #:skill-error #:skill-id #:skill-instructions
+   #:skill-keywords #:skill-layer #:skill-layer-directory #:skill-layer-name
+   #:skill-layer-priority #:skill-load-error #:skill-loader-tool-definition #:skill-metadata
+   #:skill-name #:skill-registry #:skill-registry-attach-scope #:skill-registry-find
+   #:skill-registry-ids #:skill-registry-missing #:skill-registry-register #:skill-registry-remove
+   #:skill-registry-scope #:skill-registry-skills #:unknown-skill #:unknown-skill-id))

@@ -314,7 +314,7 @@
     (is (string= +definition-default-version+
                  (definition-descriptor-version skill-descriptor)))
     (is (eq :skill-v1 (definition-descriptor-schema skill-descriptor)))
-    (is (eq :orchestration (definition-descriptor-owner skill-descriptor)))
+    (is (eq :skills (definition-descriptor-owner skill-descriptor)))
     (is (eq :active (definition-descriptor-status skill-descriptor)))
     (is (definition-descriptor-valid-p skill-descriptor)))
   (signals invalid-definition-descriptor

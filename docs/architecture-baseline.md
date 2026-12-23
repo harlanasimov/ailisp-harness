@@ -36,17 +36,17 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04
 from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
-| Production packages | 37 |
-| Package dependency edges | 199 |
+| Production packages | 38 |
+| Package dependency edges | 208 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5607 |
-| Production Lisp source files | 347 |
-| Production Lisp source | 103760 |
+| Total exported symbols | 5601 |
+| Production Lisp source files | 350 |
+| Production Lisp source | 103873 |
 
 ## 3. Per-package export counts
 
@@ -55,7 +55,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 
 | Package | Exports |
 | --- | --- |
-| `ailh-orchestration` | 538 |
+| `ailh-orchestration` | 476 |
 | `ailh-llm` | 420 |
 | `ailh-kernel` | 392 |
 | `ailh-persistence` | 385 |
@@ -83,6 +83,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-config` | 67 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
+| `ailh-skills` | 56 |
 | `ailh-management` | 53 |
 | `ailh-attachments` | 50 |
 | `ailh-builtins` | 42 |
@@ -104,14 +105,16 @@ external symbol set (675/5607 to 673/5605). R4-02 moved the product adapter
 into `ailh-product-adapter` (35 exports), moved six model-tool builders
 internal to it, and promoted 11 reviewed orchestration read accessors; R4-03
 extracted the workflow domain into `ailh-workflow` (approved 102-symbol
-facade) and removed its 105 symbols from orchestration; the current baseline
-is 538 orchestration exports, 102 workflow exports, and 5607 total exports.
-The reviewed mapping and approved split budgets are in the
+facade) and removed its 105 symbols from orchestration; R4-04 extracted the
+skills domain into `ailh-skills` (approved 56-symbol
+facade) and removed its 62 symbols from orchestration; the current baseline is
+476 orchestration exports, 102 workflow exports, 56 skills exports, and 5601
+total exports. The reviewed mapping and approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed after R4-03):
+Top 15 production Lisp files by line count (refreshed after R4-04):
 
 | File | Lines |
 | --- | ---: |
@@ -138,7 +141,7 @@ split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **37 packages, 199 edges, and 0 cycles**. R0-03
+The package dependency graph has **38 packages, 208 edges, and 0 cycles**. R0-03
 forbidden-dependency rules currently have **0 unlisted violations** and **2
 explicit temporary exceptions**:
 

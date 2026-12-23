@@ -78,7 +78,7 @@
                  "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-persistence" "ailh-security"
-                 "ailh-session" "ailh-tools" "ailh-workflow")
+                 "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
     (:application "ailh-control" "ailh-management" "ailh-product-adapter"
                   "ailh-protocols" "ailh-runtime" "ailh-services")
     (:ui "ailh-cli")
