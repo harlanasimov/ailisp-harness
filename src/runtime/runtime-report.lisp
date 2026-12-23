@@ -271,12 +271,13 @@ session creation/checkpointing remains host-owned."
   (when capability
     (model-capability-plist capability)))
 
-(defun runtime-model-report (runtime &key provider-id model)
+(defun runtime-model-report (runtime &key provider-id model refresh-models)
   "Return a safe, deterministic provider/model diagnostics plist for RUNTIME.
 
 PROVIDER-ID defaults to the first registered provider. MODEL defaults to the
-provider's configured model when discoverable. No credential material is
-included; only availability is reported."
+provider's configured model when discoverable. When REFRESH-MODELS is true,
+HTTP providers may query their remote models endpoint. No credential material
+is included; only availability is reported."
   (check-type runtime runtime)
   (let ((registered '())
         (registry nil))
@@ -310,7 +311,17 @@ included; only availability is reported."
              (provider-catalog (and provider
                                     (handler-case
                                         (provider-capability-catalog provider)
-                                      (error () nil)))))
+                                      (error () nil))))
+           (model-list (when provider
+                         (handler-case
+                             (provider-list-models provider :refresh refresh-models)
+                           (error (condition)
+                             (if refresh-models
+                                 (error condition)
+                                 nil)))))
+           (available-models
+             (or (getf model-list :available-models)
+                 (mapcar (lambda (entry) (getf entry :model)) capabilities))))
         (list
          :provider-id selected-id
          :registered-providers registered
@@ -318,6 +329,12 @@ included; only availability is reported."
          :model configured-model
          :summary summary
          :provider-catalog provider-catalog
+         :models (getf model-list :models)
+         :model-list-source (or (getf model-list :source)
+                                (and capabilities :catalog))
+         :model-list-remote-p (getf model-list :remote-p)
+         :model-list-count (or (getf model-list :model-count)
+                               (length capabilities))
          :credential-available-p (and provider
                                       (provider-credential-available-p provider))
          :capabilities capabilities
@@ -336,8 +353,7 @@ included; only availability is reported."
                :keep-recent-events (runtime-config-keep-recent-events config)
                :prune-tool-results-p (runtime-config-prune-tool-results-p config)
                :max-summary-chars (runtime-config-max-summary-chars config))
-         :available-models (mapcar (lambda (entry) (getf entry :model))
-                                   capabilities))))))
+         :available-models available-models)))))
 
 (defun %runtime-prompt-section-data (entry include-prompt)
   (append

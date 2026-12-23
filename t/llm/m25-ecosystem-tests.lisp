@@ -1093,3 +1093,114 @@
         (when client (ignore-errors (control-client-close client)))
         (when process (ignore-errors (uiop:terminate-process process :urgent t)))
         (when process (ignore-errors (uiop:wait-process process)))))))
+
+(test m255-provider-list-models-catalog-and-remote
+  (let* ((deepseek (make-provider-from-config
+                    (list :kind :deepseek
+                          :id :deepseek-models
+                          :model "deepseek-chat"
+                          :credential-env "M255_MISSING_KEY")))
+         (catalog (ailh-llm:provider-list-models deepseek)))
+    (is (eq :catalog (getf catalog :source)))
+    (is (not (getf catalog :remote-p)))
+    (is (equal '("deepseek-chat" "deepseek-reasoner")
+               (getf catalog :available-models)))
+    (is (string= "https://api.deepseek.com/models"
+                 (ailh-llm-providers::%provider-models-url deepseek))))
+  (let* ((transport
+           (make-instance
+            'm255-mock-transport
+            :body "{\"object\":\"list\",\"data\":[{\"id\":\"deepseek-chat\",\"owned_by\":\"deepseek\"}]}"))
+         (provider
+           (make-provider-from-config
+            (list :kind :deepseek
+                  :id :deepseek-remote
+                  :model "deepseek-chat"
+                  :base-url "https://api.deepseek.com/anthropic"
+                  :credential-env "M255_DEEPSEEK_KEY")
+            :credential-provider
+            (make-memory-credential-provider
+             :credentials (list (cons "M255_DEEPSEEK_KEY" "deep-secret")))
+            :transport transport))
+         (result (ailh-llm:provider-list-models provider :refresh t))
+         (request (first (m255-transport-requests transport)))
+         (models (getf result :models)))
+    (is (string= "https://api.deepseek.com/models" (http-request-url request)))
+    (is (string= "Bearer deep-secret"
+                 (http-header-value (http-request-headers request)
+                                    "Authorization")))
+    (is (eq :remote (getf result :source)))
+    (is (equal '("deepseek-chat") (getf result :available-models)))
+    (let ((entry (find "deepseek-chat" models
+                       :key (lambda (item) (getf item :id))
+                       :test #'string=)))
+      (is (not (null entry)))
+      (is (= 131072 (getf entry :context-window)))))
+  (let* ((transport
+           (make-instance
+            'm255-mock-transport
+            :body "{\"object\":\"list\",\"data\":[{\"id\":\"remote-a\",\"owned_by\":\"mock\"},{\"id\":\"remote-b\"}]}"))
+         (provider
+           (make-provider-from-config
+            (list :kind :openai-compatible
+                  :id :remote-models
+                  :model "remote-a"
+                  :base-url "https://example.invalid/v1"
+                  :credential-env "M255_REMOTE_KEY"
+                  :model-capabilities
+                  (list (list :model "remote-a" :context-window 50000)))
+            :credential-provider
+            (make-memory-credential-provider
+             :credentials (list (cons "M255_REMOTE_KEY" "secret")))
+            :transport transport))
+         (result (ailh-llm:provider-list-models provider :refresh t))
+         (request (first (m255-transport-requests transport)))
+         (models (getf result :models)))
+    (is (eq :remote (getf result :source)))
+    (is (getf result :remote-p))
+    (is (equal '("remote-a" "remote-b") (getf result :available-models)))
+    (is (string= "https://example.invalid/v1/models" (http-request-url request)))
+    (is (eq :get (http-request-method request)))
+    (let ((entry (find "remote-a" models
+                       :key (lambda (item) (getf item :id))
+                       :test #'string=)))
+      (is (= 50000 (getf entry :context-window)))
+      (is (string= "mock" (getf entry :owned-by)))
+      (is (getf entry :remote-p)))
+    (let ((entry (find "remote-b" models
+                       :key (lambda (item) (getf item :id))
+                       :test #'string=)))
+      (is (not (null entry)))
+      (is (getf entry :remote-p))))
+  (let* ((transport (make-instance 'm255-mock-transport
+                                   :status 401
+                                   :body "{\"error\":{\"message\":\"bad key\"}}"))
+         (provider
+           (make-provider-from-config
+            (list :kind :openai-compatible
+                  :id :remote-fail
+                  :model "m"
+                  :base-url "https://example.invalid/v1"
+                  :credential-env "M255_REMOTE_KEY")
+            :credential-provider
+            (make-memory-credential-provider
+             :credentials (list (cons "M255_REMOTE_KEY" "secret")))
+            :transport transport)))
+    (signals provider-authentication-error
+      (ailh-llm:provider-list-models provider :refresh t)))
+  (let* ((transport (make-instance 'm255-mock-transport
+                                   :status 200
+                                   :body "{\"object\":\"list\"}"))
+         (provider
+           (make-provider-from-config
+            (list :kind :openai-compatible
+                  :id :remote-malformed
+                  :model "m"
+                  :base-url "https://example.invalid/v1"
+                  :credential-env "M255_REMOTE_KEY")
+            :credential-provider
+            (make-memory-credential-provider
+             :credentials (list (cons "M255_REMOTE_KEY" "secret")))
+            :transport transport)))
+    (signals provider-response-error
+      (ailh-llm:provider-list-models provider :refresh t))))

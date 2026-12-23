@@ -336,3 +336,22 @@ Never returns or exposes the secret and never signals resolution errors."))
                      adapter-features
                      (mapcan #'model-capability-features
                              (provider-model-capabilities provider))))))
+
+(defgeneric provider-list-models (provider &key refresh)
+  (:documentation "Return supported model metadata for PROVIDER.
+
+The base method returns the configured advisory capability catalog. Providers
+may override it to query a remote models endpoint when REFRESH is true."))
+
+(defmethod provider-list-models ((provider llm-provider) &key refresh)
+  (declare (ignore refresh))
+  (let* ((models (%provider-catalog-models provider))
+         (summary (provider-config-summary provider))
+         (default-model (getf summary :model)))
+    (list :provider-id (provider-id provider)
+          :source :catalog
+          :remote-p nil
+          :default-model default-model
+          :models models
+          :model-count (length models)
+          :available-models (mapcar (lambda (entry) (getf entry :model)) models))))

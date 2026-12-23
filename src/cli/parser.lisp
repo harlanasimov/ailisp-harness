@@ -79,6 +79,8 @@
                  ((string= arg "--dump-default-config") (setf (getf options :dump-default-config) t))
                  ((string= arg "--discover-profile") (setf (getf options :discover-profile) t))
                  ((string= arg "--force") (setf (getf options :force) t))
+                 ((string= arg "--refresh") (setf (getf options :refresh) t))
+                 ((string= arg "--offline") (setf (getf options :offline) t))
                  ((member arg '("--profile" "--session-dir" "--auth-token"
                                 "--session" "--session-id" "--metadata" "--limit" "--after"
                                 "--id" "--provider-id" "--model" "--system-prompt"

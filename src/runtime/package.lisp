@@ -72,6 +72,7 @@
                 #:provider-registry-missing
                 #:model-capability-plist
                 #:provider-capability-catalog
+                #:provider-list-models
                 #:provider-config-summary
                 #:provider-credential-available-p
                 #:provider-model-capabilities

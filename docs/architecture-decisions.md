@@ -7182,3 +7182,54 @@ similar directories.
 - No package edges or export counts change. Metrics become 37 packages, 209
   edges, 0 cycles, 5380 export entries, 401 production source files, and 104277
   production lines.
+
+## ADR-0150: Expose provider model listing through the CLI
+
+**Status:** Accepted (provider diagnostics/CLI visibility)
+
+**Context:** The model capability catalog already contained configured model
+metadata, but CLI users could only inspect the configured `model` report or
+full `context` report. There was no way to query a provider's supported model
+list. Provider HTTP adapters already owned credentials, headers, transport, and
+redacted error mapping, so remote discovery belongs there rather than in CLI or
+runtime code.
+
+**Decision:**
+
+- Add `provider-list-models` to `ailh-llm` with a base `llm-provider` method
+  returning the configured capability catalog, and an HTTP provider override
+  that queries a single GET `/models` endpoint when `:refresh t`. DeepSeek
+  derives `https://api.deepseek.com/models` from an `/anthropic` base and uses
+  Bearer authorization; OpenAI-compatible providers use `<base-url>/models`.
+  Remote parsing accepts arrays/`data`/`models`, deduplicates in order, rejects
+  malformed identifiers, bounds results to 512 models and 256-character IDs,
+  merges local model capability metadata by model ID, and maps HTTP/transport
+  failures through existing provider error handling with secret redaction.
+- Extend `runtime-model-report` with `:refresh-models` and model-list fields
+  (`:models`, `:model-list-source`, `:model-list-remote-p`,
+  `:model-list-count`), and pass `:refresh-models` through the services
+  diagnostics facade without adding services exports.
+- Add CLI `models [PROVIDER-ID] [--refresh|--offline] [--json]`: resolve the
+  provider from positional/`--provider-id`/profile defaults, show catalog data
+  by default, auto-query the remote endpoint when the provider is found, its
+  credential is available, and `--offline` is absent, fall back to the catalog
+  with a `remote-error` diagnostic on automatic failure, propagate errors for
+  explicit `--refresh`, and use catalog-only output for `--offline`. Unknown
+  providers use exit code 3.
+- Add focused provider and CLI tests (catalog, mock-transport/mock-server
+  remote listing, fallback/refresh/offline/JSON), and update README, user
+  guide, architecture, release notes, and changelog.
+
+**Consequences:**
+
+- Users can inspect provider-supported models from the CLI without writing Lisp
+  or inspecting provider configuration directly. Model discovery remains
+  provider-owned, bounded, credential-aware, and redacted; automatic refresh
+  failures degrade to the configured catalog while explicit refresh fails
+  visibly.
+- `ailh-llm` gains one export (`provider-list-models`); package edges and the
+  services export budget are unchanged. Metrics become 37 packages, 209 edges,
+  0 cycles, 5381 export entries, 401 production source files, and 104588
+  production lines.
+- Remote model listing supports single-request `/models` endpoints without
+  pagination and depends on a working credential.

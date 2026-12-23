@@ -9,6 +9,11 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added `ailh-llm:provider-list-models` and remote provider `/models` listing
+  for OpenAI-compatible and DeepSeek providers, with bounded response parsing,
+  local capability metadata merge, and redacted provider error mapping.
+- Added CLI `models [PROVIDER-ID] [--refresh|--offline] [--json]` for
+  provider-supported model lists.
 - Added per-user application-directory helpers to `ailh-platform`
   (`user-config-directory`, `user-data-directory`, `user-state-directory`,
   `user-cache-directory`, `user-config-directories`, `user-data-directories`)
@@ -29,6 +34,9 @@ and the project uses Semantic Versioning. Detailed release notes live in
   directory. Explicit `nil` for the corresponding profile/runtime fields selects
   memory-only storage; test and benchmark scripts isolate XDG directories
   (ADR-0149).
+- Extended `runtime-model-report` and services diagnostics with
+  `:refresh-models` and provider model-list metadata; CLI reports expose
+  provider model discovery (ADR-0150).
 
 ## [0.3.1] - 2026-12-23
 

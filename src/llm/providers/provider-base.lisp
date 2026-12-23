@@ -397,6 +397,154 @@ Callers must pass only safe, already-redacted data."))
       (error (condition)
         (%signal-mapped-provider-condition provider condition secret)))))
 
+;;; Provider model discovery
+
+(defgeneric %provider-models-url (provider)
+  (:documentation "Return the models discovery URL for PROVIDER."))
+
+(defmethod %provider-models-url ((provider http-llm-provider))
+  (let* ((base (string-right-trim "/" (http-provider-base-url provider)))
+         (suffix "/models"))
+    (if (and (>= (length base) (length suffix))
+             (string= suffix base :start2 (- (length base) (length suffix))))
+        base
+        (concatenate 'string base suffix))))
+
+(defgeneric %provider-models-headers (provider secret)
+  (:documentation "Return safe HTTP headers for PROVIDER's models request."))
+
+(defmethod %provider-models-headers ((provider http-llm-provider) secret)
+  (%provider-http-headers provider secret :accept "application/json"))
+
+(defun %provider-model-id-from-entry (entry)
+  (cond
+    ((stringp entry) entry)
+    ((json-object-p entry)
+     (let ((value (or (json-object-get entry "id" nil)
+                      (json-object-get entry "model" nil)
+                      (json-object-get entry "name" nil))))
+       (and (stringp value) value)))
+    (t nil)))
+
+(defun %provider-remote-model-items (decoded)
+  (cond
+    ((json-array-p decoded) (json-array-items decoded))
+    ((json-object-p decoded)
+     (let ((data (json-object-get decoded "data" nil))
+           (models (json-object-get decoded "models" nil)))
+       (cond
+         ((json-array-p data) (json-array-items data))
+         ((json-array-p models) (json-array-items models))
+         (t nil))))
+    (t nil)))
+
+(defun %provider-remote-model-entries (provider decoded secret)
+  (let ((items (%provider-remote-model-items decoded)))
+    (when (null items)
+      (%provider-unexpected-response
+       provider
+       "Provider model list response did not contain a model array."
+       :code :malformed-response
+       :secret secret))
+    (when (> (length items) 512)
+      (%provider-unexpected-response
+       provider
+       "Provider model list response exceeds the 512-model bound."
+       :code :response-too-large
+       :secret secret))
+    (let ((models '())
+          (seen (make-hash-table :test #'equal)))
+      (dolist (item items)
+        (let ((id (%provider-model-id-from-entry item)))
+          (unless (and (stringp id)
+                       (plusp (length id))
+                       (<= (length id) 256)
+                       (not (position #\Null id))
+                       (not (position #\Newline id))
+                       (not (position #\Return id)))
+            (%provider-unexpected-response
+             provider
+             "Provider model list contains an invalid model identifier."
+             :code :malformed-response
+             :secret secret))
+          (unless (gethash id seen)
+            (setf (gethash id seen) t)
+            (let* ((owned-by (and (json-object-p item)
+                                  (let ((value (json-object-get item "owned_by" nil)))
+                                    (and (stringp value)
+                                         (plusp (length value))
+                                         (<= (length value) 256)
+                                         (not (position #\Null value))
+                                         (not (position #\Newline value))
+                                         (not (position #\Return value))
+                                         value)))))
+              (push (list :id id
+                          :model id
+                          :owned-by owned-by
+                          :remote-p t
+                          :metadata (append (list :source :remote
+                                                  :provider (provider-id provider))
+                                            (when owned-by
+                                              (list :owned-by owned-by))))
+                    models)))))
+      (nreverse models))))
+
+(defun %merge-remote-model-entry (entry provider)
+  (let* ((id (getf entry :id))
+         (capability (provider-model-capability provider id)))
+    (if capability
+        (append (list :id id)
+                (copy-list (model-capability-plist capability))
+                (list :owned-by (getf entry :owned-by)
+                      :remote-p t))
+        entry)))
+
+(defun %provider-fetch-remote-models (provider)
+  (let ((secret (%provider-resolve-secret provider)))
+    (handler-case
+        (let* ((response
+                 (http-transport-send
+                  (http-provider-transport provider)
+                  (make-http-request
+                   :method :get
+                   :url (%provider-models-url provider)
+                   :headers (%provider-models-headers provider secret)
+                   :timeout (http-provider-timeout provider)
+                   :idle-timeout (http-provider-idle-timeout provider)
+                   :provider-id (provider-id provider))))
+               (status (http-response-status response))
+               (body (http-response-body response)))
+          (unless (<= 200 status 299)
+            (error (%map-http-provider-error provider response body :secret secret)))
+          (%provider-diagnostic-response provider :list-models status)
+          (let* ((decoded (handler-case (json-decode body)
+                            (json-error (condition)
+                              (%provider-unexpected-response
+                               provider
+                               "Provider model list response was not valid JSON."
+                               :cause condition
+                               :code :malformed-response
+                               :secret secret))))
+                 (entries (%provider-remote-model-entries provider decoded secret))
+                 (models (mapcar (lambda (entry)
+                                   (%merge-remote-model-entry entry provider))
+                                 entries)))
+            (list :provider-id (provider-id provider)
+                  :source :remote
+                  :remote-p t
+                  :default-model (http-provider-model provider)
+                  :models models
+                  :model-count (length models)
+                  :available-models (mapcar (lambda (entry) (getf entry :id))
+                                            models))))
+      (error (condition)
+        (%signal-mapped-provider-condition provider condition secret)))))
+
+(defmethod provider-list-models ((provider http-llm-provider) &key refresh)
+  (if refresh
+      (%provider-fetch-remote-models provider)
+      (call-next-method)))
+
 ;;; HTTP error and retry helpers
 
 (defun %request-id-from-headers (headers)

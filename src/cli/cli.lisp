@@ -29,6 +29,7 @@ Usage:
   ailisp-harness [--profile FILE] [--session-dir DIR] sessions delete ID
   ailisp-harness [--profile FILE] context [SESSION-ID] [--with-prompt] [--with-instructions]
   ailisp-harness [--profile FILE] model [PROVIDER-ID]
+  ailisp-harness [--profile FILE] models [PROVIDER-ID] [--refresh|--offline] [--json]
   ailisp-harness [--profile FILE] orchestration [SESSION-ID]
   ailisp-harness [--profile FILE] skills [list|reload]
   ailisp-harness [--profile FILE] workflows list
@@ -107,6 +108,8 @@ Options:
   --output FILE        Write exported transcript to FILE instead of stdout.
   --with-prompt        Include assembled prompt text in context output.
   --with-instructions  Include workspace instruction content in context output.
+  --refresh            Query the provider remote models endpoint for `models`.
+  --offline            Use the configured model catalog only for `models`.
   --input TEXT         Input text for `workflows run`.
   --run-id ID          Workflow run id for `workflows status`/resume.
   --endpoint URL       OTLP/HTTP log endpoint for export otlp (traces/metrics derive sibling v1 paths).
@@ -266,6 +269,11 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
          (multiple-value-bind (profile service)
              (%cli-resolve-profile-and-service context options)
            (%handle-model context service profile options positional))
+         +exit-ok+)
+        ((string= command "models")
+         (multiple-value-bind (profile service)
+             (%cli-resolve-profile-and-service context options)
+           (%handle-models context service profile options positional))
          +exit-ok+)
         ((string= command "orchestration")
          (multiple-value-bind (profile service)

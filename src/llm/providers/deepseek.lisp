@@ -18,6 +18,24 @@
   (declare (ignore provider))
   :deepseek)
 
+(defmethod %provider-models-url ((provider deepseek-provider))
+  (let* ((base (string-right-trim "/" (http-provider-base-url provider)))
+         (suffix "/anthropic"))
+    (if (and (>= (length base) (length suffix))
+             (string= suffix base :start2 (- (length base) (length suffix))))
+        (concatenate 'string
+                     (subseq base 0 (- (length base) (length suffix)))
+                     "/models")
+        (call-next-method))))
+
+(defmethod %provider-models-headers ((provider deepseek-provider) secret)
+  (let ((headers (%provider-http-headers provider secret :accept "application/json")))
+    (if (find "Authorization" headers :key #'car :test #'string-equal)
+        headers
+        (append headers
+                (list (cons "Authorization"
+                            (concatenate 'string "Bearer " secret)))))))
+
 (defmethod %provider-extra-http-headers ((provider deepseek-provider))
   (list (cons "anthropic-version" (deepseek-provider-api-version provider))))
 

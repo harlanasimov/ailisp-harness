@@ -395,6 +395,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-credential-available-p
    #:provider-adapter-features
    #:provider-capability-catalog
+   #:provider-list-models
    ;; Model routing and fallback
    #:invalid-model-route
    #:model-route-target

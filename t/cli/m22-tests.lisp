@@ -515,3 +515,128 @@
                  (is (string= "ctrl-s1" (getf (getf result :session) :id)))
                  (is (not (null (getf (getf result :session) :compaction-state))))))
           (ignore-errors (runtime-close runtime)))))))
+
+(test m22-cli-models-list-command
+  (m21-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (deepseek-profile (merge-pathnames "deepseek-models.sexp" directory))
+           (remote-profile (merge-pathnames "remote-models.sexp" directory))
+           (error-profile (merge-pathnames "error-models.sexp" directory))
+           (home (merge-pathnames "home/" directory)))
+      (ensure-directories-exist workspace)
+      (ensure-directories-exist home)
+      (m19-write-profile
+       deepseek-profile
+       (list :id "deepseek-models"
+             :workspace-root (namestring workspace)
+             :workspace-directory (namestring workspace)
+             :providers (list (list :kind :deepseek
+                                    :id :deepseek
+                                    :model "deepseek-chat"
+                                    :credential-env "M22_MISSING_KEY"))
+             :provider-id :deepseek))
+      (multiple-value-bind (code output error)
+          (m21-cli-run (list "--profile" (namestring deepseek-profile)
+                             "models"))
+        (is (= 0 code) "deepseek models failed: ~A" error)
+        (is (search "Source: catalog" output))
+        (is (search "deepseek-chat" output))
+        (is (search "deepseek-reasoner" output)))
+      (multiple-value-bind (code output error)
+          (m21-cli-run (list "--profile" (namestring deepseek-profile)
+                             "models" "missing-provider"))
+        (declare (ignore output))
+        (is (= 3 code) "unknown provider should exit 3: ~A" error))
+      (with-mock-server
+          (server
+            (lambda (request stream)
+              (declare (ignore request))
+              (mock-write-response
+               stream :status 200
+               :headers '(("Content-Type" . "application/json"))
+               :body "{\"object\":\"list\",\"data\":[{\"id\":\"local-model\",\"owned_by\":\"mock\"},{\"id\":\"extra-model\",\"owned_by\":\"mock\"}]}")))
+        (m19-write-profile
+         remote-profile
+         (list :id "remote-models"
+               :workspace-root (namestring workspace)
+               :workspace-directory (namestring workspace)
+               :providers (list (list :kind :openai-compatible
+                                      :id :oa
+                                      :model "local-model"
+                                      :base-url (mock-server-url server)
+                                      :credential-env "M22_REMOTE_KEY"
+                                      :model-capabilities
+                                      (list (list :model "local-model"
+                                                  :context-window 8192))))
+               :provider-id :oa))
+        (let ((previous-key (sb-ext:posix-getenv "M22_REMOTE_KEY")))
+          (sb-posix:setenv "M22_REMOTE_KEY" "secret" 1)
+          (unwind-protect
+               (progn
+                 (multiple-value-bind (code output error)
+                     (m21-cli-run (list "--profile" (namestring remote-profile)
+                                        "models" "oa"))
+                   (is (= 0 code) "remote models failed: ~A" error)
+                   (is (search "Source: remote" output))
+                   (is (search "Models (2):" output))
+                   (is (search "local-model" output))
+                   (is (search "extra-model" output)))
+                 (is (= 1 (length (mock-server-requests server))))
+                 (let ((request (first (mock-server-requests server))))
+                   (is (string= "GET" (getf request :method)))
+                   (is (string= "/models" (getf request :path))))
+                 (multiple-value-bind (code output error)
+                     (m21-cli-run (list "--profile" (namestring remote-profile)
+                                        "models" "oa" "--offline"))
+                   (is (= 0 code) "offline models failed: ~A" error)
+                   (is (search "Source: catalog" output))
+                   (is (search "local-model" output))
+                   (is (not (search "extra-model" output))))
+                 (is (= 1 (length (mock-server-requests server))))
+                 (multiple-value-bind (code output error)
+                     (m21-cli-run (list "--profile" (namestring remote-profile)
+                                        "models" "oa" "--refresh" "--json"))
+                   (is (= 0 code) "refresh models json failed: ~A" error)
+                   (let ((decoded (json-decode output)))
+                     (is (string= "remote" (json-object-get decoded "source")))
+                     (is (eq :true (json-object-get decoded "remote_p")))
+                     (is (= 2 (json-object-get decoded "model_count")))
+                     (is (equal '("local-model" "extra-model")
+                                (mapcar (lambda (item)
+                                          (json-object-get item "id"))
+                                        (json-array-items
+                                         (json-object-get decoded "models")))))))
+                 (is (= 2 (length (mock-server-requests server))))
+                 (with-mock-server
+                     (error-server
+                       (lambda (request stream)
+                         (declare (ignore request))
+                         (mock-write-response
+                          stream :status 401
+                          :headers '(("Content-Type" . "application/json"))
+                          :body "{\"error\":{\"message\":\"bad key\"}}")))
+                   (m19-write-profile
+                    error-profile
+                    (list :id "error-models"
+                          :workspace-root (namestring workspace)
+                          :workspace-directory (namestring workspace)
+                          :providers (list (list :kind :openai-compatible
+                                                 :id :oa
+                                                 :model "local-model"
+                                                 :base-url (mock-server-url error-server)
+                                                 :credential-env "M22_REMOTE_KEY"))
+                          :provider-id :oa))
+                   (multiple-value-bind (code output error)
+                       (m21-cli-run (list "--profile" (namestring error-profile)
+                                          "models"))
+                     (is (= 0 code) "fallback models failed: ~A" error)
+                     (is (search "Source: catalog" output))
+                     (is (search "Remote query error:" output)))
+                   (multiple-value-bind (code output error)
+                       (m21-cli-run (list "--profile" (namestring error-profile)
+                                          "models" "--refresh"))
+                     (declare (ignore output))
+                     (is (/= 0 code) "explicit refresh should fail: ~A" error))))
+            (if previous-key
+                (sb-posix:setenv "M22_REMOTE_KEY" previous-key 1)
+                (sb-posix:unsetenv "M22_REMOTE_KEY"))))))))

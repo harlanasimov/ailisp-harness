@@ -377,6 +377,71 @@
         (%print-text (cli-context-output context) (cli-format-model-report report))))
   nil)
 
+(defun %handle-models (context service profile options positional)
+  (let* ((provider-id (or (%symbol-from-option (second positional))
+                          (%symbol-from-option (getf options :provider-id))
+                          (headless-profile-provider-id profile)))
+         (model (or (getf options :model)
+                    (headless-profile-model profile)))
+         (base (application-service-runtime-model-report
+                service :provider-id provider-id :model model))
+         (refresh-p (not (null (getf options :refresh))))
+         (auto-refresh-p (and (not refresh-p)
+                              (not (getf options :offline))
+                              (getf base :provider-found-p)
+                              (getf base :credential-available-p)))
+         (report
+           (cond
+             ((not (getf base :provider-found-p)) base)
+             ((or refresh-p auto-refresh-p)
+              (handler-case
+                  (application-service-runtime-model-report
+                   service :provider-id provider-id :model model
+                   :refresh-models t)
+                (error (condition)
+                  (if refresh-p
+                      (error condition)
+                      (append (copy-list base)
+                              (list :remote-error (princ-to-string condition)))))))
+             (t base)))
+         (resolved-provider-id (or (getf report :provider-id) provider-id))
+         (catalog (getf report :provider-catalog))
+         (models (or (getf report :models)
+                     (getf catalog :models)
+                     '()))
+         (result
+           (list :provider-id resolved-provider-id
+                 :provider-found-p (getf report :provider-found-p)
+                 :registered-providers (getf report :registered-providers)
+                 :default-model (or (getf report :model)
+                                    (getf catalog :default-model))
+                 :credential-available-p (getf report :credential-available-p)
+                 :source (string-downcase
+                          (string (or (getf report :model-list-source)
+                                      (if models :catalog :none))))
+                 :remote-p (getf report :model-list-remote-p)
+                 :model-count (length models)
+                 :available-models (mapcar (lambda (entry)
+                                             (or (getf entry :id)
+                                                 (getf entry :model)))
+                                           models)
+                 :models models)))
+    (cond
+      ((and resolved-provider-id (not (getf report :provider-found-p)))
+       (error 'cli-error
+              :reason (format nil "No provider with id ~A is registered."
+                              resolved-provider-id)
+              :exit-code +exit-not-found+))
+      ((null resolved-provider-id)
+       (error 'invalid-cli-arguments
+              :reason "No provider is configured for `models`."))
+      (t
+       (when (getf report :remote-error)
+         (setf result (append result
+                              (list :remote-error (getf report :remote-error)))))
+       (%cli-write-json-or-text context result #'cli-format-model-list))))
+  nil)
+
 (defun %format-reload-result (result)
   (with-output-to-string (stream)
     (format stream "Reload: ok=~A~%" (getf result :ok))

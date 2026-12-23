@@ -50,8 +50,9 @@ documented partial and deferred areas; see
   transactional start/stop/unload/replace.
 - **Provider-independent model gateway:** DeepSeek Messages and
   OpenAI-compatible HTTP/SSE adapters, streaming protocol v2, retry/timeout/
-  cancellation, model capability catalogs, ordered model routing/fallback,
-  middleware, token/cost accounting, and correlation-aware telemetry.
+  cancellation, model capability catalogs and remote provider model listing,
+  ordered model routing/fallback, middleware, token/cost accounting, and
+  correlation-aware telemetry.
 - **Agent runtime:** event-sourced conversations/traces, bounded model/tool
   loops, context governance and compaction, subagents, skills, tasks/plans,
   background jobs, durable sequential workflows, and versioned DAG workflows
@@ -128,6 +129,17 @@ export DEEPSEEK_API_KEY="sk-..."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp run "Introduce yourself."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session chat-1
 ```
+
+Query provider-supported models:
+
+```sh
+./scripts/ailisp-harness --profile profile-deepseek.sexp models deepseek
+./scripts/ailisp-harness --profile profile-deepseek.sexp models deepseek --refresh --json
+```
+
+`models` uses the configured capability catalog by default and tries the
+provider's `/models` endpoint when a credential is available; `--offline` keeps
+catalog-only output and `--refresh` requires a successful remote query.
 
 For an OpenAI-compatible endpoint, use `:kind :openai-compatible` with
 `:base-url`/`:endpoint` and `OPENAI_API_KEY`. See the

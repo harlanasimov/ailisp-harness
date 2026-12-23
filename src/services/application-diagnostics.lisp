@@ -31,12 +31,17 @@
   (let ((runtime (application-service-runtime service)))
     (and runtime (runtime-diagnostics runtime))))
 
-(defun application-service-runtime-model-report (service &key provider-id model)
-  "Return the model gateway report for SERVICE."
+(defun application-service-runtime-model-report
+    (service &key provider-id model refresh-models)
+  "Return the model gateway report for SERVICE.
+
+When REFRESH-MODELS is true, HTTP providers may query their remote models
+endpoint."
   (let ((runtime (application-service-runtime service)))
     (and runtime (runtime-model-report runtime
                                        :provider-id provider-id
-                                       :model model))))
+                                       :model model
+                                       :refresh-models refresh-models))))
 
 (defun application-service-runtime-prompt-report (service &rest args)
   "Return the prompt report for SERVICE."

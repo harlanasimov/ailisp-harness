@@ -231,3 +231,28 @@
                 (format stream "Injected skill catalog: revision=~A skills=~{~A~^, ~}~%"
                         (getf catalog :revision)
                         (getf catalog :skill-ids)))))))))
+
+(defun cli-format-model-list (result)
+  "Format a provider model list RESULT as human-readable text."
+  (with-output-to-string (stream)
+    (format stream "Provider: ~A~@[ default-model=~A~]~%Source: ~A~%Models (~D):~%"
+            (or (getf result :provider-id) "(none)")
+            (getf result :default-model)
+            (string-downcase (string (or (getf result :source) :catalog)))
+            (or (getf result :model-count) 0))
+    (let ((models (getf result :models)))
+      (if (null models)
+          (format stream "  (none)~%")
+          (dolist (entry models)
+            (let ((id (or (getf entry :id) (getf entry :model))))
+              (format stream "  - ~A" id)
+              (when (getf entry :context-window)
+                (format stream " context-window=~A" (getf entry :context-window)))
+              (when (getf entry :max-output-tokens)
+                (format stream " max-output-tokens=~A"
+                        (getf entry :max-output-tokens)))
+              (when (getf entry :owned-by)
+                (format stream " owned-by=~A" (getf entry :owned-by)))
+              (format stream "~%")))))
+    (when (getf result :remote-error)
+      (format stream "Remote query error: ~A~%" (getf result :remote-error)))))

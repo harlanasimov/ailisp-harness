@@ -167,6 +167,8 @@
                 #:make-model-capability
                 #:model-capability-model
                 #:provider-model-capabilities
+                #:model-capability-plist
+                #:provider-list-models
                 #:provider-model-capability
                 #:provider-config-summary
                 #:provider-credential-available-p

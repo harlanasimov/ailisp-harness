@@ -312,7 +312,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
 | `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, TCP socket adapter/facade, HTTP transport/curl fallback, secret redaction helpers, and transport conditions |
 | `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
-| `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, model gateway middleware/stream/API, retry/errors, fake/recorded/replay providers |
+| `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, capability catalogs and provider model listing, model gateway middleware/stream/API, retry/errors, fake/recorded/replay providers |
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics |
 | `ailh-content` | Shared content identity/locator/media-type/digest contracts, artifact metadata, memory/file content stores, spill policy, base64/media helpers, immutable attachments, bounded attachment store, and content-block adapters |
 | `ailh-security` | Security principal/request model, policy decisions with audit levels, policy manager and evaluation, capability lifecycle, unified decision/approval/governance pipeline and audit records, context injection, and policy definition descriptor adapter |
@@ -334,7 +334,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
 | `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
 | `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, `default-profile-path` for opt-in XDG profile discovery, shared `config-layer`-based layered profile composition via `resolve-config-layers`, kernel configuration protocol implementation on `profile-composition`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
-| `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
+| `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp/provider model listing), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-plugin-example` | Example plugin and its greeting service |
 | `ailh-tests` | FiveAM test suites and runner, including protocol, orchestration, security/execution, and application/control/observability contract/conformance suites |
 
@@ -4648,6 +4648,22 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
   `runtime-model-report` includes `:provider-catalog` and the richer
   `:model-capability`/`:capabilities`, and CLI `model` prints the new flags,
   provider features, and route targets/fallback policy.
+- `provider-list-models` lists supported models for a provider: the base
+  `llm-provider` method returns the configured capability catalog, while HTTP
+  providers optionally query a single GET `/models` endpoint (`refresh t`),
+  using OpenAI-compatible `<base-url>/models` or DeepSeek's
+  `https://api.deepseek.com/models` (derived from `/anthropic` bases) with
+  provider authentication. Responses accept an array, `data`, or `models`,
+  deduplicate in order, validate model identifiers, bound results to 512 models
+  and 256 characters, merge local capability metadata, map HTTP/transport
+  failures through provider error handling, and never include secrets.
+  `runtime-model-report` accepts `:refresh-models` and adds
+  `:models`, `:model-list-source`, `:model-list-remote-p`, and
+  `:model-list-count`; CLI `models [PROVIDER-ID] [--refresh|--offline]
+  [--json]` auto-refreshes when a credential is available, falls back to the
+  catalog with a `remote-error` diagnostic on automatic failure, propagates
+  errors with explicit `--refresh`, and reports only catalog data with
+  `--offline`.
 
 #### Model routing and fallback (`src/llm/routing.lisp`, moved from providers in M31)
 
@@ -5009,11 +5025,13 @@ and terminal users without adding a second runtime:
 - **Context/model visibility:** `agent-context-report` reports estimated
   tokens, pressure, budget, usage anchors, compaction policy/count/last event;
   `runtime-model-report` reports redacted provider summary, credential
-  availability, capability catalog/context limits, and reasoning effort;
-  `runtime-prompt-report` reports prompt digest/sections and workspace
-  instruction-chain sources/content. CLI `context`/`model` and slash
-  `/context`/`/model` render these; `context SESSION-ID` also estimates session
-  message tokens/pressure using the runtime budget registry.
+  availability, capability catalog/context limits, reasoning effort, and
+  provider model-list metadata; `runtime-prompt-report` reports prompt
+  digest/sections and workspace instruction-chain sources/content. CLI
+  `context`/`model` and slash `/context`/`/model` render these; `context
+  SESSION-ID` also estimates session message tokens/pressure using the runtime
+  budget registry. CLI `models` renders catalog/remote provider models with
+  text or JSON output.
 - **Provider/model config:** profile/provider `:model-capabilities` accepts
   capability instances, plists, or model strings and normalizes them;
   `llm-provider` gains safe default capability/summary/credential methods.

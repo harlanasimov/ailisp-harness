@@ -1,5 +1,39 @@
 # Release Notes
 
+## Unreleased — Provider model listing CLI (ADR-0150)
+
+### Added
+
+- Added `ailh-llm:provider-list-models`, returning configured capability
+  catalogs by default and optionally querying HTTP provider `/models` endpoints
+  (OpenAI-compatible and DeepSeek, with DeepSeek `/anthropic` base handling and
+  Bearer authentication). Remote results validate/deduplicate model IDs, bound
+  responses to 512 models/256-character IDs, merge local capability metadata,
+  and map HTTP/transport failures through provider errors without exposing
+  credentials.
+- Added CLI `models [PROVIDER-ID] [--refresh|--offline] [--json]` to list
+  provider-supported models, auto-refreshing when a credential is available,
+  falling back to the catalog with a remote error diagnostic on automatic
+  failure, requiring remote success with `--refresh`, and forcing catalog-only
+  output with `--offline`.
+
+### Changed
+
+- `runtime-model-report` accepts `:refresh-models` and includes provider
+  `:models`, `:model-list-source`, `:model-list-remote-p`, and
+  `:model-list-count`; the services diagnostics facade forwards
+  `:refresh-models`. CLI parser adds `--refresh` and `--offline`.
+- Updated README, user guide, architecture, ADR-0150, changelog, and tests for
+  provider model discovery.
+
+### Verification
+
+- LLM provider/ecosystem tests cover catalog and mock-transport remote model
+  listing, URL/auth construction, metadata merge, malformed/large/error
+  responses, and provider error mapping.
+- CLI tests cover catalog output, local mock-server remote `/models` queries,
+  automatic fallback, `--refresh`, `--offline`, and `--json` output.
+
 ## Unreleased — State/cache user-directory defaults (ADR-0149)
 
 ### Changed
