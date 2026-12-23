@@ -565,7 +565,7 @@ enforce dependency direction and zero cycles.
 | Persistence protocols, stores, recovery, leases, adapters, codec registry | `src/persistence/` (`ailh-persistence`) |
 | Shared content identity/locator/media/digest contracts, artifacts, content stores, spill policy, attachments | `src/content/` (`ailh-content`) |
 | Sessions, durable memory/file session backends and handles, replay/query/export, session persistence bridge | `src/session/` (`ailh-session`) |
-| Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
+| Agent definitions, lifecycle, scheduling | `src/agent/lifecycle/` (`ailh-agent-lifecycle`) |
 | Orchestration core, tasks/DAG, coordination, subagents | `src/orchestration/` (`ailh-orchestration`) |
 | Skill definitions, registries, selection, catalogs, lazy loading, descriptor adapter | `src/skills/` (`ailh-skills`) |
 | Durable sequential/versioned workflows, approvals, timers/signals, retries/compensation, projections, workflow codecs | `src/workflow/` (`ailh-workflow`) |

@@ -1,5 +1,21 @@
 # Release Notes
 
+## Unreleased — Agent-lifecycle source layout (ADR-0151)
+
+### Changed
+
+- Moved the `ailh-agent-lifecycle` source directory from `src/agent-lifecycle/`
+  to `src/agent/lifecycle/` so all independent agent-family systems are grouped
+  under `src/agent/`. The ASDF system name, package name, public symbols, test
+  module, and `ailh-agent-lifecycle -> ailh-agent` dependency are unchanged.
+- Updated source-path references in architecture tests and active architecture,
+  developer-guide, contract-inventory, baseline, and changelog documentation.
+
+### Verification
+
+- `system-vs-package-dependency-boundaries`, architecture source-path tests,
+  and the full `./scripts/check.sh` quality gate validate the relocated system.
+
 ## Unreleased — Provider model listing CLI (ADR-0150)
 
 ### Added

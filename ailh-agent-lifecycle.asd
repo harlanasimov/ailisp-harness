@@ -4,7 +4,7 @@
   :license "AGPL-3.0-only"
   :depends-on ("ailh-agent" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-persistence" "ailh-platform")
   :in-order-to ((test-op (test-op "ailh-tests")))
-  :pathname "src/agent-lifecycle"
+  :pathname "src/agent/lifecycle"
   :serial t
   :components (
    (:file "package")

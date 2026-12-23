@@ -156,7 +156,7 @@ ADR-0101; historical extraction stages are documented in
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, durable memory/file session backends and handles, and the shared persistence adapter bridge; attachments live in the shared content module |
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Five standalone ASDF systems since ADR-0140: protocol depends only on kernel; `agent` implements protocol; codec depends on agent; context depends on protocol/content/foundation/kernel/LLM/platform; context-bridge depends on agent/protocol/content/context/LLM |
-| L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
+| L2 Capability domain | `agent-lifecycle` | `src/agent/lifecycle/` (`ailh-agent-lifecycle`) | Co-located under `src/agent/` as a separate L2 system: definition/instance/run lifecycle and scheduling |
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 474-export facade (386 core + 88 retained subagent) and responsibility-split source modules; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
 | L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
 | L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 56-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, and skill definition adapter; imports kernel/foundation, LLM, tools, agent, and session protocols only |
@@ -641,7 +641,7 @@ cannot satisfy or pollute a system.
 | `ailh-context-bridge` | `src/agent/context-bridge/` | Standalone agent bridge system (`ailh-context-bridge.asd`, depends on agent/protocol/content/context/LLM): concrete session-log/event protocol specializations and `context-governor` |
 | `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, split recovery state/scanners/handlers, session adapter protocol, and domain-owned codec/snapshot registry |
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
-| `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
+| `ailh-agent-lifecycle` | `src/agent/lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
 | `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, and retained subagents (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools |
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
@@ -3788,7 +3788,7 @@ without persistence importing any domain implementation.
 - Registration lives with each owner:
   `src/session/persistence-codecs.lisp` registers `"session-snapshot"`
   (`encode-session-snapshot`/`decode-session-snapshot`),
-  `src/agent-lifecycle/persistence-codecs.lisp` registers
+  `src/agent/lifecycle/persistence-codecs.lisp` registers
   `"agent-definition"` plus lifecycle persistent event codecs,
   `src/orchestration/persistence-codecs.lisp` registers
   `"orchestration-agent-descriptor"` and orchestration durable event payload

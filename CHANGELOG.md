@@ -23,6 +23,9 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Changed
 
+- Moved `src/agent-lifecycle/` to `src/agent/lifecycle/` while preserving the
+  `ailh-agent-lifecycle` ASDF system, package name, exports, and dependency
+  direction (ADR-0151).
 - Default user directories now resolve to a valid absolute `XDG_*_HOME`
   location first, an existing `$HOME/.ailisp-harness/` directory second, and
   the XDG specification fallback last. User skills/workflows, plugin discovery,

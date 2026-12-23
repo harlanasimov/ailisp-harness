@@ -7233,3 +7233,39 @@ runtime code.
   production lines.
 - Remote model listing supports single-request `/models` endpoints without
   pagination and depends on a working credential.
+
+## ADR-0151: Co-locate agent-lifecycle under src/agent/lifecycle
+
+**Status:** Accepted (source-layout alignment)
+
+**Context:** The agent capability family already keeps its independent ASDF
+systems under `src/agent/` (`protocol/`, `codec/`, `context/`, and
+`context-bridge/`), while `ailh-agent-lifecycle` remained at the top-level
+`src/agent-lifecycle/`. It is a distinct upper lifecycle/management system
+depending on `ailh-agent`, so merging it into `ailh-agent` would introduce
+persistence/definition-registry dependencies into the core loop, but leaving
+its source outside the agent-family directory made the physical layout
+inconsistent with the documented module relationship.
+
+**Decision:**
+
+- Move the source directory from `src/agent-lifecycle/` to
+  `src/agent/lifecycle/` and update `ailh-agent-lifecycle.asd` `:pathname`.
+- Keep the ASDF system name `ailh-agent-lifecycle`, package name
+  `ailh-agent-lifecycle`, exported symbols, package dependencies, and public
+  API unchanged; keep the existing `t/agent-lifecycle/` test module path
+  unchanged to avoid unnecessary test-surface churn.
+- Update hard-coded source-path assertions and active architecture/developer/
+  contract documentation. Historical ADRs and release notes retain the path
+  as recorded at the time of those decisions; this ADR supersedes that source
+  location for current development.
+
+**Consequences:**
+
+- The source tree now groups all agent-family systems under `src/agent/` while
+  preserving the one-way `ailh-agent-lifecycle -> ailh-agent` dependency and
+  independent system/package boundaries.
+- No package edges, exports, source file/line counts, or runtime behavior
+  change. Metrics remain 37 packages, 209 edges, 0 cycles, 5381 export entries,
+  401 production source files, and 104588 production lines. Historical ADR
+  references to `src/agent-lifecycle/` remain as historical record.

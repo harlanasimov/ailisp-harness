@@ -533,7 +533,7 @@
             "persistence codec code reaches domain/application package ~A in ~A"
             forbidden path))))
   (let ((session-codecs (%m29-read-file "src/session/persistence-codecs.lisp"))
-        (agent-codecs (%m29-read-file "src/agent-lifecycle/persistence-codecs.lisp"))
+        (agent-codecs (%m29-read-file "src/agent/lifecycle/persistence-codecs.lisp"))
         (orchestration-codecs (%m29-read-file "src/orchestration/persistence-codecs.lisp"))
         (workflow-codecs (%m29-read-file "src/workflow/persistence-codecs.lisp"))
         (snapshot-source (%m29-read-file "src/persistence/snapshot.lisp")))
@@ -623,19 +623,19 @@
     (is (not (member "ailh-session" agent-deps :test #'string=)))
     (is (member "ailh-agent" session-deps :test #'string=))
     (is (member "ailh-agent" control-deps :test #'string=)))
-  (dolist (path '("src/agent-lifecycle/package.lisp"
-                  "src/agent-lifecycle/conditions.lisp"
-                  "src/agent-lifecycle/middleware.lisp"
-                  "src/agent-lifecycle/scheduler.lisp"
-                  "src/agent-lifecycle/definition.lisp"
-                  "src/agent-lifecycle/registry.lisp"
-                  "src/agent-lifecycle/manager.lisp"
-                  "src/agent-lifecycle/run.lisp"
+  (dolist (path '("src/agent/lifecycle/package.lisp"
+                  "src/agent/lifecycle/conditions.lisp"
+                  "src/agent/lifecycle/middleware.lisp"
+                  "src/agent/lifecycle/scheduler.lisp"
+                  "src/agent/lifecycle/definition.lisp"
+                  "src/agent/lifecycle/registry.lisp"
+                  "src/agent/lifecycle/manager.lisp"
+                  "src/agent/lifecycle/run.lisp"
                   "src/runtime/capabilities.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
-  (let ((agent-source (%m29-read-file "src/agent-lifecycle/run.lisp"))
-        (manager-source (%m29-read-file "src/agent-lifecycle/manager.lisp"))
+  (let ((agent-source (%m29-read-file "src/agent/lifecycle/run.lisp"))
+        (manager-source (%m29-read-file "src/agent/lifecycle/manager.lisp"))
         (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
         (capability-source (%m29-read-file "src/runtime/capabilities.lisp"))
         (loader-source (%m29-read-file "src/kernel/loader.lisp"))
