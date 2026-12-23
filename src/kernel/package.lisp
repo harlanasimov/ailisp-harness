@@ -2,13 +2,14 @@
   (:use #:cl)
   (:import-from #:ailh-platform
                 #:spawn-thread
-                #:join-thread)
+                #:join-thread
+                #:environment-variable)
   (:documentation "Plugin kernel: registry, lifecycle, plugin-local configuration, events,
 introspection, diagnostics, and plugin loading.")
   (:export
    ;; Version metadata
    #:+ailisp-harness-version+
-   #:+ailisp-harness-release+
+   #:+ailisp-harness-commit+
    #:ailisp-harness-version-string
    #:ailisp-harness-runtime-info
    ;; Kernel

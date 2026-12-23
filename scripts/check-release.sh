@@ -21,7 +21,7 @@ manifest="$unpacked/BUILD-MANIFEST.sexp"
 [ -f "$unpacked/VERSION" ]
 [ -f "$manifest" ]
 [ -f "$unpacked/scripts/ailisp-harness" ]
-for field in ':name' ':version' ':release' ':license' ':git-commit' ':git-dirty' \
+for field in ':name' ':version' ':license' ':git-commit' ':git-describe' ':git-dirty' \
              ':lisp-implementation' ':lisp-version' ':asdf-version' ':dependencies' \
              ':build-configuration' ':target-platform' ':files'; do
   if ! grep -Fq "$field" "$manifest"; then
@@ -36,6 +36,11 @@ if grep -Fq ':git-commit "unknown"' "$manifest"; then
   echo "ERROR: manifest is missing a real git commit." >&2
   exit 1
 fi
+expected_describe="$(git describe --tags --always --dirty)"
+grep -Fq ":git-describe \"$expected_describe\"" "$manifest" || {
+  echo "ERROR: manifest git-describe does not match git describe." >&2
+  exit 1
+}
 if ! grep -Eq ':git-dirty (t|nil)$' "$manifest"; then
   echo "ERROR: manifest git-dirty must be t or nil." >&2
   exit 1
@@ -46,7 +51,13 @@ if ! grep -Eq ':target-platform "[^"]+"' "$manifest"; then
 fi
 executable="$(./scripts/build-executable.sh "$tmp/bin/ailisp-harness")"
 [ -x "$executable" ]
-"$executable" version | grep -q "ailisp-harness $version"
+version_output="$("$executable" version)"
+printf '%s\n' "$version_output" | grep -q "ailisp-harness $version"
+printf '%s\n' "$version_output" | grep -q "commit $expected_describe"
+if printf '%s\n' "$version_output" | grep -q 'release M'; then
+  echo "ERROR: executable version output still reports a milestone release." >&2
+  exit 1
+fi
 "$executable" help | grep -q "Usage:"
 "$executable" errors | grep -q "INVALID-REQUEST"
 "$executable" capabilities | grep -q "PROTOCOL-VERSION"

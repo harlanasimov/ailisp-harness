@@ -152,8 +152,8 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (return-from %dispatch-cli-command +exit-ok+))
       (when (getf options :version)
         (%print-text output
-                     (format nil "ailisp-harness ~A (control protocol v1, release ~A)"
-                             +cli-version+ +cli-release+))
+                     (format nil "ailisp-harness ~A (commit ~A)"
+                             +cli-version+ +cli-commit+))
         (return-from %dispatch-cli-command +exit-ok+))
       (%usage-error "No command specified. Use `help` for usage."))
     (let ((command (first positional)))
@@ -163,8 +163,8 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
          +exit-ok+)
         ((or (string= command "version") (string= command "--version"))
          (%print-text output
-                      (format nil "ailisp-harness ~A (control protocol v1, release ~A)"
-                              +cli-version+ +cli-release+))
+                      (format nil "ailisp-harness ~A (commit ~A)"
+                              +cli-version+ +cli-commit+))
          +exit-ok+)
         ((string= command "serve")
          (let ((profile (%resolve-cli-profile context options)))

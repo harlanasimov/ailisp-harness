@@ -3,7 +3,7 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
-                #:+ailisp-harness-release+)
+                #:+ailisp-harness-commit+)
   (:import-from #:ailh-services
                 #:ensure-application-service
                 #:application-service-host

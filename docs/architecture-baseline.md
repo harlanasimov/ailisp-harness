@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), and the opt-in default profile discovery change (ADR-0145)
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), and the version/commit metadata change (ADR-0146)
 from the current production tree:
 
 | Metric | Baseline |
@@ -46,7 +46,7 @@ from the current production tree:
 | Package dependency cycles | 0 |
 | Total exported symbols | 5372 |
 | Production Lisp source files | 401 |
-| Production Lisp source | 104079 |
+| Production Lisp source | 104091 |
 
 ## 3. Per-package export counts
 
@@ -206,9 +206,13 @@ the `ailh-management -> ailh-platform` package edge and producing 37 packages,
 209 edges, 0 cycles, 5371 export entries, 401 production source files, and
 104046 production lines. The opt-in default profile discovery change
 (ADR-0145) adds `ailh-management:default-profile-path` (one export) and
-discovery helpers in `src/services/application-profile.lisp`, producing the
-current baseline: 37 packages, 209 edges, 0 cycles, 5372 export entries, 401
-production source files, and 104079 production lines. The reviewed mapping and
+discovery helpers in `src/services/application-profile.lisp`, producing 37
+packages, 209 edges, 0 cycles, 5372 export entries, 401 production source files,
+and 104079 production lines. The version/commit metadata change (ADR-0146)
+replaces milestone release symbols with commit metadata without changing export
+counts or package edges, producing the current baseline: 37 packages, 209
+edges, 0 cycles, 5372 export entries, 401 production source files, and 104091
+production lines. The reviewed mapping and
 approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 

@@ -5,7 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses Semantic Versioning. Detailed release notes live in
 [docs/release-notes.md](docs/release-notes.md).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-23
 
 ### Added
 
@@ -54,6 +54,10 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Changed
 
+- Bumped the product version to `0.3.0` and replaced the development milestone
+  (`Mxxx`) version suffix with a build-time Git commit ID
+  (`git describe --tags --always --dirty`) in CLI version output, runtime
+  diagnostics, SDK/ACP initialize metadata, and release manifests.
 - User-scoped default directories now follow the XDG Base Directory
   Specification: user skills/workflows default to
   `$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/` and the local plugin

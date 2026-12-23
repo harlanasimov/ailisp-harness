@@ -1,6 +1,42 @@
 # Release Notes
 
-## Unreleased — Opt-in XDG default profile discovery (ADR-0145)
+## 0.3.0 — Product version and commit metadata (ADR-0146)
+
+### Added
+
+- Added build-time Git commit metadata (`+ailisp-harness-commit+`,
+  `:git-describe` in `BUILD-MANIFEST.sexp`, and `"commit"` in SDK
+  `serverInfo` and ACP `agentInfo`), injected through
+  `LISP_HARNESS_GIT_COMMIT` from `git describe --tags --always --dirty`.
+- `scripts/build-executable.sh` and `scripts/ailisp-harness` include the commit
+  ID in the standalone executable and source-run CLI; extracted release
+  archives fall back to `BUILD-MANIFEST.sexp` when no `.git` metadata exists.
+
+### Changed
+
+- Bumped the product version to `0.3.0`.
+- Replaced development milestone release metadata (`M35`) with the Git commit
+  ID in CLI version output, `ailisp-harness-version-string`, runtime
+  diagnostics, SDK/ACP initialize metadata, and release manifests. `version`
+  now prints `ailisp-harness 0.3.0 (commit <id>)`.
+- Removed `+ailisp-harness-release+`, `+cli-release+`, runtime `:release`,
+  SDK `serverInfo.release`, and manifest `:release`; updated
+  `scripts/check-release.sh` to verify commit metadata and reject milestone
+  release output (ADR-0146).
+
+### Verification
+
+- Targeted kernel, introspection, CLI, SDK/ACP protocol, hardening, and
+  compliance tests cover version/commit metadata and the absence of milestone
+  release output.
+- `./scripts/check.sh` passes with zero compiler warnings, 19269 FiveAM checks
+  (19267 pass, 2 opt-in live-provider skips, 0 failures), Emacs 7/7, CLI smoke,
+  documentation consistency, benchmark, coverage 66.8% (minimum 40%), and
+  reproducible release checks. `./scripts/ailisp-harness version`, the built
+  standalone executable, and an extracted source archive all report the
+  `0.3.0` version and Git commit ID, and release checks reject milestone output.
+
+## 0.3.0 — Opt-in XDG default profile discovery (ADR-0145)
 
 ### Added
 
@@ -34,7 +70,7 @@
   documentation consistency, benchmark, coverage 66.8% (minimum 40%), and
   reproducible release checks.
 
-## Unreleased — XDG Base Directory compliance (ADR-0144)
+## 0.3.0 — XDG Base Directory compliance (ADR-0144)
 
 ### Added
 
@@ -77,7 +113,7 @@
   failures), Emacs 7/7, CLI smoke, documentation consistency, benchmark,
   coverage 66.8% (minimum 40%), and reproducible release checks.
 
-## Unreleased — Test organization and CI reports (RFC-0000 Phase 5)
+## 0.3.0 — Test organization and CI reports (RFC-0000 Phase 5)
 
 ### Added
 
@@ -113,7 +149,7 @@
   checks. JUnit XML parsing validates 482 test cases; coverage summary and
   report artifacts are generated as configured.
 
-## Unreleased — API, error policy, and module cleanup (RFC-0000 Phase 4)
+## 0.3.0 — API, error policy, and module cleanup (RFC-0000 Phase 4)
 
 ### Added
 
@@ -153,7 +189,7 @@
   (67.2%; 51273/76318 lines), documentation consistency checks, and release
   manifest/executable smoke checks.
 
-## Unreleased — Host adapter consolidation (RFC-0000 Phase 3)
+## 0.3.0 — Host adapter consolidation (RFC-0000 Phase 3)
 
 ### Added
 
@@ -184,7 +220,7 @@
   (66.5%), documentation consistency checks, and release manifest/executable
   smoke checks.
 
-## Unreleased — Naming unification (RFC-0000 Phase 2)
+## 0.3.0 — Naming unification (RFC-0000 Phase 2)
 
 ### Changed
 
@@ -212,7 +248,7 @@
   (66.5%), documentation consistency checks, and release manifest/executable
   smoke checks; the repository compliance suite now has 65 checks.
 
-## Unreleased — Repository and release compliance (RFC-0000 Phase 1)
+## 0.3.0 — Repository and release compliance (RFC-0000 Phase 1)
 
 ### Added
 

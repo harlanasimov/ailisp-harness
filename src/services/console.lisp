@@ -2,8 +2,8 @@
 
 ;;; Public console utility helpers for UI and protocol clients
 
-(defparameter +cli-release+ +ailisp-harness-release+
-  "Harness release identifier exposed through the application services facade.")
+(defparameter +cli-commit+ +ailisp-harness-commit+
+  "Build-time Git commit ID exposed through the application services facade.")
 
 (defun application-service-new-id (prefix)
   "Return a fresh time/random-suffixed identifier prefixed by PREFIX."

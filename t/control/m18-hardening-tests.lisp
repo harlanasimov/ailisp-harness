@@ -218,8 +218,8 @@
       (is (getf report :ok))
       (is (string= ailh-kernel:+ailisp-harness-version+
                    (getf runtime :version)))
-      (is (string= ailh-kernel:+ailisp-harness-release+
-                   (getf runtime :release)))
+      (is (string= ailh-kernel:+ailisp-harness-commit+
+                   (getf runtime :commit)))
       (is (= ailh-control:+control-protocol-version+
              (getf runtime :protocol-version)))
       (is (getf report :capabilities))
@@ -297,17 +297,23 @@
 
 (test m18-cli-observability-commands-and-version-metadata
   (is (stringp ailh-kernel:+ailisp-harness-version+))
-  (is (stringp ailh-kernel:+ailisp-harness-release+))
-  (let ((info (ailh-kernel:ailisp-harness-runtime-info)))
+  (is (stringp ailh-kernel:+ailisp-harness-commit+))
+  (let ((info (ailh-kernel:ailisp-harness-runtime-info))
+        (version-string (ailh-kernel:ailisp-harness-version-string)))
     (is (eq :sbcl (getf info :implementation)))
     (is (string= ailh-kernel:+ailisp-harness-version+ (getf info :version)))
-    (is (string= ailh-kernel:+ailisp-harness-release+ (getf info :release))))
+    (is (string= ailh-kernel:+ailisp-harness-commit+ (getf info :commit)))
+    (is (search ailh-kernel:+ailisp-harness-version+ version-string))
+    (is (search (format nil "commit ~A" ailh-kernel:+ailisp-harness-commit+)
+                version-string)))
   (multiple-value-bind (code output error)
       (m18-cli-run '("version"))
     (is (zerop code))
     (is (string= "" error))
     (is (search ailh-kernel:+ailisp-harness-version+ output))
-    (is (search ailh-kernel:+ailisp-harness-release+ output)))
+    (is (search (format nil "commit ~A" ailh-kernel:+ailisp-harness-commit+)
+                output))
+    (is (not (search "release M" output))))
   (multiple-value-bind (code output error)
       (m18-cli-run '("errors"))
     (is (zerop code))

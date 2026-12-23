@@ -3,16 +3,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$(pwd)"
 version="$(tr -d '[:space:]' < VERSION)"
-release="$(sed -n 's/.*+ailisp-harness-release+ "\([^"]*\)".*/\1/p' src/kernel/version.lisp | head -n 1)"
-if [ -z "$release" ]; then
-  echo "ERROR: cannot read +ailisp-harness-release+ from src/kernel/version.lisp." >&2
-  exit 1
-fi
 license="AGPL-3.0-only"
 command -v git >/dev/null 2>&1 || { echo "ERROR: git is required for release metadata." >&2; exit 1; }
 git_commit="$(git rev-parse --verify HEAD 2>/dev/null || true)"
 if [ -z "$git_commit" ]; then
   echo "ERROR: git commit is required for release metadata." >&2
+  exit 1
+fi
+git_describe="$(git describe --tags --always --dirty 2>/dev/null || true)"
+if [ -z "$git_describe" ]; then
+  echo "ERROR: git describe is required for release metadata." >&2
   exit 1
 fi
 if [ -z "$(git status --porcelain --untracked-files=normal)" ]; then
@@ -57,9 +57,9 @@ done <<<"$files"
 {
   printf '(:name "ailisp-harness"\n'
   printf ' :version "%s"\n' "$version"
-  printf ' :release "%s"\n' "$release"
   printf ' :license "%s"\n' "$license"
   printf ' :git-commit "%s"\n' "$git_commit"
+  printf ' :git-describe "%s"\n' "$git_describe"
   printf ' :git-dirty %s\n' "$git_dirty"
   printf ' :lisp-implementation "%s"\n' "$lisp_implementation"
   printf ' :lisp-version "%s"\n' "$lisp_version"

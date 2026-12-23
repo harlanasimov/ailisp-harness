@@ -201,10 +201,16 @@
                  (is (not (null init)))
                  (is (= 1 (json-object-get (json-object-get init "result")
                                            "protocolVersion")))
-                 (is (equal "ailisp-harness"
-                            (json-object-get
-                             (json-object-get (json-object-get init "result") "serverInfo")
-                             "name")))
+                 (let ((server-info
+                         (json-object-get
+                          (json-object-get init "result") "serverInfo")))
+                   (is (equal "ailisp-harness"
+                              (json-object-get server-info "name")))
+                   (is (equal ailh-kernel:+ailisp-harness-version+
+                              (json-object-get server-info "version")))
+                   (is (equal ailh-kernel:+ailisp-harness-commit+
+                              (json-object-get server-info "commit")))
+                   (is (not (json-object-has-key-p server-info "release"))))
                  (is (not (null created)))
                  (is (equal "sdk-session"
                             (json-object-get (json-object-get created "result") "id")))
@@ -332,10 +338,16 @@
                              (json-object-get
                               (json-object-get init "result") "agentCapabilities")
                              "loadSession")))
-                 (is (equal "ailisp-harness"
-                            (json-object-get
-                             (json-object-get (json-object-get init "result") "agentInfo")
-                             "name")))
+                 (let ((agent-info
+                         (json-object-get
+                          (json-object-get init "result") "agentInfo")))
+                   (is (equal "ailisp-harness"
+                              (json-object-get agent-info "name")))
+                   (is (equal ailh-kernel:+ailisp-harness-version+
+                              (json-object-get agent-info "version")))
+                   (is (equal ailh-kernel:+ailisp-harness-commit+
+                              (json-object-get agent-info "commit")))
+                   (is (not (json-object-has-key-p agent-info "release"))))
                  (is (not (null created)))
                  (is (equal "acp-session-1"
                             (json-object-get (json-object-get created "result")

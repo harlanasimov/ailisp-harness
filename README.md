@@ -7,7 +7,7 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.2.0`. Milestones M0–M25.5 are complete, together with the first
+Version `0.3.0`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, English RFC
 documentation, and the architecture modernization foundation (M26–M35: shared
@@ -100,6 +100,10 @@ Run the CLI wrapper:
 ./scripts/ailisp-harness help
 ./scripts/ailisp-harness version
 ```
+
+`version` prints the product version from `VERSION` and the Git commit ID
+injected by the wrapper/build scripts (`git describe --tags --always --dirty`),
+for example `ailisp-harness 0.3.0 (commit 65af6fd)`.
 
 Create `profile-deepseek.sexp` (never put API keys in a profile):
 

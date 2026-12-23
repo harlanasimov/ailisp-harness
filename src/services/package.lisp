@@ -3,7 +3,7 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+ailisp-harness-version+
-                #:+ailisp-harness-release+
+                #:+ailisp-harness-commit+
                 #:make-context
                 #:make-kernel
                 #:kernel
@@ -241,7 +241,7 @@
   (:export
    ;; Headless profile and CLI service conditions/constants
    #:+cli-version+
-   #:+cli-release+
+   #:+cli-commit+
    #:headless-profile
    #:make-headless-profile
    #:load-headless-profile

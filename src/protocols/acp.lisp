@@ -525,7 +525,8 @@
    (%acp-json-object
     "name" "ailisp-harness"
     "title" "AILisp Harness"
-    "version" +ailisp-harness-version+)))
+    "version" +ailisp-harness-version+
+    "commit" +ailisp-harness-commit+)))
 
 (defun %acp-handle-request (server message)
   (let ((method (json-rpc-message-method message))

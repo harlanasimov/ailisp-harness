@@ -77,7 +77,7 @@
     (is (search "GNU AFFERO GENERAL PUBLIC LICENSE" license))
     (is (search "Version 3, 19 November 2007" license))
     (is (search "AGPL-3.0-only" changelog))
-    (is (search "## [0.2.0]" changelog))))
+    (is (search "## [0.3.0]" changelog))))
 
 (defun %compliance-kebab-core-p (name)
   (and (plusp (length name))

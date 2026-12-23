@@ -46,7 +46,7 @@
                 #:application-service-new-id
                 #:application-service-sleep
                 #:application-service-call-with-interrupt-handler
-                #:+cli-release+
+                #:+cli-commit+
                 #:service-control-resync-required
                 #:service-control-error-code
                 #:service-control-error-reason

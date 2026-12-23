@@ -983,8 +983,8 @@ Scope:
 
 Delivered:
 
-- Kernel runtime version/release metadata (`src/kernel/version.lisp`) and root
-  `VERSION` (`0.2.0`); CLI version output reports release suffix.
+- Kernel runtime version/commit metadata (`src/kernel/version.lisp`) and root
+  `VERSION` (`0.3.0`); CLI version output reports the build-time commit ID.
 - Control error-code reference (`src/control/errors.lisp`,
   `control-error-code-reference`, `control-error-code-find`) covering control
   protocol codes and canonical provider kinds.
@@ -1543,9 +1543,9 @@ M24 delivered:
   `reload [all|skills|mcp|lsp]`, and text formatters/degraded diagnostics.
 - **M24.5 Distribution/CI:** `.github/workflows/check.yml` checks in a CI job
   mirroring `scripts/check.sh` with Quicklisp/FiveAM setup and artifact upload;
-  `scripts/build-release.sh` derives release metadata from
-  `src/kernel/version.lisp` (M24); installation/upgrade/profile/plugin notes and
-  limitations documented in README/user guide.
+  `scripts/build-release.sh` derives version metadata from `VERSION` and commit
+  metadata from `git describe --tags --always --dirty`; installation/upgrade/
+  profile/plugin notes and limitations documented in README/user guide.
 - New FiveAM suite `:ailh-management-m24` (200 checks) covers layered
   composition/patches/compositions/dumps/schema, bundle gating/reporting, plugin
   store/CLI/reload/restart, mock MCP/LSP/skill reload, health/degraded reports,

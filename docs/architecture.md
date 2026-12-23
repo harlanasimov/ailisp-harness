@@ -663,7 +663,7 @@ cannot satisfy or pollute a system.
 Load order inside `ailh-kernel` is serial:
 
 1. `package.lisp` — exports the public kernel API.
-2. `version.lisp` — runtime version/release metadata and runtime info.
+2. `version.lisp` — runtime version/commit metadata and runtime info.
 3. `protocol.lisp` — generic functions for plugins, observers, and config.
 4. `conditions.lisp` — condition hierarchy (including M14 conditions).
 5. `error-policy.lisp` — best-effort cleanup/value macros with explicit restarts.
@@ -1324,7 +1324,7 @@ serial:
     control call, error-code reference, and query/command method classification
     facade; translates control client/transport/remote errors to service-owned
     conditions.
-14. `console.lisp` — public CLI console helpers (`+cli-release+`, new id, sleep,
+14. `console.lisp` — public CLI console helpers (`+cli-commit+`, new id, sleep,
     interrupt handler).
 
 Load order inside `ailh-protocols` (`src/protocols/`, standalone in R5-04) is
@@ -1518,7 +1518,7 @@ generic functions:
 | --- | --- |
 | `plugin-id` | Unique non-nil symbol identifier |
 | `plugin-name` | Human-readable name (defaults to the id's symbol name) |
-| `plugin-version` | Numeric dotted version string (defaults to `"0.2.0"`) |
+| `plugin-version` | Numeric dotted version string (defaults to `"0.3.0"`) |
 | `plugin-depends-on` | Required dependency ids |
 | `plugin-optional-dependencies` | Optional dependency ids used for ordering when present |
 | `plugin-version-requirements` | Version bound plists for declared dependencies |
@@ -4711,10 +4711,12 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
 
 #### Runtime metadata and error-code reference
 
-`ailh-kernel` exposes `+ailisp-harness-version+`/`+ailisp-harness-release+`,
+`ailh-kernel` exposes `+ailisp-harness-version+`/`+ailisp-harness-commit+`,
 `ailisp-harness-version-string`, and `ailisp-harness-runtime-info` (implementation,
-implementation version, version, release). The CLI version output includes the
-release suffix, and `VERSION` at the repository root records `0.2.0`.
+implementation version, version, commit). The commit ID is injected at build
+time through `LISP_HARNESS_GIT_COMMIT` from
+`git describe --tags --always --dirty`; the CLI version output includes the
+commit ID, and `VERSION` at the repository root records `0.3.0`.
 
 `ailh-control` adds `control-error-code-reference` and
 `control-error-code-find` in `errors.lisp`, describing the stable control
@@ -4800,14 +4802,16 @@ See [observability.md](observability.md).
   `coverage-report` (`coverage/lcov.info`, `coverage/summary.txt`) artifacts
   even when the gate fails.
 - `scripts/build-executable.sh` saves a standalone SBCL executable with
-  `cli-main` as toplevel. `scripts/build-release.sh` builds a reproducible
-  source tarball from Git-visible files plus `BUILD-MANIFEST.sexp`, normalizes
-  mtimes/ownership and gzip headers, and writes `.sha256`. The manifest records
-  the product version/release/license, Git commit and dirty state, Lisp
+  `cli-main` as toplevel and injects the Git commit ID from
+  `git describe --tags --always --dirty` (or `LISP_HARNESS_GIT_COMMIT`).
+  `scripts/build-release.sh` builds a reproducible source tarball from
+  Git-visible files plus `BUILD-MANIFEST.sexp`, normalizes mtimes/ownership and
+  gzip headers, and writes `.sha256`. The manifest records the product
+  version/license, Git commit, `git describe` commit ID, and dirty state, Lisp
   implementation/version, ASDF version, dependency versions, build
-  configuration, and target platform; `check-release.sh` verifies those fields,
-  asserts two builds share a digest, and smoke-tests the extracted CLI and
-  standalone executable.
+  configuration, and target platform; `check-release.sh` verifies those fields
+  and the executable's version/commit output, asserts two builds share a
+  digest, and smoke-tests the extracted CLI and standalone executable.
 - `scripts/check.sh` runs clean compilation of every system (including
   observability), FiveAM tests (including acceptance), Emacs checks, CLI smoke
   tests, README consistency checks, benchmark/stability, coverage

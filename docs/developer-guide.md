@@ -27,7 +27,12 @@ Load complete dependencies through the corresponding ASDF system; do not load an
 ```
 
 Unless you are iterating only on a small scope of functionality, do not treat optimized partial verification as a completion criterion; code,
-Runtime or compatibility changes should eventually implement `./scripts/check.sh`.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
+Runtime or compatibility changes should eventually implement `./scripts/check.sh`.
+
+Version output reports the product version from `VERSION` plus the build-time Git commit ID from
+`git describe --tags --always --dirty`. `scripts/ailisp-harness` and `scripts/build-executable.sh` inject it through
+`LISP_HARNESS_GIT_COMMIT` (release archives fall back to `BUILD-MANIFEST.sexp` when no Git metadata is present);
+`LISP_HARNESS_GIT_COMMIT` can also be set explicitly when reproducing a build.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
   Splitting of tools, persistence, orchestration and other capabilities;
 - `t/`: module-organized FiveAM tests (`support/`, module directories, `conformance/`, `property/`, `portability/`, `stress/`) plus deterministic fixtures;
 - Root documents: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;

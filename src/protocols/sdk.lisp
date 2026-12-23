@@ -51,7 +51,7 @@
                   (list (cons "name" "ailisp-harness")
                         (cons "title" "AILisp Harness")
                         (cons "version" +ailisp-harness-version+)
-                        (cons "release" +ailisp-harness-release+))))
+                        (cons "commit" +ailisp-harness-commit+))))
            (cons "capabilities"
                  (make-json-object
                   (list (cons "controlProtocolVersion" protocol-version)

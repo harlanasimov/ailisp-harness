@@ -6986,4 +6986,55 @@ keeping explicit `--profile` authoritative.
   system edge already exists); the package graph remains 37 packages, 209
   edges, and 0 cycles.
 - Metrics become 37 packages, 209 edges, 0 cycles, 5372 export entries, 401
-  production source files, and 104079 production lines.
+  production source files, and 104091 production lines.
+
+## ADR-0146: Report build commit metadata instead of milestone releases
+
+**Status:** Accepted (versioning and build metadata)
+
+**Context:** The kernel exposed a hardcoded milestone identifier
+(`+ailisp-harness-release+` / `M35`) that leaked into CLI version output,
+runtime diagnostics, SDK initialize metadata, and release manifests. Those
+development-task milestones are not product version identifiers, and
+script-built executables did not embed the source Git commit ID, making it
+hard to correlate a binary or diagnostics report with its source revision.
+The release manifest already recorded the full Git SHA and dirty state but not
+a `git describe`-style identifier, and the source-run CLI had no commit
+metadata at all.
+
+**Decision:**
+
+- Bump the product version to `0.3.0` in `VERSION` and replace the milestone
+  metadata (`+ailisp-harness-release+`, `+cli-release+`) with
+  `+ailisp-harness-commit+` / `+cli-commit+`. The kernel and services export
+  budgets remain unchanged, and no new package or system edges are added.
+- Resolve the commit ID at load/build time from `LISP_HARNESS_GIT_COMMIT`,
+  falling back to `"unknown"` when no ID is injected.
+  `scripts/build-executable.sh` and `scripts/ailisp-harness` derive it from
+  `git describe --tags --always --dirty`; extracted release archives without
+  `.git` fall back to `BUILD-MANIFEST.sexp`, and callers can override it with
+  `LISP_HARNESS_GIT_COMMIT`.
+- Print `ailisp-harness <version> (commit <id>)` from both CLI version output
+  and `ailisp-harness-version-string`, expose `:commit` in runtime diagnostics,
+  and include `"commit"` in SDK `serverInfo` and ACP `agentInfo` while removing
+  their milestone release fields.
+- Record `:git-describe` in `BUILD-MANIFEST.sexp` alongside the existing
+  `:git-commit` and `:git-dirty` fields, remove the milestone `:release` field,
+  and make `scripts/check-release.sh` verify the manifest and executable commit
+  metadata and reject milestone release output.
+- Update README, user guide, developer guide, architecture, roadmap, release
+  notes, changelog, tests, and compliance checks for the version and commit
+  metadata.
+
+**Consequences:**
+
+- Product version output and artifact metadata now contain the product version
+  and Git commit ID without development milestone tags (`Mxxx`), so users and
+  diagnostics can correlate executables and protocol metadata with source
+  revisions.
+- This is an intentional metadata compatibility change: `+ailisp-harness-release+`,
+  `+cli-release+`, runtime `:release`, SDK `serverInfo.release`, and manifest
+  `:release` are removed in favor of `commit`/`:git-describe`. Control, SDK, and
+  ACP protocol versions and wire method shapes remain unchanged.
+- Metrics become 37 packages, 209 edges, 0 cycles, 5372 export entries, 401
+  production source files, and 104091 production lines.
