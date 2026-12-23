@@ -1428,7 +1428,9 @@ Repository assets outside the production systems are grouped by purpose
 (ADR-0143):
 
 - `examples/` contains user-facing, runnable or copyable examples grouped by
-  kind: `examples/profiles/` (secret-free `.sexp.example` profile templates),
+  kind: `examples/profiles/` (secret-free `.sexp.example` profile templates,
+  including the generic `profile.sexp.example` for XDG default profile
+  discovery),
   `examples/plugins/example/` (loadable `ailh-plugin-example` plugin used by
   documentation and loader tests), and `examples/market-data-mcp/` (local
   credential wrapper example). See [`examples/README.md`](../examples/README.md).

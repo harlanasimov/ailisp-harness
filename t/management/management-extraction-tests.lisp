@@ -162,3 +162,23 @@
     (ailh-platform:with-runtime-adapter (adapter)
       (is (string= "/home/xdg-profile/.config/ailisp-harness/profile.sexp"
                    (namestring (ailh-management:default-profile-path)))))))
+
+(test r503-generic-profile-template-is-secret-free-and-valid
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (template (merge-pathnames "examples/profiles/profile.sexp.example" root))
+         (text (uiop:read-file-string template))
+         (plist (read-safe-profile-file template)))
+    (validate-profile-plist plist :allow-control-keys nil :source (namestring template))
+    (is (string= "local" (getf plist :id)))
+    (is (string= "/path/to/workspace" (getf plist :workspace-root)))
+    (is (string= "/path/to/sessions/" (getf plist :session-directory)))
+    (is (search "/path/to/workspace" text))
+    (is (search "--discover-profile" text))
+    (is (search "LISP_HARNESS_DISCOVER_PROFILE=1" text))
+    (is (search "DEEPSEEK_API_KEY" text))
+    (is (search "OPENAI_API_KEY" text))
+    (is (not (search "sk-" text)))
+    (let* ((composition (compose-profile :profile-path template :base-directory root))
+           (effective (profile-composition-effective composition)))
+      (is (string= "local" (getf effective :id)))
+      (is (eq :headless (profile-composition-name composition))))))

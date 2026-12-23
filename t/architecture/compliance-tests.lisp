@@ -44,6 +44,7 @@
                         "examples/profiles/live-acceptance-deepseek.sexp.example"
                         "examples/profiles/live-acceptance-openai.sexp.example"
                         "examples/profiles/market-mcp.sexp.example"
+                        "examples/profiles/profile.sexp.example"
                         "templates/new-module/README.md"))
       (is (probe-file (%compliance-file relative))
           "example/template asset ~A is missing" relative))

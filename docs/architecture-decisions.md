@@ -6850,8 +6850,9 @@ validation rules.
 
 - Consolidate user-facing examples under top-level `examples/`, grouped by
   purpose:
-  - `examples/profiles/` — safe `.sexp.example` profile templates for live
-    acceptance and the market-data MCP health check;
+  - `examples/profiles/` — safe `.sexp.example` profile templates, including
+    the generic `profile.sexp.example`, live acceptance, and the market-data
+    MCP health check;
   - `examples/plugins/example/` — the loadable `ailh-plugin-example` ASDF
     system (`ailh-plugin-example.asd` points to this path);
   - `examples/market-data-mcp/` — local credential wrapper example;
@@ -6971,9 +6972,10 @@ keeping explicit `--profile` authoritative.
   unchanged.
 - Document the CLI flag, environment opt-in, path, precedence, fallback, and
   invalid-file behavior in README, configuration, user guide, architecture, and
-  developer guide; add management/CLI tests for path resolution, opt-in
-  flag/environment, explicit-profile precedence, missing/invalid target, and
-  no-profile preservation.
+  developer guide; provide `examples/profiles/profile.sexp.example` as a
+  generic secret-free starting point; add management/CLI tests for path
+  resolution, opt-in flag/environment, explicit-profile precedence,
+  missing/invalid target, and no-profile preservation.
 
 **Consequences:**
 

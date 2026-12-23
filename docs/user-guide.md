@@ -24,6 +24,10 @@ Output example: `ailisp-harness 0.2.0 (control protocol v1, release M35)`.### 1.
  :max-turns 8)
 ```
 
+A generic secret-free starting point is
+`examples/profiles/profile.sexp.example`; copy it and replace the `/path/to/...`
+placeholders.
+
 Use the persistent session directory (you can also use `--session-dir DIR` directly without writing profile):```sh
 ./scripts/ailisp-harness --profile profile.sexp sessions create demo --metadata owner=me
 ./scripts/ailisp-harness --profile profile.sexp sessions list
@@ -114,8 +118,10 @@ Default profile discovery is opt-in:
   exists but is invalid, profile loading fails closed with exit code 4.
 
 ```sh
-# Optional: copy your profile to the XDG default location.
-cp profile.sexp "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
+# Optional: start from the generic secret-free template at the XDG default location.
+cp examples/profiles/profile.sexp.example \
+   "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
+# Edit /path/to/... placeholders and uncomment one provider example.
 
 # Opt in per invocation, or export LISP_HARNESS_DISCOVER_PROFILE=1.
 ./scripts/ailisp-harness --discover-profile config dump

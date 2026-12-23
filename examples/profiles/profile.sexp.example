@@ -1,0 +1,50 @@
+; Generic secret-free AILisp Harness profile template.
+;
+; Copy this file to the XDG config directory:
+;   mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+;   cp examples/profiles/profile.sexp.example \
+;      "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
+;
+; Replace every /path/to/... placeholder, including a real workspace path and
+; a literal session directory (for example the expanded
+; "$XDG_STATE_HOME/ailisp-harness/sessions/" path). `run`/`chat` also need a
+; provider: uncomment one of the provider examples below (or add your own) and
+; export its credential environment variable before running.
+;
+; Opt in to default profile discovery when --profile is omitted:
+;   ./scripts/ailisp-harness --discover-profile run "Hello"
+;   # or: export LISP_HARNESS_DISCOVER_PROFILE=1
+; Explicit --profile FILE always takes precedence over discovery.
+;
+; Security: never put API keys, tokens, or other secrets in a profile.
+; Profiles only reference credentials by environment variable name.
+(:id "local"
+ :workspace-root "/path/to/workspace"
+ :workspace-directory "/path/to/workspace"
+ :session-directory "/path/to/sessions/"
+ :max-turns 8
+ :system-prompt "You are a concise, careful assistant."
+ :sandbox-mode :workspace-write
+ :approval-policy :ask
+ :allow-network-p nil
+ ;;
+ ;; DeepSeek provider example (export DEEPSEEK_API_KEY first):
+ ;; :providers
+ ;; ((:kind :deepseek
+ ;;   :id :deepseek
+ ;;   :model "deepseek-chat"
+ ;;   :credential-env "DEEPSEEK_API_KEY"))
+ ;; :provider-id :deepseek
+ ;; :model "deepseek-chat"
+ ;;
+ ;; OpenAI-compatible provider example (export OPENAI_API_KEY first):
+ ;; :providers
+ ;; ((:kind :openai-compatible
+ ;;   :id :openai
+ ;;   :model "gpt-4o-mini"
+ ;;   :base-url "https://api.openai.com/v1"
+ ;;   :endpoint "/chat/completions"
+ ;;   :credential-env "OPENAI_API_KEY"))
+ ;; :provider-id :openai
+ ;; :model "gpt-4o-mini"
+ )

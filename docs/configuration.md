@@ -125,3 +125,6 @@ selection); if absent, the existing no-profile behavior is unchanged and no
 error is raised. If it exists but is invalid, profile validation fails closed
 with a profile/configuration error (CLI exit code 4). Explicit `--profile`
 always wins over discovery. No profile is loaded by default without opt-in.
+`examples/profiles/profile.sexp.example` is a generic secret-free starting
+point for this file; copy it to the XDG default location, replace the
+`/path/to/...` placeholders, and uncomment one provider example.

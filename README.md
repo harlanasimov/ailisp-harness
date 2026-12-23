@@ -165,8 +165,18 @@ CLI behavior unless enabled: pass `--discover-profile` or set
 `~/.config/ailisp-harness/profile.sexp`) when `--profile` is omitted and the
 file exists; a missing file keeps the no-profile path unchanged, while an
 existing invalid file fails with exit code 4. Use `--profile` together with
-discovery to keep explicit-file precedence. See
-[Configuration](docs/configuration.md) and the
+discovery to keep explicit-file precedence.
+
+Start from the generic secret-free template:
+
+```sh
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+cp examples/profiles/profile.sexp.example \
+   "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
+# Edit /path/to/... placeholders and uncomment one provider example.
+```
+
+See [Configuration](docs/configuration.md) and the
 [User guide](docs/user-guide.md).
 
 ## End-to-end workflows
@@ -312,7 +322,7 @@ ailisp-harness/
 ├── examples/            # Usage examples grouped by kind
 │   ├── market-data-mcp/ # Local credential wrapper example
 │   ├── plugins/example/ # Loadable example plugin (`ailh-plugin-example`)
-│   └── profiles/        # Safe profile templates (live acceptance, market MCP)
+│   └── profiles/        # Safe profile templates (generic, live acceptance, market MCP)
 ├── templates/           # Contributor module scaffolding (`new-module`)
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers
 ├── emacs/               # Emacs interface and ERT tests
