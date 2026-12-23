@@ -720,8 +720,8 @@ layered configuration in favor of a minimal kernel configuration protocol.
 After ADR-0139 the reproducible metrics were 37 packages, 211 package edges, 0 cycles,
 5365 exported symbols, 399 production Lisp source files, and 104631 production
 lines (see [Architecture Baseline Metrics](architecture-baseline.md)).
-The full quality gate passes with zero compiler warnings, including 19166
-FiveAM checks (19164 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
+The full quality gate passes with zero compiler warnings, including 19178
+FiveAM checks (19176 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
 CLI smoke, documentation consistency, benchmark, coverage (66.8%), and release
 checks. The ASDF granularity
 split (ADR-0140) promoted platform, providers, and the four agent subpackages to

@@ -28,7 +28,7 @@
 ; Before making a live model call, you can validate only the MCP entry without
 ; any LLM request (no provider key required):
 ;   ./scripts/check-market-mcp.sh --profile /path/to/this/live-acceptance.sexp
-; See profiles/market-mcp.sexp.example and
+; See examples/profiles/market-mcp.sexp.example and
 ; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
 (:id "live-acceptance-openai"
  :workspace-root "/path/to/workspace"

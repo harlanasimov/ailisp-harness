@@ -1811,8 +1811,8 @@ without generic tool spans/protobuf/async retry.
 - **Docs productization:** README, `docs/user-guide.md`, `docs/observability.md`,
   `docs/architecture.md`, release notes, and roadmap link the acceptance and
   performance guides and document current limitations.
-- **Optional live acceptance template:** `profiles/live-acceptance-deepseek.sexp.example`
-  and `profiles/live-acceptance-openai.sexp.example` plus
+- **Optional live acceptance template:** `examples/profiles/live-acceptance-deepseek.sexp.example`
+  and `examples/profiles/live-acceptance-openai.sexp.example` plus
   `scripts/check-live-acceptance.sh` and `scripts/live-acceptance-verify.lisp`
   provide an explicit opt-in (`LISP_HARNESS_LIVE_E2E=1`) real-provider +
   user-market-data-MCP flow with dry-run preflight, prominent token/cost
@@ -1824,7 +1824,7 @@ without generic tool spans/protobuf/async retry.
   the full suite and exercises templates, skip gates, dry-run cost warnings,
   provider mismatch, optional user-configured token price validation/cost
   estimation, and local mock provider+MCP orchestration.
-- **Optional market-data MCP health/example:** `profiles/market-mcp.sexp.example`
+- **Optional market-data MCP health/example:** `examples/profiles/market-mcp.sexp.example`
   and `examples/market-data-mcp/market-data-mcp-wrapper.sh.example` provide a
   secret-free local wrapper pattern (env/keychain) for a user-installed market
   MCP server; `scripts/check-market-mcp.sh`/`scripts/market-mcp-health.lisp`

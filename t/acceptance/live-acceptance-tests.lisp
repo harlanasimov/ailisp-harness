@@ -113,7 +113,7 @@
           (declare (ignore output))
           (is (= 0 code))
           (is (search "SKIP: no live profile" error-output))
-          (is (search "profiles/live-acceptance-openai.sexp.example" error-output)))))
+          (is (search "examples/profiles/live-acceptance-openai.sexp.example" error-output)))))
      (multiple-value-bind (code output error-output)
          (la-run-script (list "--help"))
        (declare (ignore error-output))
@@ -136,7 +136,7 @@
                        "DEEPSEEK_API_KEY" "deepseek" "deepseek-chat")))
         (destructuring-bind (template-name provider key-env expected-kind model) spec
           (let* ((template (merge-pathnames
-                            (format nil "profiles/~A" template-name)
+                            (format nil "examples/profiles/~A" template-name)
                             (la-root)))
                  (profile (merge-pathnames
                            (format nil "profile-~A.sexp" provider)

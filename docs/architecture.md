@@ -175,7 +175,7 @@ ADR-0101; historical extraction stages are documented in
 | L4 Experience and operations | `cli` / `emacs` / `devtools` / `testing` | `src/cli/`, `emacs/`, future `src/devtools/` (`ailh-devtools`), future `src/testing/` (`ailh-testing`) | R5-06: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`; reports/queries stay separate from human commands, Emacs consumes the public protocol client; M38 workbench/testing consume public services/protocols and read APIs; see [Future RFC Module Map](future-module-map.md) |
 | L4 Experience and operations | tests and operations | `t/`, `scripts/` | Mirror target modules in tests; keep tooling offline and deterministic |
 | Product umbrella | `product` | `ailh.asd`, `ailh-product` | Umbrella only; no business logic |
-| Example plugin | `ailh-plugin-example` | `plugins/example/` | Isolated example; not a core capability |
+| Example plugin | `ailh-plugin-example` | `examples/plugins/example/` | Isolated example; not a core capability |
 
 ### Allowed import directions
 
@@ -654,7 +654,7 @@ cannot satisfy or pollute a system.
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, reports, human commands, handlers, and transports; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-product` | all production module systems | Complete product umbrella depending exactly on all 31 production module systems above |
 | `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
-| `ailh-plugin-example` | `plugins/example/` | Isolated example plugin |
+| `ailh-plugin-example` | `examples/plugins/example/` | Isolated example plugin |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
 | `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh-cli:cli-main` |
 | `scripts/*` | `scripts/` | Benchmark, coverage gate, reproducible archive/executable builders, release smoke checks, and `check.sh` orchestration |
@@ -1416,6 +1416,21 @@ The Emacs Lisp interface lives outside ASDF in `emacs/ailisp-harness.el` with
 tests in `emacs/ailisp-harness-test.el`. It uses protocol methods over an
 injected transport or the public `ailh-protocols:protocol-control-default-call`
 SLY/SLIME fallback and never references `ailh-control` internals.
+
+### Examples and templates
+
+Repository assets outside the production systems are grouped by purpose
+(ADR-0143):
+
+- `examples/` contains user-facing, runnable or copyable examples grouped by
+  kind: `examples/profiles/` (secret-free `.sexp.example` profile templates),
+  `examples/plugins/example/` (loadable `ailh-plugin-example` plugin used by
+  documentation and loader tests), and `examples/market-data-mcp/` (local
+  credential wrapper example). See [`examples/README.md`](../examples/README.md).
+- `templates/` contains contributor scaffolding: `templates/new-module/` is the
+  minimal new-module template copied into a production module and validated by
+  the compliance suite. It stays separate from `examples/` because templates are
+  project scaffolding, not runtime examples.
 
 ## Subsystem reference
 
@@ -4724,7 +4739,7 @@ See [observability.md](observability.md).
   resume, interactive approval, profile MCP stdio integration, and OTLP HTTP
   traces/metrics export; see `docs/acceptance.md`.
 - Optional live acceptance (`scripts/check-live-acceptance.sh` +
-  `scripts/live-acceptance-verify.lisp` + `profiles/live-acceptance-*.sexp.example`)
+  `scripts/live-acceptance-verify.lisp` + `examples/profiles/live-acceptance-*.sexp.example`)
   is outside `check.sh`: it requires explicit `LISP_HARNESS_LIVE_E2E=1`,
   provider key/env, and a user-edited profile with a market-data MCP; missing
   gates skip (exit 0), preflight validates config/credential/kind mismatch
@@ -4736,7 +4751,7 @@ See [observability.md](observability.md).
   suite (95 checks) tests skip gates, templates/dry-run, price validation and
   estimation, and local-mock orchestration deterministically.
 - Optional market-data MCP health (`scripts/check-market-mcp.sh` +
-  `scripts/market-mcp-health.lisp` + `profiles/market-mcp.sexp.example` +
+  `scripts/market-mcp-health.lisp` + `examples/profiles/market-mcp.sexp.example` +
   `examples/market-data-mcp/market-data-mcp-wrapper.sh.example`) assembles the
   profile runtime with no LLM provider call, reports per-server status and
   filtered tools, and optionally executes one tool through the guarded pipeline;
@@ -5382,7 +5397,7 @@ that SLY/SLIME can marshal as simple values:
 - `plugin-start` publishes a `greeting-service` into the context under
   `+greeting-service-key+`.
 - `plugin-stop` removes that service.
-- `plugins/example/plugin.sexp` describes how to load it.
+- `examples/plugins/example/plugin.sexp` describes how to load it.
 - The plugin lives in its own ASDF system and depends only on `ailh`,
   proving the kernel does not depend on plugins.
 

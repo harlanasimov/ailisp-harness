@@ -30,6 +30,28 @@
   (is (probe-file (%compliance-file "t/suite.lisp")))
   (is (not (probe-file (%compliance-file "tests/package.lisp")))))
 
+(test example-and-template-assets-are-organized-by-purpose
+  (let ((root (%compliance-root)))
+    (is (not (uiop:directory-exists-p (merge-pathnames "profiles/" root)))
+        "safe profile templates belong under examples/profiles/")
+    (is (not (uiop:directory-exists-p (merge-pathnames "plugins/" root)))
+        "example plugins belong under examples/plugins/")
+    (dolist (relative '("examples/README.md"
+                        "examples/market-data-mcp/market-data-mcp-wrapper.sh.example"
+                        "examples/plugins/example/package.lisp"
+                        "examples/plugins/example/example.lisp"
+                        "examples/plugins/example/plugin.sexp"
+                        "examples/profiles/live-acceptance-deepseek.sexp.example"
+                        "examples/profiles/live-acceptance-openai.sexp.example"
+                        "examples/profiles/market-mcp.sexp.example"
+                        "templates/new-module/README.md"))
+      (is (probe-file (%compliance-file relative))
+          "example/template asset ~A is missing" relative))
+    (let ((asd (uiop:read-file-string
+                (%compliance-file "ailh-plugin-example.asd"))))
+      (is (search ":pathname \"examples/plugins/example\"" asd)
+          "example plugin ASDF pathname must live under examples/plugins/"))))
+
 (test asdf-systems-declare-license-and-test-operation
   (let ((files (%compliance-asd-files)))
     (is (> (length files) 10))

@@ -176,7 +176,7 @@ Start from the secret-free template and point `:COMMAND` at your installed MCP
 server or local wrapper:
 
 ```sh
-cp profiles/market-mcp.sexp.example ~/.config/ailisp-harness/market-mcp.sexp
+cp examples/profiles/market-mcp.sexp.example ~/.config/ailisp-harness/market-mcp.sexp
 # Edit /path/to/... placeholders and :COMMAND; never put secrets in the profile.
 
 ./scripts/check-market-mcp.sh --profile ~/.config/ailisp-harness/market-mcp.sexp
@@ -198,7 +198,7 @@ Validate the MCP before real model calls; see
 ### 4. Optional live acceptance (opt-in, may incur API charges)
 
 ```sh
-cp profiles/live-acceptance-deepseek.sexp.example ~/live-acceptance.sexp
+cp examples/profiles/live-acceptance-deepseek.sexp.example ~/live-acceptance.sexp
 # Edit workspace/session/MCP paths; never add API keys to the profile.
 
 export DEEPSEEK_API_KEY="sk-..."
@@ -271,11 +271,13 @@ ailisp-harness/
 ├── t/                   # Module-organized FiveAM suites, support, fixtures, property/portability/stress
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs
 │   └── rfcs/            # RFC-0001–RFC-0018 + glossary
+├── examples/            # Usage examples grouped by kind
+│   ├── market-data-mcp/ # Local credential wrapper example
+│   ├── plugins/example/ # Loadable example plugin (`ailh-plugin-example`)
+│   └── profiles/        # Safe profile templates (live acceptance, market MCP)
+├── templates/           # Contributor module scaffolding (`new-module`)
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers
-├── profiles/            # Safe profile templates (live acceptance, market MCP)
-├── examples/            # Local wrapper examples
 ├── emacs/               # Emacs interface and ERT tests
-├── plugins/             # Example plugin
 ├── ailh.asd             # Product entry point + sibling system loader
 ├── ailh-*.asd           # Capability and product ASDF systems
 ├── ailh-plugin-example.asd

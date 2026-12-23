@@ -4229,7 +4229,7 @@ code moves, otherwise new modules can recreate the same coupling.
   | L3 | `runtime` / `management` / `services` / `protocols` | `src/runtime/` (extracted R5-02), `src/management/` (extracted R5-03), `src/services/` and `src/protocols/` (extracted R5-04) |
   | L3 | `control` | `src/control/` (host/plane/client/transport/inspect/human commands and `host-*.lisp` service files) |
   | L4 | `cli` / workbench / tests / operations | `src/cli/`, `emacs/`, `t/`, `scripts/`; future `src/devtools/` |
-  | Umbrella | `product` / example | `ailh.asd`, `ailh-product`, `plugins/example/` |
+  | Umbrella | `product` / example | `ailh.asd`, `ailh-product`, `examples/plugins/example/` |
 
 - Allow imports only in the downward direction:
   - `kernel`/platform depend on nothing outside kernel/platform; `foundation`
@@ -6829,6 +6829,49 @@ and `ailh-services` (183 exports) had no reviewed growth ceiling.
   future additions require an explicit budget review in
   `*reviewed-export-budgets*`; reductions remain allowed.
 - The full `./scripts/check.sh` gate passes with zero compiler warnings,
-  19166 FiveAM checks (19164 pass, 2 opt-in live-provider skips, 0 failures),
+  19178 FiveAM checks (19176 pass, 2 opt-in live-provider skips, 0 failures),
   Emacs 7/7, CLI smoke, documentation consistency, benchmark, coverage 66.8%
   (minimum 40%), and reproducible release checks.
+
+## ADR-0143: Organize examples and templates by purpose
+
+**Status:** Accepted (repository layout hardening)
+
+**Context:** Example and template assets were spread across four locations:
+`profiles/*.sexp.example`, `examples/market-data-mcp/`, `plugins/example/`, and
+`templates/new-module/`. The first three are user-facing examples or safe
+configuration templates; `templates/new-module/` is contributor scaffolding
+that is copied into `src/`, `t/`, and `docs/` and checked by compliance tests.
+Treating them as one flat directory would mix copy-only scaffolding with
+runnable/copyable user examples and obscure their different ownership and
+validation rules.
+
+**Decision:**
+
+- Consolidate user-facing examples under top-level `examples/`, grouped by
+  purpose:
+  - `examples/profiles/` — safe `.sexp.example` profile templates for live
+    acceptance and the market-data MCP health check;
+  - `examples/plugins/example/` — the loadable `ailh-plugin-example` ASDF
+    system (`ailh-plugin-example.asd` points to this path);
+  - `examples/market-data-mcp/` — local credential wrapper example;
+  - `examples/README.md` — index explaining each group and copy/secret rules.
+- Keep `templates/new-module/` as the only contributor source-scaffolding
+  template, separate from `examples/`, because it is copied into a module and
+  validated as a structural fixture rather than executed as an example.
+- Update scripts, tests, profile comments, user/developer documentation, and
+  README layout references to the new paths. Add a compliance guard
+  (`example-and-template-assets-are-organized-by-purpose`) that rejects
+  top-level `profiles/` or `plugins/` directories and verifies the expected
+  example/template assets and the `ailh-plugin-example.asd` pathname.
+
+**Consequences:**
+
+- Root layout now has one conventional user-facing `examples/` tree plus
+  `templates/` for scaffolding; no top-level `profiles/` or `plugins/`
+  directories. User commands copy from `examples/profiles/...` and load
+  `./examples/plugins/example`; all behavior and file formats are unchanged.
+- The example plugin remains a loadable ASDF system with the same system,
+  package, and plugin descriptor identities; only its directory path changed.
+- The compliance suite verifies the layout so new examples/templates do not
+  drift into ad-hoc top-level directories.

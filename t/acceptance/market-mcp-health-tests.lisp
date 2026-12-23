@@ -259,7 +259,7 @@
         (is (search "does not exist or is not a regular file" error-output))))))
 
 (test market-mcp-example-profile-and-wrapper
-  (let* ((template (merge-pathnames "profiles/market-mcp.sexp.example" (pa-repo-root)))
+  (let* ((template (merge-pathnames "examples/profiles/market-mcp.sexp.example" (pa-repo-root)))
          (plist (read-safe-profile-file template))
          (servers (getf plist :mcp-servers))
          (text (pa-read-text template)))

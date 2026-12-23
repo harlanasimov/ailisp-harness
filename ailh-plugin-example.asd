@@ -4,7 +4,7 @@
   :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel")
   :in-order-to ((test-op (test-op "ailh-tests")))
-  :pathname "plugins/example"
+  :pathname "examples/plugins/example"
   :serial t
   :components ((:file "package")
                (:file "example")))

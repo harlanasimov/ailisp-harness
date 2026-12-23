@@ -33,4 +33,4 @@
   (m23-write-skill directory id content))
 
 (defun m24-example-plugin-directory ()
-  (asdf:system-relative-pathname "ailh-tests" "plugins/example/"))
+  (asdf:system-relative-pathname "ailh-tests" "examples/plugins/example/"))

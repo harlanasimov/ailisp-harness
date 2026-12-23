@@ -26,7 +26,7 @@ Required opt-in gates (missing any gate -> SKIP with exit 0):
   LISP_HARNESS_LIVE_PROVIDER          deepseek or openai
   DEEPSEEK_API_KEY / OPENAI_API_KEY   non-empty credential for that provider
   LISP_HARNESS_LIVE_PROFILE or --profile FILE
-                                      edited copy of profiles/live-acceptance-*.sexp.example
+                                      edited copy of examples/profiles/live-acceptance-*.sexp.example
                                       with a working market-data :MCP-SERVERS entry
 
 Environment options:
@@ -186,7 +186,7 @@ if [ -z "$key_value" ]; then
 fi
 
 if [ -z "$profile" ]; then
-  warn "SKIP: no live profile. Set LISP_HARNESS_LIVE_PROFILE or pass --profile FILE after copying profiles/live-acceptance-${provider}.sexp.example."
+  warn "SKIP: no live profile. Set LISP_HARNESS_LIVE_PROFILE or pass --profile FILE after copying examples/profiles/live-acceptance-${provider}.sexp.example."
   exit 0
 fi
 case "$profile" in

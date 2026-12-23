@@ -346,7 +346,7 @@ service files into `src/control/host-*.lisp`, removed the stale
 `ailh-builtins -> ailh-telemetry` edges, and froze the `ailh-kernel` (365) and
 `ailh-services` (183) export budgets; current production metrics are 37
 packages, 208 edges, 0 cycles, 5362 export entries, 400 source files, and
-103930 production lines. The full gate passes with 19166 FiveAM checks (19164
+103930 production lines. The full gate passes with 19178 FiveAM checks (19176
 pass, 2 opt-in live-provider skips, 0 failures).
 
 ## 11. Final completion criteria

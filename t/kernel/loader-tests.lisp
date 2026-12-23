@@ -3,7 +3,7 @@
 (in-suite :ailh-loader)
 
 (defun plugins-directory ()
-  (asdf:system-relative-pathname "ailh-tests" "plugins/"))
+  (asdf:system-relative-pathname "ailh-tests" "examples/plugins/"))
 
 (defun call-with-temp-descriptor-file (content function)
   (let ((path (merge-pathnames

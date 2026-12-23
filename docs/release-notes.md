@@ -773,7 +773,7 @@ links.
 ### Highlights
 
 - **Market-data MCP profile and wrapper example:** new
-  `profiles/market-mcp.sexp.example` (no LLM provider required, read-only
+  `examples/profiles/market-mcp.sexp.example` (no LLM provider required, read-only
   allow/deny tool restrictions) and
   `examples/market-data-mcp/market-data-mcp-wrapper.sh.example` demonstrating
   local environment/macOS Keychain credential loading around a user-installed
@@ -816,8 +816,8 @@ external market-data network call is made by the automated suite.
 
 ### Highlights
 
-- **Live acceptance templates:** new `profiles/live-acceptance-deepseek.sexp.example`
-  and `profiles/live-acceptance-openai.sexp.example` safe profiles with
+- **Live acceptance templates:** new `examples/profiles/live-acceptance-deepseek.sexp.example`
+  and `examples/profiles/live-acceptance-openai.sexp.example` safe profiles with
   environment-based credentials (`DEEPSEEK_API_KEY`/`OPENAI_API_KEY`), explicit
   `:default-max-tokens 512`/`:max-turns 4` cost caps, and a user-editable stdio
   market-data `:mcp-servers` entry restricted to read-only tools. Templates
