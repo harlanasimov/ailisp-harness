@@ -164,4 +164,8 @@ invalid, profile validation fails closed with a profile/configuration error
 is loaded by default without opt-in. `examples/profiles/profile.sexp.example` is
 a generic secret-free starting point for this file; copy it to the XDG or
 legacy default location, replace the `/path/to/...` placeholders, and uncomment
-one provider example.
+one provider example. For stock research with web search/fetch and a read-only
+market-data MCP server, start from
+`examples/profiles/equity-research.sexp.example` and install the bundled
+`examples/skills/equity-research/` skill into the user skills directory (or set
+`:skill-directories`).

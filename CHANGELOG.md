@@ -9,6 +9,18 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added `examples/profiles/equity-research.sexp.example`, combining a
+  tool-capable provider, Tavily web search/fetch, a read-only market-data MCP
+  server, larger context/turn budgets, disabled write/shell tools, and
+  auto-approved read-only MCP research with write/trade/order patterns denied.
+- Added the bundled `equity-research` skill
+  (`examples/skills/equity-research/skill.sexp` + `instructions.md`) with a
+  fixed research workflow, dated source citations, explicit
+  facts/inferences/risks, read-only and untrusted-input rules, and
+  not-investment-advice boundaries.
+- Added offline acceptance and compliance coverage for the equity-research
+  profile template, runtime configuration, skill loading, and XDG skill
+  discovery.
 - Added CLI `run`/`chat --continue` to resume the most recently active durable
   session with its prior user, assistant, and tool context, plus backend-derived
   `:updated-at` session summary activity timestamps (ADR-0154).

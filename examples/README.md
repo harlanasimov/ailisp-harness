@@ -7,9 +7,16 @@ configuration templates, grouped by purpose:
   generic `profile.sexp.example` (copy it to
   `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or
   `$HOME/.ailisp-harness/profile.sexp` for opt-in default profile discovery),
-  or use the live-acceptance and market-data MCP templates. Copy
-  templates to a private location before editing; never store credentials in
-  profiles.
+  use `equity-research.sexp.example` for LLM + web search/fetch + read-only
+  market-data MCP research, or use the live-acceptance and market-data MCP
+  templates. Copy templates to a private location before editing; never store
+  credentials in profiles.
+- `skills/` — copyable skill directories using the `skill.sexp` descriptor
+  format. `skills/equity-research/` provides the structured equity-research
+  workflow (fundamentals, capital flows/market action, news/catalysts, dated
+  citations, facts/inferences/risks, and not-investment-advice boundaries); copy
+  it to `$XDG_CONFIG_HOME/ailisp-harness/skills/equity-research/` or point a
+  profile's `:skill-directories` at `examples/skills/`.
 - `plugins/example/` — loadable example plugin system
   (`ailh-plugin-example`), used by documentation and tests to demonstrate the
   plugin protocol.

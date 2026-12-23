@@ -1,5 +1,31 @@
 # Release Notes
 
+## Unreleased — Equity research profile and skill
+
+### Added
+
+- Added `examples/profiles/equity-research.sexp.example`: one copyable profile
+  that combines a tool-capable DeepSeek provider, Tavily `web_search`/`web_fetch`,
+  and a read-only market-data MCP server for US-listed equity research. It sets
+  `:allow-network-p t`, `:approval-policy :never`, a 24-turn budget, a 65536
+  token context window, disabled write/shell/browser tools, and an MCP server
+  configuration with restricted `:allow-tools`, write/trade/order `:deny-tools`,
+  `:auto-approve-read-only-p t`, and `:require-approval-for-writes-p t`.
+- Added the bundled `equity-research` skill under `examples/skills/` with a
+  fixed research workflow, dated source-citation requirements, separation of
+  facts/inferences/risks, read-only and untrusted-input rules, and
+  research-only/not-investment-advice boundaries.
+- Documented the copy-and-run workflow in `README.md`, `examples/README.md`,
+  `docs/user-guide.md`, and related architecture/configuration/acceptance notes.
+
+### Verification
+
+- New offline acceptance tests validate the profile template, runtime
+  configuration conversion (MCP/web/context/network/approval/disabled tools),
+  provider capability metadata, skill loading, instructions, and XDG user-skill
+  discovery. Compliance checks verify the new example assets; full
+  `./scripts/check.sh` remains the release gate.
+
 ## Unreleased — Persistent CLI chat continuation (ADR-0154)
 
 ### Added

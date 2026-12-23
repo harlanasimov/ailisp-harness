@@ -1431,7 +1431,10 @@ Repository assets outside the production systems are grouped by purpose
 - `examples/` contains user-facing, runnable or copyable examples grouped by
   kind: `examples/profiles/` (secret-free `.sexp.example` profile templates,
   including the generic `profile.sexp.example` for XDG default profile
-  discovery),
+  discovery and `equity-research.sexp.example` for LLM + web + market-data MCP
+  research),
+  `examples/skills/` (copyable `skill.sexp` skill directories such as
+  `equity-research`),
   `examples/plugins/example/` (loadable `ailh-plugin-example` plugin used by
   documentation and loader tests), and `examples/market-data-mcp/` (local
   credential wrapper example). See [`examples/README.md`](../examples/README.md).

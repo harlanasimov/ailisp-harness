@@ -318,6 +318,36 @@ skip conditions, options, and outputs.
   [Configuration](docs/configuration.md), and
   [Observability](docs/observability.md).
 
+### 6. Equity research with web and market-data MCP
+
+`examples/profiles/equity-research.sexp.example` combines a tool-capable LLM
+provider, `web_search`/`web_fetch` (Tavily), and a read-only market-data MCP
+server, with the bundled `equity-research` skill. It enables outbound network,
+raises the turn/context budgets, disables write/shell tools, and keeps only
+read-only MCP tools with trading/order patterns denied.
+
+```sh
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+mkdir -p "$config_dir/skills"
+cp examples/profiles/equity-research.sexp.example "$config_dir/profile.sexp"
+cp -R examples/skills/equity-research "$config_dir/skills/"
+# Edit /path/to/... placeholders and the market-data MCP command.
+
+export DEEPSEEK_API_KEY="sk-..."
+export TAVILY_API_KEY="..."
+./scripts/ailisp-harness --discover-profile run --stream \
+  "分析 GOOGL 的基本面、资金面、消息面，给出结论、关键数据和来源链接"
+```
+
+The agent loads the `equity-research` skill, queries read-only market-data
+tools, uses web search/fetch for news and primary sources, and must cite sources
+and dates while separating facts, inferences, and risks. The skill ends every
+report with a research-only/not-investment-advice disclaimer. Validate the MCP
+entry first with `./scripts/check-market-mcp.sh --profile "$config_dir/profile.sexp"`;
+adjust `:ALLOW-TOOLS`/`:DENY-TOOLS` to the server's read-only tool names. Use
+`--session-id ID` or `--continue` for follow-up questions, and never put API
+keys in the profile or wrapper file.
+
 ## Development and quality gates
 
 ```sh
@@ -332,8 +362,8 @@ skip conditions, options, and outputs.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-10791 FiveAM checks (10789 pass, 2 opt-in live-provider skips), 6 Emacs ERT
-tests, coverage gate (67.2%), and reproducible release checks. The suite
+19478 FiveAM checks (19476 pass, 2 opt-in live-provider skips), 7 Emacs ERT
+tests, coverage gate (66.6%), and reproducible release checks. The suite
 includes focused acceptance, live-acceptance, market-MCP health, docs
 consistency, repository compliance, property, portability, stress, and
 M32–M35 checks. Test reports are written to `build/reports/` and coverage
@@ -356,7 +386,8 @@ ailisp-harness/
 ├── examples/            # Usage examples grouped by kind
 │   ├── market-data-mcp/ # Local credential wrapper example
 │   ├── plugins/example/ # Loadable example plugin (`ailh-plugin-example`)
-│   └── profiles/        # Safe profile templates (generic, live acceptance, market MCP)
+│   ├── profiles/        # Safe profile templates (generic, equity research, live acceptance, market MCP)
+│   └── skills/          # Copyable skill directories (equity-research)
 ├── templates/           # Contributor module scaffolding (`new-module`)
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers
 ├── emacs/               # Emacs interface and ERT tests

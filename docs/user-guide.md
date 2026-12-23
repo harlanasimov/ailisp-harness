@@ -79,7 +79,42 @@ Every prompt in `chat` and `run` is appended to the durable session. Use
 recently active durable session; prior user, assistant, and tool messages are
 restored into subsequent model requests across CLI invocations.
 
-Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible services are available with `:kind :openai-compatible` and set `:base-url`/`:endpoint` (the default credentials environment variable is `OPENAI_API_KEY`).In the terminal, `run`/`chat` defaults to streaming display of assistant incremental text, tool progress/results, status/token usage and errors; when it is not TTY or `--no-stream`, it falls back to only outputting the final answer. `chat` defaults to a full-screen TUI shell on TTY, `--plain` switches to a line-streamed REPL. In interactive mode, approval/questions will prompt terminal input; non-interactive operation will automatically reject approval, automatically answer and give instructions, and will not hang.### 1.4 XDG user directories, legacy default directory, and default file locations
+Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible services are available with `:kind :openai-compatible` and set `:base-url`/`:endpoint` (the default credentials environment variable is `OPENAI_API_KEY`).In the terminal, `run`/`chat` defaults to streaming display of assistant incremental text, tool progress/results, status/token usage and errors; when it is not TTY or `--no-stream`, it falls back to only outputting the final answer. `chat` defaults to a full-screen TUI shell on TTY, `--plain` switches to a line-streamed REPL. In interactive mode, approval/questions will prompt terminal input; non-interactive operation will automatically reject approval, automatically answer and give instructions, and will not hang.
+
+#### 1.3.1 Equity research quick start
+
+`examples/profiles/equity-research.sexp.example` combines a tool-capable LLM
+provider, `web_search`/`web_fetch` (Tavily), and a read-only market-data MCP
+server with the bundled `equity-research` skill. The profile enables
+`:allow-network-p t`, sets `:approval-policy :never`, raises `:max-turns` to 24
+and `:context-window` to 65536, disables write/shell/browser tools, auto-approves
+read-only MCP tools, and denies write/trade/order tool patterns.
+
+```sh
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+mkdir -p "$config_dir/skills"
+cp examples/profiles/equity-research.sexp.example "$config_dir/profile.sexp"
+cp -R examples/skills/equity-research "$config_dir/skills/"
+# Edit /path/to/... placeholders and the market-data MCP command in the profile.
+
+./scripts/check-market-mcp.sh --profile "$config_dir/profile.sexp"
+export DEEPSEEK_API_KEY="..."
+export TAVILY_API_KEY="..."
+./scripts/ailisp-harness --discover-profile run --stream \
+  "分析 GOOGL 的基本面、资金面、消息面，给出结论、关键数据和来源链接"
+```
+
+The skill is discovered automatically from `$XDG_CONFIG_HOME/ailisp-harness/skills/`
+(or point `:skill-directories` at `examples/skills/`). It fixes a research
+workflow for fundamentals, capital flows/market action, and news/catalysts,
+requires dated source citations, separates facts, inferences, and risks, treats
+web/tool output as untrusted data, and ends every report with a
+research-only/not-investment-advice disclaimer. Use `--session-id ID` or
+`--continue` for follow-up questions. Never store API keys or market-data
+credentials in the profile; provider/search credentials are environment
+references and the MCP wrapper owns its own credential handling.
+
+### 1.4 XDG user directories, legacy default directory, and default file locations
 
 ```sh
 # XDG Base Directory Specification variables (absolute paths; empty/relative values are ignored)

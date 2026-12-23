@@ -7,6 +7,9 @@ This guide summarizes acceptance scope, common entry points, and validation gate
 - Automated acceptance must be deterministic, offline by default, and use a local HTTP provider, mock MCP, and local fixtures.
 - End-to-end acceptance covers CLI, streaming events, built-in tools, persistent sessions, MCP, OTLP, and related integrations.
 - Real providers, paid APIs, and market MCP gates must be explicitly opt-in and skip cleanly when credentials or gates are missing.
+- The equity-research profile template and bundled skill are validated offline by
+  the acceptance suite (template/runtime configuration, skill loading, and XDG
+  skill discovery); no network or market-data calls are made.
 
 Common entry points:
 

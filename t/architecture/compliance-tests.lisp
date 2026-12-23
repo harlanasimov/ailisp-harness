@@ -41,10 +41,13 @@
                         "examples/plugins/example/package.lisp"
                         "examples/plugins/example/example.lisp"
                         "examples/plugins/example/plugin.sexp"
+                        "examples/profiles/equity-research.sexp.example"
                         "examples/profiles/live-acceptance-deepseek.sexp.example"
                         "examples/profiles/live-acceptance-openai.sexp.example"
                         "examples/profiles/market-mcp.sexp.example"
                         "examples/profiles/profile.sexp.example"
+                        "examples/skills/equity-research/instructions.md"
+                        "examples/skills/equity-research/skill.sexp"
                         "templates/new-module/README.md"))
       (is (probe-file (%compliance-file relative))
           "example/template asset ~A is missing" relative))

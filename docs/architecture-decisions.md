@@ -6851,8 +6851,10 @@ validation rules.
 - Consolidate user-facing examples under top-level `examples/`, grouped by
   purpose:
   - `examples/profiles/` — safe `.sexp.example` profile templates, including
-    the generic `profile.sexp.example`, live acceptance, and the market-data
-    MCP health check;
+    the generic `profile.sexp.example`, equity research, live acceptance, and
+    the market-data MCP health check;
+  - `examples/skills/` — copyable `skill.sexp` skill directories (for example
+    `equity-research`);
   - `examples/plugins/example/` — the loadable `ailh-plugin-example` ASDF
     system (`ailh-plugin-example.asd` points to this path);
   - `examples/market-data-mcp/` — local credential wrapper example;

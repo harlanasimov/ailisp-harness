@@ -157,7 +157,8 @@
     :serial t
     :components ((:file "product-acceptance-tests")
                  (:file "live-acceptance-tests")
-                 (:file "market-mcp-health-tests")))
+                 (:file "market-mcp-health-tests")
+                 (:file "equity-research-tests")))
    (:module "property"
     :pathname "property"
     :serial t
