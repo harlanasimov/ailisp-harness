@@ -211,6 +211,6 @@ symbols. The graph now remains 37 packages, 208 edges, and 0 cycles.
 
 ## Related documents
 
-- [Architecture](architecture.md) and [target ownership/dependency matrix](architecture.md#target-module-ownership-and-dependency-matrix-r0)
+- [Architecture](architecture.md) and [module ownership and dependency boundaries](architecture.md#module-ownership-and-dependency-boundaries)
 - [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md)
 - [RFC-0000 Lisp engineering standard](rfcs/RFC-0000-lisp-engineering-standard.md)

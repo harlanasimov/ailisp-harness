@@ -299,7 +299,7 @@ During the R0–R6 refactoring series:
   `src/control/`, `src/orchestration/`, or `src/session/`; migration tasks may
   move existing code out of them.
 - Put new code in the target module or protocol module first, following the
-  [target ownership matrix](architecture.md#target-module-ownership-and-dependency-matrix-r0)
+  [module ownership and dependency boundaries](architecture.md#module-ownership-and-dependency-boundaries)
   and [ADR-0101](architecture-decisions.md#adr-0101-establish-target-module-ownership-and-dependency-direction-for-the-refactoring).
 - No temporary dependency exceptions remain after R6-06; a new dependency or
   feature must not reintroduce an old monolith or concrete-adapter boundary.

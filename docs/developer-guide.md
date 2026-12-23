@@ -716,7 +716,7 @@ attribution, control lifecycle and approval/question flows through public
 protocol envelopes, disjoint query/command method sets with cursor-stable
 queries and event-emitting commands/human commands, and telemetry-context to
 span/event/OTLP correlation. See
-[Architecture](architecture.md#application-control-and-observability-contract-tests-r5-07)
+[Architecture](architecture.md#application-control-and-observability-contract-tests)
 for the contract summary.
 
 Orchestration/workflow/skills changes must extend

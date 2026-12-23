@@ -11,7 +11,7 @@ Scope: production source under `src/` at the R0-04 working tree. Test-only
 definitions, the isolated example plugin, and generated artifacts are excluded.
 Owners and dependency directions follow
 [ADR-0101](architecture-decisions.md#adr-0101-establish-target-module-ownership-and-dependency-direction-for-the-refactoring)
-and the [target ownership matrix](architecture.md#target-module-ownership-and-dependency-matrix-r0).
+and the [module ownership and dependency boundaries](architecture.md#module-ownership-and-dependency-boundaries).
 The package graph baseline and final dependency closeout (zero temporary
 exceptions) are in [Package Dependency Graph](package-dependencies.md). The R4-01 orchestration
 export mapping, approved facades, and per-package export budgets are in the

@@ -24,7 +24,7 @@ Related documents:
    persistence codecs/snapshots are registered by the owning domain with
    `ailh-persistence`.
 2. **Layer direction is fixed.** Future modules use the target layers in
-   [Architecture](architecture.md#target-module-ownership-and-dependency-matrix-r0):
+   [Architecture](architecture.md#module-ownership-and-dependency-boundaries):
    capability domains (L2) may import kernel/foundation and lower capability
    protocols only; authoring/application/operations modules (L3) may compose
    public capability protocols and runtime APIs; experience/devtools (L4)
