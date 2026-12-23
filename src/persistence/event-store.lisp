@@ -90,7 +90,46 @@
                  :causation-id causation-id
                  :correlation-id correlation-id))
 
-(defun persistent-event-data (event)
+(defun encode-persistent-event-payload (event &key (registry (current-persistence-codec-registry)))
+  "Encode EVENT's payload using its registered event codec, or copy it unchanged.
+
+Domain modules register payload codecs by event type and schema version; events
+without a registered codec retain the generic portable plist payload."
+  (check-type event persistent-event)
+  (let ((codec (find-persistence-event-codec
+                registry
+                (persistent-event-event-type event)
+                :version (persistent-event-schema-version event))))
+    (if codec
+        (handler-case
+            (funcall (persistence-codec-encoder codec)
+                     (persistent-event-payload event))
+          (persistence-codec-error (condition) (error condition))
+          (error (condition)
+            (error 'invalid-persistence-codec
+                   :reason (format nil "Event codec ~S failed to encode payload: ~A"
+                                   (persistent-event-event-type event) condition))))
+        (copy-tree (persistent-event-payload event)))))
+
+(defun decode-persistent-event-payload (event-type payload
+                                        &key (schema-version 1)
+                                             (registry (current-persistence-codec-registry)))
+  "Decode PAYLOAD for EVENT-TYPE/SCHEMA-VERSION using its registered codec.
+
+When no codec is registered, return PAYLOAD unchanged for compatibility with
+generic extension events."
+  (let ((codec (find-persistence-event-codec registry event-type :version schema-version)))
+    (if codec
+        (handler-case
+            (funcall (persistence-codec-decoder codec) payload)
+          (persistence-codec-error (condition) (error condition))
+          (error (condition)
+            (error 'invalid-persistence-codec
+                   :reason (format nil "Event codec ~S failed to decode payload: ~A"
+                                   event-type condition))))
+        payload)))
+
+(defun persistent-event-data (event &key (registry (current-persistence-codec-registry)))
   "Return a portable plist representation of EVENT."
   (check-type event persistent-event)
   (list :id (persistent-event-id event)
@@ -99,29 +138,37 @@
         :sequence (persistent-event-sequence event)
         :event-type (persistent-event-event-type event)
         :schema-version (persistent-event-schema-version event)
-        :payload (copy-tree (persistent-event-payload event))
+        :payload (encode-persistent-event-payload event :registry registry)
         :idempotency-key (persistent-event-idempotency-key event)
         :metadata (copy-tree (persistent-event-metadata event))
         :created-at (persistent-event-created-at event)
         :causation-id (persistent-event-causation-id event)
         :correlation-id (persistent-event-correlation-id event)))
 
-(defun %persistent-event-from-data (data)
+(defun persistent-event-from-data (data &key (registry (current-persistence-codec-registry)))
+  "Reconstruct a PERSISTENT-EVENT from portable DATA using registered event codecs."
   (unless (%proper-plist-p data)
     (error 'persistence-error :reason "Stored persistent event data must be a property list."))
-  (make-persistent-event
-   :event-id (getf data :id)
-   :aggregate-type (getf data :aggregate-type)
-   :aggregate-id (getf data :aggregate-id)
-   :sequence (getf data :sequence)
-   :event-type (getf data :event-type)
-   :schema-version (getf data :schema-version 1)
-   :payload (getf data :payload)
-   :idempotency-key (getf data :idempotency-key)
-   :metadata (getf data :metadata)
-   :created-at (getf data :created-at)
-   :causation-id (getf data :causation-id)
-   :correlation-id (getf data :correlation-id)))
+  (let* ((event-type (getf data :event-type))
+         (schema-version (getf data :schema-version 1)))
+    (make-persistent-event
+     :event-id (getf data :id)
+     :aggregate-type (getf data :aggregate-type)
+     :aggregate-id (getf data :aggregate-id)
+     :sequence (getf data :sequence)
+     :event-type event-type
+     :schema-version schema-version
+     :payload (decode-persistent-event-payload event-type (getf data :payload)
+                                              :schema-version schema-version
+                                              :registry registry)
+     :idempotency-key (getf data :idempotency-key)
+     :metadata (getf data :metadata)
+     :created-at (getf data :created-at)
+     :causation-id (getf data :causation-id)
+     :correlation-id (getf data :correlation-id))))
+
+(defun %persistent-event-from-data (data)
+  (persistent-event-from-data data))
 
 ;;; Event store protocol
 

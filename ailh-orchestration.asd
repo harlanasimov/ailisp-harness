@@ -2,7 +2,7 @@
   :description "AILisp Harness orchestration, coordination, and workflows."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-execution" "ailh-tools" "ailh-llm" "ailh-agent" "ailh-session")
+  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-execution" "ailh-tools" "ailh-llm" "ailh-agent" "ailh-session" "ailh-persistence")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/orchestration"
   :serial t
@@ -23,6 +23,7 @@
    (:file "workflow-definition")
    (:file "workflow-run")
    (:file "workflow-version-definition")
+   (:file "persistence-codecs")
    (:file "workflow-version-events")
    (:file "workflow-version-activity")
    (:file "workflow-version-run")

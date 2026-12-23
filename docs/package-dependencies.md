@@ -23,12 +23,14 @@ The R0-02 initial baseline captured 30 packages, 158 edges, and no cycles.
 After R1-02 added the owner-domain `ailh-agent-codec` package, R1-03 added
 the `ailh-agent-protocol` package, R1-04 added the shared
 `ailh-definition-registry` package, R1-05 added the agent-side
-`ailh-context-bridge` package, and R2-01 extracted persistence into the pure
-`ailh-persistence` system with a session-side adapter bridge, the current
-production graph has 34 packages, 176 edges, and no cycles.
+`ailh-context-bridge` package, R2-01 extracted persistence into the pure
+`ailh-persistence` system with a session-side adapter bridge, and R2-02 added
+domain-owned persistence codec/snapshot registration (including the
+orchestration -> persistence registration edge), the current production graph
+has 34 packages, 177 edges, and no cycles.
 
 ```text
-Package dependency graph: 34 packages, 176 edges
+Package dependency graph: 34 packages, 177 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -52,7 +54,7 @@ Package dependency graph: 34 packages, 176 edges
   ailh-llm-providers -> ailh-config, ailh-ir, ailh-json, ailh-kernel, ailh-llm, ailh-platform, ailh-transport
   ailh-management -> ailh-config, ailh-kernel, ailh-runtime
   ailh-observability -> ailh-event-registry, ailh-json, ailh-kernel, ailh-session, ailh-telemetry, ailh-transport
-  ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-kernel, ailh-llm, ailh-platform, ailh-security, ailh-session, ailh-tools
+  ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
   ailh-protocols -> ailh-control, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport

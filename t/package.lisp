@@ -65,7 +65,7 @@
                 #:agent-run-next-turn #:agent-run-remaining-turns #:agent-run-checkpoint-id #:agent-run-last-stop-reason #:agent-run-last-result #:find-agent-run
                 #:make-agent-manager #:agent-manager-registry #:register-managed-agent-definition #:find-managed-agent-definition #:agent-definition-snapshot-for #:restore-agent-definition
                 #:create-agent-instance #:initialize-agent-instance #:create-agent-run #:run-agent-run #:pause-agent-run #:resume-agent-run
-                #:recover-managed-agent-run #:agent-manager-report)
+                #:recover-managed-agent-run #:agent-manager-report #:register-agent-lifecycle-persistence-codecs)
   (:import-from #:ailh-attachments
                 #:invalid-attachment #:attachment-limit-exceeded #:attachment-not-found #:+attachment-max-files+ #:+attachment-max-image-bytes+ #:base64-encode-bytes
                 #:base64-decode-string #:octet-digest #:image-media-type-from-bytes #:supported-image-media-type-p #:media-type-from-filename #:attachment
@@ -406,6 +406,7 @@
                 #:supervisor-id #:supervisor-cancellation-token #:supervisor-delegate #:supervisor-run-child #:supervisor-find-child #:supervisor-children
                 #:supervisor-cancel #:project-supervisor-state #:restore-supervisor #:make-workflow-activity #:make-workflow-version #:workflow-version-content-hash
                 #:workflow-version-pin #:workflow-version-data #:workflow-version-from-data #:workflow-version-valid-p #:make-workflow-version-registry #:workflow-version-register
+                #:register-orchestration-persistence-codecs
                 #:workflow-version-find #:workflow-version-registry-versions #:workflow-version-registry-ids #:workflow-version-registry-remove #:workflow-activity-result-activity-id #:workflow-activity-result-status
                 #:workflow-activity-result-attempts #:workflow-activity-result-output #:workflow-version-run-result-workflow-id #:workflow-version-run-result-version #:workflow-version-run-result-definition-hash #:workflow-version-run-result-stop-reason
                 #:workflow-version-run-result-activity-results #:workflow-version-run-result-final-output #:workflow-version-run-result-outputs #:workflow-version-run-result-structured-outputs #:workflow-version-run-result-waiting-kind #:workflow-version-run-result-waiting-for
@@ -466,7 +467,18 @@
                 #:recovery-result-kind #:recovery-result-status #:recovery-result-metadata #:make-recovery-manager #:initialize-recovery-manager #:scan-incomplete-runs
                 #:scan-incomplete-tasks #:scan-incomplete-workflows #:scan-incomplete-approvals #:validate-recovery-candidate #:select-recovery-checkpoint #:restore-agent-run
                 #:recover-agent-run #:recover-task #:recover-workflow #:recover-approval #:run-recovery-cycle #:recovery-status
-                #:recovery-runtime-epoch #:recovery-lease #:recovery-attempts #:recovery-last-report)
+                #:recovery-runtime-epoch #:recovery-lease #:recovery-attempts #:recovery-last-report
+                #:persistence-codec-error #:persistence-codec-error-reason #:invalid-persistence-codec #:invalid-persistence-codec-reason
+                #:duplicate-persistence-codec #:duplicate-persistence-codec-kind #:duplicate-persistence-codec-key
+                #:duplicate-persistence-codec-version #:duplicate-persistence-codec-reason #:persistence-codec #:persistence-codec-kind
+                #:persistence-codec-key #:persistence-codec-version #:persistence-codec-encoder #:persistence-codec-decoder
+                #:persistence-codec-owner #:persistence-codec-metadata #:persistence-codec-registry #:make-persistence-codec-registry
+                #:current-persistence-codec-registry #:with-persistence-codec-registry #:register-persistence-codec
+                #:register-persistence-event-codec #:register-persistence-snapshot-codec #:find-persistence-codec
+                #:find-persistence-event-codec #:find-persistence-snapshot-codec #:list-persistence-codecs #:persistence-codec-count
+                #:encode-registered-persistence-value #:decode-registered-persistence-value #:persistent-event-data #:persistent-event-from-data
+                #:encode-persistent-event-payload #:decode-persistent-event-payload #:encode-definition-snapshot-content
+                #:decode-definition-snapshot-content #:create-definition-snapshot-for-value)
   (:import-from #:ailh-platform
                 #:platform-timeout #:platform-unavailable #:invalid-platform-argument #:platform #:clock #:make-fake-platform
                 #:default-native-platform #:with-platform #:fake-clock-advance #:fake-clock-sleeps #:fake-clock-now #:platform-now
@@ -528,6 +540,7 @@
                 #:session-handle-recovered-p #:session-handle-legacy-imported-p #:session-handle-flush-count #:session-handle-checkpoint-count #:session-handle-append-event #:session-handle-append-events
                 #:session-handle-flush #:session-handle-checkpoint #:session-handle-materialize #:session-handle-close #:session-handle-read-events #:session-handle-read-event-at
                 #:session-fork #:session-lineage #:make-memory-session-backend #:make-file-session-backend #:encode-session-snapshot #:decode-session-snapshot
+                #:register-session-persistence-codecs
                 #:session-generation-id #:session-generation-metadata #:session-generation-log #:decode-session-generation #:migrate-session-data #:session-log-tool-usage
                 #:session-log-token-usage #:session-log-compaction-state #:project-session-log #:project-session-handle #:session-handle-search #:+compaction-state-metadata-key+
                 #:session-fixture-id #:session-fixture-metadata #:session-fixture-log #:session-fixture-provider-fixture #:capture-agent-session-fixture #:encode-session-fixture

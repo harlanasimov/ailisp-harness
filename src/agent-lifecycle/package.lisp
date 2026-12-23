@@ -91,6 +91,11 @@
                 #:checkpoint-status
                 #:make-definition-snapshot
                 #:create-definition-snapshot
+                #:create-definition-snapshot-for-value
+                #:decode-definition-snapshot-content
+                #:current-persistence-codec-registry
+                #:register-persistence-event-codec
+                #:register-persistence-snapshot-codec
                 #:load-definition-snapshot
                 #:find-definition-snapshot
                 #:verify-definition-snapshot
@@ -265,6 +270,7 @@
    #:find-managed-agent-definition
    #:list-managed-agent-definitions
    #:agent-definition-snapshot-for
+   #:register-agent-lifecycle-persistence-codecs
    #:restore-agent-definition
    #:create-agent-instance
    #:initialize-agent-instance

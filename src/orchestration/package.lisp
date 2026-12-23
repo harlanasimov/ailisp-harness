@@ -130,6 +130,10 @@
                 #:session-backend
                 #:memory-session-backend
                 #:make-memory-session-backend)
+  (:import-from #:ailh-persistence
+                #:current-persistence-codec-registry
+                #:register-persistence-event-codec
+                #:register-persistence-snapshot-codec)
   (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-now
@@ -283,6 +287,7 @@
    ;; M35 versioned workflow graph
    #:workflow-activity #:make-workflow-activity #:workflow-version #:make-workflow-version
    #:workflow-version-content-hash #:workflow-version-activity #:workflow-version-pin #:workflow-version-data
+   #:register-orchestration-persistence-codecs
    #:workflow-version-from-data #:workflow-version-valid-p #:workflow-version-registry #:make-workflow-version-registry
    #:workflow-version-register #:workflow-version-find #:workflow-version-registry-versions #:workflow-version-registry-ids
    #:workflow-version-registry-remove #:workflow-activity-result-activity-id #:workflow-activity-result-status #:workflow-activity-result-attempts

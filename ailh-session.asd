@@ -16,6 +16,7 @@
    (:file "replay")
    (:file "store")
    (:file "migration")
+   (:file "persistence-codecs")
    (:file "persistence")
    (:file "persistence-bridge")
    (:file "projections")

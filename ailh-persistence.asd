@@ -11,6 +11,7 @@
    (:file "conditions")
    (:file "protocol")
    (:file "util")
+   (:file "codecs")
    (:file "model")
    (:file "event-store")
    (:file "snapshot")

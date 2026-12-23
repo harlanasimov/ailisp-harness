@@ -27,8 +27,8 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-execution` | `src/execution/` | security manager, capabilities, execution core |
 | `ailh-tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
 | `ailh-agent` | `src/agent/` | agent runtime, shared runtime protocol (`protocol/`), hooks, event loop, owner-domain event codecs (`codec/`), context governance |
-| `ailh-persistence` | `src/persistence/` | persistence protocols, stores, checkpoints, outbox/inbox, leases, recovery, and adapters |
-| `ailh-session` | `src/session/` | sessions, attachments, and the session persistence adapter bridge |
+| `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, recovery, and adapters |
+| `ailh-session` | `src/session/` | sessions, attachments, session persistence adapter bridge and codec registrations |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
 | `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, workflows, subagents |
 | `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
@@ -67,7 +67,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `execution` | `src/execution/execution-core/` (`ailh-execution-core`) | Extract to `src/execution/` in R3; absorb execution adapters from `tools` |
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Keep definitions/guarded pipeline; move `execution-adapters/` to execution in R3 |
 | L2 Capability domain | `builtins` | `src/control/builtins/` (`ailh-builtins`) | Extract to `src/builtins/` in R3; register through tool/runtime registries |
-| L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; domain-specific session bridge lives with its owner |
+| L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay and the persistence adapter bridge; remove attachments in R2 |
 | L2 Capability domain | `content` | `src/session/attachments/` (`ailh-attachments`) | Extract shared artifact/attachment contracts in R2 |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
@@ -878,8 +878,8 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and pure context primitives (`context/`) plus agent-side context bridge (`context-bridge/`); implements `ailh-agent-protocol` |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Provider-, session-, and control-independent agent runtime protocol: run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry; package boundary inside the `ailh-agent` ASDF system |
 | `ailh-agent-codec` | `src/agent/codec/` | Owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry`; package boundary inside the `ailh-agent` ASDF system |
-| `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery, and session adapter protocol |
-| `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), and session-side persistence protocol adapter (`persistence-bridge.lisp`); public session error boundary over registered event codecs |
+| `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery, session adapter protocol, and domain-owned codec/snapshot registry |
+| `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
 | `ailh-orchestration` | `src/orchestration/` | Skill catalog, durable task graphs, scheduling, handoffs, supervisors, role groups, blackboards, coordination, workflows, and subagents |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP client/manager, and guarded integration tools |
@@ -1161,31 +1161,37 @@ Load order inside `ailh-session` is serial:
 7. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
 8. `store.lisp` — store generics, memory/file stores, context helpers.
 9. `migration.lisp` — storage format versions, `session-generation`, migration.
-10. `persistence.lisp` — backend seam, `session-handle`, fork/import helpers.
-11. `persistence-bridge.lisp` — session/event specializations of the pure
+10. `persistence-codecs.lisp` — session snapshot codec registration
+    (`register-session-persistence-codecs`) in `ailh-persistence`.
+11. `persistence.lisp` — backend seam, `session-handle`, fork/import helpers.
+12. `persistence-bridge.lisp` — session/event specializations of the pure
     `ailh-persistence` adapter protocol generics.
-12. `projections.lisp` — registered projection handlers/runners for tool usage,
+13. `projections.lisp` — registered projection handlers/runners for tool usage,
     token usage, and compaction state.
-13. `query.lisp` — event search and backend metadata/id queries.
-14. `memory-backend.lisp` — in-memory durable backend.
-15. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
-16. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
+14. `query.lisp` — event search and backend metadata/id queries.
+15. `memory-backend.lisp` — in-memory durable backend.
+16. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
+17. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
 
 Load order inside `ailh-persistence` is serial:
 
-1. `package.lisp` — exports the persistence protocol and adapter generics.
-2. `conditions.lisp` — persistence condition hierarchy.
+1. `package.lisp` — exports the persistence protocol, codec registry, and adapter generics.
+2. `conditions.lisp` — persistence condition hierarchy, including codec conditions.
 3. `protocol.lisp` — `persistence-session-*` adapter generics for domain-owned
    session/log bridges.
 4. `util.lisp` — portable file/S-expression and digest helpers.
-5. `model.lisp` — entities, state repositories, runtime leases.
-6. `event-store.lisp` — persistent events, event stores, and session adapter facade.
-7. `snapshot.lisp` — checkpoints and definition snapshots.
-8. `delivery.lisp` — transactional outbox/inbox.
-9. `idempotency.lisp` — idempotency records and wrappers.
-10. `reconciliation.lisp` — external side-effect reconciliation.
-11. `service.lisp` — persistence service, transactions, and state transition commits.
-12. `recovery.lisp` — recovery policy, manager, scanners, leases, and startup cycle.
+5. `codecs.lisp` — domain-neutral `persistence-codec-registry`, event/snapshot
+   codec registration, lookup, and encode/decode helpers.
+6. `model.lisp` — entities, state repositories, runtime leases.
+7. `event-store.lisp` — persistent events with registered payload codecs, event
+   stores, and session adapter facade.
+8. `snapshot.lisp` — checkpoints and definition snapshots with registered
+   snapshot content codecs.
+9. `delivery.lisp` — transactional outbox/inbox.
+10. `idempotency.lisp` — idempotency records and wrappers.
+11. `reconciliation.lisp` — external side-effect reconciliation.
+12. `service.lisp` — persistence service, transactions, and state transition commits.
+13. `recovery.lisp` — recovery policy, manager, scanners, leases, and startup cycle.
 
 Load order inside pure `ailh-context` is serial:
 
@@ -1242,27 +1248,29 @@ Load order inside `ailh-orchestration` is serial:
     structured outputs, durable run/step events, resume.
 16. `workflow-version-definition.lisp` — immutable `workflow-activity` DAGs,
     `workflow-version` hashes/registry/pinning.
-17. `workflow-version-events.lisp` — durable versioned-workflow events,
+17. `persistence-codecs.lisp` — orchestration descriptor/workflow-version
+    snapshot codec registrations and durable event payload codecs.
+18. `workflow-version-events.lisp` — durable versioned-workflow events,
     projection, approvals, and signals.
-18. `workflow-version-activity.lisp` — activity attempt execution, retries,
+19. `workflow-version-activity.lisp` — activity attempt execution, retries,
     timeouts, handlers/agents/waits, and output parsing.
-19. `workflow-version-run.lisp` — DAG/branch/parallel orchestration,
+20. `workflow-version-run.lisp` — DAG/branch/parallel orchestration,
     compensation, waiting/resume, and version-hash enforcement.
-20. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
+21. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
     coordination and cancellation propagation.
-21. `subagent.lisp` — `subagent`, isolated contexts, budgeted executor,
+22. `subagent.lisp` — `subagent`, isolated contexts, budgeted executor,
     synchronous results, `run-subagent`, `run-subagent-tasks`.
-22. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
+23. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
     async `managed-subagent` handles, manager limits, durable sessions,
     messaging/interrupt/wait/cancel.
-23. `projection.lisp` — durable orchestration/task/job/workflow/handoff/
+24. `projection.lisp` — durable orchestration/task/job/workflow/handoff/
     supervisor projections.
-24. `product-runtime.lisp` — orchestration runtime/session state, workflow
+25. `product-runtime.lisp` — orchestration runtime/session state, workflow
     descriptor loading, skill catalog helpers, jobs/templates, runtime reports.
-25. `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
+26. `product-planning-tools.lisp`, `product-subagent-tools.lisp`,
     `product-workflow-tools.lisp`, `product-job-task-tools.lisp` — focused M23
     model tool definitions/handlers.
-26. `product-tools.lisp` — combined tool definitions, registration, and
+27. `product-tools.lisp` — combined tool definitions, registration, and
     exported action helpers (subagent cancel/interrupt/wait/message, skill text,
     workflow registration).
 
@@ -3631,7 +3639,10 @@ depending only on kernel/foundation layers; it does not depend on agent,
 session, control, runtime, orchestration, or provider implementations.
 Domain-specific session/log integration is supplied through the
 `persistence-session-*` adapter protocol implemented in
-`src/session/persistence-bridge.lisp`.
+`src/session/persistence-bridge.lisp`. R2-02 completed the dependency inversion
+with a persistence-owned codec/snapshot registry: session, agent-lifecycle, and
+orchestration register their own event payload and definition snapshot codecs
+without persistence importing any domain implementation.
 
 ### Persistence adapter protocol (`src/persistence/protocol.lisp`)
 
@@ -3644,6 +3655,32 @@ Domain-specific session/log integration is supplied through the
   the `ailh-session` bridge specializes them for concrete session backends,
   handles, extension events, and agent session events. Pure persistence tests
   and adapters do not import agent or session classes.
+
+### Domain-owned codec and snapshot registration (`src/persistence/codecs.lisp`)
+
+- `persistence-codec-registry` stores versioned `persistence-codec` entries
+  keyed by kind (`:event` or `:snapshot`), key, and version. Owning domains
+  register codecs with `register-persistence-event-codec` (event type and
+  schema version) or `register-persistence-snapshot-codec` (snapshot source
+  reference); registrations reject invalid functions/metadata and duplicate
+  keys unless `:replace t` is explicit. `find-*` and `list-persistence-codecs`
+  expose deterministic inspection, and tests can bind a temporary registry via
+  `with-persistence-codec-registry`.
+- `persistent-event-data` / `persistent-event-from-data` route payloads through
+  the registered event codec and fall back to the generic plist for
+  unregistered compatibility event types. `encode-definition-snapshot-content`
+  / `decode-definition-snapshot-content` and
+  `create-definition-snapshot-for-value` apply the snapshot codec registered
+  for a source reference.
+- Registration lives with each owner:
+  `src/session/persistence-codecs.lisp` registers `"session-snapshot"`
+  (`encode-session-snapshot`/`decode-session-snapshot`),
+  `src/agent-lifecycle/persistence-codecs.lisp` registers
+  `"agent-definition"` plus lifecycle persistent event codecs, and
+  `src/orchestration/persistence-codecs.lisp` registers
+  `"orchestration-agent-descriptor"`,
+  `"orchestration-workflow-version"`, and orchestration durable event payload
+  codecs. Persistence imports none of these domain packages.
 
 ### State repositories and transaction seams (`src/persistence/model.lisp`, `service.lisp`)
 
@@ -3675,6 +3712,10 @@ Domain-specific session/log integration is supplied through the
   same query/replay/verify interface. Unsafe aggregate ids map to deterministic
   session ids; file and memory session backends both remain compatible with
   existing readers and replay.
+- Persistent event payload serialization uses the registered event codec for the
+  event type/schema version (or the generic payload fallback), so owning
+  domains control payload normalization without persistence knowing their
+  concrete classes.
 
 ### Checkpoints and definition snapshots (`src/persistence/snapshot.lisp`)
 
@@ -3691,6 +3732,11 @@ Domain-specific session/log integration is supplied through the
   resolve referenced dependency snapshots. Recovery checkpoint selection skips
   invalid checkpoints and checkpoints whose definition snapshot is missing or
   invalid, falling back to previous valid checkpoints.
+- Snapshot content is encoded/decoded by the source-reference codec registered
+  in the owning domain (`agent:agent-definition-data`,
+  `orchestration:agent-descriptor-data`, `workflow-version-data`, and the
+  session snapshot codec); persistence stores only normalized portable data and
+  never imports those domain serializers.
 
 ### Delivery, idempotency, and uncertain side effects (`delivery.lisp`, `idempotency.lisp`, `reconciliation.lisp`)
 

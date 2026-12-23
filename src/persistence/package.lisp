@@ -52,6 +52,38 @@
    #:runtime-lease-lost-reason
    #:recovery-error
    #:recovery-error-reason
+   #:persistence-codec-error
+   #:persistence-codec-error-reason
+   #:invalid-persistence-codec
+   #:invalid-persistence-codec-reason
+   #:duplicate-persistence-codec
+   #:duplicate-persistence-codec-kind
+   #:duplicate-persistence-codec-key
+   #:duplicate-persistence-codec-version
+   #:duplicate-persistence-codec-reason
+   ;; Persistence codecs and snapshot registration
+   #:persistence-codec
+   #:persistence-codec-kind
+   #:persistence-codec-key
+   #:persistence-codec-version
+   #:persistence-codec-encoder
+   #:persistence-codec-decoder
+   #:persistence-codec-owner
+   #:persistence-codec-metadata
+   #:persistence-codec-registry
+   #:make-persistence-codec-registry
+   #:current-persistence-codec-registry
+   #:with-persistence-codec-registry
+   #:register-persistence-codec
+   #:register-persistence-event-codec
+   #:register-persistence-snapshot-codec
+   #:find-persistence-codec
+   #:find-persistence-event-codec
+   #:find-persistence-snapshot-codec
+   #:list-persistence-codecs
+   #:persistence-codec-count
+   #:encode-registered-persistence-value
+   #:decode-registered-persistence-value
    ;; Persistent entities and state repositories
    #:persistent-entity
    #:make-persistent-entity
@@ -118,6 +150,9 @@
    #:persistent-event-causation-id
    #:persistent-event-correlation-id
    #:persistent-event-data
+   #:persistent-event-from-data
+   #:encode-persistent-event-payload
+   #:decode-persistent-event-payload
    #:event-store
    #:append-event
    #:get-event
@@ -177,6 +212,9 @@
    #:snapshot-dependencies
    #:snapshot-created-at
    #:snapshot-data
+   #:encode-definition-snapshot-content
+   #:decode-definition-snapshot-content
+   #:create-definition-snapshot-for-value
    #:definition-snapshot-store
    #:create-definition-snapshot
    #:load-definition-snapshot

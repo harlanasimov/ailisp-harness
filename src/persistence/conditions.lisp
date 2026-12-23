@@ -148,3 +148,36 @@
   (:report (lambda (condition stream)
              (format stream "Recovery error: ~A" (recovery-error-reason condition))))
   (:documentation "Signaled when recovery configuration or candidate processing is invalid."))
+
+(define-condition persistence-codec-error (persistence-error)
+  ((reason :initarg :reason
+           :reader persistence-codec-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Persistence codec error: ~A"
+                     (persistence-codec-error-reason condition))))
+  (:documentation "Base condition for persistence codec registration and lookup errors."))
+
+(define-condition invalid-persistence-codec (persistence-codec-error)
+  ((reason :initarg :reason
+           :reader invalid-persistence-codec-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid persistence codec: ~A"
+                     (invalid-persistence-codec-reason condition))))
+  (:documentation "Signaled when a persistence codec is malformed or cannot encode/decode a value."))
+
+(define-condition duplicate-persistence-codec (persistence-codec-error)
+  ((kind :initarg :kind
+         :reader duplicate-persistence-codec-kind)
+   (key :initarg :key
+        :reader duplicate-persistence-codec-key)
+   (version :initarg :version
+            :reader duplicate-persistence-codec-version)
+   (reason :initarg :reason
+           :reader duplicate-persistence-codec-reason))
+  (:report (lambda (condition stream)
+             (format stream "Duplicate persistence codec ~S/~S version ~D: ~A"
+                     (duplicate-persistence-codec-kind condition)
+                     (duplicate-persistence-codec-key condition)
+                     (duplicate-persistence-codec-version condition)
+                     (duplicate-persistence-codec-reason condition))))
+  (:documentation "Signaled when a persistence codec is registered without REPLACE."))

@@ -4651,3 +4651,67 @@ session/agent integration.
 - Session event-store, recovery, checkpoint, and replay behavior remain
   compatible; R2-02 can build codec/snapshot registration on the pure module
   without reverse domain dependencies.
+
+## ADR-0109: Invert persistence-to-domain codecs with domain-owned snapshot/codec registration
+
+**Status:** Accepted (R2-02)
+
+**Context:** After R2-01, `ailh-persistence` no longer imported agent or session
+packages, but persistent event payload encoding and definition snapshot content
+were still hardcoded to generic copy/plist handling with domain serializers
+called manually by agent-lifecycle. Session snapshots, agent definitions, and
+orchestration descriptors/workflow versions had no common registration seam, so
+new durable contracts would either duplicate serialization in persistence or
+force reverse domain imports. The contract inventory still lacked an explicit
+owner-domain codec registration point (DUP-EVT-03, DUP-COD-03).
+
+**Decision:**
+
+- Add `src/persistence/codecs.lisp` with a thread-safe
+  `persistence-codec-registry` and versioned `persistence-codec` entries keyed
+  by kind (`:event` or `:snapshot`), key, and version. Export
+  `register-persistence-codec`, `register-persistence-event-codec`,
+  `register-persistence-snapshot-codec`, `find-*`, `list-persistence-codecs`,
+  `persistence-codec-count`, and encode/decode helpers; add structured
+  `persistence-codec-error`, `invalid-persistence-codec`, and
+  `duplicate-persistence-codec` conditions.
+- Route `persistent-event-data` / `persistent-event-from-data` payloads through
+  the registered event codec for the event type and schema version, falling
+  back to the generic copied plist for unregistered compatibility event types.
+- Add snapshot content helpers in `src/persistence/snapshot.lisp`:
+  `encode-definition-snapshot-content`,
+  `decode-definition-snapshot-content`, and
+  `create-definition-snapshot-for-value`. Persistence stores normalized
+  portable data only; it does not import or branch on domain classes.
+- Register codecs from the owning domains in dedicated
+  `persistence-codecs.lisp` components loaded with each domain:
+  - `ailh-session`: `"session-snapshot"` using
+    `encode-session-snapshot`/`decode-session-snapshot`;
+  - `ailh-agent-lifecycle`: `"agent-definition"` using
+    `agent-definition-data`/`agent-definition-from-data`, plus event payload
+    codecs for the lifecycle event types emitted by the manager;
+  - `ailh-orchestration`: `"orchestration-agent-descriptor"` and
+    `"orchestration-workflow-version"` snapshot codecs plus orchestration
+    durable event payload codecs (adds the direct
+    `ailh-orchestration -> ailh-persistence` registration dependency).
+- Update agent-lifecycle manager snapshot creation/restore to use the registered
+  snapshot helpers while keeping snapshot ids, normalized content, and hashes
+  compatible. Keep default subscriptions on the global registry with
+  `with-persistence-codec-registry` for isolated tests.
+- Extend architecture tests and the compliance path list to include the new
+  persistence/domain files, require registration calls in owner modules, and
+  explicitly reject persistence source references to
+  agent/agent-lifecycle/session/orchestration/control/runtime packages.
+
+**Consequences:**
+
+- Persistence remains a standalone kernel/foundation-layer system with no
+  reverse domain imports; session, agent-lifecycle, and orchestration own their
+  payload/snapshot serialization and register it at load time.
+- Event/session log, snapshot, checkpoint, and replay formats remain compatible;
+  unregistered persistent event types still round-trip through the generic
+  plist path, and codec registrations can be versioned or replaced explicitly.
+- The production package graph becomes 34 packages, 177 edges, and zero cycles
+  (adds `ailh-orchestration -> ailh-persistence`); exports grow to 5402 symbols
+  across 334 files / 100492 lines. Existing memory/file and session backends
+  remain unchanged for R2-03 store/backend consolidation.

@@ -12,7 +12,9 @@
                 #:persistence-session-read-events
                 #:persistence-session-append-extension-event
                 #:persistence-session-recover-backend
-                #:persistence-session-event-record)
+                #:persistence-session-event-record
+                #:current-persistence-codec-registry
+                #:register-persistence-snapshot-codec)
   (:import-from #:ailh-tools
                 #:tool-call
                 #:make-tool-call
@@ -499,6 +501,7 @@ with in-memory and S-expression file implementations.")
    #:+session-storage-format-version+
    #:encode-session-snapshot
    #:decode-session-snapshot
+   #:register-session-persistence-codecs
    #:session-generation
    #:make-session-generation
    #:session-generation-id

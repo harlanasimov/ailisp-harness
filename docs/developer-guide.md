@@ -151,6 +151,13 @@ native compatibility tests may use implementation-specific helpers directly.
 - Domain-owned event/payload codecs register descriptors through
   `ailh-event-registry`; session error/serialization wrappers and persistence
   adapters must not import or switch on concrete agent event classes.
+- Persistence payload and definition snapshot codecs register by owning domain
+  through `ailh-persistence:register-persistence-event-codec` and
+  `ailh-persistence:register-persistence-snapshot-codec` (or the generic
+  `register-persistence-codec`). Persistence stores the normalized codec data
+  without importing domain implementations; owner-domain modules keep the
+  encoder/decoder and registration functions in their own persistence-codecs
+  file (for example `src/session/persistence-codecs.lisp`).
 - Domain definitions adapt to `ailh-definition-registry:definition-descriptor-of`;
   the shared descriptor carries identity/version/schema/source/owner/status/
   lifecycle/content-hash. Domain packages specialize the adapter generic; the
@@ -220,7 +227,23 @@ demonstrate the complete path end-to-end offline.
      `definition-descriptor-with-status` or
      `definition-registry-set-status` for lifecycle transitions. Document
      idempotent duplicate registration and same-version conflict behavior.
-5. **Agent runtime protocol registration**
+5. **Persistence codec and snapshot registration**
+   - When a domain persists typed event payloads or definition snapshot content,
+     register encoder/decoder pairs with
+     `ailh-persistence:register-persistence-event-codec` (keyed by event type
+     and schema version) or
+     `ailh-persistence:register-persistence-snapshot-codec` (keyed by snapshot
+     source reference) from the owning domain, usually in a dedicated
+     `persistence-codecs.lisp` component loaded by that domain.
+   - Persistence code must only resolve registered codecs and must never import
+     the owning domain package. Use `persistent-event-data` /
+     `persistent-event-from-data` and
+     `encode-definition-snapshot-content` /
+     `decode-definition-snapshot-content` (or
+     `create-definition-snapshot-for-value`) instead of hand-copying domain
+     payloads. Test duplicate/version handling and round-trip behavior with a
+     temporary `persistence-codec-registry`.
+6. **Agent runtime protocol registration**
    - Modules that expose or consume agent execution behavior implement or call
      the `ailh-agent-protocol` generics: run state/transitions, context hooks
      (for example `agent-context-prepare-request`), event query, context
@@ -229,7 +252,7 @@ demonstrate the complete path end-to-end offline.
    - Keep pure context logic on protocol generics; place concrete agent event/log
      specializations and `context-governor` in `ailh-context-bridge` (or an
      equivalent owner-domain bridge), never in foundation or pure context.
-6. **Conformance fixtures and tests**
+7. **Conformance fixtures and tests**
    - Add focused offline tests to the module suite and extend
      `:ailh-protocol-conformance` when a shared contract or registration point
      changes. Use `ailh-conformance-sample:run-sample-module` or its fixture
@@ -238,7 +261,7 @@ demonstrate the complete path end-to-end offline.
    - Cover normal path, validation/error conditions, version/upcast
      compatibility, lifecycle/duplicate handling, and isolation from global
      registries.
-7. **Documentation and baselines**
+8. **Documentation and baselines**
    - Update [Architecture](architecture.md),
      [Architectural Decisions](architecture-decisions.md), the
      [Contract Inventory](contract-inventory.md), the
@@ -258,7 +281,7 @@ demonstrate the complete path end-to-end offline.
 | Tool definitions, guarded pipeline, execution adapters | `src/tools/` (`ailh-tools`) |
 | Agent runtime protocol, run state/transitions, context hooks, event query, tool dispatch, lifecycle observations | `src/agent/protocol/` (`ailh-agent-protocol`) |
 | Agent loop, events, event codecs, pure context primitives, context bridge, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) |
-| Persistence protocols, stores, recovery, leases, adapters | `src/persistence/` (`ailh-persistence`) |
+| Persistence protocols, stores, recovery, leases, adapters, codec registry | `src/persistence/` (`ailh-persistence`) |
 | Sessions, attachments, session persistence bridge | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
 | Orchestration, tasks, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |

@@ -498,6 +498,30 @@
    :dependencies (getf data :dependencies)
    :created-at (getf data :created-at)))
 
+(defun encode-definition-snapshot-content (source-reference value
+                                           &key (registry (current-persistence-codec-registry)))
+  "Encode domain VALUE as normalized content for SOURCE-REFERENCE.
+
+Signals INVALID-PERSISTENCE-CODEC when no snapshot codec is registered."
+  (unless (%non-empty-string-p source-reference)
+    (error 'invalid-persistence-codec
+           :reason (format nil "Snapshot source reference must be a non-empty string, got ~S."
+                           source-reference)))
+  (encode-registered-persistence-value registry :snapshot source-reference value))
+
+(defun decode-definition-snapshot-content (snapshot
+                                           &key (registry (current-persistence-codec-registry)))
+  "Decode SNAPSHOT's normalized content into its owning domain value."
+  (check-type snapshot definition-snapshot)
+  (let ((source-reference (snapshot-source-reference snapshot)))
+    (unless (%non-empty-string-p source-reference)
+      (error 'invalid-persistence-codec
+             :reason (format nil "Snapshot ~S has no source reference for codec lookup."
+                             (snapshot-id snapshot))))
+    (decode-registered-persistence-value
+     registry :snapshot source-reference (snapshot-normalized-content snapshot))))
+
+
 (defclass definition-snapshot-store ()
   ()
   (:documentation "Store protocol for immutable content-addressed definition snapshots."))
@@ -516,6 +540,21 @@
 
 (defgeneric resolve-definition-dependencies (store snapshot)
   (:documentation "Return dependency descriptors after verifying explicit snapshot references."))
+
+(defun create-definition-snapshot-for-value (store value
+                                             &key source-reference definition-id
+                                                  definition-version id dependencies
+                                                  (registry (current-persistence-codec-registry)))
+  "Encode VALUE with its registered snapshot codec and create its immutable snapshot."
+  (create-definition-snapshot
+   store
+   (list :id id
+         :definition-id definition-id
+         :definition-version definition-version
+         :normalized-content (encode-definition-snapshot-content
+                              source-reference value :registry registry)
+         :source-reference source-reference
+         :dependencies dependencies)))
 
 (defun %snapshot-from-definition (definition)
   (cond

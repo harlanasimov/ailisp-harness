@@ -12,6 +12,7 @@
    (:file "middleware")
    (:file "scheduler")
    (:file "definition")
+   (:file "persistence-codecs")
    (:file "registry")
    (:file "manager")
    (:file "run")

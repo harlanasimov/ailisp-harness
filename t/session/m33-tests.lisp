@@ -1120,3 +1120,123 @@
         (is (eq :reconcile (decision-for "running")))
         (is (eq :reconcile (decision-for "waiting")))
         (is (eq :reconcile (decision-for "paused")))))))
+
+(test m33-persistence-codec-registry-and-domain-registrations
+  (let ((registry (make-persistence-codec-registry)))
+    (is (= 0 (persistence-codec-count registry)))
+    (is (null (find-persistence-codec registry :event :missing)))
+    (signals invalid-persistence-codec
+      (register-persistence-event-codec registry :type :invalid
+                                         :encoder nil :decoder #'identity))
+    (let ((codec
+            (register-persistence-event-codec
+             registry
+             :type :sample
+             :version 1
+             :encoder (lambda (payload) (list :encoded payload))
+             :decoder (lambda (data) (getf data :encoded))
+             :owner :test
+             :metadata (list :description "sample event codec"))))
+      (is (eq :event (persistence-codec-kind codec)))
+      (is (eq :sample (persistence-codec-key codec)))
+      (is (= 1 (persistence-codec-version codec)))
+      (is (eq codec (find-persistence-event-codec registry :sample :version 1)))
+      (is (eq codec (find-persistence-event-codec registry :sample)))
+      (is (= 1 (persistence-codec-count registry :kind :event)))
+      (signals duplicate-persistence-codec
+        (register-persistence-event-codec registry :type :sample :version 1
+                                           :encoder #'identity :decoder #'identity))
+      (let ((version-2
+              (register-persistence-event-codec registry :type :sample :version 2
+                                                 :encoder #'identity :decoder #'identity)))
+        (is (eq version-2 (find-persistence-event-codec registry :sample)))
+        (is (eq codec (find-persistence-event-codec registry :sample :version 1))))
+      (let* ((event (make-persistent-event :aggregate-type :test
+                                           :aggregate-id "codec-1"
+                                           :event-type :sample
+                                           :payload (list :value 7)))
+             (data (persistent-event-data event :registry registry)))
+        (is (equal (list :encoded (list :value 7)) (getf data :payload)))
+        (let ((decoded (persistent-event-from-data data :registry registry)))
+          (is (equal (list :value 7) (persistent-event-payload decoded)))))
+      ;; Unregistered event types keep the generic portable payload.
+      (let* ((generic (make-persistent-event :aggregate-type :test
+                                             :aggregate-id "codec-2"
+                                             :event-type :unregistered
+                                             :payload (list :value 8)))
+             (data (persistent-event-data generic :registry registry)))
+        (is (equal (list :value 8) (getf data :payload)))
+        (is (equal (list :value 8)
+                   (persistent-event-payload
+                    (persistent-event-from-data data :registry registry))))))
+    (signals invalid-persistence-codec
+      (encode-definition-snapshot-content "missing" 'value :registry registry))
+    (register-persistence-snapshot-codec
+     registry
+     :source-reference "sample-snapshot"
+     :version 1
+     :encoder (lambda (value) (list :value value))
+     :decoder (lambda (data) (getf data :value))
+     :owner :test
+     :metadata (list :category :definition-snapshot))
+    (let* ((store (make-memory-definition-snapshot-store))
+           (snapshot (create-definition-snapshot-for-value
+                      store 'hello
+                      :source-reference "sample-snapshot"
+                      :definition-id "sample-definition"
+                      :definition-version "1"
+                      :registry registry)))
+      (is (equal 'hello (decode-definition-snapshot-content snapshot :registry registry)))
+      (is (eq snapshot (load-definition-snapshot store (snapshot-id snapshot))))))
+  ;; Built-in domain registrations are available in the default registry.
+  (let ((registry (current-persistence-codec-registry)))
+    (dolist (source-reference '("session-snapshot"
+                                "agent-definition"
+                                "orchestration-agent-descriptor"
+                                "orchestration-workflow-version"))
+      (is (not (null (find-persistence-snapshot-codec registry source-reference)))
+          "missing snapshot codec for ~A" source-reference))
+    (is (eq :session (persistence-codec-owner
+                      (find-persistence-snapshot-codec registry "session-snapshot"))))
+    (is (eq :agent-lifecycle (persistence-codec-owner
+                              (find-persistence-snapshot-codec registry "agent-definition"))))
+    (is (eq :orchestration (persistence-codec-owner
+                            (find-persistence-snapshot-codec registry "orchestration-agent-descriptor"))))
+    (dolist (event-type '(:run-started :run-completed :task :workflow-version))
+      (is (not (null (find-persistence-event-codec registry event-type :version 1)))
+          "missing event codec for ~A" event-type)))
+  ;; Session snapshot codec round-trip.
+  (let* ((session (make-session :id "codec-session"))
+         (encoded (encode-definition-snapshot-content "session-snapshot" session))
+         (snapshot (make-definition-snapshot
+                    :definition-id "session-codec-definition"
+                    :definition-version "1"
+                    :source-reference "session-snapshot"
+                    :normalized-content encoded)))
+    (is (string= "codec-session" (session-id (decode-definition-snapshot-content snapshot)))))
+  ;; Agent definition snapshot codec round-trip.
+  (let* ((definition (make-agent-definition :id "codec-agent"
+                                            :name "Codec Agent"
+                                            :instructions "Use the codec."))
+         (store (make-memory-definition-snapshot-store))
+         (snapshot (create-definition-snapshot-for-value
+                    store definition
+                    :source-reference "agent-definition"
+                    :definition-id "codec-agent"
+                    :definition-version (agent-definition-version definition)))
+         (restored (decode-definition-snapshot-content snapshot)))
+    (is (string= "codec-agent" (agent-definition-id restored)))
+    (is (string= "Use the codec." (agent-definition-instructions restored))))
+  ;; Orchestration descriptor snapshot codec round-trip.
+  (let* ((descriptor (make-agent-descriptor :id :codec-worker
+                                            :name "Codec Worker"
+                                            :capabilities '(:codec)))
+         (encoded (encode-definition-snapshot-content
+                   "orchestration-agent-descriptor" descriptor))
+         (snapshot (make-definition-snapshot
+                    :definition-id "codec-worker"
+                    :definition-version (agent-descriptor-version descriptor)
+                    :source-reference "orchestration-agent-descriptor"
+                    :normalized-content encoded))
+         (restored (decode-definition-snapshot-content snapshot)))
+    (is (eq :codec-worker (agent-descriptor-id restored)))))

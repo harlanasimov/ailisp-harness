@@ -135,13 +135,13 @@ explicitly provided."
          (existing (gethash key (%manager-definition-snapshots manager))))
     (or existing
         (let* ((snapshot
-                 (create-definition-snapshot
+                 (create-definition-snapshot-for-value
                   (agent-manager-definition-store manager)
-                  (list :id (agent-definition-snapshot-id definition)
-                        :definition-id (%id-string (agent-definition-id definition))
-                        :definition-version (agent-definition-version definition)
-                        :normalized-content (agent-definition-data definition)
-                        :source-reference "agent-definition"))))
+                  definition
+                  :id (agent-definition-snapshot-id definition)
+                  :definition-id (%id-string (agent-definition-id definition))
+                  :definition-version (agent-definition-version definition)
+                  :source-reference "agent-definition")))
           (setf (gethash key (%manager-definition-snapshots manager))
                 (snapshot-id snapshot))
           (snapshot-id snapshot)))))
@@ -213,8 +213,7 @@ explicitly provided."
   (check-type manager agent-manager)
   (let* ((snapshot (load-definition-snapshot
                     (agent-manager-definition-store manager) snapshot-id))
-         (data (snapshot-normalized-content snapshot))
-         (definition (agent-definition-from-data data)))
+         (definition (decode-definition-snapshot-content snapshot)))
     (register-managed-agent-definition manager definition :replace t)
     definition))
 

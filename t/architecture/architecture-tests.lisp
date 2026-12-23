@@ -271,6 +271,7 @@
                   "src/persistence/conditions.lisp"
                   "src/persistence/protocol.lisp"
                   "src/persistence/util.lisp"
+                  "src/persistence/codecs.lisp"
                   "src/persistence/model.lisp"
                   "src/persistence/event-store.lisp"
                   "src/persistence/snapshot.lisp"
@@ -289,7 +290,9 @@
       (is (not (search "ailh-session:" source))
           "persistence reaches session layer in ~A" path)
       (is (not (search "ailh-agent:" source))
-          "persistence reaches agent layer in ~A" path)))
+          "persistence reaches agent layer in ~A" path)
+      (is (not (search "ailh-agent-lifecycle:" source))
+          "persistence reaches agent lifecycle layer in ~A" path)))
   (let ((event-source (%m29-read-file "src/persistence/event-store.lisp"))
         (service-source (%m29-read-file "src/persistence/service.lisp"))
         (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
@@ -297,6 +300,8 @@
         (app-source (%m29-read-file "src/control/services/application.lisp")))
     (is (search ":persistence-event" event-source))
     (is (search "\"persistence\"" event-source))
+    (is (search "encode-persistent-event-payload" event-source))
+    (is (search "decode-persistent-event-payload" event-source))
     (is (search "make-extension-event" bridge-source))
     (is (search "persistence-session-event-record" bridge-source))
     (is (search "commit-state-transition" service-source))
@@ -321,6 +326,46 @@
     (is (symbolp (find-symbol symbol-name :ailh-persistence))))
   (is (symbolp (find-symbol "APPLICATION-SERVICE-RECOVERY"
                             :ailh-services))))
+
+(test persistence-codec-registration-boundary
+  (dolist (path '("src/persistence/codecs.lisp"
+                  "src/persistence/event-store.lisp"
+                  "src/persistence/snapshot.lisp"))
+    (let ((source (%m29-read-file path)))
+      (dolist (forbidden '("ailh-agent:" "ailh-agent-lifecycle:"
+                           "ailh-session:" "ailh-orchestration:"
+                           "ailh-control:" "ailh-runtime:"))
+        (is (not (search forbidden source))
+            "persistence codec code reaches domain/application package ~A in ~A"
+            forbidden path))))
+  (let ((session-codecs (%m29-read-file "src/session/persistence-codecs.lisp"))
+        (agent-codecs (%m29-read-file "src/agent-lifecycle/persistence-codecs.lisp"))
+        (orchestration-codecs (%m29-read-file "src/orchestration/persistence-codecs.lisp"))
+        (snapshot-source (%m29-read-file "src/persistence/snapshot.lisp")))
+    (is (search "register-persistence-snapshot-codec" session-codecs))
+    (is (search "register-persistence-event-codec" agent-codecs))
+    (is (search "register-persistence-snapshot-codec" agent-codecs))
+    (is (search "register-persistence-event-codec" orchestration-codecs))
+    (is (search "register-persistence-snapshot-codec" orchestration-codecs))
+    (is (search "encode-definition-snapshot-content" snapshot-source))
+    (is (search "decode-definition-snapshot-content" snapshot-source)))
+  (dolist (symbol-name '("PERSISTENCE-CODEC-REGISTRY"
+                         "MAKE-PERSISTENCE-CODEC-REGISTRY"
+                         "CURRENT-PERSISTENCE-CODEC-REGISTRY"
+                         "WITH-PERSISTENCE-CODEC-REGISTRY"
+                         "REGISTER-PERSISTENCE-CODEC"
+                         "REGISTER-PERSISTENCE-EVENT-CODEC"
+                         "REGISTER-PERSISTENCE-SNAPSHOT-CODEC"
+                         "FIND-PERSISTENCE-CODEC"
+                         "FIND-PERSISTENCE-EVENT-CODEC"
+                         "FIND-PERSISTENCE-SNAPSHOT-CODEC"
+                         "ENCODE-PERSISTENT-EVENT-PAYLOAD"
+                         "DECODE-PERSISTENT-EVENT-PAYLOAD"
+                         "ENCODE-DEFINITION-SNAPSHOT-CONTENT"
+                         "DECODE-DEFINITION-SNAPSHOT-CONTENT"
+                         "CREATE-DEFINITION-SNAPSHOT-FOR-VALUE"))
+    (is (symbolp (find-symbol symbol-name :ailh-persistence))
+        "persistence must export ~A" symbol-name)))
 
 (test m34-agent-lifecycle-plugin-lifecycle-and-capability-boundaries
   (let ((agent-deps (%direct-system-dependencies "ailh-agent"))
