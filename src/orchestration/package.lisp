@@ -164,7 +164,7 @@
                 #:platform-timeout
                 #:make-lock
                 #:with-lock)
-  (:documentation "Skills, workflow definitions/execution, and bounded subagent orchestration.")
+  (:documentation "Skills, tasks, coordination, and bounded subagent orchestration.")
   (:export
    ;; Skills
    #:skill #:make-skill #:skill-id #:skill-name
@@ -174,17 +174,6 @@
    #:skill-registry-attach-scope #:resolve-skill #:select-skill #:select-skills
    #:render-skill-prompt #:load-skill-file #:discover-skill-files #:load-skill-registry
    #:+skill-registry-context-key+ #:context-skill-registry #:install-skill-registry
-   ;; Workflows
-   #:workflow-step #:make-workflow-step #:workflow-step-id #:workflow-step-description
-   #:workflow-step-prompt #:workflow-step-skill-id #:workflow-step-max-turns #:workflow-step-metadata
-   #:workflow #:make-workflow #:workflow-id #:workflow-description
-   #:workflow-steps #:workflow-metadata #:workflow-max-turns #:workflow-find-step
-   #:workflow-step-count #:workflow-registry #:make-workflow-registry #:workflow-registry-register
-   #:workflow-registry-find #:workflow-registry-remove #:workflow-registry-workflows #:workflow-registry-ids
-   #:render-workflow-prompt #:workflow-step-result #:workflow-step-result-step-id #:workflow-step-result-index
-   #:workflow-step-result-prompt #:workflow-step-result-output #:workflow-step-result-agent-run-result #:workflow-step-result-status
-   #:workflow-step-result-condition #:workflow-run-result #:workflow-run-result-workflow-id #:workflow-run-result-stop-reason
-   #:workflow-run-result-step-results #:workflow-run-result-final-output #:workflow-run-result-condition #:run-workflow
    ;; Subagents
    #:subagent #:make-subagent #:subagent-id #:subagent-provider-id
    #:subagent-model #:subagent-system-prompt #:subagent-tool-registry #:subagent-scope
@@ -202,9 +191,6 @@
    #:skill-catalog-reload #:skill-catalog-skills #:skill-catalog-ids #:skill-catalog-find
    #:skill-catalog-layer-of #:render-skill-catalog #:skill-catalog-injected-p #:inject-skill-catalog
    #:invalidate-skill-catalog-visibility #:skill-loader-tool-definition #:install-skill-loader #:make-skill-loader-executor
-   ;; M15 workflows durable
-   #:workflow-step-result-structured-output #:workflow-run-result-run-id #:workflow-run-result-structured-outputs #:workflow-extension-events
-   #:project-workflow-runs #:project-workflow-run #:resume-workflow
    ;; M15 task DAG and RFC-0003 task lifecycle
    #:task-result #:make-task-result #:task-result-task-id #:task-result-status
    #:task-result-content #:task-result-artifacts #:task-result-metadata #:task-result-from-plist
@@ -244,12 +230,10 @@
    ;; Conditions
    #:orchestration-error #:skill-error #:invalid-skill #:duplicate-skill
    #:duplicate-skill-id #:unknown-skill #:unknown-skill-id #:skill-registry-missing
-   #:invalid-skill-descriptor #:skill-load-error #:invalid-skill-selection #:workflow-error
-   #:invalid-workflow #:invalid-workflow-step #:duplicate-workflow #:duplicate-workflow-id
-   #:duplicate-workflow-step #:duplicate-workflow-step-id #:invalid-workflow-template #:invalid-workflow-execution
+   #:invalid-skill-descriptor #:skill-load-error #:invalid-skill-selection
    #:subagent-error #:invalid-subagent #:invalid-subagent-execution #:subagent-budget-exceeded
    #:subagent-budget-exceeded-kind #:subagent-budget-exceeded-limit #:subagent-budget-exceeded-used #:subagent-budget-exceeded-tool-id
-   #:invalid-skill-layer #:workflow-approval-denied #:workflow-approval-denied-reason #:workflow-cancelled
+   #:invalid-skill-layer
    #:invalid-task #:invalid-task-transition #:unknown-task
    #:duplicate-task #:task-revision-conflict #:task-dependency-cycle #:invalid-planning-state
    #:invalid-job #:unknown-job #:duplicate-job #:unknown-subagent-provider
@@ -291,19 +275,8 @@
    #:supervisor-id #:supervisor-cancellation-token #:supervisor-delegate #:supervisor-run-child
    #:supervisor-find-child #:supervisor-children #:supervisor-cancel #:project-supervisor-state
    #:project-supervisors #:restore-supervisor
-   ;; M35 versioned workflow graph
-   #:workflow-activity #:make-workflow-activity #:workflow-version #:make-workflow-version
-   #:workflow-version-content-hash #:workflow-version-activity #:workflow-version-pin #:workflow-version-data
+   ;; Persistence codecs
    #:register-orchestration-persistence-codecs
-   #:workflow-version-from-data #:workflow-version-valid-p #:workflow-version-registry #:make-workflow-version-registry
-   #:workflow-version-register #:workflow-version-find #:workflow-version-registry-versions #:workflow-version-registry-ids
-   #:workflow-version-registry-remove #:workflow-activity-result-activity-id #:workflow-activity-result-status #:workflow-activity-result-attempts
-   #:workflow-activity-result-output #:workflow-version-run-result-workflow-id #:workflow-version-run-result-version #:workflow-version-run-result-definition-hash
-   #:workflow-version-run-result-stop-reason #:workflow-version-run-result-activity-results #:workflow-version-run-result-final-output #:workflow-version-run-result-outputs
-   #:workflow-version-run-result-structured-outputs #:workflow-version-run-result-waiting-kind #:workflow-version-run-result-waiting-for #:workflow-version-run-result-resume-at
-   #:workflow-version-run-result-compensation-results #:run-workflow-version #:resume-workflow-version #:workflow-version-decide
-   #:workflow-version-signal #:project-workflow-version-runs #:project-workflow-version-run #:workflow-version-extension-events
-   #:workflow-version-approval-decision #:workflow-version-signal-payload
    ;; M35 coordinator
    #:orchestration-coordinator #:make-orchestration-coordinator #:coordinator-task-store #:coordinator-supervisor
    #:coordinator-cancellation-token #:coordinator-handoffs #:coordinator-submit-task #:coordinator-dispatch-task
@@ -313,8 +286,8 @@
    #:invalid-delegation-context #:delegation-depth-exceeded #:invalid-agent-descriptor #:duplicate-agent-descriptor
    #:unknown-agent-descriptor #:invalid-orchestration-message #:unknown-message-subscription #:handoff-error
    #:invalid-handoff #:invalid-handoff-transition #:invalid-orchestration-scheduler #:invalid-supervisor
-   #:duplicate-supervisor-child #:unknown-supervisor-child #:invalid-workflow-activity #:duplicate-workflow-version
-   #:workflow-version-mismatch #:workflow-activity-cycle #:invalid-coordinator
+   #:duplicate-supervisor-child #:unknown-supervisor-child
+   #:invalid-coordinator
    ;; RFC-0005 result aggregation
    #:agent-result #:make-agent-result #:agent-result-id #:agent-result-task-id
    #:agent-result-agent-id #:agent-result-run-id #:agent-result-status #:agent-result-output

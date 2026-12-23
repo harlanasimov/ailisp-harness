@@ -1,4 +1,4 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-workflow)
 
 (defun %workflow-cancelled-token-p (token)
   (and token (cancellation-token-cancelled-p token)))

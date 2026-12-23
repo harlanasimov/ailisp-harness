@@ -577,7 +577,7 @@
       (is (eq :completed (getf projected :status)))
       (is (= 2 (length (getf projected :step-results))))
       (is (= 3 (getf projected :next-step-index)))
-      (is (>= (length (workflow-extension-events log :run-id "durable-1")) 6))
+      (is (>= (length (ailh-workflow::workflow-extension-events log :run-id "durable-1")) 6))
       (let* ((encoded (encode-session-log log))
              (decoded (decode-session-log encoded)))
         (is (equal (project-workflow-runs log) (project-workflow-runs decoded)))

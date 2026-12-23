@@ -364,13 +364,8 @@
                 #:skill-keywords #:skill-metadata #:skill-registry #:make-skill-registry #:skill-registry-register #:skill-registry-find
                 #:skill-registry-remove #:skill-registry-skills #:skill-registry-ids #:skill-registry-scope #:skill-registry-attach-scope #:resolve-skill
                 #:select-skill #:select-skills #:render-skill-prompt #:load-skill-file #:discover-skill-files #:load-skill-registry
-                #:context-skill-registry #:install-skill-registry #:make-workflow-step #:workflow-step-id #:workflow-step-description #:workflow-step-prompt
-                #:workflow-step-skill-id #:workflow-step-max-turns #:workflow-step-metadata #:workflow #:make-workflow #:workflow-id
-                #:workflow-description #:workflow-steps #:workflow-metadata #:workflow-max-turns #:workflow-find-step #:workflow-step-count
-                #:make-workflow-registry #:workflow-registry-register #:workflow-registry-find #:workflow-registry-remove #:workflow-registry-workflows #:workflow-registry-ids
-                #:render-workflow-prompt #:workflow-step-result-step-id #:workflow-step-result-index #:workflow-step-result-prompt #:workflow-step-result-output #:workflow-step-result-agent-run-result
-                #:workflow-step-result-status #:workflow-step-result-condition #:workflow-run-result-workflow-id #:workflow-run-result-stop-reason #:workflow-run-result-step-results #:workflow-run-result-final-output
-                #:workflow-run-result-condition #:run-workflow #:subagent #:make-subagent #:subagent-id #:subagent-provider-id
+                #:context-skill-registry #:install-skill-registry
+                #:subagent #:make-subagent #:subagent-id #:subagent-provider-id
                 #:subagent-model #:subagent-system-prompt #:subagent-tool-registry #:subagent-scope #:subagent-tool-executor #:subagent-max-turns
                 #:subagent-max-tool-calls #:subagent-temperature #:subagent-max-tokens #:subagent-retry-policy #:subagent-timeout #:subagent-run-result-subagent-id
                 #:subagent-run-result-task #:subagent-run-result-status #:subagent-run-result-condition #:subagent-run-result-agent-run-result #:subagent-run-result-output #:subagent-run-result-stop-reason
@@ -379,8 +374,8 @@
                 #:make-skill-layer #:skill-layer-name #:skill-layer-priority #:make-skill-catalog #:skill-catalog-layers #:skill-catalog-registry
                 #:skill-catalog-revision #:skill-catalog-remove-layer #:skill-catalog-reload #:skill-catalog-ids #:skill-catalog-find #:skill-catalog-layer-of
                 #:render-skill-catalog #:skill-catalog-injected-p #:inject-skill-catalog #:invalidate-skill-catalog-visibility #:skill-loader-tool-definition #:install-skill-loader
-                #:make-skill-loader-executor #:workflow-step-result-structured-output #:workflow-run-result-run-id #:workflow-run-result-structured-outputs #:workflow-extension-events #:project-workflow-runs
-                #:project-workflow-run #:resume-workflow #:task-result #:make-task-result #:task-result-status #:task-result-content
+                #:make-skill-loader-executor
+                #:task-result #:make-task-result #:task-result-status #:task-result-content
                 #:task-result-artifacts #:task-result-metadata #:task-result-from-plist #:task-id #:task-status #:task-state
                 #:task-input #:task-assigned-agent-id #:task-parent-task-id #:task-blocked-by #:task-owner #:task-result-of
                 #:task-error #:task-budget #:task-deadline #:task-created-at #:task-write-scopes #:task-revision
@@ -397,10 +392,10 @@
                 #:subagent-manager-active-count #:subagent-manager-names #:subagent-manager-session-ids #:subagent-manager-find #:subagent-manager-spawn #:subagent-manager-fork
                 #:subagent-status #:subagent-wait #:subagent-cancel #:subagent-interrupt #:subagent-send-message #:invalid-skill
                 #:duplicate-skill #:duplicate-skill-id #:unknown-skill #:unknown-skill-id #:skill-registry-missing #:invalid-skill-descriptor
-                #:skill-load-error #:invalid-skill-selection #:invalid-workflow #:invalid-workflow-step #:duplicate-workflow #:duplicate-workflow-id
-                #:duplicate-workflow-step #:duplicate-workflow-step-id #:invalid-workflow-template #:invalid-workflow-execution #:invalid-subagent #:invalid-subagent-execution
+                #:skill-load-error #:invalid-skill-selection
+                #:invalid-subagent #:invalid-subagent-execution
                 #:subagent-budget-exceeded #:subagent-budget-exceeded-kind #:subagent-budget-exceeded-limit #:subagent-budget-exceeded-used #:subagent-budget-exceeded-tool-id #:invalid-skill-layer
-                #:workflow-approval-denied #:workflow-approval-denied-reason #:workflow-cancelled #:invalid-task #:invalid-task-transition #:unknown-task
+                #:invalid-task #:invalid-task-transition #:unknown-task
                 #:duplicate-task #:task-revision-conflict #:task-dependency-cycle #:invalid-planning-state #:invalid-job #:unknown-job
                 #:duplicate-job #:unknown-subagent-provider #:subagent-capacity-exceeded #:subagent-depth-exceeded #:duplicate-managed-subagent #:make-orchestration-budget
                 #:budget-id #:budget-parent #:budget-children #:budget-child #:budget-limit #:budget-used
@@ -419,19 +414,14 @@
                 #:scheduler-run-task-graph #:supervisor-child-id #:supervisor-child-parent-id #:supervisor-child-task #:supervisor-child-depth #:supervisor-child-status
                 #:supervisor-child-budget #:supervisor-child-cancellation-token #:supervisor-child-result #:supervisor-child-condition-text #:supervisor #:make-supervisor
                 #:supervisor-id #:supervisor-cancellation-token #:supervisor-delegate #:supervisor-run-child #:supervisor-find-child #:supervisor-children
-                #:supervisor-cancel #:project-supervisor-state #:restore-supervisor #:make-workflow-activity #:make-workflow-version #:workflow-version-content-hash
-                #:workflow-version-pin #:workflow-version-data #:workflow-version-from-data #:workflow-version-valid-p #:make-workflow-version-registry #:workflow-version-register
+                #:supervisor-cancel #:project-supervisor-state #:restore-supervisor
                 #:register-orchestration-persistence-codecs
-                #:workflow-version-find #:workflow-version-registry-versions #:workflow-version-registry-ids #:workflow-version-registry-remove #:workflow-activity-result-activity-id #:workflow-activity-result-status
-                #:workflow-activity-result-attempts #:workflow-activity-result-output #:workflow-version-run-result-workflow-id #:workflow-version-run-result-version #:workflow-version-run-result-definition-hash #:workflow-version-run-result-stop-reason
-                #:workflow-version-run-result-activity-results #:workflow-version-run-result-final-output #:workflow-version-run-result-outputs #:workflow-version-run-result-structured-outputs #:workflow-version-run-result-waiting-kind #:workflow-version-run-result-waiting-for
-                #:workflow-version-run-result-resume-at #:workflow-version-run-result-compensation-results #:run-workflow-version #:resume-workflow-version #:workflow-version-decide #:workflow-version-signal
-                #:project-workflow-version-run #:workflow-version-extension-events #:workflow-version-approval-decision #:workflow-version-signal-payload #:make-orchestration-coordinator #:coordinator-task-store
+                #:make-orchestration-coordinator #:coordinator-task-store
                 #:coordinator-supervisor #:coordinator-cancellation-token #:coordinator-handoffs #:coordinator-submit-task #:coordinator-dispatch-task #:coordinator-run-ready-tasks
                 #:coordinator-run-task-graph #:coordinator-cancel-task #:coordinator-cancel #:coordinator-record-agent-usage #:coordinator-report #:invalid-delegation-context
                 #:delegation-depth-exceeded #:invalid-agent-descriptor #:duplicate-agent-descriptor #:unknown-agent-descriptor #:invalid-orchestration-message #:unknown-message-subscription
                 #:invalid-handoff #:invalid-handoff-transition #:invalid-orchestration-scheduler #:invalid-supervisor #:duplicate-supervisor-child #:unknown-supervisor-child
-                #:invalid-workflow-activity #:duplicate-workflow-version #:workflow-version-mismatch #:workflow-activity-cycle #:invalid-coordinator #:make-agent-result
+                #:invalid-coordinator #:make-agent-result
                 #:agent-result-id #:agent-result-task-id #:agent-result-agent-id #:agent-result-run-id #:agent-result-status #:agent-result-output
                 #:agent-result-output-schema #:agent-result-artifacts #:agent-result-provenance #:agent-result-confidence #:agent-result-created-at #:agent-result-metadata
                 #:agent-result-completed-p #:agent-result-to-plist #:agent-result-from-plist #:validate-agent-result #:validate-agent-results #:results-conflict-p
@@ -454,6 +444,30 @@
                 #:blackboard-access-denied #:invalid-agent-result #:aggregation-conflict #:invalid-coordination #:agent-selection-denied #:agent-selection-denied-reason
                 #:agent-selection-denied-agent-id #:agent-selection-denied-task-id #:agent-selection-denied-decision #:agent-selection-denied-denied-agent-ids #:invalid-agent-group #:duplicate-agent-group
                 #:invalid-agent-group-transition)
+  (:import-from #:ailh-workflow
+                #:duplicate-workflow #:duplicate-workflow-id #:duplicate-workflow-step #:duplicate-workflow-step-id
+                #:duplicate-workflow-version #:invalid-workflow #:invalid-workflow-activity #:invalid-workflow-execution
+                #:invalid-workflow-step #:invalid-workflow-template #:make-workflow #:make-workflow-activity
+                #:make-workflow-registry #:make-workflow-step #:make-workflow-version #:make-workflow-version-registry
+                #:project-workflow-run #:project-workflow-runs #:project-workflow-version-run #:render-workflow-prompt
+                #:resume-workflow #:resume-workflow-version #:run-workflow #:run-workflow-version
+                #:workflow #:workflow-activity-cycle #:workflow-activity-result-activity-id #:workflow-activity-result-attempts
+                #:workflow-activity-result-output #:workflow-activity-result-status #:workflow-approval-denied #:workflow-approval-denied-reason
+                #:workflow-cancelled #:workflow-description #:workflow-find-step #:workflow-id
+                #:workflow-max-turns #:workflow-metadata #:workflow-registry-find #:workflow-registry-ids
+                #:workflow-registry-register #:workflow-registry-remove #:workflow-registry-workflows #:workflow-run-result-condition
+                #:workflow-run-result-final-output #:workflow-run-result-run-id #:workflow-run-result-step-results #:workflow-run-result-stop-reason
+                #:workflow-run-result-structured-outputs #:workflow-run-result-workflow-id #:workflow-step-count #:workflow-step-description
+                #:workflow-step-id #:workflow-step-max-turns #:workflow-step-metadata #:workflow-step-prompt
+                #:workflow-step-result-agent-run-result #:workflow-step-result-condition #:workflow-step-result-index #:workflow-step-result-output
+                #:workflow-step-result-prompt #:workflow-step-result-status #:workflow-step-result-step-id #:workflow-step-result-structured-output
+                #:workflow-step-skill-id #:workflow-steps #:workflow-version-approval-decision #:workflow-version-content-hash
+                #:workflow-version-data #:workflow-version-decide #:workflow-version-find #:workflow-version-from-data
+                #:workflow-version-mismatch #:workflow-version-pin #:workflow-version-register #:workflow-version-registry-ids
+                #:workflow-version-registry-remove #:workflow-version-registry-versions #:workflow-version-run-result-activity-results #:workflow-version-run-result-compensation-results
+                #:workflow-version-run-result-definition-hash #:workflow-version-run-result-final-output #:workflow-version-run-result-outputs #:workflow-version-run-result-resume-at
+                #:workflow-version-run-result-stop-reason #:workflow-version-run-result-structured-outputs #:workflow-version-run-result-version #:workflow-version-run-result-waiting-for
+                #:workflow-version-run-result-waiting-kind #:workflow-version-run-result-workflow-id #:workflow-version-signal #:workflow-version-valid-p)
   (:import-from #:ailh-product-adapter
                 #:orchestration-tool-ids #:project-jobs #:project-orchestration-state
                 #:run-orchestration-workflow #:resume-orchestration-workflow)

@@ -11,7 +11,7 @@
     ("subagent" . 88)
     ("product-adapter" . 35)))
 
-(defparameter *r401-current-export-ceiling* 643)
+(defparameter *r401-current-export-ceiling* 538)
 
 (defparameter *r402-moved-tool-builders*
   '("TASK-TOOL-DEFINITIONS" "MAKE-TASK-TOOL-EXECUTOR"
@@ -127,18 +127,18 @@
 (defun %r401-current-external-symbols ()
   (%r401-external-symbols :ailh-orchestration))
 
-(defun %r401-package-export-entries ()
+(defun %r401-package-export-entries (relative package-name)
   (let ((*read-eval* nil)
         (*package* (find-package :cl-user)))
     (with-open-file (stream
-                     (merge-pathnames "src/orchestration/package.lisp"
+                     (merge-pathnames relative
                                       (asdf:system-source-directory "ailh"))
                      :external-format :utf-8)
       (loop for form = (read stream nil :eof)
             until (eq form :eof)
             when (and (consp form)
                       (eq (first form) 'cl:defpackage)
-                      (equal (symbol-name (second form)) "AILH-ORCHESTRATION"))
+                      (equal (symbol-name (second form)) package-name))
             return (loop for option in (cddr form)
                          when (and (consp option) (eq (first option) :export))
                          append (mapcar #'symbol-name (rest option)))))))
@@ -169,9 +169,14 @@
       (is (= (length all-symbols)
              (length (remove-duplicates all-symbols :test #'string=))))
       (let* ((current (%r401-current-external-symbols))
-             (entries (%r401-package-export-entries))
+             (entries (%r401-package-export-entries
+                       "src/orchestration/package.lisp" "AILH-ORCHESTRATION"))
+             (workflow-entries (%r401-package-export-entries
+                                "src/workflow/package.lisp" "AILH-WORKFLOW"))
              (product-symbols (getf (%r401-section sections "product-adapter") :symbols))
-             (moved (append product-symbols *r402-moved-tool-builders*))
+             (workflow-symbols (getf (%r401-section sections "workflow") :symbols))
+             (moved (append product-symbols *r402-moved-tool-builders*
+                            workflow-symbols))
              (expected-current
                (sort (remove-if (lambda (symbol)
                                   (member symbol moved :test #'string=))
@@ -181,11 +186,17 @@
             "ailh-orchestration external symbol count changed; refresh the split plan")
         (is (<= (length current) *r401-current-export-ceiling*))
         (is (equal expected-current current)
-            "current orchestration exports must equal mapping minus the moved product group and tool builders")
+            "current orchestration exports must equal mapping minus product, tool builders, and workflow groups")
         (is (= (length entries) (length (remove-duplicates entries :test #'string=)))
-            "package.lisp must not contain duplicate :export entries")
+            "orchestration package.lisp must not contain duplicate :export entries")
         (is (equal (sort (copy-list entries) #'string<) current)
-            "package export entries must match the audited external symbols")))))
+            "orchestration package export entries must match the audited external symbols")
+        (is (= (length workflow-entries)
+               (length (remove-duplicates workflow-entries :test #'string=)))
+            "workflow package.lisp must not contain duplicate :export entries")
+        (is (equal (sort (copy-list workflow-entries) #'string<)
+                   (%r401-external-symbols :ailh-workflow))
+            "workflow package export entries must match its external symbols")))))
 
 (test orchestration-export-facades-match-approved-budgets
   (let* ((plan (%r401-read-relative "docs/orchestration-split-plan.md"))
@@ -241,7 +252,7 @@
           (is (not (null product-row)))
           (is (not (null workflow-row)))
           (is (not (null skills-row)))
-          (is (= (second orchestration-row) 643))
+          (is (= (second orchestration-row) 538))
           (is (= (third orchestration-row) 474))
           (is (= (third orchestration-row)
                  (+ (cdr (assoc "protocol" group-budgets :test #'string=))
@@ -256,9 +267,14 @@
                (sort (%r401-external-symbols :ailh-product-adapter) #'string<)
                (sort (getf (%r401-section facades "product-adapter") :symbols)
                      #'string<)))
-          (is (= (second workflow-row) 0))
+          (is (= (second workflow-row) 102))
           (is (= (third workflow-row)
                  (cdr (assoc "workflow" group-budgets :test #'string=))))
+          (is (= (length (%r401-external-symbols :ailh-workflow)) 102))
+          (is (equal
+               (sort (%r401-external-symbols :ailh-workflow) #'string<)
+               (sort (getf (%r401-section facades "workflow") :symbols)
+                     #'string<)))
           (is (= (second skills-row) 0))
           (is (= (third skills-row)
                  (cdr (assoc "skills" group-budgets :test #'string=)))))))))

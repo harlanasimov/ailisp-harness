@@ -702,7 +702,7 @@
     (is (= 3 counter))
     (is (= 3 (workflow-activity-result-attempts
               (first (workflow-version-run-result-activity-results result)))))
-    (let ((events (workflow-version-extension-events log :run-id "retry-run")))
+    (let ((events (ailh-workflow::workflow-version-extension-events log :run-id "retry-run")))
       (is (= 2 (count :activity-retry events
                       :key (lambda (event)
                              (getf (extension-event-data event) :action)))))))
@@ -906,10 +906,10 @@
     (is (eq :waiting (workflow-version-run-result-stop-reason waiting)))
     (is (eq :signal (workflow-version-run-result-waiting-kind waiting)))
     (is (eq :go (workflow-version-run-result-waiting-for waiting)))
-    (is (null (workflow-version-signal-payload log "signal-run" :go)))
+    (is (null (ailh-workflow::workflow-version-signal-payload log "signal-run" :go)))
     (workflow-version-signal log "signal-run" :go "payload-1")
     (is (string= "payload-1"
-                 (workflow-version-signal-payload log "signal-run" :go)))
+                 (ailh-workflow::workflow-version-signal-payload log "signal-run" :go)))
     (let ((done (resume-workflow-version workflow :run-id "signal-run"
                                           :event-log log)))
       (is (eq :completed (workflow-version-run-result-stop-reason done)))

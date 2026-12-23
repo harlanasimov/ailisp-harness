@@ -770,7 +770,7 @@
                      (is (eq :completed (getf run :status)))
                      (is (= 3 (getf run :next-step-index)))
                      (is (= 2 (length (getf run :step-results))))
-                     (is (>= (length (workflow-extension-events log)) 6))
+                     (is (>= (length (ailh-workflow::workflow-extension-events log)) 6))
                      (is (some (lambda (request)
                                  (some (lambda (message)
                                          (search "WORKFLOW_SHARED_INSTRUCTIONS"

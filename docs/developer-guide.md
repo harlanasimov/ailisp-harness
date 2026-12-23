@@ -53,7 +53,7 @@ ailh-kernel
   -> ailh-agent
   -> ailh-persistence
   -> ailh-session / ailh-agent-lifecycle
-  -> ailh-orchestration / ailh-integrations
+  -> ailh-orchestration / ailh-workflow / ailh-integrations
   -> ailh-control
   -> ailh-cli
   -> ailh-product
@@ -70,6 +70,7 @@ The dependencies of specific modules may be narrower, and the corresponding `.as
 Don't rely on arbitrary exported symbols or package nicknames just to facilitate cross-module calling.
 - `ailh-tools` depends only on the execution core protocol (`ailh-execution`); concrete terminal, browser/computer-use, worktree, and run-code adapters live in `ailh-execution-adapters` (`src/execution/adapters/`), which consumes the execution, tools, and security protocols without any reverse import.
 - First-party builtins live in standalone `ailh-builtins` (`src/builtins/`); register them through public tool registry/executor APIs and runtime wiring. Builtins must not import `ailh-control`/`ailh-runtime` or mutate control internals.
+- Workflow definitions, versioned DAG execution, durable projections, approvals, timers/signals, retry/compensation, and workflow persistence codecs live in standalone `ailh-workflow` (`src/workflow/`). It imports capability/protocol packages and public orchestration budget/skill contracts only until skills extraction; it must not import orchestration internals or `ailh-control`/`ailh-runtime`/`ailh-services`/`ailh-cli`.
 
 ## 3.1 Refactoring freeze rule (R0–R6)
 
@@ -236,11 +237,15 @@ native compatibility tests may use implementation-specific helpers directly.
   (`ailh-product-adapter`), leaving orchestration core free of product/control
   glue. Control, runtime, and services depend one-way on the product adapter;
   orchestration core must never import runtime, control, services, or product
-  modules. `t/architecture/orchestration-export-budget-tests.lisp` enforces the
-  mapping, duplicate-free package exports, and budget consistency. New exports
-  must stay within the approved group/package facade and move with the owning
-  module during R4-03 through R4-05 instead of extending the orchestration
-  monolith.
+  modules. R4-03 extracted the workflow domain into `src/workflow/`
+  (`ailh-workflow`) with its approved 102-symbol facade and moved workflow
+  conditions and persistence codecs with it; product-adapter and runtime import
+  the workflow facade, while orchestration contains no workflow files and does
+  not depend on `ailh-workflow`. `t/architecture/orchestration-export-budget-tests.lisp`
+  enforces the mapping, duplicate-free package exports, and budget consistency.
+  New exports must stay within the approved group/package facade and move with
+  the owning module during R4-04 through R4-05 instead of extending the
+  orchestration monolith.
 - Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
   do not add project packages to `:use`. `t/architecture/compliance-tests.lisp` enforces the
   no-`ignore-errors` rule, special allowlist, explicit imports, size bounds,
@@ -374,7 +379,8 @@ demonstrate the complete path end-to-end offline.
 | Shared content identity/locator/media/digest contracts, artifacts, content stores, spill policy, attachments | `src/content/` (`ailh-content`; compatibility alias `ailh-attachments`) |
 | Sessions, backend-backed compatibility stores, session persistence bridge | `src/session/` (`ailh-session`) |
 | Agent definitions, lifecycle, scheduling | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) |
-| Orchestration core, tasks/DAG, coordination, workflows, subagents | `src/orchestration/` (`ailh-orchestration`) |
+| Orchestration core, tasks/DAG, coordination, skills, subagents | `src/orchestration/` (`ailh-orchestration`) |
+| Durable sequential/versioned workflows, approvals, timers/signals, retries/compensation, projections, workflow codecs | `src/workflow/` (`ailh-workflow`) |
 | Product adapter (orchestration runtime, model tools, projections, workflow loading) | `src/control/product-adapter/` (`ailh-product-adapter`) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
 | Built-ins, runtime, management, control, services, protocols, observability | `src/control/` (`ailh-control`) |

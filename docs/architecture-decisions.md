@@ -5444,3 +5444,63 @@ approved facade reduction.
 - Baseline metrics become 36 packages, 188 edges, 0 cycles, 5610 exported
   symbols, 343 source files / 103513 production lines; `ailh-product-adapter`
   exports 35 symbols and `ailh-orchestration` exports 643.
+
+## ADR-0121: Extract workflow into a standalone capability package (R4-03)
+
+**Status:** Accepted (R4-03)
+
+**Context:** R4-01 approved extracting the 105-symbol workflow group from
+`ailh-orchestration` with a 102-symbol facade. Workflow definitions, sequential
+and versioned DAG execution, durable projections, approvals, timers/signals,
+retry/compensation, conditions, and persistence codecs still lived in
+orchestration and relied on its private validation/safe-data/event helpers.
+Keeping them there prevented independent workflow evolution, mixed workflow
+codec ownership into orchestration, and left product/runtime consumers importing
+workflow APIs through the orchestration monolith.
+
+**Decision:**
+
+- Add standalone ASDF system `ailh-workflow` under `src/workflow/` with package
+  `ailh-workflow`, loading `package`, `conditions`, `support`,
+  `workflow-definition`, `workflow-run`, `workflow-version-definition`,
+  `persistence-codecs`, `workflow-version-events`,
+  `workflow-version-activity`, and `workflow-version-run` serially.
+- Export exactly the approved 102-symbol workflow facade; keep
+  `workflow-extension-events`, `workflow-version-extension-events`, and
+  `workflow-version-signal-payload` internal as approved in R4-01. Move
+  workflow conditions into `src/workflow/conditions.lisp` while retaining
+  `workflow-error` as an `orchestration-error` subclass for condition-hierarchy
+  compatibility.
+- Give workflow local support helpers for safe-data copying, metadata/plist
+  validation, digests, and extension-event append/projection so workflow source
+  imports no orchestration internals. Import only public orchestration budget,
+  skill, and base-condition contracts until skills extraction in R4-04.
+- Move the workflow definition descriptor adapters and workflow persistence
+  codecs with the workflow package. `"orchestration-workflow-version"` remains
+  the historical snapshot source reference so existing stored snapshots remain
+  readable; snapshot and `:workflow`/`:workflow-version` event codec ownership
+  is now `:workflow`. Orchestration codec registration retains only
+  orchestration descriptor/event codecs.
+- Remove workflow files, exports, conditions, and codec registrations from
+  `ailh-orchestration`; add `ailh-workflow` before product/control consumers in
+  the ASDF load list, add it to `ailh-control`/`ailh-product` dependencies, and
+  update product-adapter/runtime/test package imports to the workflow facade.
+- Update architecture/export-budget tests and the split plan: orchestration
+  current exports drop from 643 to 538 (target 474), workflow exports 102,
+  mapping stays 684 and total approved facade stays 667. Add R4-03 boundary
+  checks for file ownership, system dependencies, no orchestration internals,
+  facade size, and codec/condition relocation.
+
+**Consequences:**
+
+- Workflow can be loaded and tested independently through `ailh-workflow`
+  (`src/workflow/`) while depending only on capability/protocol packages and
+  public orchestration budget/skill contracts; orchestration has no workflow
+  file, export, codec, or system dependency and no cycle is introduced.
+- Product adapter and runtime import workflow APIs from `ailh-workflow`; the
+  existing workflow APIs, durable event shapes, projection/resume behavior, and
+  snapshot source reference remain compatible. Only codec owner metadata
+  changes to `:workflow` for newly registered workflow codecs.
+- Baseline metrics become 37 packages, 199 edges, 0 cycles, 5607 exported
+  symbols, 347 source files / 103760 production lines; `ailh-orchestration`
+  exports 538 and `ailh-workflow` exports 102.

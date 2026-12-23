@@ -33,7 +33,8 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, recovery, and adapters |
 | `ailh-session` | `src/session/` | sessions, attachments, backend-backed compatibility stores, session persistence adapter bridge and codec registrations |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
-| `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, workflows, subagents |
+| `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, skills, subagents |
+| `ailh-workflow` | `src/workflow/` | durable sequential and versioned DAG workflows, approvals, timers/signals, retry/compensation, projections, and workflow persistence codecs |
 | `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
 | `ailh-control` | `src/control/` | runtime, management, control plane, services, protocols, observability, product adapter |
 | `ailh-cli` | `src/cli/` | CLI and interactive interfaces |
@@ -75,13 +76,13 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`; compatibility package `ailh-attachments` in `src/content/compat/`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
-| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface with the audited 474-export package facade (386 core + 88 retained subagent); product glue moved to `ailh-product-adapter` in R4-02; workflow/skills extract in R4-03/R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
-| L2 Capability domain | `workflow` | Currently inside `src/orchestration/` | Extract workflow/planning/durable execution to `src/workflow/` in R4 with the approved 102-export facade |
+| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface with the audited 474-export package facade (386 core + 88 retained subagent); product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extract in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
+| L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols and public orchestration budget/skill contracts only |
 | L2 Capability domain | `skills` | Currently inside `src/orchestration/` | Extract skill catalog/selection/loading to `src/skills/` in R4 with the approved 56-export facade |
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
 | L2 Capability domain | `observability` | `src/control/observability/` (`ailh-observability`) | Extract to `src/observability/` in R5; keep generic telemetry context in foundation |
 | L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
-| L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; imports public orchestration/tools/agent/session/platform/kernel APIs only |
+| L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; imports public orchestration/workflow and tools/agent/session/platform/kernel APIs only |
 | L3 Application and control | `runtime` | `src/control/runtime/` (`ailh-runtime`) | Extract composition root to `src/runtime/` in R5 |
 | L3 Application and control | `management` | `src/control/management/` (`ailh-management`) | Extract to `src/management/` in R5 |
 | L3 Application and control | `services` | `src/control/services/` (`ailh-services`) | Extract application facade to `src/services/` in R5 |
@@ -125,7 +126,12 @@ Capability-specific target edges:
   execution, security, and persistence protocols plus each other only through
   explicit protocols; product/runtime glue stays outside these domains in
   `ailh-product-adapter` (`src/control/product-adapter/`), which imports public
-  orchestration facades and never provides imports back to orchestration.
+  orchestration/workflow facades and never provides imports back to
+  orchestration.
+- `workflow` imports kernel/foundation, definition-registry, LLM/agent/
+  session/persistence/security protocols, and public orchestration budget/skill
+  contracts until skills extraction; it imports no orchestration internals and
+  no control/runtime/services/CLI packages.
 - `observability` imports foundation telemetry plus event/persistence protocols;
   it does not import `control` or concrete exporters from domain code.
 - Future `memory` and `governance` modules import foundation, security,
@@ -533,7 +539,7 @@ event model/session codec:
   child session ownership, fork history via `session-fork`, capacity/depth
   limits, name/session-id lookup, messaging/interrupt/wait/cancel, structured
   child results;
-- durable workflows (`workflow-definition.lisp`/`workflow-run.lisp`):
+- durable workflows (`src/workflow/workflow-definition.lisp`/`workflow-run.lisp`, extracted to `ailh-workflow` in R4-03):
   extension-event run/step records, structured output parsers, cancellation
   tokens, approval boundaries, and `resume-workflow` from the projected next
   unfinished step.
@@ -1312,9 +1318,10 @@ Load order inside `ailh-context-bridge` is serial:
 
 Load order inside `ailh-orchestration` is serial:
 
-1. `package.lisp` — exports the public orchestration API.
-2. `conditions.lisp` — skill/catalog/task/planning/workflow/subagent/runtime
-   condition hierarchy.
+1. `package.lisp` — exports the public orchestration API (538 current exports
+   after R4-03; target 474).
+2. `conditions.lisp` — skill/catalog/task/planning/subagent/runtime condition
+   hierarchy.
 3. `util.lisp` — list/metadata/file validation, safe-data/digest helpers, and
    durable extension-event append/projection helpers for logs and handles.
 4. `budget.lisp` — hierarchical resource budgets, deadlines, charging/checking,
@@ -1335,31 +1342,58 @@ Load order inside `ailh-orchestration` is serial:
     durable projection.
 13. `supervisor.lisp` — delegated children, depth/budget limits, durable state,
     cancellation propagation, and restore.
-14. `workflow-definition.lisp` — `workflow-step`/`workflow` definitions,
-    registry, prompt templates, result/run classes, projections.
-15. `workflow-run.lisp` — approval/cancellation, sequential step execution,
-    structured outputs, durable run/step events, resume.
-16. `workflow-version-definition.lisp` — immutable `workflow-activity` DAGs,
-    `workflow-version` hashes/registry/pinning.
-17. `persistence-codecs.lisp` — orchestration descriptor/workflow-version
-    snapshot codec registrations and durable event payload codecs.
-18. `workflow-version-events.lisp` — durable versioned-workflow events,
-    projection, approvals, and signals.
-19. `workflow-version-activity.lisp` — activity attempt execution, retries,
-    timeouts, handlers/agents/waits, and output parsing.
-20. `workflow-version-run.lisp` — DAG/branch/parallel orchestration,
-    compensation, waiting/resume, and version-hash enforcement.
-21. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
+14. `persistence-codecs.lisp` — orchestration agent-descriptor snapshot codec
+    and durable event payload codecs.
+15. `result-aggregation.lisp` — result records, validation, conflict resolution,
+    and aggregation policies.
+16. `blackboard.lisp` — versioned shared artifacts/context and durable
+    projections/restore.
+17. `selection.lisp` — security-aware agent selection and budget feedback.
+18. `coordination-run.lisp` — durable coordination-run events/projections.
+19. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
     coordination and cancellation propagation.
-22. `subagent.lisp` — `subagent`, isolated contexts, budgeted executor,
+20. `coordination-strategy.lisp` — unified strategy generic phases and
+    factories.
+21. `coordination-strategies.lisp` — built-in coordination strategies and
+    `run-coordination-strategy`.
+22. `group.lisp` — agent-group membership/lifecycle, durable events, and
+    group coordination.
+23. `subagent.lisp` — `subagent`, isolated contexts, budgeted executor,
     synchronous results, `run-subagent`, `run-subagent-tasks`.
-23. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
+24. `subagent-runtime.lisp` — provider registry, local spawn/fork providers,
     async `managed-subagent` handles, manager limits, durable sessions,
     messaging/interrupt/wait/cancel.
 
+Load order inside `ailh-workflow` is serial:
+
+1. `package.lisp` — exports the approved 102-symbol workflow facade.
+2. `conditions.lisp` — workflow definition/version/approval/cancellation
+   conditions (subclasses of `orchestration-error`) and the local event-target
+   condition.
+3. `support.lisp` — workflow-local list/metadata validation, safe-data/digest
+   helpers, and durable extension-event append/projection helpers.
+4. `workflow-definition.lisp` — `workflow-step`/`workflow` definitions,
+   registry, prompt templates, result/run classes, sequential projection, and
+   the workflow definition descriptor adapter.
+5. `workflow-run.lisp` — centralized security approval bridge,
+   cancellation, sequential step execution, structured outputs, durable
+   run/step events, and `resume-workflow`.
+6. `workflow-version-definition.lisp` — immutable `workflow-activity` DAGs,
+   `workflow-version` hashes/registry/pinning, and descriptor adapter.
+7. `persistence-codecs.lisp` — historical `"orchestration-workflow-version"`
+   snapshot codec (owner `:workflow`) and `:workflow`/`:workflow-version` event
+   payload codecs.
+8. `workflow-version-events.lisp` — durable versioned-workflow events,
+   projection, approvals, and signals.
+9. `workflow-version-activity.lisp` — activity attempt execution, retries,
+   timeouts, handlers/agents/waits, budget charging, and output parsing.
+10. `workflow-version-run.lisp` — DAG/branch/parallel orchestration,
+    compensation, waiting/resume, and version-hash enforcement.
+
 The M23 product runtime, durable orchestration projections, and model-tool
 wiring moved out of orchestration in R4-02; product/runtime glue now lives in
-`src/control/product-adapter/` (`ailh-product-adapter`).
+`src/control/product-adapter/` (`ailh-product-adapter`) and consumes the
+`ailh-workflow` facade for workflow definitions and projections.
 
 Load order inside `ailh-control` starts with the `product-adapter` module:
 
@@ -1554,8 +1588,8 @@ mapped to shared descriptors through the domain adapters:
 | `agent-definition` | `:agent` | `:agent-definition-v1` | `:agent-lifecycle` |
 | `agent-descriptor` | `:agent` | `:agent-descriptor-v1` | `:orchestration` |
 | `tool-definition` | `:tool` | `:tool-definition-v1` | `:tools` |
-| `workflow` | `:workflow` | `:workflow-definition-v1` | `:orchestration` |
-| `workflow-version` | `:workflow` | `:workflow-version-v1` | `:orchestration` |
+| `workflow` | `:workflow` | `:workflow-definition-v1` | `:workflow` |
+| `workflow-version` | `:workflow` | `:workflow-version-v1` | `:workflow` |
 | `security-policy` | `:policy` | `:security-policy-v1` | `:security` |
 | `skill` | `:skill` | `:skill-v1` | `:orchestration` |
 
@@ -1613,7 +1647,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
 | `ailh-persistence` | Persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery manager, and domain adapter protocol |
 | `ailh-session` | Session snapshots, context-resolved stores, registered projections, replay/inspection, and session persistence bridge; public session error boundary over descriptor-backed event serialization/upcasting (attachments live in `ailh-content`) |
-| `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, durable resumable workflows, scope-aware skill registry, isolated and managed/fork subagents |
+| `ailh-orchestration` | Layered skill catalog/lazy loader, durable task DAG, planning/jobs, scope-aware skill registry, isolated and managed/fork subagents, coordination, and durable orchestration records |
+| `ailh-workflow` | Durable sequential and versioned DAG workflows: definitions/registries, prompt templates, approvals, cancellation, timers/signals, retries/compensation, durable events/projections, and workflow persistence codecs |
 | `ailh-product-adapter` | Application-layer orchestration product adapter: runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 |
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
@@ -3184,10 +3219,11 @@ application packages.
 ## Skills, workflows, and subagents (M6)
 
 The `ailh-orchestration` system depends on kernel, tools, LLM, agent,
-and session (session dependency added in M15). It provides skills, workflows,
-subagents, task/planning/job primitives, and durable orchestration records
-without modifying the agent loop. The original M6 capabilities are extended by
-the M15 section below.
+and session (session dependency added in M15). It provides skills, subagents,
+task/planning/job primitives, and durable orchestration records without
+modifying the agent loop; workflow definitions and execution were extracted to
+`ailh-workflow` in R4-03. The original M6 capabilities are extended by the M15
+section below.
 
 ### Skills
 
@@ -3216,6 +3252,10 @@ the M15 section below.
   and `context-skill-registry` (missing -> `skill-registry-missing`).
 
 ### Workflows
+
+Workflow definitions, sequential execution, and versioned DAG execution live in
+`ailh-workflow` (`src/workflow/`) after R4-03; the behavior and public facade
+documented here are unchanged.
 
 - `workflow-step` holds `id`, `description`, `prompt` template, optional
   `skill-id`, optional `max-turns`, and metadata. `workflow` holds `id`,
@@ -3397,6 +3437,8 @@ and `subagent-manager-session-ids` preserve spawn order; `subagent-lineage`
 exposes fork metadata.
 
 ### Durable workflow runs, cancellation, approval, and resume
+
+Durable workflow runs are implemented in `ailh-workflow` (`src/workflow/`).
 
 `workflow-step` adds optional `output-parser`; `workflow-step-result` adds
 `structured-output`; `workflow-run-result` adds `run-id` and
@@ -3916,11 +3958,14 @@ without persistence importing any domain implementation.
   `src/session/persistence-codecs.lisp` registers `"session-snapshot"`
   (`encode-session-snapshot`/`decode-session-snapshot`),
   `src/agent-lifecycle/persistence-codecs.lisp` registers
-  `"agent-definition"` plus lifecycle persistent event codecs, and
+  `"agent-definition"` plus lifecycle persistent event codecs,
   `src/orchestration/persistence-codecs.lisp` registers
-  `"orchestration-agent-descriptor"`,
-  `"orchestration-workflow-version"`, and orchestration durable event payload
-  codecs. Persistence imports none of these domain packages.
+  `"orchestration-agent-descriptor"` and orchestration durable event payload
+  codecs, and `src/workflow/persistence-codecs.lisp` registers the historical
+  `"orchestration-workflow-version"` snapshot source reference (owned by
+  `:workflow` for snapshot-format compatibility) plus `:workflow` and
+  `:workflow-version` event payload codecs. Persistence imports none of these
+  domain packages.
 
 ### State repositories and transaction seams (`src/persistence/model.lisp`, `service.lisp`)
 
@@ -3974,9 +4019,9 @@ without persistence importing any domain implementation.
   invalid, falling back to previous valid checkpoints.
 - Snapshot content is encoded/decoded by the source-reference codec registered
   in the owning domain (`agent:agent-definition-data`,
-  `orchestration:agent-descriptor-data`, `workflow-version-data`, and the
-  session snapshot codec); persistence stores only normalized portable data and
-  never imports those domain serializers.
+  `orchestration:agent-descriptor-data`, `workflow:workflow-version-data`, and
+  the session snapshot codec); persistence stores only normalized portable data
+  and never imports those domain serializers.
 
 ### Delivery, idempotency, and uncertain side effects (`delivery.lisp`, `idempotency.lisp`, `reconciliation.lisp`)
 
@@ -4179,13 +4224,34 @@ target facades and package budgets in the
 [Orchestration Export Split Plan](orchestration-split-plan.md). R4-02 moved
 the product-adapter group (35 exports), six internal model-tool builders, and
 their projections/runtime files to `src/control/product-adapter/`
-(`ailh-product-adapter`) and promoted 11 reviewed read accessors, reducing
-`ailh-orchestration` to 643 current exports with a target package facade of
-474 exports (386 core + 88 retained subagent); workflow (102) and skills (56)
-are extracted in R4-03/R4-04. The audit also removed two duplicate `:export`
-entries without changing the external symbol set.
+(`ailh-product-adapter`) and promoted 11 reviewed read accessors. R4-03
+extracted the workflow group (105 current symbols, 102-symbol approved facade)
+to `src/workflow/` (`ailh-workflow`), reducing `ailh-orchestration` to 538
+current exports with a target package facade of 474 exports (386 core + 88
+retained subagent); skills (56) extract in R4-04. The audit also removed two
+duplicate `:export` entries without changing the external symbol set.
 `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping
 exhaustiveness, duplicate-free exports, facade subsets, and budget totals.
+
+### Extracted workflow package (`ailh-workflow`)
+
+- `src/workflow/workflow-definition.lisp` and `workflow-run.lisp` own the
+  sequential `workflow`/`workflow-step` definitions, registry, templates,
+  approval/cancellation handling, structured outputs, durable `:workflow`
+  events, projections, and `resume-workflow`.
+- `src/workflow/workflow-version-definition.lisp`, `workflow-version-events.lisp`,
+  `workflow-version-activity.lisp`, and `workflow-version-run.lisp` own the
+  versioned `workflow-activity` DAG/registry/pinning, durable
+  `:workflow-version` events/projections, approval/signal decisions, activity
+  attempts/retries/timeouts/budget charging, compensation, bounded parallel
+  execution, and `resume-workflow-version` hash validation.
+- `src/workflow/persistence-codecs.lisp` registers the workflow snapshot and
+  event codecs; `src/workflow/conditions.lisp` owns workflow conditions as
+  subclasses of `orchestration-error`; `src/workflow/support.lisp` owns local
+  safe-data/event helpers so the package imports no orchestration internals.
+- `ailh-product-adapter` and `ailh-runtime` consume the `ailh-workflow` facade;
+  `ailh-orchestration` contains no workflow files and does not depend on
+  `ailh-workflow`.
 
 ### Decomposed orchestration modules
 

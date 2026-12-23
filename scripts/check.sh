@@ -20,6 +20,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-session" :force t)' \
   --eval '(asdf:compile-system "ailh-agent-lifecycle" :force t)' \
   --eval '(asdf:compile-system "ailh-orchestration" :force t)' \
+  --eval '(asdf:compile-system "ailh-workflow" :force t)' \
   --eval '(asdf:compile-system "ailh-integrations" :force t)' \
   --eval '(asdf:compile-system "ailh-control" :force t)' \
   --eval '(asdf:compile-system "ailh-cli" :force t)' \

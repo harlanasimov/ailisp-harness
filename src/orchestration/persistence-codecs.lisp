@@ -23,18 +23,7 @@
                    :definition-kind :agent
                    :description "Orchestration agent descriptor normalized data")
    :replace t)
-  (register-persistence-snapshot-codec
-   registry
-   :source-reference "orchestration-workflow-version"
-   :version 1
-   :encoder #'workflow-version-data
-   :decoder #'workflow-version-from-data
-   :owner :orchestration
-   :metadata (list :category :definition-snapshot
-                   :definition-kind :workflow
-                   :description "Workflow version normalized data")
-   :replace t)
-  (dolist (event-type '(:task :job :subagent :supervisor :workflow :workflow-version
+  (dolist (event-type '(:task :job :subagent :supervisor
                         :blackboard :handoff :agent-group :coordination-run
                         :todo-write :plan-mode :goal))
     (register-persistence-event-codec

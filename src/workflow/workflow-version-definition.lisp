@@ -1,4 +1,4 @@
-(in-package #:ailh-orchestration)
+(in-package #:ailh-workflow)
 
 ;;; Versioned workflow activity graph definitions
 

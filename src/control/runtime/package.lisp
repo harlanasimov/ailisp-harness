@@ -167,19 +167,15 @@
                 #:skill-catalog-skills
                 #:skill-catalog-revision
                 #:inject-skill-catalog
-                #:workflow-registry
-                #:make-workflow-registry
-                #:workflow-registry-ids
-                #:workflow-registry-workflows
-                #:workflow-id
-                #:workflow-description
-                #:workflow-step-count
                 #:subagent-manager
                 #:make-subagent-manager
                 #:subagent-manager-list
                 #:subagent-manager-active-count
                 #:managed-subagent-status
                 #:subagent-cancel)
+  (:import-from #:ailh-workflow
+                #:make-workflow-registry #:workflow-description #:workflow-id #:workflow-registry
+                #:workflow-registry-ids #:workflow-registry-workflows #:workflow-step-count)
   (:import-from #:ailh-product-adapter
                 #:load-workflow-registry
                 #:orchestration-runtime

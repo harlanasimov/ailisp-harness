@@ -1202,9 +1202,15 @@
                               (find-persistence-snapshot-codec registry "agent-definition"))))
     (is (eq :orchestration (persistence-codec-owner
                             (find-persistence-snapshot-codec registry "orchestration-agent-descriptor"))))
+    (is (eq :workflow (persistence-codec-owner
+                       (find-persistence-snapshot-codec registry "orchestration-workflow-version"))))
     (dolist (event-type '(:run-started :run-completed :task :workflow-version))
       (is (not (null (find-persistence-event-codec registry event-type :version 1)))
-          "missing event codec for ~A" event-type)))
+          "missing event codec for ~A" event-type))
+    (dolist (event-type '(:workflow :workflow-version))
+      (is (eq :workflow (persistence-codec-owner
+                         (find-persistence-event-codec registry event-type :version 1)))
+          "workflow event codec owner for ~A" event-type)))
   ;; Session snapshot codec round-trip.
   (let* ((session (make-session :id "codec-session"))
          (encoded (encode-definition-snapshot-content "session-snapshot" session))

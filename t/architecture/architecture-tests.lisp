@@ -163,8 +163,8 @@
                   "src/integrations/mcp-features.lisp"
                   "src/integrations/lsp-config.lisp"
                   "src/integrations/lsp-features.lisp"
-                  "src/orchestration/workflow-definition.lisp"
-                  "src/orchestration/workflow-run.lisp"
+                  "src/workflow/workflow-definition.lisp"
+                  "src/workflow/workflow-run.lisp"
                   "src/control/product-adapter/runtime.lisp"
                   "src/control/product-adapter/tools.lisp"
                   "src/agent/loop-steps.lisp"
@@ -241,9 +241,9 @@
         (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
         (execution-service-source
           (%m29-read-file "src/execution/execution-core/service.lisp"))
-        (workflow-run-source (%m29-read-file "src/orchestration/workflow-run.lisp"))
+        (workflow-run-source (%m29-read-file "src/workflow/workflow-run.lisp"))
         (workflow-version-activity-source
-          (%m29-read-file "src/orchestration/workflow-version-activity.lisp"))
+          (%m29-read-file "src/workflow/workflow-version-activity.lisp"))
         (runtime-source (%m29-read-file "src/control/runtime/runtime.lisp")))
     (is (search "authorize-tool-operation" tools-boundaries))
     (is (search "make-local-process-execution-backend" tools-boundaries))
@@ -475,12 +475,15 @@
   (let ((session-codecs (%m29-read-file "src/session/persistence-codecs.lisp"))
         (agent-codecs (%m29-read-file "src/agent-lifecycle/persistence-codecs.lisp"))
         (orchestration-codecs (%m29-read-file "src/orchestration/persistence-codecs.lisp"))
+        (workflow-codecs (%m29-read-file "src/workflow/persistence-codecs.lisp"))
         (snapshot-source (%m29-read-file "src/persistence/snapshot.lisp")))
     (is (search "register-persistence-snapshot-codec" session-codecs))
     (is (search "register-persistence-event-codec" agent-codecs))
     (is (search "register-persistence-snapshot-codec" agent-codecs))
     (is (search "register-persistence-event-codec" orchestration-codecs))
     (is (search "register-persistence-snapshot-codec" orchestration-codecs))
+    (is (search "register-persistence-event-codec" workflow-codecs))
+    (is (search "register-persistence-snapshot-codec" workflow-codecs))
     (is (search "encode-definition-snapshot-content" snapshot-source))
     (is (search "decode-definition-snapshot-content" snapshot-source)))
   (dolist (symbol-name '("PERSISTENCE-CODEC-REGISTRY"
@@ -612,7 +615,7 @@
     (dolist (required '("ailh-agent" "ailh-session"))
       (is (member required orchestration-deps :test #'string=)))
     (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-integrations"
-                         "ailh-orchestration" "ailh-product"))
+                         "ailh-orchestration" "ailh-workflow" "ailh-product"))
       (is (not (member forbidden orchestration-deps :test #'string=)))))
   (let ((modules
           '("src/orchestration/budget.lisp"
@@ -621,10 +624,6 @@
             "src/orchestration/scheduler.lisp"
             "src/orchestration/handoff.lisp"
             "src/orchestration/supervisor.lisp"
-            "src/orchestration/workflow-version-definition.lisp"
-            "src/orchestration/workflow-version-events.lisp"
-            "src/orchestration/workflow-version-activity.lisp"
-            "src/orchestration/workflow-version-run.lisp"
             "src/orchestration/result-aggregation.lisp"
             "src/orchestration/blackboard.lisp"
             "src/orchestration/selection.lisp"
@@ -647,10 +646,10 @@
         (handoff-source (%m29-read-file "src/orchestration/handoff.lisp"))
         (scheduler-source (%m29-read-file "src/orchestration/scheduler.lisp"))
         (supervisor-source (%m29-read-file "src/orchestration/supervisor.lisp"))
-        (wv-definition (%m29-read-file "src/orchestration/workflow-version-definition.lisp"))
-        (wv-events (%m29-read-file "src/orchestration/workflow-version-events.lisp"))
-        (wv-activity (%m29-read-file "src/orchestration/workflow-version-activity.lisp"))
-        (wv-run (%m29-read-file "src/orchestration/workflow-version-run.lisp"))
+        (wv-definition (%m29-read-file "src/workflow/workflow-version-definition.lisp"))
+        (wv-events (%m29-read-file "src/workflow/workflow-version-events.lisp"))
+        (wv-activity (%m29-read-file "src/workflow/workflow-version-activity.lisp"))
+        (wv-run (%m29-read-file "src/workflow/workflow-version-run.lisp"))
         (coordinator-source (%m29-read-file "src/orchestration/coordinator.lisp"))
         (projection-source (%m29-read-file "src/control/product-adapter/projection.lisp")))
     (is (not (search "defun project-jobs" runtime-source)))
@@ -690,11 +689,6 @@
                          "MAKE-ORCHESTRATION-SCHEDULER" "SCHEDULER-RUN-TASK-GRAPH"
                          "MAKE-SUPERVISOR" "SUPERVISOR-DELEGATE" "SUPERVISOR-CANCEL"
                          "PROJECT-SUPERVISORS" "RESTORE-SUPERVISOR"
-                         "MAKE-WORKFLOW-ACTIVITY" "MAKE-WORKFLOW-VERSION"
-                         "MAKE-WORKFLOW-VERSION-REGISTRY" "WORKFLOW-VERSION-PIN"
-                         "RUN-WORKFLOW-VERSION" "RESUME-WORKFLOW-VERSION"
-                         "WORKFLOW-VERSION-DECIDE" "WORKFLOW-VERSION-SIGNAL"
-                         "PROJECT-WORKFLOW-VERSION-RUNS"
                          "MAKE-ORCHESTRATION-COORDINATOR"
                          "COORDINATOR-DISPATCH-TASK" "COORDINATOR-CANCEL-TASK"))
     (is (symbolp (find-symbol symbol-name :ailh-orchestration)))))
@@ -753,18 +747,110 @@
                                            (asdf:system-source-directory "ailh")))))
     (is (search "(:module \"product-adapter\"" control-asd))
     (is (search "(:import-from #:ailh-orchestration" product-package))
+    (is (search "(:import-from #:ailh-workflow" product-package))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
                          "ailh-cli" "ailh-product"))
       (is (not (search (format nil "(:import-from #:~A" forbidden)
                                product-package))
           "product adapter must not import application package ~A" forbidden))))
 
+(test r403-workflow-extraction-boundaries
+  (dolist (path '("src/workflow/package.lisp"
+                  "src/workflow/conditions.lisp"
+                  "src/workflow/support.lisp"
+                  "src/workflow/workflow-definition.lisp"
+                  "src/workflow/workflow-run.lisp"
+                  "src/workflow/workflow-version-definition.lisp"
+                  "src/workflow/persistence-codecs.lisp"
+                  "src/workflow/workflow-version-events.lisp"
+                  "src/workflow/workflow-version-activity.lisp"
+                  "src/workflow/workflow-version-run.lisp"))
+    (is (probe-file (merge-pathnames path
+                                     (asdf:system-source-directory "ailh")))
+        "missing workflow module ~A" path)
+    (is (<= (%m29-file-line-count path) 1000)
+        "workflow module ~A remains oversized" path))
+  (is (probe-file (merge-pathnames "ailh-workflow.asd"
+                                   (asdf:system-source-directory "ailh"))))
+  (is (null (directory (merge-pathnames "src/orchestration/workflow*.lisp"
+                                        (asdf:system-source-directory "ailh"))))
+      "workflow source file remains in src/orchestration")
+  (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration"))
+        (workflow-deps (%direct-system-dependencies "ailh-workflow"))
+        (control-deps (%direct-system-dependencies "ailh-control"))
+        (product-deps (%direct-system-dependencies "ailh-product")))
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-llm"
+                        "ailh-security" "ailh-agent" "ailh-session"
+                        "ailh-persistence" "ailh-orchestration"))
+      (is (member required workflow-deps :test #'string=)
+          "workflow must depend on ~A" required))
+    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+                         "ailh-protocols" "ailh-management" "ailh-builtins"
+                         "ailh-integrations" "ailh-execution-adapters"
+                         "ailh-cli" "ailh-product"))
+      (is (not (member forbidden workflow-deps :test #'string=))
+          "workflow must not depend on ~A" forbidden))
+    (is (not (member "ailh-workflow" orchestration-deps :test #'string=)))
+    (is (member "ailh-workflow" control-deps :test #'string=))
+    (is (member "ailh-workflow" product-deps :test #'string=)))
+  (let* ((workflow-package (%m29-read-file "src/workflow/package.lisp"))
+         (orchestration-package (%m29-read-file "src/orchestration/package.lisp"))
+         (orchestration-codecs (%m29-read-file "src/orchestration/persistence-codecs.lisp"))
+         (workflow-codecs (%m29-read-file "src/workflow/persistence-codecs.lisp"))
+         (orchestration-conditions (%m29-read-file "src/orchestration/conditions.lisp"))
+         (workflow-conditions (%m29-read-file "src/workflow/conditions.lisp")))
+    (labels ((imported-symbols (package-source package-name)
+               (let* ((marker (format nil "(:import-from #:~A" package-name))
+                      (start (search marker package-source)))
+                 (when start
+                   (let* ((end (search ")" package-source :start2 start))
+                          (body (subseq package-source (+ start (length marker)) end))
+                          (body (remove-if (lambda (character)
+                                             (or (char= character #\:)
+                                                 (char= character #\#)))
+                                           body)))
+                     (remove ""
+                             (mapcar #'string-upcase
+                                     (uiop:split-string
+                                      body
+                                      :separator '(#\Space #\Tab #\Return #\Newline)))
+                             :test #'string=))))))
+      (dolist (name (imported-symbols workflow-package "ailh-orchestration"))
+        (multiple-value-bind (symbol status)
+            (find-symbol name :ailh-orchestration)
+          (declare (ignore symbol))
+          (is (eq status :external)
+              "workflow must not import orchestration internal symbol ~A" name))))
+    (is (not (search "ailh-orchestration::" workflow-package)))
+    (is (not (search "orchestration-workflow-version" orchestration-codecs)))
+    (is (not (search "workflow-version" orchestration-codecs)))
+    (is (search "orchestration-workflow-version" workflow-codecs))
+    (is (search "register-workflow-persistence-codecs" workflow-codecs))
+    (is (not (search "define-condition workflow-error" orchestration-conditions)))
+    (is (search "define-condition workflow-error" workflow-conditions))
+    (is (not (search "workflow-version-data" orchestration-codecs)))
+    (is (not (search "workflow-error" orchestration-package))))
+  (dolist (pathname (directory (merge-pathnames "src/workflow/*.lisp"
+                                                 (asdf:system-source-directory "ailh"))))
+    (let ((source (uiop:read-file-string pathname)))
+      (is (not (search "ailh-orchestration::" source))
+          "workflow source ~A uses orchestration internals" (file-namestring pathname))
+      (is (not (search "src/control" source))
+          "workflow source ~A references control layer" (file-namestring pathname))))
+  (dolist (symbol-name '("MAKE-WORKFLOW-ACTIVITY" "MAKE-WORKFLOW-VERSION"
+                         "MAKE-WORKFLOW-VERSION-REGISTRY" "WORKFLOW-VERSION-PIN"
+                         "RUN-WORKFLOW-VERSION" "RESUME-WORKFLOW-VERSION"
+                         "WORKFLOW-VERSION-DECIDE" "WORKFLOW-VERSION-SIGNAL"
+                         "PROJECT-WORKFLOW-VERSION-RUNS"))
+    (is (eq :external (nth-value 1 (find-symbol symbol-name :ailh-workflow)))
+        "workflow must export ~A" symbol-name)))
+
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
                       "ailh-builtins" "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
-                      "ailh-integrations" "ailh-control" "ailh-cli"
+                      "ailh-workflow" "ailh-integrations" "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)

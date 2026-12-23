@@ -25,14 +25,14 @@
                 #:cancel-session-goal #:complete-session-goal
                 #:continue-session-goal #:duplicate-job #:enter-plan-mode
                 #:exit-plan-mode #:inject-skill-catalog #:invalid-skill-selection
-                #:invalid-subagent-execution #:invalid-task #:invalid-workflow
-                #:invalid-workflow-execution #:job-condition #:job-id #:job-kind
+                #:invalid-subagent-execution #:invalid-task
+                #:job-condition #:job-id #:job-kind
                 #:job-manager #:job-manager-find #:job-manager-jobs
                 #:job-manager-register #:job-manager-run-due-jobs
                 #:job-manager-run-job #:job-manager-schedule #:job-output-ring
                 #:job-result #:job-status #:make-job-manager #:make-subagent
-                #:make-task-store #:make-workflow #:make-workflow-registry
-                #:make-workflow-step #:managed-subagent-agent
+                #:make-task-store
+                #:managed-subagent-agent
                 #:managed-subagent-depth #:managed-subagent-forked-from
                 #:managed-subagent-forked-p #:managed-subagent-name
                 #:managed-subagent-parent-name #:managed-subagent-provider-id
@@ -41,9 +41,8 @@
                 #:managed-subagent-task #:orchestration-error #:plan-mode-state
                 #:project-agent-groups #:project-blackboards
                 #:project-coordination-runs #:project-handoffs
-                #:project-supervisors #:project-todos #:project-workflow-run
-                #:project-workflow-runs #:project-workflow-version-runs
-                #:resume-workflow #:run-workflow #:session-goal #:set-session-goal
+                #:project-supervisors #:project-todos
+                #:session-goal #:set-session-goal
                 #:skill-catalog #:skill-catalog-ids #:skill-catalog-layers
                 #:skill-catalog-registry #:skill-catalog-reload
                 #:skill-catalog-revision #:skill-catalog-skills #:skill-id
@@ -66,20 +65,18 @@
                 #:task-revision #:task-status #:task-store #:task-store-create
                 #:task-store-query #:task-store-update #:task-title
                 #:task-write-scopes #:unknown-job #:unknown-managed-subagent
-                #:unknown-skill #:workflow #:workflow-description #:workflow-id
-                #:workflow-max-turns #:workflow-registry #:workflow-registry-find
-                #:workflow-registry-ids #:workflow-registry-register
-                #:workflow-registry-remove #:workflow-registry-workflows
-                #:workflow-run-result #:workflow-run-result-condition
-                #:workflow-run-result-final-output #:workflow-run-result-run-id
-                #:workflow-run-result-step-results
-                #:workflow-run-result-stop-reason
-                #:workflow-run-result-structured-outputs
-                #:workflow-run-result-workflow-id #:workflow-step-count
-                #:workflow-step-max-turns #:workflow-step-result-condition
-                #:workflow-step-result-output #:workflow-step-result-status
-                #:workflow-step-result-step-id
-                #:workflow-step-result-structured-output #:write-todos)
+                #:unknown-skill
+                #:write-todos)
+  (:import-from #:ailh-workflow
+                #:invalid-workflow #:invalid-workflow-execution #:make-workflow #:make-workflow-registry
+                #:make-workflow-step #:project-workflow-run #:project-workflow-runs #:project-workflow-version-runs
+                #:resume-workflow #:run-workflow #:workflow #:workflow-description
+                #:workflow-id #:workflow-max-turns #:workflow-registry #:workflow-registry-find
+                #:workflow-registry-ids #:workflow-registry-register #:workflow-registry-remove #:workflow-registry-workflows
+                #:workflow-run-result #:workflow-run-result-condition #:workflow-run-result-final-output #:workflow-run-result-run-id
+                #:workflow-run-result-step-results #:workflow-run-result-stop-reason #:workflow-run-result-structured-outputs #:workflow-run-result-workflow-id
+                #:workflow-step-count #:workflow-step-max-turns #:workflow-step-result-condition #:workflow-step-result-output
+                #:workflow-step-result-status #:workflow-step-result-step-id #:workflow-step-result-structured-output)
   (:documentation "Application-layer product adapter wiring orchestration primitives into runtime APIs and model tools.")
   (:export
    #:+orchestration-runtime-context-key+ #:context-orchestration-runtime

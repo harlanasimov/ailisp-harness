@@ -1,5 +1,5 @@
 (asdf:defsystem "ailh-orchestration"
-  :description "AILisp Harness orchestration, coordination, and workflows."
+  :description "AILisp Harness orchestration, coordination, tasks, and subagents."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
   :depends-on ("ailh-kernel" "ailh-foundation" "ailh-security" "ailh-execution" "ailh-tools" "ailh-llm" "ailh-agent" "ailh-session" "ailh-persistence")
@@ -20,13 +20,7 @@
    (:file "scheduler")
    (:file "handoff")
    (:file "supervisor")
-   (:file "workflow-definition")
-   (:file "workflow-run")
-   (:file "workflow-version-definition")
    (:file "persistence-codecs")
-   (:file "workflow-version-events")
-   (:file "workflow-version-activity")
-   (:file "workflow-version-run")
    (:file "result-aggregation")
    (:file "blackboard")
    (:file "selection")
