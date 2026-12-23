@@ -2,9 +2,15 @@
 
 ;;; Health reporting and manual reload/restart diagnostics
 
+(defun %ensure-health-runtime (runtime)
+  (unless (typep runtime 'runtime)
+    (error 'management-health-error
+           :reason (format nil "Expected a RUNTIME instance, got ~S." runtime)))
+  runtime)
+
 (defun runtime-health-report (runtime)
   "Return a safe health report for RUNTIME."
-  (check-type runtime runtime)
+  (%ensure-health-runtime runtime)
   (let* ((diagnostics (runtime-diagnostics runtime))
          (issues (copy-list (getf diagnostics :issues)))
          (closed (runtime-closed-p runtime)))
@@ -74,7 +80,7 @@
 (defun management-health-report (runtime &key kernel control-diagnostics
                                             plugin-store composition)
   "Return a combined health report for runtime, kernel/plugins, and profile."
-  (check-type runtime runtime)
+  (%ensure-health-runtime runtime)
   (let* ((runtime-report (runtime-health-report runtime))
          (kernel-summary (%kernel-health-summary kernel control-diagnostics))
          (plugin-report (and plugin-store
@@ -96,7 +102,7 @@
 
 (defun runtime-reload-all (runtime &key (skills t) (mcp t) (lsp t))
   "Manually reload runtime layers: skill catalog, MCP servers, and LSP servers."
-  (check-type runtime runtime)
+  (%ensure-health-runtime runtime)
   (let* ((skill-result
            (when skills
              (handler-case

@@ -1195,7 +1195,7 @@ external authorization.
 ### Highlights
 
 - Layered safe profile composition in new `ailh-management` system
-  (`src/control/management/profile.lisp`): shipped defaults, `headless`/`tui`/`serve`
+  (`src/management/profile.lisp`): shipped defaults, `headless`/`tui`/`serve`
   compositions (`--composition`), `:extends` inheritance chains, profile
   `:patches`, repeatable CLI `--patch FILE` overlays, ordered provenance layers,
   `:context`/`:web` key-by-key deep merge, cycle/depth/safety/type validation,
@@ -1208,7 +1208,7 @@ external authorization.
   built-in tools, workspace instructions, orchestration/skills/workflows/
   subagents, and MCP/LSP managers, report enabled/disabled definitions via
   `runtime-bundle-report`, and appear in effective config/diagnostics.
-- Local plugin management store and CLI (`src/control/management/plugins.lisp`,
+- Local plugin management store and CLI (`src/management/plugins.lisp`,
   default `~/.ailisp-harness/plugins/`, profile `:plugin-directory`/
   `:plugin-directories`, CLI `--plugin-dir`): `plugin list`, `plugin add PATH`
   or `--system SYSTEM --id ID --factory FACTORY`, `plugin remove ID`, `plugin

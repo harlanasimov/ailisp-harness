@@ -84,8 +84,7 @@
                 #:runtime-reload-mcp
                 #:runtime-reload-lsp
                 #:runtime-reload-skills
-                #:runtime-closed-p
-                #:runtime-bundle-definitions)
+                #:runtime-closed-p)
   (:documentation "Profile composition, local plugin management, bundles, health, and reload UX.")
   (:export
    ;; Conditions

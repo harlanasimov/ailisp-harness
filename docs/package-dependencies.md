@@ -60,8 +60,10 @@ platform-time import edge for provenance/cost timestamps while keeping
 observability dependent only on kernel/foundation/session protocols and removing
 the module from control ownership; R5-02 moved the runtime composition root to
 `src/runtime/` (`ailh-runtime`) and promoted `ailh-product-adapter` to its own
-ASDF system so runtime/control depend on it one-way, without changing package
-edges; the current production graph has 38 packages, 209 edges, and no cycles.
+ASDF system so runtime/control depend on it one-way; R5-03 moved management to
+`src/management/` (`ailh-management`) depending only on kernel/foundation and
+runtime, without changing package edges; the current production graph has 38
+packages, 209 edges, and no cycles.
 
 ```text
 Package dependency graph: 38 packages, 209 edges

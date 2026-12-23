@@ -2502,7 +2502,7 @@ plugin failures would weaken the existing safety and isolation boundaries.
 **Decision:** Keep operational UX in a new `ailh-management` system and
 runtime/CLI seams:
 
-- Compose profiles as ordered safe layers in `src/control/management/profile.lisp`:
+- Compose profiles as ordered safe layers in `src/management/profile.lisp`:
   shipped defaults, shipped `headless`/`tui`/`serve` compositions, `:extends`
   parent chains, the leaf profile, profile `:patches`, and repeatable CLI
   `--patch` overlays. Only `:context`/`:web` deep-merge key-by-key; other keys
@@ -2519,7 +2519,7 @@ runtime/CLI seams:
   to the kernel. Reports/diagnostics list enabled/disabled definitions and
   unknown names fail validation.
 - Implement a local file-based `plugin-store` in
-  `src/control/management/plugins.lisp` (primary directory plus discovery extras):
+  `src/management/plugins.lisp` (primary directory plus discovery extras):
   transactional directory copy for `plugin-add`, manifest writing for existing
   ASDF systems, safe removal, and why/doctor/reload/restart diagnostics through
   `kernel-replace-plugin`/`kernel-register-plugin`/`kernel-start-plugin`.
@@ -4226,7 +4226,7 @@ code moves, otherwise new modules can recreate the same coupling.
   | L2 | `integrations` | `src/integrations/` |
   | L2 | `observability` | `src/observability/` (extracted from `src/control/observability/` in R5-01) |
   | L2 | future `memory` / `governance` / `dsl` | No current directory; add only through M36/M39/M37 after gates |
-  | L3 | `runtime` / `management` / `services` / `protocols` | `src/runtime/` (extracted R5-02), `src/control/management/`, `src/control/services/`, `src/control/protocols/` (extract in R5) |
+  | L3 | `runtime` / `management` / `services` / `protocols` | `src/runtime/` (extracted R5-02), `src/management/` (extracted R5-03), `src/control/services/`, `src/control/protocols/` (extract in R5) |
   | L3 | `control` | `src/control/` root and `src/control/host-services/` (host/plane/client/transport/inspect/human commands) |
   | L4 | `cli` / workbench / tests / operations | `src/cli/`, `emacs/`, `t/`, `scripts/`; future `src/devtools/` |
   | Umbrella | `product` / example | `ailh.asd`, `ailh-product`, `plugins/example/` |
@@ -5799,3 +5799,56 @@ keep working through the same `ailh-runtime` package API.
 - `ailh-product-adapter` source remains under `src/control/product-adapter/`
   until the R5-04 control/services/protocols split revisits application paths;
   only its ASDF ownership changes.
+
+## ADR-0127: Extract management into a standalone system (R5-03)
+
+**Status:** Accepted (R5-03)
+
+**Context:** The management plane—layered profile composition, runtime
+bundle/health reports, local plugin store/management, and reload helpers—was a
+module inside `ailh-control.asd`. It already depended only on kernel,
+foundation, and `ailh-runtime`, but keeping it under control prevented
+independent loading and testing and left `management-health-error` unused for
+invalid health/reload entry points. R5-03 requires management to depend only on
+runtime/service protocols with no control host or capability-internal imports.
+
+**Decision:**
+
+- Move management sources from `src/control/management/` to `src/management/`
+  and define the standalone `ailh-management` ASDF system with serial
+  components `package`, `conditions`, `profile`, `plugins`, and `health`.
+- Give `ailh-management` explicit dependencies only on `ailh-kernel`,
+  `ailh-foundation`, and `ailh-runtime`. Remove the management module from
+  `ailh-control.asd`, add `ailh-management` to control/product/root load lists,
+  clean compilation, and coverage loading, and keep the existing
+  `ailh-management` package exports and behavior unchanged.
+- Remove a duplicate `runtime-bundle-definitions` import in the management
+  package and use `management-health-error` for invalid runtime values passed
+  to `runtime-health-report`, `management-health-report`, and
+  `runtime-reload-all` (preserving valid behavior and degraded reports for
+  closed runtimes or plugin issues).
+- Move the existing M24 management tests from `t/control/m24-tests.lisp` to
+  `t/management/m24-tests.lisp`, add `t/management/management-extraction-tests.lisp`
+  under `:ailh-management` (with `:ailh-management-m24` nested beneath it),
+  register the management test module, and cover profile errors, plugin-store
+  errors, health-report composition, closed-runtime degraded reports, and
+  `management-health-error` validation.
+- Add R5-03 architecture guards verifying `src/management/` ownership, removal
+  of the old control directory, standalone dependencies, no control/capability
+  imports in management sources, control/product/root wiring, and documentation
+  tokens. Update architecture, developer guide, contract inventory, baseline,
+  package dependency notes, roadmap, historical paths, and this ADR.
+
+**Consequences:**
+
+- Management is independently loadable and testable and cannot reach into
+  control host internals or capability internals; control/services/CLI consume
+  it one-way through its public package API.
+- Existing profile/plugin/bundle/health behavior and CLI surfaces remain
+  compatible; invalid health/reload runtime arguments now signal structured
+  `management-health-error` instead of a raw type error. Baseline metrics stay
+  at 38 packages, 209 edges, 0 cycles, 5650 exports, and 371 source files, with
+  104704 production lines (five added health-validation helper lines).
+- R5-04 will revisit control/services/protocols split and application-layer
+  dependencies; management's kernel/foundation imports remain for plugin store
+  and schema validation until R5-05 config consolidation.

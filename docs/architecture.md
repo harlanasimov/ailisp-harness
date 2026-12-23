@@ -40,7 +40,8 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-observability` | `src/observability/` | span/event bridge, OTLP/HTTP JSON exporters, provenance/cost hooks, and evaluation/quality extension seams |
 | `ailh-product-adapter` | `src/control/product-adapter/` | application-layer orchestration, workflow, and skill product adapter |
 | `ailh-runtime` | `src/runtime/` | runtime composition root: profile/config normalization, system assembly, capability registration, and reports |
-| `ailh-control` | `src/control/` | management, control plane, services, protocols |
+| `ailh-management` | `src/management/` | management plane: layered profiles, bundles, local plugin store/management, health, reload |
+| `ailh-control` | `src/control/` | control plane, services, protocols |
 | `ailh-cli` | `src/cli/` | CLI and interactive interfaces |
 | `ailh-product` | all of the above | complete product umbrella |
 
@@ -49,8 +50,8 @@ product entry point (`ailh`) and loads the sibling system definitions.
 `ailh-tests` (`ailh-tests.asd`) holds the FiveAM suite and test dependencies.
 Tests are organized under `t/` by module (`kernel/`, `foundation/`, `llm/`,
 `execution/`, `tools/`, `builtins/`, `agent/`, `session/`, `agent-lifecycle/`,
-`orchestration/`, `integrations/`, `observability/`, `runtime/`, `control/`,
-`cli/`, `plugins/`, `acceptance/`, `architecture/`), with shared helpers in `t/support/`,
+`orchestration/`, `integrations/`, `observability/`, `runtime/`, `management/`,
+`control/`, `cli/`, `plugins/`, `acceptance/`, `architecture/`), with shared helpers in `t/support/`,
 deterministic data in `t/fixtures/`, dedicated `conformance/`, `property/`,
 `portability/`, and `stress/` suites, and the `ailh-conformance-sample` fixture
 in `t/support/`. `ailh-plugin-example` (`ailh-plugin-example.asd`) is an
@@ -88,7 +89,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
 | L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; R5-02 extracted it into its own ASDF system so runtime can depend on it one-way; imports public orchestration/skills/workflow and tools/agent/session/platform/kernel APIs only |
 | L3 Application and control | `runtime` | `src/runtime/` (`ailh-runtime`) | Extracted in R5-02: composition root with profile/config normalization, system assembly, capability registration, and runtime reports; depends on capability systems and `ailh-product-adapter`, never imported by capability modules |
-| L3 Application and control | `management` | `src/control/management/` (`ailh-management`) | Extract to `src/management/` in R5 |
+| L3 Application and control | `management` | `src/management/` (`ailh-management`) | Extracted in R5-03: layered profiles, bundles, local plugin store/management, health reports, and reload helpers; imports kernel/foundation plus public runtime APIs only, with no control or capability-internal imports |
 | L3 Application and control | `services` | `src/control/services/` (`ailh-services`) | Extract application facade to `src/services/` in R5 |
 | L3 Application and control | `protocols` | `src/control/protocols/` (`ailh-protocols`) | Extract ACP/SDK/JSON-RPC/control wire adapters in R5 |
 | L3 Application and control | `control` | `src/control/` root and `src/control/host-services/` (`ailh-control`) | Keep host/plane/client/transport/inspect/human commands after extractions |
@@ -105,7 +106,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | `foundation` | `kernel`, foundation protocol/utility modules | Capability, application, or UI modules; concrete providers/backends/exporters |
 | Capability domains | `kernel`, `foundation`, and the lower capability protocols listed below | `control`, `runtime`, `services`, `protocols`, `cli`, `product`, UI, or concrete provider/storage/execution/exporter implementations from core code |
 | `runtime` | Any capability module (composition root only) | UI; capability modules must never import `runtime` |
-| `management` / `services` / `control` / `protocols` | `runtime` and public service/protocol APIs from lower layers | Capability internal packages, mutable runtime internals, cycles, UI |
+| `management` / `services` / `control` / `protocols` | kernel/foundation plus `runtime` and public service/protocol APIs from lower layers | Capability internal packages, mutable runtime internals, cycles, UI |
 | `cli` / Emacs / future workbench | `services` and public protocol clients only | Capability internals, direct state mutation, persistence internals |
 | `product` | Umbrella dependency on capability systems | Business logic or hidden re-exports |
 
@@ -146,6 +147,10 @@ Capability-specific target edges:
   `protocols`, `observability`, `cli`, or `product`. Capability modules never
   import `ailh-runtime`; `product-adapter` imports public capability/protocol
   APIs only and never imports runtime, control, or services.
+- `management` imports kernel/foundation plus public runtime APIs from lower
+  layers only; it never imports `control`, `services`, `protocols`, `cli`,
+  `product`, or capability internals, and health/reload validation failures
+  signal `management-health-error`.
 - Future `memory` and `governance` modules import foundation, security,
   persistence, and their declared domain protocols; they do not extend
   `session` or `control` internals.
@@ -155,7 +160,9 @@ The current repository has known legacy edges (for example
 `ailh-llm-providers`). Observability was extracted from `ailh-control` in R5-01
 and now depends only on kernel, foundation, and session protocols; R5-02
 extracted `ailh-runtime` and promoted `ailh-product-adapter` to a standalone
-system so the composition root no longer lives inside `ailh-control`. R0-03
+system so the composition root no longer lives inside `ailh-control`; R5-03
+extracted `ailh-management` into `src/management/` as a standalone system
+depending only on kernel/foundation and public runtime APIs. R0-03
 records the remaining edges as explicit temporary exceptions and removes them
 according to the roadmap gates; new violations must fail. The
 R0-02 package dependency baseline and the offline cycle check are documented in
@@ -741,7 +748,7 @@ use without adding new orchestration engines:
 
 M24 added profile/plugin operations without expanding kernel responsibilities:
 
-- `ailh-management` (`src/control/management/`) owns layered safe profile
+- standalone `ailh-management` (`src/management/`, extracted in R5-03) owns layered safe profile
   composition (`compose-profile`, `:extends`/`:patches`, shipped
   `headless`/`tui`/`serve` compositions, provenance layers, deep-merged
   `:context`/`:web`, dumps/schema/default config);
@@ -937,7 +944,8 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
 | `ailh-product-adapter` | `src/control/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
-| `ailh-control` | `src/control/` | Management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), event handlers, transport/client; depends one-way on standalone `ailh-runtime` and `ailh-product-adapter` |
+| `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade, runtime reload orchestration, and health error conditions |
+| `ailh-control` | `src/control/` | Control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), event handlers, transport/client; depends one-way on standalone `ailh-runtime`, `ailh-product-adapter`, and `ailh-management` |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
 | `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
 | `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
@@ -1532,6 +1540,20 @@ inside `ailh-runtime` is serial:
 7. `runtime-report.lisp` — effective config, diagnostics, model/prompt/bundle
    reports, skill/workflow reload, and MCP/LSP reload helpers.
 
+Load order inside `ailh-management` (`src/management/`, standalone in R5-03) is
+serial:
+
+1. `package.lisp` — exports management conditions, profile composition, plugin
+   store, health, and reload APIs; imports kernel/foundation plus `ailh-runtime`.
+2. `conditions.lisp` — `management-error`, invalid profile/plugin-store,
+   plugin-store-error, and management-health-error conditions.
+3. `profile.lisp` — safe profile reading/validation, shipped compositions,
+   layered `:extends`/`:patches` composition, dumps, schema, plugin directories.
+4. `plugins.lisp` — local plugin store directories, discovery, transactional
+   install/remove, `plugin-why`/`plugin-doctor`, reload/restart/upgrade.
+5. `health.lisp` — runtime/kernel/plugin-store/composition health reports,
+   `runtime-reload-all`, and text formatters.
+
 Load order inside `ailh-services` is serial:
 
 1. `package.lisp` — exports profile, attachment, application service, and
@@ -1730,6 +1752,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
 | `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): Profile v2 runtime config/schema and normalization, capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
+| `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): layered profile composition, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, slash commands, TUI facade, stdio control server, exit codes |
 | `ailh-plugin-example` | Example plugin and its greeting service |
 | `ailh-tests` | FiveAM test suites and runner |
@@ -5364,7 +5387,8 @@ references, and secret references) are documented in
 [configuration.md](configuration.md).
 
 M24 keeps operational/configuration knowledge out of the kernel and puts it in
-the `ailh-management` system plus runtime config/CLI seams:
+the standalone `ailh-management` system (`ailh-management.asd`, `src/management/`,
+extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
 
 - **Layered profiles:** `read-safe-profile-file` reads one S-expression plist
   with `*read-eval* nil` under a safe reader/package setup. `compose-profile`

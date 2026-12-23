@@ -163,8 +163,12 @@
   :in :ailh-orchestration
   :description "M23 orchestration productization tools, CLI, control projections, and TUI visibility tests.")
 
-(def-suite :ailh-management-m24
+(def-suite :ailh-management
   :in :ailh
+  :description "Management plane: layered profiles, bundles, plugin store/management, health, and reload tests.")
+
+(def-suite :ailh-management-m24
+  :in :ailh-management
   :description "M24 layered profiles/patches, bundles, local plugin management, health, reload, and distribution tests.")
 
 (def-suite :ailh-protocols-m25

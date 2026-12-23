@@ -1178,13 +1178,82 @@
       (is (search token guide)
           "developer guide must document runtime extraction token ~A" token))))
 
+(test r503-management-extraction-and-dependency-boundaries
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (management-dir (merge-pathnames "src/management/" root)))
+    (is (probe-file (merge-pathnames "ailh-management.asd" root))
+        "ailh-management must be a standalone ASDF system")
+    (is (uiop:directory-exists-p management-dir)
+        "management sources must live under src/management/")
+    (is (not (uiop:directory-exists-p
+              (merge-pathnames "src/control/management/" root)))
+        "src/control/management/ must be removed after R5-03")
+    (dolist (file '("package.lisp" "conditions.lisp" "profile.lisp"
+                    "plugins.lisp" "health.lisp"))
+      (is (probe-file (merge-pathnames file management-dir))
+          "missing management source ~A" file)))
+  (let ((dependencies (%direct-system-dependencies "ailh-management")))
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-runtime"))
+      (is (member required dependencies :test #'string=)
+          "ailh-management must depend on ~A" required))
+    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-protocols"
+                         "ailh-cli" "ailh-product" "ailh-product-adapter"
+                         "ailh-llm" "ailh-content" "ailh-security"
+                         "ailh-execution" "ailh-execution-adapters"
+                         "ailh-tools" "ailh-builtins" "ailh-agent"
+                         "ailh-persistence" "ailh-session" "ailh-agent-lifecycle"
+                         "ailh-orchestration" "ailh-skills" "ailh-workflow"
+                         "ailh-integrations" "ailh-observability"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "ailh-management must not depend on ~A" forbidden)))
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (control-asd (uiop:read-file-string
+                       (merge-pathnames "ailh-control.asd" root)))
+         (product-asd (uiop:read-file-string
+                       (merge-pathnames "ailh-product.asd" root)))
+         (root-asd (uiop:read-file-string
+                    (merge-pathnames "ailh.asd" root))))
+    (is (search "\"ailh-management\"" control-asd)
+        "ailh-control must depend on ailh-management")
+    (is (not (search "(:module \"management\"" control-asd))
+        "ailh-control must not keep a management module")
+    (is (search "\"ailh-management\"" product-asd)
+        "ailh-product must depend on ailh-management")
+    (is (search "\"ailh-management\"" root-asd)
+        "ailh.asd must register ailh-management for local loading"))
+  (dolist (pathname (%r501-files-under "src/management/"))
+    (let ((source (uiop:read-file-string pathname)))
+      (dolist (forbidden '("ailh-control" "ailh-services" "ailh-protocols"
+                           "ailh-cli" "ailh-product" "ailh-product-adapter"
+                           "ailh-llm" "ailh-content" "ailh-security"
+                           "ailh-execution" "ailh-execution-adapters"
+                           "ailh-tools" "ailh-builtins" "ailh-agent"
+                           "ailh-persistence" "ailh-session" "ailh-agent-lifecycle"
+                           "ailh-orchestration" "ailh-skills" "ailh-workflow"
+                           "ailh-integrations" "ailh-observability"))
+        (is (not (%r502-source-references-package-p source forbidden))
+            "management source ~A references out-of-scope package ~A"
+            (file-namestring pathname) forbidden))))
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (architecture (uiop:read-file-string
+                        (merge-pathnames "docs/architecture.md" root)))
+         (guide (uiop:read-file-string
+                 (merge-pathnames "docs/developer-guide.md" root))))
+    (dolist (token '("src/management/" "ailh-management"))
+      (is (search token architecture)
+          "architecture must document management extraction token ~A" token))
+    (dolist (token '("src/management/" "ailh-management"))
+      (is (search token guide)
+          "developer guide must document management extraction token ~A" token))))
+
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
                       "ailh-builtins" "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
-                      "ailh-product-adapter" "ailh-runtime" "ailh-control" "ailh-cli"
+                      "ailh-product-adapter" "ailh-runtime" "ailh-management"
+                      "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)

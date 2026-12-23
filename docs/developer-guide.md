@@ -73,6 +73,7 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - Workflow definitions, versioned DAG execution, durable projections, approvals, timers/signals, retry/compensation, and workflow persistence codecs live in standalone `ailh-workflow` (`src/workflow/`). It imports capability/protocol packages, public orchestration budget contracts, and the `ailh-skills` facade; it must not import orchestration internals or `ailh-control`/`ailh-runtime`/`ailh-services`/`ailh-cli`.
 - Skill definitions, registries, selection, descriptor loading, layered catalogs, lazy loader tool binding, and the skill definition adapter live in standalone `ailh-skills` (`src/skills/`). It imports kernel/foundation/LLM/tools/agent/session protocols only and must not import orchestration, workflow, or application/control packages.
 - `ailh-runtime` (`src/runtime/`, extracted from `ailh-control` in R5-02) is the standalone composition root for profile/config normalization, system assembly, capability registration, and runtime reports. Capability modules must not import `ailh-runtime`; runtime consumes capability systems plus the standalone `ailh-product-adapter` system and never imports control/services/management/protocols/observability/CLI/product packages.
+- `ailh-management` (`src/management/`, extracted from `ailh-control` in R5-03) owns layered profiles, bundles/health reports, local plugin store/management, and reload orchestration. It imports kernel/foundation plus public `ailh-runtime` APIs only; it must not import control/services/protocols, capability internals, or CLI/product packages. Invalid profile/store/reload/health operations signal management conditions (`invalid-management-profile`, `invalid-plugin-store`, `plugin-store-error`, `management-health-error`).
 
 ## 3.1 Refactoring freeze rule (R0–R6)
 
@@ -258,7 +259,8 @@ native compatibility tests may use implementation-specific helpers directly.
   `src/observability/` (`ailh-observability`); R5-02 extracted the runtime
   composition root into `src/runtime/` (`ailh-runtime`) and extracted
   `ailh-product-adapter` into its own ASDF system so runtime and control consume
-  it one-way.
+  it one-way; R5-03 extracted the management plane into `src/management/`
+  (`ailh-management`) with kernel/foundation/runtime dependencies only.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -419,7 +421,8 @@ demonstrate the complete path end-to-end offline.
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
 | Observability event/span bridge, OTLP exporters, provenance/cost hooks, evaluation/quality seams | `src/observability/` (`ailh-observability`) |
 | Runtime composition root, profile/config normalization, capability registration, runtime reports | `src/runtime/` (`ailh-runtime`) |
-| Management, control, services, protocols | `src/control/` (`ailh-control`) |
+| Management profiles/bundles, plugin store, health and reload | `src/management/` (`ailh-management`) |
+| Control plane, services, protocols | `src/control/` (`ailh-control`) |
 | CLI and interactive interfaces | `src/cli/` (`ailh-cli`) |
 | Full product umbrella | `ailh-product` |
 | Emacs interface | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
@@ -436,7 +439,7 @@ t/
 ├── fixtures/                  # deterministic test data
 ├── kernel/, foundation/, llm/, content/, security/, execution/, tools/, builtins/, agent/,
 │   session/, agent-lifecycle/, orchestration/, integrations/, observability/, runtime/,
-│   control/, cli/, plugins/, acceptance/, conformance/, architecture/
+│   management/, control/, cli/, plugins/, acceptance/, conformance/, architecture/
 ├── property/                  # property-style invariants (:ailh-property)
 ├── portability/               # adapter/encoding portability (:ailh-portability)
 └── stress/                    # bounded stress workloads (:ailh-stress)
@@ -467,6 +470,14 @@ uncertain policy handling, timeout/cancellation, sandbox/quota/isolation
 policy, audit correlation, external adapter errors, and portability
 boundaries. `ailh-tools` tests stay under `t/tools/`, and first-party built-in
 tool tests live under `t/builtins/`.
+
+Management changes must extend
+`t/management/management-extraction-tests.lisp` (`:ailh-management`) and keep
+the existing profile/plugin/health tests in `t/management/m24-tests.lisp`
+(`:ailh-management-m24`). Cover layered profile composition/errors, plugin
+store operations/errors, runtime bundle/health reports, reload helpers, and
+`management-health-error` validation; architecture tests enforce that
+management has no control/services/protocols or capability-internal imports.
 
 Runtime composition changes must extend
 `t/runtime/runtime-composition-tests.lisp` (`:ailh-runtime`) and keep the

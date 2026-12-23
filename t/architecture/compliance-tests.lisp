@@ -167,7 +167,7 @@
 (defun %compliance-test-directories ()
   '("support" "kernel" "foundation" "llm" "content" "security" "execution" "tools"
     "builtins" "agent" "session" "agent-lifecycle" "orchestration" "integrations"
-    "observability" "runtime" "control" "cli" "plugins" "acceptance" "property" "portability"
+    "observability" "runtime" "management" "control" "cli" "plugins" "acceptance" "property" "portability"
     "stress" "conformance" "architecture"))
 
 (test tests-are-organized-by-module
@@ -186,7 +186,7 @@
       (dolist (module '("support" "kernel" "foundation" "llm" "content" "security"
                         "execution" "tools" "builtins" "agent" "session"
                         "agent-lifecycle" "orchestration" "integrations"
-                        "observability" "runtime" "control" "cli" "plugins" "acceptance" "property"
+                        "observability" "runtime" "management" "control" "cli" "plugins" "acceptance" "property"
                         "portability" "stress" "conformance" "architecture"))
         (is (search (format nil "(:module \"~A\"" module) asdf-text)
             "ailh-tests.asd must register module ~A" module)))))

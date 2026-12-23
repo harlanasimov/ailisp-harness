@@ -29,6 +29,7 @@
                       "ailh-observability"
                       "ailh-product-adapter"
                       "ailh-runtime"
+                      "ailh-management"
                       "ailh-control"
                       "ailh-cli"
                       "ailh-product"

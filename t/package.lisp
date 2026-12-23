@@ -350,11 +350,11 @@
                 #:http-provider-attribution-headers #:http-provider-diagnostics #:deepseek-provider #:make-deepseek-provider #:openai-compatible-provider #:make-openai-compatible-provider
                 #:make-provider-from-config #:install-provider-from-config)
   (:import-from #:ailh-management
-                #:invalid-management-profile #:plugin-store-error #:+management-profile-keys+ #:+profile-keys+ #:+profile-composition-control-keys+ #:profile-layer-name
+                #:management-health-error #:invalid-management-profile #:invalid-plugin-store #:plugin-store-error #:+management-profile-keys+ #:+profile-keys+ #:+profile-composition-control-keys+ #:profile-layer-name
                 #:profile-composition-layers #:profile-composition-effective #:profile-composition-name #:profile-composition-names #:read-safe-profile-file #:validate-profile-plist
                 #:compose-profile #:profile-composition-dump #:default-profile-config-dump #:profile-config-schema #:make-plugin-store #:plugin-store-descriptors
                 #:plugin-store-find-descriptor #:plugin-install #:plugin-install-system #:plugin-remove #:plugin-why #:plugin-doctor
-                #:plugin-reload #:plugin-restart #:plugin-store-upgrade #:management-health-report #:runtime-reload-all #:format-health-report)
+                #:plugin-reload #:plugin-restart #:plugin-store-upgrade #:runtime-health-report #:management-health-report #:runtime-reload-all #:format-health-report)
   (:import-from #:ailh-observability
                 #:observability-error #:invalid-otlp-config #:otlp-export-error #:make-otlp-exporter #:otlp-exporter-endpoint #:otlp-exporter-traces-endpoint #:otlp-exporter-metrics-endpoint
                 #:otlp-export-events #:otlp-export-session-log #:otlp-trace-payload #:otlp-metrics-payload #:session-telemetry-summary #:otlp-export-traces
