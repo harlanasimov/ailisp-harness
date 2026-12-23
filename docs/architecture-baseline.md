@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), and the configuration-ownership cleanup (ADR-0139)
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), and the ASDF granularity split (ADR-0140)
 from the current production tree:
 
 | Metric | Baseline |
@@ -174,6 +174,14 @@ implementation and its old condition classes while adding the minimal kernel
 configuration protocol (`config-protocol.lisp`): kernel exports drop from 392
 to 365 and production source drops to 104631 lines across 399 files, with 5365
 total exports, 37 packages, 211 edges, and 0 cycles; residual waivers: none.
+The ASDF granularity split (ADR-0140) makes `ailh-platform`, `ailh-llm-providers`,
+`ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, and
+`ailh-context-bridge` standalone systems with exact package-derived direct
+dependencies (31 production module systems, 35 canonical ASDF systems
+including entry/umbrella/example/tests) and adds the system-vs-package
+boundary tests; package graph, exports, and production source metrics are
+unchanged (37 packages, 211 edges, 0 cycles, 5365 exports, 399 source files,
+104631 production lines).
 The canonical imports add package edges even though a package and its
 compatibility re-exports are removed. The reviewed mapping and approved split
 budgets are in the
@@ -246,8 +254,11 @@ exceptions** after the R6-06 closeout and ADR-0138 compatibility cleanup:
 The complete edge list and closeout rationale are in
 [Package Dependency Graph](package-dependencies.md). The architecture tests
 fail on new package cycles, unlisted forbidden edges, stale exceptions, or a new
-production package without a target-layer classification. Residual architecture
-waivers: none.
+production package without a target-layer classification. The system-vs-package
+test (`t/architecture/system-boundary-tests.lisp`) additionally fails on ASDF
+system cycles, package ownership drift, or any module `.asd` direct dependency
+that differs from its package dependency set. Residual architecture waivers:
+none.
 
 ## 6. Refactoring freeze rule (R0–R6)
 

@@ -2,7 +2,7 @@
   :description "AILisp Harness execution core."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-security")
+  :depends-on ("ailh-kernel" "ailh-platform" "ailh-security")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/execution"
   :serial t

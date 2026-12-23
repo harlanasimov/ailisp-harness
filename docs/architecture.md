@@ -21,15 +21,21 @@ its module files directly and one subdirectory per subpackage.
 
 | ASDF system | Source directory | Responsibility |
 | --- | --- | --- |
-| `ailh-kernel` | `src/kernel/` | platform primitives and minimal plugin kernel |
-| `ailh-foundation` | `src/foundation/` | config, event registry, definition registry, JSON, IR, transport, telemetry |
-| `ailh-llm` | `src/llm/` | provider-neutral LLM gateway and concrete providers |
+| `ailh-platform` | `src/kernel/platform/` | portable platform runtime: injectable clocks/deadlines/locks/atomics/threads/schedulers/cancellation, host runtime-adapter protocol, native SBCL adapter and fake adapter; no ASDF dependencies |
+| `ailh-kernel` | `src/kernel/` | minimal plugin kernel: lifecycle, effects/scopes, services, typed events, plugin-local config and minimal configuration protocol, transactions, introspection, loader; depends only on `ailh-platform` |
+| `ailh-foundation` | `src/foundation/` | config, event registry, definition registry, JSON, IR, transport, telemetry shared contracts; depends on `ailh-kernel` and `ailh-platform` |
+| `ailh-llm` | `src/llm/` | provider-neutral LLM gateway, content blocks, streaming, routing, retries; never depends on concrete providers |
+| `ailh-llm-providers` | `src/llm/providers/` | concrete DeepSeek/OpenAI-compatible HTTP/SSE provider adapters, credentials, provider config/factory, capabilities, diagnostics; standalone concrete-adapter system depending on `ailh-llm` |
 | `ailh-security` | `src/security/` | principals, policies, decisions with audit levels, unified authorization/approval/governance pipeline, capabilities, and context injection |
 | `ailh-execution` | `src/execution/` | execution core, backends, profiles, and execution ledger |
 | `ailh-execution-adapters` | `src/execution/adapters/` | terminal, browser/computer-use, worktree, and run-code adapters with validated configuration |
 | `ailh-tools` | `src/tools/` | tool contracts and guarded pipeline |
 | `ailh-builtins` | `src/builtins/` | first-party built-in tool definitions/handlers, web configuration/transport seam, catalog registration and permissions |
-| `ailh-agent` | `src/agent/` | agent runtime, shared runtime protocol (`protocol/`), hooks, event loop, owner-domain event codecs (`codec/`), context governance |
+| `ailh-agent-protocol` | `src/agent/protocol/` | provider/session/control-independent runtime protocol: run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations and run entry; depends only on `ailh-kernel` |
+| `ailh-agent` | `src/agent/` | event-sourced agent runtime, hooks, controls, turn/step state machine, trace; implements `ailh-agent-protocol` and depends on it, not on context/codec systems |
+| `ailh-agent-codec` | `src/agent/codec/` | owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry`; standalone system depending on `ailh-agent` |
+| `ailh-context` | `src/agent/context/` | pure prompt sections/registry, workspace instructions, token budgets, compaction policy/operations, overflow classification and artifact-to-event bridge; standalone system depending on protocol/content/foundation/kernel/LLM/platform |
+| `ailh-context-bridge` | `src/agent/context-bridge/` | agent-side session-log/event protocol specializations and `context-governor`; standalone system depending on `ailh-agent`, `ailh-agent-protocol`, `ailh-content`, `ailh-context`, `ailh-llm` |
 | `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, split recovery state/scanners/handlers, and adapters |
 | `ailh-session` | `src/session/` | sessions, durable session backends/handles, replay/inspection/query/export, session persistence adapter bridge and codec registrations |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
@@ -48,7 +54,13 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-product` | all of the above | complete product umbrella |
 
 Dependency direction is acyclic and follows the table order. `ailh.asd` is the
-product entry point (`ailh`) and loads the sibling system definitions.
+product entry point (`ailh`) and loads the sibling system definitions. There
+are 31 production module systems; each owns exactly one package except the
+shared-contract bundle `ailh-foundation` (seven packages), and `ailh-execution`
+owns `ailh-execution-core` for historical package compatibility. Every direct
+system dependency must exactly match the owning systems of its packages'
+`defpackage` imports and qualified `package:` references; `t/architecture/system-boundary-tests.lisp`
+enforces that contract, package ownership, and an acyclic system graph.
 `ailh-tests` (`ailh-tests.asd`) holds the FiveAM suite and test dependencies.
 Tests are organized under `t/` by module (`kernel/`, `foundation/`, `llm/`,
 `execution/`, `tools/`, `builtins/`, `agent/`, `session/`, `agent-lifecycle/`,
@@ -72,9 +84,9 @@ is explicit. The architecture decision is recorded in ADR-0101.
 
 | Layer | Target module | Current source ownership | Target action |
 | --- | --- | --- | --- |
-| L0 Platform and kernel | `kernel` | `src/kernel/`, `src/kernel/platform/` (`ailh-kernel`, `ailh-platform`) | Keep as the capability-free base |
+| L0 Platform and kernel | `kernel` | `src/kernel/`, `src/kernel/platform/` (`ailh-kernel`, `ailh-platform`) | Keep as the capability-free base: `ailh-platform` is a standalone dependency-free system and `ailh-kernel` depends only on it (ADR-0140) |
 | L1 Shared contracts | `foundation` | `src/foundation/config/`, `definition-registry/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` | Shared event/definition/runtime protocols; R1-04 adds the definition descriptor/registry contract |
-| L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | Keep provider adapters nested in the module |
+| L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | `ailh-llm` owns the provider-neutral gateway; `ailh-llm-providers` is a standalone concrete-adapter system depending on `ailh-llm` (ADR-0140) |
 | L2 Capability domain | `security` | `src/security/` (`ailh-security`) | Extracted in R3-01: principal/request, policy decision with audit level, policy manager, and capability lifecycle; R3-02 adds the unified authorization/governance/approval/constraint/audit pipeline; imports only kernel/foundation protocols, no execution backend implementation |
 | L2 Capability domain | `execution` | `src/execution/execution-core/` and `src/execution/adapters/` (`ailh-execution-core`, `ailh-execution-adapters`) | R3-01/R3-03 complete: execution-core is the protocol foundation; adapters live in the separate `ailh-execution-adapters` system and consume execution/tools/security protocols |
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Definitions/guarded pipeline only; since R3-03 `ailh-tools` depends on the execution protocol, not execution adapter implementations |
@@ -82,7 +94,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, durable memory/file session backends and handles, and the shared persistence adapter bridge; attachments live in the shared content module |
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
-| L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
+| L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Five standalone ASDF systems since ADR-0140: protocol depends only on kernel; `agent` implements protocol; codec depends on agent; context depends on protocol/content/foundation/kernel/LLM/platform; context-bridge depends on agent/protocol/content/context/LLM |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 474-export facade (386 core + 88 retained subagent) and responsibility-split source modules; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
 | L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
@@ -199,19 +211,28 @@ forbidden-edge baseline) is recorded in
 
 ### ASDF system extraction rule
 
-- Keep existing coarse systems; make module boundaries strict with packages,
-  directories, protocols, and architecture tests first.
-- Promote code to a new ASDF system only when it has an independent dependency
+- Every production package boundary outside the intentional
+  `ailh-foundation` shared-contract bundle has its own root `.asd` system
+  (ADR-0140); `ailh-platform` and `ailh-kernel` are separate systems,
+  `ailh-llm` and `ailh-llm-providers` are separate systems, and the agent
+  protocol/codec/context/context-bridge packages are separate systems.
+- A module system's direct `:depends-on` must exactly equal the owning systems
+  of its packages' `defpackage` imports plus qualified `package:` references;
+  do not add broad convenience dependencies or hide packages inside another
+  system's `:components`, and keep `ailh-product` equal to all production module
+  systems. `t/architecture/system-boundary-tests.lisp` enforces this contract and
+  rejects system cycles.
+- Promote new code to a new ASDF system when it has an independent dependency
   direction, optional loading requirement, distribution seam, or replaceable
-  implementation boundary. Otherwise keep a package/directory boundary inside
-  the existing system.
+  implementation boundary; otherwise keep a package/directory boundary inside
+  the existing system until the extraction gate.
 - Do not copy the many micro-systems proposed by individual RFCs into one
   product. The target modules and extraction tasks are those in the
   [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md).
 - Every new system uses the `ailh-` lowercase kebab-case naming convention,
   shares `VERSION`, declares `AGPL-3.0-only`, delegates `test-op` to
   `ailh-tests`, aligns its source directory with its package, and must pass the
-  package-cycle and layer guards.
+  package-cycle, system-boundary, and layer guards.
 - Planned modules remain logical targets until their roadmap task gate; no
   placeholder system is added ahead of the extraction task.
 
@@ -910,54 +931,69 @@ M25.3 added advanced execution services over the existing tool pipeline:
 ```
 
 The kernel is the foundation: it must remain independent of any specific
-capability. Dependency direction is strictly one-way: `config`, `json`, and
-`ir` depend only on the kernel, `transport` depends on the kernel and `json`,
-and `tools` depends on `ir`. Configuration consumers in `runtime`,
-`providers`, `builtins`, `execution-adapters`, `integrations`, `content`, and
-`management` depend on `config`, never the reverse. `execution-core` is the
-execution domain foundation above kernel/platform/security and below
-`execution-adapters`, `tools`, `orchestration`, and `runtime`; the concrete
-`execution-adapters` system depends on execution-core, tools, and security
-protocols while tools depends on execution-core only; `agent-lifecycle`
-builds on `agent`, `ir`, `llm`, `session`, and `persistence` and is consumed by
-the top-level `runtime` assembly. `llm` and `providers` depend on `ir` (providers also on
-`json`, `transport`, and `llm`) but never on `tools`. `content` builds only on shared config/kernel/LLM/platform contracts and is
-consumed by context, context-bridge, builtins, services, and runtime; `agent`
-builds on `tools`, `llm`, `content`, and the transport cancellation protocol.
-`context`, `session`, `orchestration`, `control`, `protocols`, `integrations`,
-`builtins`, and `observability` are consumers above those foundations (control
-also depends on session for inspection; context integrates through agent
-controller seams and `ailh-content` rather than agent depending on context). Future interfaces build on top of
-these layers (or ship as plugins), never inside the kernel.
+capability. Dependency direction is strictly one-way and exact: `ailh-platform`
+has no dependencies, `ailh-kernel` depends only on `ailh-platform`, and
+foundation packages depend only on kernel/platform contracts. `ailh-llm`
+depends on foundation/kernel/platform and never on `ailh-llm-providers`;
+providers are a standalone concrete-adapter system depending on `ailh-llm`.
+`ailh-agent-protocol` depends only on the kernel; `ailh-agent` implements it
+and depends on protocol/foundation/kernel/LLM/platform/tools without depending
+on codec/context/context-bridge; `ailh-agent-codec` depends on agent;
+`ailh-context` depends on protocol/content/foundation/kernel/LLM/platform; and
+`ailh-context-bridge` depends on agent/protocol/content/context/LLM.
+`execution-core` is the execution domain foundation above
+kernel/platform/security and below `execution-adapters`, `tools`,
+`orchestration`, and `runtime`; `execution-adapters` also uses the kernel
+cleanup helper; `agent-lifecycle` builds on agent/protocol/LLM/session/
+persistence; `content`, `security`, `tools`, `builtins`, `persistence`,
+`session`, `orchestration`, `skills`, `workflow`, `integrations`,
+`observability`, `runtime`, `control`, `services`, `protocols`, and `cli` each
+declare only their actual package-owner dependencies. The complete exact
+system graph is enforced by `system-vs-package-dependency-boundaries` instead
+of being duplicated in prose. Future interfaces build on top of these layers
+(or ship as plugins), never inside the kernel.
 
 ## Source layout and ASDF systems
 
-Each capability system is defined in its own `ailh-capability.asd` file at the
-repository root. The source tree under `src/` is organized by system: files for
-the primary package sit directly in `src/capability/`, and subpackages live
-in named subdirectories. `ailh.asd` defines the product entry point (`ailh`)
-and loads the sibling system definitions. Source files stay below 1000 lines
-and package definitions below 600 lines; larger modules are split into
-same-package companion files registered in the owning `.asd` system.
+Every production module is defined in its own `ailh-<module>.asd` file at the
+repository root and owns one package (except `ailh-foundation`, the shared
+seven-package contract bundle, and the retained `ailh-execution` system owning
+package `ailh-execution-core`). The source tree under `src/` is therefore
+organized one package per directory: `src/kernel/platform/` is the standalone
+`ailh-platform` system, `src/llm/providers/` is the standalone
+`ailh-llm-providers` system, and `src/agent/{protocol,codec,context,context-bridge}/`
+are standalone `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, and
+`ailh-context-bridge` systems. `ailh.asd` defines the product entry point
+(`ailh`) and loads the sibling system definitions; `ailh-product` depends on
+all 31 production module systems. Source files stay below 1000 lines and
+package definitions below 600 lines; larger modules are split into same-package
+companion files registered in the owning `.asd` system.
 
-System and package names use lowercase kebab-case with the `ailh-` prefix
-(for example `ailh-execution-core`, `ailh-execution-adapters`,
-`ailh-agent-lifecycle`, `ailh-event-registry`, and `ailh-llm-providers`),
-keeping source layout, ASDF systems, and packages aligned.
+System and package names use lowercase kebab-case with the `ailh-` prefix,
+keeping source layout, ASDF systems, and packages aligned. Direct `.asd`
+`:depends-on` declarations are derived from package imports plus qualified
+`package:` references and are checked exactly by
+`t/architecture/system-boundary-tests.lisp`; ASDF `:components` traversal (not
+filesystem scanning) decides package ownership, so removed module directories
+cannot satisfy or pollute a system.
 
 | System | Path | Responsibility |
 | --- | --- | --- |
-| `ailh-kernel` | `src/kernel/` | Injectable platform primitives and host runtime adapter (`src/kernel/platform/`) plus the core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
-| `ailh-foundation` | `src/foundation/` | Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
-| `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
+| `ailh-platform` | `src/kernel/platform/` | Standalone platform system (`ailh-platform.asd`, no ASDF dependencies): injectable platform protocol, native SBCL runtime adapter, fake runtime adapter, clocks/deadlines, locks/atomics/threads, scheduler, cancellation, and host helper facade |
+| `ailh-kernel` | `src/kernel/` | Standalone minimal plugin kernel depending only on `ailh-platform`: lifecycle, effects/scopes, services, typed events, plugin-local config and minimal configuration protocol, transactions, introspection, loader |
+| `ailh-foundation` | `src/foundation/` | Shared contract bundle depending on `ailh-kernel` and `ailh-platform`: Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
+| `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
+| `ailh-llm-providers` | `src/llm/providers/` | Standalone concrete-adapter system (`ailh-llm-providers.asd`) depending on `ailh-llm`/foundation/kernel/platform: DeepSeek/OpenAI-compatible HTTP/SSE adapters, credential resolution, provider config/factory, capabilities, diagnostics |
 | `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, unified authorization/approval/governance pipeline with correlated audit records, context injection, and policy definition descriptor adapter |
 | `ailh-execution` | `src/execution/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`); consumes the `ailh-security` protocol |
 | `ailh-execution-adapters` | `src/execution/adapters/` | Terminal (`terminal.lisp`), browser/computer-use (`adapters.lisp`), worktree (`worktree.lisp`), and run-code (`run-code.lisp`) adapters plus validated configuration, executable discovery, the `advanced-execution` facade, and execution-core port methods (`advanced-protocol.lisp`); separate ASDF system above `ailh-execution` and `ailh-tools` |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution`), not adapter implementations |
 | `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), advanced execution through the `ailh-execution-core` adapter port, web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; standalone ASDF system with no control, runtime, or concrete-adapter dependency |
-| `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and pure context primitives (`context/`) plus agent-side context bridge (`context-bridge/`); implements `ailh-agent-protocol` |
-| `ailh-agent-protocol` | `src/agent/protocol/` | Provider-, session-, and control-independent agent runtime protocol: run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry; package boundary inside the `ailh-agent` ASDF system |
-| `ailh-agent-codec` | `src/agent/codec/` | Owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry`; package boundary inside the `ailh-agent` ASDF system |
+| `ailh-agent-protocol` | `src/agent/protocol/` | Standalone protocol system (`ailh-agent-protocol.asd`, depends only on kernel): run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry |
+| `ailh-agent` | `src/agent/` | Standalone agent runtime (`ailh-agent.asd`): event-sourced agent, hooks, controls, turn/step state machine, trace, and protocol implementation; no longer hosts protocol/codec/context/context-bridge modules |
+| `ailh-agent-codec` | `src/agent/codec/` | Standalone codec system (`ailh-agent-codec.asd`, depends on `ailh-agent` and shared contracts): owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry` |
+| `ailh-context` | `src/agent/context/` | Standalone pure context system (`ailh-context.asd`, depends on protocol/content/foundation/kernel/LLM/platform): prompt sections/registry, instructions, token meter/budgets, compaction, overflow, and artifact-to-event bridge |
+| `ailh-context-bridge` | `src/agent/context-bridge/` | Standalone agent bridge system (`ailh-context-bridge.asd`, depends on agent/protocol/content/context/LLM): concrete session-log/event protocol specializations and `context-governor` |
 | `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, split recovery state/scanners/handlers, session adapter protocol, and domain-owned codec/snapshot registry |
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
@@ -971,7 +1007,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-services` | `src/services/` | Standalone application facade (`package`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): safe headless profile loading, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, console helpers, export/reload/report/plugin facades |
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, reports, human commands, handlers, and transports; depends only on `ailh-services` and `ailh-protocols` |
-| `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
+| `ailh-product` | all production module systems | Complete product umbrella depending exactly on all 31 production module systems above |
 | `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
 | `ailh-plugin-example` | `plugins/example/` | Isolated example plugin |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
@@ -979,7 +1015,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | `scripts/*` | `scripts/` | Benchmark, coverage gate, reproducible archive/executable builders, release smoke checks, and `check.sh` orchestration |
 
 
-Load order inside the core system is serial:
+Load order inside `ailh-kernel` is serial:
 
 1. `package.lisp` — exports the public kernel API.
 2. `version.lisp` — runtime version/release metadata and runtime info.
@@ -1249,35 +1285,30 @@ Load order inside `ailh-agent-protocol` (`src/agent/protocol/`) is serial:
    generic functions.
 8. `lifecycle.lisp` — lifecycle observation and runtime run entry generics.
 
-Load order inside `ailh-agent` is serial:
+`ailh-agent` depends on the standalone `ailh-agent-protocol` system (which
+loads first as a separate ASDF component). Its own serial load order is:
 
-1. `protocol/` — `ailh-agent-protocol`, loaded before the agent package so the
-   run-state/context protocol symbols can be imported directly;
-   `event-log.lisp` adds the context log/event protocol generics.
-2. `package.lisp` — imports protocol and platform symbols and exports the
+1. `package.lisp` — imports protocol and platform symbols and exports the
    public agent API.
-3. `conditions.lisp` — agent/event/log condition hierarchy.
-4. `event.lisp` — `session-event` classes, validation, constructors.
-5. `event-governance.lisp` — context-governance events (`compaction-event`, `artifact-event`, `instruction-event`, `extension-event`).
-6. `log.lisp` — `session-log`, append/freeze/validation, registered
+2. `conditions.lisp` — agent/event/log condition hierarchy.
+3. `event.lisp` — `session-event` classes, validation, constructors.
+4. `event-governance.lisp` — context-governance events (`compaction-event`, `artifact-event`, `instruction-event`, `extension-event`).
+5. `log.lisp` — `session-log`, append/freeze/validation, registered
    model-message projection handlers and runner, recovery, and conversation
    projection.
-7. `codec/` — `ailh-agent-codec`: shared payload codecs, registered built-in
-   session event encoders/decoders, version/upcaster wiring, and session-log
-   forms compatible with the existing wire format.
-8. `conversation.lisp` — `conversation` (standalone or event-backed).
-9. `trace.lisp` — steps, event-to-trace projection, `agent-trace-log`, log replay.
-10. `controls.lisp` — platform cancellation-token imports and inbox queues
-    over platform locks.
-11. `hooks.lisp` — `agent-hook-set` and callback validation.
-12. `agent.lisp` — `agent`, `make-agent`, control helpers, `agent-run-result`.
-13. `state.lisp` — concrete `make-agent-run-state` validation and
+6. `conversation.lisp` — `conversation` (standalone or event-backed).
+7. `trace.lisp` — steps, event-to-trace projection, `agent-trace-log`, log replay.
+8. `controls.lisp` — platform cancellation-token imports and inbox queues
+   over platform locks.
+9. `hooks.lisp` — `agent-hook-set` and callback validation.
+10. `agent.lisp` — `agent`, `make-agent`, control helpers, `agent-run-result`.
+11. `state.lisp` — concrete `make-agent-run-state` validation and
     `%transition-run-state` adapter over protocol transitions.
-14. `loop-steps.lisp` — state/event helpers, retry/permission/tool-outcome
+12. `loop-steps.lisp` — state/event helpers, retry/permission/tool-outcome
     handling, model/stream request steps, protocol context hooks/tool dispatch,
     and parallel batches.
-15. `loop.lisp` — steer/followup draining, turn orchestration, and `run-agent`.
-16. `runtime-protocol.lisp` — agent implementations of runtime event query,
+13. `loop.lisp` — steer/followup draining, turn orchestration, and `run-agent`.
+14. `runtime-protocol.lisp` — agent implementations of runtime event query,
     tool definition/dispatch, lifecycle observations, and `agent-runtime-run`.
 
 Load order inside `ailh-agent-codec` (`src/agent/codec/`) is serial:
@@ -2032,10 +2063,13 @@ layered configuration in favor of a minimal kernel configuration protocol.
 The current reproducible metrics are 37 packages, 211 package edges, 0 cycles,
 5365 exported symbols, 399 production Lisp source files, and 104631 production
 lines (see [Architecture Baseline Metrics](architecture-baseline.md)).
-The full quality gate passes with zero compiler warnings, including 18720
-FiveAM checks (18718 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
+The full quality gate passes with zero compiler warnings, including 18944
+FiveAM checks (18942 pass, 2 opt-in live-provider skips, 0 failures), Emacs,
 CLI smoke, documentation consistency, benchmark, coverage (66.1%), and release
-checks.
+checks. The ASDF granularity split (ADR-0140) then promoted platform, providers,
+and the four agent subpackages to standalone systems with exact package-derived
+dependencies and added system-vs-package boundary tests without changing the
+package graph, exports, or production source metrics.
 
 ## Post-R6 compatibility cleanup (ADR-0138)
 
@@ -2089,6 +2123,37 @@ passes that composition to `make-kernel`. The old kernel `layered-config`,
 `config-layer`, `effective-config`, dump/renderer functions, and associated
 kernel config conditions were removed; their validation and precedence coverage
 now lives in `ailh-config` tests.
+
+## ASDF system granularity and package boundaries (ADR-0140)
+
+Post-R6 hardening promotes previously bundled package boundaries into standalone
+ASDF systems so package ownership, source directories, and ASDF systems are
+one-to-one:
+
+- `ailh-platform` (`src/kernel/platform/`, `ailh-platform.asd`) is a
+  dependency-free system; `ailh-kernel` depends only on it.
+- `ailh-llm-providers` (`src/llm/providers/`, `ailh-llm-providers.asd`) is a
+  standalone concrete-adapter system; `ailh-llm` never depends on it.
+- `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, and
+  `ailh-context-bridge` are standalone systems in `src/agent/{protocol,codec,context,context-bridge}/`;
+  `ailh-agent` depends on `ailh-agent-protocol` but not on the codec/context
+  systems.
+- Every production module system's `:depends-on` list is the exact set of
+  owning systems for its packages' `defpackage` imports plus qualified
+  `package:` references; obsolete broad dependencies in control/runtime/
+  observability/management/security/plugin boundaries were removed.
+- `t/architecture/system-boundary-tests.lisp`
+  (`system-vs-package-dependency-boundaries`) derives package ownership from
+  the ASDF component tree, checks every direct system dependency in both
+  directions, rejects system cycles, asserts the single-package rule (with the
+  documented `ailh-foundation` bundle and `ailh-execution` ->
+  `ailh-execution-core` package exception), and requires `ailh-product` to
+  depend on exactly all 31 production module systems.
+
+The package dependency graph, exports, and production source metrics are
+unchanged by the system split (37 packages, 211 edges, 0 cycles, 5365 exports,
+399 source files, 104631 lines). All existing CLI, profile, control/ACP/SDK,
+session, and event compatibility surfaces remain unchanged.
 
 ## Packages
 

@@ -2,7 +2,7 @@
   :description "AILisp Harness persistence protocols, stores, recovery, and adapters."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation")
+  :depends-on ("ailh-kernel" "ailh-platform")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/persistence"
   :serial t

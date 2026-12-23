@@ -2,7 +2,7 @@
   :description "AILisp Harness external MCP and LSP integrations."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-tools" "ailh-agent" "ailh-llm")
+  :depends-on ("ailh-context" "ailh-foundation" "ailh-kernel" "ailh-platform" "ailh-tools")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/integrations"
   :serial t

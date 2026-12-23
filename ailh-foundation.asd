@@ -2,7 +2,7 @@
   :description "AILisp Harness shared foundation and infrastructure."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel")
+  :depends-on ("ailh-kernel" "ailh-platform")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/foundation"
   :serial t

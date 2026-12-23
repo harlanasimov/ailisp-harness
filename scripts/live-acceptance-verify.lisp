@@ -8,7 +8,9 @@
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
     (asdf:load-system "ailh-control")
-    (asdf:load-system "ailh-llm")))
+    (asdf:load-system "ailh-management")
+    (asdf:load-system "ailh-integrations")
+    (asdf:load-system "ailh-llm-providers")))
 
 (defpackage #:ailh-live-acceptance
   (:use #:cl)

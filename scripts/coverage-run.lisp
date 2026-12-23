@@ -12,7 +12,8 @@
   (let ((*standard-output* *error-output*)
         (*compile-verbose* nil)
         (*load-verbose* nil))
-    (dolist (system '("ailh-kernel"
+    (dolist (system '("ailh-platform"
+                      "ailh-kernel"
                       "ailh-foundation"
                       "ailh-security"
                       "ailh-tools"
@@ -20,8 +21,13 @@
                       "ailh-execution-adapters"
                       "ailh-builtins"
                       "ailh-llm"
+                      "ailh-llm-providers"
                       "ailh-content"
+                      "ailh-agent-protocol"
                       "ailh-agent"
+                      "ailh-agent-codec"
+                      "ailh-context"
+                      "ailh-context-bridge"
                       "ailh-persistence"
                       "ailh-session"
                       "ailh-orchestration"

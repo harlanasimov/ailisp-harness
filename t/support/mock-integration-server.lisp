@@ -8,11 +8,11 @@
        (root (uiop:pathname-parent-directory-pathname tests-dir)))
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
-    (asdf:load-system "ailh-llm")))
+    (asdf:load-system "ailh-foundation")))
 
 (defpackage #:ailh-tests-mock
   (:use #:cl)
-  (:import-from #:ailh-llm-providers
+  (:import-from #:ailh-json
                 #:make-json-object
                 #:json-object-p
                 #:json-object-get

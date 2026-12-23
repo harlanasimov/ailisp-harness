@@ -174,6 +174,7 @@
     :pathname "architecture"
     :serial t
     :components ((:file "architecture-tests")
+                 (:file "system-boundary-tests")
                  (:file "package-graph-tests")
                  (:file "architecture-metrics-tests")
                  (:file "compliance-tests")

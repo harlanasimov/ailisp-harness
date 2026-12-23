@@ -2,7 +2,7 @@
   :description "AILisp Harness durable sequential and versioned DAG workflows."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-security" "ailh-agent" "ailh-session" "ailh-persistence" "ailh-skills" "ailh-orchestration")
+  :depends-on ("ailh-agent" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-orchestration" "ailh-persistence" "ailh-platform" "ailh-security" "ailh-session" "ailh-skills")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/workflow"
   :serial t

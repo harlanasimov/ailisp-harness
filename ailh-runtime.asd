@@ -2,7 +2,7 @@
   :description "AILisp Harness runtime composition root: profile/config normalization, assembly, capability registration, and runtime reports."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content" "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters" "ailh-builtins" "ailh-agent" "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration" "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-product-adapter")
+  :depends-on ("ailh-agent" "ailh-agent-lifecycle" "ailh-builtins" "ailh-content" "ailh-context" "ailh-context-bridge" "ailh-execution" "ailh-execution-adapters" "ailh-foundation" "ailh-integrations" "ailh-kernel" "ailh-llm" "ailh-orchestration" "ailh-platform" "ailh-product-adapter" "ailh-security" "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/runtime"
   :serial t

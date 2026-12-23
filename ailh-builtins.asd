@@ -2,7 +2,7 @@
   :description "AILisp Harness first-party built-in tool catalog."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-security" "ailh-content" "ailh-tools" "ailh-execution")
+  :depends-on ("ailh-content" "ailh-execution" "ailh-foundation" "ailh-kernel" "ailh-platform" "ailh-tools")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/builtins"
   :serial t

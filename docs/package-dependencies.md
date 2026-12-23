@@ -180,6 +180,24 @@ adapter port, the prior `ailh-integrations -> ailh-llm-providers` edge is
 removed by shared `ailh-transport` HTTP/redaction ownership, and the
 compatibility cleanup adds no alias package or re-export exception.
 
+## ASDF system-to-package dependency contract (ADR-0140)
+
+The package graph above is unchanged by the post-R6 ASDF granularity split:
+`ailh-platform`, `ailh-llm-providers`, `ailh-agent-protocol`,
+`ailh-agent-codec`, `ailh-context`, and `ailh-context-bridge` became standalone
+systems, and all production module `.asd` files now declare exactly the owning
+systems of their packages' `defpackage` imports plus qualified `package:`
+references (qualified references are not edges in the package-import script
+above, so the system check scans source text for them as well). The
+`t/architecture/system-boundary-tests.lisp` test
+(`system-vs-package-dependency-boundaries`) derives package ownership from ASDF
+`:components`, checks every direct `:depends-on` set in both directions, rejects
+system cycles, enforces one package per system (except the seven-package
+`ailh-foundation` shared bundle and `ailh-execution` owning
+`ailh-execution-core`), and requires `ailh-product` to depend on all 31
+production module systems. The package graph remains 37 packages, 211 edges, and
+0 cycles.
+
 ## Related documents
 
 - [Architecture](architecture.md) and [target ownership/dependency matrix](architecture.md#target-module-ownership-and-dependency-matrix-r0)

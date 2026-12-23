@@ -3,7 +3,9 @@
 (let* ((root (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*))))
   (asdf:load-asd (merge-pathnames "ailh.asd" root))
   (asdf:load-system "ailh-control")
-  (asdf:load-system "ailh-llm"))
+  (asdf:load-system "ailh-observability")
+  (asdf:load-system "ailh-runtime")
+  (asdf:load-system "ailh-llm-providers"))
 
 (defpackage #:ailh-benchmark
   (:use #:cl)

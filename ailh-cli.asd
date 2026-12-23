@@ -2,7 +2,7 @@
   :description "AILisp Harness headless CLI and interactive interfaces."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-services" "ailh-protocols")
+  :depends-on ("ailh-protocols" "ailh-services")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/cli"
   :serial t

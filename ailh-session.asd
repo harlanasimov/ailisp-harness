@@ -2,7 +2,7 @@
   :description "AILisp Harness sessions and session persistence bridge."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-tools" "ailh-agent" "ailh-persistence")
+  :depends-on ("ailh-agent" "ailh-agent-codec" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-persistence" "ailh-platform")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/session"
   :serial t

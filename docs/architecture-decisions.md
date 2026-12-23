@@ -6585,3 +6585,94 @@ responsibility ambiguous.
   18720 FiveAM checks (18718 pass, 2 opt-in live-provider skips, 0 failures),
   Emacs 7/7, CLI smoke, documentation consistency, benchmark, coverage
   (66.1%; minimum 40%), and reproducible release checks.
+
+## ADR-0140: Align ASDF system granularity with package boundaries
+
+**Status:** Accepted (post-R6 architecture hardening)
+
+**Context:** ADR-0094 established one package per module and aligned source
+directories and names, but several production packages remained bundled as
+modules inside coarser ASDF systems: `ailh-platform` lived in `ailh-kernel.asd`,
+`ailh-llm-providers` lived in `ailh-llm.asd`, and `ailh-agent-protocol`,
+`ailh-agent-codec`, `ailh-context`, and `ailh-context-bridge` lived in
+`ailh-agent.asd`. Loading a system therefore built/loaded packages that were not
+part of its declared dependency surface, and some `.asd` files retained broad
+convenience dependencies (for example `ailh-control` listed runtime, management,
+observability, and capability systems whose packages it never imported), while
+`ailh-llm` and `ailh-product-adapter` were missing direct owning-system
+dependencies. The package graph was already acyclic and enforced separately, but
+there was no automated contract between package dependencies and ASDF
+`:depends-on` declarations.
+
+**Decision:**
+
+- Promote every production package boundary outside the intentional
+  `ailh-foundation` shared-contract bundle (seven packages) to its own ASDF
+  system in a root `ailh-<system>.asd` file:
+  - `ailh-platform` (`src/kernel/platform/`, no ASDF dependencies);
+  - `ailh-llm-providers` (`src/llm/providers/`, depends on `ailh-llm`,
+    `ailh-foundation`, `ailh-kernel`, `ailh-platform`);
+  - `ailh-agent-protocol` (`src/agent/protocol/`, depends only on
+    `ailh-kernel`);
+  - `ailh-agent-codec` (`src/agent/codec/`, depends on `ailh-agent`,
+    `ailh-foundation`, `ailh-kernel`, `ailh-llm`);
+  - `ailh-context` (`src/agent/context/`, depends on `ailh-agent-protocol`,
+    `ailh-content`, `ailh-foundation`, `ailh-kernel`, `ailh-llm`,
+    `ailh-platform`);
+  - `ailh-context-bridge` (`src/agent/context-bridge/`, depends on
+    `ailh-agent`, `ailh-agent-protocol`, `ailh-content`, `ailh-context`,
+    `ailh-llm`).
+- Remove the moved modules from `ailh-kernel.asd`, `ailh-llm.asd`, and
+  `ailh-agent.asd`; `ailh-kernel` now depends only on `ailh-platform`,
+  `ailh-llm` no longer depends on providers, and `ailh-agent` no longer hosts
+  protocol/codec/context/context-bridge or depends on those concrete systems.
+- Set every production module system's direct `:depends-on` to the exact set
+  of owning systems for its packages' `defpackage` `:use`/`:import-from`
+  dependencies plus qualified `package:` references in its source files. This
+  also fixes missing direct edges (`ailh-llm` to kernel/platform,
+  `ailh-product-adapter` to foundation, `ailh-execution-adapters` to kernel,
+  and `ailh-context` to platform) and removes broad convenience edges from
+  `ailh-control`, `ailh-builtins`, `ailh-persistence`, `ailh-agent`, etc.
+- Make `ailh-product` depend on all 31 production module systems exactly, and
+  register the six new `.asd` files in `ailh.asd`, the check/coverage scripts,
+  and the architecture system list. Update test scripts/mocks that loaded
+  `ailh-llm` or `ailh-control` expecting provider/observability/runtime packages
+  as side effects to load the systems they actually import (`ailh-llm-providers`,
+  `ailh-runtime`, `ailh-observability`, `ailh-management`, `ailh-integrations`)
+  and import canonical `ailh-json` in the mock integration server.
+- Add `t/architecture/system-boundary-tests.lisp`
+  (`system-vs-package-dependency-boundaries`) which walks ASDF `:components`
+  (not filesystem directories, so stale removed submodule folders cannot leak
+  into ownership), parses package definitions, scans qualified package
+  references, and enforces: one package per production module system (with
+  documented exceptions: `ailh-foundation` owns seven shared packages;
+  `ailh-execution` owns `ailh-execution-core`), exact direct dependency parity
+  in both directions, an acyclic system graph, `ailh-platform` dependency-free,
+  `ailh-kernel` -> `ailh-platform`, `ailh-foundation` -> kernel/platform,
+  protocol/codec/context/bridge isolation, gateway/provider isolation, and an
+  umbrella `ailh-product` equal to all production module systems. Update
+  existing architecture assertions that encoded old broad dependencies to assert
+  the new one-way boundaries.
+
+**Consequences:**
+
+- The production model is 31 single-purpose module systems plus the
+  `ailh-foundation` seven-package contract bundle; canonical ASDF systems total
+  35 including `ailh`, `ailh-product`, `ailh-plugin-example`, and `ailh-tests`.
+  Source layout, directories, packages, and systems now align for every module:
+  `src/kernel/platform/`, `src/llm/providers/`, and the four `src/agent/`
+  subpackages load independently with minimal dependency closure.
+- No package or public API changed: the package graph remains 37 packages, 211
+  edges, 0 cycles, 5365 exports, 399 production source files, and 104631
+  production lines. Runtime/profile/control/session/event compatibility
+  surfaces are unchanged.
+- New dependency edges must be reflected in the owning `.asd` exactly; adding a
+  broad convenience dependency or hiding a package under another system's
+  `:components` fails `system-vs-package-dependency-boundaries`. Future RFC
+  modules added via the R6-04 template must declare their own system/package
+  boundary and pass this check.
+- Targeted architecture, integration, CLI, and full FiveAM suites pass after
+  updating scripts and mocks; the full `./scripts/check.sh` gate passes with zero
+  compiler warnings and 18944 FiveAM checks (18942 pass, 2 opt-in live-provider
+  skips, 0 failures), Emacs 7/7, documentation consistency, benchmark, coverage
+  (minimum 40%), and reproducible release checks.

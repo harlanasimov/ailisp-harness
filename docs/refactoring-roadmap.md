@@ -327,7 +327,14 @@ compatibility helpers; the subsequent configuration-ownership cleanup
 (ADR-0139) removed the kernel layered-config implementation and added the
 minimal kernel configuration protocol, leaving 37 packages, 211 package edges,
 0 cycles, 5365 exported symbols, 399 production source files, and 104631
-production lines with no residual compatibility shims.
+production lines with no residual compatibility shims. The ASDF granularity
+split (ADR-0140) then promoted `ailh-platform`, `ailh-llm-providers`,
+`ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, and
+`ailh-context-bridge` to standalone systems with exact package-derived direct
+dependencies (31 production module systems, 35 canonical ASDF systems), added
+the system-vs-package boundary test, and left the package graph and production
+metrics unchanged; the full gate passes with 18944 FiveAM checks (18942 pass,
+2 opt-in live-provider skips, 0 failures).
 
 ## 11. Final completion criteria
 

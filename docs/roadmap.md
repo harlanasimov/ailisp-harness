@@ -772,7 +772,9 @@ Delivered:
   `plugin-replace-error` with cause and rollback errors.
 - Layered configuration (originally `layered-config.lisp`; later removed by
   ADR-0139 so schema/layer/effective resolution is exclusively owned by
-  `ailh-config`): named priority-ordered layers
+  `ailh-config`; the post-R6 ASDF granularity split in ADR-0140 promotes
+  platform, providers, and agent subpackages to standalone systems with exact
+  package-derived dependencies): named priority-ordered layers
   (defaults < bundle < profile < project < local), schema/type/default/required
   validation, unknown-key rejection, deterministic effective config, schema and
   effective dumps/renderers, and kernel startup configuration diagnostics.

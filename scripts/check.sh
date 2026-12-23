@@ -6,16 +6,22 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval '(asdf:load-asd (truename "ailh.asd"))' \
   --eval '(asdf:load-asd (truename "ailh-tests.asd"))' \
+  --eval '(asdf:compile-system "ailh-platform" :force t)' \
   --eval '(asdf:compile-system "ailh-kernel" :force t)' \
   --eval '(asdf:compile-system "ailh-foundation" :force t)' \
   --eval '(asdf:compile-system "ailh-llm" :force t)' \
+  --eval '(asdf:compile-system "ailh-llm-providers" :force t)' \
   --eval '(asdf:compile-system "ailh-content" :force t)' \
   --eval '(asdf:compile-system "ailh-security" :force t)' \
   --eval '(asdf:compile-system "ailh-execution" :force t)' \
   --eval '(asdf:compile-system "ailh-tools" :force t)' \
   --eval '(asdf:compile-system "ailh-execution-adapters" :force t)' \
   --eval '(asdf:compile-system "ailh-builtins" :force t)' \
+  --eval '(asdf:compile-system "ailh-agent-protocol" :force t)' \
   --eval '(asdf:compile-system "ailh-agent" :force t)' \
+  --eval '(asdf:compile-system "ailh-agent-codec" :force t)' \
+  --eval '(asdf:compile-system "ailh-context" :force t)' \
+  --eval '(asdf:compile-system "ailh-context-bridge" :force t)' \
   --eval '(asdf:compile-system "ailh-persistence" :force t)' \
   --eval '(asdf:compile-system "ailh-session" :force t)' \
   --eval '(asdf:compile-system "ailh-agent-lifecycle" :force t)' \

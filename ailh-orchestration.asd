@@ -2,7 +2,7 @@
   :description "AILisp Harness orchestration, coordination, tasks, and subagents."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-security" "ailh-execution" "ailh-tools" "ailh-llm" "ailh-agent" "ailh-session" "ailh-persistence")
+  :depends-on ("ailh-agent" "ailh-execution" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-persistence" "ailh-platform" "ailh-security" "ailh-session" "ailh-tools")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/orchestration"
   :serial t

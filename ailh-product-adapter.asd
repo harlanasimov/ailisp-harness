@@ -2,7 +2,7 @@
   :description "AILisp Harness application-layer product adapter for orchestration, workflow, and skill runtime integration."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-tools" "ailh-agent" "ailh-session" "ailh-orchestration" "ailh-skills" "ailh-workflow")
+  :depends-on ("ailh-agent" "ailh-foundation" "ailh-kernel" "ailh-orchestration" "ailh-platform" "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/product-adapter"
   :serial t

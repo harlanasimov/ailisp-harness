@@ -44,18 +44,24 @@ Runtime or compatibility changes should eventually implement `./scripts/check.sh
 5. Affected user documentation, protocols or compatibility notes.You can first use file name and symbol search to establish a call chain, for example from CLI command, control
 The service and runtime/service entries are traced down to the specific implementation, rather than just modifying an isolated file.## 3. Layering and dependency directionThe core principle of the repository is to keep the kernel small and without dependencies on capabilities, which can be layered through modules, plugins or applications.
 Services provided. Common dependency directions can be summarized as:```text
-ailh-kernel
-  -> ailh-foundation
-  -> ailh-content / ailh-security / ailh-llm / ailh-execution
-  -> ailh-tools
-  -> ailh-execution-adapters / ailh-builtins
-  -> ailh-agent
-  -> ailh-persistence
-  -> ailh-session / ailh-agent-lifecycle
-  -> ailh-orchestration / ailh-skills / ailh-workflow / ailh-integrations
-  -> ailh-control
-  -> ailh-cli
-  -> ailh-product
+ailh-platform
+  -> ailh-kernel
+      -> ailh-foundation
+          -> ailh-content / ailh-security / ailh-llm / ailh-execution
+          -> ailh-llm-providers (concrete adapters over ailh-llm)
+          -> ailh-tools
+              -> ailh-execution-adapters / ailh-builtins
+          -> ailh-agent-protocol
+              -> ailh-agent
+                  -> ailh-agent-codec / ailh-context-bridge
+          -> ailh-context (protocol/content/foundation/kernel/LLM/platform)
+          -> ailh-persistence
+              -> ailh-session / ailh-agent-lifecycle
+                  -> ailh-orchestration / ailh-skills / ailh-workflow / ailh-integrations
+                      -> ailh-runtime / ailh-product-adapter / ailh-control
+                          -> ailh-management / ailh-services / ailh-protocols
+                              -> ailh-cli
+                                  -> ailh-product
 ```
 
 The dependencies of specific modules may be narrower, and the corresponding `.asd` file should prevail. Important constraints:- Kernel should not rely on agent, LLM, tool, session or workflow capabilities;
@@ -78,6 +84,7 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - `ailh-protocols` (`src/protocols/`, extracted in R5-04) owns control wire/JSON-RPC 2.0 codecs, protocol JSON/event-envelope helpers, the control adapter and public default control call, and SDK/ACP stdio servers. It imports kernel/foundation plus `ailh-services` only and must never import `ailh-control`, runtime/management/observability, capability internals, CLI, or product. Control wire adapters (`make-control-adapter`, SDK, ACP) use public `application-service-*` methods, `application-service-auth-token`, and `application-service-control-protocol-version`; `ailh-control` must not depend on services or protocols.
 - CLI/Emacs integration code is L4 UI code: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`, imports no capability/control/runtime/management/foundation/kernel package, and must not reference `control-host-*` or mutable runtime/control state. CLI reports/query formatting live in `src/cli/reports.lisp`; human-command registration/dispatch wiring lives in `src/cli/human-commands.lisp`; `src/cli/json.lisp` delegates to protocol wire/event-envelope helpers. Emacs (`emacs/ailisp-harness.el`) uses protocol methods through an injected transport or `ailh-protocols:protocol-control-default-call` and never references `ailh-control` internals.
 - Keep human commands separate from query operations: control protocol methods are classified into disjoint query and command sets (`+control-query-methods+`, `+control-command-methods+`, predicates in `src/control/protocol.lisp`); host human-command registration/dispatch lives in `src/control/host-services/human-command.lisp`; services expose distinct human-command (`src/services/human-commands.lisp`) and control-client/query-command (`src/services/control-client.lisp`) facades. Slash commands dispatch outside model messages and query/report paths; future workbench code must reuse these public boundaries.
+- Keep ASDF systems aligned one-to-one with package boundaries (ADR-0140): `ailh-platform` (`src/kernel/platform/`) is a dependency-free system and `ailh-kernel` depends only on it; `ailh-llm-providers` is a standalone concrete-adapter system over `ailh-llm`; `ailh-agent-protocol` (kernel-only), `ailh-agent-codec` (agent), `ailh-context` (protocol/content/foundation/kernel/LLM/platform), and `ailh-context-bridge` (agent/protocol/content/context/LLM) are standalone systems; `ailh-foundation` remains the intentional seven-package shared-contract bundle and `ailh-execution` owns package `ailh-execution-core`. Every module system's direct `:depends-on` must exactly equal the owning systems of its packages' `defpackage` imports plus qualified `package:` references, and `ailh-product` must depend on all 31 production module systems. `t/architecture/system-boundary-tests.lisp` (`system-vs-package-dependency-boundaries`) derives ownership from ASDF `:components`, verifies exact direct dependencies in both directions, and rejects system cycles; do not reintroduce broad convenience dependencies or package modules hidden inside another system's `.asd`.
 
 ## 3.1 Refactoring freeze rule (R0–R6)
 
@@ -485,7 +492,8 @@ enforce dependency direction and zero cycles.
 
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
-| Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |
+| Platform primitives, runtime adapters, clocks, locks, threads, cancellation | `src/kernel/platform/` (`ailh-platform`) |
+| Plugin kernel lifecycle, effects/scopes, services, typed events, loader | `src/kernel/` (`ailh-kernel`) |
 | Config, event registry, definition registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`: `ailh-config`, `ailh-event-registry`, `ailh-definition-registry`, `ailh-ir`, `ailh-json`, `ailh-transport`, `ailh-telemetry`); configuration schema/layers/safe reader in `src/foundation/config/` (`ailh-config`) |
 | LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`), `src/llm/providers/` (`ailh-llm-providers`) |
 | Security, policy, capabilities, unified decision pipeline | `src/security/` (`ailh-security`) |
@@ -494,7 +502,10 @@ enforce dependency direction and zero cycles.
 | Tool definitions and guarded pipeline | `src/tools/` (`ailh-tools`) |
 | First-party built-in tool definitions/handlers and web configuration | `src/builtins/` (`ailh-builtins`) |
 | Agent runtime protocol, run state/transitions, context hooks, event query, tool dispatch, lifecycle observations | `src/agent/protocol/` (`ailh-agent-protocol`) |
-| Agent loop, events, event codecs, pure context primitives, context bridge, protocol implementation | `src/agent/` (`ailh-agent`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) |
+| Agent runtime, events, hooks, controls, loop, trace, protocol implementation | `src/agent/` (`ailh-agent`) |
+| Agent event/payload codecs and descriptor registration | `src/agent/codec/` (`ailh-agent-codec`) |
+| Pure prompt, instructions, token budgets, compaction, overflow, artifacts bridge | `src/agent/context/` (`ailh-context`) |
+| Agent-side session-log/event specializations and `context-governor` | `src/agent/context-bridge/` (`ailh-context-bridge`) |
 | Persistence protocols, stores, recovery, leases, adapters, codec registry | `src/persistence/` (`ailh-persistence`) |
 | Shared content identity/locator/media/digest contracts, artifacts, content stores, spill policy, attachments | `src/content/` (`ailh-content`) |
 | Sessions, durable memory/file session backends and handles, replay/query/export, session persistence bridge | `src/session/` (`ailh-session`) |
@@ -783,7 +794,7 @@ Don't leave unverified test numbers, baselines, versions, or platform support cl
 Updated when restrictions change.The compatibility surface includes CLI flags, profile format, control/ACP/SDK schemas, session files,
 event schema and MCP/LSP integration. A version/migration or negotiation mechanism should be provided when breaking intentionally,
 and documented in architectural decisions and user documentation.## 9. Pre-completion checklistBefore submitting, confirm at least:- Have read the target module, adjacent implementations, tests and directly related documentation;
-- The ASDF system, packages and dependencies are in the correct direction, and there are no new cycles;
+- The ASDF system, packages and dependencies are in the correct direction, and there are no new cycles; run `:ailh-architecture` so `system-vs-package-dependency-boundaries` validates exact system/package ownership and `:depends-on` parity;
 - New/modified behaviors have focused testing and do not rely on live credentials;
 - clean compilation no new warning;
 - Doors that have run minimal coverage changes;
