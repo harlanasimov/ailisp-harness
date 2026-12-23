@@ -1,5 +1,22 @@
 (in-package #:ailh-integrations)
 
+(register-default-config-domain :mcp-authorization
+  :description "MCP HTTP bearer/OAuth authorization configuration (secret references only)."
+  :fields
+  (list
+        (config-field-spec :type :enum :choices '(:bearer :oauth-client-credentials :oauth-refresh)
+           :normalizer :keyword :required-p t)
+        (config-field-spec :token-env :string :allow-nil t :secret-reference-p t)
+        (config-field-spec :token-url :string :normalizer :http-url :allow-nil t)
+        (config-field-spec :client-id :string :allow-nil t)
+        (config-field-spec :client-secret-env :string :allow-nil t :secret-reference-p t)
+        (config-field-spec :refresh-token-env :string :allow-nil t :secret-reference-p t)
+        (config-field-spec :scope :string :allow-nil t)
+        (config-field-spec :audience :string :allow-nil t)
+        (config-field-spec :client-auth-method :enum :choices '(:body :basic) :normalizer :keyword
+           :allow-nil t)
+        (config-field-spec :timeout :real :minimum 0 :minimum-exclusive-p t :allow-nil t)))
+
 ;;; MCP remote authorization (environment bearer and OAuth token grants)
 
 (defparameter +mcp-authorization-keys+

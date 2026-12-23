@@ -56,8 +56,11 @@
                 #:attachment-digest
                 #:attachment-error)
   (:import-from #:ailh-config
+                #:config-default-value
                 #:default-config-schema-registry
-                #:normalize-config-plist)
+                #:normalize-config-plist
+                #:config-field-spec
+                #:register-default-config-domain)
   (:import-from #:ailh-json
                 #:json-decode
                 #:json-encode

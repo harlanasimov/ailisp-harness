@@ -89,3 +89,46 @@
         (when runtime
           (ailh-kernel:with-cleanup-errors-ignored
             (runtime-close runtime)))))))
+
+(test r505-profile-layers-use-shared-resolution-and-attribute-errors
+  (m24-with-temp-dir (directory)
+    (let* ((profile (merge-pathnames "profile.sexp" directory))
+           (patch (merge-pathnames "patch.sexp" directory))
+           (bad-patch (merge-pathnames "bad-patch.sexp" directory))
+           (unsafe (merge-pathnames "unsafe.sexp" directory)))
+      (m24-write-file profile "(:id \"r505\" :web (:max-redirects 2))")
+      (m24-write-file patch "(:web (:max-bytes 20000))")
+      (let* ((composition (compose-profile :profile-path profile
+                                           :patches (list patch)
+                                           :base-directory directory))
+             (effective (profile-composition-effective composition))
+             (layers (profile-composition-layers composition)))
+        (is (= 2 (getf (getf effective :web) :max-redirects)))
+        (is (= 20000 (getf (getf effective :web) :max-bytes)))
+        (is (every (lambda (layer) (typep layer 'ailh-config:config-layer))
+                   layers)))
+      (m24-write-file bad-patch "(:max-turns 0)")
+      (handler-case
+          (progn
+            (compose-profile :profile-path profile :patches (list bad-patch)
+                             :base-directory directory)
+            (is nil "Expected invalid patch value to fail."))
+        (invalid-management-profile (condition)
+          (is (eq :patch (ailh-management:invalid-management-profile-layer condition)))
+          (is (eq :max-turns (ailh-management:invalid-management-profile-key condition)))
+          (is (string= (namestring (truename bad-patch))
+                       (ailh-management:invalid-management-profile-source condition)))
+          (is (search "layer :PATCH" (ailh-management:management-error-reason condition)))
+          (is (search "key :MAX-TURNS" (ailh-management:management-error-reason condition)))
+          (is (search (namestring (truename bad-patch))
+                      (ailh-management:management-error-reason condition)))))
+      (m24-write-file unsafe "(:id #.(error \"boom\"))")
+      (handler-case
+          (progn
+            (compose-profile :profile-path unsafe :base-directory directory)
+            (is nil "Expected unsafe profile reader to fail."))
+        (invalid-management-profile (condition)
+          (is (eq :profile
+                  (ailh-management:invalid-management-profile-layer condition)))
+          (is (string= (namestring (truename unsafe))
+                       (ailh-management:invalid-management-profile-source condition))))))))

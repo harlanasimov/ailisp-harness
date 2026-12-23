@@ -41,10 +41,7 @@
          :reason (apply #'format nil format-control arguments)))
 
 (defun %route-proper-plist-p (value)
-  (and (listp value)
-       (handler-case (progn (length value) t)
-         (type-error () nil))
-       (evenp (length value))
+  (and (config-proper-plist-p value)
        (or (null value) (keywordp (car value)))))
 
 (defun %route-feature-list (value)

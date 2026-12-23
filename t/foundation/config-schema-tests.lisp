@@ -196,3 +196,89 @@
                                                   '(:enabled nil))))
       (is (null (getf effective-web :enabled)))
       (is (= 65536 (getf effective-web :max-bytes))))))
+
+(test r505-config-layer-resolution-merge-and-error-attribution
+  (let ((registry (make-config-schema-registry)))
+    (register-config-domain
+     registry :base
+     :fields
+     (list (list :key :enabled :type :boolean :default t)
+           (list :key :count :type :integer :minimum 1 :maximum 5 :default 2)
+           (list :key :mode :type :enum :choices '(:a :b) :normalizer :keyword
+                 :default :a)
+           (list :key :nested :type :plist :merge-policy :deep-merge
+                 :allow-nil t)))
+    (let* ((low (ailh-config:make-config-layer
+                 :low '(:count 3 :mode "b" :nested (:a 1))
+                 :priority 0 :source "base"))
+           (mid (ailh-config:make-config-layer
+                 :mid '(:nested (:b 2))
+                 :priority 5 :source "profile.sexp"))
+           (high (ailh-config:make-config-layer
+                  :high '(:count 4)
+                  :priority 10 :source "patch.sexp"))
+           (layers (list high mid low)))
+      (multiple-value-bind (effective normalized)
+          (ailh-config:resolve-config-layers
+           registry :base layers
+           :error-function
+           (lambda (control &rest arguments)
+             (error 'invalid-configuration
+                    :reason (apply #'format nil control arguments)))
+           :include-defaults t)
+        (is (eq t (getf effective :enabled)))
+        (is (= 4 (getf effective :count)))
+        (is (eq :b (getf effective :mode)))
+        (is (= 1 (getf (getf effective :nested) :a)))
+        (is (= 2 (getf (getf effective :nested) :b)))
+        (is (equal '(:low :mid :high)
+                   (mapcar #'ailh-config:config-layer-name normalized)))))
+    (let ((broken (ailh-config:make-config-layer
+                   :broken '(:count 99)
+                   :priority 1 :source "patch.sexp")))
+      (handler-case
+          (progn
+            (ailh-config:resolve-config-layers
+             registry :base (list broken))
+            (is nil "Expected layer validation to fail."))
+        (invalid-configuration (condition)
+          (is (eq :broken (ailh-config:invalid-configuration-layer condition)))
+          (is (eq :count (ailh-config:invalid-configuration-key condition)))
+          (is (string= "patch.sexp"
+                       (ailh-config:invalid-configuration-source condition)))
+          (is (search "layer :BROKEN" (ailh-config:invalid-configuration-reason condition)))
+          (is (search "source patch.sexp" (ailh-config:invalid-configuration-reason condition))))))))
+
+(test r505-safe-config-reader-and-normalization-helpers
+  (is (ailh-config:config-plist-key-p '(:a 1 :b 2) :b))
+  (is (not (ailh-config:config-plist-key-p '(:a 1) :b)))
+  (is (ailh-config:config-proper-list-p '(1 2 3)))
+  (is (not (ailh-config:config-proper-list-p '(1 . 2))))
+  (is (ailh-config:config-proper-plist-p '(:a 1)))
+  (is (not (ailh-config:config-proper-plist-p '(:a))))
+  (is (eq t (ailh-config:config-normalize-boolean t :description "Flag")))
+  (signals invalid-configuration
+    (ailh-config:config-normalize-boolean :yes :description "Flag"))
+  (is (equal #P"/tmp/example"
+             (ailh-config:config-resolve-pathname "example" #P"/tmp/")))
+  (is (ailh-config:config-safe-value-p '(:a (1 "x" :b))))
+  (is (not (ailh-config:config-safe-value-p '(:a #'identity))))
+  (session-with-temp-dir (directory)
+    (let ((valid (merge-pathnames "valid.sexp" directory))
+          (unsafe (merge-pathnames "unsafe.sexp" directory))
+          (trailing (merge-pathnames "trailing.sexp" directory)))
+      (with-open-file (stream valid :direction :output :if-exists :supersede
+                                :external-format :utf-8)
+        (write-string "(:id \"ok\" :max-turns 3)" stream))
+      (with-open-file (stream unsafe :direction :output :if-exists :supersede
+                                :external-format :utf-8)
+        (write-string "(:id #.(error \"boom\"))" stream))
+      (with-open-file (stream trailing :direction :output :if-exists :supersede
+                                :external-format :utf-8)
+        (write-string "(:id \"x\") (:id \"y\")" stream))
+      (is (equal '(:id "ok" :max-turns 3)
+                 (ailh-config:read-safe-config-sexp-file valid)))
+      (signals invalid-configuration
+        (ailh-config:read-safe-config-sexp-file unsafe))
+      (signals invalid-configuration
+        (ailh-config:read-safe-config-sexp-file trailing)))))

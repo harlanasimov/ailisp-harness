@@ -1,5 +1,30 @@
 (in-package #:ailh-builtins)
 
+(register-default-config-domain :web
+  :description "Web fetch/search policy, bounds, and backend configuration."
+  :fields
+  (list
+        (config-field-spec :enabled :boolean :default t :description "Enable web tools.")
+        (config-field-spec :allowed-domains :list :element-type :string :normalizer :domain-list
+           :default '() :description "Allowed web domains; empty allows all non-denied.")
+        (config-field-spec :denied-domains :list :element-type :string :normalizer :domain-list
+           :default '() :description "Denied web domains.")
+        (config-field-spec :max-redirects :integer :minimum 0 :maximum 10 :default 3
+           :description "Maximum redirects followed by web_fetch.")
+        (config-field-spec :max-bytes :integer :minimum 1 :maximum 10485760 :default 65536
+           :description "Response byte bound for web_fetch.")
+        (config-field-spec :timeout :real :minimum 0 :minimum-exclusive-p t :maximum 300
+           :default 15 :description "Web request timeout in seconds.")
+        (config-field-spec :search-backend :enum :choices '(:none :tavily) :normalizer :keyword
+           :default :none :description "Web search backend.")
+        (config-field-spec :search-endpoint :string :normalizer :http-url :allow-nil t :default nil
+           :description "HTTP(S) search endpoint URL.")
+        (config-field-spec :search-api-key-env :string :normalizer :env-var-name :allow-nil t
+           :default nil :secret-reference-p t
+           :description "Environment variable holding the search API key.")
+        (config-field-spec :allow-private-network-p :boolean :default nil
+           :description "Allow private/loopback network hosts.")))
+
 (defclass web-config ()
   ((enabled-p :initarg :enabled-p :reader web-config-enabled-p)
    (allowed-domains :initarg :allowed-domains :reader %web-config-allowed-domains)
@@ -25,10 +50,24 @@
   (check-type config web-config)
   (copy-list (%web-config-denied-domains config)))
 
-(defun make-web-config (&key (enabled-p t) (allowed-domains '()) (denied-domains '())
-                             (max-redirects 3) (max-bytes 65536) (timeout 15)
-                             (search-backend :none) search-endpoint search-api-key-env
-                             (allow-private-network-p nil))
+(defun %web-schema-default (key)
+  (multiple-value-bind (value supplied-p)
+      (config-default-value (default-config-schema-registry) :web key)
+    (unless supplied-p
+      (%builtin-error "Missing :web schema default for ~S." key))
+    value))
+
+(defun make-web-config (&key (enabled-p (%web-schema-default :enabled))
+                             (allowed-domains (%web-schema-default :allowed-domains))
+                             (denied-domains (%web-schema-default :denied-domains))
+                             (max-redirects (%web-schema-default :max-redirects))
+                             (max-bytes (%web-schema-default :max-bytes))
+                             (timeout (%web-schema-default :timeout))
+                             (search-backend (%web-schema-default :search-backend))
+                             (search-endpoint (%web-schema-default :search-endpoint))
+                             (search-api-key-env (%web-schema-default :search-api-key-env))
+                             (allow-private-network-p
+                               (%web-schema-default :allow-private-network-p)))
   "Create and validate a WEB-CONFIG using the shared configuration schema."
   (let* ((normalized
            (normalize-config-plist

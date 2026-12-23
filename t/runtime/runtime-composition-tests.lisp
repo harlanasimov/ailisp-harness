@@ -137,3 +137,53 @@
          (list :workspace-root (namestring workspace)
                :context (list :context-window 0))
          :base-directory directory)))))
+
+(test r505-runtime-schema-defaults-and-profile-error-attribution
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (registry (default-config-schema-registry)))
+      (ensure-directories-exist workspace)
+      (let ((config (make-runtime-config
+                     :id "r505"
+                     :workspace-root (namestring workspace)
+                     :workspace-directory (namestring workspace))))
+        (is (= (config-default-value registry :runtime-context :context-window)
+               (runtime-config-context-window config)))
+        (is (eq (config-default-value registry :runtime :sandbox-mode)
+                (runtime-config-sandbox-mode config)))
+        (is (equal (config-default-value registry :runtime :bundles)
+                   (runtime-config-bundles config)))
+        (is (= (config-default-value registry :attachment :attachment-max-files)
+               (ailh-runtime:runtime-config-attachment-max-files config))))
+      (handler-case
+          (progn
+            (runtime-config-from-profile-plist
+             (list :workspace-root (namestring workspace)
+                   :context '(:context-window 0))
+             :base-directory directory
+             :source "profile.sexp")
+            (is nil "Expected invalid context value to fail."))
+        (invalid-runtime-config (condition)
+          (is (eq :runtime-context
+                  (ailh-runtime:invalid-runtime-config-layer condition)))
+          (is (eq :context-window
+                  (ailh-runtime:invalid-runtime-config-key condition)))
+          (is (search ":CONTEXT-WINDOW" (ailh-runtime:runtime-error-reason condition)))
+          (is (search "layer :RUNTIME-CONTEXT" (ailh-runtime:runtime-error-reason condition)))
+          (is (search "source profile.sexp" (ailh-runtime:runtime-error-reason condition)))
+          (is (string= "profile.sexp"
+                       (ailh-runtime:invalid-runtime-config-source condition)))))
+      (handler-case
+          (progn
+            (runtime-config-from-profile-plist
+             (list :workspace-root (namestring workspace) :unknown 1)
+             :base-directory directory
+             :source "profile.sexp")
+            (is nil "Expected unknown profile key to fail."))
+        (invalid-runtime-config (condition)
+          (is (eq :profile (ailh-runtime:invalid-runtime-config-layer condition)))
+          (is (eq :unknown (ailh-runtime:invalid-runtime-config-key condition)))
+          (is (string= "profile.sexp"
+                       (ailh-runtime:invalid-runtime-config-source condition)))
+          (is (search "layer :PROFILE" (ailh-runtime:runtime-error-reason condition)))
+          (is (search "source profile.sexp" (ailh-runtime:runtime-error-reason condition))))))))

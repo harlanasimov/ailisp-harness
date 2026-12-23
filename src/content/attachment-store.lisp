@@ -1,19 +1,37 @@
 (in-package #:ailh-content)
 
+(register-default-config-domain :attachment
+  :description "Multimodal attachment store directory and byte/count bounds."
+  :fields
+  (list
+        (config-field-spec :attachment-directory :path :allow-nil t :default nil
+           :description "File-backed local attachment store directory; NIL is memory.")
+        (config-field-spec :attachment-max-files :positive-integer :default 8
+           :description "Maximum retained multimodal attachments.")
+        (config-field-spec :attachment-max-image-bytes :positive-integer :default (* 2 1024 1024)
+           :description "Per-image attachment byte bound.")
+        (config-field-spec :attachment-max-file-bytes :positive-integer :default (* 1024 1024)
+           :description "Per-file attachment byte bound.")
+        (config-field-spec :attachment-max-total-bytes :positive-integer :default (* 4 1024 1024)
+           :description "Total attachment store byte bound.")))
+
 ;;; Attachment model, bounded store, and content blocks
 
-(defun %attachment-default (key fallback)
+(defun %attachment-schema-default (key)
   (multiple-value-bind (value supplied-p)
       (config-default-value (default-config-schema-registry) :attachment key)
-    (if supplied-p value fallback)))
+    (unless supplied-p
+      (error 'invalid-attachment
+             :reason (format nil "Missing :attachment schema default for ~S." key)))
+    value))
 
-(defparameter +attachment-max-files+ (%attachment-default :attachment-max-files 8))
+(defparameter +attachment-max-files+ (%attachment-schema-default :attachment-max-files))
 (defparameter +attachment-max-image-bytes+
-  (%attachment-default :attachment-max-image-bytes (* 2 1024 1024)))
+  (%attachment-schema-default :attachment-max-image-bytes))
 (defparameter +attachment-max-file-bytes+
-  (%attachment-default :attachment-max-file-bytes (* 1024 1024)))
+  (%attachment-schema-default :attachment-max-file-bytes))
 (defparameter +attachment-max-total-bytes+
-  (%attachment-default :attachment-max-total-bytes (* 4 1024 1024)))
+  (%attachment-schema-default :attachment-max-total-bytes))
 
 (defun %safe-metadata-p (value &optional (depth 0))
   (when (> depth 16)

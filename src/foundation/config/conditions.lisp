@@ -28,10 +28,14 @@
   ((domain :initarg :domain :initform nil :reader invalid-configuration-domain)
    (key :initarg :key :initform nil :reader invalid-configuration-key)
    (value :initarg :value :initform nil :reader invalid-configuration-value)
+   (layer :initarg :layer :initform nil :reader invalid-configuration-layer)
+   (source :initarg :source :initform nil :reader invalid-configuration-source)
    (reason :initarg :reason :reader invalid-configuration-reason))
   (:report (lambda (condition stream)
-             (format stream "Invalid configuration in domain ~S~@[ key ~S~]: ~A"
+             (format stream "Invalid configuration in domain ~S~@[ key ~S~]~@[ layer ~S~]~@[ source ~A~]: ~A"
                      (invalid-configuration-domain condition)
                      (invalid-configuration-key condition)
+                     (invalid-configuration-layer condition)
+                     (invalid-configuration-source condition)
                      (invalid-configuration-reason condition))))
   (:documentation "Signaled when a configuration plist fails schema validation."))

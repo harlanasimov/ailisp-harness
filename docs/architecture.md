@@ -1061,15 +1061,20 @@ Load order inside `ailh-definition-registry` (`src/foundation/definition-registr
 Load order inside `ailh-config` is serial:
 
 1. `package.lisp` — exports schema registry classes/accessors, conditions,
-   validation/normalization APIs, and dump helpers.
+   validation/normalization/layer APIs, safe reader helpers, and dump helpers.
 2. `conditions.lisp` — `config-error`, invalid domain/field/configuration
-   conditions.
+   conditions with domain/key/layer/source attribution.
 3. `schema.lisp` — `config-field`, `config-domain`, `config-schema-registry`,
-   registration/inheritance, bounds/type/enum/normalizer/secret metadata,
-   validation, effective values, and schema/field dumps.
-4. `domains.lisp` — canonical domain registry for profile, runtime, provider,
-   web, execution, attachment, MCP, LSP, context, capability, and routing
-   configuration.
+   registration/inheritance, bounds/type/enum/normalizer/validator/secret/
+   merge-policy metadata, validation, effective values, and schema/field dumps.
+4. `layers.lisp` — generic normalization helpers (`config-plist-key-p`,
+   `config-proper-list-p`, `config-proper-plist-p`, `config-normalize-boolean`,
+   `config-resolve-pathname`), bounded safe S-expression reader and safe value
+   predicate, `config-layer`, `config-merge-values`, and
+   `resolve-config-layers` with layer/key/source error attribution.
+5. `domains.lisp` — default schema registry assembly (`register-default-config-domain`,
+   cached `default-config-schema-registry`); domain modules declare their own
+   schema metadata, defaults, normalizers, and validators at load time.
 
 Load order inside `ailh-json` is serial:
 
@@ -1545,10 +1550,13 @@ inside `ailh-runtime` is serial:
 1. `package.lisp` — exports runtime conditions, config, assembly, context keys,
    capability, and agent-factory API.
 2. `conditions.lisp` — `runtime-error`, `invalid-runtime-config`.
-3. `config-normalize.lisp` — Profile v2 runtime keys, path/config validation,
-   MCP/LSP configuration coercion, and normalization helpers.
-4. `config.lisp` — `runtime-configuration` class, constructors, profile/override
-   coercion, effective plist, and schema.
+3. `config-normalize.lisp` — registers `:runtime-context`/`:runtime` schema
+   domains, Profile v2 runtime keys, schema-default lookup, path/config
+   validation, MCP/LSP configuration coercion, and thin normalization wrappers
+   delegating generic helpers to `ailh-config`.
+4. `config.lisp` — `runtime-configuration` class with schema-derived defaults,
+   constructors, profile/override coercion, schema-attributed profile key
+   errors with `:source`, effective plist, and schema.
 5. `capabilities.lisp` — runtime capability registry and provider plugin.
 6. `runtime.lisp` — `runtime` assembly, context/tool/manager wiring, tool
    filters, prompt/workspace/governor agent creation, and close.
@@ -1562,8 +1570,10 @@ serial:
    store, health, and reload APIs; imports kernel/foundation plus `ailh-runtime`.
 2. `conditions.lisp` — `management-error`, invalid profile/plugin-store,
    plugin-store-error, and management-health-error conditions.
-3. `profile.lisp` — safe profile reading/validation, shipped compositions,
-   layered `:extends`/`:patches` composition, dumps, schema, plugin directories.
+3. `profile.lisp` — registers `:profile-management`/`:profile-control`/`:profile`
+   schema domains, shared safe profile reading/validation, shipped
+   compositions, layered `:extends`/`:patches` composition through
+   `resolve-config-layers`, dumps, schema, plugin directories.
 4. `plugins.lisp` — local plugin store directories, discovery, transactional
    install/remove, `plugin-why`/`plugin-doctor`, reload/restart/upgrade.
 5. `health.lisp` — runtime/kernel/plugin-store/composition health reports,
@@ -1574,8 +1584,8 @@ serial:
 
 1. `package.lisp` — exports profile, attachment, application service, auth/
    protocol helpers, and facade APIs.
-2. `profile.lisp` — safe S-expression headless profile loader/validation and
-   profile resolution helpers.
+2. `profile.lisp` — headless profile loader/validation over shared management
+   profile composition, schema, and directory-resolution helpers.
 3. `attachments.lisp` — bounded text/multimodal CLI attachment ingestion and
    `@file` completion policy.
 4. `application.lisp` — `application-service`, component services,
@@ -1759,7 +1769,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-kernel` | Kernel, context, plugin protocol, config, events, diagnostics, effects, scopes, services, typed events, layered config, transactions, introspection, loader, conditions, error-policy restarts |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
-| `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers, validation/effective dumps |
+| `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
 | `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
 | `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, TCP socket adapter/facade, HTTP transport/curl fallback, and transport conditions |
@@ -1782,11 +1792,11 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
 | `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system: registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
-| `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): headless profiles, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, export/reload/report/plugin facades |
+| `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): headless profiles over management composition/safe reader/directory helpers, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, export/reload/report/plugin facades |
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion, JSON-RPC 2.0 codec/client, control adapter, SDK JSON-RPC stdio server, ACP stdio server over public services |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
-| `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): Profile v2 runtime config/schema and normalization, capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
-| `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): layered profile composition, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions |
+| `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
+| `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, shared `config-layer`-based layered profile composition via `resolve-config-layers`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, slash commands, TUI facade, stdio control server, exit codes |
 | `ailh-plugin-example` | Example plugin and its greeting service |
 | `ailh-tests` | FiveAM test suites and runner |
@@ -1937,6 +1947,16 @@ the spec:
 The normalized configuration is stored in spec order. `plugin-config` returns a
 fresh copy; `plugin-config-value` reads a key with an optional default. There
 are no global configuration variables.
+
+Application and profile configuration uses the shared `ailh-config` protocol
+instead: domain modules declare schema domains/defaults/validation with
+`register-default-config-domain`; foundation owns schema metadata, generic
+normalization/safe parsing, and layer resolution (`config-layer`,
+`resolve-config-layers`, `config-merge-values`, `config-effective-values`);
+runtime and management consume effective values and attribute failures to
+layer, key, and source. See [configuration.md](configuration.md) for domains,
+precedence, merge policy, and error conditions. Kernel plugin-local
+configuration stays separate from capability configuration.
 
 ## Lifecycle events and observers
 
@@ -5427,19 +5447,23 @@ M24 keeps operational/configuration knowledge out of the kernel and puts it in
 the standalone `ailh-management` system (`ailh-management.asd`, `src/management/`,
 extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
 
-- **Layered profiles:** `read-safe-profile-file` reads one S-expression plist
-  with `*read-eval* nil` under a safe reader/package setup. `compose-profile`
-  layers shipped defaults (priority 0), a selected shipped composition
-  (`:headless`/`:tui`/`:serve`, priority 5), `:extends` profile parent chains
-  (priority increments, relative paths resolved from the referencing profile
-  directory), the leaf profile, profile `:patches`, and CLI `--patch` overlays
-  (each patch path resolved from cwd). Only `:context` and `:web` deep-merge
-  key-by-key; other keys replace. Composition control keys (`:extends`,
+- **Layered profiles:** `read-safe-profile-file` delegates to the shared
+  `read-safe-config-sexp-file` (`*read-eval* nil`, bounded input, trailing-data
+  rejection, `config-safe-value-p`). `compose-profile` builds shared
+  `config-layer` instances (management `profile-layer` subclasses it) and
+  resolves them through foundation `resolve-config-layers`: shipped defaults
+  (priority 0), a selected shipped composition (`:headless`/`:tui`/`:serve`,
+  priority 5), `:extends` profile parent chains (priority increments, relative
+  paths resolved from the referencing profile directory), the leaf profile,
+  profile `:patches`, and CLI `--patch` overlays (each patch path resolved from
+  cwd). Schema `:merge-policy :deep-merge` marks `:context` and `:web` for
+  key-by-key merge; other keys replace. Composition control keys (`:extends`,
   `:patches`, `:composition`) are stripped from effective values before runtime
   config. Cycles, excess depth, duplicates/unknown keys, unsafe values, and
-  invalid types raise `invalid-management-profile`; profile readers still
-  reject raw provider secrets. Dumps expose layer provenance, effective plist,
-  runtime config, and schema without environment/header values.
+  invalid types raise `invalid-management-profile` with layer/key/source
+  readers and message attribution; profile readers still reject raw provider
+  secrets. Dumps expose layer provenance, effective plist, runtime config, and
+  schema without environment/header values.
 - **Bundles:** runtime config adds `:bundles`/`:disabled-bundles` with default
   definitions `(:builtin-tools :workspace-instructions :orchestration :mcp
   :lsp)`. `make-runtime` consults `runtime-config-bundle-enabled-p` before

@@ -7,7 +7,9 @@
   (:documentation "Base condition for management/profile/plugin operations."))
 
 (define-condition invalid-management-profile (management-error)
-  ()
+  ((layer :initarg :layer :initform nil :reader invalid-management-profile-layer)
+   (key :initarg :key :initform nil :reader invalid-management-profile-key)
+   (source :initarg :source :initform nil :reader invalid-management-profile-source))
   (:documentation "Signaled for malformed, unsafe, or inconsistent profile layers."))
 
 (define-condition invalid-plugin-store (management-error)

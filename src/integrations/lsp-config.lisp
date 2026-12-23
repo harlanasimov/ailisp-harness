@@ -1,5 +1,19 @@
 (in-package #:ailh-integrations)
 
+(register-default-config-domain :lsp-server
+  :description "Declarative LSP stdio server configuration."
+  :fields
+  (list
+        (config-field-spec :id :any :required-p t)
+        (config-field-spec :command :path :required-p t)
+        (config-field-spec :arguments :string-list :allow-nil t)
+        (config-field-spec :environment :list :allow-nil t)
+        (config-field-spec :working-directory :path :allow-nil t)
+        (config-field-spec :language-id :string :default "plaintext")
+        (config-field-spec :workspace-roots :list :allow-nil t)
+        (config-field-spec :timeout :real :minimum 0 :minimum-exclusive-p t :allow-nil t
+           :default 30)))
+
 ;;; LSP server configuration and Content-Length JSON-RPC client
 
 (defclass lsp-server-config ()
@@ -14,9 +28,15 @@
    (timeout :initarg :timeout :reader lsp-server-config-timeout))
   (:documentation "Declarative LSP server configuration for a local stdio language server."))
 
+(defun %lsp-schema-default (key fallback)
+  (multiple-value-bind (value supplied-p)
+      (config-default-value (default-config-schema-registry) :lsp-server key)
+    (if supplied-p value fallback)))
+
 (defun make-lsp-server-config (&key id command arguments environment working-directory
-                                    (language-id "plaintext") workspace-roots
-                                    (timeout +integration-default-timeout+))
+                                    (language-id (%lsp-schema-default :language-id "plaintext"))
+                                    workspace-roots
+                                    (timeout (%lsp-schema-default :timeout +integration-default-timeout+)))
   "Create and validate an LSP-SERVER-CONFIG."
   (validate-config-plist
    (default-config-schema-registry) :lsp-server
@@ -406,4 +426,3 @@
          :deadline deadline
          :cancellation-token cancellation-token))))
   client)
-

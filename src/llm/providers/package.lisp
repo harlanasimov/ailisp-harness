@@ -32,6 +32,8 @@
                 #:json-plist-with-symbol-keys-p
                 #:lisp-value-to-json)
   (:import-from #:ailh-config
+                #:config-plist-key-p
+                #:config-proper-plist-p
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
                 #:validate-config-plist

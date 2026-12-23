@@ -1,5 +1,85 @@
 (in-package #:ailh-runtime)
 
+(register-default-config-domain :runtime-context
+  :description "Context governance, compaction, spill, and artifact configuration."
+  :fields
+  (list
+        (config-field-spec :context-window :positive-integer :default 8192
+           :description "Model context window in tokens.")
+        (config-field-spec :output-reserve :non-negative-integer :default 0
+           :description "Tokens reserved for model output.")
+        (config-field-spec :pressure-threshold :real :minimum 0 :minimum-exclusive-p t :maximum 1
+           :default 0.75 :description "Compaction pressure threshold in (0,1].")
+        (config-field-spec :critical-threshold :real :minimum 0 :minimum-exclusive-p t :maximum 1
+           :default 0.9 :description "Critical compaction threshold in (0,1].")
+        (config-field-spec :keep-recent-turns :non-negative-integer :default 1
+           :description "Recent turns kept during compaction.")
+        (config-field-spec :keep-recent-events :non-negative-integer :default 4
+           :description "Recent events kept during compaction.")
+        (config-field-spec :prune-tool-results :boolean :default t
+           :description "Whether old tool results are pruned.")
+        (config-field-spec :keep-recent-tool-results :non-negative-integer :default 2
+           :description "Recent tool results kept during pruning.")
+        (config-field-spec :max-summary-chars :positive-integer :default 4000
+           :description "Maximum summary length in characters.")
+        (config-field-spec :spill-max-inline-bytes :positive-integer :default 2048
+           :description "Inline tool-output bound before spilling.")
+        (config-field-spec :spill-preview-bytes :non-negative-integer :default 256
+           :description "Preview size for spilled artifacts.")
+        (config-field-spec :spill-enabled :boolean :default t
+           :description "Whether large tool output spills to artifacts.")
+        (config-field-spec :artifact-directory :path :allow-nil t :default nil
+           :description "Artifact spill directory, or NIL for memory.")))
+(register-default-config-domain :runtime
+       :extends '(:attachment)
+  :description "Profile runtime assembly configuration."
+  :fields
+  (list
+        (config-field-spec :workspace-root :path :allow-nil t :default nil
+           :description "Workspace root for instructions, sandbox, and containment.")
+        (config-field-spec :workspace-directory :path :allow-nil t :default nil
+           :description "Working/instruction directory below workspace root.")
+        (config-field-spec :additional-roots :list :allow-nil t :default '()
+           :description "Additional read-only sandbox roots.")
+        (config-field-spec :sandbox-mode :enum
+           :choices '(:read-only :workspace-write :danger-full-access)
+           :normalizer :keyword :allow-nil t :default :workspace-write
+           :description "Sandbox capability mode.")
+        (config-field-spec :approval-policy :enum :choices '(:ask :never) :normalizer :keyword
+           :allow-nil t :default :ask
+           :description "Approval policy for guarded tools.")
+        (config-field-spec :allow-network-p :boolean :allow-nil t :default nil
+           :description "Whether sandboxed child processes may use the network.")
+        (config-field-spec :mcp-servers :list :item-domain :mcp-server :allow-nil t
+           :default '())
+        (config-field-spec :lsp-servers :list :item-domain :lsp-server :allow-nil t
+           :default '())
+        (config-field-spec :skill-directories :list :allow-nil t :default '())
+        (config-field-spec :workflow-directories :list :allow-nil t :default '())
+        (config-field-spec :subagent-max-active :positive-integer :default 4)
+        (config-field-spec :subagent-max-depth :non-negative-integer :default 2)
+        (config-field-spec :subagent-session-directory :path :allow-nil t
+           :default nil)
+        (config-field-spec :enabled-tools :list :allow-nil t :default nil)
+        (config-field-spec :disabled-tools :list :allow-nil t :default nil)
+        (config-field-spec :web :plist :child-domain :web :allow-nil t :default nil
+           :merge-policy :deep-merge)
+        (config-field-spec :terminal :plist :child-domain :terminal :allow-nil t
+           :default nil)
+        (config-field-spec :run-code :plist :child-domain :run-code :allow-nil t
+           :default nil)
+        (config-field-spec :worktrees :plist :child-domain :worktree :allow-nil t
+           :default nil)
+        (config-field-spec :bundles :list :allow-nil t
+           :default '(:builtin-tools :workspace-instructions :orchestration :mcp :lsp))
+        (config-field-spec :disabled-bundles :list :allow-nil t :default '())
+        (config-field-spec :instruction-files :list :allow-nil t
+           :default '("AGENTS.md" "AGENTS.txt" "AGENTS.lisp"))
+        (config-field-spec :instruction-max-file-bytes :positive-integer :default 16384)
+        (config-field-spec :instruction-max-total-bytes :positive-integer :default 65536)
+        (config-field-spec :context :plist :child-domain :runtime-context :allow-nil t
+           :default nil :merge-policy :deep-merge)))
+
 ;;; Runtime configuration for profile v2 and programmatic assembly
 
 (defparameter +runtime-profile-keys+
@@ -20,7 +100,7 @@
   (config-schema-domain-keys (default-config-schema-registry) :web))
 
 (defparameter +runtime-default-bundles+
-  '(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)
+  (config-default-value (default-config-schema-registry) :runtime :bundles)
   "Default pluggable capability bundles enabled by runtime assembly.")
 
 (defun runtime-bundle-definitions ()
@@ -50,15 +130,9 @@
         (result '())
         (seen '()))
     (dolist (item value)
-      (let ((name (cond
-                    ((keywordp item) item)
-                    ((and (stringp item) (plusp (length item)))
-                     (intern (string-upcase (substitute #\- #\_ item)) :keyword))
-                    ((and (symbolp item) item)
-                     (intern (string-upcase
-                              (substitute #\- #\_ (symbol-name item)))
-                             :keyword))
-                    (t nil))))
+      (let ((name (handler-case
+                      (config-normalize-keyword item)
+                    (ailh-config:invalid-configuration () nil))))
         (unless (and name (member name known :test #'eq))
           (%runtime-invalid "Unknown ~A ~S; expected one of ~{~S~^, ~}."
                             description item known))
@@ -67,68 +141,65 @@
           (setf result (append result (list name))))))
     result))
 
-(defun %runtime-invalid (format-control &rest arguments)
-  (error 'invalid-runtime-config
-         :reason (apply #'format nil format-control arguments)))
+(defun %runtime-schema-default (domain key)
+  (multiple-value-bind (value supplied-p)
+      (config-default-value (default-config-schema-registry) domain key)
+    (unless supplied-p
+      (%runtime-invalid "Missing schema default for ~S ~S." domain key))
+    (copy-tree value)))
 
-(defun %runtime-plist-key-p (plist key)
-  (loop for (candidate nil) on plist by #'cddr
-        thereis (eq candidate key)))
+(defun %runtime-raise-invalid (reason &key layer key source)
+  (error 'invalid-runtime-config
+         :reason reason :layer layer :key key :source source))
+
+(defun %runtime-invalid (format-control &rest arguments)
+  (%runtime-raise-invalid (apply #'format nil format-control arguments)))
+
+(defun %runtime-schema-error (control &rest arguments)
+  (let ((context (config-current-error-context)))
+    (%runtime-raise-invalid (apply #'format nil control arguments)
+                            :layer (getf context :layer)
+                            :key (getf context :key)
+                            :source (getf context :source))))
 
 (defun %runtime-value (plist key default)
-  (if (%runtime-plist-key-p plist key)
+  (if (config-plist-key-p plist key)
       (getf plist key)
       default))
 
-(defun %runtime-proper-list-p (value)
-  (handler-case
-      (progn (length value) t)
-    (error () nil)))
-
-(defun %runtime-proper-plist-p (value &key allow-nil)
-  (cond
-    ((null value) allow-nil)
-    ((not (listp value)) nil)
-    (t (handler-case
-           (progn (length value) t)
-         (error () nil)))))
+(defvar *runtime-profile-source* nil)
 
 (defun %runtime-validate-domain-plist (plist domain description)
   (validate-config-plist
    (default-config-schema-registry) domain plist
-   :error-function #'%runtime-invalid
+   :error-function #'%runtime-schema-error
    :description description
+   :layer domain
+   :source (or *runtime-profile-source* description)
    :validate-children t))
 
 (defun %runtime-normalize-keyword (value description allowed &key allow-string)
   (let ((keyword
-          (cond
-            ((keywordp value) value)
-            ((and allow-string (stringp value))
-             (intern (string-upcase value) :keyword))
-            ((and allow-string (symbolp value))
-             (intern (string-upcase (symbol-name value)) :keyword))
-            (t nil))))
-    (unless (and keyword (member keyword allowed :test #'eq))
+          (handler-case
+              (when (or allow-string (keywordp value))
+                (config-normalize-keyword value allowed))
+            (ailh-config:invalid-configuration () nil))))
+    (unless keyword
       (%runtime-invalid "~A must be one of ~{~S~^, ~}; got ~S."
                         description allowed value))
     keyword))
 
 (defun %runtime-boolean (value description)
-  (unless (member value '(t nil) :test #'eq)
-    (%runtime-invalid "~A must be T or NIL, got ~S." description value))
-  value)
+  (handler-case
+      (config-normalize-boolean value :description description)
+    (ailh-config:invalid-configuration (condition)
+      (%runtime-invalid "~A" (config-error-reason condition)))))
 
 (defun %runtime-resolve-pathname (value base &key directory)
-  (unless (or (stringp value) (pathnamep value))
-    (%runtime-invalid "Path must be a string or pathname, got ~S." value))
-  (let* ((raw (if (pathnamep value) value (pathname value)))
-         (merged (if (eq :absolute (first (pathname-directory raw)))
-                     raw
-                     (merge-pathnames raw base))))
-    (if directory
-        (uiop:ensure-directory-pathname merged)
-        merged)))
+  (handler-case
+      (config-resolve-pathname value base :directory directory)
+    (ailh-config:invalid-configuration (condition)
+      (%runtime-invalid "~A" (config-error-reason condition)))))
 
 (defun %runtime-canonical-directory (value base description &key allow-nil)
   (when (and (null value) allow-nil)
@@ -155,7 +226,7 @@
   (and pathname (namestring pathname)))
 
 (defun %runtime-normalize-tool-names (value description)
-  (unless (or (null value) (%runtime-proper-list-p value))
+  (unless (or (null value) (config-proper-list-p value))
     (%runtime-invalid "~A must be a list of tool names, got ~S." description value))
   (let ((names '()))
     (dolist (item value (nreverse names))
@@ -169,7 +240,7 @@
         (push name names)))))
 
 (defun %runtime-normalize-directory-list (value base description)
-  (unless (or (null value) (%runtime-proper-list-p value))
+  (unless (or (null value) (config-proper-list-p value))
     (%runtime-invalid "~A must be a list of directories, got ~S." description value))
   (let ((directories '()))
     (dolist (item value (nreverse directories))
@@ -186,7 +257,7 @@
 (defun %runtime-normalize-instruction-filenames (value)
   (when (null value)
     (return-from %runtime-normalize-instruction-filenames nil))
-  (unless (%runtime-proper-list-p value)
+  (unless (config-proper-list-p value)
     (%runtime-invalid ":INSTRUCTION-FILES must be a list of filenames, got ~S." value))
   (let ((filenames '()))
     (dolist (item value (nreverse filenames))
@@ -207,21 +278,21 @@
     (t
      (%runtime-validate-domain-plist item :mcp-server "MCP server configuration")
      (let ((plist (copy-list item)))
-       (when (%runtime-plist-key-p plist :command)
+       (when (config-plist-key-p plist :command)
          (let ((command (getf plist :command)))
            (when command
              (setf (getf plist :command)
                    (%runtime-normalize-command-path command base "MCP command")))))
-       (when (%runtime-plist-key-p plist :working-directory)
+       (when (config-plist-key-p plist :working-directory)
          (let ((directory (getf plist :working-directory)))
            (when directory
              (setf (getf plist :working-directory)
                    (namestring (%runtime-canonical-directory
                                 directory base "MCP working directory"))))))
-       (when (%runtime-plist-key-p plist :roots)
+       (when (config-plist-key-p plist :roots)
          (let ((roots (getf plist :roots)))
            (when roots
-             (unless (%runtime-proper-list-p roots)
+             (unless (config-proper-list-p roots)
                (%runtime-invalid "MCP roots must be a list, got ~S." roots))
              (setf (getf plist :roots)
                    (mapcar (lambda (root)
@@ -247,21 +318,21 @@
     (t
      (%runtime-validate-domain-plist item :lsp-server "LSP server configuration")
      (let ((plist (copy-list item)))
-       (when (%runtime-plist-key-p plist :command)
+       (when (config-plist-key-p plist :command)
          (let ((command (getf plist :command)))
            (when command
              (setf (getf plist :command)
                    (%runtime-normalize-command-path command base "LSP command")))))
-       (when (%runtime-plist-key-p plist :working-directory)
+       (when (config-plist-key-p plist :working-directory)
          (let ((directory (getf plist :working-directory)))
            (when directory
              (setf (getf plist :working-directory)
                    (namestring (%runtime-canonical-directory
                                 directory base "LSP working directory"))))))
-       (when (%runtime-plist-key-p plist :workspace-roots)
+       (when (config-plist-key-p plist :workspace-roots)
          (let ((roots (getf plist :workspace-roots)))
            (when roots
-             (unless (%runtime-proper-list-p roots)
+             (unless (config-proper-list-p roots)
                (%runtime-invalid "LSP workspace roots must be a list, got ~S." roots))
              (setf (getf plist :workspace-roots)
                    (mapcar (lambda (root)
@@ -277,7 +348,7 @@
                (error condition))))))))
 
 (defun %runtime-normalize-server-list (value base constructor description)
-  (unless (or (null value) (%runtime-proper-list-p value))
+  (unless (or (null value) (config-proper-list-p value))
     (%runtime-invalid "~A must be a list of server configurations, got ~S."
                       description value))
   (let ((configs '())
@@ -300,7 +371,7 @@
      (%runtime-validate-domain-plist value :web "Profile :WEB")
      (let ((args '()))
        (flet ((maybe (key target)
-                (when (%runtime-plist-key-p value key)
+                (when (config-plist-key-p value key)
                   (setf args (append args (list target (getf value key)))))))
          (maybe :enabled :enabled-p)
          (maybe :allowed-domains :allowed-domains)
@@ -329,7 +400,7 @@
      (%runtime-validate-domain-plist value :terminal "Profile :TERMINAL")
      (let ((args '()))
        (flet ((maybe (key target)
-                (when (%runtime-plist-key-p value key)
+                (when (config-plist-key-p value key)
                   (setf args (append args (list target (getf value key)))))))
          (maybe :enabled :enabled-p)
          (maybe :max-sessions :max-sessions)
@@ -353,7 +424,7 @@
                                     "Profile :RUN-CODE language")
   (let ((args '()))
     (flet ((maybe (key target)
-             (when (%runtime-plist-key-p entry key)
+             (when (config-plist-key-p entry key)
                (setf args (append args (list target (getf entry key)))))))
       (maybe :name :name)
       (maybe :executable :executable)
@@ -369,14 +440,14 @@
      (%runtime-validate-domain-plist value :run-code "Profile :RUN-CODE")
      (let ((args '()))
        (flet ((maybe (key target)
-                (when (%runtime-plist-key-p value key)
+                (when (config-plist-key-p value key)
                   (setf args (append args (list target (getf value key)))))))
          (maybe :enabled :enabled-p)
          (maybe :max-source-bytes :max-source-bytes)
          (maybe :timeout :timeout)
          (maybe :max-output-bytes :max-output-bytes)
          (maybe :default-language :default-language)
-         (when (%runtime-plist-key-p value :languages)
+         (when (config-plist-key-p value :languages)
            (let ((languages (getf value :languages)))
              (unless (listp languages)
                (%runtime-invalid "Profile :RUN-CODE :LANGUAGES must be a list, got ~S."
@@ -402,7 +473,7 @@
      (%runtime-validate-domain-plist value :worktree "Profile :WORKTREES")
      (let ((args '()))
        (flet ((maybe (key target)
-                (when (%runtime-plist-key-p value key)
+                (when (config-plist-key-p value key)
                   (setf args (append args (list target (getf value key)))))))
          (maybe :enabled :enabled-p)
          (maybe :directory :directory)
@@ -415,4 +486,3 @@
     (t
      (%runtime-invalid "Profile :WORKTREES must be a plist or WORKTREE-CONFIG, got ~S."
                        value))))
-

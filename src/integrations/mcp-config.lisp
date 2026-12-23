@@ -1,5 +1,35 @@
 (in-package #:ailh-integrations)
 
+(register-default-config-domain :mcp-server
+  :description "Declarative MCP server stdio/HTTP configuration."
+  :fields
+  (list
+        (config-field-spec :id :any :required-p t)
+        (config-field-spec :transport :enum :choices '(:stdio :http) :normalizer :keyword
+           :default :stdio)
+        (config-field-spec :command :path :allow-nil t)
+        (config-field-spec :arguments :string-list :allow-nil t)
+        (config-field-spec :environment :list :allow-nil t)
+        (config-field-spec :working-directory :path :allow-nil t)
+        (config-field-spec :url :string :normalizer :http-url :allow-nil t)
+        (config-field-spec :headers :list :allow-nil t)
+        (config-field-spec :timeout :real :minimum 0 :minimum-exclusive-p t :allow-nil t
+           :default 30)
+        (config-field-spec :allow-tools :string-list :allow-nil t)
+        (config-field-spec :deny-tools :string-list :allow-nil t)
+        (config-field-spec :tool-loading-policy :enum :choices '(:eager :lazy) :normalizer :keyword
+           :allow-nil t :default :eager)
+        (config-field-spec :auto-approve-read-only-p :boolean :allow-nil t :default t)
+        (config-field-spec :require-approval-for-writes-p :boolean :allow-nil t :default t)
+        (config-field-spec :authorization :plist :child-domain :mcp-authorization :allow-nil t)
+        (config-field-spec :roots :list :allow-nil t)
+        (config-field-spec :sampling-policy :enum :choices '(:disabled :allow) :normalizer :keyword
+           :allow-nil t :default :disabled)
+        (config-field-spec :sampling-max-tokens :integer :minimum 1 :maximum 32768
+           :default 1024)
+        (config-field-spec :elicitation-policy :enum :choices '(:disabled :ask) :normalizer :keyword
+           :allow-nil t :default :disabled)))
+
 ;;; MCP server configuration and client
 
 (defun %normalize-integration-id (value context)
@@ -148,17 +178,26 @@
                        :reader mcp-server-config-elicitation-policy))
   (:documentation "Declarative MCP server configuration for stdio or Streamable HTTP."))
 
-(defun make-mcp-server-config (&key id (transport :stdio) command arguments environment
-                                     working-directory url headers
-                                     (timeout +integration-default-timeout+)
-                                     allow-tools deny-tools
-                                     (tool-loading-policy :eager)
-                                     (auto-approve-read-only-p t)
-                                     (require-approval-for-writes-p t)
-                                     authorization roots
-                                     (sampling-policy :disabled)
-                                     (sampling-max-tokens 1024)
-                                     (elicitation-policy :disabled))
+(defun %mcp-schema-default (key fallback)
+  (multiple-value-bind (value supplied-p)
+      (config-default-value (default-config-schema-registry) :mcp-server key)
+    (if supplied-p value fallback)))
+
+(defun make-mcp-server-config
+    (&key id
+          (transport (%mcp-schema-default :transport :stdio))
+          command arguments environment
+          working-directory url headers
+          (timeout (%mcp-schema-default :timeout +integration-default-timeout+))
+          allow-tools deny-tools
+          (tool-loading-policy (%mcp-schema-default :tool-loading-policy :eager))
+          (auto-approve-read-only-p (%mcp-schema-default :auto-approve-read-only-p t))
+          (require-approval-for-writes-p
+            (%mcp-schema-default :require-approval-for-writes-p t))
+          authorization roots
+          (sampling-policy (%mcp-schema-default :sampling-policy :disabled))
+          (sampling-max-tokens (%mcp-schema-default :sampling-max-tokens 1024))
+          (elicitation-policy (%mcp-schema-default :elicitation-policy :disabled)))
   "Create and validate an MCP-SERVER-CONFIG."
   (validate-config-plist
    (default-config-schema-registry) :mcp-server
@@ -332,4 +371,3 @@
                    :server-id server-id
                    :read-only-p (%annotations-boolean annotations "readOnlyHint")
                    :destructive-p (%annotations-boolean annotations "destructiveHint"))))
-

@@ -72,8 +72,9 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - First-party builtins live in standalone `ailh-builtins` (`src/builtins/`); register them through public tool registry/executor APIs and runtime wiring. Builtins must not import `ailh-control`/`ailh-runtime` or mutate control internals.
 - Workflow definitions, versioned DAG execution, durable projections, approvals, timers/signals, retry/compensation, and workflow persistence codecs live in standalone `ailh-workflow` (`src/workflow/`). It imports capability/protocol packages, public orchestration budget contracts, and the `ailh-skills` facade; it must not import orchestration internals or `ailh-control`/`ailh-runtime`/`ailh-services`/`ailh-cli`.
 - Skill definitions, registries, selection, descriptor loading, layered catalogs, lazy loader tool binding, and the skill definition adapter live in standalone `ailh-skills` (`src/skills/`). It imports kernel/foundation/LLM/tools/agent/session protocols only and must not import orchestration, workflow, or application/control packages.
-- `ailh-runtime` (`src/runtime/`, extracted from `ailh-control` in R5-02) is the standalone composition root for profile/config normalization, system assembly, capability registration, and runtime reports. Capability modules must not import `ailh-runtime`; runtime consumes capability systems plus the standalone `ailh-product-adapter` system and never imports control/services/management/protocols/observability/CLI/product packages.
-- `ailh-management` (`src/management/`, extracted from `ailh-control` in R5-03) owns layered profiles, bundles/health reports, local plugin store/management, and reload orchestration. It imports kernel/foundation plus public `ailh-runtime` APIs only; it must not import control/services/protocols, capability internals, or CLI/product packages. Invalid profile/store/reload/health operations signal management conditions (`invalid-management-profile`, `invalid-plugin-store`, `plugin-store-error`, `management-health-error`).
+- `ailh-config` (`src/foundation/config/`) owns the single declarative schema and layer-resolution protocol: `schema.lisp` (domain/field metadata, defaults, normalizers, validators, bounds, merge policy), `layers.lisp` (`config-layer`, `resolve-config-layers`, safe S-expression reader, generic normalization helpers), and `domains.lisp` (`register-default-config-domain` and cached default registry assembly). Domain modules declare their own schema keys/defaults/validation with `register-default-config-domain`; foundation must not hardcode domain fields, and kernel plugin-local configuration (`src/kernel/config.lisp`) stays separate. Errors must preserve domain/key/layer/source attribution.
+- `ailh-runtime` (`src/runtime/`, extracted from `ailh-control` in R5-02) is the standalone composition root for profile/config normalization, system assembly, capability registration, and runtime reports. It registers `:runtime-context`/`:runtime` schema domains, consumes schema defaults and delegates generic normalization to `ailh-config`, and attributes invalid profile/runtime errors with layer/key/source. Capability modules must not import `ailh-runtime`; runtime consumes capability systems plus the standalone `ailh-product-adapter` system and never imports control/services/management/protocols/observability/CLI/product packages.
+- `ailh-management` (`src/management/`, extracted from `ailh-control` in R5-03) owns layered profiles, bundles/health reports, local plugin store/management, and reload orchestration. It registers `:profile-management`/`:profile-control`/`:profile` schema domains, subclasses `config-layer` for `profile-layer`, uses `resolve-config-layers` and the shared safe reader instead of local duplicate helpers, and exposes layer/key/source error readers on `invalid-management-profile`. It imports kernel/foundation plus public `ailh-runtime` APIs only; it must not import control/services/protocols, capability internals, or CLI/product packages. Invalid profile/store/reload/health operations signal management conditions (`invalid-management-profile`, `invalid-plugin-store`, `plugin-store-error`, `management-health-error`).
 - `ailh-services` (`src/services/`, extracted in R5-04) is the application facade for headless profiles, CLI attachments, and `application-service` delegates over control/runtime/management/observability/product-adapter. It depends one-way on `ailh-control` and lower layers and must not import protocols, CLI, or product packages; expose auth-token/protocol-version/data access only through its public service helpers so protocol adapters do not reach into control internals.
 - `ailh-protocols` (`src/protocols/`, extracted in R5-04) owns control wire/JSON-RPC 2.0 codecs, the control adapter, and SDK/ACP stdio servers. It imports kernel/foundation plus `ailh-services` only and must never import `ailh-control`, runtime/management/observability, capability internals, CLI, or product. Control wire adapters (`make-control-adapter`, SDK, ACP) use public `application-service-*` methods, `application-service-auth-token`, and `application-service-control-protocol-version`; `ailh-control` must not depend on services or protocols.
 
@@ -266,7 +267,11 @@ native compatibility tests may use implementation-specific helpers directly.
   split `ailh-services` into `src/services/` and `ailh-protocols` into
   `src/protocols/`, leaving `src/control/` with the control host/plane/client/
   transport/inspect/human-command and moving `ailh-product-adapter` to
-  `src/product-adapter/`.
+  `src/product-adapter/`; R5-05 moved domain schema declarations into their
+  owning modules, added foundation `layers.lisp` (`config-layer`,
+  `resolve-config-layers`, safe config reader, generic normalization helpers),
+  delegated runtime/management services duplicate helpers to foundation, and
+  added layer/key/source error attribution.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -407,7 +412,7 @@ demonstrate the complete path end-to-end offline.
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
 | Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |
-| Config, event registry, definition registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`) |
+| Config, event registry, definition registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`); configuration schema/layers/safe reader in `src/foundation/config/` (`ailh-config`) |
 | LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`) |
 | Security, policy, capabilities, unified decision pipeline | `src/security/` (`ailh-security`) |
 | Execution core protocol, profiles, ledger, isolation | `src/execution/execution-core/` (`ailh-execution`) |
@@ -426,8 +431,9 @@ demonstrate the complete path end-to-end offline.
 | Product adapter (orchestration runtime, model tools, projections, workflow loading) | `src/product-adapter/` (`ailh-product-adapter` standalone system) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
 | Observability event/span bridge, OTLP exporters, provenance/cost hooks, evaluation/quality seams | `src/observability/` (`ailh-observability`) |
-| Runtime composition root, profile/config normalization, capability registration, runtime reports | `src/runtime/` (`ailh-runtime`) |
-| Management profiles/bundles, plugin store, health and reload | `src/management/` (`ailh-management`) |
+| Runtime composition root, profile/config normalization, schema domains, capability registration, runtime reports | `src/runtime/` (`ailh-runtime`) |
+| Management profiles/bundles, profile schema/layering, plugin store, health and reload | `src/management/` (`ailh-management`) |
+| Declarative config schema/domain registration, layering, merge policy, safe parsing, effective values | `src/foundation/config/` (`ailh-config`); domain schema declarations live with their owning module (`web-config`, `execution/adapters/config`, `integrations/*-config`, `providers`, `attachment-store`, `runtime/config-normalize`, `management/profile`) |
 | Application facade, headless profiles, CLI attachments, report/export/reload delegates | `src/services/` (`ailh-services`) |
 | Control wire/JSON-RPC 2.0 adapters, SDK JSON-RPC, ACP stdio server | `src/protocols/` (`ailh-protocols`) |
 | Control host/plane/client/transport/inspect/human-command | `src/control/` (`ailh-control`) |
@@ -492,10 +498,20 @@ Runtime composition changes must extend
 `t/runtime/runtime-composition-tests.lisp` (`:ailh-runtime`) and keep the
 existing assembly/profile tests in `t/runtime/runtime-m19-tests.lisp`
 (`:ailh-runtime-m19`). Composition tests should exercise profile/config
-normalization, capability registration/plugins, context wiring, and
-runtime-effective/diagnostic reports without live providers; architecture tests
-enforce that capability modules never reference `ailh-runtime` and that runtime
-depends one-way on `ailh-product-adapter` and capability systems.
+normalization, schema defaults, error attribution, capability registration/
+plugins, context wiring, and runtime-effective/diagnostic reports without live
+providers; architecture tests enforce that capability modules never reference
+`ailh-runtime` and that runtime depends one-way on `ailh-product-adapter` and
+capability systems.
+
+Configuration schema/layer changes must extend
+`t/foundation/config-schema-tests.lisp` (`:ailh-configuration`) and the
+management/runtime suites above. Cover schema registration/defaults/validation,
+layer priority/merge-policy resolution, safe reader boundaries, and
+layer/key/source error attribution; architecture tests verify domain modules
+own their `register-default-config-domain` declarations, foundation does not
+hardcode domain fields, and duplicate profile/normalization helpers stay
+delegated to `ailh-config`.
 
 Observability changes must extend
 `t/observability/observability-tests.lisp` (`:ailh-observability`), covering

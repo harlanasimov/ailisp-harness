@@ -1,9 +1,12 @@
 (defpackage #:ailh-execution-adapters
   (:use #:cl)
   (:import-from #:ailh-config
+                #:config-default-value
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
                 #:normalize-config-plist
+                #:config-field-spec
+                #:register-default-config-domain
                 #:validate-config-keys
                 #:config-normalize-keyword)
   (:import-from #:ailh-kernel

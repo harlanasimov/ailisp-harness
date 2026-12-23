@@ -1,5 +1,52 @@
 (in-package #:ailh-execution-adapters)
 
+(register-default-config-domain :terminal
+  :description "Persistent terminal/PTY session configuration."
+  :fields
+  (list
+        (config-field-spec :enabled :boolean :default t)
+        (config-field-spec :max-sessions :integer :minimum 1 :maximum 64 :default 4)
+        (config-field-spec :max-buffer-bytes :integer :minimum 1024 :maximum 16777216
+           :default (* 256 1024))
+        (config-field-spec :max-output-bytes :integer :minimum 1 :maximum 2097152 :default 65536)
+        (config-field-spec :default-timeout :real :minimum 0 :minimum-exclusive-p t :maximum 300
+           :default 2.0)
+        (config-field-spec :default-mode :enum :choices '(:auto :pty :pipe) :normalizer :keyword
+           :default :auto)
+        (config-field-spec :shell :path :allow-nil t :default nil)))
+
+(register-default-config-domain :run-code-language
+  :description "One external run_code language definition."
+  :fields
+  (list
+        (config-field-spec :name :keyword :normalizer :keyword :required-p t)
+        (config-field-spec :executable :path :required-p t)
+        (config-field-spec :arguments :string-list :default '("{script}"))
+        (config-field-spec :extension :string :default "txt")))
+
+(register-default-config-domain :run-code
+  :description "Sandboxed run_code language allowlist and limits."
+  :fields
+  (list
+        (config-field-spec :enabled :boolean :default t)
+        (config-field-spec :max-source-bytes :integer :minimum 1 :maximum 1048576 :default 65536)
+        (config-field-spec :timeout :real :minimum 0 :minimum-exclusive-p t :maximum 3600
+           :default 30)
+        (config-field-spec :max-output-bytes :integer :minimum 1 :maximum 4194304 :default 65536)
+        (config-field-spec :default-language :keyword :normalizer :keyword :default :shell)
+        (config-field-spec :languages :list :item-domain :run-code-language :allow-nil t
+           :default nil)))
+
+(register-default-config-domain :worktree
+  :description "Git worktree directory, limits, and executable configuration."
+  :fields
+  (list
+        (config-field-spec :enabled :boolean :default t)
+        (config-field-spec :directory :string :normalizer :safe-relative-directory
+           :default ".ailisp-harness/worktrees")
+        (config-field-spec :max-worktrees :integer :minimum 1 :maximum 64 :default 8)
+        (config-field-spec :git-executable :path :allow-nil t :default nil)))
+
 ;;; Executable discovery
 
 (defun %executable-file-p (path)
@@ -63,6 +110,13 @@
   (error 'invalid-execution-config
          :reason (apply #'format nil control arguments)))
 
+(defun %execution-schema-default (domain key)
+  (multiple-value-bind (value supplied-p)
+      (config-default-value (default-config-schema-registry) domain key)
+    (unless supplied-p
+      (%config-invalid "Missing ~S schema default for ~S." domain key))
+    value))
+
 (defun %valid-name-string-p (value)
   (and (stringp value) (plusp (length value)) (<= (length value) 64)
        (every (lambda (character)
@@ -89,12 +143,17 @@
    (shell :initarg :shell :initform nil :reader terminal-config-shell))
   (:documentation "Validated configuration for persistent terminal/PTY sessions."))
 
-(defun make-terminal-config (&key (enabled-p t) (max-sessions 4)
-                                  (max-buffer-bytes (* 256 1024))
-                                  (max-output-bytes 65536)
-                                  (default-timeout 2.0)
-                                  (default-mode :auto)
-                                  shell)
+(defun make-terminal-config (&key (enabled-p (%execution-schema-default :terminal :enabled))
+                                  (max-sessions (%execution-schema-default :terminal :max-sessions))
+                                  (max-buffer-bytes
+                                    (%execution-schema-default :terminal :max-buffer-bytes))
+                                  (max-output-bytes
+                                    (%execution-schema-default :terminal :max-output-bytes))
+                                  (default-timeout
+                                    (%execution-schema-default :terminal :default-timeout))
+                                  (default-mode
+                                    (%execution-schema-default :terminal :default-mode))
+                                  (shell (%execution-schema-default :terminal :shell)))
   "Create and validate a TERMINAL-CONFIG."
   (let* ((normalized
            (normalize-config-plist
@@ -270,12 +329,15 @@
         (add-entry (%normalize-code-language-entry entry))))
     result))
 
-(defun make-run-code-config (&key (enabled-p t)
-                                  (max-source-bytes 65536)
-                                  (timeout 30)
-                                  (max-output-bytes 65536)
-                                  (default-language :shell)
-                                  languages)
+(defun make-run-code-config (&key (enabled-p (%execution-schema-default :run-code :enabled))
+                                  (max-source-bytes
+                                    (%execution-schema-default :run-code :max-source-bytes))
+                                  (timeout (%execution-schema-default :run-code :timeout))
+                                  (max-output-bytes
+                                    (%execution-schema-default :run-code :max-output-bytes))
+                                  (default-language
+                                    (%execution-schema-default :run-code :default-language))
+                                  (languages (%execution-schema-default :run-code :languages)))
   "Create and validate a RUN-CODE-CONFIG."
   (let* ((schema-values
            (normalize-config-plist
@@ -330,10 +392,12 @@
                    :reader worktree-config-git-executable))
   (:documentation "Validated configuration for workspace git worktrees."))
 
-(defun make-worktree-config (&key (enabled-p t)
-                                  (directory ".ailisp-harness/worktrees")
-                                  (max-worktrees 8)
-                                  git-executable)
+(defun make-worktree-config (&key (enabled-p (%execution-schema-default :worktree :enabled))
+                                  (directory (%execution-schema-default :worktree :directory))
+                                  (max-worktrees
+                                    (%execution-schema-default :worktree :max-worktrees))
+                                  (git-executable
+                                    (%execution-schema-default :worktree :git-executable)))
   "Create and validate a WORKTREE-CONFIG."
   (let* ((normalized
            (normalize-config-plist

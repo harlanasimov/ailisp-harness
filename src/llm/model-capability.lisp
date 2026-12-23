@@ -1,5 +1,74 @@
 (in-package #:ailh-llm)
 
+(register-default-config-domain :provider
+  :description "Concrete provider configuration plist."
+  :fields
+  (list
+        (config-field-spec :kind :enum :choices '(:deepseek :openai-compatible) :normalizer :keyword
+           :required-p t)
+        (config-field-spec :id :symbol :allow-nil t)
+        (config-field-spec :base-url :string :allow-nil t)
+        (config-field-spec :endpoint :string :allow-nil t)
+        (config-field-spec :model :string :allow-nil t)
+        (config-field-spec :credential-reference :any :allow-nil t :secret-reference-p t)
+        (config-field-spec :credential-env :string :allow-nil t :secret-reference-p t)
+        (config-field-spec :credential-name :any :allow-nil t :secret-reference-p t)
+        (config-field-spec :credential-provider :any :allow-nil t)
+        (config-field-spec :transport :any :allow-nil t)
+        (config-field-spec :timeout :real :minimum 0 :minimum-exclusive-p t :allow-nil t)
+        (config-field-spec :idle-timeout :real :minimum 0 :minimum-exclusive-p t :allow-nil t)
+        (config-field-spec :headers :list :allow-nil t)
+        (config-field-spec :attribution-headers :list :allow-nil t)
+        (config-field-spec :app-name :string :allow-nil t)
+        (config-field-spec :app-url :string :allow-nil t)
+        (config-field-spec :model-capabilities :list :allow-nil t)
+        (config-field-spec :diagnostics :any :allow-nil t)
+        (config-field-spec :auth-header-name :string :allow-nil t)
+        (config-field-spec :auth-prefix :string :allow-nil t)
+        (config-field-spec :default-max-tokens :positive-integer :allow-nil t)
+        (config-field-spec :api-version :string :allow-nil t)
+        (config-field-spec :include-stream-usage :boolean :allow-nil t)
+        (config-field-spec :reasoning-effort :any :allow-nil t)))
+
+(register-default-config-domain :model-capability
+  :description "Advisory model capability configuration."
+  :fields
+  (list
+        (config-field-spec :model :string :required-p t)
+        (config-field-spec :context-window :positive-integer :allow-nil t)
+        (config-field-spec :max-output-tokens :positive-integer :allow-nil t)
+        (config-field-spec :supports-streaming-p :boolean :allow-nil t)
+        (config-field-spec :supports-tools-p :boolean :allow-nil t)
+        (config-field-spec :supports-reasoning-p :boolean :allow-nil t)
+        (config-field-spec :supports-images-p :boolean :allow-nil t)
+        (config-field-spec :supports-files-p :boolean :allow-nil t)
+        (config-field-spec :supports-audio-p :boolean :allow-nil t)
+        (config-field-spec :supports-video-p :boolean :allow-nil t)
+        (config-field-spec :supports-documents-p :boolean :allow-nil t)
+        (config-field-spec :supports-streaming-v2-p :boolean :allow-nil t)
+        (config-field-spec :supports-system-prompt-p :boolean :allow-nil t)
+        (config-field-spec :supports-temperature-p :boolean :allow-nil t)
+        (config-field-spec :supports-max-tokens-p :boolean :allow-nil t)
+        (config-field-spec :supports-tool-choice-p :boolean :allow-nil t)
+        (config-field-spec :supports-parallel-tool-calls-p :boolean :allow-nil t)
+        (config-field-spec :metadata :plist :allow-nil t)))
+
+(register-default-config-domain :model-route-target
+  :description "One ordered model route fallback target."
+  :fields
+  (list
+        (config-field-spec :provider-id :symbol :required-p t)
+        (config-field-spec :model :string :allow-nil t)
+        (config-field-spec :requires :keyword-list :allow-nil t)))
+
+(register-default-config-domain :model-route
+  :description "Ordered provider/model fallback route configuration."
+  :fields
+  (list
+        (config-field-spec :id :symbol :required-p t)
+        (config-field-spec :targets :list :required-p t)
+        (config-field-spec :fallback-on :keyword-list :allow-nil t)))
+
 ;;; Advisory model capability metadata
 
 (defclass model-capability ()

@@ -34,6 +34,8 @@
                :reader config-field-normalizer)
    (validator :initarg :validator :initform nil
               :reader %config-field-validator)
+   (merge-policy :initarg :merge-policy :initform :replace
+                 :reader config-field-merge-policy)
    (allow-nil-p :initarg :allow-nil-p :initform nil
                 :reader config-field-allow-nil-p))
   (:documentation "Declarative metadata and normalization rules for one configuration key."))
@@ -76,7 +78,8 @@
   '(:key :type :type-label :default :description :required-p :secret-p
     :secret-reference-p :control-p :choices :minimum :maximum
     :minimum-exclusive-p :maximum-exclusive-p :min-length :max-length
-    :element-type :child-domain :item-domain :normalizer :validator :allow-nil))
+    :element-type :child-domain :item-domain :normalizer :validator
+    :merge-policy :allow-nil))
 
 (defun %bool-spec (value description condition-type &rest initargs)
   (unless (member value '(t nil) :test #'eq)
@@ -113,6 +116,7 @@
          (item-domain (getf raw :item-domain))
          (normalizer (getf raw :normalizer))
          (validator (getf raw :validator))
+         (merge-policy (getf raw :merge-policy :replace))
          (default-supplied-p (%plist-has-key-p raw :default))
          (default (getf raw :default)))
     (unless (keywordp key)
@@ -140,6 +144,10 @@
       (%schema-invalid 'invalid-config-field
                        :domain domain :key key
                        :reason "Configuration field :ITEM-DOMAIN must be a keyword."))
+    (unless (member merge-policy '(:replace :deep-merge) :test #'eq)
+      (%schema-invalid 'invalid-config-field
+                       :domain domain :key key
+                       :reason "Configuration field :MERGE-POLICY must be :REPLACE or :DEEP-MERGE."))
     (when (and default-supplied-p
                (not (or (null default) (member type '(:any :plist) :test #'eq)
                         (eq type :list)
@@ -180,6 +188,7 @@
                    :item-domain item-domain
                    :normalizer normalizer
                    :validator validator
+                   :merge-policy merge-policy
                    :allow-nil-p (%bool-spec (getf raw :allow-nil nil)
                                             ":ALLOW-NIL" 'invalid-config-field
                                             :domain domain :key key))))
@@ -391,7 +400,9 @@ keys within the domain or inherited from parents fail closed."
                            (config-field-normalizer field)
                            :function)))
    (when (config-field-allow-nil-p field)
-     (list :allow-nil t))))
+     (list :allow-nil t))
+   (unless (eq (config-field-merge-policy field) :replace)
+     (list :merge-policy (config-field-merge-policy field)))))
 
 (defun config-field-schema-plist (field)
   "Return a compact schema plist compatible with the CLI schema dump."
@@ -410,7 +421,9 @@ keys within the domain or inherited from parents fail closed."
    (when (config-field-secret-reference-p field)
      (list :secret-reference-p t))
    (when (config-field-control-p field)
-     (list :control-p t))))
+     (list :control-p t))
+   (unless (eq (config-field-merge-policy field) :replace)
+     (list :merge-policy (config-field-merge-policy field)))))
 
 (defun config-domain-schema-plists (domain &key registry)
   "Return compact schema plists for DOMAIN's effective fields."
@@ -588,12 +601,37 @@ Strings/symbols are uppercased with underscores converted to hyphens."
 
 ;;; Validation
 
+(defvar *config-error-layer* nil)
+(defvar *config-error-source* nil)
+(defvar *config-error-domain* nil)
+(defvar *config-error-key* nil)
+
+(defun config-current-error-context ()
+  "Return the active configuration validation context plist, or NIL."
+  (when (or *config-error-layer* *config-error-source*
+            *config-error-domain* *config-error-key*)
+    (list :domain *config-error-domain*
+          :key *config-error-key*
+          :layer *config-error-layer*
+          :source *config-error-source*)))
+
 (defun %config-failure (error-function domain key format-control &rest arguments)
-  (let ((reason (apply #'format nil format-control arguments)))
+  (let* ((reason (apply #'format nil format-control arguments))
+         (layer *config-error-layer*)
+         (source *config-error-source*)
+         (detailed (if (or layer source)
+                       (format nil "~A [layer ~S, key ~S~@[, source ~A~]]"
+                               reason layer key source)
+                       reason)))
     (if error-function
-        (funcall error-function "~A" reason)
+        (let ((*config-error-domain* domain)
+              (*config-error-key* key)
+              (*config-error-layer* layer)
+              (*config-error-source* source))
+          (funcall error-function "~A" detailed))
         (error 'invalid-configuration
-               :domain domain :key key :reason reason))))
+               :domain domain :key key :layer layer :source source
+               :reason detailed))))
 
 (defun %check-numeric-constraints (field value error-function domain key)
   (let ((minimum (config-field-minimum field))
@@ -744,10 +782,14 @@ Strings/symbols are uppercased with underscores converted to hyphens."
 
 (defun config-normalize-value (registry domain key value
                                &key error-function (validate-children t)
-                                 base-directory)
+                                 base-directory layer source)
   "Validate and normalize one configuration VALUE for DOMAIN's KEY."
   (let* ((dom (config-schema-domain registry domain))
-         (field (config-domain-field dom key registry)))
+         (field (config-domain-field dom key registry))
+         (*config-error-layer* (or layer *config-error-layer*))
+         (*config-error-source* (or source *config-error-source*))
+         (*config-error-domain* domain)
+         (*config-error-key* key))
     (unless field
       (%schema-invalid 'invalid-config-field
                        :domain domain :key key
@@ -780,7 +822,9 @@ Strings/symbols are uppercased with underscores converted to hyphens."
                                  :error-function error-function
                                  :allow-control-p t
                                  :validate-children t
-                                 :base-directory base-directory))
+                                 :base-directory base-directory
+                                 :layer *config-error-layer*
+                                 :source *config-error-source*))
         ((and validate-children
               (config-field-item-domain field)
               (%proper-list-p normalized))
@@ -790,7 +834,9 @@ Strings/symbols are uppercased with underscores converted to hyphens."
                                                :error-function error-function
                                                :allow-control-p t
                                                :validate-children t
-                                               :base-directory base-directory)
+                                               :base-directory base-directory
+                                               :layer *config-error-layer*
+                                               :source *config-error-source*)
                        item))
                  normalized))
         (t normalized)))))
@@ -802,16 +848,20 @@ Strings/symbols are uppercased with underscores converted to hyphens."
 (defun normalize-config-plist (registry domain plist
                                &key error-function (allow-control-p t)
                                  (validate-children t) (include-defaults nil)
-                                 (base-directory nil) description)
+                                 (base-directory nil) description layer source)
   "Validate and normalize configuration PLIST against DOMAIN.
 
 Returns a fresh property list with normalized values, preserving supplied key
 order, then appending schema defaults when INCLUDE-DEFAULTS is true. Unknown,
 duplicate, non-keyword, control, or invalid values fail closed through
-ERROR-FUNCTION or INVALID-CONFIGURATION."
+ERROR-FUNCTION or INVALID-CONFIGURATION. LAYER and SOURCE attribute failures
+to a named configuration layer and source, including in child validation."
   (check-type registry config-schema-registry)
   (let* ((dom (config-schema-domain registry domain))
-         (label (or description domain)))
+         (label (or description domain))
+         (*config-error-layer* (or layer *config-error-layer*))
+         (*config-error-source* (or source *config-error-source*))
+         (*config-error-domain* domain))
     (%validate-plist-shape plist domain error-function)
     (let ((seen (make-hash-table :test #'eq))
           (result '()))
@@ -835,7 +885,9 @@ ERROR-FUNCTION or INVALID-CONFIGURATION."
                           registry domain key value
                           :error-function error-function
                           :validate-children validate-children
-                          :base-directory base-directory)))
+                          :base-directory base-directory
+                          :layer *config-error-layer*
+                          :source *config-error-source*)))
                    (setf result (append result (list key normalized))))))
       (dolist (field (config-domain-fields dom registry))
         (when (and (config-field-required-p field)
@@ -853,7 +905,8 @@ ERROR-FUNCTION or INVALID-CONFIGURATION."
 
 (defun validate-config-plist (registry domain plist
                               &key error-function (allow-control-p t)
-                                (validate-children t) base-directory description)
+                                (validate-children t) base-directory description
+                                  layer source)
   "Validate PLIST against DOMAIN and return the normalized plist."
   (normalize-config-plist registry domain plist
                           :error-function error-function
@@ -861,14 +914,19 @@ ERROR-FUNCTION or INVALID-CONFIGURATION."
                           :validate-children validate-children
                           :include-defaults nil
                           :base-directory base-directory
-                          :description description))
+                          :description description
+                          :layer layer :source source))
 
 (defun validate-config-keys (registry domain plist
-                             &key (allow-control-p t) error-function description)
+                             &key (allow-control-p t) error-function description
+                               layer source)
   "Validate only PLIST shape/keys/duplicates against DOMAIN, returning PLIST."
   (check-type registry config-schema-registry)
   (let* ((dom (config-schema-domain registry domain))
          (label (or description domain))
+         (*config-error-layer* (or layer *config-error-layer*))
+         (*config-error-source* (or source *config-error-source*))
+         (*config-error-domain* domain)
          (seen (make-hash-table :test #'eq)))
     (%validate-plist-shape plist domain error-function)
     (loop for (key nil) on plist by #'cddr
@@ -890,7 +948,7 @@ ERROR-FUNCTION or INVALID-CONFIGURATION."
 
 (defun config-effective-values (registry domain supplied
                                 &key error-function (allow-control-p t)
-                                  base-directory)
+                                  base-directory layer source)
   "Return schema-ordered effective values: defaults overlaid with SUPPLIED."
   (check-type registry config-schema-registry)
   (let* ((dom (config-schema-domain registry domain))
@@ -898,7 +956,8 @@ ERROR-FUNCTION or INVALID-CONFIGURATION."
                                             :error-function error-function
                                             :allow-control-p allow-control-p
                                             :validate-children t
-                                            :base-directory base-directory))
+                                            :base-directory base-directory
+                                            :layer layer :source source))
          (provided (make-hash-table :test #'eq))
          (result '()))
     (loop for (key value) on normalized by #'cddr

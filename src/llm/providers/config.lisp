@@ -4,13 +4,6 @@
   (config-schema-domain-keys (default-config-schema-registry) :provider)
   "Allowed keys for declarative provider configuration plists.")
 
-(defun %config-plist-p (config)
-  (and (listp config) (evenp (length config))))
-
-(defun %config-has-key-p (config key)
-  (loop for (candidate nil) on config by #'cddr
-        thereis (eq candidate key)))
-
 (defun %normalize-provider-kind (kind)
   (let ((value (cond
                  ((keywordp kind) kind)
@@ -33,29 +26,29 @@
          :reason (apply #'format nil control arguments)))
 
 (defun %validate-provider-config (config kind)
-  (unless (%config-plist-p config)
+  (unless (config-proper-plist-p config)
     (error 'invalid-provider-config
            :reason "Provider configuration must be an even-length property list."))
   (validate-config-plist (default-config-schema-registry) :provider config
                          :error-function #'%provider-config-error
                          :validate-children nil)
-  (when (and (eq kind :deepseek) (%config-has-key-p config :include-stream-usage))
+  (when (and (eq kind :deepseek) (config-plist-key-p config :include-stream-usage))
     (error 'invalid-provider-config
            :reason "Provider option :include-stream-usage is only valid for :openai-compatible."))
-  (when (and (eq kind :openai-compatible) (%config-has-key-p config :api-version))
+  (when (and (eq kind :openai-compatible) (config-plist-key-p config :api-version))
     (error 'invalid-provider-config
            :reason "Provider option :api-version is only valid for :deepseek."))
-  (when (and (eq kind :deepseek) (%config-has-key-p config :reasoning-effort))
+  (when (and (eq kind :deepseek) (config-plist-key-p config :reasoning-effort))
     (error 'invalid-provider-config
            :reason "Provider option :reasoning-effort is only valid for :openai-compatible."))
-  (when (and (%config-has-key-p config :reasoning-effort)
+  (when (and (config-plist-key-p config :reasoning-effort)
              (getf config :reasoning-effort))
     (%normalize-reasoning-effort (getf config :reasoning-effort))))
 
 (defun %credential-reference-from-config (config kind)
-  (let ((has-ref (%config-has-key-p config :credential-reference))
-        (has-env (%config-has-key-p config :credential-env))
-        (has-name (%config-has-key-p config :credential-name)))
+  (let ((has-ref (config-plist-key-p config :credential-reference))
+        (has-env (config-plist-key-p config :credential-env))
+        (has-name (config-plist-key-p config :credential-name)))
     (when (> (+ (if has-ref 1 0) (if has-env 1 0) (if has-name 1 0)) 1)
       (error 'invalid-provider-config
              :reason "Specify at most one of :credential-reference, :credential-env, or :credential-name."))
@@ -96,11 +89,11 @@
 
 (defun %config-attribution-headers (config)
   (let ((app-headers (make-attribution-headers
-                      :app-name (when (%config-has-key-p config :app-name)
+                      :app-name (when (config-plist-key-p config :app-name)
                                   (getf config :app-name))
-                      :app-url (when (%config-has-key-p config :app-url)
+                      :app-url (when (config-plist-key-p config :app-url)
                                  (getf config :app-url))))
-        (explicit (when (%config-has-key-p config :attribution-headers)
+        (explicit (when (config-plist-key-p config :attribution-headers)
                     (getf config :attribution-headers))))
     (when (and explicit (not (listp explicit)))
       (error 'invalid-provider-config
@@ -147,7 +140,7 @@
 CONFIG :KIND must be :DEEPSEEK or :OPENAI-COMPATIBLE. Credentials must be
 declared through :CREDENTIAL-REFERENCE, :CREDENTIAL-ENV, or :CREDENTIAL-NAME;
 raw secret values are rejected without echoing them."
-  (unless (%config-plist-p config)
+  (unless (config-proper-plist-p config)
     (error 'invalid-provider-config
            :reason "Provider configuration must be an even-length property list."))
   (let* ((kind (%normalize-provider-kind (getf config :kind)))
@@ -161,14 +154,14 @@ raw secret values are rejected without echoing them."
         (setf args (%append-config-option args :id id))))
     (dolist (key '(:base-url :endpoint :model :timeout :idle-timeout
                    :auth-header-name :auth-prefix :default-max-tokens))
-      (when (%config-has-key-p config key)
+      (when (config-plist-key-p config key)
         (setf args (%append-config-option args key (getf config key)))))
     (setf args (%append-config-option args :credential-reference
                                       (%credential-reference-from-config config kind)))
     (let ((credential-provider
             (cond
               (credential-provider-supplied-p credential-provider)
-              ((%config-has-key-p config :credential-provider)
+              ((config-plist-key-p config :credential-provider)
                (getf config :credential-provider))
               (t (make-environment-credential-provider)))))
       (unless (typep credential-provider 'credential-provider)
@@ -178,27 +171,27 @@ raw secret values are rejected without echoing them."
     (let ((transport
             (cond
               (transport-supplied-p transport)
-              ((%config-has-key-p config :transport) (getf config :transport))
+              ((config-plist-key-p config :transport) (getf config :transport))
               (t (make-curl-http-transport)))))
       (unless (typep transport 'http-transport)
         (error 'invalid-provider-config
                :reason "Provider :transport must be an HTTP-TRANSPORT."))
       (setf args (%append-config-option args :transport transport)))
-    (when (%config-has-key-p config :headers)
+    (when (config-plist-key-p config :headers)
       (setf args (%append-config-option args :headers (getf config :headers))))
-    (when (or (%config-has-key-p config :attribution-headers)
-              (%config-has-key-p config :app-name)
-              (%config-has-key-p config :app-url))
+    (when (or (config-plist-key-p config :attribution-headers)
+              (config-plist-key-p config :app-name)
+              (config-plist-key-p config :app-url))
       (setf args (%append-config-option args :attribution-headers
                                         (%config-attribution-headers config))))
-    (when (%config-has-key-p config :model-capabilities)
+    (when (config-plist-key-p config :model-capabilities)
       (setf args (%append-config-option args :model-capabilities
                                         (%normalize-model-capabilities
                                          (getf config :model-capabilities)))))
     (let ((diagnostics
             (cond
               (diagnostics-supplied-p diagnostics)
-              ((%config-has-key-p config :diagnostics) (getf config :diagnostics))
+              ((config-plist-key-p config :diagnostics) (getf config :diagnostics))
               (t nil))))
       (when (and diagnostics (not (typep diagnostics 'diagnostics-sink)))
         (error 'invalid-provider-config
@@ -206,14 +199,14 @@ raw secret values are rejected without echoing them."
       (setf args (%append-config-option args :diagnostics diagnostics)))
     (case kind
       (:deepseek
-       (when (%config-has-key-p config :api-version)
+       (when (config-plist-key-p config :api-version)
          (setf args (%append-config-option args :api-version (getf config :api-version))))
        (apply #'make-deepseek-provider args))
       (:openai-compatible
-       (when (%config-has-key-p config :include-stream-usage)
+       (when (config-plist-key-p config :include-stream-usage)
          (setf args (%append-config-option args :include-stream-usage
                                            (getf config :include-stream-usage))))
-       (when (%config-has-key-p config :reasoning-effort)
+       (when (config-plist-key-p config :reasoning-effort)
          (setf args (%append-config-option args :reasoning-effort
                                            (getf config :reasoning-effort))))
        (apply #'make-openai-compatible-provider args)))))
@@ -233,7 +226,7 @@ Credential provider precedence: explicit keyword, config entry, context
 credential provider, then environment provider. Diagnostics default to the
 context's diagnostics sink. Returns the installed provider."
   (check-type context context)
-  (unless (%config-plist-p config)
+  (unless (config-proper-plist-p config)
     (error 'invalid-provider-config
            :reason "Provider configuration must be an even-length property list."))
   (let ((effective-config (copy-list config))
@@ -243,7 +236,7 @@ context's diagnostics sink. Returns the installed provider."
     (setf resolved-credential-provider
           (cond
             (credential-provider-supplied-p credential-provider)
-            ((%config-has-key-p effective-config :credential-provider)
+            ((config-plist-key-p effective-config :credential-provider)
              (getf effective-config :credential-provider))
             (t (or (context-credential-provider context)
                    (make-environment-credential-provider)))))
@@ -254,7 +247,7 @@ context's diagnostics sink. Returns the installed provider."
           (%replace-config-key effective-config :credential-provider
                                resolved-credential-provider))
     (when (or transport-supplied-p
-              (%config-has-key-p effective-config :transport))
+              (config-plist-key-p effective-config :transport))
       (setf resolved-transport
             (if transport-supplied-p
                 transport
@@ -267,7 +260,7 @@ context's diagnostics sink. Returns the installed provider."
     (setf resolved-diagnostics
           (cond
             (diagnostics-supplied-p diagnostics)
-            ((%config-has-key-p effective-config :diagnostics)
+            ((config-plist-key-p effective-config :diagnostics)
              (getf effective-config :diagnostics))
             (t (context-get context +diagnostics-context-key+ nil))))
     (when (and resolved-diagnostics

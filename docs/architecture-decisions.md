@@ -5917,3 +5917,85 @@ only host/plane/client/transport/inspect/human-command responsibilities.
   protocols -> control), 0 cycles, 5652 exported symbols (two new
   application-service helper exports), 371 source files / 104718 production
   lines; `ailh-services` exports 159 symbols and `ailh-protocols` 79.
+
+## ADR-0129: Unify configuration schema metadata, layering, and effective resolution (R5-05)
+
+**Status:** Accepted (R5-05)
+
+**Context:** The declarative schema already covered profile/runtime/provider/
+web/terminal/run-code/worktree/attachment/MCP/LSP domains, but the definitions
+all lived in `foundation/config/domains.lisp`, while domain constructors and
+profile nodes duplicated defaults, normalization helpers, safe profile readers,
+and merge logic. Runtime normalization in `src/runtime/config-normalize.lisp`
+reimplemented keyword/boolean/proper-list/pathname helpers, management/profile
+implemented its own safe reader and `:context`/`:web` merge, and
+`src/services/profile.lisp` duplicated safe parsing and directory resolution.
+Profile errors also did not identify the contributing layer, key, and source.
+R5-05 requires domain modules to declare schema/defaults/validation while
+foundation/runtime handle layering, normalization, and effective values.
+
+**Decision:**
+
+- Keep `ailh-config` capability-free and make it the single configuration
+  protocol. Add `src/foundation/config/layers.lisp` with shared normalization
+  helpers (`config-field-spec`, `config-plist-key-p`, `config-proper-list-p`,
+  `config-proper-plist-p`, `config-normalize-boolean`, `config-resolve-pathname`,
+  `config-plist-set`), bounded safe parsing (`config-safe-value-p`,
+  `read-safe-config-sexp-file`), `config-layer` objects, schema-driven
+  `config-merge-values`, and `resolve-config-layers` (stable priority ordering,
+  per-layer validation, merge, effective validation, optional defaults).
+  Extend `config-field` with `:merge-policy` metadata (`:replace` default,
+  `:deep-merge`).
+- Replace the monolithic domain definitions with
+  `register-default-config-domain` in `foundation/config/domains.lisp` and a
+  cached default registry assembled from module declarations. Domain modules
+  register their own schema keys/defaults/normalizers/validators at load time:
+  `content` (`:attachment`), `builtins` (`:web`), `execution-adapters`
+  (`:terminal`, `:run-code-language`, `:run-code`, `:worktree`), `integrations`
+  (`:mcp-authorization`, `:mcp-server`, `:lsp-server`), `llm` (`:provider`,
+  `:model-capability`, `:model-route-target`, `:model-route`), `runtime`
+  (`:runtime-context`, `:runtime`), and `management`
+  (`:profile-management`, `:profile-control`, `:profile`). Domain constructors
+  read defaults from schema metadata instead of hardcoding duplicates.
+- Extend `invalid-configuration` with `:layer`/`:source` slots and
+  `config-current-error-context`; validation messages include
+  `[layer ..., key ..., source ...]` when attributed. Add matching
+  layer/key/source readers to `invalid-management-profile` and
+  `invalid-runtime-config`; management validates layers through
+  `resolve-config-layers` and runtime passes `:source` for profile loading.
+- Make management `profile-layer` subclass foundation `config-layer` and
+  compose profiles through `resolve-config-layers`. Keep `:context`/`:web`
+  deep merge by declaring `:merge-policy :deep-merge` on those fields in the
+  `:runtime` schema; other fields still replace. Replace management's safe
+  reader and path helpers with shared foundation equivalents.
+- Remove duplicate services/management/runtime helpers: services delegates
+  profile reading/directory resolution to management/foundation; runtime
+  delegates generic keyword/boolean/list/path/plist helpers to `ailh-config`
+  and uses `%runtime-schema-default` for runtime/context/attachment defaults;
+  LLM provider/routing plist checks use foundation helpers. Kernel plugin-local
+  configuration (`make-config-spec`) remains separate.
+- Add focused R5-05 tests in `t/foundation/config-schema-tests.lisp` (layer
+  priority/deep merge/defaults/error attribution, safe reader and generic
+  helpers), `t/management/management-extraction-tests.lisp` (profile layer
+  precedence/deep merge, attributed patch/unsafe errors), and
+  `t/runtime/runtime-composition-tests.lisp` (schema defaults and runtime
+  profile error attribution). Add an R5-05 architecture guard verifying module
+  schema registration, no hardcoded domain fields in foundation, delegated/
+  removed duplicate helpers, and exported attribution symbols. Update
+  configuration/architecture/developer-guide/contract-inventory/roadmap/baseline/
+  package-dependency docs and this ADR.
+
+**Consequences:**
+
+- One schema/default/validation/layer/effective path serves domain
+  constructors, runtime config, profile composition, services, and CLI/profile
+  dumps; foundation owns no domain-specific keys, and each owning module
+  declares its schema metadata/defaults.
+- Existing profile precedence, `:context`/`:web` deep-merge behavior, defaults,
+  CLI/schema dumps, and error condition classes remain compatible; profile and
+  runtime errors now carry layer/key/source attribution when available, and
+  services no longer imports `ailh-config` directly. Metrics become 38 packages,
+  207 edges (services -> config edge removed), 0 cycles, 5680 exported symbols
+  (new shared config/attribution APIs), 372 source files, and 105100 production
+  lines (`src/foundation/config/layers.lisp` added; `schema.lisp` at 974 lines
+  remains below the 1000-line split ceiling).

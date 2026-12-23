@@ -1,8 +1,11 @@
 (defpackage #:ailh-llm
   (:use #:cl)
   (:import-from #:ailh-config
+                #:config-proper-plist-p
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
+                #:config-field-spec
+                #:register-default-config-domain
                 #:validate-config-keys)
   (:import-from #:ailh-kernel
                 #:harness-error

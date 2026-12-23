@@ -64,11 +64,14 @@ ASDF system so runtime/control depend on it one-way; R5-03 moved management to
 `src/management/` (`ailh-management`) depending only on kernel/foundation and
 runtime, without changing package edges; R5-04 split services and protocols
 into standalone packages and removed the protocols -> control edge because
-protocol adapters now consume public services only, giving 38 packages, 208
-edges, and no cycles.
+protocol adapters now consume public services only; R5-05 moved configuration
+schema declarations into owning modules, added foundation config layer/safe
+reader helpers, and removed the services -> config edge because services now
+delegate profile directory/safe-reader behavior to management, giving 38
+packages, 207 edges, and no cycles.
 
 ```text
-Package dependency graph: 38 packages, 208 edges
+Package dependency graph: 38 packages, 207 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-kernel, ailh-llm, ailh-tools
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -100,7 +103,7 @@ Package dependency graph: 38 packages, 208 edges
   ailh-protocols -> ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
-  ailh-services -> ailh-config, ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-product-adapter, ailh-runtime, ailh-session
+  ailh-services -> ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-product-adapter, ailh-runtime, ailh-session
   ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-tools
   ailh-skills -> ailh-agent, ailh-definition-registry, ailh-kernel, ailh-llm, ailh-session, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform

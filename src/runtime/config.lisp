@@ -46,9 +46,9 @@
                       :reader runtime-config-skill-directories)
    (workflow-directories :initarg :workflow-directories :initform nil
                          :reader runtime-config-workflow-directories)
-   (subagent-max-active :initarg :subagent-max-active :initform 4
+   (subagent-max-active :initarg :subagent-max-active :initform (%runtime-schema-default :runtime :subagent-max-active)
                         :reader runtime-config-subagent-max-active)
-   (subagent-max-depth :initarg :subagent-max-depth :initform 2
+   (subagent-max-depth :initarg :subagent-max-depth :initform (%runtime-schema-default :runtime :subagent-max-depth)
                        :reader runtime-config-subagent-max-depth)
    (subagent-session-directory :initarg :subagent-session-directory :initform nil
                                :reader runtime-config-subagent-session-directory)
@@ -64,36 +64,36 @@
              :reader runtime-config-run-code)
    (worktrees :initarg :worktrees :initform (make-worktree-config)
               :reader runtime-config-worktrees)
-   (context-window :initarg :context-window :initform 8192
+   (context-window :initarg :context-window :initform (%runtime-schema-default :runtime-context :context-window)
                    :reader runtime-config-context-window)
-   (output-reserve :initarg :output-reserve :initform 0
+   (output-reserve :initarg :output-reserve :initform (%runtime-schema-default :runtime-context :output-reserve)
                    :reader runtime-config-output-reserve)
-   (pressure-threshold :initarg :pressure-threshold :initform 0.75
+   (pressure-threshold :initarg :pressure-threshold :initform (%runtime-schema-default :runtime-context :pressure-threshold)
                        :reader runtime-config-pressure-threshold)
-   (critical-threshold :initarg :critical-threshold :initform 0.9
+   (critical-threshold :initarg :critical-threshold :initform (%runtime-schema-default :runtime-context :critical-threshold)
                        :reader runtime-config-critical-threshold)
-   (keep-recent-turns :initarg :keep-recent-turns :initform 1
+   (keep-recent-turns :initarg :keep-recent-turns :initform (%runtime-schema-default :runtime-context :keep-recent-turns)
                       :reader runtime-config-keep-recent-turns)
-   (keep-recent-events :initarg :keep-recent-events :initform 4
+   (keep-recent-events :initarg :keep-recent-events :initform (%runtime-schema-default :runtime-context :keep-recent-events)
                        :reader runtime-config-keep-recent-events)
-   (prune-tool-results-p :initarg :prune-tool-results-p :initform t
+   (prune-tool-results-p :initarg :prune-tool-results-p :initform (%runtime-schema-default :runtime-context :prune-tool-results)
                          :reader runtime-config-prune-tool-results-p)
-   (keep-recent-tool-results :initarg :keep-recent-tool-results :initform 2
+   (keep-recent-tool-results :initarg :keep-recent-tool-results :initform (%runtime-schema-default :runtime-context :keep-recent-tool-results)
                              :reader runtime-config-keep-recent-tool-results)
-   (max-summary-chars :initarg :max-summary-chars :initform 4000
+   (max-summary-chars :initarg :max-summary-chars :initform (%runtime-schema-default :runtime-context :max-summary-chars)
                       :reader runtime-config-max-summary-chars)
-   (spill-max-inline-bytes :initarg :spill-max-inline-bytes :initform 2048
+   (spill-max-inline-bytes :initarg :spill-max-inline-bytes :initform (%runtime-schema-default :runtime-context :spill-max-inline-bytes)
                            :reader runtime-config-spill-max-inline-bytes)
-   (spill-preview-bytes :initarg :spill-preview-bytes :initform 256
+   (spill-preview-bytes :initarg :spill-preview-bytes :initform (%runtime-schema-default :runtime-context :spill-preview-bytes)
                         :reader runtime-config-spill-preview-bytes)
-   (spill-enabled-p :initarg :spill-enabled-p :initform t
+   (spill-enabled-p :initarg :spill-enabled-p :initform (%runtime-schema-default :runtime-context :spill-enabled)
                     :reader runtime-config-spill-enabled-p)
    (artifact-directory :initarg :artifact-directory :initform nil
                        :reader runtime-config-artifact-directory))
   (:documentation "Validated profile runtime configuration for assembly."))
 
 (defun %runtime-get-or (plist key default)
-  (if (%runtime-plist-key-p plist key) (getf plist key) default))
+  (if (config-plist-key-p plist key) (getf plist key) default))
 
 (defun %runtime-integer-option (value description &key minimum)
   (unless (and (integerp value)
@@ -112,26 +112,26 @@
 (defun make-runtime-config (&key (id "default")
                                  workspace-root
                                  workspace-directory
-                                 (instruction-filenames '("AGENTS.md" "AGENTS.txt" "AGENTS.lisp"))
-                                 (instruction-max-file-bytes 16384)
-                                 (instruction-max-total-bytes 65536)
-                                 (additional-roots '())
-                                 (sandbox-mode :workspace-write)
-                                 (approval-policy :ask)
-                                 (allow-network-p nil)
-                                 (mcp-servers '())
-                                 (lsp-servers '())
-                                 (bundles nil bundles-supplied-p)
-                                 (disabled-bundles '())
+                                 (instruction-filenames (%runtime-schema-default :runtime :instruction-files))
+                                 (instruction-max-file-bytes (%runtime-schema-default :runtime :instruction-max-file-bytes))
+                                 (instruction-max-total-bytes (%runtime-schema-default :runtime :instruction-max-total-bytes))
+                                 (additional-roots (%runtime-schema-default :runtime :additional-roots))
+                                 (sandbox-mode (%runtime-schema-default :runtime :sandbox-mode))
+                                 (approval-policy (%runtime-schema-default :runtime :approval-policy))
+                                 (allow-network-p (%runtime-schema-default :runtime :allow-network-p))
+                                 (mcp-servers (%runtime-schema-default :runtime :mcp-servers))
+                                 (lsp-servers (%runtime-schema-default :runtime :lsp-servers))
+                                 (bundles (%runtime-schema-default :runtime :bundles))
+                                 (disabled-bundles (%runtime-schema-default :runtime :disabled-bundles))
                                  attachment-directory
-                                 (attachment-max-files +attachment-max-files+)
-                                 (attachment-max-image-bytes +attachment-max-image-bytes+)
-                                 (attachment-max-file-bytes +attachment-max-file-bytes+)
-                                 (attachment-max-total-bytes +attachment-max-total-bytes+)
-                                 (skill-directories '())
-                                 (workflow-directories '())
-                                 (subagent-max-active 4)
-                                 (subagent-max-depth 2)
+                                 (attachment-max-files (%runtime-schema-default :attachment :attachment-max-files))
+                                 (attachment-max-image-bytes (%runtime-schema-default :attachment :attachment-max-image-bytes))
+                                 (attachment-max-file-bytes (%runtime-schema-default :attachment :attachment-max-file-bytes))
+                                 (attachment-max-total-bytes (%runtime-schema-default :attachment :attachment-max-total-bytes))
+                                 (skill-directories (%runtime-schema-default :runtime :skill-directories))
+                                 (workflow-directories (%runtime-schema-default :runtime :workflow-directories))
+                                 (subagent-max-active (%runtime-schema-default :runtime :subagent-max-active))
+                                 (subagent-max-depth (%runtime-schema-default :runtime :subagent-max-depth))
                                  subagent-session-directory
                                  (enabled-tools nil)
                                  (disabled-tools nil)
@@ -139,18 +139,18 @@
                                  terminal
                                  run-code
                                  worktrees
-                                 (context-window 8192)
-                                 (output-reserve 0)
-                                 (pressure-threshold 0.75)
-                                 (critical-threshold 0.9)
-                                 (keep-recent-turns 1)
-                                 (keep-recent-events 4)
-                                 (prune-tool-results-p t)
-                                 (keep-recent-tool-results 2)
-                                 (max-summary-chars 4000)
-                                 (spill-max-inline-bytes 2048)
-                                 (spill-preview-bytes 256)
-                                 (spill-enabled-p t)
+                                 (context-window (%runtime-schema-default :runtime-context :context-window))
+                                 (output-reserve (%runtime-schema-default :runtime-context :output-reserve))
+                                 (pressure-threshold (%runtime-schema-default :runtime-context :pressure-threshold))
+                                 (critical-threshold (%runtime-schema-default :runtime-context :critical-threshold))
+                                 (keep-recent-turns (%runtime-schema-default :runtime-context :keep-recent-turns))
+                                 (keep-recent-events (%runtime-schema-default :runtime-context :keep-recent-events))
+                                 (prune-tool-results-p (%runtime-schema-default :runtime-context :prune-tool-results))
+                                 (keep-recent-tool-results (%runtime-schema-default :runtime-context :keep-recent-tool-results))
+                                 (max-summary-chars (%runtime-schema-default :runtime-context :max-summary-chars))
+                                 (spill-max-inline-bytes (%runtime-schema-default :runtime-context :spill-max-inline-bytes))
+                                 (spill-preview-bytes (%runtime-schema-default :runtime-context :spill-preview-bytes))
+                                 (spill-enabled-p (%runtime-schema-default :runtime-context :spill-enabled))
                                  artifact-directory
                                  (base-directory (uiop:getcwd)))
   "Create and validate a RUNTIME-CONFIGURATION."
@@ -189,7 +189,7 @@
                        "LSP server"))
          (normalized-bundles
            (%runtime-normalize-bundle-list
-            (if bundles-supplied-p bundles +runtime-default-bundles+)
+            bundles
             ":BUNDLES"))
          (normalized-disabled-bundles
            (%runtime-normalize-bundle-list disabled-bundles ":DISABLED-BUNDLES"))
@@ -317,10 +317,11 @@
                    :artifact-directory artifact-directory)))
 
 (defun %runtime-context-args-from-plist (context-plist)
-  (%runtime-validate-domain-plist context-plist :runtime-context "Profile :CONTEXT")
+  (%runtime-validate-domain-plist context-plist :runtime-context
+                                  "Profile :CONTEXT")
   (let ((args '()))
     (flet ((maybe (key target &optional transform)
-             (when (%runtime-plist-key-p context-plist key)
+             (when (config-plist-key-p context-plist key)
                (let ((value (getf context-plist key)))
                  (setf args (append args (list target (if transform
                                                           (funcall transform value)
@@ -341,16 +342,31 @@
     args))
 
 (defun runtime-config-from-profile-plist (plist &key (base-directory (uiop:getcwd))
-                                                (id "default"))
+                                                (id "default") (source "profile"))
   "Parse runtime-related keys from a validated profile PLIST into a RUNTIME-CONFIGURATION."
-  (unless (%runtime-proper-plist-p plist :allow-nil t)
+  (unless (config-proper-plist-p plist)
     (%runtime-invalid "Profile must be a property list."))
-  (validate-config-keys (default-config-schema-registry) :profile plist
-                        :allow-control-p t
-                        :error-function
-                        (lambda (control &rest arguments)
-                          (%runtime-invalid "~A" (apply #'format nil control arguments))))
-  (let* ((context-plist (%runtime-value plist :context '()))
+  (let ((registry (default-config-schema-registry)))
+    (if (member :profile (config-schema-domain-names registry) :test #'eq)
+        (validate-config-keys registry :profile plist
+                              :allow-control-p t
+                              :description "profile"
+                              :layer :profile
+                              :source source
+                              :error-function #'%runtime-schema-error)
+        (let ((runtime-keys (config-schema-domain-keys registry :runtime)))
+          (validate-config-keys
+           registry :runtime
+           (loop for (key value) on plist by #'cddr
+                 when (member key runtime-keys :test #'eq)
+                   append (list key value))
+           :allow-control-p t
+           :description "profile runtime"
+           :layer :profile
+           :source source
+           :error-function #'%runtime-schema-error))))
+  (let ((*runtime-profile-source* source))
+    (let* ((context-plist (%runtime-value plist :context '()))
          (context-args (%runtime-context-args-from-plist context-plist))
          (base (%runtime-resolve-pathname base-directory base-directory :directory t))
          (args (list
@@ -383,16 +399,16 @@
                 :terminal (%runtime-value plist :terminal nil)
                 :run-code (%runtime-value plist :run-code nil)
                 :worktrees (%runtime-value plist :worktrees nil))))
-      (when (%runtime-plist-key-p plist :bundles)
+      (when (config-plist-key-p plist :bundles)
         (setf args (append args (list :bundles (getf plist :bundles)))))
-      (when (%runtime-plist-key-p plist :disabled-bundles)
+      (when (config-plist-key-p plist :disabled-bundles)
         (setf args (append args (list :disabled-bundles (getf plist :disabled-bundles)))))
       (dolist (key '(:attachment-directory :attachment-max-files
                      :attachment-max-image-bytes :attachment-max-file-bytes
                      :attachment-max-total-bytes))
-        (when (%runtime-plist-key-p plist key)
+        (when (config-plist-key-p plist key)
           (setf args (append args (list key (getf plist key))))))
-      (apply #'make-runtime-config (append args context-args))))
+        (apply #'make-runtime-config (append args context-args)))))
 
 (defun runtime-config-with-permission-overrides (config &key
                                                           (sandbox-mode nil sandbox-mode-p)

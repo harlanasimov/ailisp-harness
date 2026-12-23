@@ -104,8 +104,11 @@
                 #:cl-value-to-json
                 #:tool-args-to-json)
   (:import-from #:ailh-config
+                #:config-default-value
                 #:config-schema-domain-keys
                 #:default-config-schema-registry
+                #:config-field-spec
+                #:register-default-config-domain
                 #:validate-config-plist)
   (:import-from #:ailh-transport
                 #:transport-error

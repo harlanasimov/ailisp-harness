@@ -114,83 +114,12 @@
                    :plugin-directories (copy-list plugin-directories)
                    :effective-plist (and effective-plist (copy-tree effective-plist)))))
 
-(defun %profile-safe-p (value)
-  (let ((seen (make-hash-table :test #'eq)))
-    (labels ((walk (node depth)
-               (when (> depth 32) (return-from walk nil))
-               (cond
-                 ((or (null node) (eq node t)) t)
-                 ((keywordp node) t)
-                 ((stringp node) (<= (length node) 1048576))
-                 ((numberp node) (realp node))
-                 ((pathnamep node) t)
-                 ((consp node)
-                  (let ((current node))
-                    (loop
-                      (cond
-                        ((not (consp current))
-                         (return (walk current depth)))
-                        ((> depth 32) (return nil))
-                        ((gethash current seen) (return nil))
-                        (t
-                         (setf (gethash current seen) t)
-                         (unless (walk (car current) (1+ depth))
-                           (return nil))
-                         (setf current (cdr current)))))))
-                 (t nil))))
-      (walk value 0))))
-(defun %read-profile-sexp (pathname)
-  (handler-case
-      (with-open-file (stream pathname :direction :input :external-format :utf-8)
-        (with-standard-io-syntax
-          (let ((*read-eval* nil)
-                (*package* (find-package '#:keyword))
-                (*readtable* (copy-readtable nil))
-                (eof (gensym "EOF")))
-            (let ((form (read stream nil eof)))
-              (when (eq form eof)
-                (error 'invalid-headless-profile
-                       :reason "Headless profile file is empty."))
-              (unless (eq (read stream nil eof) eof)
-                (error 'invalid-headless-profile
-                       :reason "Headless profile file contains trailing data."))
-              form))))
-    (invalid-headless-profile (condition) (error condition))
-    (error (condition)
-      (error 'invalid-headless-profile
-             :reason (format nil "Could not read headless profile ~A: ~A"
-                             pathname condition)))))
-
 (defun %resolve-profile-directory (value base)
-  (unless (or (stringp value) (pathnamep value))
-    (error 'invalid-headless-profile
-           :reason (format nil "Profile directory must be a string or pathname, got ~S." value)))
-  (let* ((raw (if (pathnamep value) value (pathname value)))
-         (merged (if (eq :absolute (first (pathname-directory raw)))
-                     raw
-                     (merge-pathnames raw base))))
-    (handler-case
-        (uiop:ensure-directory-pathname merged)
-      (error (condition)
-        (error 'invalid-headless-profile
-               :reason (format nil "Invalid profile directory ~S: ~A" value condition))))))
-
-(defun %validate-profile-keys (form)
-  (unless (and (%profile-safe-p form)
-               (listp form)
-               (evenp (length form)))
-    (error 'invalid-headless-profile
-           :reason "Headless profile must be a safe property list."))
-  (validate-config-plist
-   (default-config-schema-registry) :profile form
-   :allow-control-p t
-   :validate-children nil
-   :description "profile"
-   :error-function
-   (lambda (control &rest arguments)
-     (error 'invalid-headless-profile
-            :reason (apply #'format nil control arguments))))
-  form)
+  (handler-case
+      (profile-directory-value value base)
+    (invalid-management-profile (condition)
+      (error 'invalid-headless-profile
+             :reason (management-error-reason condition)))))
 
 (defun %profile-boolean (form key default)
   (let ((value (getf form key default)))
@@ -267,7 +196,11 @@ discovered and loaded (started when :START-PLUGINS is true)."
                 (make-runtime
                  :context context
                  :config (runtime-config-from-profile-plist
-                          form :base-directory base :id id)
+                          form :base-directory base :id id
+                          :source (or (and (profile-composition-path composition-object)
+                                           (namestring
+                                            (profile-composition-path composition-object)))
+                                      "effective profile"))
                  :mcp-sampling-provider provider-id
                  :mcp-sampling-model model))
           (setf plugin-directories

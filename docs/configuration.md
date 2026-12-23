@@ -1,14 +1,81 @@
 # Configuration and Priority
 
-This document summarizes the configuration schema, domains, fields, and merge precedence.
+This document summarizes the declarative configuration schema, layer
+resolution, safe profile parsing, defaults/validation ownership, and error
+attribution for AILisp Harness.
 
-Configuration is validated by a declarative schema. Precedence, from lowest to highest:
+## Unified model
 
-1. schema default value;
-2. shipped composition;
-3. `:extends` parent profile;
+Configuration uses one schema and resolution path:
+
+- **`ailh-config` (`src/foundation/config/`)** owns the generic protocol:
+  `schema.lisp` defines domains/fields, bounds, choices, defaults, normalizers,
+  validators, secret metadata, child/item domains, and `:merge-policy`;
+  `layers.lisp` provides `config-layer`, `resolve-config-layers`,
+  generic normalization/path helpers, and the bounded safe S-expression reader;
+  `domains.lisp` assembles the cached default registry from registered domain
+  metadata; `conditions.lisp` carries domain/key/layer/source attribution.
+- **Domain modules declare their own schemas at load time** through
+  `register-default-config-domain` (never by adding fields to foundation):
+  `content` registers `:attachment`; `builtins` registers `:web`;
+  `execution-adapters` registers `:terminal`, `:run-code-language`, `:run-code`,
+  and `:worktree`; `integrations` registers `:mcp-authorization`,
+  `:mcp-server`, and `:lsp-server`; `llm` registers `:provider`,
+  `:model-capability`, `:model-route-target`, and `:model-route`; `runtime`
+  registers `:runtime-context` and `:runtime`; `management` registers
+  `:profile-management`, `:profile-control`, and `:profile`.
+- **Domain constructors and runtime/profile loaders consume schema metadata**:
+  defaults come from `config-default-value` (or schema `:include-defaults`),
+  validation/normalization use `normalize-config-plist`/`validate-config-plist`
+  and `config-effective-values`, and domain modules keep only domain-specific
+  coercion/checks.
+- **Kernel plugin-local configuration remains separate**: `make-config-spec` and
+  plugin instance validation live in `src/kernel/config.lisp` and never depend
+  on `ailh-config` or capability modules.
+
+## Layer precedence and merging
+
+Profile composition layers are ordered by `config-layer-priority` (lower first)
+and resolved by `resolve-config-layers` for the `:profile` domain. Precedence,
+from lowest to highest:
+
+1. schema default value (and shipped defaults layer);
+2. shipped composition (`:headless`, `:tui`, `:serve`);
+3. `:extends` parent profile chain (parents before the leaf);
 4. current profile;
-5. profile-local patches;
-6. CLI `--patch` overlays.
+5. profile-local `:patches`;
+6. explicit CLI `--patch` overlays.
 
-Credentials must not be written to a profile as raw secrets; use environment variable references or a credential provider. Relative paths resolve from the directory containing the referenced profile or patch; explicit CLI patches typically resolve from the current directory.
+Each layer is validated in isolation, then merged into the effective plist;
+fields declared with `:merge-policy :deep-merge` merge nested plist keys,
+while all other fields replace (`:context` and `:web` are the current
+deep-merge fields). The effective plist is validated again after merging.
+`include-defaults` (or `config-effective-values`) overlays schema defaults in
+schema order when callers need complete effective values.
+
+Composition control keys (`:extends`, `:patches`, `:composition`) are stripped
+before runtime configuration. The leaf profile selects `:composition` when no
+explicit composition override is supplied.
+
+## Error attribution and safety
+
+Validation failures identify **layer, key, and source**:
+
+- `invalid-configuration` exposes `invalid-configuration-domain`,
+  `invalid-configuration-key`, `invalid-configuration-layer`, and
+  `invalid-configuration-source`; its message includes
+  `[layer ..., key ..., source ...]` when layer/source context is present.
+- `invalid-management-profile` exposes
+  `invalid-management-profile-layer`/`-key`/`-source`;
+  `invalid-runtime-config` exposes the matching runtime readers. Both preserve
+  the attributed context when catching lower-level schema failures, and
+  `runtime-config-from-profile-plist` accepts `:source` (propagated into child
+  domain validation) so profile loading reports the originating file/layer.
+- Profile files are read with `read-safe-config-sexp-file`:
+  `*read-eval*` is disabled, trailing data is rejected, input size is bounded,
+  and values are checked with `config-safe-value-p` (cycle/depth/length
+  bounded). Unsupported objects and unsafe reader forms fail closed.
+- Credentials must not be written to a profile as raw secrets; use environment
+  variable references or a credential provider. Relative paths resolve from the
+  directory containing the referenced profile or patch; explicit CLI patches
+  typically resolve from the current directory.

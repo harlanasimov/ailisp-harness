@@ -1448,3 +1448,107 @@
     (is (probe-file (merge-pathnames "src/foundation/transport/native-socket.lisp" root)))
     (is (null (sort (remove-duplicates offenders :test #'string=) #'string<))
         "host extensions must be confined to adapters: ~{~A~^, ~}" offenders)))
+
+(test r505-configuration-schema-layering-and-normalization-unification
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (config-dir (merge-pathnames "src/foundation/config/" root))
+         (layers-source (uiop:read-file-string
+                         (merge-pathnames "layers.lisp" config-dir)))
+         (domains-source (uiop:read-file-string
+                          (merge-pathnames "domains.lisp" config-dir))))
+    (is (probe-file (merge-pathnames "layers.lisp" config-dir)))
+    (dolist (token '("config-layer" "resolve-config-layers"
+                     "read-safe-config-sexp-file" "config-safe-value-p"))
+      (is (search token layers-source)
+          "foundation config layers must provide ~A" token))
+    (is (search "register-default-config-domain" domains-source))
+    (is (not (search "config-field-spec" domains-source))
+        "foundation domains.lisp must not hardcode domain field declarations"))
+  (let ((root (asdf:system-source-directory "ailh")))
+    (dolist (entry '(("src/content/attachment-store.lisp" ":attachment")
+                     ("src/builtins/web-config.lisp" ":web")
+                     ("src/execution/adapters/config.lisp" ":terminal")
+                     ("src/execution/adapters/config.lisp" ":run-code")
+                     ("src/execution/adapters/config.lisp" ":worktree")
+                     ("src/integrations/mcp-auth.lisp" ":mcp-authorization")
+                     ("src/integrations/mcp-config.lisp" ":mcp-server")
+                     ("src/integrations/lsp-config.lisp" ":lsp-server")
+                     ("src/llm/model-capability.lisp" ":provider")
+                     ("src/llm/model-capability.lisp" ":model-capability")
+                     ("src/llm/model-capability.lisp" ":model-route")
+                     ("src/runtime/config-normalize.lisp" ":runtime-context")
+                     ("src/runtime/config-normalize.lisp" ":runtime")
+                     ("src/management/profile.lisp" ":profile-management")
+                     ("src/management/profile.lisp" ":profile-control")
+                     ("src/management/profile.lisp" ":profile")))
+      (let ((source (uiop:read-file-string
+                     (merge-pathnames (first entry) root))))
+        (is (search (format nil "register-default-config-domain ~A"
+                            (second entry))
+                    source)
+            "~A must declare schema domain ~A" (first entry) (second entry)))))
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (runtime-source (uiop:read-file-string
+                          (merge-pathnames "src/runtime/config-normalize.lisp" root)))
+         (runtime-config-source (uiop:read-file-string
+                                 (merge-pathnames "src/runtime/config.lisp" root)))
+         (management-source (uiop:read-file-string
+                             (merge-pathnames "src/management/profile.lisp" root)))
+         (services-source (uiop:read-file-string
+                           (merge-pathnames "src/services/profile.lisp" root))))
+    (dolist (token '("config-normalize-keyword" "config-normalize-boolean"
+                     "config-resolve-pathname" "config-plist-key-p"
+                     "config-proper-list-p"))
+      (is (search token runtime-source)
+          "runtime normalization must delegate to foundation helper ~A" token))
+    (dolist (removed '("(defun %runtime-plist-key-p"
+                       "(defun %runtime-proper-list-p"
+                       "(defun %runtime-proper-plist-p"))
+      (is (not (search removed runtime-source))
+          "runtime duplicate helper ~A must be removed" removed))
+    (is (search "%runtime-schema-default" runtime-config-source)
+        "runtime config defaults must come from schema metadata")
+    (is (search "config-default-value" runtime-source)
+        "runtime schema-default lookup must use foundation config metadata")
+    (is (search "(defclass profile-layer (config-layer)" management-source)
+        "profile layers must reuse the shared foundation config-layer type")
+    (is (search "resolve-config-layers" management-source)
+        "profile composition must use the shared layered resolver")
+    (is (search "read-safe-config-sexp-file" management-source)
+        "profile reading must use the shared safe config reader")
+    (is (search "config-safe-value-p" management-source)
+        "profile validation must use the shared safe value predicate")
+    (dolist (removed '("(defun %profile-safe-p" "(defun %merge-layer-values"
+                       "(defun %plist-merge"))
+      (is (not (search removed management-source))
+          "management duplicate helper ~A must be removed" removed))
+    (is (search "(profile-directory-value" services-source)
+        "services profile directories must delegate to management")
+    (dolist (removed '("(defun %profile-safe-p" "(defun %read-profile-sexp"
+                       "(defun %validate-profile-keys"))
+      (is (not (search removed services-source))
+          "services duplicate profile helper ~A must be removed" removed)))
+  (dolist (name '("INVALID-CONFIGURATION-LAYER"
+                  "INVALID-CONFIGURATION-SOURCE"
+                  "CONFIG-LAYER" "RESOLVE-CONFIG-LAYERS"
+                  "REGISTER-DEFAULT-CONFIG-DOMAIN"
+                  "READ-SAFE-CONFIG-SEXP-FILE"
+                  "CONFIG-SAFE-VALUE-P"))
+    (multiple-value-bind (symbol status) (find-symbol name :ailh-config)
+      (declare (ignore symbol))
+      (is (eq status :external)
+          "ailh-config must export shared configuration symbol ~A" name)))
+  (dolist (name '("INVALID-MANAGEMENT-PROFILE-LAYER"
+                  "INVALID-MANAGEMENT-PROFILE-KEY"
+                  "INVALID-MANAGEMENT-PROFILE-SOURCE"))
+    (multiple-value-bind (symbol status) (find-symbol name :ailh-management)
+      (declare (ignore symbol))
+      (is (eq status :external)
+          "ailh-management must export error attribution reader ~A" name)))
+  (dolist (name '("INVALID-RUNTIME-CONFIG-LAYER"
+                  "INVALID-RUNTIME-CONFIG-KEY"
+                  "INVALID-RUNTIME-CONFIG-SOURCE"))
+    (multiple-value-bind (symbol status) (find-symbol name :ailh-runtime)
+      (declare (ignore symbol))
+      (is (eq status :external)
+          "ailh-runtime must export error attribution reader ~A" name))))

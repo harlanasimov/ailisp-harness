@@ -43,9 +43,21 @@
                 #:find-agent-run
                 #:list-agent-runs)
   (:import-from #:ailh-config
+                #:config-current-error-context
+                #:config-error-reason
+                #:config-default-value
+                #:config-normalize-boolean
+                #:config-normalize-keyword
+                #:config-plist-key-p
+                #:config-proper-list-p
+                #:config-proper-plist-p
+                #:config-resolve-pathname
                 #:config-schema-domain-keys
+                #:config-schema-domain-names
                 #:config-schema-domain-plists
                 #:default-config-schema-registry
+                #:config-field-spec
+                #:register-default-config-domain
                 #:validate-config-keys
                 #:validate-config-plist)
   (:import-from #:ailh-tools
@@ -315,6 +327,9 @@
    #:runtime-error
    #:runtime-error-reason
    #:invalid-runtime-config
+   #:invalid-runtime-config-layer
+   #:invalid-runtime-config-key
+   #:invalid-runtime-config-source
    #:invalid-runtime-config-reason
    ;; Profile/runtime configuration
    #:+runtime-profile-keys+

@@ -1,5 +1,35 @@
 (in-package #:ailh-management)
 
+(register-default-config-domain :profile-management
+  :description "Non-runtime headless profile fields."
+  :fields
+  (list
+        (config-field-spec :id :string :allow-nil t :description "Profile identifier.")
+        (config-field-spec :session-directory :path :allow-nil t)
+        (config-field-spec :plugin-directory :path :allow-nil t)
+        (config-field-spec :plugin-directories :list :element-type :path :allow-nil t)
+        (config-field-spec :start-plugins :boolean :default nil)
+        (config-field-spec :providers :list :allow-nil t)
+        (config-field-spec :model-routes :list :allow-nil t)
+        (config-field-spec :provider-id :symbol :allow-nil t)
+        (config-field-spec :model :string :allow-nil t)
+        (config-field-spec :system-prompt :string :allow-nil t)
+        (config-field-spec :max-turns :positive-integer :default 8)
+        (config-field-spec :auth-token :string :allow-nil t :secret-p t)
+        (config-field-spec :composition :enum :choices '(:headless :tui :serve) :normalizer :keyword)))
+(register-default-config-domain :profile-control
+  :description "Profile composition control keys removed from effective runtime values."
+  :fields
+  (list
+        (config-field-spec :extends :any :normalizer :path-or-path-list :allow-nil t :control-p t
+           :description "Parent safe profile file(s) loaded before this profile.")
+        (config-field-spec :patches :list :element-type :path :allow-nil t :control-p t
+           :description "Patch overlay files applied after this profile.")))
+(register-default-config-domain :profile
+  :extends '(:profile-management :profile-control :runtime)
+  :description "Complete headless profile schema (management, control, and runtime keys)."
+  :fields nil)
+
 ;;; Layered profile composition: shipped defaults, composition, profiles, patches
 
 (defparameter +management-profile-keys+
@@ -33,17 +63,29 @@
                        :approval-policy :never)))
   "Shipped profile compositions selectable with --composition or :composition.")
 
-(defclass profile-layer ()
-  ((name :initarg :name :reader profile-layer-name)
-   (priority :initarg :priority :reader profile-layer-priority)
-   (source :initarg :source :reader profile-layer-source)
-   (values :initarg :values :reader %profile-layer-values))
+(defclass profile-layer (config-layer)
+  ()
   (:documentation "One ordered safe profile configuration layer."))
+
+(defun profile-layer-name (layer)
+  "Return LAYER's keyword name."
+  (check-type layer profile-layer)
+  (config-layer-name layer))
+
+(defun profile-layer-priority (layer)
+  "Return LAYER's numeric priority."
+  (check-type layer profile-layer)
+  (config-layer-priority layer))
+
+(defun profile-layer-source (layer)
+  "Return LAYER's provenance source string."
+  (check-type layer profile-layer)
+  (config-layer-source layer))
 
 (defun profile-layer-values (layer)
   "Return a fresh copy of LAYER's values plist."
   (check-type layer profile-layer)
-  (copy-tree (%profile-layer-values layer)))
+  (config-layer-values layer))
 
 (defclass profile-composition ()
   ((layers :initarg :layers :reader %profile-layers)
@@ -83,51 +125,24 @@
   (error 'invalid-management-profile
          :reason (apply #'format nil format-control arguments)))
 
-(defun %profile-safe-p (value)
-  (let ((seen (make-hash-table :test #'eq)))
-    (labels ((walk (node depth)
-               (when (> depth 32) (return-from walk nil))
-               (cond
-                 ((or (null node) (eq node t)) t)
-                 ((keywordp node) t)
-                 ((stringp node) (<= (length node) 1048576))
-                 ((numberp node) (realp node))
-                 ((pathnamep node) t)
-                 ((consp node)
-                  (let ((current node))
-                    (loop
-                      (cond
-                        ((not (consp current))
-                         (return (walk current depth)))
-                        ((> depth 32) (return nil))
-                        ((gethash current seen) (return nil))
-                        (t
-                         (setf (gethash current seen) t)
-                         (unless (walk (car current) (1+ depth))
-                           (return nil))
-                         (setf current (cdr current)))))))
-                 (t nil))))
-      (walk value 0))))
+(defun %profile-schema-error (control &rest arguments)
+  (let ((context (config-current-error-context)))
+    (error 'invalid-management-profile
+           :reason (apply #'format nil control arguments)
+           :layer (getf context :layer)
+           :key (getf context :key)
+           :source (getf context :source))))
 
 (defun read-safe-profile-file (pathname)
   "Read one safe S-expression property list from PATHNAME without evaluation."
   (let ((source (merge-pathnames pathname)))
     (handler-case
-        (with-open-file (stream source :direction :input :external-format :utf-8)
-          (with-standard-io-syntax
-            (let ((*read-eval* nil)
-                  (*package* (find-package '#:common-lisp-user))
-                  (*readtable* (copy-readtable nil))
-                  (eof (gensym "EOF")))
-              (let ((form (read stream nil eof)))
-                (when (eq form eof)
-                  (%profile-error "Profile layer file ~A is empty." source))
-                (unless (eq (read stream nil eof) eof)
-                  (%profile-error "Profile layer file ~A contains trailing data." source))
-                form))))
-      (invalid-management-profile (condition) (error condition))
-      (error (condition)
-        (%profile-error "Could not read profile layer ~A: ~A" source condition)))))
+        (read-safe-config-sexp-file source :package '#:common-lisp-user)
+      (ailh-config:invalid-configuration (condition)
+        (error 'invalid-management-profile
+               :reason (ailh-config:config-error-reason condition)
+               :layer :profile
+               :source (namestring source))))))
 
 (defun %normalize-profile-name (value &optional (kind "composition"))
   (cond
@@ -147,77 +162,48 @@
         (%profile-error "Unknown profile composition ~S; expected one of ~{~S~^, ~}."
                         name (profile-composition-names)))))
 
-(defun validate-profile-plist (plist &key (allow-control-keys t) (source nil))
+(defun validate-profile-plist (plist &key (allow-control-keys t) (source nil)
+                                        (layer :profile))
   "Validate PLIST keys/safety against the declarative profile schema and return PLIST."
-  (unless (and (%profile-safe-p plist)
-               (listp plist)
-               (evenp (length plist)))
-    (%profile-error "Profile layer~@[ ~A~] must be a safe property list." source))
+  (unless (and (config-proper-plist-p plist)
+               (config-safe-value-p plist))
+    (error 'invalid-management-profile
+           :reason (format nil "Profile layer~@[ ~A~] must be a safe property list."
+                           source)
+           :layer layer
+           :source source))
   (validate-config-plist
    (default-config-schema-registry) :profile plist
    :allow-control-p allow-control-keys
    :validate-children nil
    :description "profile"
-   :error-function
-   (lambda (control &rest arguments)
-     (let ((reason (apply #'format nil control arguments)))
-       (%profile-error "~A~@[ (~A)~]" reason source))))
+   :layer layer
+   :source source
+   :error-function #'%profile-schema-error)
   plist)
 
 (defun %resolve-path-value (value base)
-  (let* ((raw (if (pathnamep value) value (pathname value))))
-    (if (eq :absolute (first (pathname-directory raw)))
-        raw
-        (merge-pathnames raw (uiop:ensure-directory-pathname base)))))
+  (handler-case
+      (config-resolve-pathname value base)
+    (ailh-config:invalid-configuration (condition)
+      (%profile-error "~A" (ailh-config:config-error-reason condition)))))
 
 (defun profile-directory-value (value base)
   "Resolve a profile path VALUE against BASE as a directory pathname."
   (unless (or (stringp value) (pathnamep value))
     (%profile-error "Profile directory must be a string or pathname, got ~S." value))
   (handler-case
-      (uiop:ensure-directory-pathname (%resolve-path-value value base))
-    (error (condition)
-      (%profile-error "Invalid profile directory ~S: ~A" value condition))))
-
-(defun %plist-has-key-p (plist key)
-  (loop for (candidate nil) on plist by #'cddr
-        thereis (eq candidate key)))
-
-(defun %plist-set (plist key value)
-  (let ((copied (copy-list plist)))
-    (loop for tail on copied by #'cddr
-          when (eq (car tail) key)
-            do (setf (cadr tail) value)
-               (return-from %plist-set copied))
-    (append copied (list key value))))
-
-(defun %plist-merge (base overlay)
-  (let ((result (copy-list base)))
-    (loop for (key value) on overlay by #'cddr
-          do (setf result (%plist-set result key value)))
-    result))
-
-(defun %merge-layer-values (base overlay)
-  (let ((result (copy-list base)))
-    (loop for (key value) on overlay by #'cddr
-          do (let ((existing (when (%plist-has-key-p result key)
-                               (getf result key))))
-               (setf result
-                     (%plist-set
-                      result key
-                      (if (and (member key '(:context :web) :test #'eq)
-                               (listp existing) existing
-                               (listp value) value)
-                          (%plist-merge existing value)
-                          (copy-tree value))))))
-    result))
+      (config-resolve-pathname value base :directory t)
+    (ailh-config:invalid-configuration (condition)
+      (%profile-error "Invalid profile directory ~S: ~A"
+                      value (ailh-config:config-error-reason condition)))))
 
 (defun %strip-composition-keys (plist)
   (let ((result '()))
     (loop for (key value) on plist by #'cddr
           unless (or (member key +profile-composition-control-keys+ :test #'eq)
                      (eq key :composition))
-            do (setf result (%plist-set result key (copy-tree value))))
+            do (setf result (config-plist-set result key (copy-tree value))))
     result))
 
 (defun %load-patch-file-as-entry (pathname base)
@@ -226,7 +212,8 @@
                  (error ()
                    (%profile-error "Patch file ~A does not exist." resolved))))
          (form (read-safe-profile-file true)))
-    (validate-profile-plist form :allow-control-keys nil :source (namestring true))
+    (validate-profile-plist form :allow-control-keys nil
+                            :source (namestring true) :layer :patch)
     (list :kind :patch :source (namestring true) :values (copy-tree form))))
 
 (defun %load-profile-chain (pathname visited depth)
@@ -361,12 +348,14 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
                   layers)
             (incf priority)))
         (let* ((ordered (nreverse layers))
-               (effective '()))
-          (dolist (layer ordered)
-            (setf effective (%merge-layer-values
-                             effective (profile-layer-values layer))))
-          (validate-profile-plist effective :allow-control-keys nil
-                                  :source "effective profile")
+               (effective
+                 (resolve-config-layers
+                  (default-config-schema-registry) :profile ordered
+                  :allow-control-p nil
+                  :validate-children nil
+                  :error-function #'%profile-schema-error
+                  :description "profile"
+                  :effective-source "effective profile")))
           (make-instance 'profile-composition
                          :layers ordered
                          :effective effective

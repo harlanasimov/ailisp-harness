@@ -3,7 +3,9 @@
   (:import-from #:ailh-config
                 #:config-default-value
                 #:default-config-schema-registry
-                #:normalize-config-plist)
+                #:normalize-config-plist
+                #:config-field-spec
+                #:register-default-config-domain)
   (:import-from #:ailh-kernel
                 #:harness-error)
   (:import-from #:ailh-llm

@@ -14,9 +14,6 @@
                 #:catalog-descriptors
                 #:catalog-load-plugin
                 #:plugin-descriptor-id)
-  (:import-from #:ailh-config
-                #:validate-config-plist
-                #:default-config-schema-registry)
   (:import-from #:ailh-llm
                 #:make-completion-request
                 #:context-provider-registry

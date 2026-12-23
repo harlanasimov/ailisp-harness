@@ -16,7 +16,10 @@
    #:invalid-configuration-domain
    #:invalid-configuration-key
    #:invalid-configuration-value
+   #:invalid-configuration-layer
+   #:invalid-configuration-source
    #:invalid-configuration-reason
+   #:config-current-error-context
    ;; Schema objects
    #:config-field
    #:config-field-key
@@ -38,6 +41,7 @@
    #:config-field-child-domain
    #:config-field-item-domain
    #:config-field-normalizer
+   #:config-field-merge-policy
    #:config-field-allow-nil-p
    #:config-domain
    #:config-domain-name
@@ -62,8 +66,27 @@
    #:config-domain-schema-plists
    #:config-default-value
    #:config-effective-values
+   #:register-default-config-domain
    #:default-config-schema-registry
    #:config-schema-version
+   ;; Layering, safe parsing, and generic normalization helpers
+   #:config-layer
+   #:make-config-layer
+   #:config-layer-name
+   #:config-layer-priority
+   #:config-layer-source
+   #:config-layer-values
+   #:config-merge-values
+   #:resolve-config-layers
+   #:config-field-spec
+   #:config-plist-key-p
+   #:config-plist-set
+   #:config-proper-list-p
+   #:config-proper-plist-p
+   #:config-normalize-boolean
+   #:config-resolve-pathname
+   #:config-safe-value-p
+   #:read-safe-config-sexp-file
    ;; Validation and normalization
    #:validate-config-keys
    #:validate-config-plist

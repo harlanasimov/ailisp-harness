@@ -66,10 +66,24 @@
                 #:plugin-bundle-report
                 #:load-plugin-system)
   (:import-from #:ailh-config
+                #:config-current-error-context
+                #:config-layer
+                #:config-layer-name
+                #:config-layer-priority
+                #:config-layer-source
+                #:config-layer-values
+                #:config-plist-set
+                #:config-proper-plist-p
+                #:config-resolve-pathname
+                #:config-safe-value-p
                 #:config-schema-domain-keys
                 #:config-schema-domain-plists
                 #:default-config-schema-registry
                 #:config-schema-domain-names
+                #:read-safe-config-sexp-file
+                #:config-field-spec
+                #:register-default-config-domain
+                #:resolve-config-layers
                 #:validate-config-plist)
   (:import-from #:ailh-runtime
                 #:+runtime-default-bundles+
@@ -91,6 +105,9 @@
    #:management-error
    #:management-error-reason
    #:invalid-management-profile
+   #:invalid-management-profile-layer
+   #:invalid-management-profile-key
+   #:invalid-management-profile-source
    #:invalid-plugin-store
    #:plugin-store-error
    #:plugin-store-error-plugin-id

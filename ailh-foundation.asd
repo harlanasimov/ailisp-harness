@@ -10,7 +10,7 @@
    (:module "config"
     :pathname "config"
     :serial t
-    :components ((:file "package") (:file "conditions") (:file "schema") (:file "domains")))
+    :components ((:file "package") (:file "conditions") (:file "schema") (:file "layers") (:file "domains")))
    (:module "event-registry"
     :pathname "event-registry"
     :serial t
