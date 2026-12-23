@@ -241,7 +241,7 @@
    #:resume-orchestration-workflow #:orchestration-workflow-result-summary #:orchestration-runtime-subagent-list #:orchestration-cancel-subagent
    #:orchestration-interrupt-subagent #:orchestration-skill-text #:orchestration-register-workflow
    ;; M15 managed subagents
-   #:subagent-provider #:local-subagent-provider #:subagent-provider-id #:subagent-provider-open-session
+   #:subagent-provider #:local-subagent-provider #:subagent-provider-open-session
    #:subagent-provider-run #:subagent-provider-registry #:subagent-provider-ids #:managed-subagent
    #:managed-subagent-session-id #:managed-subagent-parent-name #:managed-subagent-depth #:managed-subagent-forked-from
    #:managed-subagent-status #:managed-subagent-result #:managed-subagent-session-handle #:managed-subagent-interrupted-p
@@ -259,7 +259,7 @@
    #:subagent-error #:invalid-subagent #:invalid-subagent-execution #:subagent-budget-exceeded
    #:subagent-budget-exceeded-kind #:subagent-budget-exceeded-limit #:subagent-budget-exceeded-used #:subagent-budget-exceeded-tool-id
    #:invalid-skill-layer #:workflow-approval-denied #:workflow-approval-denied-reason #:workflow-cancelled
-   #:task-error #:invalid-task #:invalid-task-transition #:unknown-task
+   #:invalid-task #:invalid-task-transition #:unknown-task
    #:duplicate-task #:task-revision-conflict #:task-dependency-cycle #:invalid-planning-state
    #:invalid-job #:unknown-job #:duplicate-job #:unknown-subagent-provider
    #:subagent-capacity-exceeded #:subagent-depth-exceeded #:unknown-managed-subagent #:duplicate-managed-subagent

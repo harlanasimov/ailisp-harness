@@ -75,9 +75,9 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`; compatibility package `ailh-attachments` in `src/content/compat/`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Implement and consume the runtime protocol in R1; pure context depends on protocol and agent-specific governance/event integration lives in the bridge; keep owner-domain event/payload codecs in agent |
 | L2 Capability domain | `agent-lifecycle` | `src/agent-lifecycle/` (`ailh-agent-lifecycle`) | Keep definition/instance/run lifecycle and scheduling |
-| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface; move product glue out in R4 |
-| L2 Capability domain | `workflow` | Currently inside `src/orchestration/` | Extract workflow/planning/durable execution to `src/workflow/` in R4 |
-| L2 Capability domain | `skills` | Currently inside `src/orchestration/` | Extract skill catalog/selection/loading to `src/skills/` in R4 |
+| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slim to coordination/task surface with the audited 463-export package facade (383 core + 80 retained subagent); move product glue out in R4; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
+| L2 Capability domain | `workflow` | Currently inside `src/orchestration/` | Extract workflow/planning/durable execution to `src/workflow/` in R4 with the approved 102-export facade |
+| L2 Capability domain | `skills` | Currently inside `src/orchestration/` | Extract skill catalog/selection/loading to `src/skills/` in R4 with the approved 56-export facade |
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
 | L2 Capability domain | `observability` | `src/control/observability/` (`ailh-observability`) | Extract to `src/observability/` in R5; keep generic telemetry context in foundation |
 | L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
@@ -4157,6 +4157,20 @@ M35 decomposes the orchestration layer into explicit, testable modules and adds
 hierarchical budgets, durable supervision, message routing, handoffs, task
 scheduling/cancellation, and immutable versioned DAG workflows while preserving
 the sequential `workflow` API and M23 product tools.
+
+### R4 orchestration export split plan
+
+R4-01 audited all 673 unique external symbols of `ailh-orchestration` and
+recorded their seven-group ownership map (protocol, task/registry,
+coordination, workflow, skills, subagent, product-adapter) plus the approved
+target facades and package budgets in the
+[Orchestration Export Split Plan](orchestration-split-plan.md). The target
+`ailh-orchestration` package facade is 463 exports (383 core + 80 retained
+subagent); workflow (102), skills (56), and the product adapter (35) move to
+their owning layers in R4-02 through R4-05. The audit also removed two
+duplicate `:export` entries without changing the external symbol set.
+`t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping
+exhaustiveness, duplicate-free exports, facade subsets, and budget totals.
 
 ### Decomposed orchestration modules
 

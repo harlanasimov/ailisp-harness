@@ -5320,3 +5320,67 @@ and execution-adapter boundaries.
 - Future RFC-0017/RFC-0018 schema changes must version/migrate request,
   decision, audit, capability, approval, or policy data and add focused tests
   to the existing security and conformance suites.
+
+## ADR-0119: Audit orchestration exports and approve the R4 split facade and export budgets
+
+**Status:** Accepted (R4-01)
+
+**Context:** `ailh-orchestration` was the largest export surface with 675
+`:export` entries (673 unique external symbols after duplicate audit) and
+mixed protocol, task/registry, coordination, durable workflow, skills,
+subagent, and product-adapter responsibilities in one package. R4-02 through
+R4-05 move these responsibilities into separate owners, so R4-01 needs an
+exhaustive, reviewable ownership map and an explicit export budget before code
+is moved. Without an enforced plan the split could drift, re-export internal
+helpers, or silently grow the core facade.
+
+**Decision:**
+
+- Classify all 673 unique external symbols into seven disjoint ownership
+  groups: protocol (133), task/registry (123), coordination (135), workflow
+  (105), skills (62), subagent (80), and product-adapter (35), and document the
+  complete symbol mapping in `docs/orchestration-split-plan.md`.
+- Approve exact target facade lists and budgets: protocol 132, task/registry
+  117, coordination 134, workflow 102, skills 56, subagent 80, and
+  product-adapter 35 (656 exports total). The approved package targets are
+  `ailh-orchestration` 463 exports (383 core plus 80 retained subagent),
+  `ailh-workflow` 102, `ailh-skills` 56, and the product adapter 35.
+- Exclude only implementation helpers or moved product wiring from the target
+  facades: `handoff-request-transition`, six task/planning/job tool
+  definition/handler builders, `coordination-run-extension-events`, three
+  workflow event/payload helpers, and six skill context-key/catalog internal
+  helpers. Public value types, constructors, primary operations, extension
+  protocols, projections/restores, and structured conditions remain in the
+  approved facades.
+- Remove the two duplicate `:export` entries in
+  `src/orchestration/package.lisp` (`subagent-provider-id` and `task-error`)
+  without changing the external symbol set, refreshing the reproducible
+  baseline from 675/5607 to 673/5605 orchestration/total exports.
+- Record the R4-02 through R4-06 migration sequence and dependency rules in
+  the split plan, and add `t/architecture/orchestration-export-budget-tests.lisp`
+  to verify the mapping is exhaustive and disjoint, package exports are
+  duplicate-free and bounded by the audited ceiling, facade lists are subsets
+  of the mapping with exact budgets, package budgets equal facade totals, and
+  the plan is linked from the roadmap, architecture, baseline, contract
+  inventory, and developer guide.
+- Keep current public exports available until the corresponding R4-03/R4-04/
+  R4-05 extraction moves the owner; excluded helpers become internal or move
+  with the product adapter at that time. Do not change runtime behavior,
+  durable event/descriptor schemas, or file formats in R4-01.
+
+**Consequences:**
+
+- R4-02 through R4-05 have an explicit ownership and facade contract: product
+  glue moves to the application/control layer, workflow and skills become
+  independent systems, and orchestration core is reduced to a 463-export
+  package facade without losing reviewed public contracts.
+- Architecture tests fail on mapping drift, duplicate exports, a re-exported
+  excluded helper, facade symbols outside their audited group, or budget
+  mismatches; future extraction tasks must update the plan and tests together.
+- No runtime behavior or interface is removed in R4-01; only duplicate export
+  declarations are cleaned. Baseline metrics remain 35 packages, 179 edges,
+  0 cycles, and 341 source files / 103329 production lines, with total exported
+  symbols reduced from 5607 to 5605 and `ailh-orchestration` from 675 to 673.
+- The two removed duplicate entries did not change the external symbol set, so
+  no consumer or compatibility migration is required. Future facade removals
+  remain gated on R4-03/R4-04/R4-05 and on updating affected tests.

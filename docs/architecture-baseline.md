@@ -12,6 +12,7 @@ Related documents:
 - [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
 - [Package Dependency Graph](package-dependencies.md)
 - [Cross-Domain Contract and Duplication Inventory](contract-inventory.md)
+- [Orchestration Export Split Plan](orchestration-split-plan.md)
 - [Developer Guide](developer-guide.md)
 
 ## 1. Reproduce the report
@@ -35,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01
 from the current production tree:
 
 | Metric | Baseline |
@@ -43,7 +44,7 @@ from the current production tree:
 | Production packages | 35 |
 | Package dependency edges | 179 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5607 |
+| Total exported symbols | 5605 |
 | Production Lisp source files | 341 |
 | Production Lisp source | 103329 |
 
@@ -54,7 +55,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 
 | Package | Exports |
 | --- | --- |
-| `ailh-orchestration` | 675 |
+| `ailh-orchestration` | 673 |
 | `ailh-llm` | 420 |
 | `ailh-kernel` | 392 |
 | `ailh-persistence` | 385 |
@@ -95,7 +96,11 @@ The largest export surfaces are the primary refactoring targets:
 facade), `ailh-llm` (to keep gateway/providers behind protocols), and
 `ailh-kernel` (to keep only the small public kernel API). Export counts should
 be reviewed at every extraction task; this table is the comparison baseline,
-not a requirement to preserve every current export.
+not a requirement to preserve every current export. R4-01 removed two duplicate
+`:export` entries in `src/orchestration/package.lisp` without changing the
+external symbol set, reducing the baseline from 675/5607 to 673/5605; the
+reviewed mapping and approved split budgets are in the
+[Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 

@@ -13,7 +13,9 @@ Owners and dependency directions follow
 [ADR-0101](architecture-decisions.md#adr-0101-establish-target-module-ownership-and-dependency-direction-for-the-refactoring)
 and the [target ownership matrix](architecture.md#target-module-ownership-and-dependency-matrix-r0).
 The package graph baseline and temporary dependency exceptions are in
-[Package Dependency Graph](package-dependencies.md).
+[Package Dependency Graph](package-dependencies.md). The R4-01 orchestration
+export mapping, approved facades, and per-package export budgets are in the
+[Orchestration Export Split Plan](orchestration-split-plan.md).
 
 **Ownership terminology used below:**
 
@@ -222,8 +224,11 @@ R1–R5; no entry is an allowed permanent exception.
   separate, fail-closed, and outside execution adapters without adding feature
   code.
 - **R4** owns splitting orchestration/workflow/skills and moving product glue;
-  the legacy workflow and versioned workflow definitions plus skill catalog
-  layers must converge within their owning domains.
+  R4-01 audited all 673 unique orchestration exports, mapped them to the seven
+  ownership groups, and approved facade/package budgets in the
+  [Orchestration Export Split Plan](orchestration-split-plan.md); the legacy
+  workflow and versioned workflow definitions plus skill catalog layers must
+  converge within their owning domains.
 - **R5** owns runtime/services/control/protocols extraction, observability
   extraction, and configuration schema/normalization consolidation; R5-06 must
   ensure CLI/Emacs/control use public services/protocols.

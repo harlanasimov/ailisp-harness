@@ -228,6 +228,15 @@ native compatibility tests may use implementation-specific helpers directly.
   (`src/agent/context-bridge/`).
 - Keep source files below 1000 lines and package definitions below 600 lines;
   split same-package companions into the owning `.asd` in dependency order.
+- Orchestration export ownership and budgets are recorded in the
+  [Orchestration Export Split Plan](orchestration-split-plan.md). R4-01 maps
+  every current external symbol to protocol, task/registry, coordination,
+  workflow, skills, subagent, or product-adapter groups and approves facade
+  budgets; `t/architecture/orchestration-export-budget-tests.lisp` enforces the
+  mapping, duplicate-free package exports, and budget consistency. New exports
+  must stay within the approved group/package facade and move with the owning
+  module during R4-02 through R4-05 instead of extending the orchestration
+  monolith.
 - Test and benchmark packages use `(:use #:cl)` plus explicit `:import-from`;
   do not add project packages to `:use`. `t/architecture/compliance-tests.lisp` enforces the
   no-`ignore-errors` rule, special allowlist, explicit imports, size bounds,

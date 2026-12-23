@@ -11,6 +11,7 @@ Related documents:
 
 - [RFC index](rfcs/README.md) and [RFC glossary](rfcs/glossary.md)
 - [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
+- [Orchestration export split plan](orchestration-split-plan.md)
 - [Developer guide](developer-guide.md) and [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md)
 
 ## 1. Purpose and scope
@@ -244,9 +245,13 @@ Exit gate R3:
 Goal: split orchestration into independent coordination, durable workflow, and
 skill capabilities, and move product-specific glue out of the core.
 
+The R4-01 export audit, group ownership mapping, and approved facade/package
+budgets are recorded in the
+[Orchestration Export Split Plan](orchestration-split-plan.md).
+
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| R4-01 | Audit orchestration exports and produce a split plan. Map current exports to protocol, task/registry, coordination, workflow, skills, subagent, and product-adapter groups; approve a minimal public facade and export budget. | P0 | M | R0-05, R1-04 | Mapping is reviewed; target facade export list is documented; architecture/export budget check exists. | Planned |
+| R4-01 | Audit orchestration exports and produce a split plan. Map current exports to protocol, task/registry, coordination, workflow, skills, subagent, and product-adapter groups; approve a minimal public facade and export budget. | P0 | M | R0-05, R1-04 | Mapping is reviewed; target facade export list is documented; architecture/export budget check exists. | Done |
 | R4-02 | Move `product-*` integration files out of orchestration into control/services or a product adapter. Core orchestration must not reference runtime/control product glue. | P1 | M | R4-01 | No `product-*` files remain in orchestration core; control-to-orchestration dependency direction is one-way; tests pass. | Planned |
 | R4-03 | Extract workflow into `src/workflow/`: definitions, planning/compiler, DAG execution, durable state/checkpoint/recovery, timers/signals, retry/compensation, and approvals. | P1 | L | R2-02, R3-03, R4-01 | Workflow depends on capability protocols only; durable execution, ordering, and recovery tests pass; no orchestration internal imports. | Planned |
 | R4-04 | Extract skills into `src/skills/`: skill definition, catalog, selection, lazy loading, and capability binding. Workflow and orchestration consume skills through protocol. | P1 | M | R1-04, R4-01 | Skill tests cover discovery, selection, missing skills, and version/conflict conditions; no control dependency. | Planned |

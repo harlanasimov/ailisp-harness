@@ -157,6 +157,7 @@
                  (:file "package-graph-tests")
                  (:file "architecture-metrics-tests")
                  (:file "compliance-tests")
+                 (:file "orchestration-export-budget-tests")
                  (:file "docs-consistency-tests")))
    (:module "conformance"
     :pathname "conformance"
