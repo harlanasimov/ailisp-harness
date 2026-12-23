@@ -1949,6 +1949,36 @@ by responsibility without changing public package symbols, behavior, or tests:
   suites (`:ailh-config`, `:ailh-configuration`, `:ailh-services`,
   `:ailh-protocols`, `:ailh-protocols-m25`) pass unchanged.
 
+## New-module template and compliance rules (R6-04)
+
+The canonical minimal example module lives in `templates/new-module/`
+(`ailh-template-example`) and documents the required responsibility structure
+for every new module:
+
+- `package.lisp` — one explicit package boundary with reviewed public exports;
+- `protocol.lisp` — CLOS classes/generic functions forming the extension
+  surface while keeping concrete implementations separate;
+- `model.lisp` — immutable records, accessors, and serialization contracts;
+- `conditions.lisp` — structured conditions with `:reason`/`:report` context;
+- `validation.lisp` — fail-closed validation and constructors;
+- `runtime.lisp` — explicit injected composition/registries/lifecycle cleanup;
+- `adapters.lisp` — concrete adapters that implement protocol generics,
+  supervise external resources, bound I/O, honor timeout/cancellation, and
+  never evaluate authorization/governance policy;
+- `tests/<module>-tests.lisp` — focused offline tests under `t/<module>/`
+  registered in `ailh-tests.asd` and `t/suite.lisp`;
+- `docs/<module>.md` — module documentation plus synchronized updates to
+  `docs/architecture.md`, `docs/developer-guide.md`, and
+  `docs/package-dependencies.md`.
+
+The compliance suite (`t/architecture/compliance-tests.lisp`) verifies the
+template files/fixture forms, every source directory's `package.lisp`
+boundary, every production package's layer classification, and package
+documentation coverage across the architecture, developer, contribution, and
+package-dependency guides. Package-graph tests enforce allowed layer imports,
+forbidden edges, and zero cycles; adding a module without these boundaries or
+required docs fails the architecture/compliance gates.
+
 ## Packages
 
 The project uses explicit package definitions and avoids accidental exports.

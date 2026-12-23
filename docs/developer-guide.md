@@ -300,7 +300,9 @@ native compatibility tests may use implementation-specific helpers directly.
   `application.lisp` (model/composition only), `application-profile.lisp`,
   `application-control.lisp`, `application-diagnostics.lisp`,
   `application-management.lisp`, `application-orchestration.lisp`, and
-  `application-recovery.lisp`.
+  `application-recovery.lisp`; R6-04 adds the new-module template under
+  `templates/new-module/` and compliance tests for layer/package/documentation
+  boundaries.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -438,13 +440,51 @@ demonstrate the complete path end-to-end offline.
      the R5-01 extension-seam section in
      [Architecture](architecture.md#future-evaluation-and-quality-extension-seams-r5-01).
 
+### 4.4 New-module structure and template (R6-04)
+
+The canonical new-module template lives in `templates/new-module/` and contains
+the minimal `ailh-template-example` fixture plus its ASDF, tests, and module
+documentation. Copy it into `src/<module>/` and keep the following
+responsibility structure:
+
+- `package.lisp` — one explicit package with `#:` symbols and reviewed public
+  exports; this is the only boundary other modules may import.
+- `protocol.lisp` — CLOS classes and generic functions that form the
+  cross-domain extension surface; concrete implementations stay out.
+- `model.lisp` — immutable domain records, constructors, accessors, and
+  versioned serialization contracts; no hidden mutable global state.
+- `conditions.lisp` — structured module conditions derived from the module or
+  `harness-error` hierarchy with useful `:reason`/`:report` context and
+  restarts at recoverable boundaries.
+- `validation.lisp` — fail-closed validation and constructors that reject
+  invalid or unsafe input before runtime use; never use `ignore-errors`.
+- `runtime.lisp` — explicit injection/composition, registries, lifecycle, and
+  resource cleanup; capability modules must not import application runtime
+  composition.
+- `adapters.lisp` — concrete adapters/providers implementing protocol generics,
+  supervising external resources, bounding I/O, honoring timeouts/cancellation,
+  and never evaluating authorization or governance policy.
+- `tests/<module>-tests.lisp` — focused offline tests under `t/<module>/`,
+  registered in `ailh-tests.asd` and `t/suite.lisp`, with the matching test
+  module directory in `t/architecture/compliance-tests.lisp`.
+- `docs/<module>.md` — module documentation covering ownership/layer,
+  package/dependency boundaries, protocol, model, conditions/validation,
+  runtime, adapters, tests, documentation, and limitations, plus updates to
+  `docs/architecture.md`, `docs/developer-guide.md`, and
+  `docs/package-dependencies.md`.
+
+`t/architecture/compliance-tests.lisp` enforces the template's required files
+and readable fixture forms, layer classification, package boundary presence,
+and documentation coverage for every production package; package-graph tests
+enforce dependency direction and zero cycles.
+
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
 | Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |
-| Config, event registry, definition registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`); configuration schema/layers/safe reader in `src/foundation/config/` (`ailh-config`) |
-| LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`) |
+| Config, event registry, definition registry, JSON, IR, transport, telemetry | `src/foundation/` (`ailh-foundation`: `ailh-config`, `ailh-event-registry`, `ailh-definition-registry`, `ailh-ir`, `ailh-json`, `ailh-transport`, `ailh-telemetry`); configuration schema/layers/safe reader in `src/foundation/config/` (`ailh-config`) |
+| LLM gateway, streaming, routing, providers | `src/llm/` (`ailh-llm`), `src/llm/providers/` (`ailh-llm-providers`) |
 | Security, policy, capabilities, unified decision pipeline | `src/security/` (`ailh-security`) |
-| Execution core protocol, profiles, ledger, isolation | `src/execution/execution-core/` (`ailh-execution`) |
+| Execution core protocol, profiles, ledger, isolation | `src/execution/execution-core/` (`ailh-execution`, `ailh-execution-core`) |
 | Terminal, browser/computer-use, worktree, run-code adapters and configuration | `src/execution/adapters/` (`ailh-execution-adapters`) |
 | Tool definitions and guarded pipeline | `src/tools/` (`ailh-tools`) |
 | First-party built-in tool definitions/handlers and web configuration | `src/builtins/` (`ailh-builtins`) |

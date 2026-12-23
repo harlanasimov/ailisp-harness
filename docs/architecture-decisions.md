@@ -6309,3 +6309,51 @@ implementation logic remaining in facade files.
 - Production metrics become 399 source files and 105390 production lines (eight
   new split files with package headers); packages, edges, cycles, and exports
   remain 38 / 204 / 0 / 5725, and the package dependency graph is unchanged.
+
+## ADR-0135: Add the new-module template and compliance guards (R6-04)
+
+**Status:** Accepted (R6-04)
+
+**Context:** R6-01 through R6-03 stabilized the target module boundaries, but
+new contributors still lacked a concrete repository-shaped template and
+automated checks that fail when a new module omits its package boundary, layer
+assignment, or required documentation. The roadmap requires documenting the
+protocol/model/conditions/validation/runtime/adapters/tests/docs structure in
+the developer guides and enforcing layer, package, and documentation rules in
+architecture tests.
+
+**Decision:**
+
+- Add `templates/new-module/` containing a minimal loadable example fixture
+  (`ailh-template-example`) in repository layout: `ailh-template-example.asd`,
+  `src/template-example/{package,protocol,model,conditions,validation,runtime,adapters}.lisp`,
+  `t/template-example/template-example-tests.lisp`, and
+  `docs/template-example.md`, plus a README with copy/checklist guidance.
+- Document the required protocol/model/conditions/validation/runtime/adapters/
+  tests/docs structure in `docs/developer-guide.md` (new section 4.4),
+  `docs/architecture.md` (R6-04 module compliance section), and
+  `CONTRIBUTING.md`.
+- Extend `t/architecture/compliance-tests.lisp` with:
+  - a template test verifying required files, serial ASDF component order,
+    readable fixture forms, responsibility placement, module-doc headings, and
+    README/guide references;
+  - a production-module test requiring every source directory with Lisp files
+    to have a `package.lisp` boundary (explicit exception for
+    `src/control/host-services`), every production package to be assigned to a
+    layer in `*dependency-layer-packages*`, and every package to be documented
+    in `docs/architecture.md`, `docs/developer-guide.md`, and
+    `docs/package-dependencies.md`; it also verifies the developer-facing guides
+    describe all module-structure tokens and the template path.
+- Keep package-graph tests enforcing allowed layer imports, forbidden edges,
+  and zero cycles; add no production module, package, export, or dependency.
+
+**Consequences:**
+
+- Copying `templates/new-module/` gives contributors a valid minimal fixture
+  demonstrating boundaries and tests; adding a production module without a
+  package boundary, layer assignment, or required docs fails the compliance
+  suite.
+- Production metrics stay 38 packages, 204 edges, 0 cycles, 5725 exports, 399
+  source files, and 105390 production lines; template files live outside
+  `src/` so they do not enter production metrics. The documented temporary
+  dependency exceptions remain for R6-06 closeout.

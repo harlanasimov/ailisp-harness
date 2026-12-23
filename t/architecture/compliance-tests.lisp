@@ -205,3 +205,213 @@
     (is (search "coverage/lcov.info" workflow))
     (is (search "coverage/summary.txt" workflow))
     (is (search "coverage/summary.txt" coverage-script))))
+
+(defun %compliance-template-root ()
+  (merge-pathnames "templates/new-module/" (%compliance-root)))
+
+(defun %compliance-read-file-forms (pathname)
+  (with-open-file (stream pathname :direction :input :external-format :utf-8)
+    (let ((*read-eval* nil)
+          (eof (gensym "EOF"))
+          (forms '()))
+      (loop for form = (read stream nil eof)
+            until (eq form eof)
+            do (push form forms))
+      (nreverse forms))))
+
+(test new-module-template-contains-required-boundaries-and-fixture
+  (let* ((root (%compliance-template-root))
+         (required-files
+           '("README.md"
+             "ailh-template-example.asd"
+             "src/template-example/package.lisp"
+             "src/template-example/protocol.lisp"
+             "src/template-example/model.lisp"
+             "src/template-example/conditions.lisp"
+             "src/template-example/validation.lisp"
+             "src/template-example/runtime.lisp"
+             "src/template-example/adapters.lisp"
+             "t/template-example/template-example-tests.lisp"
+             "docs/template-example.md")))
+    (dolist (relative required-files)
+      (let ((pathname (merge-pathnames relative root)))
+        (is (probe-file pathname)
+            "new-module template is missing ~A" relative)
+        (is (> (length (uiop:read-file-string pathname)) 0)
+            "new-module template file ~A is empty" relative)))
+    (let* ((asd (uiop:read-file-string
+                 (merge-pathnames "ailh-template-example.asd" root)))
+           (indexes (mapcar (lambda (name)
+                              (search (format nil "(:file \"~A\")" name) asd))
+                            '("package" "conditions" "model" "validation"
+                              "protocol" "runtime" "adapters"))))
+      (is (search ":license \"AGPL-3.0-only\"" asd))
+      (is (search "(test-op (test-op \"ailh-tests\"))" asd))
+      (is (every #'identity indexes)
+          "template ASDF must register all responsibility components")
+      (loop for (left right) on indexes
+            while right
+            do (is (< left right)
+                   "template ASDF components must be in dependency order")))
+    (dolist (relative '("src/template-example/package.lisp"
+                        "src/template-example/protocol.lisp"
+                        "src/template-example/model.lisp"
+                        "src/template-example/conditions.lisp"
+                        "src/template-example/validation.lisp"
+                        "src/template-example/runtime.lisp"
+                        "src/template-example/adapters.lisp"
+                        "t/template-example/template-example-tests.lisp"))
+      (let ((forms (%compliance-read-file-forms
+                    (merge-pathnames relative root))))
+        (is (not (null forms))
+            "template source ~A must contain readable Lisp forms"
+            relative)))
+    (let ((package-source
+            (uiop:read-file-string
+             (merge-pathnames "src/template-example/package.lisp" root)))
+          (conditions
+            (uiop:read-file-string
+             (merge-pathnames "src/template-example/conditions.lisp" root)))
+          (model
+            (uiop:read-file-string
+             (merge-pathnames "src/template-example/model.lisp" root)))
+          (validation
+            (uiop:read-file-string
+             (merge-pathnames "src/template-example/validation.lisp" root)))
+          (protocol
+            (uiop:read-file-string
+             (merge-pathnames "src/template-example/protocol.lisp" root)))
+          (runtime
+            (uiop:read-file-string
+             (merge-pathnames "src/template-example/runtime.lisp" root)))
+          (adapters
+            (uiop:read-file-string
+             (merge-pathnames "src/template-example/adapters.lisp" root)))
+          (tests
+            (uiop:read-file-string
+             (merge-pathnames
+              "t/template-example/template-example-tests.lisp" root)))
+          (module-doc
+            (uiop:read-file-string
+             (merge-pathnames "docs/template-example.md" root)))
+          (readme (uiop:read-file-string (merge-pathnames "README.md" root))))
+      (is (search "(defpackage #:ailh-template-example" package-source))
+      (is (search "#:template-item-execute" package-source))
+      (is (search "(define-condition template-error" conditions))
+      (is (search "(define-condition invalid-template-item" conditions))
+      (is (search "(defclass template-item" model))
+      (is (search "(defun validate-template-item" validation))
+      (is (search "(defun make-template-item" validation))
+      (is (search "(defclass template-adapter" protocol))
+      (is (search "(defgeneric template-adapter-id" protocol))
+      (is (search "(defgeneric template-item-execute" protocol))
+      (is (search "(defclass template-runtime" runtime))
+      (is (search "(defun make-template-runtime" runtime))
+      (is (search "(defclass function-template-adapter" adapters))
+      (is (search "(defmethod template-item-execute" adapters))
+      (is (search "(in-suite :ailh-template-example" tests))
+      (is (search "(test template-item-validation-and-adapter-execution"
+                  tests))
+      (dolist (token '("protocol.lisp" "model.lisp" "conditions.lisp"
+                       "validation.lisp" "runtime.lisp" "adapters.lisp"
+                       "t/template-example/" "docs/template-example.md"
+                       "docs/developer-guide.md" "docs/architecture.md"))
+        (is (search token readme)
+            "template README must document ~A" token))
+      (dolist (token '("Ownership and layer"
+                       "Package and dependency boundaries"
+                       "Protocol"
+                       "Model"
+                       "Conditions and validation"
+                       "Runtime composition"
+                       "Adapters"
+                       "Tests"
+                       "Documentation"
+                       "Limitations"))
+        (is (search token module-doc)
+            "template module docs must document ~A" token)))))
+
+(defun %compliance-production-package-names ()
+  (let ((names '()))
+    (dolist (pathname (%compliance-source-files))
+      (when (string= (file-namestring pathname) "package.lisp")
+        (let* ((text (uiop:read-file-string pathname))
+               (marker "defpackage #:")
+               (start (search marker text)))
+          (when start
+            (let* ((name-start (+ start (length marker)))
+                   (name-end
+                     (position-if
+                      (lambda (character)
+                        (member character
+                                (list #\Space #\Tab #\Newline #\Return #\()
+                                :test #'char=))
+                      text :start name-start)))
+              (when name-end
+                (push (subseq text name-start name-end) names)))))))
+    (sort (remove-duplicates names :test #'string=) #'string<)))
+
+(defun %compliance-source-directories-without-package (root)
+  (labels ((walk (directory)
+             (let* ((relative
+                      (enough-namestring
+                       (uiop:ensure-directory-pathname directory) root))
+                    (trimmed (string-right-trim "/" relative))
+                    (offender
+                      (and (not (string= trimmed "src"))
+                           (uiop:directory-files directory "*.lisp")
+                           (not (probe-file
+                                 (merge-pathnames "package.lisp" directory)))
+                           (not (member trimmed
+                                        '("src/control/host-services")
+                                        :test #'string=))
+                           (list trimmed))))
+               (append offender
+                       (mapcan (lambda (subdirectory)
+                                 (walk subdirectory))
+                               (uiop:subdirectories directory))))))
+    (walk (merge-pathnames "src/" root))))
+
+(test production-modules-declare-layer-package-and-doc-boundaries
+  (let* ((root (%compliance-root))
+         (architecture
+           (uiop:read-file-string (%compliance-file "docs/architecture.md")))
+         (developer-guide
+           (uiop:read-file-string
+            (%compliance-file "docs/developer-guide.md")))
+         (contributing
+           (uiop:read-file-string (%compliance-file "CONTRIBUTING.md")))
+         (package-dependencies
+           (uiop:read-file-string
+            (%compliance-file "docs/package-dependencies.md")))
+         (packages (%compliance-production-package-names))
+         (classified
+           (remove-duplicates
+            (apply #'append (mapcar #'cdr *dependency-layer-packages*))
+            :test #'string=))
+         (unbound-directories
+           (%compliance-source-directories-without-package root)))
+    (is (> (length packages) 30))
+    (is (null unbound-directories)
+        "source directories without a package.lisp boundary: ~S"
+        unbound-directories)
+    (dolist (package packages)
+      (is (member package classified :test #'string=)
+          "new module package ~A must be assigned to a layer in *dependency-layer-packages*"
+          package)
+      (is (search package architecture)
+          "new module package ~A must be documented in docs/architecture.md"
+          package)
+      (is (search package developer-guide)
+          "new module package ~A must be documented in docs/developer-guide.md"
+          package)
+      (is (search package package-dependencies)
+          "new module package ~A must be documented in docs/package-dependencies.md"
+          package))
+    (dolist (guide (list architecture developer-guide contributing))
+      (dolist (token '("protocol.lisp" "model.lisp" "conditions.lisp"
+                       "validation.lisp" "runtime.lisp" "adapters.lisp"
+                       "tests/" "docs/" "templates/new-module"))
+        (is (search token guide)
+            "developer documentation must describe new-module structure token ~A"
+            token)))))

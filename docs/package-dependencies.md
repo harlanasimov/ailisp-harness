@@ -80,7 +80,9 @@ edges, keeping 38 packages, 204 edges, and no cycles; R6-02 splits execution
 remote and orchestration task/coordinator source files without changing package
 imports or edges, keeping 38 packages, 204 edges, and no cycles; R6-03 splits
 foundation config schema and application service source files without changing
-package imports or edges, keeping 38 packages, 204 edges, and no cycles.
+package imports or edges, keeping 38 packages, 204 edges, and no cycles; R6-04
+adds the new-module template and compliance guards without changing production
+source packages or edges, keeping 38 packages, 204 edges, and no cycles.
 
 ```text
 Package dependency graph: 38 packages, 204 edges

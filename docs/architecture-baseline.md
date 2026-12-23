@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04
 from the current production tree:
 
 | Metric | Baseline |
@@ -152,7 +152,10 @@ config schema into `schema.lisp`/`schema-normalizers.lisp`/
 `application-diagnostics.lisp`/`application-management.lisp`/
 `application-orchestration.lisp`/`application-recovery.lisp` without adding
 package edges or exports, giving 38 packages, 204 edges, 5725 exports, 399
-source files with 105390 production lines. The reviewed mapping and
+source files with 105390 production lines; R6-04 adds the new-module template
+under `templates/new-module/` and compliance tests for layer, package, and
+documentation boundaries without changing production source, package edges, or
+exports. The reviewed mapping and
 approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
