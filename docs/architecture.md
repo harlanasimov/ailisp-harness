@@ -2874,7 +2874,8 @@ runtime and does not alter the agent loop or provider protocol.
   `project-session-handle` bundle messages, trace, and usage projections.
 - `session-log-search` returns matching event sequence numbers/types/events by
   scanning canonical event encoding; `session-backend-query` returns sorted
-  session summaries filtered by id/metadata.
+  session summaries filtered by id/metadata, including a backend-derived
+  `:updated-at` activity timestamp used by CLI session continuation.
 - `session-fixture` captures a session log and optional provider fixture,
   serializes deterministically, and supports `save-session-fixture`,
   `load-session-fixture`, `refresh-session-fixture`, and
@@ -5020,9 +5021,10 @@ and terminal users without adding a second runtime:
   `session-handle-export-markdown` preserve event-log provenance and support
   cut sequences. Control host adds `:session/update`, `:session/fork`,
   `:session/export`, `:session/replay`, `:agent/context`, and `:agent/compact`
-  methods with additive capabilities; session summaries include title/lineage.
-  CLI adds `sessions update/fork/export/replay/pick`, `--title/--format/
-  --cut-sequence/--output`, `chat --pick-session`, and `--compact`.
+  methods with additive capabilities; session summaries include title/lineage
+  and backend-derived activity time. CLI adds `sessions update/fork/export/
+  replay/pick`, `--title/--format/--cut-sequence/--output`, `chat
+  --pick-session`, `run`/`chat --continue`, and `--compact`.
 - **Context/model visibility:** `agent-context-report` reports estimated
   tokens, pressure, budget, usage anchors, compaction policy/count/last event;
   `runtime-model-report` reports redacted provider summary, credential

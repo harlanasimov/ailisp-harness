@@ -1,5 +1,25 @@
 # Release Notes
 
+## Unreleased — Persistent CLI chat continuation (ADR-0154)
+
+### Added
+
+- Added `--continue` to CLI `run` and `chat` to resume the most recently active
+  durable session; explicit `--session`/`--session-id` resume remains
+  unchanged, and conflicting flag combinations are rejected as usage errors.
+- Added backend-derived `:updated-at` activity timestamps to session summaries
+  so continuation selects the latest durable session deterministically across
+  file and memory backends.
+- Added CLI multi-turn tests verifying prior user/assistant context is restored
+  across processes and backends, including `chat` within one invocation followed
+  by `chat --continue` and `run --continue` in a fresh runtime.
+
+### Verification
+
+- Targeted CLI tests, architecture/compliance checks, and the full
+  `./scripts/check.sh` quality gate validate persistent multi-turn context and
+  unchanged package/export boundaries.
+
 ## Unreleased — Execution-core system rename (ADR-0153)
 
 ### Changed

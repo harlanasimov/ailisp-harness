@@ -53,8 +53,8 @@ Usage:
   ailisp-harness [--profile FILE] reload [all|skills|mcp|lsp]
   ailisp-harness [--profile FILE] diagnostics [report]
   ailisp-harness errors
-  ailisp-harness [--profile FILE] run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
-  ailisp-harness [--profile FILE] chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
+  ailisp-harness [--profile FILE] run [--session ID|--session-id ID|--continue] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
+  ailisp-harness [--profile FILE] chat [--session ID|--session-id ID|--pick-session|--continue] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
   ailisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--signal logs|traces|metrics] [--header K=V] [--max-records N]
 
 Options:
@@ -102,6 +102,7 @@ Options:
   --approval-policy POLICY  ask | never (never fails closed without asking).
   --add-dir DIR        Repeatable additional filesystem root for read/search tools.
   --pick-session       Prompt interactively to choose an existing session for chat.
+  --continue           Continue the most recently active durable session for run/chat.
   --title TITLE        Title for a created/updated/forked session.
   --format FORMAT      Export format: json or markdown.
   --cut-sequence N     Export/fork cut at event sequence N (0-based count).
@@ -161,6 +162,9 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
         (return-from %dispatch-cli-command +exit-ok+))
       (%usage-error "No command specified. Use `help` for usage."))
     (let ((command (first positional)))
+      (when (and (getf options :continue)
+                 (not (member command '("run" "chat") :test #'string=)))
+        (%usage-error "Option --continue is only supported for run and chat."))
       (cond
         ((or (string= command "help") (string= command "--help"))
          (%print-text output (cli-usage))

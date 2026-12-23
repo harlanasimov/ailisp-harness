@@ -9,6 +9,9 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added CLI `run`/`chat --continue` to resume the most recently active durable
+  session with its prior user, assistant, and tool context, plus backend-derived
+  `:updated-at` session summary activity timestamps (ADR-0154).
 - Added `ailh-llm:provider-list-models` and remote provider `/models` listing
   for OpenAI-compatible and DeepSeek providers, with bounded response parsing,
   local capability metadata merge, and redacted provider error mapping.

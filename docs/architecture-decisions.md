@@ -7343,3 +7343,49 @@ only the core protocol belongs to this system.
   package or runtime API changes; package edges, exports, source counts, and
   line counts remain 37 packages, 209 edges, 0 cycles, 5381 exports, 401
   production files, and 104588 production lines.
+
+## ADR-0154: Resume persistent CLI sessions with `--continue`
+
+**Status:** Accepted (MVP CLI continuation)
+
+**Context:** Differential TUI work is deferred, but ordinary CLI users still
+need repeated chats whose user, assistant, and tool context survives process
+boundaries. The CLI already persists every `run`/`chat` turn into a durable
+session and can resume an explicit `--session`/`--session-id`, yet without a
+known id there was no direct way to continue the most recently active session.
+Session summaries had no activity timestamp, so callers could not distinguish
+recently used sessions from lexical backend ordering.
+
+**Decision:**
+
+- Add a backend-internal session activity timestamp
+  (`%session-backend-updated-at`) and include `:updated-at` in
+  `session-backend-query` summaries. The memory backend tracks it on record
+  creation/append/materialization; the file backend derives it from the latest
+  generation, journal, or legacy file write date. Public session exports,
+  package edges, and dependencies are unchanged.
+- Add CLI `--continue` for `run` and `chat`; it resolves the session summary
+  with the newest activity time (deterministic id-descending tie-break when
+  timestamps are equal) and resumes that session through the existing control
+  host/agent log path. `--continue` is mutually exclusive with `--session`,
+  `--session-id`, and `--pick-session`, and fails with the not-found exit code
+  when no durable session exists.
+- Keep default `run`/`chat` behavior (new generated session id) and explicit
+  `--session` resume unchanged. CLI handlers pass the resolved session id into
+  the existing agent factory, which derives prior model messages from the
+  durable event log.
+- Cover within-process multi-turn chat, fresh-profile `chat --continue`,
+  `run --continue`, latest-session selection/isolation, memory-backend
+  continuation, usage conflicts, and the no-session error path with focused
+  CLI tests.
+
+**Consequences:**
+
+- Users can run `chat` repeatedly, then `chat --continue` or `run --continue`
+  from a new process without losing prior model context and without manually
+  copying a generated session id.
+- Session summaries gain an additive `:updated-at` field; historical sessions
+  without file metadata still get activity times from backend storage. No
+  package, dependency, or export changes occur; metrics become 37 packages,
+  209 edges, 0 cycles, 5381 exports, 401 production source files, and 104656
+  production lines.

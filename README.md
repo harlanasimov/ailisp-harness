@@ -128,7 +128,12 @@ Run a one-shot prompt or interactive chat:
 export DEEPSEEK_API_KEY="sk-..."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp run "Introduce yourself."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session chat-1
+./scripts/ailisp-harness --profile profile-deepseek.sexp chat --continue
 ```
+
+Each `run`/`chat` turn is appended to the durable session; `--continue`
+resumes the most recently active session and `--session ID` resumes a specific
+one, preserving prior user/assistant/tool context across processes.
 
 Query provider-supported models:
 
@@ -226,6 +231,7 @@ See [Configuration](docs/configuration.md) and the
   --title "What-if"
 ./scripts/ailisp-harness --profile profile-deepseek.sexp sessions replay demo
 ./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session demo
+./scripts/ailisp-harness --profile profile-deepseek.sexp run --continue "Follow up."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp sessions delete demo-fork
 ```
 

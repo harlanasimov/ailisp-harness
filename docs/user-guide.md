@@ -59,6 +59,7 @@ Use the persistent session directory (you can also use `--session-dir DIR` direc
 export DEEPSEEK_API_KEY="sk-..."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp run "Hello, introduce yourself"
 ./scripts/ailisp-harness --profile profile-deepseek.sexp chat --session chat-1
+./scripts/ailisp-harness --profile profile-deepseek.sexp chat --continue
 ./scripts/ailisp-harness --profile profile-deepseek.sexp run --json --stream --session-id chat-1 "Continue analysis"
 ./scripts/ailisp-harness --profile profile-deepseek.sexp run --json - < task.txt
 ./scripts/ailisp-harness --profile profile-deepseek.sexp run --attach notes.txt "Analysis @notes.txt"
@@ -72,6 +73,11 @@ export DEEPSEEK_API_KEY="sk-..."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp workflows resume flow r1 --session chat-1
 ./scripts/ailisp-harness --profile profile-deepseek.sexp workflows status chat-1 --run-id r1
 ```
+
+Every prompt in `chat` and `run` is appended to the durable session. Use
+`--session ID` to resume a specific session or `--continue` to resume the most
+recently active durable session; prior user, assistant, and tool messages are
+restored into subsequent model requests across CLI invocations.
 
 Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible services are available with `:kind :openai-compatible` and set `:base-url`/`:endpoint` (the default credentials environment variable is `OPENAI_API_KEY`).In the terminal, `run`/`chat` defaults to streaming display of assistant incremental text, tool progress/results, status/token usage and errors; when it is not TTY or `--no-stream`, it falls back to only outputting the final answer. `chat` defaults to a full-screen TUI shell on TTY, `--plain` switches to a line-streamed REPL. In interactive mode, approval/questions will prompt terminal input; non-interactive operation will automatically reject approval, automatically answer and give instructions, and will not hang.### 1.4 XDG user directories, legacy default directory, and default file locations
 
@@ -204,6 +210,7 @@ Advanced MCP/LSP (M25.4) handler, flat base schema, otherwise decline), sampling
 | `--image FILE` | Append bounded image attachments (PNG/JPEG/GIF/WebP, in the workspace root directory), repeatable (M25.2) |
 | `--file FILE` | Append bounded ordinary file attachments (in the workspace root directory), repeatable (M25.2) |
 | `--pick-session` | `chat` interactively selects existing sessions from a numbered list at startup |
+| `--continue` | `run`/`chat` resumes the most recently active durable session (incompatible with `--session`/`--session-id`/`--pick-session`) |
 | `--title TITLE` | Create/update/fork session title |
 | `--format json\|markdown` | `sessions export` export format (default json) |
 | `--cut-sequence N` | `sessions export`/`fork` Truncated by event sequence |
@@ -299,8 +306,8 @@ ailisp-harness --profile profile.sexp --plugin-dir "$plugin_dir" health [--json]
 ailisp-harness --profile profile.sexp reload [all|skills|mcp|lsp]
 
 #Run (streaming terminal output/approval/permissions/slash command)
-ailisp-harness --profile profile.sexp run [--session ID|--session-id ID] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
-ailisp-harness --profile profile.sexp chat [--session ID|--session-id ID] [--pick-session] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
+ailisp-harness --profile profile.sexp run [--session ID|--session-id ID|--continue] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
+ailisp-harness --profile profile.sexp chat [--session ID|--session-id ID|--pick-session|--continue] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
 ailisp-harness --profile profile.sexp --permission-mode read-only --approval-policy never --add-dir /data run "check file"
 ailisp-harness --profile profile.sexp --stream run "hello"
 
@@ -387,7 +394,8 @@ Exit code:| code | meaning |
   Merge metadata/titles and preserve events; `sessions fork` supports `--cut-sequence` with titles; `sessions
   export` outputs `ailisp-harness.session.transcript` v1 JSON or with event log provenance
   Markdown; `sessions replay` replay verification; `sessions pick` and `chat --pick-session`
-  Provides a number selector (can be by number or id).
+  Provides a number selector (can be by number or id); `run`/`chat --continue` resumes the
+  most recently active durable session, while `--session ID` resumes an explicit one.
 - Context/model visibility: `context [SESSION-ID]` and `/context` display provider/model summary,
   Credential availability (keys not shown), context budget/pressure, estimated token, historical token usage, compression strategy/
   Status/number of times, prompt sections/digest, workspace command chain source; `--with-prompt`/

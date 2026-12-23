@@ -11,7 +11,10 @@
            :accessor %memory-session-record-events)
    (generation :initarg :generation
                :initform 1
-               :accessor %memory-session-record-generation))
+               :accessor %memory-session-record-generation)
+   (updated-at :initarg :updated-at
+               :initform (platform-universal-time)
+               :accessor %memory-session-record-updated-at))
   (:documentation "In-memory durable-session record."))
 
 (defclass memory-session-backend (session-backend)
@@ -50,7 +53,9 @@
     (unless record
       (error 'unknown-session :session-id session-id))
     (setf (%memory-session-record-events record)
-          (append (%memory-session-record-events record) (copy-list events)))
+          (append (%memory-session-record-events record) (copy-list events))
+          (%memory-session-record-updated-at record)
+          (platform-universal-time))
     (incf (%backend-append-count backend))
     events))
 
@@ -69,15 +74,22 @@
     (if record
         (setf (%memory-session-record-metadata record) (copy-list metadata)
               (%memory-session-record-events record) (copy-list events)
-              (%memory-session-record-generation record) new-generation)
+              (%memory-session-record-generation record) new-generation
+              (%memory-session-record-updated-at record) (platform-universal-time))
         (setf (gethash session-id (%memory-backend-records backend))
               (make-instance 'memory-session-record
                              :id session-id
                              :metadata (copy-list metadata)
                              :events (copy-list events)
-                             :generation new-generation)))
+                             :generation new-generation
+                             :updated-at (platform-universal-time))))
     (incf (%backend-materialization-count backend))
     new-generation))
+
+(defmethod %session-backend-updated-at ((backend memory-session-backend) session-id)
+  (%validate-session-id session-id)
+  (let ((record (%memory-record backend session-id)))
+    (and record (%memory-session-record-updated-at record))))
 
 (defmethod session-backend-ids ((backend memory-session-backend))
   (let ((ids '()))

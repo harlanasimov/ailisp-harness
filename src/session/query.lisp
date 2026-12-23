@@ -93,6 +93,8 @@ session metadata. LIMIT bounds the number of summaries."
                                :metadata stored
                                :lineage (session-lineage stored)
                                :generation (session-handle-generation handle)
+                               :updated-at (%session-backend-updated-at
+                                            backend session-id)
                                :event-count (session-log-length
                                              (session-handle-log handle)))
                          summaries)

@@ -2,6 +2,29 @@
 
 ;;; Run/chat/context/model command handlers and interactive session setup
 
+(defun %cli-latest-session-id (service)
+  (let ((summaries (application-service-session-summaries service)))
+    (when summaries
+      (getf (first (sort (copy-list summaries)
+                         (lambda (left right)
+                           (let ((left-time (or (getf left :updated-at) 0))
+                                 (right-time (or (getf right :updated-at) 0)))
+                             (if (= left-time right-time)
+                                 (string> (getf left :id) (getf right :id))
+                                 (> left-time right-time))))))
+            :id))))
+
+(defun %cli-continue-session-id (service)
+  (or (%cli-latest-session-id service)
+      (error 'cli-error
+             :reason "No durable session is available to continue."
+             :exit-code +exit-not-found+)))
+
+(defun %cli-session-id-from-options (service options)
+  (if (getf options :continue)
+      (%cli-continue-session-id service)
+      (getf options :session)))
+
 (defun %run-prompt (context service profile session-id prompt &key attachments content-blocks)
   (let* ((options (cli-context-options context))
          (provider-id (or (%symbol-from-option (getf options :provider-id))
@@ -203,6 +226,8 @@
     (unless (and model (stringp model) (plusp (length model)))
       (error 'invalid-headless-profile
              :reason "Profile or --model must specify a model for chat."))
+    (when (getf options :continue)
+      (setf session-id (%cli-continue-session-id service)))
     (when picker-used-p
       (setf session-id (getf (%cli-pick-session context service) :id)))
     (setf effective-session-id
@@ -325,7 +350,7 @@
            service
            (getf options :image)
            (getf options :file))
-        (let ((session-id (getf options :session)))
+        (let ((session-id (%cli-session-id-from-options service options)))
           (%run-prompt context service profile session-id prompt
                        :attachments (append attachments media-records)
                        :content-blocks content-blocks)))))

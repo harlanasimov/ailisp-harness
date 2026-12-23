@@ -640,3 +640,132 @@
             (if previous-key
                 (sb-posix:setenv "M22_REMOTE_KEY" previous-key 1)
                 (sb-posix:unsetenv "M22_REMOTE_KEY"))))))))
+
+(test m22-cli-continue-persistent-chat-context
+  (m21-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (sessions (merge-pathnames "sessions/" directory)))
+      (ensure-directories-exist workspace)
+      (ensure-directories-exist sessions)
+      (let* ((provider (make-fake-provider
+                        :id :fake
+                        :responses '("first answer" "second answer" "third answer"
+                                     "fourth answer" "continued answer")))
+             (profile-one (m21-make-profile
+                           provider
+                           :workspace-root workspace
+                           :session-backend (make-file-session-backend
+                                             :directory sessions)))
+             (profile-two (m21-make-profile
+                           provider
+                           :workspace-root workspace
+                           :session-backend (make-file-session-backend
+                                             :directory sessions)))
+             (empty-profile (m21-make-profile provider
+                                              :workspace-root workspace)))
+        (unwind-protect
+           (progn
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("chat" "--session" "chat-a")
+                              :profile profile-one
+                              :input (make-string-input-stream
+                                      (format nil "first question~%second question~%/quit~%")))
+               (is (zerop code) "multi-turn chat failed: ~A" error)
+               (is (search "first answer" output))
+               (is (search "second answer" output)))
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("chat" "--continue")
+                              :profile profile-two
+                              :input (make-string-input-stream
+                                      (format nil "third question~%/quit~%")))
+               (is (zerop code) "continued chat failed: ~A" error)
+               (is (search "third answer" output)))
+             (let* ((calls (fake-provider-calls provider))
+                    (request (completion-request-messages
+                              (getf (third calls) :request)))
+                    (contents (mapcar (lambda (message)
+                                        (or (message-content message) ""))
+                                      request)))
+               (is (= 3 (length calls)))
+               (is (some (lambda (text) (search "first question" text)) contents))
+               (is (some (lambda (text) (search "first answer" text)) contents))
+               (is (some (lambda (text) (search "second question" text)) contents))
+               (is (some (lambda (text) (search "second answer" text)) contents))
+               (is (eq :user (message-role (car (last request)))))
+               (is (string= "third question"
+                            (message-content (car (last request))))))
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("run" "--session-id" "chat-b" "other question")
+                              :profile profile-two)
+               (is (zerop code) "seed second session failed: ~A" error)
+               (is (string= "fourth answer" (string-trim '(#\Newline) output))))
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("run" "--continue" "continued question")
+                              :profile profile-two)
+               (is (zerop code) "continued run failed: ~A" error)
+               (is (string= "continued answer" (string-trim '(#\Newline) output))))
+             (let* ((calls (fake-provider-calls provider))
+                    (request (completion-request-messages
+                              (getf (fifth calls) :request)))
+                    (contents (mapcar (lambda (message)
+                                        (or (message-content message) ""))
+                                      request)))
+               (is (= 5 (length calls)))
+               (is (some (lambda (text) (search "other question" text)) contents))
+               (is (some (lambda (text) (search "fourth answer" text)) contents))
+               (is (not (some (lambda (text) (search "first question" text)) contents)))
+               (is (string= "continued question"
+                            (message-content (car (last request))))))
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("chat" "--continue" "--session" "chat-a")
+                              :profile profile-two
+                              :input (make-string-input-stream ""))
+               (declare (ignore output))
+               (is (= 2 code))
+               (is (search "cannot be combined" error)))
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("run" "--continue" "hello")
+                              :profile empty-profile)
+               (declare (ignore output))
+               (is (= 3 code))
+               (is (search "No durable session" error)))
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("sessions" "list" "--continue")
+                              :profile profile-two)
+               (declare (ignore output))
+               (is (= 2 code))
+               (is (search "only supported for run and chat" error))))
+          (ignore-errors (runtime-close (headless-profile-runtime profile-one)))
+          (ignore-errors (runtime-close (headless-profile-runtime profile-two)))
+          (ignore-errors (runtime-close (headless-profile-runtime empty-profile))))))))
+
+(test m22-cli-continue-memory-session
+  (m21-with-temp-dir (workspace)
+    (let* ((provider (make-fake-provider
+                      :id :fake
+                      :responses '("memory one" "memory two")))
+           (profile (m21-make-profile provider
+                                      :workspace-root workspace
+                                      :session-backend (make-memory-session-backend))))
+      (unwind-protect
+           (progn
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("run" "--session-id" "mem-1" "remember alpha")
+                              :profile profile)
+               (is (zerop code) "memory seed run failed: ~A" error)
+               (is (string= "memory one" (string-trim '(#\Newline) output))))
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("run" "--continue" "what did I say")
+                              :profile profile)
+               (is (zerop code) "memory continue run failed: ~A" error)
+               (is (string= "memory two" (string-trim '(#\Newline) output))))
+             (let* ((request (completion-request-messages
+                              (getf (second (fake-provider-calls provider)) :request)))
+                    (contents (mapcar (lambda (message)
+                                        (or (message-content message) ""))
+                                      request)))
+               (is (some (lambda (text) (search "remember alpha" text)) contents))
+               (is (some (lambda (text) (search "memory one" text)) contents))
+               (is (string= "what did I say"
+                            (message-content (car (last request)))))))
+        (ignore-errors (runtime-close (headless-profile-runtime profile)))))))

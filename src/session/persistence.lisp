@@ -45,6 +45,13 @@ number."))
 (defgeneric session-backend-delete (backend session-id)
   (:documentation "Delete all durable data for SESSION-ID; return true when removed."))
 
+(defgeneric %session-backend-updated-at (backend session-id)
+  (:documentation "Return the most recent activity universal time for SESSION-ID, or NIL."))
+
+(defmethod %session-backend-updated-at ((backend session-backend) session-id)
+  (declare (ignore backend session-id))
+  nil)
+
 (defmethod session-backend-exists-p ((backend session-backend) session-id)
   (%validate-session-id session-id)
   (not (null (member session-id (session-backend-ids backend) :test #'string=))))

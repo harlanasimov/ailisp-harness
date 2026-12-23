@@ -131,7 +131,8 @@
                 #:current-platform
                 #:platform-sync-file
                 #:platform-sync-stream
-                #:platform-sync-directory)
+                #:platform-sync-directory
+                #:platform-universal-time)
   (:import-from #:ailh-event-registry
                 #:current-event-registry
                 #:register-event-handler
