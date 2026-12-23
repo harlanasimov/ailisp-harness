@@ -67,7 +67,8 @@
     :components ((:file "m32-tests")
                  (:file "m32-isolation-tests")
                  (:file "m25-advanced-tests")
-                 (:file "execution-adapter-tests")))
+                 (:file "execution-adapter-tests")
+                 (:file "security-execution-conformance-tests")))
    (:module "tools"
     :pathname "tools"
     :serial t

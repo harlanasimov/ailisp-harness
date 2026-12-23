@@ -3700,6 +3700,15 @@ browser/computer, and worktree operation.
   passes both to advanced execution and the tool executor, installs them in the
   kernel context, includes `:security` and `:execution-service` health in
   diagnostics/effective configuration, and closes the service on runtime close.
+- Security and execution conformance is guarded by
+  `:ailh-security-execution-conformance`
+  (`t/execution/security-execution-conformance-tests.lisp`, R3-05). The suite
+  verifies allowed/denied/uncertain policy fail-closed behavior with no handler
+  or backend bypass, deterministic platform timeout and cooperative
+  cancellation, sandbox/quota/isolation enforcement before dispatch, shared
+  correlation/audit metadata across security, tool, and execution pipelines,
+  external adapter errors, and a source guard keeping host-specific literals
+  out of `src/security/`, `src/execution/`, `src/tools/`, and `src/builtins/`.
 
 ### Container/remote isolation and backend quota enforcement (`isolation.lisp`, `container.lisp`, `remote.lisp`)
 

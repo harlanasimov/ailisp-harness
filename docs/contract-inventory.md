@@ -211,7 +211,11 @@ R1–R5; no entry is an allowed permanent exception.
   configuration to `src/execution/adapters/` (`ailh-execution-adapters`) with
   tools depending only on execution protocol; R3-04 extracted first-party
   builtins into standalone `ailh-builtins` (`src/builtins/`) registered through
-  public tool registry/executor APIs with no control/runtime dependency.
+  public tool registry/executor APIs with no control/runtime dependency;
+  R3-05 added the `:ailh-security-execution-conformance` suite
+  (`t/execution/security-execution-conformance-tests.lisp`) covering no-bypass
+  policy convergence, timeout/cancel, sandbox/quota/isolation policy, audit
+  correlation, external adapter errors, and host-extension containment.
 - **R4** owns splitting orchestration/workflow/skills and moving product glue;
   the legacy workflow and versioned workflow definitions plus skill catalog
   layers must converge within their owning domains.

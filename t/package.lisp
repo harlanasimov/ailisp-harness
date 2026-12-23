@@ -85,7 +85,7 @@
                 #:make-memory-content-store #:make-file-content-store #:file-content-store-directory #:make-spill-policy #:spill-policy-enabled-p #:spill-content
                 #:spill-tool-output)
   (:import-from #:ailh-builtins
-                #:builtin-tool-error #:web-config #:make-web-config #:web-config-enabled-p #:web-config-allowed-domains #:web-config-denied-domains
+                #:builtin-tool-error #:builtin-tool-error-reason #:web-config #:make-web-config #:web-config-enabled-p #:web-config-allowed-domains #:web-config-denied-domains
                 #:web-config-max-redirects #:web-config-max-bytes #:web-config-timeout #:web-config-search-backend #:web-config-search-endpoint #:web-config-search-api-key-env
                 #:web-config-allow-private-network-p #:web-request-url #:web-transport #:make-function-web-transport
                 #:builtin-tool-ids #:register-builtin-tools)
@@ -180,9 +180,10 @@
                 #:run-code-config-enabled-p #:run-code-config-timeout #:run-code-config-default-language #:run-code-config-language #:make-worktree-config #:worktree-config-enabled-p
                 #:worktree-config-directory #:terminal-pty-supported-p #:browser-adapter #:make-function-browser-adapter #:computer-use-adapter #:make-function-computer-use-adapter
                 #:make-worktree-manager #:advanced-execution #:make-advanced-execution #:advanced-execution-run-code-config #:advanced-execution-execution-service #:advanced-execution-security-manager
-                #:advanced-execution-execution-health #:advanced-execution-browser-action #:advanced-execution-close
+                #:advanced-execution-execution-health #:advanced-execution-browser-action #:advanced-execution-computer-action #:advanced-execution-close
                 #:run-code-adapter #:make-run-code-adapter #:run-code-adapter-config #:run-code-adapter-execute
-                #:advanced-execution-run-code-adapter #:code-execution-error)
+                #:advanced-execution-run-code-adapter #:code-execution-error
+                #:browser-adapter-unavailable #:computer-use-adapter-unavailable)
   (:import-from #:ailh-execution-core
                 #:invalid-execution-request #:invalid-execution-profile #:invalid-execution-backend #:execution-backend-unavailable #:unsupported-execution-operation #:execution-security-denied
                 #:execution-security-denied-decision #:execution-security-denied-reason #:execution-budget-exceeded #:resource-limit-exceeded #:resource-limit-exceeded-backend-id #:resource-limit-exceeded-resource
@@ -200,6 +201,7 @@
                 #:execution-service-approval-timeout #:execution-service-governance-hooks
                 #:execution-service-audit-sink
                 #:execution-service-register-backend #:execution-service-unregister-backend #:execution-service-find-backend #:execution-service-backends #:select-execution-backend #:execution-service-health
+                #:execution-service-cancel-capability
                 #:execute-with-service #:evaluate-execution-security #:execution-usage-ledger #:make-execution-usage-ledger #:execution-usage-ledger-limits #:execution-usage-ledger-default-limits
                 #:execution-usage-ledger-max-records #:execution-usage-ledger-backend-usage #:execution-usage-ledger-principal-usage #:execution-usage-ledger-agent-usage #:execution-usage-ledger-remaining #:execution-usage-ledger-exhausted-p
                 #:execution-usage-ledger-check #:execution-usage-ledger-reserve #:execution-usage-ledger-record #:execution-usage-ledger-records #:execution-usage-ledger-snapshot #:execution-usage-ledger-data
@@ -626,7 +628,7 @@
                 #:make-tool-execution-context #:tool-execution-context-context #:tool-execution-context-definition #:tool-execution-context-permission #:tool-execution-context-sandbox-policy #:tool-execution-context-sandbox-enforcement
                 #:tool-execution-context-timeout #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor #:tool-executor-register #:tool-executor-unregister
                 #:tool-executor-find #:tool-executor-ids #:tool-executor-register-permission #:tool-executor-find-permission #:tool-executor-remove-permission #:tool-executor-permissions
-                #:tool-executor-approval-hook #:tool-executor-set-approval-hook #:tool-executor-set-approval-policy #:tool-executor-metrics #:tool-executor-security-manager #:tool-executor-execution-service
+                #:tool-executor-approval-hook #:tool-executor-set-approval-hook #:tool-executor-set-approval-policy #:tool-executor-set-sandbox #:tool-executor-metrics #:tool-executor-security-manager #:tool-executor-execution-service
                 #:execute-tool-call #:freeze-tool-arguments #:sandbox-policy #:make-sandbox-policy #:sandbox-policy-mode #:sandbox-policy-workspace-roots
                 #:sandbox-policy-additional-roots #:sandbox-policy-allow-network-p #:sandbox-policy-summary #:sandbox-authorize-path #:sandbox-backend #:sandbox-backend-name
                 #:sandbox-backend-available-p #:sandbox-backend-enforcement #:sandbox-backend-wrap-command #:make-unavailable-sandbox-backend #:make-macos-seatbelt-sandbox-backend #:make-linux-bwrap-sandbox-backend
@@ -638,7 +640,7 @@
                 #:invalid-tool-approval-hook #:tool-approval-denied #:tool-approval-denied-tool-id #:tool-approval-denied-reason #:tool-permission-denied #:tool-permission-denied-tool-id
                 #:tool-permission-denied-operation #:tool-permission-denied-target #:tool-permission-denied-reason #:security-policy-denied #:security-policy-denied-decision #:tool-process-error
                 #:tool-process-error-tool-id #:tool-process-error-reason #:invalid-tool-output #:invalid-tool-pipeline #:tool-guard-denied #:tool-guard-denied-guard
-                #:tool-guard-denied-reason #:tool-timeout-error #:tool-timeout-error-timeout #:tool-execution-cancelled #:tool-outcome-unknown #:tool-outcome-unknown-cause
+                #:tool-guard-denied-tool-id #:tool-guard-denied-reason #:tool-timeout-error #:tool-timeout-error-timeout #:tool-timeout-error-reason #:tool-execution-cancelled #:tool-execution-cancelled-reason #:tool-outcome-unknown #:tool-outcome-unknown-cause
                 #:invalid-sandbox-policy #:sandbox-unavailable #:sandbox-denied)
   (:documentation "FiveAM test suite package for ailh.")
   (:export #:run-tests))

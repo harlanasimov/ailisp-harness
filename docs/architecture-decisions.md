@@ -5210,3 +5210,54 @@ one-way dependency boundary.
 - Production package graph remains 35 packages, 179 edges, and zero cycles;
   exports remain 5607 symbols across 341 source files / 103208 lines (builtin
   sources moved without API changes; result-ID serialization adds lines).
+
+## ADR-0117: Security and execution conformance suite for fail-closed policy, limits, audit, and portability
+
+**Status:** Accepted (R3-05)
+
+**Context:** R3-01 through R3-04 established standalone security protocols,
+one unified decision/approval pipeline, separate execution adapters, and
+standalone builtins. Conformance assertions for those boundaries were spread
+across M25/M32, security, tool, and architecture tests, without one explicit
+suite covering the R3 acceptance surface: no policy/approval bypass, uncertain
+policy failure, timeout/cancellation, sandbox/quota policy, audit correlation,
+external adapter errors, and containment of platform-specific code.
+
+**Decision:**
+
+- Add `t/execution/security-execution-conformance-tests.lisp` with the
+  `:ailh-security-execution-conformance` FiveAM suite (registered in
+  `t/suite.lisp` and the `execution` module of `ailh-tests.asd`). It runs as
+  part of the default `:ailh` suite and uses only deterministic offline
+  fixtures: fake platform timeout injection, cancellation tokens, temporary
+  workspaces, disabled adapters, and fake sandbox/runtime adapters.
+- Cover allowed-with-constraints, denied, invalid/uncertain, policy-error,
+  approval-denied, and guard-denied tool paths while proving handlers,
+  approvals, and backends are never invoked on failure; execution service
+  profile, isolation, quota, ledger-budget, resource-limit, active-capability
+  cancellation, and failure-cleanup paths; sandbox path/backend/network
+  policy independent of permission declarations; shared audit correlation
+  across `authorize-security-request`, tool observer events, and execution
+  result metadata; and browser/computer adapter errors both directly and
+  through guarded built-in tool execution.
+- Add a production-source guard over `src/security/`, `src/execution/`,
+  `src/tools/`, and `src/builtins/` rejecting host-specific literals
+  (`sb-*`, `#+sbcl`, direct time/sleep calls), plus fake runtime/platform
+  checks proving behavior delegates to injectable adapters. This complements
+  the existing architecture-level host-extension confinement test.
+- No production behavior, package API, ASDF system dependency, or persisted
+  format changes are introduced; only test registration, explicit test-package
+  imports, and the new suite are added.
+
+**Consequences:**
+
+- Regressions in fail-closed ordering, timeout/cancellation, quota/isolation,
+  audit correlation, external adapter failure handling, or host literal
+  containment fail the default suite with focused assertions instead of only
+  broader integration coverage.
+- The suite adds 9 tests and 139 checks; production package graph metrics
+  remain 35 packages, 179 edges, 0 cycles, and 5607 exports across 341 source
+  files / 103208 lines.
+- Future identity/authorization/trust and governance/oversight seams (R3-06)
+  can extend this suite with their policy and audit correlation cases without
+  adding a new test module.

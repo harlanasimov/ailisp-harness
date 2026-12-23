@@ -191,6 +191,13 @@ native compatibility tests may use implementation-specific helpers directly.
   and apply returned constraints before execution. Domain adapters own only
   request/transport/durable shapes (tool approval requests, control approval
   host records, workflow approval events).
+- Keep security/execution conformance guarded by extending
+  `t/execution/security-execution-conformance-tests.lisp`
+  (`:ailh-security-execution-conformance`) when changing policy fail-closed
+  behavior, timeout/cancellation, sandbox/quota enforcement, audit correlation,
+  external adapter errors, or platform boundaries. Production security,
+  execution, tools, and builtins code must use injectable platform/runtime APIs
+  instead of host-specific literals.
 - Keep `ailh-context` pure: prompt, instruction, token-budget, compaction, and
   artifact-event bridging may use shared contracts and the
   `ailh-agent-protocol` log/event generics, but must not import concrete
@@ -364,8 +371,13 @@ stress workloads (default `1`).
 
 Execution adapter and adapter-configuration tests live under `t/execution/`
 (`m25-advanced-tests.lisp` and `execution-adapter-tests.lisp`) with the
-adapters they cover; `ailh-tools` tests stay under `t/tools/`, and first-party
-built-in tool tests live under `t/builtins/`.
+adapters they cover. The security/execution conformance suite
+(`t/execution/security-execution-conformance-tests.lisp`,
+`:ailh-security-execution-conformance`) verifies fail-closed allowed/denied/
+uncertain policy handling, timeout/cancellation, sandbox/quota/isolation
+policy, audit correlation, external adapter errors, and portability
+boundaries. `ailh-tools` tests stay under `t/tools/`, and first-party built-in
+tool tests live under `t/builtins/`.
 
 Persistence backend changes must extend the reusable contract checkers in
 `t/session/persistence-conformance-tests.lisp` (`:ailh-persistence-conformance`)

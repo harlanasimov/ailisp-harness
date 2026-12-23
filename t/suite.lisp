@@ -275,6 +275,10 @@
   :in :ailh
   :description "Protocol conformance fixtures for event codecs, definition registries, runtime protocol, and the end-to-end sample module.")
 
+(def-suite :ailh-security-execution-conformance
+  :in :ailh
+  :description "Security and execution conformance tests for fail-closed policy, timeout/cancel, sandbox/quota, audit correlation, and portability boundaries.")
+
 (defun same-elements-p (expected actual)
   "Return true when EXPECTED and ACTUAL contain the same elements."
   (and (null (set-difference expected actual))
