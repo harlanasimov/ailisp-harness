@@ -24,7 +24,8 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-kernel` | `src/kernel/` | platform primitives and minimal plugin kernel |
 | `ailh-foundation` | `src/foundation/` | config, event registry, definition registry, JSON, IR, transport, telemetry |
 | `ailh-llm` | `src/llm/` | provider-neutral LLM gateway and concrete providers |
-| `ailh-execution` | `src/execution/` | security manager, capabilities, execution core |
+| `ailh-security` | `src/security/` | principals, policies, decisions with audit levels, capabilities, and context injection |
+| `ailh-execution` | `src/execution/` | execution core, backends, profiles, and execution ledger |
 | `ailh-tools` | `src/tools/` | tool contracts, guarded pipeline, execution adapters |
 | `ailh-agent` | `src/agent/` | agent runtime, shared runtime protocol (`protocol/`), hooks, event loop, owner-domain event codecs (`codec/`), context governance |
 | `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, recovery, and adapters |
@@ -63,7 +64,7 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L0 Platform and kernel | `kernel` | `src/kernel/`, `src/kernel/platform/` (`ailh-kernel`, `ailh-platform`) | Keep as the capability-free base |
 | L1 Shared contracts | `foundation` | `src/foundation/config/`, `definition-registry/`, `event-registry/`, `ir/`, `json/`, `telemetry/`, `transport/` | Shared event/definition/runtime protocols; R1-04 adds the definition descriptor/registry contract |
 | L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | Keep provider adapters nested in the module |
-| L2 Capability domain | `security` | `src/execution/security/` (`ailh-security`) | Extract to `src/security/` in R3; later identity/governance use its protocols |
+| L2 Capability domain | `security` | `src/security/` (`ailh-security`) | Extracted in R3-01: principal/request, policy decision with audit level, policy manager, and capability lifecycle; imports only kernel/foundation protocols, no execution backend implementation |
 | L2 Capability domain | `execution` | `src/execution/execution-core/` (`ailh-execution-core`) | Extract to `src/execution/` in R3; absorb execution adapters from `tools` |
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Keep definitions/guarded pipeline; move `execution-adapters/` to execution in R3 |
 | L2 Capability domain | `builtins` | `src/control/builtins/` (`ailh-builtins`) | Extract to `src/builtins/` in R3; register through tool/runtime registries |
@@ -117,9 +118,9 @@ Capability-specific target edges:
 - `agent` imports `llm`, `tools`, `security`, execution/persistence protocols,
   and context protocols; `agent-lifecycle` consumes agent/session/persistence
   protocols.
-- `orchestration`, `workflow`, and `skills` import agent/lifecycle/tool/
-  execution/security/persistence protocols plus each other only through explicit
-  protocols; product/runtime glue stays outside these domains.
+- `orchestration`, `workflow`, and `skills` import agent/lifecycle, tools,
+  execution, security, and persistence protocols plus each other only through
+  explicit protocols; product/runtime glue stays outside these domains.
 - `observability` imports foundation telemetry plus event/persistence protocols;
   it does not import `control` or concrete exporters from domain code.
 - Future `memory` and `governance` modules import foundation, security,
@@ -884,7 +885,8 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-kernel` | `src/kernel/` | Injectable platform primitives and host runtime adapter (`src/kernel/platform/`) plus the core plugin kernel: lifecycle, effects/scopes, services, typed events, layered config, transactions, introspection, loader |
 | `ailh-foundation` | `src/foundation/` | Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries, and concrete providers (`providers/`) |
-| `ailh-execution` | `src/execution/` | Security Manager and capabilities (`security/`), execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`) |
+| `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, context injection, and policy definition descriptor adapter |
+| `ailh-execution` | `src/execution/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries (`execution-core/`); consumes the `ailh-security` protocol |
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, and execution adapters (`execution-adapters/`) |
 | `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and pure context primitives (`context/`) plus agent-side context bridge (`context-bridge/`); implements `ailh-agent-protocol` |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Provider-, session-, and control-independent agent runtime protocol: run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry; package boundary inside the `ailh-agent` ASDF system |
@@ -1043,6 +1045,18 @@ Load order inside `ailh-ir` is serial:
 2. `conditions.lisp` — base tool-error, invalid-tool-call/parameter/definition conditions.
 3. `tool-schema.lisp` — `tool-call`, `tool-parameter`, `tool-definition`,
    and validating constructors.
+
+Load order inside `ailh-security` (`src/security/`) is serial:
+
+1. `package.lisp` — exports security conditions, principal/request, policy
+   decisions, policy manager, capability lifecycle, and context injection APIs.
+2. `conditions.lisp` — `security-error`, policy validation conditions, and
+   capability validation/delegation condition hierarchy.
+3. `model.lisp` — principal and request validation, policy decisions and audit
+   levels, ordered policy manager/evaluation/explanation, context injection, and
+   `security-policy` definition descriptor adaptation.
+4. `capability.lisp` — capability model, issuance, delegation, revocation,
+   validation, effective-capability queries, and revocation listeners.
 
 Load order inside `ailh-tools` is serial:
 
@@ -1537,6 +1551,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics; re-exports shared JSON/transport compatibility symbols |
 | `ailh-content` | Shared content identity/locator/media-type/digest contracts, artifact metadata, memory/file content stores, spill policy, base64/media helpers, immutable attachments, bounded attachment store, and content-block adapters |
 | `ailh-attachments` | Compatibility package re-exporting the original attachment API from `ailh-content` |
+| `ailh-security` | Security principal/request model, policy decisions with audit levels, policy manager and evaluation, capability lifecycle, context injection, and policy definition descriptor adapter |
 | `ailh-agent` | Conversation, session and context-governance events/logs, registered projections, scoped agent configuration, bounded loop, step trace, runtime protocol implementation |
 | `ailh-agent-protocol` | Provider/session/control-independent runtime protocol: run state/transitions, context hooks, event query, tool dispatch, lifecycle observations, and run entry |
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
@@ -3464,14 +3479,19 @@ M32 separates security policy decisions from execution mechanics and puts a
 single fail-closed decision point in front of every tool, process, terminal,
 browser/computer, and worktree operation.
 
-### Security Manager (`src/execution/security/`)
+### Security Manager (`src/security/`)
 
-- New `ailh-security` system depends only on the main system and
-  platform. It defines `security-principal`, `security-request` (action,
-  resource, tool-id, permission, sandbox policy, risk level, approval flag,
-  metadata), `policy-decision` (`:allow`, `:deny`, `:require-approval`,
+- The standalone `ailh-security` system (`src/security/`, extracted in R3-01)
+  depends only on kernel and foundation protocols (`ailh-kernel`,
+  `ailh-foundation`) and contains no execution backend implementation. It
+  defines `security-principal`, `security-request` (action, resource, tool-id,
+  permission, sandbox policy, risk level, approval flag, metadata),
+  `policy-decision` (`:allow`, `:deny`, `:require-approval`,
   `:allow-with-constraints` plus reason, matched rules, obligations, approval
   flag, audit level), `security-policy`, and thread-safe `security-manager`.
+  Execution, tools, orchestration/workflow, agent, and control/runtime declare
+  explicit dependencies on this security protocol; reverse imports from security
+  to execution/tools/agent/workflow are forbidden by architecture tests.
 - `evaluate-policy` combines a baseline decision (high-risk/approval-requiring
   tool calls require approval; other operations allow detailed enforcement to
   proceed) with prioritized policies. Restrictive precedence wins
@@ -3509,8 +3529,9 @@ browser/computer, and worktree operation.
 
 ### Execution core and service (`src/execution/execution-core/`)
 
-- New `ailh-execution-core` system depends on the main system,
-  platform, and security. It defines `execution-profile` (isolation level
+- The `ailh-execution-core` package lives in the `ailh-execution` system,
+  which depends on kernel, foundation, and `ailh-security`. It defines
+  `execution-profile` (isolation level
   `:L0`–`:L5`, allowed operations, filesystem/network/process/resource/secret/
   audit policies, default/trusted/restricted-shell/browser-sandbox factories),
   `execution-request`, `execution-result`, and `execution-backend` with

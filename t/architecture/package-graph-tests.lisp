@@ -344,3 +344,23 @@
       (is (not (member forbidden dependencies :test #'string=))
           "persistence imports concrete domain/application package ~A"
           forbidden))))
+
+(test security-capability-depends-only-on-kernel-and-foundation
+  (let* ((graph (%package-graph-from-root
+                 (asdf:system-source-directory "ailh")))
+         (dependencies (cdr (assoc "ailh-security" graph :test #'string=)))
+         (allowed (append (%dependency-layer-packages :kernel)
+                          (%dependency-layer-packages :foundation))))
+    (is (not (null dependencies)))
+    (is (member "ailh-kernel" dependencies :test #'string=))
+    (dolist (dependency dependencies)
+      (is (member dependency allowed :test #'string=)
+          "security must depend only on kernel/foundation layers, found ~A"
+          dependency))
+    (dolist (forbidden '("ailh-execution" "ailh-execution-core"
+                         "ailh-execution-adapters" "ailh-tools" "ailh-agent"
+                         "ailh-session" "ailh-persistence" "ailh-orchestration"
+                         "ailh-control" "ailh-runtime" "ailh-cli" "ailh-product"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "security imports concrete domain/application package ~A"
+          forbidden))))

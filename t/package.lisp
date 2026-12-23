@@ -537,9 +537,9 @@
                 #:capability-revoked #:capability-revoked-revocation-reason #:capability-revoked-ancestor-id #:capability-delegation-denied #:capability-delegation-denied-decision #:make-security-principal
                 #:security-principal-id #:security-principal-kind #:security-principal-attributes #:make-security-request #:security-request-action #:security-request-resource
                 #:security-request-tool-id #:security-request-data #:policy-decision #:make-policy-decision #:policy-decision-decision #:policy-decision-reason
-                #:policy-decision-matched-rules #:policy-decision-approval-required-p #:policy-decision-allowed-p #:policy-decision-denied-p #:policy-decision-constraint #:policy-decision-data
+                #:policy-decision-matched-rules #:policy-decision-obligations #:policy-decision-approval-required-p #:policy-decision-audit-level #:policy-decision-allowed-p #:policy-decision-denied-p #:policy-decision-constraint #:policy-decision-data
                 #:policy-decision-explanation #:make-security-policy #:security-manager #:make-security-manager #:security-manager-name #:security-manager-policies
-                #:register-policy #:remove-policy #:find-policy #:evaluate-policy #:explain-policy-decision #:default-security-manager
+                #:register-policy #:remove-policy #:find-policy #:evaluate-policy #:combine-policy-decisions #:explain-policy-decision #:default-security-manager
                 #:capability #:make-capability #:capability-id #:capability-issuer #:capability-subject #:capability-resource
                 #:capability-actions #:capability-constraints #:capability-issued-at #:capability-expires-at #:capability-delegation-policy #:capability-parent-id
                 #:capability-revocation-id #:capability-revoked-p #:capability-revocation-reason #:capability-revocation-policy #:capability-metadata #:capability-constraint

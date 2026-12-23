@@ -2,7 +2,7 @@
   :description "AILisp Harness agent runtime and context governance."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content" "ailh-tools")
+  :depends-on ("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content" "ailh-security" "ailh-tools")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/agent"
   :serial t

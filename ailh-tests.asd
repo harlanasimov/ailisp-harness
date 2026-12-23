@@ -56,6 +56,10 @@
     :pathname "content"
     :serial t
     :components ((:file "content-tests")))
+   (:module "security"
+    :pathname "security"
+    :serial t
+    :components ((:file "security-tests")))
    (:module "execution"
     :pathname "execution"
     :serial t

@@ -10,6 +10,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-foundation" :force t)' \
   --eval '(asdf:compile-system "ailh-llm" :force t)' \
   --eval '(asdf:compile-system "ailh-content" :force t)' \
+  --eval '(asdf:compile-system "ailh-security" :force t)' \
   --eval '(asdf:compile-system "ailh-execution" :force t)' \
   --eval '(asdf:compile-system "ailh-tools" :force t)' \
   --eval '(asdf:compile-system "ailh-agent" :force t)' \

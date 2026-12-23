@@ -32,8 +32,10 @@ persistence adapter contract, and R2-04 extracted shared content contracts,
 artifacts, content stores, spill policy, and attachments into `ailh-content`
 with the original `ailh-attachments` API preserved as a compatibility package;
 R2-05 added file-backed persistence store implementations and conformance tests
-without changing the package graph; the current production graph has 35
-packages, 179 edges, and no cycles.
+without changing the package graph; R3-01 extracted the security package into
+the standalone `ailh-security` ASDF system under `src/security/` without
+changing package edges; the current production graph has 35 packages, 179
+edges, and no cycles.
 
 ```text
 Package dependency graph: 35 packages, 179 edges

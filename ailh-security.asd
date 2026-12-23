@@ -1,0 +1,14 @@
+(asdf:defsystem "ailh-security"
+  :description "AILisp Harness security principal, capability, policy, decision, and audit contracts."
+  :version (:read-file-line "VERSION")
+  :license "AGPL-3.0-only"
+  :depends-on ("ailh-kernel" "ailh-foundation")
+  :in-order-to ((test-op (test-op "ailh-tests")))
+  :pathname "src/security"
+  :serial t
+  :components (
+   (:file "package")
+   (:file "conditions")
+   (:file "model")
+   (:file "capability"))
+)

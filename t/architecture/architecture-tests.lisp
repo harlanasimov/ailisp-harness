@@ -196,14 +196,29 @@
 
 (test m32-security-and-execution-core-boundaries
   (let ((tools-deps (%direct-system-dependencies "ailh-tools"))
+        (security-deps (%direct-system-dependencies "ailh-security"))
         (execution-deps (%direct-system-dependencies "ailh-execution"))
+        (orchestration-deps (%direct-system-dependencies "ailh-orchestration"))
+        (agent-deps (%direct-system-dependencies "ailh-agent"))
         (control-deps (%direct-system-dependencies "ailh-control"))
         (kernel-deps (%direct-system-dependencies "ailh-kernel")))
     (is (null kernel-deps))
+    (is (member "ailh-kernel" security-deps :test #'string=))
+    (is (member "ailh-foundation" security-deps :test #'string=))
+    (dolist (forbidden '("ailh-execution" "ailh-execution-core"
+                         "ailh-tools" "ailh-agent" "ailh-orchestration"
+                         "ailh-control" "ailh-cli" "ailh-product"))
+      (is (not (member forbidden security-deps :test #'string=))
+          "security must not depend on ~A" forbidden))
     (is (member "ailh-kernel" execution-deps :test #'string=))
+    (is (member "ailh-security" execution-deps :test #'string=))
     (is (member "ailh-kernel" tools-deps :test #'string=))
     (is (member "ailh-foundation" tools-deps :test #'string=))
+    (is (member "ailh-security" tools-deps :test #'string=))
     (is (member "ailh-execution" tools-deps :test #'string=))
+    (is (member "ailh-security" orchestration-deps :test #'string=))
+    (is (member "ailh-security" agent-deps :test #'string=))
+    (is (member "ailh-security" control-deps :test #'string=))
     (is (member "ailh-execution" control-deps :test #'string=))
     (is (member "ailh-tools" control-deps :test #'string=))
     (is (not (member "ailh-control" execution-deps :test #'string=)))
@@ -237,13 +252,19 @@
                          "VALIDATE-CONTAINER-PROFILE"
                          "VALIDATE-REMOTE-EXECUTION-MESSAGE"))
     (is (symbolp (find-symbol symbol-name :ailh-execution-core))))
-  (dolist (path '("src/execution/security/capability.lisp"
+  (dolist (path '("src/security/package.lisp"
+                  "src/security/conditions.lisp"
+                  "src/security/model.lisp"
+                  "src/security/capability.lisp"
                   "src/execution/execution-core/ledger.lisp"
                   "src/execution/execution-core/isolation.lisp"
                   "src/execution/execution-core/container.lisp"
                   "src/execution/execution-core/remote.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
+  (is (not (probe-file
+            (merge-pathnames "src/execution/security/package.lisp"
+                             (asdf:system-source-directory "ailh")))))
   (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :ailh-tools)))
   (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :ailh-tools)))
   (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
@@ -572,7 +593,7 @@
 
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
-                      "ailh-execution" "ailh-tools" "ailh-agent" "ailh-persistence"
+                      "ailh-security" "ailh-execution" "ailh-tools" "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-integrations" "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))

@@ -4948,3 +4948,58 @@ coverage suitable for future PostgreSQL adapters.
   exports grow to 5543 symbols across 338 files / 101807 lines. Relational
   backends remain an optional future implementation that must pass the same
   conformance checkers.
+
+## ADR-0113: Extract security protocols into the standalone `ailh-security` system
+
+**Status:** Accepted (R3-01)
+
+**Context:** M32 implemented principals, security requests, policy decisions
+(with audit levels), policy management, and capability lifecycle under
+`src/execution/security/`, but the code was compiled as a module inside
+`ailh-execution`. That coupled the security protocol to the execution system's
+load order and did not make the one-way boundary explicit: execution, tools,
+agent, workflow/orchestration, and control/runtime consume security decisions,
+while the security module must not depend on any execution backend or domain
+implementation. R3-01 requires extracting `src/security/` with principal,
+capability, policy, decision, and audit behavior covered independently.
+
+**Decision:**
+
+- Move the existing security sources unchanged to `src/security/`
+  (`package.lisp`, `conditions.lisp`, `model.lisp`, `capability.lisp`) and add
+  the standalone `ailh-security.asd` system. It depends only on `ailh-kernel`
+  and `ailh-foundation` (platform and definition-registry live in those layers)
+  and contains no execution backend implementation; principal/request, policy
+  decision/audit-level, policy manager, and capability lifecycle contracts keep
+  their existing public package and symbol surface.
+- Remove the `security` module from `ailh-execution.asd` and make
+  `ailh-execution` depend on `ailh-security`. Declare the explicit security
+  protocol dependency in consumers that import or consume it: `ailh-tools`,
+  `ailh-agent`, `ailh-orchestration`, `ailh-control`, and the `ailh-product`
+  umbrella; load `ailh-security` before `ailh-execution` in `ailh.asd`,
+  `scripts/check.sh`, and `scripts/coverage-run.lisp`, and include `src/security`
+  in the coverage path filter.
+- Add `t/security/security-tests.lisp` in the new `:ailh-security` suite
+  covering policy-decision audit-level defaults/validation, restrictive
+  combination and audit-level propagation, elevated high-risk/approval policy
+  evaluation, decision data/explanation audit fields, and capability
+  delegation/revocation/ancestor-revocation behavior. Register the module in
+  `ailh-tests.asd`, `t/suite.lisp`, and compliance test-directory lists.
+- Update architecture guards: add `ailh-security` to the canonical system list,
+  assert its ASDF dependency boundary and the absence of the old
+  `src/execution/security/` path, require consumer dependencies on security, and
+  add a package-graph test that `ailh-security` imports only kernel/foundation
+  packages and no execution/tools/agent/workflow/control package.
+
+**Consequences:**
+
+- Security contracts now load and test independently of execution backends;
+  execution, tools, agent, workflow/orchestration, and control consume one
+  explicit one-way protocol, and reverse imports fail architecture tests.
+- Existing security API exports, condition hierarchy, policy evaluation,
+  capability behavior, and policy definition descriptor adaptation are
+  unchanged; callers continue to use the `ailh-security` package.
+- The production package graph remains 35 packages, 179 edges, and zero cycles;
+  exports remain 5543 symbols across 338 source files / 101807 lines (the
+  security sources moved without line changes). Tests add the independent
+  `:ailh-security` suite.

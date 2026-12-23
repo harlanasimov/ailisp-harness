@@ -15,6 +15,10 @@
   :in :ailh
   :description "Shared content identity, locator, digest, artifact, spill, and attachment contract tests.")
 
+(def-suite :ailh-security
+  :in :ailh
+  :description "Security principal, request, policy, decision, audit-level, and capability contract tests.")
+
 (def-suite :ailh-kernel
   :in :ailh
   :description "Plugin kernel registry and lifecycle tests.")

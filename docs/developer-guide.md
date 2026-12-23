@@ -46,7 +46,7 @@ The service and runtime/service entries are traced down to the specific implemen
 Services provided. Common dependency directions can be summarized as:```text
 ailh-kernel
   -> ailh-foundation
-  -> ailh-content / ailh-llm / ailh-execution
+  -> ailh-content / ailh-security / ailh-llm / ailh-execution
   -> ailh-tools
   -> ailh-agent
   -> ailh-persistence
@@ -168,6 +168,13 @@ native compatibility tests may use implementation-specific helpers directly.
   imports only the kernel and must not depend on concrete provider, session,
   tool, or control packages; `ailh-agent` implements it in
   `runtime-protocol.lisp`.
+- Keep security contracts independent of execution backends: principal/request,
+  policy decision/audit level, policy manager, and capability lifecycle live in
+  `ailh-security` (`src/security/`). It imports only kernel/foundation
+  protocols; execution, tools, agent, workflow/orchestration, and control
+  consume the public security protocol and must never be imported back into
+  `ailh-security`. Add capability/decision/audit tests under `t/security/`
+  against the standalone system.
 - Keep `ailh-context` pure: prompt, instruction, token-budget, compaction, and
   artifact-event bridging may use shared contracts and the
   `ailh-agent-protocol` log/event generics, but must not import concrete

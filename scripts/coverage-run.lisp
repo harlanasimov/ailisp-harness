@@ -14,6 +14,7 @@
         (*load-verbose* nil))
     (dolist (system '("ailh-kernel"
                       "ailh-foundation"
+                      "ailh-security"
                       "ailh-tools"
                       "ailh-execution"
                       "ailh-llm"

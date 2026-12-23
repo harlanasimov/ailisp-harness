@@ -14,7 +14,7 @@ tail -8 /tmp/ailisp-harness-coverage-tests.out
 awk -v minimum="$minimum" '
   /^SF:/ {
     file = substr($0, 4)
-    active = (file ~ /\/src\/(kernel|tools|llm|content|agent|persistence|session|context|orchestration|control|providers|integrations|observability|cli)\//)
+    active = (file ~ /\/src\/(kernel|tools|llm|content|security|agent|persistence|session|context|orchestration|control|providers|integrations|observability|cli)\//)
   }
   active && /^LF:/ { lf += substr($0, 4) }
   active && /^LH:/ { lh += substr($0, 4) }
