@@ -76,7 +76,9 @@ CLI package edges, giving 38 packages, 204 edges, and no cycles; R5-07 adds
 contract tests under `t/conformance/` only (tests are outside the production
 package graph) and leaves the graph unchanged; R6-01 splits persistence
 recovery and MCP client source files without changing package imports or
-edges, keeping 38 packages, 204 edges, and no cycles.
+edges, keeping 38 packages, 204 edges, and no cycles; R6-02 splits execution
+remote and orchestration task/coordinator source files without changing package
+imports or edges, keeping 38 packages, 204 edges, and no cycles.
 
 ```text
 Package dependency graph: 38 packages, 204 edges

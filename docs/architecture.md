@@ -563,7 +563,7 @@ event model/session codec:
   discovery priority, provenance, scoped resolution, durable superseding
   catalog instruction messages, visibility invalidation, and lazy `:skill`
   loader tool/executor;
-- durable task DAG (`task.lisp`, split into projection/store companions in R4-05) with the full RFC-0003 task lifecycle
+- durable task DAG (`task.lisp`/`task-result.lisp`/`task-record.lisp`, split into projection/store/store-action companions in R4-05/R6-02) with the full RFC-0003 task lifecycle
   (`:created`/`:queued`/`:assigned`/`:running`/`:waiting`/`:paused`/
   `:completed`/`:failed`/`:cancelled`/`:blocked`, legacy `:pending`/
   `:in-progress` retained), strict transition/terminal-state enforcement,
@@ -1384,8 +1384,10 @@ Load order inside `ailh-orchestration` is serial:
 5. `agent-registry.lisp` — versioned immutable agent descriptors and
    capability/task discovery.
 6. `message.lisp` — typed orchestration messages and publish/subscribe router.
-7. `task.lisp`, `task-projection.lisp`, `task-store.lisp` — task records,
-   projection helpers, task DAG store, CAS updates, and lifecycle operations.
+7. `task.lisp`, `task-result.lisp`, `task-record.lisp`, `task-projection.lisp`,
+   `task-store.lisp`, `task-store-actions.lisp` — task lifecycle statuses and
+   classes, task result/record codecs, projection helpers, task DAG store, CAS
+   updates, and lifecycle convenience actions.
 8. `planning.lisp` — todo events, soft plan mode, same-session goals,
    background job host/schedules.
 9. `scheduler.lisp` — FIFO/priority ready-task waves, bounded concurrency,
@@ -1403,8 +1405,10 @@ Load order inside `ailh-orchestration` is serial:
 15. `selection.lisp`, `budget-feedback.lisp` — security-aware agent selection,
     execution budget feedback, and usage helpers.
 16. `coordination-run.lisp` — durable coordination-run events/projections.
-17. `coordinator.lisp` — task/descriptor/handoff/scheduler/supervisor
-    coordination and cancellation propagation.
+17. `coordinator.lisp`, `coordinator-selection.lisp`,
+    `coordinator-dispatch.lisp` — coordinator model/constructor/task submission
+    and usage sync, descriptor selection/security/budget authorization, and
+    task dispatch/execution/cancellation/reporting.
 18. `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`,
     `coordination-strategy-dispatch.lisp` — unified strategy generic phases,
     factories, member/task/selection helpers, and dispatch/lifecycle methods.
@@ -1851,6 +1855,48 @@ changing public package symbols, behavior, or tests:
   responsibilities, ordering, and the 1000-line bound; behavior suites
   (`:ailh-m33`, `:ailh-persistence-conformance`, `:ailh-integrations`,
   `:ailh-integrations-m25`) pass unchanged.
+
+## Execution remote and orchestration task/coordination responsibility splits (R6-02)
+
+R6-02 splits the remote execution backend and the orchestration task and
+coordinator files by responsibility without changing public package symbols,
+behavior, or tests:
+
+- Execution remote (`src/execution/execution-core/`, loaded in `ailh-execution.asd`
+  before `service.lisp`):
+  - `remote.lisp` — protocol constants, remote-worker identity/health/capacity
+    checks, and the thread-safe worker registry/discovery;
+  - `remote-message.lisp` — `remote-execution-message` envelope model,
+    validation, canonical payload digest, and remote result-payload validation;
+  - `remote-channel.lisp` — the abstract `remote-execution-channel` protocol
+    and `function-remote-channel` adapter;
+  - `remote-backend.lisp` — `remote-worker-execution-backend` worker selection,
+    dispatch, result validation, cancellation/status/cleanup, and lifecycle
+    methods.
+- Orchestration task family (`src/orchestration/`, loaded in
+  `ailh-orchestration.asd`):
+  - `task.lisp` — RFC task statuses, transition table, task classes, and
+    validation helpers;
+  - `task-result.lisp` — task result construction, accessors, plist codec, and
+    result normalization;
+  - `task-record.lisp` — task record construction, accessors, and plist codec;
+  - `task-store.lisp` — durable task store, DAG validation, CAS update, and
+    transition primitive;
+  - `task-store-actions.lisp` — queue/assign/start/wait/pause/resume/block/
+    requeue/complete/fail/cancel convenience actions.
+- Orchestration coordinator (`src/orchestration/`, loaded before the strategy
+  modules):
+  - `coordinator.lisp` — coordinator model/constructor, handoffs, task
+    submission, and usage/ledger sync;
+  - `coordinator-selection.lisp` — descriptor load/exhaustion checks,
+    security/budget authorization, and automatic selection;
+  - `coordinator-dispatch.lisp` — task dispatch, broadcast/run waves/graphs,
+    cancellation propagation, and `coordinator-report`.
+- The `r602` architecture guard verifies file responsibilities, serial ASDF
+  ordering, and the 600-line split bound; existing behavior suites
+  (`:ailh-m32`, `:ailh-orchestration`, `:ailh-m35`,
+  `:ailh-orchestration-conformance`, `:ailh-security-execution-conformance`)
+  pass unchanged.
 
 ## Packages
 
@@ -4072,7 +4118,7 @@ browser/computer, and worktree operation.
   external adapter errors, and a source guard keeping host-specific literals
   out of `src/security/`, `src/execution/`, `src/tools/`, and `src/builtins/`.
 
-### Container/remote isolation and backend quota enforcement (`isolation.lisp`, `container.lisp`, `remote.lisp`)
+### Container/remote isolation and backend quota enforcement (`isolation.lisp`, `container.lisp`, `remote*.lisp`)
 
 - `isolation.lisp` standardizes RFC-0006 isolation levels (`:L0`–`:L5`) and
   backend isolation/quota declarations. `backend-declared-isolation-level`,
@@ -4110,22 +4156,29 @@ browser/computer, and worktree operation.
   (`container-execution-backend-active-containers`), enforces resource limits
   on driver results, and guarantees stop/remove cleanup on success/failure.
   `make-container-sandbox-execution-profile` is the matching profile.
+- R6-02 splits the remote execution boundary into four serial files in
+  `ailh-execution.asd`: `remote.lisp` (protocol constants and remote-worker
+  identity/registry), `remote-message.lisp` (message envelopes, validation,
+  result integrity, and payload validation), `remote-channel.lisp` (the
+  abstract channel boundary and function adapter), and `remote-backend.lisp`
+  (the remote worker execution backend). Public package symbols are unchanged.
 - `remote.lisp` defines authenticated `remote-worker` identities
   (certificate fingerprint, runtime id, operations, supported profiles,
-  resource capacity, software version, health), thread-safe
+  resource capacity, software version, health) and thread-safe
   `worker-registry` (`register-worker` rejects unauthenticated workers or
   missing fingerprints with `remote-worker-untrusted`;
   `discover-workers` filters capabilities/profile/health; capacity is checked
-  with `worker-has-capacity-p`), and versioned
+  with `worker-has-capacity-p`). `remote-message.lisp` defines versioned
   `remote-execution-message` envelopes covering RFC message types,
   protocol version, worker/execution/request/correlation ids, sequence,
   timestamp, and auth context. `validate-remote-execution-message` verifies
   protocol version, worker/auth identity, ids, replay sequence, and optional
   clock skew. `remote-execution-payload-digest` provides canonical FNV-1a
   integrity digests over payloads (excluding `:integrity`).
-  `remote-execution-channel` is the abstract transport boundary with
-  function/message adapters (`make-function-remote-channel`).
-  `remote-worker-execution-backend` declares `:L5` remote isolation and
+  `remote-channel.lisp` defines `remote-execution-channel` as the abstract
+  transport boundary with function/message adapters
+  (`make-function-remote-channel`). `remote-backend.lisp` defines
+  `remote-worker-execution-backend`: it declares `:L5` remote isolation and
   native quotas, selects the first healthy authenticated worker with
   operation/profile/capacity fit (or `:remote-worker-id` metadata),
   dispatches `:execution-submit` payloads limited to operation/parameters/
@@ -4624,7 +4677,16 @@ dependency guards.
   context, propagates cancellation recursively, and appends durable supervisor
   events used by `project-supervisors`/`project-supervisor-state` and
   `restore-supervisor`.
-- `coordinator.lisp` combines a task store, descriptor registry, scheduler,
+- R6-02 splits the coordinator into `coordinator.lisp` (model, constructor,
+  handoffs, task submission, usage/sync bindings), `coordinator-selection.lisp`
+  (descriptor load/exhaustion/authorization/selection), and
+  `coordinator-dispatch.lisp` (dispatch, run waves/graphs, cancellation, and
+  reporting); the `task` family is split into `task.lisp` (statuses,
+  transitions, classes, validation), `task-result.lisp` (result model/codec),
+  `task-record.lisp` (record constructor/accessors/codec),
+  `task-store.lisp` (store, CAS updates, transitions), and
+  `task-store-actions.lisp` (lifecycle convenience actions).
+- The coordinator combines a task store, descriptor registry, scheduler,
   message router, supervisor, root budget, and handoffs. It submits/dispatches
   tasks (automatic descriptor selection or explicit agent id), creates
   handoffs, runs task waves/graphs, propagates task cancellation transitively

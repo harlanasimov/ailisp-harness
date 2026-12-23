@@ -288,7 +288,13 @@ native compatibility tests may use implementation-specific helpers directly.
   `mcp-client-handlers.lisp` (server requests/notifications),
   `mcp-client-transport.lisp` (stdio/HTTP/SSE), and
   `mcp-client-requests.lisp` (request/notification/roots API), preserving
-  behavior and tests.
+  behavior and tests; R6-02 split remote execution into `remote.lisp`
+  (workers/registry), `remote-message.lisp` (messages/integrity),
+  `remote-channel.lisp` (channel boundary), and `remote-backend.lisp`
+  (execution backend), and split orchestration tasks into
+  `task.lisp`/`task-result.lisp`/`task-record.lisp`/
+  `task-store.lisp`/`task-store-actions.lisp` and the coordinator into
+  `coordinator.lisp`/`coordinator-selection.lisp`/`coordinator-dispatch.lisp`.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -567,6 +573,23 @@ Keep components in `ailh-persistence.asd`/`ailh-integrations.asd` in that serial
 order, update the `r601` architecture guard when responsibilities change, and
 run `:ailh-m33`, `:ailh-persistence-conformance`, `:ailh-integrations`, and
 `:ailh-integrations-m25` to confirm unchanged behavior.
+
+Execution/orchestration responsibility changes must keep the R6-02 splits:
+remote execution is split across `src/execution/execution-core/remote.lisp`
+(protocol constants, workers, registry), `remote-message.lisp` (message
+envelopes, validation, integrity), `remote-channel.lisp` (channel protocol and
+function adapter), and `remote-backend.lisp` (remote execution backend);
+orchestration tasks are split across `task.lisp` (statuses/transitions/classes/
+validation), `task-result.lisp` (result model/codec), `task-record.lisp`
+(record constructor/accessors/codec), `task-store.lisp` (store/CAS/transition),
+and `task-store-actions.lisp` (lifecycle actions); the coordinator is split
+across `coordinator.lisp` (model/constructor/task submission/usage sync),
+`coordinator-selection.lisp` (descriptor authorization/selection), and
+`coordinator-dispatch.lisp` (dispatch/run/cancel/report). Keep these components
+in the `ailh-execution.asd`/`ailh-orchestration.asd` serial order, update the
+`r602` architecture guard when responsibilities change, and run `:ailh-m32`,
+`:ailh-orchestration`, `:ailh-m35`, `:ailh-orchestration-conformance`, and
+`:ailh-security-execution-conformance` to confirm unchanged behavior.
 
 Application/control/observability contract changes must extend
 `t/conformance/application-control-observability-contract-tests.lisp`

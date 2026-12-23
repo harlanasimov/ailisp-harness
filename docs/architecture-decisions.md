@@ -6190,3 +6190,66 @@ file below the 1000-line limit.
   new split files with package headers); packages, edges, cycles, and exports
   remain 38 / 204 / 0 / 5725. The `ailh-integrations -> ailh-llm-providers`
   temporary exception remains for the R6 transport-boundary closeout.
+
+## ADR-0133: Split execution remote and orchestration task/coordination files (R6-02)
+
+**Status:** Accepted (R6-02)
+
+**Context:** After the R3/R4 extractions, `src/execution/execution-core/remote.lisp`
+(997 lines) combined remote protocol constants, worker identity/registry,
+message validation/integrity, the transport channel boundary, and the remote
+execution backend. In orchestration, `task.lisp` (407 lines) combined task
+lifecycle/classes/validation with result/record codecs, `task-store.lisp`
+(313 lines) combined the durable store with lifecycle convenience actions, and
+`coordinator.lisp` (521 lines) combined model/constructor/task submission with
+descriptor selection and dispatch/cancellation/reporting. R6-02 requires
+splitting these files by responsibility while preserving behavior, tests,
+module ownership, and dependency direction.
+
+**Decision:**
+
+- Split remote execution into four serial components in `ailh-execution.asd`
+  before `service.lisp`:
+  - `remote.lisp` — protocol constants, remote-worker identity/health/capacity
+    checks, and worker registry/discovery;
+  - `remote-message.lisp` — message envelopes, validation, result integrity
+    digests, and remote result-payload validation;
+  - `remote-channel.lisp` — abstract remote channel protocol and function
+    channel adapter;
+  - `remote-backend.lisp` — remote worker execution backend selection,
+    dispatch, result validation, cancellation/status/cleanup, and lifecycle.
+- Split orchestration tasks into five serial components in
+  `ailh-orchestration.asd`:
+  - `task.lisp` — RFC task statuses, transition table, task classes, and
+    validation helpers;
+  - `task-result.lisp` — task result construction/accessors/plist codec and
+    normalization;
+  - `task-record.lisp` — task record construction/accessors/plist codec;
+  - `task-store.lisp` — durable store, DAG validation, CAS update, and
+    transition primitive;
+  - `task-store-actions.lisp` — lifecycle convenience actions
+    (`queue`/`assign`/`start`/`wait`/`pause`/`resume`/`block`/`requeue`/
+    `complete`/`fail`/`cancel`).
+- Split the coordinator into three serial components loaded before the
+  coordination strategy modules:
+  - `coordinator.lisp` — model/constructor, handoffs, task submission, and
+    usage/ledger sync;
+  - `coordinator-selection.lisp` — descriptor load/exhaustion checks,
+    security/budget authorization, and automatic selection;
+  - `coordinator-dispatch.lisp` — task dispatch, broadcast/run waves/graphs,
+    cancellation propagation, and reporting.
+- Preserve public package exports and all existing behavior; `%validate-task-metadata`
+  moves into `task.lisp` so result/record codecs load in dependency order
+  without forward references. Update the `m32`/`m35`/`r405` architecture guards
+  and add an `r602` guard verifying responsibilities, serial ASDF ordering, and
+  the 600-line split bound. Update architecture, developer guide, contract
+  inventory, roadmap, baseline, package-dependency notes, and this ADR.
+
+**Consequences:**
+
+- Remote execution, task, task-store, and coordinator code is readable by
+  responsibility, and every split file is well below the 600-line orchestration
+  bound (largest is `remote-backend.lisp` at 392 lines).
+- Production metrics become 391 source files and 105373 production lines (eight
+  new split files with package headers); packages, edges, cycles, and exports
+  remain 38 / 204 / 0 / 5725, and the package dependency graph is unchanged.

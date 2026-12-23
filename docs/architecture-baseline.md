@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02
 from the current production tree:
 
 | Metric | Baseline |
@@ -45,8 +45,8 @@ from the current production tree:
 | Package dependency edges | 204 |
 | Package dependency cycles | 0 |
 | Total exported symbols | 5725 |
-| Production Lisp source files | 383 |
-| Production Lisp source | 105352 |
+| Production Lisp source files | 391 |
+| Production Lisp source | 105373 |
 
 ## 3. Per-package export counts
 
@@ -138,17 +138,23 @@ recovery into `recovery.lisp`/`recovery-scan.lisp`/`recovery-handlers.lisp`
 and the MCP client into `mcp-client.lisp`/`mcp-client-handlers.lisp`/
 `mcp-client-transport.lisp`/`mcp-client-requests.lisp` without adding package
 edges or exports, giving 38 packages, 204 edges, 5725 exports, 383 source files
-with 105352 production lines. The reviewed mapping and
+with 105352 production lines; R6-02 splits remote execution into
+`remote.lisp`/`remote-message.lisp`/`remote-channel.lisp`/`remote-backend.lisp`
+and orchestration tasks/coordinator into
+`task.lisp`/`task-result.lisp`/`task-record.lisp`,
+`task-store.lisp`/`task-store-actions.lisp`, and
+`coordinator.lisp`/`coordinator-selection.lisp`/`coordinator-dispatch.lisp`
+without changing package edges or exports, giving 38 packages, 204 edges, 5725
+exports, 391 source files with 105373 production lines. The reviewed mapping and
 approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed after R6-01):
+Top 15 production Lisp files by line count (refreshed after R6-02):
 
 | File | Lines |
 | --- | ---: |
-| `src/execution/execution-core/remote.lisp` | 997 |
 | `src/foundation/config/schema.lisp` | 974 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
 | `src/services/application.lisp` | 889 |
@@ -163,6 +169,7 @@ Top 15 production Lisp files by line count (refreshed after R6-01):
 | `src/integrations/lsp-edit.lisp` | 760 |
 | `src/execution/adapters/execution.lisp` | 740 |
 | `src/tools/boundaries.lisp` | 739 |
+| `src/llm/fake.lisp` | 734 |
 
 The compliance limit is 1000 lines per source file and 600 lines per
 `package.lisp`. R4-05 split the former orchestration hotspots
@@ -174,9 +181,15 @@ that split bound. R6-01 split persistence recovery (`recovery.lisp` 990->328,
 `recovery-scan.lisp` 410, `recovery-handlers.lisp` 256) and MCP client
 (`mcp-client.lisp` 962->235, `mcp-client-handlers.lisp` 426,
 `mcp-client-transport.lisp` 232, `mcp-client-requests.lisp` 70), removing both
-former hotspots. The remaining hotspots are scheduled for
-responsibility-based splits in R2–R6; they must not grow further, and files at
-the limit should be split before adding new responsibilities.
+former hotspots. R6-02 split remote execution (`remote.lisp` 997->257,
+`remote-message.lisp` 250, `remote-channel.lisp` 110, `remote-backend.lisp` 392)
+and orchestration task/coordinator files (`task.lisp` 407->179,
+`task-result.lisp` 100, `task-record.lisp` 134, `task-store.lisp` 313->220,
+`task-store-actions.lisp` 96, `coordinator.lisp` 521->210,
+`coordinator-selection.lisp` 90, `coordinator-dispatch.lisp` 227), removing the
+remote hotspot. The remaining hotspots are scheduled for responsibility-based
+splits in R2–R6; they must not grow further, and files at the limit should be
+split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 

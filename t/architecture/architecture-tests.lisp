@@ -302,6 +302,9 @@
                   "src/execution/execution-core/isolation.lisp"
                   "src/execution/execution-core/container.lisp"
                   "src/execution/execution-core/remote.lisp"
+                  "src/execution/execution-core/remote-message.lisp"
+                  "src/execution/execution-core/remote-channel.lisp"
+                  "src/execution/execution-core/remote-backend.lisp"
                   "src/execution/adapters/package.lisp"
                   "src/execution/adapters/config.lisp"
                   "src/execution/adapters/adapters.lisp"
@@ -653,7 +656,12 @@
             "src/orchestration/coordination-strategy.lisp"
             "src/orchestration/coordination-strategies.lisp"
             "src/orchestration/group.lisp"
-            "src/orchestration/coordinator.lisp")))
+            "src/orchestration/task-result.lisp"
+            "src/orchestration/task-record.lisp"
+            "src/orchestration/task-store-actions.lisp"
+            "src/orchestration/coordinator.lisp"
+            "src/orchestration/coordinator-selection.lisp"
+            "src/orchestration/coordinator-dispatch.lisp")))
     (dolist (path modules)
       (is (probe-file (merge-pathnames path
                                        (asdf:system-source-directory "ailh")))
@@ -673,6 +681,10 @@
         (wv-activity (%m29-read-file "src/workflow/workflow-version-activity.lisp"))
         (wv-run (%m29-read-file "src/workflow/workflow-version-run.lisp"))
         (coordinator-source (%m29-read-file "src/orchestration/coordinator.lisp"))
+        (coordinator-selection-source
+          (%m29-read-file "src/orchestration/coordinator-selection.lisp"))
+        (coordinator-dispatch-source
+          (%m29-read-file "src/orchestration/coordinator-dispatch.lisp"))
         (projection-source (%m29-read-file "src/product-adapter/projection.lisp")))
     (is (not (search "defun project-jobs" runtime-source)))
     (is (not (search "defun project-subagents" runtime-source)))
@@ -699,8 +711,10 @@
     (is (search "compensation-finished" wv-run))
     (is (search "workflow-version-mismatch" wv-run))
     (is (search "resume-workflow-version" wv-run))
-    (is (search "coordinator-dispatch-task" coordinator-source))
-    (is (search "coordinator-cancel-task" coordinator-source))
+    (is (search "make-orchestration-coordinator" coordinator-source))
+    (is (search "%coordinator-select-descriptor" coordinator-selection-source))
+    (is (search "coordinator-dispatch-task" coordinator-dispatch-source))
+    (is (search "coordinator-cancel-task" coordinator-dispatch-source))
     (is (search "project-supervisors" projection-source))
     (is (search "project-workflow-version-runs" projection-source)))
   (dolist (symbol-name '("MAKE-ORCHESTRATION-BUDGET" "CHARGE-BUDGET" "BUDGET-REMAINING"
@@ -968,8 +982,15 @@
           '("src/orchestration/agent-result.lisp"
             "src/orchestration/result-conflicts.lisp"
             "src/orchestration/result-aggregation.lisp"
+            "src/orchestration/task.lisp"
+            "src/orchestration/task-result.lisp"
+            "src/orchestration/task-record.lisp"
             "src/orchestration/task-projection.lisp"
             "src/orchestration/task-store.lisp"
+            "src/orchestration/task-store-actions.lisp"
+            "src/orchestration/coordinator.lisp"
+            "src/orchestration/coordinator-selection.lisp"
+            "src/orchestration/coordinator-dispatch.lisp"
             "src/orchestration/shared-artifact.lisp"
             "src/orchestration/blackboard-projection.lisp"
             "src/orchestration/budget-feedback.lisp"
@@ -1737,3 +1758,148 @@
     (is (search "(defun %mcp-send-notification" mcp-requests))
     (is (search "(defun mcp-client-request" mcp-requests))
     (is (search "(defun mcp-client-set-roots" mcp-requests))))
+
+(test r602-execution-remote-and-orchestration-task-coordination-splits
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (execution-asd
+           (uiop:read-file-string
+            (merge-pathnames "ailh-execution.asd" root)))
+         (orchestration-asd
+           (uiop:read-file-string
+            (merge-pathnames "ailh-orchestration.asd" root)))
+         (remote-source (%m29-read-file "src/execution/execution-core/remote.lisp"))
+         (remote-message
+           (%m29-read-file "src/execution/execution-core/remote-message.lisp"))
+         (remote-channel
+           (%m29-read-file "src/execution/execution-core/remote-channel.lisp"))
+         (remote-backend
+           (%m29-read-file "src/execution/execution-core/remote-backend.lisp"))
+         (task-source (%m29-read-file "src/orchestration/task.lisp"))
+         (task-result (%m29-read-file "src/orchestration/task-result.lisp"))
+         (task-record (%m29-read-file "src/orchestration/task-record.lisp"))
+         (task-store (%m29-read-file "src/orchestration/task-store.lisp"))
+         (task-store-actions
+           (%m29-read-file "src/orchestration/task-store-actions.lisp"))
+         (coordinator-source (%m29-read-file "src/orchestration/coordinator.lisp"))
+         (coordinator-selection
+           (%m29-read-file "src/orchestration/coordinator-selection.lisp"))
+         (coordinator-dispatch
+           (%m29-read-file "src/orchestration/coordinator-dispatch.lisp")))
+    (dolist (path '("src/execution/execution-core/remote.lisp"
+                    "src/execution/execution-core/remote-message.lisp"
+                    "src/execution/execution-core/remote-channel.lisp"
+                    "src/execution/execution-core/remote-backend.lisp"
+                    "src/orchestration/task.lisp"
+                    "src/orchestration/task-result.lisp"
+                    "src/orchestration/task-record.lisp"
+                    "src/orchestration/task-store.lisp"
+                    "src/orchestration/task-store-actions.lisp"
+                    "src/orchestration/coordinator.lisp"
+                    "src/orchestration/coordinator-selection.lisp"
+                    "src/orchestration/coordinator-dispatch.lisp"))
+      (is (probe-file (merge-pathnames path root))
+          "missing responsibility-split source ~A" path)
+      (is (<= (%m29-file-line-count path) 600)
+          "responsibility-split source ~A exceeds its split bound" path))
+    (let ((remote-index (search "(:file \"remote\")" execution-asd))
+          (message-index (search "(:file \"remote-message\")" execution-asd))
+          (channel-index (search "(:file \"remote-channel\")" execution-asd))
+          (backend-index (search "(:file \"remote-backend\")" execution-asd))
+          (service-index (search "(:file \"service\")" execution-asd)))
+      (is (not (null remote-index)))
+      (is (> message-index remote-index))
+      (is (> channel-index message-index))
+      (is (> backend-index channel-index))
+      (is (> service-index backend-index)))
+    (let ((task-index (search "(:file \"task\")" orchestration-asd))
+          (result-index (search "(:file \"task-result\")" orchestration-asd))
+          (record-index (search "(:file \"task-record\")" orchestration-asd))
+          (projection-index
+            (search "(:file \"task-projection\")" orchestration-asd))
+          (store-index (search "(:file \"task-store\")" orchestration-asd))
+          (actions-index
+            (search "(:file \"task-store-actions\")" orchestration-asd))
+          (planning-index (search "(:file \"planning\")" orchestration-asd)))
+      (is (not (null task-index)))
+      (is (> result-index task-index))
+      (is (> record-index result-index))
+      (is (> projection-index record-index))
+      (is (> store-index projection-index))
+      (is (> actions-index store-index))
+      (is (> planning-index actions-index)))
+    (let ((run-index (search "(:file \"coordination-run\")" orchestration-asd))
+          (coordinator-index (search "(:file \"coordinator\")" orchestration-asd))
+          (selection-index
+            (search "(:file \"coordinator-selection\")" orchestration-asd))
+          (dispatch-index
+            (search "(:file \"coordinator-dispatch\")" orchestration-asd))
+          (strategy-index
+            (search "(:file \"coordination-strategy\")" orchestration-asd)))
+      (is (not (null run-index)))
+      (is (> coordinator-index run-index))
+      (is (> selection-index coordinator-index))
+      (is (> dispatch-index selection-index))
+      (is (> strategy-index dispatch-index)))
+    ;; Execution remote: workers/registry, messages/integrity, channel, backend.
+    (is (search "(defclass worker-registry" remote-source))
+    (is (search "(defun make-remote-worker" remote-source))
+    (is (search "(defgeneric discover-workers" remote-source))
+    (is (not (search "(defclass remote-execution-message" remote-source)))
+    (is (search "(defclass remote-execution-message" remote-message))
+    (is (search "(defun validate-remote-execution-message" remote-message))
+    (is (search "(defun remote-execution-payload-digest" remote-message))
+    (is (not (search "(defun %validate-remote-result-payload" remote-source)))
+    (is (not (search "(defclass worker-registry" remote-message)))
+    (is (search "(defclass remote-execution-channel" remote-channel))
+    (is (search "(defun make-function-remote-channel" remote-channel))
+    (is (search "(defmethod remote-channel-submit" remote-channel))
+    (is (not (search "(defclass remote-worker-execution-backend" remote-channel)))
+    (is (search "(defclass remote-worker-execution-backend" remote-backend))
+    (is (search "(defun make-remote-worker-execution-backend" remote-backend))
+    (is (search "(defmethod execute" remote-backend))
+    (is (search "(defmethod cancel-execution" remote-backend))
+    ;; Orchestration tasks: lifecycle/classes, result codec, record codec,
+    ;; store, and store actions.
+    (is (search "(defparameter +task-statuses+" task-source))
+    (is (search "(defun valid-task-transition-p" task-source))
+    (is (search "(defclass task-result" task-source))
+    (is (search "(defclass task-record" task-source))
+    (is (search "(defun %validate-task-metadata" task-source))
+    (is (not (search "(defun make-task-result" task-source)))
+    (is (not (search "(defun make-task-record" task-source)))
+    (is (search "(defun make-task-result" task-result))
+    (is (search "(defun task-result-to-plist" task-result))
+    (is (search "(defun %normalize-task-result" task-result))
+    (is (not (search "(defun make-task-record" task-result)))
+    (is (search "(defun make-task-record" task-record))
+    (is (search "(defun task-record-to-plist" task-record))
+    (is (search "(defun task-record-from-plist" task-record))
+    (is (not (search "(defun make-task-result" task-record)))
+    (is (search "(defun make-task-store" task-store))
+    (is (search "(defun task-store-create" task-store))
+    (is (search "(defun task-store-update" task-store))
+    (is (search "(defun task-store-transition" task-store))
+    (is (not (search "(defun task-store-queue" task-store)))
+    (is (search "(defun task-store-queue" task-store-actions))
+    (is (search "(defun task-store-complete" task-store-actions))
+    (is (search "(defun task-store-cancel" task-store-actions))
+    (is (not (search "(defun task-store-create" task-store-actions)))
+    ;; Orchestration coordinator: bindings, selection, dispatch/cancel/report.
+    (is (search "(defclass orchestration-coordinator" coordinator-source))
+    (is (search "(defun make-orchestration-coordinator" coordinator-source))
+    (is (search "(defun coordinator-submit-task" coordinator-source))
+    (is (search "(defun coordinator-sync-execution-ledger" coordinator-source))
+    (is (not (search "(defun coordinator-dispatch-task" coordinator-source)))
+    (is (not (search "(defun coordinator-cancel-task" coordinator-source)))
+    (is (search "(defun %coordinator-select-descriptor"
+                coordinator-selection))
+    (is (search "(defun %coordinator-authorize-descriptor"
+                coordinator-selection))
+    (is (not (search "(defclass orchestration-coordinator"
+                     coordinator-selection)))
+    (is (search "(defun coordinator-dispatch-task" coordinator-dispatch))
+    (is (search "(defun coordinator-run-task-graph" coordinator-dispatch))
+    (is (search "(defun coordinator-cancel-task" coordinator-dispatch))
+    (is (search "(defun coordinator-report" coordinator-dispatch))
+    (is (not (search "(defclass orchestration-coordinator"
+                     coordinator-dispatch)))))

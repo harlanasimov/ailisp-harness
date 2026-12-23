@@ -10,6 +10,6 @@
    (:module "execution-core"
     :pathname "execution-core"
     :serial t
-    :components ((:file "package") (:file "conditions") (:file "profile") (:file "model") (:file "ledger") (:file "backend") (:file "isolation") (:file "container") (:file "remote") (:file "service")))
+    :components ((:file "package") (:file "conditions") (:file "profile") (:file "model") (:file "ledger") (:file "backend") (:file "isolation") (:file "container") (:file "remote") (:file "remote-message") (:file "remote-channel") (:file "remote-backend") (:file "service")))
   )
 )
