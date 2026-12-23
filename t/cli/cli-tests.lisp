@@ -191,3 +191,106 @@
     (is (= 2 (length (session-backend-ids backend))))
     (let ((ids (session-backend-ids backend)))
       (is (every (lambda (id) (search "cli-" id)) ids)))))
+
+(defun cli-xdg-environment (home xdg-config &rest extra)
+  (append (list (cons "HOME" (namestring home))
+                (cons "XDG_CONFIG_HOME" (namestring xdg-config)))
+          extra))
+
+(test cli-opt-in-xdg-default-profile-discovery
+  (cli-with-temp-dir (directory)
+    (let* ((home (merge-pathnames "home/" directory))
+           (xdg-config (merge-pathnames "xdg-config/" directory))
+           (discovered (merge-pathnames "ailisp-harness/profile.sexp" xdg-config))
+           (explicit (merge-pathnames "explicit.sexp" directory))
+           (discovered-sessions (merge-pathnames "discovered-sessions/" directory))
+           (explicit-sessions (merge-pathnames "explicit-sessions/" directory))
+           (adapter (ailh-platform:make-fake-runtime-adapter
+                     :environment (cli-xdg-environment home xdg-config))))
+      (ensure-directories-exist discovered)
+      (ensure-directories-exist home)
+      (ensure-directories-exist discovered-sessions)
+      (ensure-directories-exist explicit-sessions)
+      (cli-write-profile
+       discovered
+       (list :id "discovered"
+             :session-directory (namestring discovered-sessions)
+             :max-turns 3))
+      (cli-write-profile
+       explicit
+       (list :id "explicit"
+             :session-directory (namestring explicit-sessions)
+             :max-turns 3))
+      (ailh-platform:with-runtime-adapter (adapter)
+        ;; Without opt-in, a present default file does not alter no-profile CLI behavior.
+        (multiple-value-bind (code output error)
+            (cli-run '("sessions" "create" "memory-session"))
+          (is (zerop code) "no-profile create failed: ~A" error)
+          (is (search "memory-session" output)))
+        (multiple-value-bind (code output error)
+            (cli-run '("sessions" "list"))
+          (is (zerop code) "no-profile list failed: ~A" error)
+          (is (string= "" output)))
+        ;; Explicit --profile always wins over discovery.
+        (multiple-value-bind (code output error)
+            (cli-run (list "--discover-profile"
+                           "--profile" (namestring explicit)
+                           "sessions" "create" "explicit-session"))
+          (is (zerop code) "explicit profile create failed: ~A" error)
+          (is (search "explicit-session" output)))
+        (multiple-value-bind (code output error)
+            (cli-run (list "--discover-profile"
+                           "--profile" (namestring explicit)
+                           "sessions" "list"))
+          (is (zerop code) "explicit profile list failed: ~A" error)
+          (is (search "explicit-session" output))
+          (is (not (search "flag-session" output))))
+        ;; CLI flag opts into discovery.
+        (multiple-value-bind (code output error)
+            (cli-run '("--discover-profile" "sessions" "create" "flag-session"))
+          (is (zerop code) "discovered profile create failed: ~A" error)
+          (is (search "flag-session" output)))
+        (multiple-value-bind (code output error)
+            (cli-run '("--discover-profile" "sessions" "list"))
+          (is (zerop code) "discovered profile list failed: ~A" error)
+          (is (search "flag-session" output)))
+        ;; An explicit missing --profile still fails closed, even with discovery enabled.
+        (multiple-value-bind (code output error)
+            (cli-run '("--discover-profile"
+                       "--profile" "/definitely/missing/profile.sexp"
+                       "snapshot"))
+          (declare (ignore output))
+          (is (= ailh-cli:+exit-config+ code))
+          (is (plusp (length error))))
+        ;; Environment opt-in enables discovery without the CLI flag.
+        (let ((env-adapter
+                (ailh-platform:make-fake-runtime-adapter
+                 :environment (cli-xdg-environment
+                               home xdg-config
+                               (cons "LISP_HARNESS_DISCOVER_PROFILE" "1")))))
+          (ailh-platform:with-runtime-adapter (env-adapter)
+            (multiple-value-bind (code output error)
+                (cli-run '("sessions" "create" "env-session"))
+              (is (zerop code) "env-discovered profile create failed: ~A" error)
+              (is (search "env-session" output)))
+            (multiple-value-bind (code output error)
+                (cli-run '("sessions" "list"))
+              (is (zerop code) "env-discovered profile list failed: ~A" error)
+              (is (search "env-session" output)))))
+        ;; An invalid discovered profile fails closed once discovery is enabled.
+        (cli-write-profile discovered '(:id "bad" :unknown-key 1))
+        (multiple-value-bind (code output error)
+            (cli-run '("--discover-profile" "sessions" "list"))
+          (declare (ignore output))
+          (is (= ailh-cli:+exit-config+ code))
+          (is (search "Unknown profile key" error)))
+        ;; Missing discovery target falls back to the unchanged no-profile path.
+        (delete-file discovered)
+        (multiple-value-bind (code output error)
+            (cli-run '("--discover-profile" "sessions" "create" "fallback-session"))
+          (is (zerop code) "fallback no-profile create failed: ~A" error)
+          (is (search "fallback-session" output)))
+        (multiple-value-bind (code output error)
+            (cli-run '("--discover-profile" "sessions" "list"))
+          (is (zerop code) "fallback no-profile list failed: ~A" error)
+          (is (string= "" output)))))))

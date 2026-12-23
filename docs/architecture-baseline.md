@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), and the XDG Base Directory compliance change (ADR-0144)
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), and the opt-in default profile discovery change (ADR-0145)
 from the current production tree:
 
 | Metric | Baseline |
@@ -44,9 +44,9 @@ from the current production tree:
 | Production packages | 37 |
 | Package dependency edges | 209 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5371 |
+| Total exported symbols | 5372 |
 | Production Lisp source files | 401 |
-| Production Lisp source | 104046 |
+| Production Lisp source | 104079 |
 
 ## 3. Per-package export counts
 
@@ -82,7 +82,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-cli` | 64 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
-| `ailh-management` | 56 |
+| `ailh-management` | 57 |
 | `ailh-skills` | 56 |
 | `ailh-llm-providers` | 49 |
 | `ailh-protocols` | 45 |
@@ -202,9 +202,13 @@ even though a package and its compatibility re-exports are removed. The XDG
 Base Directory compliance change (ADR-0144) adds dependency-free platform
 resolution in `src/kernel/platform/xdg.lisp` (nine `ailh-platform` exports)
 and routes the default plugin/skills/workflows directories through it, adding
-the `ailh-management -> ailh-platform` package edge and producing the current
-baseline: 37 packages, 209 edges, 0 cycles, 5371 export entries, 401
-production source files, and 104046 production lines. The reviewed mapping and
+the `ailh-management -> ailh-platform` package edge and producing 37 packages,
+209 edges, 0 cycles, 5371 export entries, 401 production source files, and
+104046 production lines. The opt-in default profile discovery change
+(ADR-0145) adds `ailh-management:default-profile-path` (one export) and
+discovery helpers in `src/services/application-profile.lisp`, producing the
+current baseline: 37 packages, 209 edges, 0 cycles, 5372 export entries, 401
+production source files, and 104079 production lines. The reviewed mapping and
 approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 

@@ -18,7 +18,8 @@
   (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-universal-time
-                #:call-with-interrupt-handler)
+                #:call-with-interrupt-handler
+                #:environment-variable)
   (:import-from #:ailh-llm
                 #:make-completion-request
                 #:context-provider-registry
@@ -66,6 +67,7 @@
                 #:profile-composition-path
                 #:profile-composition-base-directory
                 #:read-safe-profile-file
+                #:default-profile-path
                 #:compose-profile
                 #:profile-composition-dump
                 #:default-profile-config-dump

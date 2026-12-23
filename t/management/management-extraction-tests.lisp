@@ -149,3 +149,16 @@
                    (string-right-trim
                     "/"
                     (namestring (ailh-management:default-plugin-directory))))))))
+
+(test r503-default-profile-path-uses-xdg-config-home
+  (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                  :environment '(("HOME" . "/home/xdg-profile")
+                                 ("XDG_CONFIG_HOME" . "/tmp/xdg-profile-config")))))
+    (ailh-platform:with-runtime-adapter (adapter)
+      (is (string= "/tmp/xdg-profile-config/ailisp-harness/profile.sexp"
+                   (namestring (ailh-management:default-profile-path))))))
+  (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                  :environment '(("HOME" . "/home/xdg-profile")))))
+    (ailh-platform:with-runtime-adapter (adapter)
+      (is (string= "/home/xdg-profile/.config/ailisp-harness/profile.sexp"
+                   (namestring (ailh-management:default-profile-path)))))))

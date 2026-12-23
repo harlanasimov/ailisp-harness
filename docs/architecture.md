@@ -333,7 +333,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
 | `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
-| `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, shared `config-layer`-based layered profile composition via `resolve-config-layers`, kernel configuration protocol implementation on `profile-composition`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
+| `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, `default-profile-path` for opt-in XDG profile discovery, shared `config-layer`-based layered profile composition via `resolve-config-layers`, kernel configuration protocol implementation on `profile-composition`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-plugin-example` | Example plugin and its greeting service |
 | `ailh-tests` | FiveAM test suites and runner, including protocol, orchestration, security/execution, and application/control/observability contract/conformance suites |
@@ -647,7 +647,7 @@ cannot satisfy or pollute a system.
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
-| `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
+| `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, `default-profile-path` under `$XDG_CONFIG_HOME/ailisp-harness/`, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
 | `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
 | `ailh-services` | `src/services/` | Standalone application facade (`package`, `conditions`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
@@ -1458,8 +1458,14 @@ variables through `environment-variable`, accepts only non-empty absolute
 `xdg-cache-directory`) append a validated single path segment such as
 `ailisp-harness`. Runtime defaults use the config directory for user
 `skills/`/`workflows/` and the data directory for the `plugins/` store; explicit
-profile/CLI directories always take precedence. No capability module should
-construct user-scoped `~/.ailisp-harness` defaults directly (ADR-0144).
+profile/CLI directories always take precedence. `ailh-management:default-profile-path`
+returns `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`; `ailh-services`
+`resolve-service-profile` only loads it when no explicit profile is supplied and
+discovery is opted in via `--discover-profile` or
+`LISP_HARNESS_DISCOVER_PROFILE=1`. Missing discovery files leave the existing
+no-profile behavior unchanged, explicit `--profile` always wins, and an invalid
+discovered file fails closed (ADR-0145). No capability module should construct
+user-scoped `~/.ailisp-harness` defaults directly (ADR-0144).
 
 ### Kernel
 
@@ -5089,7 +5095,10 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
 
 - **Layered profiles:** `read-safe-profile-file` delegates to the shared
   `read-safe-config-sexp-file` (`*read-eval* nil`, bounded input, trailing-data
-  rejection, `config-safe-value-p`). `compose-profile` builds shared
+  rejection, `config-safe-value-p`). `default-profile-path` exposes the
+  optional XDG default profile path; opt-in discovery in `resolve-service-profile`
+  loads it only with `--discover-profile` / `LISP_HARNESS_DISCOVER_PROFILE=1`
+  and never overrides explicit `--profile` paths (ADR-0145). `compose-profile` builds shared
   `config-layer` instances (management `profile-layer` subclasses it) and
   resolves them through foundation `resolve-config-layers`: shipped defaults
   (priority 0), a selected shipped composition (`:headless`/`:tui`/`:serve`,

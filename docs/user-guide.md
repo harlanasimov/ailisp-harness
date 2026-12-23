@@ -81,7 +81,7 @@ Per-user runtime files use XDG base directories:
 
 | Purpose | Environment variable | Default fallback | AILisp Harness contents |
 | --- | --- | --- | --- |
-| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/` and `ailisp-harness/workflows/` defaults; recommended profile location (`ailisp-harness/*.sexp`) |
+| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/` and `ailisp-harness/workflows/` defaults; optional discovered profile `ailisp-harness/profile.sexp`; recommended profile location (`ailisp-harness/*.sexp`) |
 | Data | `XDG_DATA_HOME` | `~/.local/share` | `ailisp-harness/plugins/` default plugin store |
 | State | `XDG_STATE_HOME` | `~/.local/state` | Recommended location for configured durable session/state directories (a profile `:session-directory` or `--session-dir` is required for file persistence; omitted means memory backend) |
 | Cache | `XDG_CACHE_HOME` | `~/.cache` | Reserved for persistent caches; no automatic cache files are created today |
@@ -100,6 +100,27 @@ mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
 mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/ailisp-harness/plugins"
 # copy/move ~/.ailisp-harness/skills and ~/.ailisp-harness/workflows into the config directory
 # copy/move ~/.ailisp-harness/plugins contents into the data directory
+```
+
+Default profile discovery is opt-in:
+
+- explicit `--profile FILE` always wins and is unchanged;
+- without `--profile` and without opt-in, CLI behavior is the existing
+  no-profile path (memory session backend, defaults/composition/patch only);
+- opt in with `--discover-profile` or `LISP_HARNESS_DISCOVER_PROFILE=1`; the CLI
+  then loads `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
+  `~/.config/ailisp-harness/profile.sexp`) only when it exists as a file;
+- if the discovered file is missing, the no-profile path is unchanged; if it
+  exists but is invalid, profile loading fails closed with exit code 4.
+
+```sh
+# Optional: copy your profile to the XDG default location.
+cp profile.sexp "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
+
+# Opt in per invocation, or export LISP_HARNESS_DISCOVER_PROFILE=1.
+./scripts/ailisp-harness --discover-profile config dump
+# Explicit --profile still takes precedence over discovery.
+./scripts/ailisp-harness --discover-profile --profile other.sexp run "hello"
 ```
 
 ### 1.5 Build stand-alone executable file```sh
@@ -130,7 +151,8 @@ Advanced MCP/LSP (M25.4) handler, flat base schema, otherwise decline), sampling
 | Observation and operation and maintenance | session projection/search, structured error code reference, diagnostics report, OTLP/HTTP JSON log export, version/runtime metadata |
 | Quality and Release | Deterministic replay/fault suite, synthetic benchmark, SBCL `sb-cover` coverage gate, reproducible source code package, independent SBCL executable file, one-click `scripts/check.sh` |## 3. CLI usage guideEntry: `./scripts/ailisp-harness [options] COMMAND ...`, the usage of independent executable files is the same.### 3.1 Common options| Options | Description |
 | --- | --- |
-| `--profile FILE` | Load secure S-expression profile (can be omitted to use default /composition/patch) |
+| `--profile FILE` | Load secure S-expression profile (can be omitted to use default /composition/patch); always takes precedence over discovery |
+| `--discover-profile` | When `--profile` is omitted, load `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` if present (or set `LISP_HARNESS_DISCOVER_PROFILE=1`); absent file keeps the no-profile behavior |
 | `--patch FILE` | Add security profile patch overlay, repeatable (press cwd to parse the relative path and apply it last) |
 | `--composition NAME` | Select built-in profile composition: `headless`, `tui`, `serve` |
 | `--plugin-dir DIR` | The local plug-in repository directory used by the `plugin`/`health` command |

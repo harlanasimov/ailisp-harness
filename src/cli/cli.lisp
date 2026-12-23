@@ -58,6 +58,9 @@ Usage:
 
 Options:
   --profile FILE       Load a safe S-expression headless profile.
+  --discover-profile   When --profile is omitted, load the XDG default profile
+                       ($XDG_CONFIG_HOME/ailisp-harness/profile.sexp) if present
+                       (also enabled by LISP_HARNESS_DISCOVER_PROFILE=1).
   --patch FILE         Repeatable safe profile patch overlay applied last.
   --composition NAME   Shipped profile composition: headless, tui, serve.
   --plugin-dir DIR     Local plugin store directory for plugin commands/health.
@@ -132,6 +135,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                   :composition (or (getf options :composition) :headless)))
                 ((getf options :dump-config-schema)
                  (let ((profile (and (or (getf options :profile)
+                                         (getf options :discover-profile)
                                          (cli-context-profile-override context))
                                      (%resolve-cli-profile context options))))
                    (let ((service (and profile (%make-cli-service context profile))))

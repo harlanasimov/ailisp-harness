@@ -143,7 +143,7 @@ defaults apply when a default path is needed:
 
 | Purpose | Environment variable | Default location | AILisp Harness contents |
 | --- | --- | --- | --- |
-| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/` and `ailisp-harness/workflows/` defaults; recommended profile location |
+| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/` and `ailisp-harness/workflows/` defaults; optional discovered profile `ailisp-harness/profile.sexp`; recommended profile location |
 | Data | `XDG_DATA_HOME` | `~/.local/share` | `ailisp-harness/plugins/` default plugin store |
 | State | `XDG_STATE_HOME` | `~/.local/state` | Recommended location for configured session/state directories (no automatic file session store is created) |
 | Cache | `XDG_CACHE_HOME` | `~/.cache` | Reserved for persistent caches (no automatic cache files are created today) |
@@ -156,7 +156,17 @@ store is `$XDG_DATA_HOME/ailisp-harness/plugins/`; the former
 `~/.ailisp-harness/` default locations are no longer used. Explicit
 `:headless` profile paths (`:session-directory`, `:plugin-directory`,
 `:skill-directories`, `:workflow-directories`, etc.) still override these
-defaults. See [Configuration](docs/configuration.md) and the
+defaults. Explicit `--profile FILE` always takes precedence.
+
+Default profile discovery is opt-in and never changes the existing no-profile
+CLI behavior unless enabled: pass `--discover-profile` or set
+`LISP_HARNESS_DISCOVER_PROFILE=1`. Discovery looks for
+`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
+`~/.config/ailisp-harness/profile.sexp`) when `--profile` is omitted and the
+file exists; a missing file keeps the no-profile path unchanged, while an
+existing invalid file fails with exit code 4. Use `--profile` together with
+discovery to keep explicit-file precedence. See
+[Configuration](docs/configuration.md) and the
 [User guide](docs/user-guide.md).
 
 ## End-to-end workflows

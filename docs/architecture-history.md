@@ -900,6 +900,16 @@ over the injectable runtime environment. Default user skills/workflows moved to
 `$XDG_CONFIG_HOME/ailisp-harness/{skills,workflows}/`, the default plugin store
 moved to `$XDG_DATA_HOME/ailisp-harness/plugins/` (adding the
 `ailh-management -> ailh-platform` package edge), and explicit CLI/profile
-directories remain higher priority. The current reproducible metrics are 37
-packages, 209 edges, 0 cycles, 5371 exported symbol entries, 401 production
+directories remain higher priority. The reproducible metrics at ADR-0144 were
+37 packages, 209 edges, 0 cycles, 5371 exported symbol entries, 401 production
 source files, and 104046 production lines; residual waivers: none.
+
+### Opt-in default profile discovery (ADR-0145)
+
+`ailh-management:default-profile-path` exposes
+`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`; `resolve-service-profile`
+discovers it only with `--discover-profile` or
+`LISP_HARNESS_DISCOVER_PROFILE=1`, leaving explicit `--profile` and no-profile
+behavior unchanged. The current reproducible metrics are 37 packages, 209
+edges, 0 cycles, 5372 exported symbol entries, 401 production source files, and
+104079 production lines; residual waivers: none.

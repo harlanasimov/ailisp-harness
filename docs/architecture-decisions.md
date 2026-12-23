@@ -6941,3 +6941,47 @@ do not supply a directory.
   directories documented in the README/user guide.
 - XDG resolution is testable through the existing fake runtime environment
   without touching the host filesystem or environment.
+
+## ADR-0145: Opt-in XDG default profile discovery
+
+**Status:** Accepted (CLI/profile usability)
+
+**Context:** After XDG Base Directory compliance, a user's profile still had to
+be passed explicitly with `--profile` for every command, even when a standard
+per-user config location was available. Automatically loading a profile would
+change existing no-profile CLI semantics (memory session backend and default
+composition) and could surprise scripts, so discovery must be opt-in while
+keeping explicit `--profile` authoritative.
+
+**Decision:**
+
+- Add `ailh-management:default-profile-path`, returning
+  `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
+  `$HOME/.config/ailisp-harness/profile.sexp`) through
+  `xdg-config-directory`. This is the canonical default profile file location.
+- Extend `resolve-service-profile` to discover that path only when no supplied
+  profile or explicit `:profile` option is present and discovery is opted in
+  with CLI `--discover-profile` or `LISP_HARNESS_DISCOVER_PROFILE=1` (trimmed
+  value exactly `1`). If the file exists, load it as if it were passed via
+  `--profile` (including `:extends`, `:patches`, and composition selection); if
+  missing, preserve the existing no-profile path without error; if present but
+  invalid, fail closed with `invalid-headless-profile` (CLI exit code 4).
+- Explicit `--profile` and programmatic supplied profiles remain highest
+  priority and never consult discovery. No-profile behavior without opt-in is
+  unchanged.
+- Document the CLI flag, environment opt-in, path, precedence, fallback, and
+  invalid-file behavior in README, configuration, user guide, architecture, and
+  developer guide; add management/CLI tests for path resolution, opt-in
+  flag/environment, explicit-profile precedence, missing/invalid target, and
+  no-profile preservation.
+
+**Consequences:**
+
+- Users can opt into a persistent default profile under XDG config while
+  existing scripts and no-profile invocations behave identically.
+  `ailh-management` gains one exported API (`default-profile-path`), and
+  `ailh-services` imports `environment-variable` from `ailh-platform` (the
+  system edge already exists); the package graph remains 37 packages, 209
+  edges, and 0 cycles.
+- Metrics become 37 packages, 209 edges, 0 cycles, 5372 export entries, 401
+  production source files, and 104079 production lines.

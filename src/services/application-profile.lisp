@@ -58,12 +58,28 @@
    :plugin-directories (headless-profile-plugin-directories profile)
    :effective-plist (headless-profile-effective-plist profile)))
 
+(defun %profile-discovery-enabled-p (options)
+  (or (getf options :discover-profile)
+      (let ((value (environment-variable "LISP_HARNESS_DISCOVER_PROFILE")))
+        (and (stringp value)
+             (string= (string-trim '(#\Space #\Tab #\Return #\Newline) value)
+                      "1")))))
+
+(defun %discover-default-profile ()
+  (uiop:file-exists-p (default-profile-path)))
+
+(defun %resolve-service-profile-path (options supplied-profile)
+  (or (getf options :profile)
+      (and (null supplied-profile)
+           (%profile-discovery-enabled-p options)
+           (%discover-default-profile))))
+
 (defun resolve-service-profile (options &optional supplied-profile)
   "Resolve a HEADLESS-PROFILE from CLI/service OPTIONS.
 
 Returns (values profile owned-runtime). OWNED-RUNTIME is the runtime the caller
 is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
-  (let* ((profile-path (getf options :profile))
+  (let* ((profile-path (%resolve-service-profile-path options supplied-profile))
          (session-dir (getf options :session-dir))
          (provider-id (%symbol-from-option (getf options :provider-id)))
          (model (getf options :model))

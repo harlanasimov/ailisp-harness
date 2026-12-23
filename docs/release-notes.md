@@ -1,5 +1,35 @@
 # Release Notes
 
+## Unreleased — Opt-in XDG default profile discovery (ADR-0145)
+
+### Added
+
+- Added `ailh-management:default-profile-path`, returning
+  `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
+  `~/.config/ailisp-harness/profile.sexp`).
+- Added opt-in default profile discovery in `resolve-service-profile`:
+  `--discover-profile` or `LISP_HARNESS_DISCOVER_PROFILE=1` loads the XDG
+  default profile when `--profile` is omitted and the file exists. Explicit
+  `--profile` always wins; a missing file preserves the unchanged no-profile
+  path; an invalid discovered profile fails closed with exit code 4.
+- Added management and CLI tests for the XDG profile path, discovery flag and
+  environment opt-in, explicit-profile precedence, missing/invalid targets, and
+  unchanged no-profile behavior.
+
+### Changed
+
+- Documented default profile discovery, precedence, and fallback behavior in
+  README, configuration, user guide, architecture, developer guide, and
+  ADR-0145.
+
+### Verification
+
+- Targeted management and CLI discovery tests pass (2 + 25 checks).
+  `./scripts/check.sh` passes with zero compiler warnings, 19245 FiveAM checks
+  (19243 pass, 2 opt-in live-provider skips, 0 failures), Emacs 7/7, CLI smoke,
+  documentation consistency, benchmark, coverage 66.8% (minimum 40%), and
+  reproducible release checks.
+
 ## Unreleased — XDG Base Directory compliance (ADR-0144)
 
 ### Added

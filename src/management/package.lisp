@@ -48,6 +48,7 @@
                 #:plugin-descriptor-compatibility-report
                 #:plugin-bundle-report)
   (:import-from #:ailh-platform
+                #:xdg-config-directory
                 #:xdg-data-directory)
   (:import-from #:ailh-config
                 #:config-current-error-context
@@ -112,6 +113,7 @@
    #:shipped-profile-compositions
    #:profile-composition-names
    #:read-safe-profile-file
+   #:default-profile-path
    #:validate-profile-plist
    #:compose-profile
    #:profile-composition-dump

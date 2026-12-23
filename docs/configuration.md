@@ -97,7 +97,7 @@ injected runtime environment and stays independent of capability modules:
 
 | Purpose | Environment variable | Default when unset/invalid | Used by |
 | --- | --- | --- | --- |
-| Configuration | `XDG_CONFIG_HOME` | `$HOME/.config` | `xdg-config-home`, `xdg-config-directory`; default user skills (`ailisp-harness/skills/`) and workflows (`ailisp-harness/workflows/`) |
+| Configuration | `XDG_CONFIG_HOME` | `$HOME/.config` | `xdg-config-home`, `xdg-config-directory`; default user skills (`ailisp-harness/skills/`), workflows (`ailisp-harness/workflows/`), and `ailh-management:default-profile-path` (`ailisp-harness/profile.sexp`) |
 | Data | `XDG_DATA_HOME` | `$HOME/.local/share` | `xdg-data-home`, `xdg-data-directory`; default plugin store (`ailisp-harness/plugins/`) |
 | State | `XDG_STATE_HOME` | `$HOME/.local/state` | `xdg-state-home`, `xdg-state-directory`; recommended location for configured session/state directories |
 | Cache | `XDG_CACHE_HOME` | `$HOME/.cache` | `xdg-cache-home`, `xdg-cache-directory`; reserved for persistent caches |
@@ -111,3 +111,17 @@ win: `--profile`, `--session-dir`, `--plugin-dir`, `:session-directory`,
 `:workflow-directories`, `:attachment-directory`, `:artifact-directory`, and
 `:subagent-session-directory`. File-backed sessions, attachments, and artifacts
 remain memory-backed when no explicit directory is configured.
+
+### Opt-in default profile discovery
+
+`ailh-management:default-profile-path` returns
+`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
+`$HOME/.config/ailisp-harness/profile.sexp`). `resolve-service-profile` only
+uses this path when no explicit `--profile` / supplied profile is present and
+discovery is opted in with `--discover-profile` or
+`LISP_HARNESS_DISCOVER_PROFILE=1`. If the file exists, it is composed exactly
+like an explicit profile (including `:extends`, `:patches`, and composition
+selection); if absent, the existing no-profile behavior is unchanged and no
+error is raised. If it exists but is invalid, profile validation fails closed
+with a profile/configuration error (CLI exit code 4). Explicit `--profile`
+always wins over discovery. No profile is loaded by default without opt-in.

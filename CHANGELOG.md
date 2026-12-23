@@ -17,6 +17,10 @@ and the project uses Semantic Versioning. Detailed release notes live in
   store resolution, and default user skill/workflow discovery, plus an
   architecture compliance guard confining host home-directory access to the
   platform resolver.
+- Added opt-in XDG default profile discovery: `ailh-management:default-profile-path`
+  returns `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`, and CLI
+  `--discover-profile` / `LISP_HARNESS_DISCOVER_PROFILE=1` loads it only when
+  `--profile` is omitted; explicit and no-profile behavior are unchanged.
 - Added the GNU Affero General Public License v3.0 (`LICENSE`) and aligned all
   ASDF systems on the `AGPL-3.0-only` license identifier.
 - Added repository contribution, code-of-conduct, and editor configuration

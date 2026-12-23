@@ -154,6 +154,14 @@
                :layer :profile
                :source (namestring source))))))
 
+(defun default-profile-path ()
+  "Return the default per-user profile path under XDG-CONFIG-HOME.
+
+The path is $XDG_CONFIG_HOME/ailisp-harness/profile.sexp (or
+$HOME/.config/ailisp-harness/profile.sexp when XDG_CONFIG_HOME is unset)."
+  (merge-pathnames "profile.sexp"
+                   (xdg-config-directory "ailisp-harness")))
+
 (defun %normalize-profile-name (value &optional (kind "composition"))
   (cond
     ((keywordp value) value)
