@@ -60,7 +60,7 @@ Options:
   --profile FILE       Load a safe S-expression headless profile.
   --discover-profile   When --profile is omitted, load the XDG default profile
                        ($XDG_CONFIG_HOME/ailisp-harness/profile.sexp) if present
-                       (also enabled by LISP_HARNESS_DISCOVER_PROFILE=1).
+                       (also enabled by AILISP_HARNESS_DISCOVER_PROFILE=1).
   --patch FILE         Repeatable safe profile patch overlay applied last.
   --composition NAME   Shipped profile composition: headless, tui, serve.
   --plugin-dir DIR     Local plugin store directory for plugin commands/health.
@@ -73,7 +73,7 @@ Options:
   --dump-config-schema Print the profile/runtime/bundle configuration schema.
   --dump-default-config Print the shipped default profile composition dump.
   --session-dir DIR    Override durable session directory (file backend).
-  --auth-token TOKEN   Local control token (or LISP_HARNESS_CONTROL_TOKEN).
+  --auth-token TOKEN   Local control token (or AILISP_HARNESS_CONTROL_TOKEN).
   --session ID         Session id for run/chat (default generated).
   --session-id ID      Alias for --session.
   --json               Emit versioned NDJSON run events (schema ailisp-harness.run.event v1).

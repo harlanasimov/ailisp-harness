@@ -294,16 +294,16 @@
                               (cons "attributes"
                                     (make-json-array
                                      (append
-                                      (list (%attribute "lisp_harness.turn" turn)
-                                            (%attribute "lisp_harness.status"
+                                      (list (%attribute "ailisp_harness.turn" turn)
+                                            (%attribute "ailisp_harness.status"
                                                         (string-downcase
                                                          (symbol-name status)))
-                                            (%attribute "lisp_harness.event.start_sequence"
+                                            (%attribute "ailisp_harness.event.start_sequence"
                                                         (or (getf entry :start-seq) 0))
-                                            (%attribute "lisp_harness.event.end_sequence"
+                                            (%attribute "ailisp_harness.event.end_sequence"
                                                         (or (getf entry :end-seq) 0)))
                                       (when (getf entry :stop-reason)
-                                        (list (%attribute "lisp_harness.turn.stop_reason"
+                                        (list (%attribute "ailisp_harness.turn.stop_reason"
                                                           (string-downcase
                                                            (symbol-name
                                                             (getf entry :stop-reason))))))))))
@@ -343,25 +343,25 @@
                               (cons "attributes"
                                     (make-json-array
                                      (append
-                                      (list (%attribute "lisp_harness.turn" turn)
-                                            (%attribute "lisp_harness.step" step)
-                                            (%attribute "lisp_harness.step.kind"
+                                      (list (%attribute "ailisp_harness.turn" turn)
+                                            (%attribute "ailisp_harness.step" step)
+                                            (%attribute "ailisp_harness.step.kind"
                                                         (string-downcase
                                                          (symbol-name kind)))
-                                            (%attribute "lisp_harness.status"
+                                            (%attribute "ailisp_harness.status"
                                                         (string-downcase
                                                          (symbol-name status)))
-                                            (%attribute "lisp_harness.event.start_sequence"
+                                            (%attribute "ailisp_harness.event.start_sequence"
                                                         (or (getf entry :start-seq) 0))
-                                            (%attribute "lisp_harness.event.end_sequence"
+                                            (%attribute "ailisp_harness.event.end_sequence"
                                                         (or (getf entry :end-seq) 0)))
                                       (when (getf entry :usage-p)
                                         (list
-                                         (%attribute "lisp_harness.tokens.prompt"
+                                         (%attribute "ailisp_harness.tokens.prompt"
                                                      (getf entry :prompt-tokens))
-                                         (%attribute "lisp_harness.tokens.completion"
+                                         (%attribute "ailisp_harness.tokens.completion"
                                                      (getf entry :completion-tokens))
-                                         (%attribute "lisp_harness.tokens.total"
+                                         (%attribute "ailisp_harness.tokens.total"
                                                      (getf entry :total-tokens))))))))
                              (list (cons "status"
                                          (make-json-object
@@ -409,24 +409,24 @@
          (attributes
            (make-json-array
             (when session-id
-              (list (%attribute "lisp_harness.session.id" session-id)))))
+              (list (%attribute "ailisp_harness.session.id" session-id)))))
          (values-list
            (list
-             (list "lisp_harness.session.events" "Total session events" "1"
+             (list "ailisp_harness.session.events" "Total session events" "1"
                    (getf summary :events))
-             (list "lisp_harness.session.turns" "Completed turns" "1"
+             (list "ailisp_harness.session.turns" "Completed turns" "1"
                    (getf summary :turns))
-             (list "lisp_harness.session.model_steps" "Completed model steps" "1"
+             (list "ailisp_harness.session.model_steps" "Completed model steps" "1"
                    (getf summary :model-steps))
-             (list "lisp_harness.session.tool_calls" "Tool calls" "1"
+             (list "ailisp_harness.session.tool_calls" "Tool calls" "1"
                    (getf summary :tool-calls))
-             (list "lisp_harness.session.tool_errors" "Tool result errors" "1"
+             (list "ailisp_harness.session.tool_errors" "Tool result errors" "1"
                    (getf summary :tool-errors))
-             (list "lisp_harness.provider.prompt_tokens" "Prompt tokens" "1"
+             (list "ailisp_harness.provider.prompt_tokens" "Prompt tokens" "1"
                    (getf summary :prompt-tokens))
-             (list "lisp_harness.provider.completion_tokens" "Completion tokens" "1"
+             (list "ailisp_harness.provider.completion_tokens" "Completion tokens" "1"
                    (getf summary :completion-tokens))
-             (list "lisp_harness.provider.total_tokens" "Total tokens" "1"
+             (list "ailisp_harness.provider.total_tokens" "Total tokens" "1"
                    (getf summary :total-tokens)))))
     (mapcar
      (lambda (spec)

@@ -208,10 +208,10 @@
       (is (string= (provenance-record-id record) (provenance-record-id copy)))
       (is (equal data (provenance-record-data copy)))
       (is (string= "tool-result"
-                   (getf attributes :lisp_harness.provenance.source_type)))
+                   (getf attributes :ailisp_harness.provenance.source_type)))
       (is (string= "trusted"
-                   (getf attributes :lisp_harness.provenance.trust_level)))
-      (is (= 1 (getf attributes :lisp_harness.provenance.parent_count)))))
+                   (getf attributes :ailisp_harness.provenance.trust_level)))
+      (is (= 1 (getf attributes :ailisp_harness.provenance.parent_count)))))
   (signals invalid-provenance-record
     (make-provenance-record :run-id "run-1"
                             :source-type :bogus
@@ -302,9 +302,9 @@
            (attributes (cost-record-attributes record)))
       (is (string= (cost-record-id record) (cost-record-id copy)))
       (is (equal data (cost-record-data copy)))
-      (is (string= "model-input" (getf attributes :lisp_harness.cost.type)))
+      (is (string= "model-input" (getf attributes :ailisp_harness.cost.type)))
       (is (string= "pricing-table"
-                   (getf attributes :lisp_harness.cost.calculation_source)))))
+                   (getf attributes :ailisp_harness.cost.calculation_source)))))
   (signals invalid-cost-record
     (make-cost-record :run-id "run-1" :cost-type :bogus
                       :quantity 1 :unit "call"

@@ -7,7 +7,7 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.3.0`. Milestones M0–M25.5 are complete, together with the first
+Version `0.3.1`. Milestones M0–M25.5 are complete, together with the first
 productization wrap-up (E2E acceptance, performance/stability baseline, user
 docs), optional live acceptance, market-data MCP health checks, English RFC
 documentation, and the architecture modernization foundation (M26–M35: shared
@@ -103,7 +103,7 @@ Run the CLI wrapper:
 
 `version` prints the product version from `VERSION` and the Git commit ID
 injected by the wrapper/build scripts (`git describe --tags --always --dirty`),
-for example `ailisp-harness 0.3.0 (commit 65af6fd)`.
+for example `ailisp-harness 0.3.1 (commit 65af6fd)`.
 
 Create `profile-deepseek.sexp` (never put API keys in a profile):
 
@@ -164,7 +164,7 @@ defaults. Explicit `--profile FILE` always takes precedence.
 
 Default profile discovery is opt-in and never changes the existing no-profile
 CLI behavior unless enabled: pass `--discover-profile` or set
-`LISP_HARNESS_DISCOVER_PROFILE=1`. Discovery looks for
+`AILISP_HARNESS_DISCOVER_PROFILE=1`. Discovery looks for
 `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
 `~/.config/ailisp-harness/profile.sexp`) when `--profile` is omitted and the
 file exists; a missing file keeps the no-profile path unchanged, while an
@@ -241,7 +241,7 @@ This runs only the profile's configured MCP servers, needs no provider API key,
 and reports server readiness plus discovered/filtered tools. Exit codes: `0`
 healthy, `1` unhealthy or configuration error, `2` usage. The wrapper example
 is `examples/market-data-mcp/market-data-mcp-wrapper.sh.example` (copy it to a
-private location, make it executable, and set `LISP_HARNESS_MARKET_MCP_COMMAND`).
+private location, make it executable, and set `AILISP_HARNESS_MARKET_MCP_COMMAND`).
 Validate the MCP before real model calls; see
 [Acceptance guide](docs/acceptance.md) for output fields and skip/failure rules.
 
@@ -254,22 +254,22 @@ cp examples/profiles/live-acceptance-deepseek.sexp.example "$config_dir/live-acc
 # Edit workspace/session/MCP paths; never add API keys to the profile.
 
 export DEEPSEEK_API_KEY="sk-..."
-export LISP_HARNESS_LIVE_E2E=1
-export LISP_HARNESS_LIVE_PROVIDER=deepseek
-export LISP_HARNESS_LIVE_PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/live-acceptance.sexp"
+export AILISP_HARNESS_LIVE_E2E=1
+export AILISP_HARNESS_LIVE_PROVIDER=deepseek
+export AILISP_HARNESS_LIVE_PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/live-acceptance.sexp"
 
 # Validate profile/MCP setup and print the cost warning only:
 ./scripts/check-live-acceptance.sh --dry-run
 
 # After reviewing the warning and provider pricing, make the live call:
-LISP_HARNESS_LIVE_OUTPUT_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ailisp-harness/live-acceptance-results" \
+AILISP_HARNESS_LIVE_OUTPUT_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ailisp-harness/live-acceptance-results" \
   ./scripts/check-live-acceptance.sh \
   --price-input-per-million 0.27 \
   --price-output-per-million 1.10 \
   --price-currency USD
 ```
 
-Use `LISP_HARNESS_LIVE_PROVIDER=openai` with the OpenAI template. Missing opt-in
+Use `AILISP_HARNESS_LIVE_PROVIDER=openai` with the OpenAI template. Missing opt-in
 gates print `SKIP:` and exit 0 without network calls. The script prints a
 token/cost warning, caps turns/output tokens, optionally computes a local cost
 estimate from user-supplied prices (not a provider invoice), and verifies the

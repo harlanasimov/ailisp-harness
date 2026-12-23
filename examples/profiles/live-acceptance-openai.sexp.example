@@ -4,9 +4,9 @@
 ; Copy this file to a private location, replace every /path/to/... placeholder
 ; and the market-data MCP command, then run:
 ;
-;   LISP_HARNESS_LIVE_E2E=1 \
-;   LISP_HARNESS_LIVE_PROVIDER=openai \
-;   LISP_HARNESS_LIVE_PROFILE=/path/to/live-acceptance.sexp \
+;   AILISP_HARNESS_LIVE_E2E=1 \
+;   AILISP_HARNESS_LIVE_PROVIDER=openai \
+;   AILISP_HARNESS_LIVE_PROFILE=/path/to/live-acceptance.sexp \
 ;   OPENAI_API_KEY=... \
 ;   ./scripts/check-live-acceptance.sh --dry-run
 ;
@@ -15,7 +15,7 @@
 ; :credential-env as OPENAI_API_KEY so the script's key gate is explicit.
 ;
 ; Live runs make real provider requests and may incur API charges. The script
-; prints a cost/token warning first and requires LISP_HARNESS_LIVE_E2E=1;
+; prints a cost/token warning first and requires AILISP_HARNESS_LIVE_E2E=1;
 ; missing opt-in gates cause a clean SKIP (exit 0). The template caps provider
 ; output tokens and turns, but actual billing depends on provider pricing and
 ; the MCP tool schemas/results your server returns.

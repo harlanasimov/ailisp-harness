@@ -97,22 +97,22 @@
              1.0d0))))
 
 (defun %price-config ()
-  (let ((input-text (%getenv-nonempty "LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION"))
-        (output-text (%getenv-nonempty "LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION"))
-        (currency (%getenv-nonempty "LISP_HARNESS_LIVE_PRICE_CURRENCY")))
+  (let ((input-text (%getenv-nonempty "AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION"))
+        (output-text (%getenv-nonempty "AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION"))
+        (currency (%getenv-nonempty "AILISP_HARNESS_LIVE_PRICE_CURRENCY")))
     (when (and (null input-text) (null output-text))
       (return-from %price-config
         (values nil nil (or currency "USD"))))
     (unless (and input-text output-text)
-      (error "Set both LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION for a cost estimate (or unset both)."))
-    (let ((input-price (%parse-price input-text "LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION"))
-          (output-price (%parse-price output-text "LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION"))
+      (error "Set both AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION for a cost estimate (or unset both)."))
+    (let ((input-price (%parse-price input-text "AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION"))
+          (output-price (%parse-price output-text "AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION"))
           (label (or currency "USD")))
       (unless (and (plusp (length label))
                    (<= (length label) 32)
                    (every #'graphic-char-p label)
                    (not (find #\Space label)))
-        (error "LISP_HARNESS_LIVE_PRICE_CURRENCY must be a short non-empty label such as USD."))
+        (error "AILISP_HARNESS_LIVE_PRICE_CURRENCY must be a short non-empty label such as USD."))
       (values input-price output-price label))))
 
 (defun %format-price (value)
@@ -149,7 +149,7 @@
                       without-usage)))
           (progn
             (format t "ESTIMATED_COST=unavailable~%")
-            (format t "COST_ESTIMATE_NOTE=set LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION to estimate; check provider pricing~%"))))))
+            (format t "COST_ESTIMATE_NOTE=set AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION to estimate; check provider pricing~%"))))))
 
 (defun %provider-kind-matches-p (expected kind)
   (cond
@@ -204,7 +204,7 @@
       (error "Live acceptance profile provider configuration could not be resolved."))
     (when require-mcp
       (unless mcp-servers
-        (error "Live acceptance profile must configure :MCP-SERVERS for a market-data MCP, or set LISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test.")))
+        (error "Live acceptance profile must configure :MCP-SERVERS for a market-data MCP, or set AILISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test.")))
     (setf provider (make-provider-from-config provider-config)
           summary (provider-config-summary provider)
           kind (getf summary :kind)
@@ -212,7 +212,7 @@
           max-turns (or (getf effective :max-turns) 8)
           default-max-tokens (getf provider-config :default-max-tokens))
     (unless (and kind (%provider-kind-matches-p expected kind))
-      (error "Live acceptance provider mismatch: LISP_HARNESS_LIVE_PROVIDER=~A expects ~A provider, but profile uses ~S. Use the matching template or edit the profile." expected (if (string= expected "openai") "OpenAI-compatible" "DeepSeek") kind))
+      (error "Live acceptance provider mismatch: AILISP_HARNESS_LIVE_PROVIDER=~A expects ~A provider, but profile uses ~S. Use the matching template or edit the profile." expected (if (string= expected "openai") "OpenAI-compatible" "DeepSeek") kind))
     (unless (and (stringp model) (plusp (length model)))
       (error "Live acceptance profile must resolve a provider model."))
     (unless (provider-credential-available-p provider)
@@ -333,7 +333,7 @@
                             (push (list (%tool-name-string name) status)
                                   mcp-failures)))))))
                (when (and require-mcp (null mcp-successes))
-                 (error "No successful MCP tool call was recorded for session ~A (calls=~S, failures=~S). Configure :MCP-SERVERS with a working market-data MCP, keep its read-only tool in :ALLOW-TOOLS, and ensure the prompt uses it; or set LISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test."
+                 (error "No successful MCP tool call was recorded for session ~A (calls=~S, failures=~S). Configure :MCP-SERVERS with a working market-data MCP, keep its read-only tool in :ALLOW-TOOLS, and ensure the prompt uses it; or set AILISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test."
                         session-id (nreverse mcp-calls) (nreverse mcp-failures)))
                (when markdown-output
                  (with-open-file (stream markdown-output

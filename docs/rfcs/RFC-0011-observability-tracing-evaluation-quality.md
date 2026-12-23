@@ -853,11 +853,11 @@ The system MUST support the following Metric types:
 Recommended metrics:
 
 ```text
-lisp_harness_runtime_count
-lisp_harness_runtime_active
-lisp_harness_runtime_uptime_seconds
-lisp_harness_runtime_initialization_failures_total
-lisp_harness_runtime_shutdown_failures_total
+ailisp_harness_runtime_count
+ailisp_harness_runtime_active
+ailisp_harness_runtime_uptime_seconds
+ailisp_harness_runtime_initialization_failures_total
+ailisp_harness_runtime_shutdown_failures_total
 ```
 
 ### 7.3 Agent Metrics

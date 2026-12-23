@@ -22,24 +22,24 @@ configured market-data MCP server without any LLM request, use
 ./scripts/check-market-mcp.sh --profile FILE first.
 
 Required opt-in gates (missing any gate -> SKIP with exit 0):
-  LISP_HARNESS_LIVE_E2E=1             explicit opt-in to real API calls/costs
-  LISP_HARNESS_LIVE_PROVIDER          deepseek or openai
+  AILISP_HARNESS_LIVE_E2E=1             explicit opt-in to real API calls/costs
+  AILISP_HARNESS_LIVE_PROVIDER          deepseek or openai
   DEEPSEEK_API_KEY / OPENAI_API_KEY   non-empty credential for that provider
-  LISP_HARNESS_LIVE_PROFILE or --profile FILE
+  AILISP_HARNESS_LIVE_PROFILE or --profile FILE
                                       edited copy of examples/profiles/live-acceptance-*.sexp.example
                                       with a working market-data :MCP-SERVERS entry
 
 Environment options:
-  LISP_HARNESS_LIVE_MODEL=MODEL       override the profile model
-  LISP_HARNESS_LIVE_PROMPT=TEXT       override the default concise quant prompt
-  LISP_HARNESS_LIVE_MAX_TURNS=4       hard turn cap passed to the CLI
-  LISP_HARNESS_LIVE_REQUIRE_MCP=1     1 requires a successful MCP tool result;
+  AILISP_HARNESS_LIVE_MODEL=MODEL       override the profile model
+  AILISP_HARNESS_LIVE_PROMPT=TEXT       override the default concise quant prompt
+  AILISP_HARNESS_LIVE_MAX_TURNS=4       hard turn cap passed to the CLI
+  AILISP_HARNESS_LIVE_REQUIRE_MCP=1     1 requires a successful MCP tool result;
                                       0 allows a provider-only smoke test
-  LISP_HARNESS_LIVE_OUTPUT_DIR=DIR    keep NDJSON events and Markdown transcript
-  LISP_HARNESS_LIVE_DRY_RUN=1         validate + print cost warning, no live call
-  LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION=N
-  LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION=N
-  LISP_HARNESS_LIVE_PRICE_CURRENCY=USD
+  AILISP_HARNESS_LIVE_OUTPUT_DIR=DIR    keep NDJSON events and Markdown transcript
+  AILISP_HARNESS_LIVE_DRY_RUN=1         validate + print cost warning, no live call
+  AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION=N
+  AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION=N
+  AILISP_HARNESS_LIVE_PRICE_CURRENCY=USD
                                       optional user-configured token prices;
                                       set both N values to print a post-run
                                       estimated cost summary (not a provider
@@ -61,16 +61,16 @@ warn() {
   printf '%s\n' "$*" >&2
 }
 
-profile="${LISP_HARNESS_LIVE_PROFILE:-}"
-dry_run="${LISP_HARNESS_LIVE_DRY_RUN:-0}"
-prompt_override="${LISP_HARNESS_LIVE_PROMPT:-}"
-model_override="${LISP_HARNESS_LIVE_MODEL:-}"
-max_turns="${LISP_HARNESS_LIVE_MAX_TURNS:-4}"
-require_mcp="${LISP_HARNESS_LIVE_REQUIRE_MCP:-1}"
-output_dir="${LISP_HARNESS_LIVE_OUTPUT_DIR:-}"
-price_input="${LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION:-}"
-price_output="${LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION:-}"
-price_currency="${LISP_HARNESS_LIVE_PRICE_CURRENCY:-USD}"
+profile="${AILISP_HARNESS_LIVE_PROFILE:-}"
+dry_run="${AILISP_HARNESS_LIVE_DRY_RUN:-0}"
+prompt_override="${AILISP_HARNESS_LIVE_PROMPT:-}"
+model_override="${AILISP_HARNESS_LIVE_MODEL:-}"
+max_turns="${AILISP_HARNESS_LIVE_MAX_TURNS:-4}"
+require_mcp="${AILISP_HARNESS_LIVE_REQUIRE_MCP:-1}"
+output_dir="${AILISP_HARNESS_LIVE_OUTPUT_DIR:-}"
+price_input="${AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION:-}"
+price_output="${AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION:-}"
+price_currency="${AILISP_HARNESS_LIVE_PRICE_CURRENCY:-USD}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -130,7 +130,7 @@ done
 
 case "$max_turns" in
   ''|*[!0-9]*|0)
-    warn "ERROR: --max-turns/LISP_HARNESS_LIVE_MAX_TURNS must be a positive integer, got '$max_turns'."
+    warn "ERROR: --max-turns/AILISP_HARNESS_LIVE_MAX_TURNS must be a positive integer, got '$max_turns'."
     exit 2
     ;;
 esac
@@ -138,7 +138,7 @@ esac
 case "$require_mcp" in
   0|1) ;;
   *)
-    warn "ERROR: LISP_HARNESS_LIVE_REQUIRE_MCP must be 0 or 1, got '$require_mcp'."
+    warn "ERROR: AILISP_HARNESS_LIVE_REQUIRE_MCP must be 0 or 1, got '$require_mcp'."
     exit 2
     ;;
 esac
@@ -146,7 +146,7 @@ esac
 case "$dry_run" in
   0|1|true|false|yes|no) ;;
   *)
-    warn "ERROR: LISP_HARNESS_LIVE_DRY_RUN must be 1/0, got '$dry_run'."
+    warn "ERROR: AILISP_HARNESS_LIVE_DRY_RUN must be 1/0, got '$dry_run'."
     exit 2
     ;;
 esac
@@ -155,20 +155,20 @@ case "$dry_run" in
   *) dry_run=0 ;;
 esac
 
-if [ "${LISP_HARNESS_LIVE_E2E:-}" != "1" ]; then
-  warn "SKIP: live acceptance disabled. Set LISP_HARNESS_LIVE_E2E=1 to opt in to real provider API calls/costs."
+if [ "${AILISP_HARNESS_LIVE_E2E:-}" != "1" ]; then
+  warn "SKIP: live acceptance disabled. Set AILISP_HARNESS_LIVE_E2E=1 to opt in to real provider API calls/costs."
   exit 0
 fi
 
-provider="${LISP_HARNESS_LIVE_PROVIDER:-}"
+provider="${AILISP_HARNESS_LIVE_PROVIDER:-}"
 case "$provider" in
   deepseek|openai) ;;
   "")
-    warn "SKIP: LISP_HARNESS_LIVE_PROVIDER is not set (use deepseek or openai)."
+    warn "SKIP: AILISP_HARNESS_LIVE_PROVIDER is not set (use deepseek or openai)."
     exit 0
     ;;
   *)
-    warn "ERROR: LISP_HARNESS_LIVE_PROVIDER must be deepseek or openai, got '$provider'."
+    warn "ERROR: AILISP_HARNESS_LIVE_PROVIDER must be deepseek or openai, got '$provider'."
     exit 2
     ;;
 esac
@@ -186,7 +186,7 @@ if [ -z "$key_value" ]; then
 fi
 
 if [ -z "$profile" ]; then
-  warn "SKIP: no live profile. Set LISP_HARNESS_LIVE_PROFILE or pass --profile FILE after copying examples/profiles/live-acceptance-${provider}.sexp.example."
+  warn "SKIP: no live profile. Set AILISP_HARNESS_LIVE_PROFILE or pass --profile FILE after copying examples/profiles/live-acceptance-${provider}.sexp.example."
   exit 0
 fi
 case "$profile" in
@@ -204,9 +204,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-export LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION="$price_input"
-export LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION="$price_output"
-export LISP_HARNESS_LIVE_PRICE_CURRENCY="$price_currency"
+export AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION="$price_input"
+export AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION="$price_output"
+export AILISP_HARNESS_LIVE_PRICE_CURRENCY="$price_currency"
 
 preflight_file="$tmp_dir/preflight.txt"
 if ! "$sbcl_bin" --noinform --script "$verify_script" inspect \
@@ -233,13 +233,13 @@ price_currency_field="$(field PRICE_CURRENCY)"
 model_display="${model_override:-$profile_model}"
 
 if [ "$price_in_field" = "unset" ] && [ "$price_out_field" = "unset" ]; then
-  pricing_summary="not configured (set LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION for a post-run estimate; check provider pricing)"
+  pricing_summary="not configured (set AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION and AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION for a post-run estimate; check provider pricing)"
 else
   pricing_summary="input=${price_in_field}/M output=${price_out_field}/M ${price_currency_field} (user-configured estimate after run; not billing)"
 fi
 
 if [ "$require_mcp" = "1" ] && [ "$mcp_count" = "0" ]; then
-  warn "ERROR: LISP_HARNESS_LIVE_REQUIRE_MCP=1 but profile has no :MCP-SERVERS configuration."
+  warn "ERROR: AILISP_HARNESS_LIVE_REQUIRE_MCP=1 but profile has no :MCP-SERVERS configuration."
   exit 1
 fi
 
@@ -248,7 +248,7 @@ cat >&2 <<EOF
 WARNING: LIVE ACCEPTANCE — REAL PROVIDER CALL / POSSIBLE API CHARGES
 --------------------------------------------------------------------
 Profile:        ${profile} (${profile_id})
-Provider:       ${effective_provider} (gate: LISP_HARNESS_LIVE_PROVIDER=${provider})
+Provider:       ${effective_provider} (gate: AILISP_HARNESS_LIVE_PROVIDER=${provider})
 Model:          ${model_display}${model_override:+ (overridden)}
 Credential env: ${key_env} (present; value is never printed)
 Market MCP:     count=${mcp_count} ids=${mcp_ids:-none}
@@ -263,7 +263,7 @@ Scope:          one short prompt plus a few model steps. A market-data MCP
                 and billing depend on your provider pricing and MCP server;
                 check current pricing before running. This is a live smoke
                 test, not a benchmark or model-quality evaluation.
-Opt-in:         only LISP_HARNESS_LIVE_E2E=1 reaches this notice; missing
+Opt-in:         only AILISP_HARNESS_LIVE_E2E=1 reaches this notice; missing
                 opt-in, provider, key, or profile prints SKIP and exits 0.
 ====================================================================
 EOF

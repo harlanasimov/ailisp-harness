@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-commit_id="${LISP_HARNESS_GIT_COMMIT:-}"
+commit_id="${AILISP_HARNESS_GIT_COMMIT:-}"
 if [ -z "$commit_id" ] && command -v git >/dev/null 2>&1; then
   commit_id="$(git -C "$root" describe --tags --always --dirty 2>/dev/null || true)"
 fi
@@ -14,7 +14,7 @@ fi
 if [ -z "$commit_id" ]; then
   commit_id="unknown"
 fi
-export LISP_HARNESS_GIT_COMMIT="$commit_id"
+export AILISP_HARNESS_GIT_COMMIT="$commit_id"
 exec sbcl --noinform --non-interactive \
   --eval '(require :asdf)' \
   --eval "(asdf:load-asd (truename \"$root/ailh.asd\"))" \

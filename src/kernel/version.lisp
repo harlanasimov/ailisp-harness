@@ -7,7 +7,7 @@
 
 (defun %ailisp-harness-commit-id ()
   "Return the build-time Git commit ID or \"unknown\" when unavailable."
-  (let* ((raw (environment-variable "LISP_HARNESS_GIT_COMMIT"))
+  (let* ((raw (environment-variable "AILISP_HARNESS_GIT_COMMIT"))
          (trimmed (and raw
                        (string-trim '(#\Space #\Tab #\Newline #\Return) raw))))
     (if (and trimmed (plusp (length trimmed)))

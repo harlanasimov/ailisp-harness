@@ -174,7 +174,7 @@
     (is (string= "/path/to/sessions/" (getf plist :session-directory)))
     (is (search "/path/to/workspace" text))
     (is (search "--discover-profile" text))
-    (is (search "LISP_HARNESS_DISCOVER_PROFILE=1" text))
+    (is (search "AILISP_HARNESS_DISCOVER_PROFILE=1" text))
     (is (search "DEEPSEEK_API_KEY" text))
     (is (search "OPENAI_API_KEY" text))
     (is (not (search "sk-" text)))

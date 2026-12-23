@@ -5,7 +5,7 @@ set -euo pipefail
 #
 # Copy this file outside version control (for example
 # ~/.local/bin/market-data-mcp-wrapper), chmod +x it, and set
-# LISP_HARNESS_MARKET_MCP_COMMAND to the installed MCP server executable.
+# AILISP_HARNESS_MARKET_MCP_COMMAND to the installed MCP server executable.
 # Point the profile's :COMMAND at the wrapper and pass server args (such as
 # "--stdio") via the profile's :ARGUMENTS.
 #
@@ -14,17 +14,17 @@ set -euo pipefail
 # Adapt the keychain service/account and environment variable name to match
 # your MCP server's documented credential variable.
 
-: "${LISP_HARNESS_MARKET_MCP_COMMAND:?Set LISP_HARNESS_MARKET_MCP_COMMAND to the installed market-data MCP server executable.}"
+: "${AILISP_HARNESS_MARKET_MCP_COMMAND:?Set AILISP_HARNESS_MARKET_MCP_COMMAND to the installed market-data MCP server executable.}"
 
 if [ -z "${MARKET_DATA_API_KEY:-}" ] \
-   && [ "${LISP_HARNESS_MARKET_DISABLE_KEYCHAIN:-0}" != "1" ] \
+   && [ "${AILISP_HARNESS_MARKET_DISABLE_KEYCHAIN:-0}" != "1" ] \
    && command -v security >/dev/null 2>&1; then
   if key="$(security find-generic-password \
-      -s "${LISP_HARNESS_MARKET_KEYCHAIN_SERVICE:-ailisp-harness-market-data}" \
+      -s "${AILISP_HARNESS_MARKET_KEYCHAIN_SERVICE:-ailisp-harness-market-data}" \
       -w 2>/dev/null)"; then
     MARKET_DATA_API_KEY="$key"
     export MARKET_DATA_API_KEY
   fi
 fi
 
-exec "$LISP_HARNESS_MARKET_MCP_COMMAND" "$@"
+exec "$AILISP_HARNESS_MARKET_MCP_COMMAND" "$@"

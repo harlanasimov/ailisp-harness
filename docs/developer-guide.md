@@ -31,8 +31,8 @@ Runtime or compatibility changes should eventually implement `./scripts/check.sh
 
 Version output reports the product version from `VERSION` plus the build-time Git commit ID from
 `git describe --tags --always --dirty`. `scripts/ailisp-harness` and `scripts/build-executable.sh` inject it through
-`LISP_HARNESS_GIT_COMMIT` (release archives fall back to `BUILD-MANIFEST.sexp` when no Git metadata is present);
-`LISP_HARNESS_GIT_COMMIT` can also be set explicitly when reproducing a build.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
+`AILISP_HARNESS_GIT_COMMIT` (release archives fall back to `BUILD-MANIFEST.sexp` when no Git metadata is present);
+`AILISP_HARNESS_GIT_COMMIT` can also be set explicitly when reproducing a build.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
   Splitting of tools, persistence, orchestration and other capabilities;
 - `t/`: module-organized FiveAM tests (`support/`, module directories, `conformance/`, `property/`, `portability/`, `stress/`) plus deterministic fixtures;
 - Root documents: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;
@@ -161,7 +161,7 @@ SBCL-specific APIs are confined to two adapter implementation files:
   (`$XDG_DATA_HOME/ailisp-harness/plugins/`). `ailh-management:default-profile-path`
   returns `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`; `resolve-service-profile`
   in `ailh-services` discovers it only when opt-in is enabled via
-  `--discover-profile` or `LISP_HARNESS_DISCOVER_PROFILE=1`, never overriding
+  `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1`, never overriding
   explicit `--profile` and preserving the no-profile path when the file is
   absent (ADR-0145). Explicit CLI/profile paths always take precedence; do not
   add direct `user-homedir-pathname` or environment lookups for user-scoped

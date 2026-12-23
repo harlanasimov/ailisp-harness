@@ -5,6 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses Semantic Versioning. Detailed release notes live in
 [docs/release-notes.md](docs/release-notes.md).
 
+## [0.3.1] - 2026-12-23
+
+### Changed
+
+- Bumped the product version to `0.3.1`.
+- Unified product-specific prefixes on `AILISP_HARNESS_*`,
+  `ailisp_harness.*`/`ailisp_harness_*`, and `ailisp-harness` across
+  environment variables, telemetry attributes/metrics, scripts, examples,
+  tests, and documentation (ADR-0147).
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
@@ -19,7 +29,7 @@ and the project uses Semantic Versioning. Detailed release notes live in
   platform resolver.
 - Added opt-in XDG default profile discovery: `ailh-management:default-profile-path`
   returns `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`, and CLI
-  `--discover-profile` / `LISP_HARNESS_DISCOVER_PROFILE=1` loads it only when
+  `--discover-profile` / `AILISP_HARNESS_DISCOVER_PROFILE=1` loads it only when
   `--profile` is omitted; explicit and no-profile behavior are unchanged.
 - Added `examples/profiles/profile.sexp.example`, a generic secret-free profile
   template with placeholders, provider examples, and discovery instructions.

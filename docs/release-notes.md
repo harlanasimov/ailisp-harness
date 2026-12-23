@@ -1,5 +1,34 @@
 # Release Notes
 
+## 0.3.1 — Product prefix naming unification (ADR-0147)
+
+### Changed
+
+- Bumped the product version to `0.3.1`.
+- Renamed all environment variables from the old prefix to the `AILISP_HARNESS_`
+  prefix, including `AILISP_HARNESS_DISCOVER_PROFILE`,
+  `AILISP_HARNESS_CONTROL_TOKEN`, `AILISP_HARNESS_GIT_COMMIT`,
+  `AILISP_HARNESS_BUILD_OUTPUT`, `AILISP_HARNESS_COVERAGE_MIN`,
+  `AILISP_HARNESS_LIVE_*`, and `AILISP_HARNESS_MARKET_MCP_*`.
+- Renamed observability attributes and metrics from the old underscore prefix
+  to `ailisp_harness.*` and `ailisp_harness_*`, including model-gateway
+  component labels, provenance/cost attributes, session/token metrics, OTLP
+  event attributes, tests, and RFC-0011 examples.
+- Updated remaining `lisp-harness` examples in RFC-0000 to `ailisp-harness`
+  and updated README, guides, examples, scripts, source, and tests to the
+  unified naming. Historical decision/release notes describing earlier renames
+  and architecture guards asserting legacy system/package absence retain their
+  prior names per ADR-0097.
+
+### Verification
+
+- `./scripts/check.sh` passes with zero compiler warnings, 19269 FiveAM checks
+  (19267 pass, 2 opt-in live-provider skips, 0 failures), Emacs 7/7, CLI smoke,
+  documentation consistency, benchmark, coverage 66.8% (minimum 40%), and
+  reproducible release checks. Acceptance, CLI, LLM, observability,
+  conformance, and management suites exercise the renamed environment
+  variables and telemetry keys.
+
 ## 0.3.0 — Product version and commit metadata (ADR-0146)
 
 ### Added
@@ -7,7 +36,7 @@
 - Added build-time Git commit metadata (`+ailisp-harness-commit+`,
   `:git-describe` in `BUILD-MANIFEST.sexp`, and `"commit"` in SDK
   `serverInfo` and ACP `agentInfo`), injected through
-  `LISP_HARNESS_GIT_COMMIT` from `git describe --tags --always --dirty`.
+  `AILISP_HARNESS_GIT_COMMIT` from `git describe --tags --always --dirty`.
 - `scripts/build-executable.sh` and `scripts/ailisp-harness` include the commit
   ID in the standalone executable and source-run CLI; extracted release
   archives fall back to `BUILD-MANIFEST.sexp` when no `.git` metadata exists.
@@ -44,7 +73,7 @@
   `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` (fallback
   `~/.config/ailisp-harness/profile.sexp`).
 - Added opt-in default profile discovery in `resolve-service-profile`:
-  `--discover-profile` or `LISP_HARNESS_DISCOVER_PROFILE=1` loads the XDG
+  `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1` loads the XDG
   default profile when `--profile` is omitted and the file exists. Explicit
   `--profile` always wins; a missing file preserves the unchanged no-profile
   path; an invalid discovered profile fails closed with exit code 4.
@@ -890,7 +919,7 @@ links.
   allow/deny tool restrictions) and
   `examples/market-data-mcp/market-data-mcp-wrapper.sh.example` demonstrating
   local environment/macOS Keychain credential loading around a user-installed
-  MCP server via `LISP_HARNESS_MARKET_MCP_COMMAND`. No API keys are embedded; the
+  MCP server via `AILISP_HARNESS_MARKET_MCP_COMMAND`. No API keys are embedded; the
   profile never contains secrets.
 - **Health/diagnostics command:** new `scripts/check-market-mcp.sh` and helper
   `scripts/market-mcp-health.lisp` start only the profile's `:MCP-SERVERS`
@@ -904,7 +933,7 @@ links.
   pipeline; no tool is called without the flag. Read-only probes use
   `:AUTO-APPROVE-READ-ONLY-P T`; writes fail closed under
   `:APPROVAL-POLICY :NEVER`. Results are reported as a one-line truncated
-  preview. Environment defaults `LISP_HARNESS_MARKET_MCP_PROFILE`/`_SERVER`/
+  preview. Environment defaults `AILISP_HARNESS_MARKET_MCP_PROFILE`/`_SERVER`/
   `_TOOL`/`_TOOL_ARGUMENTS` are supported.
 - **Live workflow integration:** the live acceptance templates and
   `scripts/check-live-acceptance.sh --help` now point users to
@@ -937,8 +966,8 @@ external market-data network call is made by the automated suite.
   contain no secrets and instruct users to use a credential-managing wrapper
   for MCP secrets rather than writing keys into profiles.
 - **Opt-in orchestrator (`scripts/check-live-acceptance.sh`):** not part of
-  `scripts/check.sh`; requires `LISP_HARNESS_LIVE_E2E=1`,
-  `LISP_HARNESS_LIVE_PROVIDER=deepseek|openai`, matching API key env, and an
+  `scripts/check.sh`; requires `AILISP_HARNESS_LIVE_E2E=1`,
+  `AILISP_HARNESS_LIVE_PROVIDER=deepseek|openai`, matching API key env, and an
   edited profile. Missing gates print clear `SKIP:` messages and exit 0.
   Preflight runs before any network call and fails loudly on missing
   profile/placeholders, provider-kind mismatch, unresolvable credentials,
@@ -947,14 +976,14 @@ external market-data network call is made by the automated suite.
   prominent `WARNING: LIVE ACCEPTANCE — POSSIBLE API CHARGES` block with
   provider/model, credential env name (never value), MCP ids/count, turn cap,
   output cap, session dir, and scope. `--dry-run` validates and prints the
-  warning without network. Optional `LISP_HARNESS_LIVE_MODEL`,
-  `LISP_HARNESS_LIVE_PROMPT`, `LISP_HARNESS_LIVE_MAX_TURNS`,
-  `LISP_HARNESS_LIVE_REQUIRE_MCP`/`--skip-mcp-check`, and
-  `LISP_HARNESS_LIVE_OUTPUT_DIR` (NDJSON + Markdown artifacts) are supported.
+  warning without network. Optional `AILISP_HARNESS_LIVE_MODEL`,
+  `AILISP_HARNESS_LIVE_PROMPT`, `AILISP_HARNESS_LIVE_MAX_TURNS`,
+  `AILISP_HARNESS_LIVE_REQUIRE_MCP`/`--skip-mcp-check`, and
+  `AILISP_HARNESS_LIVE_OUTPUT_DIR` (NDJSON + Markdown artifacts) are supported.
 - **Optional token cost estimate (user-configured prices):** new
   `--price-input-per-million`, `--price-output-per-million`, and
   `--price-currency` flags (or
-  `LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION`/`...OUTPUT...`/`...CURRENCY`
+  `AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION`/`...OUTPUT...`/`...CURRENCY`
   environment variables, default `USD`). Both prices must be supplied together
   as non-negative decimals; invalid or partial values fail preflight before any
   network call. The warning and dry-run output show the configured

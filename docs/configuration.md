@@ -119,7 +119,7 @@ remain memory-backed when no explicit directory is configured.
 `$HOME/.config/ailisp-harness/profile.sexp`). `resolve-service-profile` only
 uses this path when no explicit `--profile` / supplied profile is present and
 discovery is opted in with `--discover-profile` or
-`LISP_HARNESS_DISCOVER_PROFILE=1`. If the file exists, it is composed exactly
+`AILISP_HARNESS_DISCOVER_PROFILE=1`. If the file exists, it is composed exactly
 like an explicit profile (including `:extends`, `:patches`, and composition
 selection); if absent, the existing no-profile behavior is unchanged and no
 error is raised. If it exists but is invalid, profile validation fails closed

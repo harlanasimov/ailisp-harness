@@ -189,9 +189,9 @@ Intentional warnings MUST have documented justification.
 All medium and large Lisp Harness modules SHOULD follow this structure:
 
 ```text
-lisp-harness-module/
+ailisp-harness-module/
 │
-├── lisp-harness-module.asd
+├── ailisp-harness-module.asd
 │
 ├── README.md
 ├── LICENSE
@@ -354,13 +354,13 @@ ASDF System names MUST use lowercase kebab-case.
 Examples:
 
 ```text
-lisp-harness
-lisp-harness-core
-lisp-harness-runtime
-lisp-harness-agent
-lisp-harness-memory
-lisp-harness-workflow
-lisp-harness-tools
+ailisp-harness
+ailisp-harness-core
+ailisp-harness-runtime
+ailisp-harness-agent
+ailisp-harness-memory
+ailisp-harness-workflow
+ailisp-harness-tools
 ```
 
 ### 6.3 Primary and Secondary Systems
@@ -370,17 +370,17 @@ The primary System SHOULD use the repository name.
 Secondary Systems MAY use slash-separated names:
 
 ```text
-lisp-harness
-lisp-harness/tests
-lisp-harness/examples
+ailisp-harness
+ailisp-harness/tests
+ailisp-harness/examples
 ```
 
 Independent distributable components SHOULD use separate hyphenated System names:
 
 ```text
-lisp-harness-core
-lisp-harness-memory
-lisp-harness-runtime
+ailisp-harness-core
+ailisp-harness-memory
+ailisp-harness-runtime
 ```
 
 ### 6.4 ASDF File Naming
@@ -390,7 +390,7 @@ The primary `.asd` file MUST match the primary System name.
 Example:
 
 ```text
-lisp-harness.asd
+ailisp-harness.asd
 ```
 
 A project MAY define multiple Systems in one `.asd` file.
@@ -400,7 +400,7 @@ A project MAY define multiple Systems in one `.asd` file.
 Example:
 
 ```lisp
-(asdf:defsystem "lisp-harness"
+(asdf:defsystem "ailisp-harness"
   :description "Common Lisp Native Agent Harness"
   :version "0.1.0"
   :license "MIT"
@@ -451,11 +451,11 @@ The project MUST document which System organization strategy is used.
 Projects SHOULD provide standard operations:
 
 ```lisp
-(asdf:load-system "lisp-harness")
+(asdf:load-system "ailisp-harness")
 
-(asdf:compile-system "lisp-harness")
+(asdf:compile-system "ailisp-harness")
 
-(asdf:test-system "lisp-harness")
+(asdf:test-system "ailisp-harness")
 ```
 
 ---
@@ -475,13 +475,13 @@ All Lisp Harness Packages MUST:
 Recommended:
 
 ```text
-lisp-harness
-lisp-harness-core
-lisp-harness-runtime
-lisp-harness-agent
-lisp-harness-memory
-lisp-harness-workflow
-lisp-harness-tool
+ailisp-harness
+ailisp-harness-core
+ailisp-harness-runtime
+ailisp-harness-agent
+ailisp-harness-memory
+ailisp-harness-workflow
+ailisp-harness-tool
 ```
 
 ### 7.2 Package Hierarchy
@@ -499,10 +499,10 @@ All production Packages MUST be explicitly declared using `defpackage`.
 Example:
 
 ```lisp
-(defpackage #:lisp-harness-agent
+(defpackage #:ailisp-harness-agent
   (:use #:cl)
 
-  (:import-from #:lisp-harness-core
+  (:import-from #:ailisp-harness-core
                 #:runtime
                 #:runtime-state)
 
@@ -1010,9 +1010,9 @@ Every production module MUST provide an ASDF test operation.
 Example:
 
 ```lisp
-(asdf:defsystem "lisp-harness/tests"
+(asdf:defsystem "ailisp-harness/tests"
   :depends-on
-  ("lisp-harness"
+  ("ailisp-harness"
    "fiveam")
 
   :pathname "t/"
@@ -1029,7 +1029,7 @@ Example:
   (asdf:test-op (operation component)
     (declare (ignore operation component))
     (uiop:symbol-call
-     :lisp-harness.tests
+     :ailisp-harness.tests
      :run-tests)))
 ```
 

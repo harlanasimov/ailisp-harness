@@ -1646,7 +1646,7 @@ mock coverage and opt-in live verification.
   credentials, and sensitive headers. Keep provider primitives single-attempt;
   durability/retry remains in the agent/LLM layers.
 - Test adapters with deterministic local mock HTTP/SSE servers (no network) and
-  key-gated live E2E tests that skip unless `LISP_HARNESS_LIVE_E2E=1` and the
+  key-gated live E2E tests that skip unless `AILISP_HARNESS_LIVE_E2E=1` and the
   corresponding API key are configured.
 
 **Consequences:**
@@ -2208,7 +2208,7 @@ synthetic event/projection workload verifying a stable encoded digest;
 `scripts/coverage-run.lisp`/`check-coverage.sh` enabling SBCL `sb-cover`
 coverage logging before forced system loads, running the FiveAM suite, writing
 `coverage/lcov.info`, counting `src/` lines, and enforcing
-`LISP_HARNESS_COVERAGE_MIN` (default 40%). Add `build-executable.sh`
+`AILISP_HARNESS_COVERAGE_MIN` (default 40%). Add `build-executable.sh`
 (`save-lisp-and-die` with `cli-main` toplevel), `build-release.sh`
 (Git-visible file list + `BUILD-MANIFEST.sexp`, normalized metadata/mtimes and
 gzip `-n`, `.sha256` digest), and `check-release.sh` (two-build digest equality
@@ -6962,7 +6962,7 @@ keeping explicit `--profile` authoritative.
   `xdg-config-directory`. This is the canonical default profile file location.
 - Extend `resolve-service-profile` to discover that path only when no supplied
   profile or explicit `:profile` option is present and discovery is opted in
-  with CLI `--discover-profile` or `LISP_HARNESS_DISCOVER_PROFILE=1` (trimmed
+  with CLI `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1` (trimmed
   value exactly `1`). If the file exists, load it as if it were passed via
   `--profile` (including `:extends`, `:patches`, and composition selection); if
   missing, preserve the existing no-profile path without error; if present but
@@ -7008,12 +7008,12 @@ metadata at all.
   metadata (`+ailisp-harness-release+`, `+cli-release+`) with
   `+ailisp-harness-commit+` / `+cli-commit+`. The kernel and services export
   budgets remain unchanged, and no new package or system edges are added.
-- Resolve the commit ID at load/build time from `LISP_HARNESS_GIT_COMMIT`,
+- Resolve the commit ID at load/build time from `AILISP_HARNESS_GIT_COMMIT`,
   falling back to `"unknown"` when no ID is injected.
   `scripts/build-executable.sh` and `scripts/ailisp-harness` derive it from
   `git describe --tags --always --dirty`; extracted release archives without
   `.git` fall back to `BUILD-MANIFEST.sexp`, and callers can override it with
-  `LISP_HARNESS_GIT_COMMIT`.
+  `AILISP_HARNESS_GIT_COMMIT`.
 - Print `ailisp-harness <version> (commit <id>)` from both CLI version output
   and `ailisp-harness-version-string`, expose `:commit` in runtime diagnostics,
   and include `"commit"` in SDK `serverInfo` and ACP `agentInfo` while removing
@@ -7037,4 +7037,45 @@ metadata at all.
   `:release` are removed in favor of `commit`/`:git-describe`. Control, SDK, and
   ACP protocol versions and wire method shapes remain unchanged.
 - Metrics become 37 packages, 209 edges, 0 cycles, 5372 export entries, 401
+  production source files, and 104091 production lines.
+
+## ADR-0147: Unify product-specific prefixes on AILisp Harness naming
+
+**Status:** Accepted (naming consistency)
+
+**Context:** Product and alias prefixes were already standardized on
+`ailisp-harness`, but remaining environment variables, telemetry attributes
+and metrics, and some RFC examples still used older prefixes with the `lisp`
+form. Those names leak an outdated product prefix into user-facing
+configuration, scripts, tests, examples, documentation, and observability
+backends.
+
+**Decision:**
+
+- Rename every environment variable from the old `LISP_HARNESS_*` prefix to
+  `AILISP_HARNESS_*` across source, scripts, tests, examples, and
+  documentation, including `AILISP_HARNESS_DISCOVER_PROFILE`,
+  `AILISP_HARNESS_CONTROL_TOKEN`, `AILISP_HARNESS_GIT_COMMIT`,
+  `AILISP_HARNESS_BUILD_OUTPUT`, `AILISP_HARNESS_COVERAGE_MIN`,
+  `AILISP_HARNESS_LIVE_*`, and `AILISP_HARNESS_MARKET_MCP_*`.
+- Rename telemetry attributes and metric names from `lisp_harness.*` and
+  `lisp_harness_*` to `ailisp_harness.*` and `ailisp_harness_*`, including
+  model-gateway component labels, provenance/cost attributes, session/token
+  metrics, OTLP event attributes, tests, and RFC-0011 examples.
+- Update remaining generic/RFC examples using the standalone `lisp-harness`
+  prefix to `ailisp-harness` (RFC-0000). Preserve prior names only in
+  historical decision/release notes describing earlier renames and in
+  architecture tests that assert legacy system/package names remain absent,
+  consistent with ADR-0097.
+- Apply a hard switch without old-name aliases; update tests to exercise the
+  new environment variables and telemetry keys and document the breaking
+  configuration/observability rename in release notes and the changelog.
+
+**Consequences:**
+
+- Users must rename environment variables to the `AILISP_HARNESS_*` prefix;
+  old variable names are no longer read. Observability consumers must update
+  metric and attribute prefixes from `lisp_harness` to `ailisp_harness`.
+- No package, export, or system dependency graph changes occur, and production
+  metrics remain 37 packages, 209 edges, 0 cycles, 5372 export entries, 401
   production source files, and 104091 production lines.

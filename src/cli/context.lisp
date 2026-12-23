@@ -57,7 +57,7 @@
 
 (defun %make-cli-service (context profile &key require-auth)
   (let ((token (or (getf (cli-context-options context) :auth-token)
-                   (uiop:getenv "LISP_HARNESS_CONTROL_TOKEN"))))
+                   (uiop:getenv "AILISP_HARNESS_CONTROL_TOKEN"))))
     (make-profile-application-service profile
                                       :require-auth require-auth
                                       :auth-token token)))

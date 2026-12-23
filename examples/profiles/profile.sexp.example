@@ -13,7 +13,7 @@
 ;
 ; Opt in to default profile discovery when --profile is omitted:
 ;   ./scripts/ailisp-harness --discover-profile run "Hello"
-;   # or: export LISP_HARNESS_DISCOVER_PROFILE=1
+;   # or: export AILISP_HARNESS_DISCOVER_PROFILE=1
 ; Explicit --profile FILE always takes precedence over discovery.
 ;
 ; Security: never put API keys, tokens, or other secrets in a profile.

@@ -60,7 +60,7 @@
 
 (defun %profile-discovery-enabled-p (options)
   (or (getf options :discover-profile)
-      (let ((value (environment-variable "LISP_HARNESS_DISCOVER_PROFILE")))
+      (let ((value (environment-variable "AILISP_HARNESS_DISCOVER_PROFILE")))
         (and (stringp value)
              (string= (string-trim '(#\Space #\Tab #\Return #\Newline) value)
                       "1")))))
@@ -86,7 +86,7 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
          (system-prompt (getf options :system-prompt))
          (max-turns (getf options :max-turns))
          (auth-token (or (getf options :auth-token)
-                         (uiop:getenv "LISP_HARNESS_CONTROL_TOKEN")))
+                         (uiop:getenv "AILISP_HARNESS_CONTROL_TOKEN")))
          (runtime-overrides-p (%runtime-overrides-present-p options))
          (base
            (let ((patches (getf options :patches))

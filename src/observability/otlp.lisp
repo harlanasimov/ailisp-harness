@@ -158,16 +158,16 @@
 
 (defun %event-attributes (event session-id)
   (append
-   (list (%attribute "lisp_harness.event.type"
+   (list (%attribute "ailisp_harness.event.type"
                      (string-downcase (symbol-name (session-event-type event))))
-         (%attribute "lisp_harness.event.sequence"
+         (%attribute "ailisp_harness.event.sequence"
                      (session-event-sequence event)))
    (when session-id
-     (list (%attribute "lisp_harness.session.id" session-id)))
+     (list (%attribute "ailisp_harness.session.id" session-id)))
    (when (session-event-turn event)
-     (list (%attribute "lisp_harness.event.turn" (session-event-turn event))))
+     (list (%attribute "ailisp_harness.event.turn" (session-event-turn event))))
    (when (session-event-step event)
-     (list (%attribute "lisp_harness.event.step" (session-event-step event))))))
+     (list (%attribute "ailisp_harness.event.step" (session-event-step event))))))
 
 (defun %event-log-record (exporter event session-id)
   (let* ((timestamp-function (%otlp-exporter-timestamp-function exporter))

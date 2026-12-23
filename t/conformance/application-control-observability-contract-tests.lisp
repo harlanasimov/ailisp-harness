@@ -569,7 +569,7 @@
         (dolist (span step-spans)
           (let* ((attributes (json-array-items
                               (json-object-get span "attributes")))
-                 (turn (r507-json-attribute attributes "lisp_harness.turn"))
+                 (turn (r507-json-attribute attributes "ailisp_harness.turn"))
                  (parent-turn (find-if
                                (lambda (candidate)
                                  (string= turn
@@ -577,7 +577,7 @@
                                            (json-array-items
                                             (json-object-get candidate
                                                              "attributes"))
-                                           "lisp_harness.turn")))
+                                           "ailisp_harness.turn")))
                                turn-spans)))
             (is (not (null parent-turn)))
             (is (string= (json-object-get parent-turn "spanId")
@@ -596,7 +596,7 @@
         (is (not (null turn-end)))
         (is (string= (format nil "~D" (session-event-sequence turn-start))
                      (r507-json-attribute
-                      attributes "lisp_harness.event.start_sequence")))
+                      attributes "ailisp_harness.event.start_sequence")))
         (is (string= (format nil "~D" (session-event-sequence turn-end))
                      (r507-json-attribute
-                      attributes "lisp_harness.event.end_sequence")))))))
+                      attributes "ailisp_harness.event.end_sequence")))))))

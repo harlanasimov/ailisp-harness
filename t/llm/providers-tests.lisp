@@ -41,7 +41,7 @@
   "sk-test-secret-value-12345")
 
 (defun %test-credential-reference ()
-  (make-environment-credential-reference :variable "LISP_HARNESS_TEST_KEY"))
+  (make-environment-credential-reference :variable "AILISP_HARNESS_TEST_KEY"))
 
 (defun %test-credential-provider (&optional (secret (%test-secret)))
   (make-memory-credential-provider
@@ -232,7 +232,7 @@
                           :id :configured
                           :base-url "http://127.0.0.1:9"
                           :model "deepseek-chat"
-                          :credential-env "LISP_HARNESS_TEST_KEY"
+                          :credential-env "AILISP_HARNESS_TEST_KEY"
                           :app-name "AILisp Harness Tests"
                           :app-url "https://example.invalid/harness"
                           :headers '(("X-Custom" . "value"))
@@ -244,7 +244,7 @@
     (is (eq :configured (provider-id provider)))
     (is (string= "http://127.0.0.1:9" (http-provider-base-url provider)))
     (is (string= "deepseek-chat" (http-provider-model provider)))
-    (is (string= "LISP_HARNESS_TEST_KEY"
+    (is (string= "AILISP_HARNESS_TEST_KEY"
                  (environment-credential-reference-variable
                   (http-provider-credential-reference provider))))
     (is (string= "AILisp Harness Tests"
@@ -257,7 +257,7 @@
       (is (eq :deepseek (getf summary :kind)))
       (is (eq :configured (getf summary :provider-id)))
       (is (eq :environment (getf (getf summary :credential) :kind)))
-      (is (string= "LISP_HARNESS_TEST_KEY" (getf (getf summary :credential) :variable)))
+      (is (string= "AILISP_HARNESS_TEST_KEY" (getf (getf summary :credential) :variable)))
       (is (not (search (%test-secret) (prin1-to-string summary))))
       (is (member "X-Custom" (getf summary :headers) :test #'string=))
       (is (member "X-Title" (getf summary :attribution-headers) :test #'string=))
@@ -1055,13 +1055,13 @@
 ;;; Key-gated live E2E tests
 
 (defun %live-e2e-enabled-p (key-env)
-  (and (string= (or (uiop:getenv "LISP_HARNESS_LIVE_E2E") "") "1")
+  (and (string= (or (uiop:getenv "AILISP_HARNESS_LIVE_E2E") "") "1")
        (let ((key (uiop:getenv key-env)))
          (and key (plusp (length key))))))
 
 (test live-deepseek-provider-e2e
   (if (not (%live-e2e-enabled-p "DEEPSEEK_API_KEY"))
-      (skip "Live DeepSeek E2E disabled (set LISP_HARNESS_LIVE_E2E=1 and DEEPSEEK_API_KEY).")
+      (skip "Live DeepSeek E2E disabled (set AILISP_HARNESS_LIVE_E2E=1 and DEEPSEEK_API_KEY).")
       (let* ((provider (make-deepseek-provider))
              (model (or (uiop:getenv "DEEPSEEK_MODEL") "deepseek-chat"))
              (request (make-completion-request
@@ -1079,7 +1079,7 @@
 
 (test live-openai-compatible-provider-e2e
   (if (not (%live-e2e-enabled-p "OPENAI_API_KEY"))
-      (skip "Live OpenAI-compatible E2E disabled (set LISP_HARNESS_LIVE_E2E=1 and OPENAI_API_KEY).")
+      (skip "Live OpenAI-compatible E2E disabled (set AILISP_HARNESS_LIVE_E2E=1 and OPENAI_API_KEY).")
       (let* ((model (or (uiop:getenv "OPENAI_MODEL") "gpt-4o-mini"))
              (provider (make-openai-compatible-provider
                         :base-url (or (uiop:getenv "OPENAI_BASE_URL")

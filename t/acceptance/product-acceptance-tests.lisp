@@ -327,7 +327,7 @@
       (t
        (mock-write-response stream :status 404 :body "{}")))))
 
-(defun pa-provider-config (server &key (id :accept) (env-name "LISP_HARNESS_ACCEPT_KEY"))
+(defun pa-provider-config (server &key (id :accept) (env-name "AILISP_HARNESS_ACCEPT_KEY"))
   (list :kind :openai-compatible
         :id id
         :base-url (mock-server-url server)
@@ -395,7 +395,7 @@
 ;;; Scenario 1: real CLI process, streamed tools, durable session, resume, OTLP
 
 (test product-acceptance-cli-e2e-stream-tools-session-resume-and-otlp
-  (pa-with-env ("LISP_HARNESS_ACCEPT_KEY" "sk-acceptance-secret")
+  (pa-with-env ("AILISP_HARNESS_ACCEPT_KEY" "sk-acceptance-secret")
     (pa-with-temp-dir (directory)
       (let* ((workspace (merge-pathnames "workspace/" directory))
              (sessions (merge-pathnames "sessions/" directory))
@@ -548,7 +548,7 @@
 ;;; Scenario 2: interactive approval prompt executes a guarded shell tool
 
 (test product-acceptance-cli-approval-flow-runs-guarded-bash
-  (pa-with-env ("LISP_HARNESS_ACCEPT_KEY" "sk-acceptance-secret")
+  (pa-with-env ("AILISP_HARNESS_ACCEPT_KEY" "sk-acceptance-secret")
     (pa-with-temp-dir (directory)
       (let* ((workspace (merge-pathnames "workspace/" directory))
              (sessions (merge-pathnames "sessions/" directory))
@@ -582,7 +582,7 @@
 ;;; Scenario 3: profile-driven MCP stdio integration through the agent loop
 
 (test product-acceptance-cli-mcp-profile-tool-loop
-  (pa-with-env ("LISP_HARNESS_ACCEPT_KEY" "sk-acceptance-secret")
+  (pa-with-env ("AILISP_HARNESS_ACCEPT_KEY" "sk-acceptance-secret")
     (pa-with-temp-dir (directory)
       (let* ((workspace (merge-pathnames "workspace/" directory))
              (sessions (merge-pathnames "sessions/" directory))

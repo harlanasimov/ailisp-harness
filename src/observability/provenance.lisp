@@ -145,18 +145,18 @@ results, external documents, and human/evaluation inputs that influenced it."))
   (check-type record provenance-record)
   (let ((source-type (provenance-record-source-type record))
         (trust-level (provenance-record-trust-level record)))
-    (list :lisp_harness.provenance.id (provenance-record-id record)
-          :lisp_harness.provenance.run_id (provenance-record-run-id record)
-          :lisp_harness.provenance.source_type
+    (list :ailisp_harness.provenance.id (provenance-record-id record)
+          :ailisp_harness.provenance.run_id (provenance-record-run-id record)
+          :ailisp_harness.provenance.source_type
           (string-downcase (symbol-name source-type))
-          :lisp_harness.provenance.source_id (provenance-record-source-id record)
-          :lisp_harness.provenance.source_version
+          :ailisp_harness.provenance.source_id (provenance-record-source-id record)
+          :ailisp_harness.provenance.source_version
           (provenance-record-source-version record)
-          :lisp_harness.provenance.content_hash
+          :ailisp_harness.provenance.content_hash
           (provenance-record-content-hash record)
-          :lisp_harness.provenance.trust_level
+          :ailisp_harness.provenance.trust_level
           (string-downcase (symbol-name trust-level))
-          :lisp_harness.provenance.parent_count
+          :ailisp_harness.provenance.parent_count
           (length (provenance-record-parent-references record)))))
 
 (defclass provenance-hook ()

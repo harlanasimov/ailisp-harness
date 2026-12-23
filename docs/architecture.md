@@ -1464,7 +1464,7 @@ profile/CLI directories always take precedence. `ailh-management:default-profile
 returns `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`; `ailh-services`
 `resolve-service-profile` only loads it when no explicit profile is supplied and
 discovery is opted in via `--discover-profile` or
-`LISP_HARNESS_DISCOVER_PROFILE=1`. Missing discovery files leave the existing
+`AILISP_HARNESS_DISCOVER_PROFILE=1`. Missing discovery files leave the existing
 no-profile behavior unchanged, explicit `--profile` always wins, and an invalid
 discovered file fails closed (ADR-0145). No capability module should construct
 user-scoped `~/.ailisp-harness` defaults directly (ADR-0144).
@@ -1518,7 +1518,7 @@ generic functions:
 | --- | --- |
 | `plugin-id` | Unique non-nil symbol identifier |
 | `plugin-name` | Human-readable name (defaults to the id's symbol name) |
-| `plugin-version` | Numeric dotted version string (defaults to `"0.3.0"`) |
+| `plugin-version` | Numeric dotted version string (defaults to `"0.3.1"`) |
 | `plugin-depends-on` | Required dependency ids |
 | `plugin-optional-dependencies` | Optional dependency ids used for ordering when present |
 | `plugin-version-requirements` | Version bound plists for declared dependencies |
@@ -2248,7 +2248,7 @@ credential providers/redaction, config/context selection, diagnostics, wire
 payloads, tool calls, rate limit/retry-after, context overflow, malformed/
 incomplete streams, idle/total timeouts, cancellation, and transport failures.
 Live DeepSeek and OpenAI-compatible E2E tests are skipped unless both
-`LISP_HARNESS_LIVE_E2E=1` and the corresponding provider API key
+`AILISP_HARNESS_LIVE_E2E=1` and the corresponding provider API key
 (`DEEPSEEK_API_KEY`/`OPENAI_API_KEY`) are present; keyless runs are
 deterministic and make no external requests.
 
@@ -4714,9 +4714,9 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
 `ailh-kernel` exposes `+ailisp-harness-version+`/`+ailisp-harness-commit+`,
 `ailisp-harness-version-string`, and `ailisp-harness-runtime-info` (implementation,
 implementation version, version, commit). The commit ID is injected at build
-time through `LISP_HARNESS_GIT_COMMIT` from
+time through `AILISP_HARNESS_GIT_COMMIT` from
 `git describe --tags --always --dirty`; the CLI version output includes the
-commit ID, and `VERSION` at the repository root records `0.3.0`.
+commit ID, and `VERSION` at the repository root records `0.3.1`.
 
 `ailh-control` adds `control-error-code-reference` and
 `control-error-code-find` in `errors.lisp`, describing the stable control
@@ -4771,7 +4771,7 @@ See [observability.md](observability.md).
   traces/metrics export; see `docs/acceptance.md`.
 - Optional live acceptance (`scripts/check-live-acceptance.sh` +
   `scripts/live-acceptance-verify.lisp` + `examples/profiles/live-acceptance-*.sexp.example`)
-  is outside `check.sh`: it requires explicit `LISP_HARNESS_LIVE_E2E=1`,
+  is outside `check.sh`: it requires explicit `AILISP_HARNESS_LIVE_E2E=1`,
   provider key/env, and a user-edited profile with a market-data MCP; missing
   gates skip (exit 0), preflight validates config/credential/kind mismatch
   without network, a prominent token/cost warning precedes any live request,
@@ -4795,7 +4795,7 @@ See [observability.md](observability.md).
   stress workloads; default 1).
 - `scripts/check-coverage.sh` runs the full FiveAM suite under SBCL `sb-cover`
   instrumentation, emits `coverage/lcov.info` and `coverage/summary.txt`, counts
-  only `src/` system files, and fails below `LISP_HARNESS_COVERAGE_MIN`
+  only `src/` system files, and fails below `AILISP_HARNESS_COVERAGE_MIN`
   (default 40%).
 - GitHub Actions runs `./scripts/check.sh` and uploads the `test-reports`
   (`build/reports/fiveam-junit.xml`, `build/reports/fiveam-summary.txt`) and
@@ -4803,7 +4803,7 @@ See [observability.md](observability.md).
   even when the gate fails.
 - `scripts/build-executable.sh` saves a standalone SBCL executable with
   `cli-main` as toplevel and injects the Git commit ID from
-  `git describe --tags --always --dirty` (or `LISP_HARNESS_GIT_COMMIT`).
+  `git describe --tags --always --dirty` (or `AILISP_HARNESS_GIT_COMMIT`).
   `scripts/build-release.sh` builds a reproducible source tarball from
   Git-visible files plus `BUILD-MANIFEST.sexp`, normalizes mtimes/ownership and
   gzip headers, and writes `.sha256`. The manifest records the product
@@ -5103,7 +5103,7 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   `read-safe-config-sexp-file` (`*read-eval* nil`, bounded input, trailing-data
   rejection, `config-safe-value-p`). `default-profile-path` exposes the
   optional XDG default profile path; opt-in discovery in `resolve-service-profile`
-  loads it only with `--discover-profile` / `LISP_HARNESS_DISCOVER_PROFILE=1`
+  loads it only with `--discover-profile` / `AILISP_HARNESS_DISCOVER_PROFILE=1`
   and never overrides explicit `--profile` paths (ADR-0145). `compose-profile` builds shared
   `config-layer` instances (management `profile-layer` subclasses it) and
   resolves them through foundation `resolve-config-layers`: shipped defaults
@@ -5848,7 +5848,7 @@ size bounds.
   harness, history, or SLO gate. Ordinary acceptance is offline (local
   HTTP/MCP mocks, no external LLM or market-data network calls); live-provider
   E2E remains opt-in. The optional live template requires explicit
-  `LISP_HARNESS_LIVE_E2E=1`, prints a token/cost warning and caps tokens/turns,
+  `AILISP_HARNESS_LIVE_E2E=1`, prints a token/cost warning and caps tokens/turns,
   skips without gates, and relies on user-supplied profiles/MCP credentials
   (never raw secrets in profiles). Quality gates run via `scripts/check.sh`;
   `.github/workflows/check.yml` mirrors it but installs Quicklisp/FiveAM over

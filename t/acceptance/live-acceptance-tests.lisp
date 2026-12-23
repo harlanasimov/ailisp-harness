@@ -72,10 +72,10 @@
 
 (test live-acceptance-script-skip-gates-and-cost-notice
   (la-call-with-env
-   '(("LISP_HARNESS_LIVE_E2E" nil)
-     ("LISP_HARNESS_LIVE_PROVIDER" nil)
-     ("LISP_HARNESS_LIVE_PROFILE" nil)
-     ("LISP_HARNESS_LIVE_DRY_RUN" nil)
+   '(("AILISP_HARNESS_LIVE_E2E" nil)
+     ("AILISP_HARNESS_LIVE_PROVIDER" nil)
+     ("AILISP_HARNESS_LIVE_PROFILE" nil)
+     ("AILISP_HARNESS_LIVE_DRY_RUN" nil)
      ("DEEPSEEK_API_KEY" nil)
      ("OPENAI_API_KEY" nil))
    (lambda ()
@@ -84,18 +84,18 @@
        (declare (ignore output))
        (is (= 0 code))
        (is (search "SKIP: live acceptance disabled" error-output))
-       (is (search "LISP_HARNESS_LIVE_E2E=1" error-output)))
+       (is (search "AILISP_HARNESS_LIVE_E2E=1" error-output)))
      (la-call-with-env
-      '(("LISP_HARNESS_LIVE_E2E" "1"))
+      '(("AILISP_HARNESS_LIVE_E2E" "1"))
       (lambda ()
         (multiple-value-bind (code output error-output)
             (la-run-script nil)
           (declare (ignore output))
           (is (= 0 code))
-          (is (search "SKIP: LISP_HARNESS_LIVE_PROVIDER is not set" error-output)))))
+          (is (search "SKIP: AILISP_HARNESS_LIVE_PROVIDER is not set" error-output)))))
      (la-call-with-env
-      '(("LISP_HARNESS_LIVE_E2E" "1")
-        ("LISP_HARNESS_LIVE_PROVIDER" "openai"))
+      '(("AILISP_HARNESS_LIVE_E2E" "1")
+        ("AILISP_HARNESS_LIVE_PROVIDER" "openai"))
       (lambda ()
         (multiple-value-bind (code output error-output)
             (la-run-script nil)
@@ -103,10 +103,10 @@
           (is (= 0 code))
           (is (search "SKIP: OPENAI_API_KEY is not set" error-output)))))
      (la-call-with-env
-      '(("LISP_HARNESS_LIVE_E2E" "1")
-        ("LISP_HARNESS_LIVE_PROVIDER" "openai")
+      '(("AILISP_HARNESS_LIVE_E2E" "1")
+        ("AILISP_HARNESS_LIVE_PROVIDER" "openai")
         ("OPENAI_API_KEY" "sk-fake-live-key")
-        ("LISP_HARNESS_LIVE_PROFILE" nil))
+        ("AILISP_HARNESS_LIVE_PROFILE" nil))
       (lambda ()
         (multiple-value-bind (code output error-output)
             (la-run-script nil)
@@ -120,7 +120,7 @@
        (is (= 0 code))
        (is (search "LIVE acceptance" output))
        (is (search "COST NOTICE" output))
-       (is (search "LISP_HARNESS_LIVE_E2E=1" output))))))
+       (is (search "AILISP_HARNESS_LIVE_E2E=1" output))))))
 
 (test live-acceptance-templates-preflight-cost-warning-and-mismatch
   (pa-with-temp-dir (directory)
@@ -143,14 +143,14 @@
                            directory)))
             (la-template-profile template profile workspace sessions command home)
             (la-call-with-env
-             (list (list "LISP_HARNESS_LIVE_E2E" "1")
-                   (list "LISP_HARNESS_LIVE_PROVIDER" provider)
+             (list (list "AILISP_HARNESS_LIVE_E2E" "1")
+                   (list "AILISP_HARNESS_LIVE_PROVIDER" provider)
                    (list key-env "sk-fake-live-key")
-                   (list "LISP_HARNESS_LIVE_PROFILE" (namestring profile))
-                   (list "LISP_HARNESS_LIVE_DRY_RUN" "1")
-                   (list "LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "1.25")
-                   (list "LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" "3.5")
-                   (list "LISP_HARNESS_LIVE_PRICE_CURRENCY" "USD"))
+                   (list "AILISP_HARNESS_LIVE_PROFILE" (namestring profile))
+                   (list "AILISP_HARNESS_LIVE_DRY_RUN" "1")
+                   (list "AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "1.25")
+                   (list "AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" "3.5")
+                   (list "AILISP_HARNESS_LIVE_PRICE_CURRENCY" "USD"))
              (lambda ()
                (multiple-value-bind (code output error-output)
                    (la-run-script (list "--profile" (namestring profile)))
@@ -174,11 +174,11 @@
       ;; Mismatched provider gate is caught before any live call.
       (let ((deepseek-profile (merge-pathnames "profile-deepseek.sexp" directory)))
         (la-call-with-env
-         '(("LISP_HARNESS_LIVE_E2E" "1")
-           ("LISP_HARNESS_LIVE_PROVIDER" "openai")
+         '(("AILISP_HARNESS_LIVE_E2E" "1")
+           ("AILISP_HARNESS_LIVE_PROVIDER" "openai")
            ("OPENAI_API_KEY" "sk-fake-live-key")
-           ("LISP_HARNESS_LIVE_PROFILE" nil)
-           ("LISP_HARNESS_LIVE_DRY_RUN" "1"))
+           ("AILISP_HARNESS_LIVE_PROFILE" nil)
+           ("AILISP_HARNESS_LIVE_DRY_RUN" "1"))
          (lambda ()
            (multiple-value-bind (code output error-output)
                (la-run-script (list "--profile" (namestring deepseek-profile)))
@@ -189,12 +189,12 @@
       ;; Price configuration are validated during preflight (both set or neither).
       (let ((openai-profile (merge-pathnames "profile-openai.sexp" directory)))
         (la-call-with-env
-         '(("LISP_HARNESS_LIVE_E2E" "1")
-           ("LISP_HARNESS_LIVE_PROVIDER" "openai")
+         '(("AILISP_HARNESS_LIVE_E2E" "1")
+           ("AILISP_HARNESS_LIVE_PROVIDER" "openai")
            ("OPENAI_API_KEY" "sk-fake-live-key")
-           ("LISP_HARNESS_LIVE_DRY_RUN" "1")
-           ("LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "abc")
-           ("LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" "1"))
+           ("AILISP_HARNESS_LIVE_DRY_RUN" "1")
+           ("AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "abc")
+           ("AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" "1"))
          (lambda ()
            (multiple-value-bind (code output error-output)
                (la-run-script (list "--profile" (namestring openai-profile)))
@@ -203,18 +203,18 @@
              (is (search "PRICE_INPUT_PER_MILLION" error-output))
              (is (search "non-negative decimal" error-output)))))
         (la-call-with-env
-         '(("LISP_HARNESS_LIVE_E2E" "1")
-           ("LISP_HARNESS_LIVE_PROVIDER" "openai")
+         '(("AILISP_HARNESS_LIVE_E2E" "1")
+           ("AILISP_HARNESS_LIVE_PROVIDER" "openai")
            ("OPENAI_API_KEY" "sk-fake-live-key")
-           ("LISP_HARNESS_LIVE_DRY_RUN" "1")
-           ("LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "1.5")
-           ("LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" nil))
+           ("AILISP_HARNESS_LIVE_DRY_RUN" "1")
+           ("AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" "1.5")
+           ("AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" nil))
          (lambda ()
            (multiple-value-bind (code output error-output)
                (la-run-script (list "--profile" (namestring openai-profile)))
              (declare (ignore output))
              (is (= 1 code))
-             (is (search "Set both LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" error-output))))))
+             (is (search "Set both AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" error-output))))))
       ;; A profile without MCP fails require-MCP preflight unless explicitly skipped.
       (let ((profile-file (merge-pathnames "profile-no-mcp.sexp" directory)))
         (pa-write-profile
@@ -228,10 +228,10 @@
                 :model "accept-model"
                 :credential-env "OPENAI_API_KEY")))
         (la-call-with-env
-         '(("LISP_HARNESS_LIVE_E2E" "1")
-           ("LISP_HARNESS_LIVE_PROVIDER" "openai")
+         '(("AILISP_HARNESS_LIVE_E2E" "1")
+           ("AILISP_HARNESS_LIVE_PROVIDER" "openai")
            ("OPENAI_API_KEY" "sk-fake-live-key")
-           ("LISP_HARNESS_LIVE_DRY_RUN" "1"))
+           ("AILISP_HARNESS_LIVE_DRY_RUN" "1"))
          (lambda ()
            (multiple-value-bind (code output error-output)
                (la-run-script (list "--profile" (namestring profile-file)))
@@ -247,7 +247,7 @@
              (is (search "DRY_RUN: preflight passed" output)))))))))
 
 (test live-acceptance-script-local-mock-provider-and-mcp
-  (pa-with-env ("LISP_HARNESS_LIVE_KEY" "sk-live-acceptance")
+  (pa-with-env ("AILISP_HARNESS_LIVE_KEY" "sk-live-acceptance")
     (pa-with-temp-dir (directory)
       (let* ((workspace (merge-pathnames "workspace/" directory))
              (sessions (merge-pathnames "sessions/" directory))
@@ -264,21 +264,21 @@
            (pa-profile-plist
             workspace sessions
             (pa-provider-config server :id :accept
-                                       :env-name "LISP_HARNESS_LIVE_KEY")
+                                       :env-name "AILISP_HARNESS_LIVE_KEY")
             :mcp-servers (list (pa-mcp-config-plist :id "mock"))))
           (la-call-with-env
-           (list (list "LISP_HARNESS_LIVE_E2E" "1")
-                 (list "LISP_HARNESS_LIVE_PROVIDER" "openai")
+           (list (list "AILISP_HARNESS_LIVE_E2E" "1")
+                 (list "AILISP_HARNESS_LIVE_PROVIDER" "openai")
                  ;; Profile resolves its own credential env; the script gate
                  ;; requires OPENAI_API_KEY to be non-empty.
                  (list "OPENAI_API_KEY" "sk-live-acceptance")
-                 (list "LISP_HARNESS_LIVE_PROFILE" (namestring profile-file))
-                 (list "LISP_HARNESS_LIVE_OUTPUT_DIR" (namestring output-dir))
-                 (list "LISP_HARNESS_LIVE_DRY_RUN" nil)
-                 (list "LISP_HARNESS_LIVE_REQUIRE_MCP" "1")
-                 (list "LISP_HARNESS_LIVE_MAX_TURNS" "4")
-                 (list "LISP_HARNESS_LIVE_MODEL" nil)
-                 (list "LISP_HARNESS_LIVE_PROMPT"
+                 (list "AILISP_HARNESS_LIVE_PROFILE" (namestring profile-file))
+                 (list "AILISP_HARNESS_LIVE_OUTPUT_DIR" (namestring output-dir))
+                 (list "AILISP_HARNESS_LIVE_DRY_RUN" nil)
+                 (list "AILISP_HARNESS_LIVE_REQUIRE_MCP" "1")
+                 (list "AILISP_HARNESS_LIVE_MAX_TURNS" "4")
+                 (list "AILISP_HARNESS_LIVE_MODEL" nil)
+                 (list "AILISP_HARNESS_LIVE_PROMPT"
                        "Live acceptance mock prompt using market data MCP."))
            (lambda ()
              (multiple-value-bind (code output error-output)
@@ -334,9 +334,9 @@
             ;; rather than fabricating a cost.
             (when (and session-id ndjson)
               (la-call-with-env
-               '(("LISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" nil)
-                 ("LISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" nil)
-                 ("LISP_HARNESS_LIVE_PRICE_CURRENCY" nil))
+               '(("AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION" nil)
+                 ("AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION" nil)
+                 ("AILISP_HARNESS_LIVE_PRICE_CURRENCY" nil))
                (lambda ()
                  (multiple-value-bind (verify-output verify-error verify-code)
                      (sb-ext:with-timeout 60

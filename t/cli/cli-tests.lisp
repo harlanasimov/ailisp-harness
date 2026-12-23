@@ -271,7 +271,7 @@
                 (ailh-platform:make-fake-runtime-adapter
                  :environment (cli-xdg-environment
                                home xdg-config
-                               (cons "LISP_HARNESS_DISCOVER_PROFILE" "1")))))
+                               (cons "AILISP_HARNESS_DISCOVER_PROFILE" "1")))))
           (ailh-platform:with-runtime-adapter (env-adapter)
             (multiple-value-bind (code output error)
                 (cli-run '("sessions" "create" "env-session"))

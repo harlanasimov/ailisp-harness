@@ -112,7 +112,7 @@
                                          finish-reason stream-metrics operation)
   (declare (ignore gateway))
   (%gateway-octet-pairs
-   (list :lisp_harness.component "model-gateway"
+   (list :ailisp_harness.component "model-gateway"
          :model.request.id (request-context-id context)
          :model.provider (or (request-context-selected-provider context)
                              (request-context-provider-id context))

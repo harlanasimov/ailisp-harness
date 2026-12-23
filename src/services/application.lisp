@@ -67,11 +67,11 @@
 
 (defun make-profile-control-host (profile &key require-auth auth-token)
   (let ((token (or auth-token
-                   (uiop:getenv "LISP_HARNESS_CONTROL_TOKEN")
+                   (uiop:getenv "AILISP_HARNESS_CONTROL_TOKEN")
                    (and profile (headless-profile-auth-token profile)))))
     (when (and require-auth (or (null token) (zerop (length token))))
       (error 'invalid-cli-arguments
-             :reason "serve requires --auth-token or LISP_HARNESS_CONTROL_TOKEN."))
+             :reason "serve requires --auth-token or AILISP_HARNESS_CONTROL_TOKEN."))
     (let* ((runtime (and profile (headless-profile-runtime profile)))
            (factory (and runtime (runtime-make-agent-factory runtime))))
       (if token
@@ -88,7 +88,7 @@
 (defun make-profile-application-service (profile &key require-auth auth-token)
   "Build an application service using PROFILE's context, kernel, plane, backend and runtime."
   (let* ((token (or auth-token
-                    (uiop:getenv "LISP_HARNESS_CONTROL_TOKEN")
+                    (uiop:getenv "AILISP_HARNESS_CONTROL_TOKEN")
                     (headless-profile-auth-token profile)))
          (host (make-profile-control-host profile
                                           :require-auth require-auth

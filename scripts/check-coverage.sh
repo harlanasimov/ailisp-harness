@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-minimum="${LISP_HARNESS_COVERAGE_MIN:-40}"
+minimum="${AILISP_HARNESS_COVERAGE_MIN:-40}"
 rm -f coverage/lcov.info coverage/summary.txt
 sbcl --noinform --non-interactive --load scripts/coverage-run.lisp >/tmp/ailisp-harness-coverage-tests.out 2>/tmp/ailisp-harness-coverage-tests.err || {
   cat /tmp/ailisp-harness-coverage-tests.out >&2

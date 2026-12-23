@@ -909,7 +909,7 @@ source files, and 104046 production lines; residual waivers: none.
 `ailh-management:default-profile-path` exposes
 `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp`; `resolve-service-profile`
 discovers it only with `--discover-profile` or
-`LISP_HARNESS_DISCOVER_PROFILE=1`, leaving explicit `--profile` and no-profile
+`AILISP_HARNESS_DISCOVER_PROFILE=1`, leaving explicit `--profile` and no-profile
 behavior unchanged. The current reproducible metrics are 37 packages, 209
 edges, 0 cycles, 5372 exported symbol entries, 401 production source files, and
 104079 production lines; residual waivers: none.

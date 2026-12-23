@@ -28,13 +28,13 @@
          (port (getf options :remote-port))
          (host (or (getf options :remote-host) "127.0.0.1"))
          (token (or (getf options :auth-token)
-                    (uiop:getenv "LISP_HARNESS_CONTROL_TOKEN"))))
+                    (uiop:getenv "AILISP_HARNESS_CONTROL_TOKEN"))))
     (unless command
       (%usage-error "remote requires a subcommand: ping, capabilities, snapshot, follow, approvals, questions, or request."))
     (unless port
       (%usage-error "remote requires --remote-port PORT."))
     (unless (and token (plusp (length token)))
-      (%usage-error "remote requires --auth-token or LISP_HARNESS_CONTROL_TOKEN."))
+      (%usage-error "remote requires --auth-token or AILISP_HARNESS_CONTROL_TOKEN."))
     (when (and (string= command "request") (null (third positional)))
       (%usage-error "remote request requires a METHOD name."))
     (when (and (not (string= command "request")) (third positional))

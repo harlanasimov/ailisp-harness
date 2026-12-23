@@ -23,20 +23,20 @@ profile approval policy and fail closed when approval is unavailable.
 
 Options:
   --profile FILE       Safe profile with :MCP-SERVERS (or set
-                       LISP_HARNESS_MARKET_MCP_PROFILE).
+                       AILISP_HARNESS_MARKET_MCP_PROFILE).
   --server ID          Check only this MCP server id (required for --call-tool
                        when multiple servers are configured; or set
-                       LISP_HARNESS_MARKET_MCP_SERVER).
+                       AILISP_HARNESS_MARKET_MCP_SERVER).
   --call-tool NAME     Optional remote tool name (for example quote) or full
                        tool id (for example MCP__MARKET_DATA__QUOTE).
   --arguments JSON     JSON object of tool arguments (default {}).
   --help, -h           Show this help.
 
 Environment:
-  LISP_HARNESS_MARKET_MCP_PROFILE           Default --profile value.
-  LISP_HARNESS_MARKET_MCP_SERVER            Default --server value.
-  LISP_HARNESS_MARKET_MCP_TOOL              Default --call-tool value.
-  LISP_HARNESS_MARKET_MCP_TOOL_ARGUMENTS    Default --arguments value.
+  AILISP_HARNESS_MARKET_MCP_PROFILE           Default --profile value.
+  AILISP_HARNESS_MARKET_MCP_SERVER            Default --server value.
+  AILISP_HARNESS_MARKET_MCP_TOOL              Default --call-tool value.
+  AILISP_HARNESS_MARKET_MCP_TOOL_ARGUMENTS    Default --arguments value.
   SBCL=path/to/sbcl                         SBCL executable override.
 
 Security: never put API keys or market-data secrets in the profile. Use your
@@ -48,10 +48,10 @@ Exit codes: 0 healthy, 1 unhealthy/failed check or profile error, 2 usage.
 USAGE
 }
 
-profile="${LISP_HARNESS_MARKET_MCP_PROFILE:-}"
-server="${LISP_HARNESS_MARKET_MCP_SERVER:-}"
-call_tool="${LISP_HARNESS_MARKET_MCP_TOOL:-}"
-arguments="${LISP_HARNESS_MARKET_MCP_TOOL_ARGUMENTS:-{\}}"
+profile="${AILISP_HARNESS_MARKET_MCP_PROFILE:-}"
+server="${AILISP_HARNESS_MARKET_MCP_SERVER:-}"
+call_tool="${AILISP_HARNESS_MARKET_MCP_TOOL:-}"
+arguments="${AILISP_HARNESS_MARKET_MCP_TOOL_ARGUMENTS:-{\}}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -87,7 +87,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 if [ -z "$profile" ]; then
-  printf 'ERROR: --profile FILE or LISP_HARNESS_MARKET_MCP_PROFILE is required.\n' >&2
+  printf 'ERROR: --profile FILE or AILISP_HARNESS_MARKET_MCP_PROFILE is required.\n' >&2
   usage >&2
   exit 2
 fi

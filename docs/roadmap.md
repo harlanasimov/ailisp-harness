@@ -984,7 +984,7 @@ Scope:
 Delivered:
 
 - Kernel runtime version/commit metadata (`src/kernel/version.lisp`) and root
-  `VERSION` (`0.3.0`); CLI version output reports the build-time commit ID.
+  `VERSION` (`0.3.1`); CLI version output reports the build-time commit ID.
 - Control error-code reference (`src/control/errors.lisp`,
   `control-error-code-reference`, `control-error-code-find`) covering control
   protocol codes and canonical provider kinds.
@@ -1814,7 +1814,7 @@ without generic tool spans/protobuf/async retry.
 - **Optional live acceptance template:** `examples/profiles/live-acceptance-deepseek.sexp.example`
   and `examples/profiles/live-acceptance-openai.sexp.example` plus
   `scripts/check-live-acceptance.sh` and `scripts/live-acceptance-verify.lisp`
-  provide an explicit opt-in (`LISP_HARNESS_LIVE_E2E=1`) real-provider +
+  provide an explicit opt-in (`AILISP_HARNESS_LIVE_E2E=1`) real-provider +
   user-market-data-MCP flow with dry-run preflight, prominent token/cost
   warning, `:DEFAULT-MAX-TOKENS 512`/`--max-turns 4` caps, clean SKIP behavior
   when gates are missing, optional user-configured token price cost estimation

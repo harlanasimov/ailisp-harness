@@ -900,15 +900,15 @@
       (is (string= "10"
                    (m255-attribute-value
                     (json-object-get model-span "attributes")
-                    "lisp_harness.tokens.prompt")))
+                    "ailisp_harness.tokens.prompt")))
       (is (string= "5"
                    (m255-attribute-value
                     (json-object-get model-span "attributes")
-                    "lisp_harness.tokens.completion")))
+                    "ailisp_harness.tokens.completion")))
       (is (string= "1"
                    (m255-attribute-value
                     (json-object-get tool-span "attributes")
-                    "lisp_harness.turn")))
+                    "ailisp_harness.turn")))
       (is (= 1 (json-object-get (json-object-get turn-span "status") "code")))
       (is (= 1 (json-object-get (json-object-get model-span "status") "code")))
       (is (string= "ailisp-harness.session.traces"
@@ -939,14 +939,14 @@
                  (is (string= "1100" (json-object-get point "startTimeUnixNano")))
                  (is (string= "1900" (json-object-get point "timeUnixNano")))
                  (json-object-get point "asInt"))))
-        (is (string= "9" (metric-value "lisp_harness.session.events")))
-        (is (string= "1" (metric-value "lisp_harness.session.turns")))
-        (is (string= "1" (metric-value "lisp_harness.session.model_steps")))
-        (is (string= "1" (metric-value "lisp_harness.session.tool_calls")))
-        (is (string= "1" (metric-value "lisp_harness.session.tool_errors")))
-        (is (string= "10" (metric-value "lisp_harness.provider.prompt_tokens")))
-        (is (string= "5" (metric-value "lisp_harness.provider.completion_tokens")))
-        (is (string= "15" (metric-value "lisp_harness.provider.total_tokens")))))
+        (is (string= "9" (metric-value "ailisp_harness.session.events")))
+        (is (string= "1" (metric-value "ailisp_harness.session.turns")))
+        (is (string= "1" (metric-value "ailisp_harness.session.model_steps")))
+        (is (string= "1" (metric-value "ailisp_harness.session.tool_calls")))
+        (is (string= "1" (metric-value "ailisp_harness.session.tool_errors")))
+        (is (string= "10" (metric-value "ailisp_harness.provider.prompt_tokens")))
+        (is (string= "5" (metric-value "ailisp_harness.provider.completion_tokens")))
+        (is (string= "15" (metric-value "ailisp_harness.provider.total_tokens")))))
     ;; Endpoint derivation and explicit overrides.
     (is (string= "http://collector.invalid/v1/logs"
                  (otlp-exporter-endpoint exporter)))
