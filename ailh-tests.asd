@@ -116,12 +116,16 @@
     :pathname "observability"
     :serial t
     :components ((:file "observability-tests")))
+   (:module "runtime"
+    :pathname "runtime"
+    :serial t
+    :components ((:file "runtime-m19-tests")
+                 (:file "runtime-composition-tests")))
    (:module "control"
     :pathname "control"
     :serial t
     :components ((:file "control-tests")
                  (:file "control-m16-tests")
-                 (:file "runtime-m19-tests")
                  (:file "m18-hardening-tests")
                  (:file "m24-tests")
                  (:file "m29-tests")

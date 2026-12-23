@@ -139,8 +139,12 @@
   :in :ailh
   :description "M18 observability, replay/fault fixtures, error codes, OTLP export, and hardening tests.")
 
-(def-suite :ailh-runtime-m19
+(def-suite :ailh-runtime
   :in :ailh
+  :description "Runtime composition root, profile/config normalization, capability registration, and report tests.")
+
+(def-suite :ailh-runtime-m19
+  :in :ailh-runtime
   :description "M19 default runtime assembly, profile v2, MCP/LSP wiring, and context governance tests.")
 
 (def-suite :ailh-builtins-m20

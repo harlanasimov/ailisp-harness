@@ -244,7 +244,7 @@
         (workflow-run-source (%m29-read-file "src/workflow/workflow-run.lisp"))
         (workflow-version-activity-source
           (%m29-read-file "src/workflow/workflow-version-activity.lisp"))
-        (runtime-source (%m29-read-file "src/control/runtime/runtime.lisp")))
+        (runtime-source (%m29-read-file "src/runtime/runtime.lisp")))
     (is (search "authorize-tool-operation" tools-boundaries))
     (is (search "make-local-process-execution-backend" tools-boundaries))
     (is (search "security-decision" tools-boundaries))
@@ -567,13 +567,13 @@
                   "src/agent-lifecycle/registry.lisp"
                   "src/agent-lifecycle/manager.lisp"
                   "src/agent-lifecycle/run.lisp"
-                  "src/control/runtime/capabilities.lisp"))
+                  "src/runtime/capabilities.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
   (let ((agent-source (%m29-read-file "src/agent-lifecycle/run.lisp"))
         (manager-source (%m29-read-file "src/agent-lifecycle/manager.lisp"))
-        (runtime-source (%m29-read-file "src/control/runtime/runtime.lisp"))
-        (capability-source (%m29-read-file "src/control/runtime/capabilities.lisp"))
+        (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
+        (capability-source (%m29-read-file "src/runtime/capabilities.lisp"))
         (loader-source (%m29-read-file "src/kernel/loader.lisp"))
         (dynamic-source (%m29-read-file "src/kernel/dynamic.lisp")))
     (is (search "run-agent-middleware-chain" agent-source))
@@ -742,10 +742,16 @@
   (let ((control-asd (uiop:read-file-string
                       (merge-pathnames "ailh-control.asd"
                                        (asdf:system-source-directory "ailh"))))
+        (product-asd (uiop:read-file-string
+                      (merge-pathnames "ailh-product-adapter.asd"
+                                       (asdf:system-source-directory "ailh"))))
         (product-package (uiop:read-file-string
                           (merge-pathnames "src/control/product-adapter/package.lisp"
                                            (asdf:system-source-directory "ailh")))))
-    (is (search "(:module \"product-adapter\"" control-asd))
+    (is (search "\"ailh-product-adapter\"" control-asd))
+    (is (not (search "(:module \"product-adapter\"" control-asd)))
+    (is (search "src/control/product-adapter" product-asd))
+    (is (search "(:file \"package\")" product-asd))
     (is (search "(:import-from #:ailh-orchestration" product-package))
     (is (search "(:import-from #:ailh-workflow" product-package))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
@@ -1070,13 +1076,115 @@
             "observability source ~A references out-of-scope package ~A"
             (file-namestring pathname) forbidden)))))
 
+(defun %r502-source-references-package-p (source package)
+  (let ((needle (format nil "#:~A" package))
+        (qualified (format nil "~A:" package)))
+    (or (search qualified source)
+        (loop with start = 0
+              for position = (search needle source :start2 start)
+              while position do
+                (let ((end (+ position (length needle))))
+                  (when (or (= end (length source))
+                            (member (char source end)
+                                    '(#\Space #\Newline #\Tab #\Return #\( #\))))
+                    (return t)))
+                (setf start (1+ position))))))
+
+(test r502-runtime-extraction-and-dependency-boundaries
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (runtime-dir (merge-pathnames "src/runtime/" root))
+         (product-asd (merge-pathnames "ailh-product-adapter.asd" root))
+         (runtime-asd (merge-pathnames "ailh-runtime.asd" root)))
+    (is (probe-file runtime-asd)
+        "ailh-runtime must be a standalone ASDF system")
+    (is (probe-file product-asd)
+        "ailh-product-adapter must be a standalone ASDF system prerequisite for runtime")
+    (is (uiop:directory-exists-p runtime-dir)
+        "runtime sources must live under src/runtime/")
+    (is (not (uiop:directory-exists-p
+              (merge-pathnames "src/control/runtime/" root)))
+        "src/control/runtime/ must be removed after R5-02")
+    (dolist (file '("package.lisp" "conditions.lisp" "config-normalize.lisp"
+                    "config.lisp" "capabilities.lisp" "runtime.lisp"
+                    "runtime-report.lisp"))
+      (is (probe-file (merge-pathnames file runtime-dir))
+          "missing runtime source ~A" file)))
+  (let ((dependencies (%direct-system-dependencies "ailh-runtime")))
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-product-adapter"
+                        "ailh-tools" "ailh-agent" "ailh-session"
+                        "ailh-orchestration" "ailh-skills" "ailh-workflow"
+                        "ailh-integrations"))
+      (is (member required dependencies :test #'string=)
+          "ailh-runtime must depend on ~A" required))
+    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
+                         "ailh-protocols" "ailh-observability" "ailh-cli"
+                         "ailh-product"))
+      (is (not (member forbidden dependencies :test #'string=))
+          "ailh-runtime must not depend on application/UI system ~A" forbidden)))
+  (let ((product-dependencies (%direct-system-dependencies "ailh-product-adapter")))
+    (is (not (member "ailh-runtime" product-dependencies :test #'string=))
+        "ailh-product-adapter must not depend on runtime")
+    (is (not (member "ailh-control" product-dependencies :test #'string=))
+        "ailh-product-adapter must not depend on control"))
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (control-asd (uiop:read-file-string
+                       (merge-pathnames "ailh-control.asd" root)))
+         (product-asd (uiop:read-file-string
+                       (merge-pathnames "ailh-product.asd" root)))
+         (root-asd (uiop:read-file-string
+                    (merge-pathnames "ailh.asd" root))))
+    (is (search "\"ailh-runtime\"" control-asd)
+        "ailh-control must depend on ailh-runtime")
+    (is (search "\"ailh-product-adapter\"" control-asd)
+        "ailh-control must depend on ailh-product-adapter")
+    (is (not (search "(:module \"runtime\"" control-asd))
+        "ailh-control must not keep a runtime module")
+    (is (not (search "(:module \"product-adapter\"" control-asd))
+        "ailh-control must not keep a product-adapter module")
+    (is (search "\"ailh-runtime\"" product-asd)
+        "ailh-product must depend on ailh-runtime")
+    (is (search "\"ailh-product-adapter\"" product-asd)
+        "ailh-product must depend on ailh-product-adapter")
+    (is (search "\"ailh-runtime\"" root-asd)
+        "ailh.asd must register ailh-runtime for local loading")
+    (is (search "\"ailh-product-adapter\"" root-asd)
+        "ailh.asd must register ailh-product-adapter for local loading"))
+  (dolist (domain '("kernel" "foundation" "llm" "content" "security"
+                    "execution" "tools" "builtins" "agent" "persistence"
+                    "session" "agent-lifecycle" "orchestration" "skills"
+                    "workflow" "integrations" "observability"))
+    (dolist (pathname (%r501-files-under (format nil "src/~A/" domain)))
+      (let ((source (uiop:read-file-string pathname)))
+        (is (not (search "ailh-runtime" source))
+            "capability source ~A must not import or reference ailh-runtime"
+            (namestring pathname)))))
+  (dolist (pathname (append (%r501-files-under "src/runtime/")
+                            (%r501-files-under "src/control/product-adapter/")))
+    (let ((source (uiop:read-file-string pathname)))
+      (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
+                           "ailh-protocols" "ailh-cli" "ailh-product"))
+        (is (not (%r502-source-references-package-p source forbidden))
+            "runtime/product-adapter source ~A references out-of-scope package ~A"
+            (file-namestring pathname) forbidden))))
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (architecture (uiop:read-file-string
+                        (merge-pathnames "docs/architecture.md" root)))
+         (guide (uiop:read-file-string
+                 (merge-pathnames "docs/developer-guide.md" root))))
+    (dolist (token '("src/runtime/" "ailh-runtime" "ailh-product-adapter"))
+      (is (search token architecture)
+          "architecture must document runtime extraction token ~A" token))
+    (dolist (token '("src/runtime/" "ailh-runtime" "ailh-product-adapter"))
+      (is (search token guide)
+          "developer guide must document runtime extraction token ~A" token))))
+
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
                       "ailh-builtins" "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
-                      "ailh-control" "ailh-cli"
+                      "ailh-product-adapter" "ailh-runtime" "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)

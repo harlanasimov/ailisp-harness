@@ -72,6 +72,7 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - First-party builtins live in standalone `ailh-builtins` (`src/builtins/`); register them through public tool registry/executor APIs and runtime wiring. Builtins must not import `ailh-control`/`ailh-runtime` or mutate control internals.
 - Workflow definitions, versioned DAG execution, durable projections, approvals, timers/signals, retry/compensation, and workflow persistence codecs live in standalone `ailh-workflow` (`src/workflow/`). It imports capability/protocol packages, public orchestration budget contracts, and the `ailh-skills` facade; it must not import orchestration internals or `ailh-control`/`ailh-runtime`/`ailh-services`/`ailh-cli`.
 - Skill definitions, registries, selection, descriptor loading, layered catalogs, lazy loader tool binding, and the skill definition adapter live in standalone `ailh-skills` (`src/skills/`). It imports kernel/foundation/LLM/tools/agent/session protocols only and must not import orchestration, workflow, or application/control packages.
+- `ailh-runtime` (`src/runtime/`, extracted from `ailh-control` in R5-02) is the standalone composition root for profile/config normalization, system assembly, capability registration, and runtime reports. Capability modules must not import `ailh-runtime`; runtime consumes capability systems plus the standalone `ailh-product-adapter` system and never imports control/services/management/protocols/observability/CLI/product packages.
 
 ## 3.1 Refactoring freeze rule (R0–R6)
 
@@ -253,7 +254,11 @@ native compatibility tests may use implementation-specific helpers directly.
   facade; all orchestration source files stay within 600 lines. R4-06 added
   the `:ailh-orchestration-conformance` suite covering deterministic
   scheduling, DAG validation, durable recovery, approvals, skill selection, and
-  cross-module dependency guards.
+  cross-module dependency guards. R5-01 extracted observability into
+  `src/observability/` (`ailh-observability`); R5-02 extracted the runtime
+  composition root into `src/runtime/` (`ailh-runtime`) and extracted
+  `ailh-product-adapter` into its own ASDF system so runtime and control consume
+  it one-way.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -410,10 +415,11 @@ demonstrate the complete path end-to-end offline.
 | Orchestration core, tasks/DAG, coordination, subagents | `src/orchestration/` (`ailh-orchestration`) |
 | Skill definitions, registries, selection, catalogs, lazy loading, descriptor adapter | `src/skills/` (`ailh-skills`) |
 | Durable sequential/versioned workflows, approvals, timers/signals, retries/compensation, projections, workflow codecs | `src/workflow/` (`ailh-workflow`) |
-| Product adapter (orchestration runtime, model tools, projections, workflow loading) | `src/control/product-adapter/` (`ailh-product-adapter`) |
+| Product adapter (orchestration runtime, model tools, projections, workflow loading) | `src/control/product-adapter/` (`ailh-product-adapter` standalone system) |
 | MCP/LSP and external integrations | `src/integrations/` (`ailh-integrations`) |
 | Observability event/span bridge, OTLP exporters, provenance/cost hooks, evaluation/quality seams | `src/observability/` (`ailh-observability`) |
-| Runtime, management, control, services, protocols, product adapter | `src/control/` (`ailh-control`) |
+| Runtime composition root, profile/config normalization, capability registration, runtime reports | `src/runtime/` (`ailh-runtime`) |
+| Management, control, services, protocols | `src/control/` (`ailh-control`) |
 | CLI and interactive interfaces | `src/cli/` (`ailh-cli`) |
 | Full product umbrella | `ailh-product` |
 | Emacs interface | `emacs/` |This table is a starting point for positioning and is not a forced layering. If the change spans multiple modules, first check the dependency direction and compatibility;
@@ -429,7 +435,7 @@ t/
 ├── support/                   # shared helpers, conformance sample module, test plugins, mock servers
 ├── fixtures/                  # deterministic test data
 ├── kernel/, foundation/, llm/, content/, security/, execution/, tools/, builtins/, agent/,
-│   session/, agent-lifecycle/, orchestration/, integrations/, observability/,
+│   session/, agent-lifecycle/, orchestration/, integrations/, observability/, runtime/,
 │   control/, cli/, plugins/, acceptance/, conformance/, architecture/
 ├── property/                  # property-style invariants (:ailh-property)
 ├── portability/               # adapter/encoding portability (:ailh-portability)
@@ -461,6 +467,15 @@ uncertain policy handling, timeout/cancellation, sandbox/quota/isolation
 policy, audit correlation, external adapter errors, and portability
 boundaries. `ailh-tools` tests stay under `t/tools/`, and first-party built-in
 tool tests live under `t/builtins/`.
+
+Runtime composition changes must extend
+`t/runtime/runtime-composition-tests.lisp` (`:ailh-runtime`) and keep the
+existing assembly/profile tests in `t/runtime/runtime-m19-tests.lisp`
+(`:ailh-runtime-m19`). Composition tests should exercise profile/config
+normalization, capability registration/plugins, context wiring, and
+runtime-effective/diagnostic reports without live providers; architecture tests
+enforce that capability modules never reference `ailh-runtime` and that runtime
+depends one-way on `ailh-product-adapter` and capability systems.
 
 Observability changes must extend
 `t/observability/observability-tests.lisp` (`:ailh-observability`), covering

@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02
 from the current production tree:
 
 | Metric | Baseline |
@@ -113,9 +113,12 @@ internal helpers non-exported, reducing orchestration to its approved
 474-export facade; R5-01 extracted observability into the standalone
 `ailh-observability` system (`src/observability/`), preserving its existing 38
 exports and adding provenance/cost records, hooks, conditions, and aggregation
-(89 exports total). The current baseline is 474 orchestration exports, 102
-workflow exports, 56 skills exports, 89 observability exports, and 5650 total
-exports. The reviewed mapping and approved split budgets are in the
+(89 exports total); R5-02 moved the runtime composition root to `src/runtime/`
+(`ailh-runtime`) and promoted `ailh-product-adapter` to its own ASDF system,
+with no package, export, edge, file, or line-count changes. The current baseline
+is 474 orchestration exports, 102 workflow exports, 56 skills exports, 89
+observability exports, and 5650 total exports. The reviewed mapping and
+approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots

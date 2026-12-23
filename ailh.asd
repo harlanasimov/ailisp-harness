@@ -11,7 +11,7 @@
     (dolist (name '("ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content" "ailh-security" "ailh-execution"
                     "ailh-tools" "ailh-execution-adapters" "ailh-builtins" "ailh-agent" "ailh-persistence" "ailh-session"
                     "ailh-agent-lifecycle" "ailh-orchestration" "ailh-skills" "ailh-workflow"
-                    "ailh-integrations" "ailh-observability" "ailh-control" "ailh-cli"
+                    "ailh-integrations" "ailh-observability" "ailh-product-adapter" "ailh-runtime" "ailh-control" "ailh-cli"
                     "ailh-product" "ailh-plugin-example" "ailh-tests"))
       (let ((asd (merge-pathnames (concatenate 'string name ".asd") directory)))
         (when (probe-file asd)

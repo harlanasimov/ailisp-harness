@@ -1106,7 +1106,7 @@ Tasks:
 
 Delivered:
 
-- New `ailh-runtime` ASDF system (`src/control/runtime/package.lisp`,
+- New `ailh-runtime` ASDF system (`src/runtime/package.lisp`,
   `conditions.lisp`, `config.lisp`, `runtime.lisp`) with `runtime-configuration`,
   `make-runtime-config`, `runtime-config-from-profile-plist`,
   `runtime-config-schema`, sanitized `runtime-config-effective-plist`,

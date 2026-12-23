@@ -4226,7 +4226,7 @@ code moves, otherwise new modules can recreate the same coupling.
   | L2 | `integrations` | `src/integrations/` |
   | L2 | `observability` | `src/observability/` (extracted from `src/control/observability/` in R5-01) |
   | L2 | future `memory` / `governance` / `dsl` | No current directory; add only through M36/M39/M37 after gates |
-  | L3 | `runtime` / `management` / `services` / `protocols` | `src/control/runtime/`, `management/`, `services/`, `protocols/` (extract in R5) |
+  | L3 | `runtime` / `management` / `services` / `protocols` | `src/runtime/` (extracted R5-02), `src/control/management/`, `src/control/services/`, `src/control/protocols/` (extract in R5) |
   | L3 | `control` | `src/control/` root and `src/control/host-services/` (host/plane/client/transport/inspect/human commands) |
   | L4 | `cli` / workbench / tests / operations | `src/cli/`, `emacs/`, `t/`, `scripts/`; future `src/devtools/` |
   | Umbrella | `product` / example | `ailh.asd`, `ailh-product`, `plugins/example/` |
@@ -5738,3 +5738,64 @@ control as its owner and made boundaries hard to enforce.
 - Evaluation and quality remain intentionally unimplemented seams; future
   modules must add versioned schemas/migrations and offline tests without
   adding evaluator/model dependencies to `ailh-observability`.
+
+## ADR-0126: Extract the runtime composition root and standalone product-adapter system (R5-02)
+
+**Status:** Accepted (R5-02)
+
+**Context:** `ailh-runtime` was a module inside `ailh-control.asd` even though it
+already acted as the composition root above capability systems. The runtime
+package depends on the application-layer `ailh-product-adapter` package, which
+was also hosted inside `ailh-control.asd`. Extracting runtime into its own ASDF
+system therefore required making `ailh-product-adapter` independently loadable
+to avoid an ASDF cycle between runtime and control. Capability modules must not
+depend on the composition root, and existing control/services/CLI callers must
+keep working through the same `ailh-runtime` package API.
+
+**Decision:**
+
+- Move the runtime sources from `src/control/runtime/` to `src/runtime/` and
+  define the standalone `ailh-runtime` ASDF system with serial components
+  `package`, `conditions`, `config-normalize`, `config`, `capabilities`,
+  `runtime`, and `runtime-report`.
+- Define `ailh-runtime` dependencies explicitly on the capability systems it
+  composes plus `ailh-product-adapter`: kernel, foundation, LLM, content,
+  security, execution, tools, execution-adapters, builtins, agent, session,
+  agent-lifecycle, orchestration, skills, workflow, integrations, and
+  product-adapter. It has no dependency on control, services, management,
+  protocols, observability, CLI, or product.
+- Promote `ailh-product-adapter` to its own `ailh-product-adapter.asd` system
+  (source remains `src/control/product-adapter/`) depending only on kernel,
+  tools, agent, session, orchestration, skills, and workflow. Remove both the
+  `product-adapter` and `runtime` modules from `ailh-control.asd`; make
+  `ailh-control`, `ailh-product`, and the root load list depend on the new
+  systems, and include them in clean compilation/coverage load sequences.
+- Preserve the `ailh-runtime` package, conditions, config normalization,
+  capability protocol/plugins, assembly behavior, context keys, agent factory,
+  and runtime report APIs, so existing CLI/control/service callers require no
+  source changes.
+- Add `t/runtime/runtime-composition-tests.lisp` (`:ailh-runtime`, with
+  `:ailh-runtime-m19` nested beneath it) covering composition assembly,
+  capability defaults and custom registrations, capability plugin start/stop,
+  context wiring, effective config/diagnostics/bundle reports, and
+  profile/config normalization/schema/error behavior. Move the existing M19
+  runtime tests into `t/runtime/` and register a `runtime` test module.
+- Add R5-02 architecture guards verifying `src/runtime/` ownership, removal of
+  `src/control/runtime/`, standalone ASDF systems and dependency direction
+  (runtime not imported by capability modules; product-adapter not importing
+  runtime/control), control/product/root wiring, and documentation tokens.
+- Update architecture, developer guide, contract inventory, package dependency
+  graph, baseline, roadmap, split plan, and this ADR. No public runtime API,
+  CLI, profile, session, event, or durable format changes are introduced.
+
+**Consequences:**
+
+- Runtime is independently loadable as the composition root and cannot be
+  imported by capability modules; control, services, and CLI consume it
+  one-way, while product-adapter is a standalone application-layer system.
+- Existing runtime behavior and callers remain unchanged; package graph edges
+  and exports are unchanged, so the production package baseline stays at 38
+  packages, 209 edges, 0 cycles, and 5,650 exported symbols.
+- `ailh-product-adapter` source remains under `src/control/product-adapter/`
+  until the R5-04 control/services/protocols split revisits application paths;
+  only its ASDF ownership changes.

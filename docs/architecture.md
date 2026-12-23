@@ -38,7 +38,9 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-workflow` | `src/workflow/` | durable sequential and versioned DAG workflows, approvals, timers/signals, retry/compensation, projections, and workflow persistence codecs |
 | `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
 | `ailh-observability` | `src/observability/` | span/event bridge, OTLP/HTTP JSON exporters, provenance/cost hooks, and evaluation/quality extension seams |
-| `ailh-control` | `src/control/` | runtime, management, control plane, services, protocols, product adapter |
+| `ailh-product-adapter` | `src/control/product-adapter/` | application-layer orchestration, workflow, and skill product adapter |
+| `ailh-runtime` | `src/runtime/` | runtime composition root: profile/config normalization, system assembly, capability registration, and reports |
+| `ailh-control` | `src/control/` | management, control plane, services, protocols |
 | `ailh-cli` | `src/cli/` | CLI and interactive interfaces |
 | `ailh-product` | all of the above | complete product umbrella |
 
@@ -47,8 +49,8 @@ product entry point (`ailh`) and loads the sibling system definitions.
 `ailh-tests` (`ailh-tests.asd`) holds the FiveAM suite and test dependencies.
 Tests are organized under `t/` by module (`kernel/`, `foundation/`, `llm/`,
 `execution/`, `tools/`, `builtins/`, `agent/`, `session/`, `agent-lifecycle/`,
-`orchestration/`, `integrations/`, `control/`, `cli/`, `plugins/`,
-`acceptance/`, `architecture/`), with shared helpers in `t/support/`,
+`orchestration/`, `integrations/`, `observability/`, `runtime/`, `control/`,
+`cli/`, `plugins/`, `acceptance/`, `architecture/`), with shared helpers in `t/support/`,
 deterministic data in `t/fixtures/`, dedicated `conformance/`, `property/`,
 `portability/`, and `stress/` suites, and the `ailh-conformance-sample` fixture
 in `t/support/`. `ailh-plugin-example` (`ailh-plugin-example.asd`) is an
@@ -84,8 +86,8 @@ is explicit. The architecture decision is recorded in ADR-0101.
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
 | L2 Capability domain | `observability` | `src/observability/` (`ailh-observability`) | Extracted in R5-01: event/span/metric bridge, OTLP exporters, provenance/cost hooks, and future evaluation/quality seams; generic telemetry context remains in foundation |
 | L2 Capability domain | future `memory` / `governance` / `dsl` | No current source directory | Add only through their roadmap tasks (M36/M39/M37) after boundary gates |
-| L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; imports public orchestration/skills/workflow and tools/agent/session/platform/kernel APIs only |
-| L3 Application and control | `runtime` | `src/control/runtime/` (`ailh-runtime`) | Extract composition root to `src/runtime/` in R5 |
+| L3 Application and control | `product-adapter` | `src/control/product-adapter/` (`ailh-product-adapter`) | R4-02 moved product runtime, model-tool wiring, and product projections out of orchestration; R5-02 extracted it into its own ASDF system so runtime can depend on it one-way; imports public orchestration/skills/workflow and tools/agent/session/platform/kernel APIs only |
+| L3 Application and control | `runtime` | `src/runtime/` (`ailh-runtime`) | Extracted in R5-02: composition root with profile/config normalization, system assembly, capability registration, and runtime reports; depends on capability systems and `ailh-product-adapter`, never imported by capability modules |
 | L3 Application and control | `management` | `src/control/management/` (`ailh-management`) | Extract to `src/management/` in R5 |
 | L3 Application and control | `services` | `src/control/services/` (`ailh-services`) | Extract application facade to `src/services/` in R5 |
 | L3 Application and control | `protocols` | `src/control/protocols/` (`ailh-protocols`) | Extract ACP/SDK/JSON-RPC/control wire adapters in R5 |
@@ -139,6 +141,11 @@ Capability-specific target edges:
   control/runtime/services/CLI packages.
 - `observability` imports foundation telemetry plus event/persistence protocols;
   it does not import `control` or concrete exporters from domain code.
+- `runtime` is the composition root: it imports capability systems and
+  `ailh-product-adapter`, and never imports `control`, `services`, `management`,
+  `protocols`, `observability`, `cli`, or `product`. Capability modules never
+  import `ailh-runtime`; `product-adapter` imports public capability/protocol
+  APIs only and never imports runtime, control, or services.
 - Future `memory` and `governance` modules import foundation, security,
   persistence, and their declared domain protocols; they do not extend
   `session` or `control` internals.
@@ -146,7 +153,9 @@ Capability-specific target edges:
 The current repository has known legacy edges (for example
 `ailh-builtins` to `ailh-execution-adapters` and `ailh-integrations` to
 `ailh-llm-providers`). Observability was extracted from `ailh-control` in R5-01
-and now depends only on kernel, foundation, and session protocols. R0-03
+and now depends only on kernel, foundation, and session protocols; R5-02
+extracted `ailh-runtime` and promoted `ailh-product-adapter` to a standalone
+system so the composition root no longer lives inside `ailh-control`. R0-03
 records the remaining edges as explicit temporary exceptions and removes them
 according to the roadmap gates; new violations must fail. The
 R0-02 package dependency baseline and the offline cycle check are documented in
@@ -625,7 +634,7 @@ creating a new runtime layer:
 M19 added a default runtime assembly layer and Profile v2 so normal CLI/control
 agents use configured tools, MCP/LSP integrations, and context governance:
 
-- new `ailh-runtime` ASDF system (`src/control/runtime/`) with validated
+- new `ailh-runtime` ASDF system (`src/runtime/`, extracted in R5-02) with validated
   `runtime-configuration`, `runtime-config-from-profile-plist`,
   `runtime-config-schema`, `runtime-config-effective-plist`, `runtime`,
   `make-runtime`, `runtime-create-agent`, `runtime-make-agent-factory`,
@@ -643,7 +652,7 @@ agents use configured tools, MCP/LSP integrations, and context governance:
   of empty tool registry/executor; runtime context keys expose the registry and
   executor for plugin tool contributions;
 - effective config/schema/diagnostics CLI integration and the
-  `:ailh-runtime-m19` FiveAM suite covering profile validation/redaction,
+  `:ailh-runtime-m19` FiveAM suite (`t/runtime/`) covering profile validation/redaction,
   mock MCP tool loops, plugin-style tool contribution, workspace instructions,
   context policies, malformed server isolation, LSP tools, and tool filters.
 
@@ -926,7 +935,9 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, and retained subagents (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP client/manager, and guarded integration tools |
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
-| `ailh-control` | `src/control/` | Default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and product adapter |
+| `ailh-product-adapter` | `src/control/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
+| `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
+| `ailh-control` | `src/control/` | Management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), event handlers, transport/client; depends one-way on standalone `ailh-runtime` and `ailh-product-adapter` |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
 | `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
 | `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
@@ -1419,9 +1430,11 @@ The M23 product runtime, durable orchestration projections, and model-tool
 wiring moved out of orchestration in R4-02; product/runtime glue now lives in
 `src/control/product-adapter/` (`ailh-product-adapter`) and consumes the
 `ailh-skills` and `ailh-workflow` facades for skills, workflow definitions, and
-projections.
+projections. R5-02 extracted this module into its own `ailh-product-adapter`
+ASDF system so `ailh-runtime` can depend on it without a control dependency
+cycle.
 
-Load order inside `ailh-control` starts with the `product-adapter` module:
+Load order inside `ailh-product-adapter` is serial:
 
 1. `package.lisp` — exports the approved 35-symbol product adapter facade.
 2. `support.lisp` — shared target/task/projection helpers and local condition
@@ -1435,7 +1448,8 @@ Load order inside `ailh-control` starts with the `product-adapter` module:
 6. `projection.lisp` — durable orchestration/task/job/workflow/handoff/
    supervisor projections.
 
-The remaining `ailh-control` modules load serially:
+With `ailh-product-adapter` and `ailh-runtime` loaded as standalone systems,
+load order inside `ailh-control` is serial:
 
 1. `package.lisp` — exports the public control, protocol, host, and transport API.
 2. `conditions.lisp` — control-plane and protocol/approval/host condition hierarchy.
@@ -1501,7 +1515,9 @@ Load order inside `ailh-builtins` (`src/builtins/`) is serial:
 10. `interaction.lisp` — `ask_user_question` and `read_artifact` handlers.
 11. `catalog.lisp` — built-in catalog registration and per-tool permissions.
 
-Load order inside `ailh-runtime` is serial:
+`ailh-runtime` is a standalone ASDF system (`src/runtime/`, extracted in
+R5-02) depending on capability systems and `ailh-product-adapter`. Load order
+inside `ailh-runtime` is serial:
 
 1. `package.lisp` — exports runtime conditions, config, assembly, context keys,
    capability, and agent-factory API.
@@ -1707,13 +1723,13 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-orchestration` | Durable task DAG, planning/jobs, isolated and managed/fork subagents, coordination, and durable orchestration records |
 | `ailh-skills` | Skill definitions/registries, deterministic selection, prompt rendering, safe `skill.sexp` loading, layered catalogs, lazy loader tool binding, context helpers, and skill definition descriptor adapter |
 | `ailh-workflow` | Durable sequential and versioned DAG workflows: definitions/registries, prompt templates, approvals, cancellation, timers/signals, retries/compensation, durable events/projections, and workflow persistence codecs |
-| `ailh-product-adapter` | Application-layer orchestration product adapter: runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 |
+| `ailh-product-adapter` | Standalone application-layer orchestration product adapter (`ailh-product-adapter.asd`, source under `src/control/product-adapter/`): runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 and extracted from `ailh-control.asd` in R5-02 |
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
 | `ailh-builtins` | Built-in tool definitions/handlers, web config/policy over shared HTTP transport, catalog registration and permissions |
 | `ailh-control` | Control-plane registries, versioned control protocol/host, sessions/agents/runs, live assistant/tool event bridge, human-command registry, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
-| `ailh-runtime` | Profile v2 runtime config/schema, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
+| `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): Profile v2 runtime config/schema and normalization, capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp), streaming one-shot/interactive runs, terminal approvals/questions, slash commands, TUI facade, stdio control server, exit codes |
 | `ailh-plugin-example` | Example plugin and its greeting service |
 | `ailh-tests` | FiveAM test suites and runner |
@@ -4290,8 +4306,8 @@ construction behind a versioned capability registry.
   custom providers can replace defaults), passes effective security/execution
   objects in the build context, installs providers/agent manager into context,
   and reports capability ids and agent-manager state in effective configuration
-  and diagnostics. `ailh-runtime` now depends on
-  `ailh-agent-lifecycle`.
+  and diagnostics. The standalone `ailh-runtime` system now depends on
+  `ailh-agent-lifecycle` (and, since R5-02, `ailh-product-adapter`).
 
 ### M34 boundaries and limitations
 
@@ -5078,10 +5094,11 @@ See [observability.md](observability.md).
 
 ## Default runtime assembly and Profile v2 (M19)
 
-`ailh-runtime` sits above the capability systems and below the CLI. It
-does not add kernel knowledge: it composes existing prompt/context, tool
-pipeline, session, orchestration, and integrations systems into the default
-agent runtime.
+`ailh-runtime` sits above the capability systems and below the CLI as a
+standalone system (`src/runtime/`, extracted in R5-02). It does not add kernel
+knowledge: it composes existing prompt/context, tool pipeline, session,
+orchestration, product-adapter, and integrations systems into the default agent
+runtime, and capability modules never import it.
 
 - `runtime-configuration` is built by `make-runtime-config` or
   `runtime-config-from-profile-plist`. It resolves workspace roots/directories

@@ -27,6 +27,8 @@
                       "ailh-orchestration"
                       "ailh-integrations"
                       "ailh-observability"
+                      "ailh-product-adapter"
+                      "ailh-runtime"
                       "ailh-control"
                       "ailh-cli"
                       "ailh-product"
