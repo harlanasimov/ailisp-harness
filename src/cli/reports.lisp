@@ -33,10 +33,12 @@
                             (getf summary :targets))
                     (getf summary :fallback-on))))
         (when context
-          (format stream "Context: configured=~A model=~A effective=~A output-reserve=~A pressure=~A critical=~A~%"
+          (format stream "Context: configured=~A (~A) model=~A effective=~A source=~A output-reserve=~A pressure=~A critical=~A~%"
                   (getf context :configured-window)
+                  (if (getf context :configured-explicit-p) "explicit" "auto")
                   (or (getf context :model-context-window) "unknown")
                   (getf context :effective-window)
+                  (or (getf context :budget-source) "default")
                   (getf context :output-reserve)
                   (getf context :pressure-threshold)
                   (getf context :critical-threshold)))

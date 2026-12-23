@@ -14,7 +14,7 @@
         (config-field-spec :provider-id :symbol :allow-nil t)
         (config-field-spec :model :string :allow-nil t)
         (config-field-spec :system-prompt :string :allow-nil t)
-        (config-field-spec :max-turns :positive-integer :default 8)
+        (config-field-spec :max-turns :positive-integer :default 24)
         (config-field-spec :auth-token :string :allow-nil t :secret-p t)
         (config-field-spec :composition :enum :choices '(:headless :tui :serve) :normalizer :keyword)))
 (register-default-config-domain :profile-control
@@ -48,17 +48,17 @@
   (list
    (list :name :headless
          :description "Non-interactive CLI profile (workspace-write, interactive approval prompt)."
-         :values (list :max-turns 8
+         :values (list :max-turns 24
                        :sandbox-mode :workspace-write
                        :approval-policy :ask))
    (list :name :tui
          :description "Interactive TUI profile with a larger default turn budget."
-         :values (list :max-turns 12
+         :values (list :max-turns 32
                        :sandbox-mode :workspace-write
                        :approval-policy :ask))
    (list :name :serve
          :description "Long-lived control server profile (read-only sandbox, fail-closed approval)."
-         :values (list :max-turns 8
+         :values (list :max-turns 24
                        :sandbox-mode :read-only
                        :approval-policy :never)))
   "Shipped profile compositions selectable with --composition or :composition.")
@@ -318,7 +318,7 @@ Composition selection comes from COMPOSITION, then profile :COMPOSITION, then
            (layers '())
            (priority 0)
            (defaults (list :id "default"
-                           :max-turns 8
+                           :max-turns 24
                            :sandbox-mode :workspace-write
                            :approval-policy :ask
                            :allow-network-p nil

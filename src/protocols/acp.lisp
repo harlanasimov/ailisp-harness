@@ -35,7 +35,7 @@
   `(with-lock ((%acp-server-writer-mutex ,server))
      ,@body))
 
-(defun make-acp-server (&key host service adapter provider-id model system-prompt (max-turns 8))
+(defun make-acp-server (&key host service adapter provider-id model system-prompt (max-turns 24))
   "Create an ACP stdio server backed by HOST, SERVICE, or an existing CONTROL-ADAPTER."
   (when (> (count-if #'identity (list host service adapter)) 1)
     (error 'protocol-adapter-error

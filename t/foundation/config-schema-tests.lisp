@@ -154,7 +154,7 @@
       (let ((context-field
               (find :context-window (getf runtime-schema :context)
                     :key (lambda (entry) (getf entry :key)))))
-        (is (= 8192 (getf context-field :default)))))
+        (is (= 32768 (getf context-field :default)))))
     (signals invalid-management-profile
       (validate-profile-plist '(:unknown 1)))
     (signals invalid-runtime-config

@@ -32,10 +32,10 @@ check :OK/:ERROR uniformly; no control-host internals are referenced."
    (provider-id :initarg :provider-id :initform nil :reader control-adapter-provider-id)
    (model :initarg :model :initform nil :reader control-adapter-model)
    (system-prompt :initarg :system-prompt :initform nil :reader control-adapter-system-prompt)
-   (max-turns :initarg :max-turns :initform 8 :reader control-adapter-max-turns))
+   (max-turns :initarg :max-turns :initform 24 :reader control-adapter-max-turns))
   (:documentation "Adapter that authenticates and translates protocol calls over a CONTROL-HOST."))
 
-(defun make-control-adapter (&key host service token provider-id model system-prompt (max-turns 8))
+(defun make-control-adapter (&key host service token provider-id model system-prompt (max-turns 24))
   "Create a CONTROL-ADAPTER for HOST or SERVICE with optional agent defaults."
   (when (and host service)
     (error 'protocol-adapter-error

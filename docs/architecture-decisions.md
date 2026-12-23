@@ -536,7 +536,7 @@ session state (M5).
 **Decision:** Introduce a separate `ailh-agent` system depending on
 kernel, tools, and LLM. An `agent` owns its context, provider id, model,
 `conversation`, tool registry/executor, `agent-trace-log`, turn budget
-(`max-turns`, default 8), request options (temperature/max-tokens), and
+(`max-turns`, default 24), request options (temperature/max-tokens), and
 retry/timeout settings. `run-agent` enforces a reentrancy guard, resets it in
 `unwind-protect`, and runs up to `max-turns` turns:
 

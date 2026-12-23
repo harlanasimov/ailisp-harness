@@ -120,7 +120,7 @@ Create `profile-deepseek.sexp` (never put API keys in a profile):
  :provider-id :deepseek
  :model "deepseek-chat"
  :system-prompt "You are a concise assistant."
- :max-turns 8)
+ :max-turns 24)
 ```
 
 Run a one-shot prompt or interactive chat:
@@ -363,8 +363,8 @@ keys in the profile or wrapper file.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-19517 FiveAM checks (19515 pass, 2 opt-in live-provider skips), 7 Emacs ERT
-tests, coverage gate (66.6%), and reproducible release checks. The suite
+19540 FiveAM checks (19538 pass, 2 opt-in live-provider skips), 7 Emacs ERT
+tests, coverage gate (66.7%), and reproducible release checks. The suite
 includes focused acceptance, live-acceptance, market-MCP health, docs
 consistency, repository compliance, property, portability, stress, and
 M32–M35 checks. Test reports are written to `build/reports/` and coverage

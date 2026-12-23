@@ -159,7 +159,7 @@
       :session-id (%param params :session-id nil)
       :title (%param params :title nil)
       :system-prompt (%param params :system-prompt nil)
-      :max-turns (%param params :max-turns 8)
+      :max-turns (%param params :max-turns 24)
       :streaming-p (%require-boolean params :streaming-p :default nil))
      (agent-summary-data (control-host-plane host) (%param params :id nil)))
     (:agent/list (agents-data (control-host-plane host)))

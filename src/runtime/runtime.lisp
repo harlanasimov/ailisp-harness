@@ -49,6 +49,44 @@
   (check-type runtime runtime)
   (%runtime-closed-p runtime))
 
+(defun %runtime-model-context-window (context model provider-id)
+  (when (and (stringp model) (plusp (length model)))
+    (handler-case
+        (let* ((registry (context-provider-registry context))
+               (selected (or provider-id (first (provider-registry-ids registry))))
+               (provider (and selected
+                              (provider-registry-find registry selected))))
+          (when provider
+            (model-capability-context-window
+             (provider-model-capability provider model))))
+      (provider-registry-missing () nil)
+      (error () nil))))
+
+(defun %runtime-context-budget-for-model (runtime model &key provider-id)
+  (%runtime-context-budget
+   (runtime-config runtime)
+   (%runtime-model-context-window (runtime-context runtime) model provider-id)))
+
+(defun %runtime-register-model-budgets (registry config context)
+  (handler-case
+      (let ((provider-registry (context-provider-registry context)))
+        (dolist (provider-id (provider-registry-ids provider-registry))
+          (handler-case
+              (let ((provider (provider-registry-find provider-registry provider-id)))
+                (dolist (capability (provider-model-capabilities provider))
+                  (let ((model (model-capability-model capability))
+                        (window (model-capability-context-window capability)))
+                    (when (and (stringp model) (plusp (length model))
+                               (integerp window) (plusp window))
+                      (context-budget-register
+                       registry model
+                       (%runtime-context-budget
+                        config window
+                        :name (format nil "~A/~A" provider-id model)))))))
+            (error () nil))))
+    (provider-registry-missing () nil)
+    (error () nil)))
+
 (defun context-runtime (context)
   "Return the RUNTIME installed in CONTEXT, or NIL."
   (check-type context context)
@@ -397,13 +435,8 @@
                               effective-execution))
           (setf budget-registry
                 (make-context-budget-registry
-                 :default-budget
-                 (make-context-budget
-                  :name (runtime-config-id config)
-                  :context-window (runtime-config-context-window config)
-                  :output-reserve (runtime-config-output-reserve config)
-                  :pressure-threshold (runtime-config-pressure-threshold config)
-                  :critical-threshold (runtime-config-critical-threshold config))))
+                 :default-budget (%runtime-context-budget config nil)))
+          (%runtime-register-model-budgets budget-registry config context)
           (setf compaction-policy
                 (make-compaction-policy
                  :keep-recent-turns (runtime-config-keep-recent-turns config)

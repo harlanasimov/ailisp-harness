@@ -413,3 +413,95 @@
         (when runtime
           (ailh-kernel:with-cleanup-errors-ignored
             (runtime-close runtime)))))))
+
+(test runtime-context-budget-follows-model-capability
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (context (make-context))
+           (provider (make-provider-from-config
+                      (list :kind :openai-compatible
+                            :id :cap
+                            :model "auto-model"
+                            :credential-env "R505_MISSING_KEY"
+                            :model-capabilities
+                            (list (list :model "auto-model"
+                                        :context-window 64000
+                                        :supports-tools-p t)))))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (install-provider-registry
+       context (make-provider-registry :providers (list provider)))
+      (flet ((profile-config (&rest context-plist)
+               (runtime-config-from-profile-plist
+                (list :id "r505-budget"
+                      :workspace-root (namestring workspace)
+                      :workspace-directory (namestring workspace)
+                      :bundles '(:builtin-tools :workspace-instructions :orchestration)
+                      :disabled-bundles '(:mcp :lsp)
+                      :context context-plist)
+                :base-directory directory
+                :id "r505-budget"))
+             (agent-budget (runtime model)
+               (let* ((agent (runtime-create-agent
+                              runtime
+                              :provider-id :cap
+                              :model model
+                              :max-turns 1))
+                      (meter (context-governor-token-meter
+                              (agent-context-controller agent))))
+                 (token-meter-budget meter))))
+        (unwind-protect
+             (progn
+               (let* ((config (profile-config :output-reserve 2048))
+                      (agent-budget-value nil))
+                 (setf runtime (make-runtime :context context :config config
+                                             :start-managers nil))
+                 (setf agent-budget-value (agent-budget runtime "auto-model"))
+                 (is (not (runtime-config-context-window-explicit-p config)))
+                 (is (= 32768 (runtime-config-context-window config)))
+                 (is (= 64000 (context-budget-context-window
+                               (context-budget-for-model
+                                (runtime-budget-registry runtime) "auto-model"))))
+                 (is (= 64000 (context-budget-context-window agent-budget-value)))
+                 (is (= 2048 (context-budget-output-reserve agent-budget-value)))
+                 (is (= 32768 (context-budget-context-window
+                               (agent-budget runtime "unknown-model"))))
+                 (is (not (getf (getf (runtime-effective-config runtime) :context)
+                                :context-window-explicit-p)))
+                 (let ((report (runtime-model-report runtime :provider-id :cap
+                                                     :model "auto-model")))
+                   (is (= 64000 (getf (getf report :context) :effective-window)))
+                   (is (eq :model-capability
+                           (getf (getf report :context) :budget-source))))
+                 (runtime-close runtime)
+                 (setf runtime nil))
+               (let* ((config (profile-config :context-window 6000
+                                              :output-reserve 1024)))
+                 (setf runtime (make-runtime :context context :config config
+                                             :start-managers nil))
+                 (let ((budget (agent-budget runtime "auto-model")))
+                   (is (runtime-config-context-window-explicit-p config))
+                   (is (= 6000 (context-budget-context-window budget)))
+                   (is (= 1024 (context-budget-output-reserve budget))))
+                 (let ((report (runtime-model-report runtime :provider-id :cap
+                                                     :model "auto-model")))
+                   (is (= 6000 (getf (getf report :context) :effective-window)))
+                   (is (eq :profile (getf (getf report :context) :budget-source)))
+                   (is (not (getf (getf report :context) :capped-p))))
+                 (runtime-close runtime)
+                 (setf runtime nil))
+               (let* ((config (profile-config :context-window 100000
+                                              :output-reserve 4096)))
+                 (setf runtime (make-runtime :context context :config config
+                                             :start-managers nil))
+                 (let ((budget (agent-budget runtime "auto-model")))
+                   (is (= 64000 (context-budget-context-window budget))))
+                 (let ((report (runtime-model-report runtime :provider-id :cap
+                                                     :model "auto-model")))
+                   (is (= 64000 (getf (getf report :context) :effective-window)))
+                   (is (eq :model-capability-capped
+                           (getf (getf report :context) :budget-source)))
+                   (is (getf (getf report :context) :capped-p)))))
+          (when runtime
+            (ailh-kernel:with-cleanup-errors-ignored
+              (runtime-close runtime))))))))

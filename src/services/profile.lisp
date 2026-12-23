@@ -17,7 +17,7 @@
    (provider-id :initarg :provider-id :initform nil :reader headless-profile-provider-id)
    (model :initarg :model :initform nil :reader headless-profile-model)
    (system-prompt :initarg :system-prompt :initform nil :reader headless-profile-system-prompt)
-   (max-turns :initarg :max-turns :initform 8 :reader headless-profile-max-turns)
+   (max-turns :initarg :max-turns :initform 24 :reader headless-profile-max-turns)
    (path :initarg :path :initform nil :reader headless-profile-path)
    (composition :initarg :composition :initform nil
                 :reader headless-profile-composition)
@@ -38,7 +38,7 @@
                                    provider-id
                                    model
                                    system-prompt
-                                   (max-turns 8)
+                                   (max-turns 24)
                                    path
                                    composition
                                    (plugin-directories '())
@@ -174,7 +174,7 @@ falls back to memory when no user state directory is available."
          (provider-id (getf form :provider-id))
          (model (getf form :model))
          (system-prompt (getf form :system-prompt))
-         (max-turns (getf form :max-turns 8))
+         (max-turns (getf form :max-turns 24))
          (auth-token (getf form :auth-token))
          (start-plugins (%profile-boolean form :start-plugins nil))
          (first-provider (and (listp providers) (first providers)))

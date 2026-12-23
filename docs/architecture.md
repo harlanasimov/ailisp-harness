@@ -2654,7 +2654,7 @@ validation before rejecting later appends with `session-log-frozen`.
 - `parallel-tool-execution-p` (default true) — schedule consecutive
   `:parallel-safe` tool calls concurrently on SBCL threads while keeping
   deterministic event/result order; `:exclusive` tools always run sequentially;
-- `max-turns` (default 8), `max-context-recoveries` (default 2), `temperature`,
+- `max-turns` (default 24), `max-context-recoveries` (default 2), `temperature`,
   `max-tokens`, `retry-policy`, and `timeout` — run settings;
 - `last-run-state` — the most recent `agent-run-state`.
 
@@ -4875,6 +4875,12 @@ runtime, and capability modules never import it.
   names, and context-window/compaction/spill/artifact options. Invalid values
   signal `invalid-runtime-config`; CLI profile loading wraps these as exit-code
   `4` profile errors.
+- Context budgets follow the selected model capability's `:context-window` when
+  the profile leaves `:context-window` unset; an explicit profile
+  `:context-window` is capped at the model capability and the model report
+  records whether the window is `:profile`, `:model-capability`, `:default`, or
+  `:model-capability-capped`. The schema fallback default is 32768, and the
+  primary agent `max-turns` default is 24 (TUI composition 32).
 - `make-runtime` constructs the prompt section registry, workspace instruction
   loader, budget registry, compaction/spill policies, content store (file store
   in the resolved cache artifacts directory by default; explicit `nil` for

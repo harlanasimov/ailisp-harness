@@ -118,7 +118,7 @@
     (is (typep (agent-tool-registry agent) 'tool-registry))
     (is (typep (agent-tool-executor agent) 'tool-executor))
     (is (typep (agent-trace agent) 'agent-trace-log))
-    (is (= 8 (agent-max-turns agent)))
+    (is (= 24 (agent-max-turns agent)))
     (is (typep (agent-retry-policy agent) 'retry-policy))
     (is (null (agent-temperature agent)))
     (is (null (agent-max-tokens agent)))

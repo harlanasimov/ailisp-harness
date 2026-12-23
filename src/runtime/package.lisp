@@ -72,6 +72,8 @@
                 #:provider-registry-ids
                 #:provider-registry-missing
                 #:model-capability-plist
+                #:model-capability-model
+                #:model-capability-context-window
                 #:provider-capability-catalog
                 #:provider-list-models
                 #:provider-config-summary
@@ -136,6 +138,8 @@
                 #:refresh-workspace-instructions
                 #:make-context-budget
                 #:make-context-budget-registry
+                #:context-budget-register
+                #:make-token-meter
                 #:make-token-meter-for-model
                 #:compaction-policy
                 #:make-compaction-policy)
@@ -324,6 +328,7 @@
    #:time-context-config-effective-plist
    #:time-context-prompt-text
    #:runtime-config-context-window
+   #:runtime-config-context-window-explicit-p
    #:runtime-config-output-reserve
    #:runtime-config-pressure-threshold
    #:runtime-config-critical-threshold

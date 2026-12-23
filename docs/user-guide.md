@@ -21,7 +21,7 @@ Output example: `ailisp-harness 0.3.1 (commit 65af6fd)`. The commit ID comes fro
  :session-directory "/tmp/ailisp-harness-sessions/"
  :plugin-directory "/path/to/ailisp-harness/plugins/"
  :start-plugins t
- :max-turns 8)
+ :max-turns 24)
 ```
 
 A generic secret-free starting point is
@@ -52,7 +52,7 @@ Use the persistent session directory (you can also use `--session-dir DIR` direc
  :provider-id :deepseek
  :model "deepseek-chat"
  :system-prompt "You are a concise assistant."
- :max-turns 8)
+ :max-turns 24)
 ```
 
 ```sh
@@ -86,7 +86,7 @@ Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible
 `examples/profiles/equity-research.sexp.example` combines a tool-capable LLM
 provider, `web_search`/`web_fetch` (Tavily), and a read-only market-data MCP
 server with the bundled `equity-research` skill. The profile enables
-`:allow-network-p t`, sets `:approval-policy :never`, raises `:max-turns` to 24
+`:allow-network-p t`, sets `:approval-policy :never`, raises `:max-turns` to 30
 and `:context-window` to 65536, disables write/shell/browser tools, auto-approves
 read-only MCP tools, and denies write/trade/order tool patterns.
 
@@ -496,7 +496,7 @@ Exit code:| code | meaning |
 | `:enabled-tools` / `:disabled-tools` | Runtime tool whitelist/blacklist (names are not case sensitive) |
 | `:web` | Web Tools Policy and Search Backend Configuration plist (see below) |
 | `:time-context` | Current date/time prompt context plist: `:enabled` (default `t`), `:timezones` (default `(:utc :us-eastern)`; supported `:utc`/`:us-eastern`/`:local`), `:market-session-p` (default `t`). Registers a dynamic `:TIME-CONTEXT` prompt section with UTC, DST-aware US Eastern time, optional local time, and the US equity weekday/session phase (regular session weekdays 09:30-16:00 ET; exchange holidays are not evaluated). Disable with `:enabled nil` |
-| `:context` | context budget/compression/spill/artifact configuration plist |`:context` key:`:context-window` (default 8192), `:output-reserve` (0), `:pressure-threshold` (0.75), `:critical-threshold` (0.9), `:keep-recent-turns` (1), `:keep-recent-events` (4), `:prune-tool-results` (`t`), ZZPROTECTE file artifact store, otherwise memory store).`:web` key:| key | description |
+| `:context` | context budget/compression/spill/artifact configuration plist |`:context` key:`:context-window` (default 32768; automatically follows the selected model context window when not set explicitly), `:output-reserve` (0), `:pressure-threshold` (0.75), `:critical-threshold` (0.9), `:keep-recent-turns` (1), `:keep-recent-events` (4), `:prune-tool-results` (`t`), ZZPROTECTE file artifact store, otherwise memory store).`:web` key:| key | description |
 | --- | --- |
 | `:enabled` | Whether to enable `web_fetch`/`web_search`, default `t` |
 | `:allowed-domains` | List of domain names allowed to be accessed (matching domain names and subdomains, default empty means no limit) |
@@ -550,7 +550,7 @@ Exit code:| code | meaning |
            :pressure-threshold 0.75
            :critical-threshold 0.9
            :spill-max-inline-bytes 4096)
- :max-turns 8)
+ :max-turns 24)
 ```
 
 MCP server key (M25.4 Newly added (see below): `:id`, `:transport` (`:stdio`/`:http`), `:command`, `:arguments`, `:environment` (Z ZPROTECTED7ZZ), `:working-directory`, `:url`, `:headers` (`(("Name" . "value"))`), `:timeout`, `:allow-tools` (supports tail `*`), `:deny-tools`, `:tool-loading-policy` (`:eager`/`:lazy`), `:auto-approve-read-only-p`, `:require-approval-for-writes-p`. M25.4 New: `:authorization` (HTTP only; plist `:type` for `:bearer`/`:oauth-client-credentials`/`:oauth-refresh`, `bearer` for `:token-env`, for OAuth `:token-url`/`:client-id`/`:client-secret-env`/`:refresh-token-env` (refresh)/`:scope`/`:audience`/`:client-auth-method` (`:body`/`:basic`)/`:timeout`; only environment variable names are allowed, and raw is prohibited `Authorization` header is used at the same time), `:roots` (configured root directory or `file://` URI list, standardized and exposed to the server), `:sampling-policy` (`:disabled` default/`:allow`), `:sampling-max-tokens` (1–32768, default 1024), `:elicitation-policy` (`:disabled` default/`:ask`). LSP server keys: `:id`, `:command`, `:arguments`, `:environment`, `:working-directory`, `:language-id`, `:workspace-roots`, `:timeout`.Security: The effective config in `config dump`/diagnosis only displays the environment variable name, header name and authorization type/URL/client-id/env name, and does not display the value; however, the literal environment/header value in the profile may still contain sensitive information, so please manage file permissions carefully. M25.4 Authorization tokens are only read from environment variables or injected credential handlers and are not written to configuration/valid configuration/diagnostics/error messages. MCP/LSP startup failure will be logged to diagnostics in isolation by server, and other servers will not be stopped.## 5. Use via Lisp APILoad the ASDF system (load `.asd` from repository):```lisp
@@ -613,7 +613,7 @@ Streaming calls support `provider-stream-v2`, v2 chunk/content block/accumulator
  :system-prompt "You are helpful."
  :tool-registry registry
  :tool-executor executor
- :max-turns 8)
+ :max-turns 24)
 ```
 
 - Tool definitions: `make-tool-definition`, `make-tool-parameter`, `make-tool-registry`, `tool-registry-register`.
@@ -719,7 +719,7 @@ Plug-ins can declare configuration schema, dependency/version constraints, servi
 ;; ACP stdio server over a control host (provider/model defaults required)
 (let* ((host *control-host*)
        (acp (ailh-protocols:make-acp-server
-             :host host :provider-id :fake :model "fake-model" :max-turns 8)))
+             :host host :provider-id :fake :model "fake-model" :max-turns 24)))
   ;; Usually called from CLI `serve acp` with streams:
   (ailh-protocols:acp-serve-stream
    acp :input *standard-input* :output *standard-output*))

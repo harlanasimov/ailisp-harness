@@ -9,6 +9,13 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added automatic model-capability context budgets: when a profile does not
+  explicitly set `:context-window`, runtime agents follow the selected model's
+  `:context-window`; explicit profile windows are capped at the model capability
+  and reported with a budget source. The schema fallback default is now 32768
+  tokens, and model reports include `:configured-explicit-p`, `:budget-source`,
+  and `:capped-p`.
+
 - Added `:time-context` runtime/profile configuration and a dynamic
   non-cacheable `:TIME-CONTEXT` prompt section injecting UTC and DST-aware US
   Eastern time (plus optional local time) and US equity weekday/session context
@@ -42,6 +49,12 @@ and the project uses Semantic Versioning. Detailed release notes live in
   `default-plugin-directories` for dual-location discovery.
 
 ### Changed
+
+- Raised the default primary agent and profile turn budget from 8 to 24 turns
+  (TUI composition 32, serve/headless 24), matching multi-step research
+  workflows such as equity analysis; the equity-research profile template now
+  uses 30 turns. Explicit low budgets (such as live acceptance cost caps and
+  subagent/workflow defaults) remain unchanged.
 
 - Renamed ASDF system `ailh-execution` to `ailh-execution-core` and its
   definition file to `ailh-execution-core.asd`, aligning system, package, and

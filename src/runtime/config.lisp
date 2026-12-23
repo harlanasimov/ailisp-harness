@@ -68,6 +68,8 @@
               :reader runtime-config-worktrees)
    (context-window :initarg :context-window :initform (%runtime-schema-default :runtime-context :context-window)
                    :reader runtime-config-context-window)
+   (context-window-explicit-p :initarg :context-window-explicit-p :initform nil
+                               :reader runtime-config-context-window-explicit-p)
    (output-reserve :initarg :output-reserve :initform (%runtime-schema-default :runtime-context :output-reserve)
                    :reader runtime-config-output-reserve)
    (pressure-threshold :initarg :pressure-threshold :initform (%runtime-schema-default :runtime-context :pressure-threshold)
@@ -160,7 +162,8 @@
                                  terminal
                                  run-code
                                  worktrees
-                                 (context-window (%runtime-schema-default :runtime-context :context-window))
+                                 (context-window nil context-window-supplied-p)
+                                 (context-window-explicit-p nil context-window-explicit-p-supplied-p)
                                  (output-reserve (%runtime-schema-default :runtime-context :output-reserve))
                                  (pressure-threshold (%runtime-schema-default :runtime-context :pressure-threshold))
                                  (critical-threshold (%runtime-schema-default :runtime-context :critical-threshold))
@@ -253,7 +256,15 @@
          (terminal-config (%runtime-normalize-terminal-config terminal))
          (run-code-config (%runtime-normalize-run-code-config run-code))
          (worktree-config (%runtime-normalize-worktree-config worktrees))
-         (context-window (%runtime-integer-option context-window "Context window" :minimum 1))
+         (raw-context-window
+           (if context-window-supplied-p
+               context-window
+               (%runtime-schema-default :runtime-context :context-window)))
+         (context-window (%runtime-integer-option raw-context-window "Context window" :minimum 1))
+         (explicit-window-p
+           (if context-window-explicit-p-supplied-p
+               (not (null context-window-explicit-p))
+               context-window-supplied-p))
          (output-reserve (%runtime-integer-option output-reserve "Output reserve" :minimum 0))
          (pressure-threshold (%runtime-real-option pressure-threshold "Pressure threshold"))
          (critical-threshold (%runtime-real-option critical-threshold "Critical threshold"))
@@ -332,6 +343,7 @@
                    :run-code run-code-config
                    :worktrees worktree-config
                    :context-window context-window
+                   :context-window-explicit-p explicit-window-p
                    :output-reserve output-reserve
                    :pressure-threshold pressure-threshold
                    :critical-threshold critical-threshold
@@ -369,6 +381,33 @@
       (maybe :spill-enabled :spill-enabled-p)
       (maybe :artifact-directory :artifact-directory))
     args))
+
+(defun %runtime-effective-context-window (config model-context-window)
+  "Return the effective context window for CONFIG given MODEL-CONTEXT-WINDOW.
+
+An explicitly configured :CONTEXT-WINDOW is capped at the model capability; when
+not explicitly configured, a known model context window is used automatically."
+  (let ((configured (runtime-config-context-window config)))
+    (cond
+      ((not (and (integerp model-context-window) (plusp model-context-window)))
+       configured)
+      ((runtime-config-context-window-explicit-p config)
+       (min configured model-context-window))
+      (t model-context-window))))
+
+(defun %runtime-context-budget (config model-context-window &key name)
+  "Build a CONTEXT-BUDGET for CONFIG using MODEL-CONTEXT-WINDOW when available."
+  (let* ((window (%runtime-effective-context-window config model-context-window))
+         (configured-reserve (runtime-config-output-reserve config))
+         (reserve (if (< configured-reserve window)
+                       configured-reserve
+                       (max 0 (1- window)))))
+    (make-context-budget
+     :name (or name (runtime-config-id config))
+     :context-window window
+     :output-reserve reserve
+     :pressure-threshold (runtime-config-pressure-threshold config)
+     :critical-threshold (runtime-config-critical-threshold config))))
 
 (defun runtime-config-from-profile-plist (plist &key (base-directory (uiop:getcwd))
                                                 (id "default") (source "profile"))
@@ -493,6 +532,7 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
            :run-code (runtime-config-run-code config)
            :worktrees (runtime-config-worktrees config)
            :context-window (runtime-config-context-window config)
+           :context-window-explicit-p (runtime-config-context-window-explicit-p config)
            :output-reserve (runtime-config-output-reserve config)
            :pressure-threshold (runtime-config-pressure-threshold config)
            :critical-threshold (runtime-config-critical-threshold config)
@@ -541,6 +581,7 @@ mode and policy values are validated by MAKE-RUNTIME-CONFIG."
               (namestring (runtime-config-subagent-session-directory config))))
    :context (list
              :context-window (runtime-config-context-window config)
+             :context-window-explicit-p (runtime-config-context-window-explicit-p config)
              :output-reserve (runtime-config-output-reserve config)
              :pressure-threshold (runtime-config-pressure-threshold config)
              :critical-threshold (runtime-config-critical-threshold config)

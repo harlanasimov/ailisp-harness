@@ -4,8 +4,8 @@
   :description "Context governance, compaction, spill, and artifact configuration."
   :fields
   (list
-        (config-field-spec :context-window :positive-integer :default 8192
-           :description "Model context window in tokens.")
+        (config-field-spec :context-window :positive-integer :default 32768
+           :description "Fallback model context window in tokens; when not set explicitly, runtime follows selected model capability.")
         (config-field-spec :output-reserve :non-negative-integer :default 0
            :description "Tokens reserved for model output.")
         (config-field-spec :pressure-threshold :real :minimum 0 :minimum-exclusive-p t :maximum 1

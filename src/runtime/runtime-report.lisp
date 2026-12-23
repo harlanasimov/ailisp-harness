@@ -43,7 +43,7 @@
                                event-log
                                session-handle
                                system-prompt
-                               (max-turns 8)
+                               (max-turns 24)
                                (streaming-p nil)
                                hooks)
   "Create an AGENT assembled from RUNTIME's tools, context, and managers.
@@ -59,7 +59,10 @@ session creation/checkpointing remains host-owned."
   (let* ((log (or event-log (make-session-log)))
          (effective-system (%runtime-combine-system-prompt runtime system-prompt))
          (agent-system (%runtime-prepare-system-prompt log effective-system))
-         (meter (make-token-meter-for-model (runtime-budget-registry runtime) model))
+         (meter (make-token-meter
+                 :model model
+                 :budget (%runtime-context-budget-for-model
+                          runtime model :provider-id provider-id)))
          (governor (make-context-governor
                     :token-meter meter
                     :compaction-policy (runtime-compaction-policy runtime)
@@ -101,7 +104,7 @@ session creation/checkpointing remains host-owned."
      :event-log (getf info :event-log)
      :session-handle (getf info :session-handle)
      :system-prompt (getf info :system-prompt)
-     :max-turns (or (getf info :max-turns) 8)
+     :max-turns (or (getf info :max-turns) 24)
      :streaming-p (not (null (getf info :streaming-p)))
      :hooks (getf info :hooks))))
 
@@ -307,7 +310,20 @@ is included; only availability is reported."
       (setf selected-data (%runtime-model-capability-data selected-capability))
       (let* ((config (runtime-config runtime))
              (cap-window (and selected-data (getf selected-data :context-window)))
-             (effective-window (or cap-window (runtime-config-context-window config)))
+             (configured-window (runtime-config-context-window config))
+             (explicit-window-p
+               (runtime-config-context-window-explicit-p config))
+             (effective-window
+               (%runtime-effective-context-window config cap-window))
+             (capped-p (and cap-window explicit-window-p
+                            (> configured-window cap-window)))
+             (window-source
+               (cond
+                 ((null cap-window) (if explicit-window-p :profile :default))
+                 ((and explicit-window-p (<= configured-window cap-window))
+                  :profile)
+                 (explicit-window-p :model-capability-capped)
+                 (t :model-capability)))
              (provider-catalog (and provider
                                     (handler-case
                                         (provider-capability-catalog provider)
@@ -343,9 +359,12 @@ is included; only availability is reported."
          (and selected-data (getf selected-data :supports-reasoning-p))
          :reasoning-effort (and summary (getf summary :reasoning-effort))
          :context
-         (list :configured-window (runtime-config-context-window config)
+         (list :configured-window configured-window
+               :configured-explicit-p explicit-window-p
                :model-context-window cap-window
                :effective-window effective-window
+               :budget-source window-source
+               :capped-p capped-p
                :output-reserve (runtime-config-output-reserve config)
                :pressure-threshold (runtime-config-pressure-threshold config)
                :critical-threshold (runtime-config-critical-threshold config)

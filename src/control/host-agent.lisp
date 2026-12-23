@@ -164,7 +164,7 @@ requests. SESSION-ID records optional session association for diagnostics."
             (if handle (session-handle-log handle) (make-session-log)))))
 
 (defun control-host-create-agent (host &key id provider-id model session-id
-                                       system-prompt (max-turns 8)
+                                       system-prompt (max-turns 24)
                                        (streaming-p nil) title)
   "Create and register a control-host agent, optionally bound to a durable session.
 

@@ -26,7 +26,7 @@
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
  :session-directory "/path/to/sessions/"
- :max-turns 8
+ :max-turns 24
  :system-prompt "You are a concise, careful assistant."
  :sandbox-mode :workspace-write
  :approval-policy :ask

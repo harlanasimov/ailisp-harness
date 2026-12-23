@@ -214,7 +214,7 @@
                         (max-context-recoveries 2)
                         (parallel-tool-execution-p t)
                         cancellation-token
-                        (max-turns 8) temperature max-tokens
+                        (max-turns 24) temperature max-tokens
                         (retry-policy (make-retry-policy)) timeout)
   "Create and validate an AGENT.
 

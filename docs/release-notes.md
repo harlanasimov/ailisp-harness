@@ -1,5 +1,30 @@
 # Release Notes
 
+## Unreleased — Model-aware context budgets and higher turn defaults
+
+### Changed
+
+- Context budgets now follow the selected model capability's `:context-window`
+  when a profile leaves `:context-window` unset. Explicit profile values are
+  honored up to the model capability and capped with a diagnostic budget source
+  when they exceed it. The schema fallback default increased from 8192 to 32768
+  tokens, and `runtime-model-report` / CLI `model` output now report whether the
+  window came from the profile, model capability, default, or a capped explicit
+  value.
+- Raised the primary agent and profile `:max-turns` default from 8 to 24 (TUI
+  composition 32; headless/serve 24), and the equity-research profile template
+  now uses 30 turns.
+
+### Verification
+
+- New runtime tests cover automatic model capability budgets, explicit profile
+  budgets, explicit windows exceeding model capability, unknown-model fallback,
+  budget-report fields, and agent token-meter selection. Existing schema, agent,
+  and CLI report tests were updated for the new defaults.
+- `./scripts/check.sh` passes with zero compiler warnings, 19540 FiveAM checks
+  (19538 pass, 2 opt-in live-provider skips, 0 failures), 7 Emacs ERT tests,
+  coverage gate (66.7%), and reproducible release checks.
+
 ## Unreleased — Current date/time prompt context
 
 ### Added
@@ -33,7 +58,7 @@
 - Added `examples/profiles/equity-research.sexp.example`: one copyable profile
   that combines a tool-capable DeepSeek provider, Tavily `web_search`/`web_fetch`,
   and a read-only market-data MCP server for US-listed equity research. It sets
-  `:allow-network-p t`, `:approval-policy :never`, a 24-turn budget, a 65536
+  `:allow-network-p t`, `:approval-policy :never`, a 30-turn budget, a 65536
   token context window, disabled write/shell/browser tools, and an MCP server
   configuration with restricted `:allow-tools`, write/trade/order `:deny-tools`,
   `:auto-approve-read-only-p t`, and `:require-approval-for-writes-p t`.

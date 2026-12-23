@@ -114,7 +114,7 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
                                        :provider-id provider-id
                                        :model model
                                        :system-prompt system-prompt
-                                       :max-turns (or max-turns 8))))))
+                                       :max-turns (or max-turns 24))))))
          (any-override-p
            (or provider-id model system-prompt max-turns auth-token runtime-overrides-p)))
     (if (not any-override-p)
