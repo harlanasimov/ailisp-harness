@@ -6253,3 +6253,59 @@ module ownership, and dependency direction.
 - Production metrics become 391 source files and 105373 production lines (eight
   new split files with package headers); packages, edges, cycles, and exports
   remain 38 / 204 / 0 / 5725, and the package dependency graph is unchanged.
+
+## ADR-0134: Split foundation config schema and application service files (R6-03)
+
+**Status:** Accepted (R6-03)
+
+**Context:** After R5 config/service extraction, `src/foundation/config/schema.lisp`
+(974 lines) combined schema field/domain/registry models and dumps with built-in
+normalizers and the validation/effective-value pipeline. Likewise,
+`src/services/application.lisp` (889 lines) combined application service model
+and construction, service profile resolution, control-host facade delegates,
+diagnostics/report/export logic, plugin/health management facades, orchestration
+helpers, and startup recovery. R6-03 requires splitting these files by
+responsibility while preserving public packages and tests, with no
+implementation logic remaining in facade files.
+
+**Decision:**
+
+- Split foundation config schema into three serial components in
+  `ailh-foundation.asd`:
+  - `schema.lisp` — field/domain/registry model, registration/inheritance,
+    field-spec normalization, type acceptance, and schema/field dumps;
+  - `schema-normalizers.lisp` — built-in keyword/URL/env-var/domain-list/path/
+    safe-relative-directory normalizers;
+  - `schema-validation.lisp` — validation error context, numeric/type checks,
+    normalizer/validator application, plist normalization/validation, key
+    validation, and effective values.
+- Split the application service into serial components in `ailh-services.asd`:
+  - `application.lisp` — `application-service`, component service classes,
+    service construction/coercion, and shared host accessor only (no domain
+    facade implementation);
+  - `application-profile.lisp` — service profile/session-backend resolution,
+    runtime override cloning, and owned-runtime cleanup;
+  - `application-control.lisp` — control-host delegates for events/transports,
+    sessions, agents, approvals/questions, and orchestration;
+  - `application-diagnostics.lisp` — diagnostics/runtime reports, config/schema
+    dumps, context report, OTLP export, and reload;
+  - `application-management.lisp` — plugin store, health report, and attachment
+    ingestion facades;
+  - `application-orchestration.lisp` — plan-mode/todo/goal/job/skill helpers;
+  - `application-recovery.lisp` — startup recovery over the service session
+    backend.
+- Preserve public package symbols and all existing behavior. Update existing
+  architecture guards and add the `r603` guard verifying file responsibilities,
+  serial ASDF ordering, and the 600-line split bound. Update architecture,
+  developer guide, configuration, contract inventory, roadmap, baseline,
+  package-dependency notes, and this ADR.
+
+**Consequences:**
+
+- Config schema and application service code is readable by responsibility; the
+  former hotspots shrink from 974/889 lines to 484/111-line core files plus
+  focused companions. `application.lisp` contains only service composition/
+  model logic rather than domain facade implementations.
+- Production metrics become 399 source files and 105390 production lines (eight
+  new split files with package headers); packages, edges, cycles, and exports
+  remain 38 / 204 / 0 / 5725, and the package dependency graph is unchanged.

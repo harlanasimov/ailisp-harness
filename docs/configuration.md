@@ -9,9 +9,12 @@ attribution for AILisp Harness.
 Configuration uses one schema and resolution path:
 
 - **`ailh-config` (`src/foundation/config/`)** owns the generic protocol:
-  `schema.lisp` defines domains/fields, bounds, choices, defaults, normalizers,
-  validators, secret metadata, child/item domains, and `:merge-policy`;
-  `layers.lisp` provides `config-layer`, `resolve-config-layers`,
+  `schema.lisp` defines domains/fields, bounds, choices, defaults, secret
+  metadata, child/item domains, `:merge-policy`, and schema dumps;
+  `schema-normalizers.lisp` provides built-in value normalizers;
+  `schema-validation.lisp` provides type/numeric validation, normalizer/validator
+  application, plist normalization/validation, key checks, and effective
+  values; `layers.lisp` provides `config-layer`, `resolve-config-layers`,
   generic normalization/path helpers, and the bounded safe S-expression reader;
   `domains.lisp` assembles the cached default registry from registered domain
   metadata; `conditions.lisp` carries domain/key/layer/source attribution.

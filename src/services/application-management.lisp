@@ -1,0 +1,120 @@
+(in-package #:ailh-services)
+
+;;; Application service plugin store, health report, and attachment ingestion facade
+
+;;; Plugin store and health facade
+
+(defun %service-plugin-store (service &key plugin-dir)
+  (let* ((profile (application-service-profile service))
+         (profile-dirs (and profile (headless-profile-plugin-directories profile)))
+         (primary (cond
+                    (plugin-dir (%resolve-profile-directory plugin-dir (uiop:getcwd)))
+                    (profile-dirs (first profile-dirs))
+                    (t (default-plugin-directory))))
+         (extras (if plugin-dir
+                     profile-dirs
+                     (and profile-dirs (rest profile-dirs)))))
+    (make-plugin-store :directory primary :extra-directories extras)))
+
+(defun application-service-plugin-list (service &key plugin-dir)
+  "List installed plugins through SERVICE."
+  (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
+         (kernel (let ((profile (application-service-profile service)))
+                   (and profile (headless-profile-kernel profile))))
+         (descriptors (plugin-store-descriptors store))
+         (plugins (mapcar (lambda (descriptor)
+                            (plugin-why store (plugin-descriptor-id descriptor)
+                                        :kernel kernel))
+                          descriptors)))
+    (list :ok t
+          :directory (namestring (plugin-store-directory store))
+          :directories (mapcar #'namestring (plugin-store-directories store))
+          :plugins plugins)))
+
+(defun application-service-plugin-add
+    (service &key path force system id factory description plugin-dir)
+  "Install a plugin directory through SERVICE."
+  (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
+         (kernel (let ((profile (application-service-profile service)))
+                   (and profile (headless-profile-kernel profile))))
+         (descriptor
+           (if system
+               (plugin-install-system store
+                                      :id id :system system :factory factory
+                                      :description description :force force)
+               (plugin-install store path :force force))))
+    (append (list :ok t :installed-p t)
+            (plugin-why store (plugin-descriptor-id descriptor) :kernel kernel))))
+
+(defun application-service-plugin-remove (service id &key plugin-dir)
+  "Remove a plugin through SERVICE."
+  (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
+         (removed (plugin-remove store id)))
+    (list :ok t :removed-p t
+          :plugin-id id
+          :path (namestring removed))))
+
+(defun application-service-plugin-why (service id &key plugin-dir)
+  "Explain plugin resolution and state through SERVICE."
+  (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
+         (kernel (let ((profile (application-service-profile service)))
+                   (and profile (headless-profile-kernel profile)))))
+    (plugin-why store id :kernel kernel)))
+
+(defun application-service-plugin-doctor (service &key id plugin-dir)
+  "Return plugin diagnostics for SERVICE."
+  (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
+         (kernel (let ((profile (application-service-profile service)))
+                   (and profile (headless-profile-kernel profile)))))
+    (if id
+        (let* ((why (plugin-why store id :kernel kernel))
+               (issues (mapcar (lambda (issue)
+                                 (append (list :plugin-id (getf why :id)) issue))
+                               (getf why :issues))))
+          (list :ok (null issues)
+                :plugins (list why)
+                :issues issues))
+        (plugin-doctor store :kernel kernel))))
+
+(defun application-service-plugin-reload (service id &key plugin-dir)
+  "Reload a plugin through SERVICE."
+  (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
+         (kernel (let ((profile (application-service-profile service)))
+                   (and profile (headless-profile-kernel profile)))))
+    (append (list :ok t) (plugin-reload store id :kernel kernel))))
+
+(defun application-service-plugin-restart (service id)
+  "Restart a plugin through SERVICE."
+  (let ((kernel (let ((profile (application-service-profile service)))
+                  (and profile (headless-profile-kernel profile)))))
+    (unless kernel
+      (error 'invalid-cli-arguments
+             :reason "plugin restart requires a profile with a kernel."))
+    (append (list :ok t) (plugin-restart kernel id))))
+
+(defun application-service-health-report (service &key plugin-dir)
+  "Return the management health report for SERVICE."
+  (let* ((host (%service-host service))
+         (profile (application-service-profile service))
+         (runtime (application-service-runtime service))
+         (diagnostics (control-host-diagnostics host))
+         (store (%service-plugin-store service :plugin-dir plugin-dir)))
+    (management-health-report
+     runtime
+     :kernel (and profile (headless-profile-kernel profile))
+     :control-diagnostics diagnostics
+     :plugin-store store
+     :composition (and profile (headless-profile-composition profile)))))
+
+;;; Attachment ingestion facade (keeps runtime config/store out of CLI)
+
+(defun application-service-ingest-attachments (service prompt explicit-paths)
+  "Ingest text attachments into SERVICE's attachment store."
+  (let ((config (application-service-runtime-config service)))
+    (cli-ingest-attachments prompt explicit-paths config)))
+
+(defun application-service-ingest-media-attachments (service image-paths file-paths)
+  "Ingest multimodal attachments into SERVICE's attachment store."
+  (let* ((config (application-service-runtime-config service))
+         (store (application-service-runtime-attachment-store service)))
+    (cli-ingest-media-attachments store image-paths file-paths config)))

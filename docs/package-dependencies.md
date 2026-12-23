@@ -78,7 +78,9 @@ package graph) and leaves the graph unchanged; R6-01 splits persistence
 recovery and MCP client source files without changing package imports or
 edges, keeping 38 packages, 204 edges, and no cycles; R6-02 splits execution
 remote and orchestration task/coordinator source files without changing package
-imports or edges, keeping 38 packages, 204 edges, and no cycles.
+imports or edges, keeping 38 packages, 204 edges, and no cycles; R6-03 splits
+foundation config schema and application service source files without changing
+package imports or edges, keeping 38 packages, 204 edges, and no cycles.
 
 ```text
 Package dependency graph: 38 packages, 204 edges

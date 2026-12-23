@@ -1072,13 +1072,19 @@ Load order inside `ailh-config` is serial:
    conditions with domain/key/layer/source attribution.
 3. `schema.lisp` — `config-field`, `config-domain`, `config-schema-registry`,
    registration/inheritance, bounds/type/enum/normalizer/validator/secret/
-   merge-policy metadata, validation, effective values, and schema/field dumps.
-4. `layers.lisp` — generic normalization helpers (`config-plist-key-p`,
+   merge-policy metadata, type acceptance, and schema/field dumps.
+4. `schema-normalizers.lisp` — built-in value normalizers (keyword, HTTP URL,
+   environment variable name, domain list, path/path-list, safe relative
+   directory).
+5. `schema-validation.lisp` — validation error context, field type/numeric
+   validation, normalizer/validator application, plist normalization/validation,
+   key validation, and effective values.
+6. `layers.lisp` — generic normalization helpers (`config-plist-key-p`,
    `config-proper-list-p`, `config-proper-plist-p`, `config-normalize-boolean`,
    `config-resolve-pathname`), bounded safe S-expression reader and safe value
    predicate, `config-layer`, `config-merge-values`, and
    `resolve-config-layers` with layer/key/source error attribution.
-5. `domains.lisp` — default schema registry assembly (`register-default-config-domain`,
+7. `domains.lisp` — default schema registry assembly (`register-default-config-domain`,
    cached `default-config-schema-registry`); domain modules declare their own
    schema metadata, defaults, normalizers, and validators at load time.
 
@@ -1602,20 +1608,31 @@ serial:
    facade APIs.
 2. `profile.lisp` — headless profile loader/validation over shared management
    profile composition, schema, and directory-resolution helpers.
-3. `attachments.lisp` — bounded text/multimodal CLI attachment ingestion and
+3. `application-profile.lisp` — service profile/session-backend resolution,
+   runtime override cloning, and owned-runtime cleanup.
+4. `attachments.lisp` — bounded text/multimodal CLI attachment ingestion and
    `@file` completion policy.
-4. `application.lisp` — `application-service`, component services,
-   profile-to-service construction, control/runtime/management/observability/
-   export facade delegates, auth-token/control-protocol-version helpers, plugin
-   store facade, context report, OTLP export, and orchestration command helpers.
-5. `human-commands.lisp` — public human-command registry, registration,
-   dispatch, names/descriptions, find, and parse facade kept separate from query
-   operations.
-6. `control-client.lisp` — public control serve/socket server, client, default
-   control call, error-code reference, and query/command method classification
-   facade.
-7. `console.lisp` — public CLI console helpers (`+cli-release+`, new id, sleep,
-   interrupt handler).
+5. `application.lisp` — `application-service`, component service classes,
+   profile/control-host-to-service construction, coercion, and shared service
+   accessors only (no domain facade implementation).
+6. `application-control.lisp` — control-host delegating facades for events/
+   transports, sessions, agents, approvals/questions, and orchestration.
+7. `application-diagnostics.lisp` — diagnostics, runtime reports, config/schema
+   dumps, context report, OTLP export, and reload facade.
+8. `application-management.lisp` — plugin store, health report, and attachment
+   ingestion facade.
+9. `application-orchestration.lisp` — plan-mode/todo/goal/job/skill service
+   helpers.
+10. `application-recovery.lisp` — startup recovery facade over the service
+    session backend.
+11. `human-commands.lisp` — public human-command registry, registration,
+    dispatch, names/descriptions, find, and parse facade kept separate from query
+    operations.
+12. `control-client.lisp` — public control serve/socket server, client, default
+    control call, error-code reference, and query/command method classification
+    facade.
+13. `console.lisp` — public CLI console helpers (`+cli-release+`, new id, sleep,
+    interrupt handler).
 
 Load order inside `ailh-protocols` (`src/protocols/`, standalone in R5-04) is
 serial:
@@ -1897,6 +1914,40 @@ behavior, or tests:
   (`:ailh-m32`, `:ailh-orchestration`, `:ailh-m35`,
   `:ailh-orchestration-conformance`, `:ailh-security-execution-conformance`)
   pass unchanged.
+
+## Foundation config and application service responsibility splits (R6-03)
+
+R6-03 splits the remaining large foundation config and application service files
+by responsibility without changing public package symbols, behavior, or tests:
+
+- Foundation config schema (`src/foundation/config/`, loaded in
+  `ailh-foundation.asd`):
+  - `schema.lisp` — field/domain/registry model, registration/inheritance,
+    metadata spec normalization, type acceptance, and schema/field dumps;
+  - `schema-normalizers.lisp` — built-in keyword/URL/env-var/domain-list/path/
+    safe-relative-directory normalizers;
+  - `schema-validation.lisp` — validation error context, field type/numeric
+    checks, normalizer/validator application, plist normalization/validation,
+    key validation, and effective values.
+- Application service (`src/services/`, loaded in `ailh-services.asd` after
+  profile/attachments and before human-command/control-client/console):
+  - `application.lisp` — `application-service` model, component service
+    classes, construction/coercion, and shared host accessor only;
+  - `application-profile.lisp` — service profile/session-backend resolution,
+    permission-override runtime cloning, and owned-runtime cleanup;
+  - `application-control.lisp` — control-host delegates for events/transports,
+    sessions, agents, approvals/questions, and orchestration;
+  - `application-diagnostics.lisp` — diagnostics/runtime reports, effective
+    config/schema dumps, context report, OTLP export, and reload;
+  - `application-management.lisp` — plugin store, health report, and attachment
+    ingestion facades;
+  - `application-orchestration.lisp` — plan-mode/todo/goal/job/skill helpers;
+  - `application-recovery.lisp` — startup recovery over the service session
+    backend.
+- The `r603` architecture guard verifies file responsibilities, serial ASDF
+  ordering, and the 600-line split bound; existing config/services/protocol
+  suites (`:ailh-config`, `:ailh-configuration`, `:ailh-services`,
+  `:ailh-protocols`, `:ailh-protocols-m25`) pass unchanged.
 
 ## Packages
 

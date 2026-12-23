@@ -72,7 +72,7 @@ Don't rely on arbitrary exported symbols or package nicknames just to facilitate
 - First-party builtins live in standalone `ailh-builtins` (`src/builtins/`); register them through public tool registry/executor APIs and runtime wiring. Builtins must not import `ailh-control`/`ailh-runtime` or mutate control internals.
 - Workflow definitions, versioned DAG execution, durable projections, approvals, timers/signals, retry/compensation, and workflow persistence codecs live in standalone `ailh-workflow` (`src/workflow/`). It imports capability/protocol packages, public orchestration budget contracts, and the `ailh-skills` facade; it must not import orchestration internals or `ailh-control`/`ailh-runtime`/`ailh-services`/`ailh-cli`.
 - Skill definitions, registries, selection, descriptor loading, layered catalogs, lazy loader tool binding, and the skill definition adapter live in standalone `ailh-skills` (`src/skills/`). It imports kernel/foundation/LLM/tools/agent/session protocols only and must not import orchestration, workflow, or application/control packages.
-- `ailh-config` (`src/foundation/config/`) owns the single declarative schema and layer-resolution protocol: `schema.lisp` (domain/field metadata, defaults, normalizers, validators, bounds, merge policy), `layers.lisp` (`config-layer`, `resolve-config-layers`, safe S-expression reader, generic normalization helpers), and `domains.lisp` (`register-default-config-domain` and cached default registry assembly). Domain modules declare their own schema keys/defaults/validation with `register-default-config-domain`; foundation must not hardcode domain fields, and kernel plugin-local configuration (`src/kernel/config.lisp`) stays separate. Errors must preserve domain/key/layer/source attribution.
+- `ailh-config` (`src/foundation/config/`) owns the single declarative schema and layer-resolution protocol: `schema.lisp` (domain/field model, registration/inheritance, metadata, bounds, merge policy, dumps), `schema-normalizers.lisp` (built-in keyword/URL/env-variable/domain-list/path normalizers), `schema-validation.lisp` (field type/numeric validation, normalizer/validator application, plist normalization/validation, effective values), `layers.lisp` (`config-layer`, `resolve-config-layers`, safe S-expression reader, generic normalization helpers), and `domains.lisp` (`register-default-config-domain` and cached default registry assembly). Domain modules declare their own schema keys/defaults/validation with `register-default-config-domain`; foundation must not hardcode domain fields, and kernel plugin-local configuration (`src/kernel/config.lisp`) stays separate. Errors must preserve domain/key/layer/source attribution.
 - `ailh-runtime` (`src/runtime/`, extracted from `ailh-control` in R5-02) is the standalone composition root for profile/config normalization, system assembly, capability registration, and runtime reports. It registers `:runtime-context`/`:runtime` schema domains, consumes schema defaults and delegates generic normalization to `ailh-config`, and attributes invalid profile/runtime errors with layer/key/source. Capability modules must not import `ailh-runtime`; runtime consumes capability systems plus the standalone `ailh-product-adapter` system and never imports control/services/management/protocols/observability/CLI/product packages.
 - `ailh-management` (`src/management/`, extracted from `ailh-control` in R5-03) owns layered profiles, bundles/health reports, local plugin store/management, and reload orchestration. It registers `:profile-management`/`:profile-control`/`:profile` schema domains, subclasses `config-layer` for `profile-layer`, uses `resolve-config-layers` and the shared safe reader instead of local duplicate helpers, and exposes layer/key/source error readers on `invalid-management-profile`. It imports kernel/foundation plus public `ailh-runtime` APIs only; it must not import control/services/protocols, capability internals, or CLI/product packages. Invalid profile/store/reload/health operations signal management conditions (`invalid-management-profile`, `invalid-plugin-store`, `plugin-store-error`, `management-health-error`).
 - `ailh-services` (`src/services/`, extracted in R5-04) is the application facade for headless profiles, CLI attachments, and `application-service` delegates over control/runtime/management/observability/product-adapter. It depends one-way on `ailh-control` and lower layers and must not import protocols, CLI, or product packages; expose auth-token/protocol-version/data access only through its public service helpers so protocol adapters do not reach into control internals.
@@ -294,7 +294,13 @@ native compatibility tests may use implementation-specific helpers directly.
   (execution backend), and split orchestration tasks into
   `task.lisp`/`task-result.lisp`/`task-record.lisp`/
   `task-store.lisp`/`task-store-actions.lisp` and the coordinator into
-  `coordinator.lisp`/`coordinator-selection.lisp`/`coordinator-dispatch.lisp`.
+  `coordinator.lisp`/`coordinator-selection.lisp`/`coordinator-dispatch.lisp`;
+  R6-03 split config schema into `schema.lisp`/`schema-normalizers.lisp`/
+  `schema-validation.lisp` and the application service into
+  `application.lisp` (model/composition only), `application-profile.lisp`,
+  `application-control.lisp`, `application-diagnostics.lisp`,
+  `application-management.lisp`, `application-orchestration.lisp`, and
+  `application-recovery.lisp`.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -590,6 +596,24 @@ in the `ailh-execution.asd`/`ailh-orchestration.asd` serial order, update the
 `r602` architecture guard when responsibilities change, and run `:ailh-m32`,
 `:ailh-orchestration`, `:ailh-m35`, `:ailh-orchestration-conformance`, and
 `:ailh-security-execution-conformance` to confirm unchanged behavior.
+
+Config/service responsibility changes must keep the R6-03 splits: foundation
+config is split across `src/foundation/config/schema.lisp` (field/domain/
+registry model, registration/inheritance, metadata, dumps),
+`schema-normalizers.lisp` (built-in normalizers), and
+`schema-validation.lisp` (validation, plist normalization, effective values);
+the services application facade is split across `src/services/application.lisp`
+(service model/component composition/construction only),
+`application-profile.lisp` (profile resolution/runtime ownership),
+`application-control.lisp` (control-host delegates for events/transports,
+sessions, agents, approvals, orchestration), `application-diagnostics.lisp`
+(diagnostics/reports/dumps/OTLP/reload), `application-management.lisp`
+(plugins/health/attachments), `application-orchestration.lisp` (plan-mode/todo/
+goal/job/skill helpers), and `application-recovery.lisp` (startup recovery).
+Keep components in `ailh-foundation.asd`/`ailh-services.asd` serial order,
+update the `r603` architecture guard when responsibilities change, and run
+`:ailh-config`, `:ailh-configuration`, `:ailh-services`, `:ailh-protocols`, and
+`:ailh-protocols-m25` to confirm unchanged behavior.
 
 Application/control/observability contract changes must extend
 `t/conformance/application-control-observability-contract-tests.lisp`

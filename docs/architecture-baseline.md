@@ -36,7 +36,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03
 from the current production tree:
 
 | Metric | Baseline |
@@ -45,8 +45,8 @@ from the current production tree:
 | Package dependency edges | 204 |
 | Package dependency cycles | 0 |
 | Total exported symbols | 5725 |
-| Production Lisp source files | 391 |
-| Production Lisp source | 105373 |
+| Production Lisp source files | 399 |
+| Production Lisp source | 105390 |
 
 ## 3. Per-package export counts
 
@@ -145,19 +145,24 @@ and orchestration tasks/coordinator into
 `task-store.lisp`/`task-store-actions.lisp`, and
 `coordinator.lisp`/`coordinator-selection.lisp`/`coordinator-dispatch.lisp`
 without changing package edges or exports, giving 38 packages, 204 edges, 5725
-exports, 391 source files with 105373 production lines. The reviewed mapping and
+exports, 391 source files with 105373 production lines; R6-03 splits foundation
+config schema into `schema.lisp`/`schema-normalizers.lisp`/
+`schema-validation.lisp` and the application service into
+`application.lisp`/`application-profile.lisp`/`application-control.lisp`/
+`application-diagnostics.lisp`/`application-management.lisp`/
+`application-orchestration.lisp`/`application-recovery.lisp` without adding
+package edges or exports, giving 38 packages, 204 edges, 5725 exports, 399
+source files with 105390 production lines. The reviewed mapping and
 approved split budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md).
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed after R6-02):
+Top 15 production Lisp files by line count (refreshed after R6-03):
 
 | File | Lines |
 | --- | ---: |
-| `src/foundation/config/schema.lisp` | 974 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
-| `src/services/application.lisp` | 889 |
 | `src/agent/loop-steps.lisp` | 872 |
 | `src/agent/event.lisp` | 846 |
 | `src/llm/providers/deepseek.lisp` | 833 |
@@ -170,6 +175,8 @@ Top 15 production Lisp files by line count (refreshed after R6-02):
 | `src/execution/adapters/execution.lisp` | 740 |
 | `src/tools/boundaries.lisp` | 739 |
 | `src/llm/fake.lisp` | 734 |
+| `src/persistence/snapshot.lisp` | 728 |
+| `src/llm/recorded.lisp` | 705 |
 
 The compliance limit is 1000 lines per source file and 600 lines per
 `package.lisp`. R4-05 split the former orchestration hotspots
@@ -187,9 +194,15 @@ and orchestration task/coordinator files (`task.lisp` 407->179,
 `task-result.lisp` 100, `task-record.lisp` 134, `task-store.lisp` 313->220,
 `task-store-actions.lisp` 96, `coordinator.lisp` 521->210,
 `coordinator-selection.lisp` 90, `coordinator-dispatch.lisp` 227), removing the
-remote hotspot. The remaining hotspots are scheduled for responsibility-based
-splits in R2–R6; they must not grow further, and files at the limit should be
-split before adding new responsibilities.
+remote hotspot. R6-03 split config schema (`schema.lisp` 974->484,
+`schema-normalizers.lisp` 117, `schema-validation.lisp` 375) and the
+application service (`application.lisp` 889->111, `application-profile.lisp`
+132, `application-control.lisp` 245, `application-diagnostics.lisp` 190,
+`application-management.lisp` 120, `application-orchestration.lisp` 73,
+`application-recovery.lisp` 36), removing both former hotspots. The remaining
+hotspots are scheduled for responsibility-based splits in R2–R6; they must not
+grow further, and files at the limit should be split before adding new
+responsibilities.
 
 ## 5. Forbidden-edge baseline
 

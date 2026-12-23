@@ -156,6 +156,12 @@
   (dolist (path '("src/services/profile.lisp"
                   "src/services/attachments.lisp"
                   "src/services/application.lisp"
+                  "src/services/application-profile.lisp"
+                  "src/services/application-control.lisp"
+                  "src/services/application-diagnostics.lisp"
+                  "src/services/application-management.lisp"
+                  "src/services/application-orchestration.lisp"
+                  "src/services/application-recovery.lisp"
                   "src/control/host-services/session.lisp"
                   "src/control/host-services/approval.lisp"
                   "src/control/host-services/agent.lisp"
@@ -450,7 +456,8 @@
         (recovery-handlers-source
           (%m29-read-file "src/persistence/recovery-handlers.lisp"))
         (bridge-source (%m29-read-file "src/session/persistence-bridge.lisp"))
-        (app-source (%m29-read-file "src/services/application.lisp")))
+        (app-recovery-source
+          (%m29-read-file "src/services/application-recovery.lisp")))
     (is (search ":persistence-event" event-source))
     (is (search "\"persistence\"" event-source))
     (is (search "encode-persistent-event-payload" event-source))
@@ -468,7 +475,7 @@
     (is (search "recover-agent-run" recovery-handlers-source))
     (is (search "run-recovery-cycle" recovery-handlers-source))
     (is (search "reconcile-external-execution" recovery-handlers-source))
-    (is (search "application-service-recovery" app-source)))
+    (is (search "application-service-recovery" app-recovery-source)))
   (dolist (symbol-name '("APPEND-EVENT" "QUERY-EVENTS" "REPLAY-EVENTS"
                          "VERIFY-EVENT-CHAIN" "GET-EVENT-POSITION"
                          "CREATE-CHECKPOINT" "LATEST-CHECKPOINT"
@@ -1308,7 +1315,11 @@
       (is (not (uiop:directory-exists-p (merge-pathnames removed root)))
           "~A must be removed after R5-04" removed))
     (dolist (file '("package.lisp" "profile.lisp" "attachments.lisp"
-                    "application.lisp"))
+                    "application.lisp" "application-profile.lisp"
+                    "application-control.lisp" "application-diagnostics.lisp"
+                    "application-management.lisp"
+                    "application-orchestration.lisp"
+                    "application-recovery.lisp"))
       (is (probe-file (merge-pathnames file (merge-pathnames "src/services/" root)))
           "missing services source ~A" file))
     (dolist (file '("package.lisp" "conditions.lisp" "wire.lisp"
@@ -1903,3 +1914,165 @@
     (is (search "(defun coordinator-report" coordinator-dispatch))
     (is (not (search "(defclass orchestration-coordinator"
                      coordinator-dispatch)))))
+
+(test r603-config-schema-and-application-service-splits
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (foundation-asd
+           (uiop:read-file-string
+            (merge-pathnames "ailh-foundation.asd" root)))
+         (services-asd
+           (uiop:read-file-string
+            (merge-pathnames "ailh-services.asd" root)))
+         (schema-source (%m29-read-file "src/foundation/config/schema.lisp"))
+         (schema-normalizers
+           (%m29-read-file "src/foundation/config/schema-normalizers.lisp"))
+         (schema-validation
+           (%m29-read-file "src/foundation/config/schema-validation.lisp"))
+         (application-source (%m29-read-file "src/services/application.lisp"))
+         (application-profile
+           (%m29-read-file "src/services/application-profile.lisp"))
+         (application-control
+           (%m29-read-file "src/services/application-control.lisp"))
+         (application-diagnostics
+           (%m29-read-file "src/services/application-diagnostics.lisp"))
+         (application-management
+           (%m29-read-file "src/services/application-management.lisp"))
+         (application-orchestration
+           (%m29-read-file "src/services/application-orchestration.lisp"))
+         (application-recovery
+           (%m29-read-file "src/services/application-recovery.lisp")))
+    (dolist (path '("src/foundation/config/schema.lisp"
+                    "src/foundation/config/schema-normalizers.lisp"
+                    "src/foundation/config/schema-validation.lisp"
+                    "src/services/application.lisp"
+                    "src/services/application-profile.lisp"
+                    "src/services/application-control.lisp"
+                    "src/services/application-diagnostics.lisp"
+                    "src/services/application-management.lisp"
+                    "src/services/application-orchestration.lisp"
+                    "src/services/application-recovery.lisp"))
+      (is (probe-file (merge-pathnames path root))
+          "missing responsibility-split source ~A" path)
+      (is (<= (%m29-file-line-count path) 600)
+          "responsibility-split source ~A exceeds its split bound" path))
+    (let ((schema-index
+            (search "(:file \"schema\")" foundation-asd))
+          (normalizers-index
+            (search "(:file \"schema-normalizers\")" foundation-asd))
+          (validation-index
+            (search "(:file \"schema-validation\")" foundation-asd))
+          (layers-index (search "(:file \"layers\")" foundation-asd))
+          (domains-index (search "(:file \"domains\")" foundation-asd)))
+      (is (not (null schema-index)))
+      (is (> normalizers-index schema-index))
+      (is (> validation-index normalizers-index))
+      (is (> layers-index validation-index))
+      (is (> domains-index layers-index)))
+    (let ((package-index (search "(:file \"package\")" services-asd))
+          (profile-index (search "(:file \"profile\")" services-asd))
+          (app-profile-index
+            (search "(:file \"application-profile\")" services-asd))
+          (attachments-index (search "(:file \"attachments\")" services-asd))
+          (app-index (search "(:file \"application\")" services-asd))
+          (control-index (search "(:file \"application-control\")" services-asd))
+          (diagnostics-index
+            (search "(:file \"application-diagnostics\")" services-asd))
+          (management-index
+            (search "(:file \"application-management\")" services-asd))
+          (orchestration-index
+            (search "(:file \"application-orchestration\")" services-asd))
+          (recovery-index
+            (search "(:file \"application-recovery\")" services-asd))
+          (human-commands-index
+            (search "(:file \"human-commands\")" services-asd)))
+      (is (not (null package-index)))
+      (is (> profile-index package-index))
+      (is (> app-profile-index profile-index))
+      (is (> attachments-index app-profile-index))
+      (is (> app-index attachments-index))
+      (is (> control-index app-index))
+      (is (> diagnostics-index control-index))
+      (is (> management-index diagnostics-index))
+      (is (> orchestration-index management-index))
+      (is (> recovery-index orchestration-index))
+      (is (> human-commands-index recovery-index)))
+    ;; Foundation config schema: model/registry, normalizers, validation.
+    (is (search "(defclass config-field" schema-source))
+    (is (search "(defclass config-schema-registry" schema-source))
+    (is (search "(defun register-config-domain" schema-source))
+    (is (search "(defun config-schema-dump" schema-source))
+    (is (search "(defun config-type-accepts-p" schema-source))
+    (is (not (search "(defun config-normalize-keyword" schema-source)))
+    (is (not (search "(defun normalize-config-plist" schema-source)))
+    (is (search "(defun config-normalize-keyword" schema-normalizers))
+    (is (search "(defun config-normalize-http-url" schema-normalizers))
+    (is (search "(defun config-normalize-safe-relative-directory"
+                schema-normalizers))
+    (is (not (search "(defclass config-field" schema-normalizers)))
+    (is (not (search "(defun normalize-config-plist" schema-normalizers)))
+    (is (search "(defun config-current-error-context" schema-validation))
+    (is (search "(defun %config-failure" schema-validation))
+    (is (search "(defun normalize-config-plist" schema-validation))
+    (is (search "(defun validate-config-plist" schema-validation))
+    (is (search "(defun config-effective-values" schema-validation))
+    (is (not (search "(defclass config-schema-registry" schema-validation)))
+    ;; Application service: core model/composition, profile resolution,
+    ;; control facade, diagnostics, management, orchestration helpers, recovery.
+    (is (search "(defclass application-service" application-source))
+    (is (search "(defun make-application-service" application-source))
+    (is (search "(defun make-profile-control-host" application-source))
+    (is (search "(defun ensure-application-service" application-source))
+    (is (not (search "(defun resolve-service-profile" application-source)))
+    (is (not (search "(defun application-service-session-summaries"
+                     application-source)))
+    (is (not (search "(defun application-service-plugin-list"
+                     application-source)))
+    (is (not (search "(defun application-service-diagnostics"
+                     application-source)))
+    (is (search "(defun resolve-service-profile" application-profile))
+    (is (search "(defun resolve-service-session-backend"
+                application-profile))
+    (is (search "(defun close-service-runtimes" application-profile))
+    (is (not (search "(defclass application-service" application-profile)))
+    (is (search "(defun application-service-emit" application-control))
+    (is (search "(defun application-service-session-summaries"
+                application-control))
+    (is (search "(defun application-service-start-agent-prompt"
+                application-control))
+    (is (search "(defun application-service-approvals"
+                application-control))
+    (is (search "(defun application-service-resume-workflow"
+                application-control))
+    (is (not (search "(defun application-service-diagnostics"
+                     application-control)))
+    (is (search "(defun application-service-diagnostics"
+                application-diagnostics))
+    (is (search "(defun application-service-runtime-effective-config"
+                application-diagnostics))
+    (is (search "(defun application-service-context-report"
+                application-diagnostics))
+    (is (search "(defun application-service-export-otlp"
+                application-diagnostics))
+    (is (search "(defun application-service-reload"
+                application-diagnostics))
+    (is (not (search "(defun application-service-plugin-list"
+                     application-diagnostics)))
+    (is (search "(defun application-service-plugin-list"
+                application-management))
+    (is (search "(defun application-service-health-report"
+                application-management))
+    (is (search "(defun application-service-ingest-attachments"
+                application-management))
+    (is (not (search "(defun application-service-diagnostics"
+                     application-management)))
+    (is (search "(defun application-service-plan-mode"
+                application-orchestration))
+    (is (search "(defun application-service-run-orchestration-job"
+                application-orchestration))
+    (is (search "(defun application-service-skill-text"
+                application-orchestration))
+    (is (not (search "(defun application-service-recovery"
+                     application-orchestration)))
+    (is (search "(defun application-service-recovery" application-recovery))
+    (is (not (search "(defun application-service-plugin-list"
+                     application-recovery)))))
