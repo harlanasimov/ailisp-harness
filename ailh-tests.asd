@@ -73,8 +73,11 @@
     :serial t
     :components ((:file "tools-tests")
                  (:file "tools-security-tests")
-                 (:file "tools-pipeline-tests")
-                 (:file "builtins-m20-tests")))
+                 (:file "tools-pipeline-tests")))
+   (:module "builtins"
+    :pathname "builtins"
+    :serial t
+    :components ((:file "builtins-m20-tests")))
    (:module "agent"
     :pathname "agent"
     :serial t

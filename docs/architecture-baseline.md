@@ -35,7 +35,7 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04
 from the current production tree:
 
 | Metric | Baseline |
@@ -45,7 +45,7 @@ from the current production tree:
 | Package dependency cycles | 0 |
 | Total exported symbols | 5607 |
 | Production Lisp source files | 341 |
-| Production Lisp source | 103201 |
+| Production Lisp source | 103208 |
 
 ## 3. Per-package export counts
 
@@ -111,7 +111,7 @@ Top 15 production Lisp files by line count at R0-05:
 | `src/orchestration/task.lisp` | 925 |
 | `src/foundation/config/schema.lisp` | 915 |
 | `src/control/services/application.lisp` | 896 |
-| `src/orchestration/result-aggregation.lisp` | 880 |
+| `src/orchestration/result-aggregation.lisp` | 887 |
 | `src/agent/loop-steps.lisp` | 872 |
 | `src/orchestration/group.lisp` | 847 |
 | `src/agent/event.lisp` | 846 |
@@ -132,7 +132,7 @@ explicit temporary exceptions**:
 
 | Rule | From | To | Owner | Removal milestone |
 | --- | --- | --- | --- | --- |
-| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R3-04 (builtins) | R3 |
+| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R6-06 (final allowlist closeout) | R6 |
 | Core/concrete adapter | `ailh-integrations` | `ailh-llm-providers` | R6-01 (integrations/transport) | R6 |
 
 The complete edge list and exception rationale are in

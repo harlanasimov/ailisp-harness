@@ -166,7 +166,7 @@
 
 (defun %compliance-test-directories ()
   '("support" "kernel" "foundation" "llm" "content" "security" "execution" "tools"
-    "agent" "session" "agent-lifecycle" "orchestration" "integrations"
+    "builtins" "agent" "session" "agent-lifecycle" "orchestration" "integrations"
     "control" "cli" "plugins" "acceptance" "property" "portability"
     "stress" "conformance" "architecture"))
 
@@ -184,10 +184,10 @@
     (let ((asdf-text (uiop:read-file-string
                       (%compliance-file "ailh-tests.asd"))))
       (dolist (module '("support" "kernel" "foundation" "llm" "content" "security"
-                        "execution" "tools" "agent" "session" "agent-lifecycle"
-                        "orchestration" "integrations" "control" "cli"
-                        "plugins" "acceptance" "property" "portability"
-                        "stress" "conformance" "architecture"))
+                        "execution" "tools" "builtins" "agent" "session"
+                        "agent-lifecycle" "orchestration" "integrations"
+                        "control" "cli" "plugins" "acceptance" "property"
+                        "portability" "stress" "conformance" "architecture"))
         (is (search (format nil "(:module \"~A\"" module) asdf-text)
             "ailh-tests.asd must register module ~A" module)))))
 

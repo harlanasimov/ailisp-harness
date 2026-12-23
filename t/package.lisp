@@ -87,7 +87,8 @@
   (:import-from #:ailh-builtins
                 #:builtin-tool-error #:web-config #:make-web-config #:web-config-enabled-p #:web-config-allowed-domains #:web-config-denied-domains
                 #:web-config-max-redirects #:web-config-max-bytes #:web-config-timeout #:web-config-search-backend #:web-config-search-endpoint #:web-config-search-api-key-env
-                #:web-config-allow-private-network-p #:web-request-url #:web-transport #:make-function-web-transport)
+                #:web-config-allow-private-network-p #:web-request-url #:web-transport #:make-function-web-transport
+                #:builtin-tool-ids #:register-builtin-tools)
   (:import-from #:ailh-cli
                 #:+exit-error+ #:+exit-usage+ #:+exit-not-found+ #:make-headless-profile #:load-headless-profile #:headless-profile-id
                 #:headless-profile-context #:headless-profile-kernel #:headless-profile-plane #:headless-profile-session-backend #:headless-profile-runtime #:headless-profile-provider-id

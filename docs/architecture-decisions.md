@@ -5155,3 +5155,58 @@ could not depend on the execution protocol only.
   exports grow to 5607 symbols across 341 source files / 103201 lines. The
   `:ailh-execution-adapters-m25` suite covers moved adapter/config tests and
   the new run-code adapter validation.
+
+## ADR-0116: Extract first-party builtins into the standalone `ailh-builtins` system
+
+**Status:** Accepted (R3-04)
+
+**Context:** M20/M25 built-in tool definitions, handlers, web configuration,
+and catalog registration still lived under `src/control/builtins/` as a
+`ailh-control` module, even though builtins are first-party capability tools
+and `make-runtime` only needs their public registration API. Keeping builtins
+inside the control system meant the capability code was compiled and loaded as
+part of the control plane instead of an independent system with an explicit
+one-way dependency boundary.
+
+**Decision:**
+
+- Move all builtin sources (`package`, `conditions`, `util`, `web-config`,
+  `filesystem`, `image`, `process`, `advanced`, `web`, `interaction`,
+  `catalog`) from `src/control/builtins/` to `src/builtins/` and add the
+  standalone `ailh-builtins.asd` system. It depends on `ailh-kernel`,
+  `ailh-foundation`, `ailh-security`, `ailh-content`, `ailh-tools`, and
+  `ailh-execution-adapters`; it declares no dependency on `ailh-control`,
+  `ailh-runtime`, or other application/UI systems.
+- Remove the `builtins` module from `ailh-control.asd`; add `ailh-builtins` as
+  an explicit control/product dependency and register it in `ailh.asd`,
+  `scripts/check.sh`, `scripts/coverage-run.lisp`, and the coverage path
+  filter. `make-runtime` remains the composition root that calls
+  `register-builtin-tools`, which registers definitions, handlers, and
+  permissions only through the public `tool-registry`/`tool-executor` APIs.
+- Move `t/tools/builtins-m20-tests.lisp` to
+  `t/builtins/builtins-m20-tests.lisp`, add the `builtins` test module to
+  `ailh-tests.asd` and compliance test layout, and add a focused test proving
+  `register-builtin-tools` populates plain public registry/executor instances.
+- Update architecture guards to require the standalone system, reject the
+  old `src/control/builtins/` path and any `ailh-control`/`ailh-runtime`
+  import in builtins sources, assert control/product dependencies, and check
+  package dependencies stay free of application/UI targets. The temporary
+  `ailh-builtins -> ailh-execution-adapters` concrete-adapter allowlist entry
+  moves to R6-06 closeout ownership while the advanced execution facade is
+  still consumed.
+- Serialize default `agent-result` ID generation in orchestration with a
+  platform lock because the full suite exposed a parallel coordination race in
+  thread-unsafe `gensym` counters; explicit IDs and result behavior remain
+  unchanged.
+
+**Consequences:**
+
+- Builtins can be loaded, tested, and registered independently of
+  `ailh-control`; runtime still owns assembly and calls the public registration
+  entry, while control no longer owns builtin definitions or handlers.
+- Existing built-in tool ids, permissions, approvals, sandbox enforcement,
+  web/search behavior, advanced execution integration, and CLI/acceptance
+  behavior remain compatible.
+- Production package graph remains 35 packages, 179 edges, and zero cycles;
+  exports remain 5607 symbols across 341 source files / 103208 lines (builtin
+  sources moved without API changes; result-ID serialization adds lines).

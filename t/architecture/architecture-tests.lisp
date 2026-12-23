@@ -317,6 +317,45 @@
   (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
     (is (symbolp (find-symbol symbol-name :ailh-runtime)))))
 
+(test r304-builtins-live-under-builtins-not-control
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (builtins-deps (%direct-system-dependencies "ailh-builtins"))
+         (control-deps (%direct-system-dependencies "ailh-control"))
+         (product-deps (%direct-system-dependencies "ailh-product"))
+         (offenders '()))
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-security"
+                        "ailh-content" "ailh-tools"
+                        "ailh-execution-adapters"))
+      (is (member required builtins-deps :test #'string=)
+          "builtins must depend on ~A" required))
+    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
+                         "ailh-services" "ailh-protocols" "ailh-cli"
+                         "ailh-product"))
+      (is (not (member forbidden builtins-deps :test #'string=))
+          "builtins must not depend on ~A" forbidden))
+    (is (member "ailh-builtins" control-deps :test #'string=))
+    (is (member "ailh-builtins" product-deps :test #'string=))
+    (labels ((walk (directory)
+               (dolist (file (uiop:directory-files directory "*.lisp"))
+                 (let ((source (uiop:read-file-string file)))
+                   (when (or (search "ailh-control" source)
+                             (search "(in-package #:ailh-control" source)
+                             (search "(in-package #:ailh-runtime" source))
+                     (push file offenders))))
+               (dolist (subdirectory (uiop:subdirectories directory))
+                 (walk subdirectory))))
+      (walk (merge-pathnames "src/builtins/" root)))
+    (is (null offenders)
+        "builtins source must not import control/runtime packages: ~{~A~^, ~}"
+        offenders)
+    (is (probe-file (merge-pathnames "src/builtins/package.lisp" root)))
+    (is (not (probe-file (merge-pathnames "src/control/builtins/package.lisp"
+                                          root))))
+    (is (probe-file (merge-pathnames "ailh-builtins.asd" root)))
+    (is (symbolp (find-symbol "REGISTER-BUILTIN-TOOLS" :ailh-builtins)))
+    (is (symbolp (find-symbol "BUILTIN-TOOL-DEFINITIONS" :ailh-builtins)))
+    (is (symbolp (find-symbol "BUILTIN-TOOL-IDS" :ailh-builtins)))))
+
 (test r303-execution-adapters-live-under-execution-not-tools
   (let* ((root (asdf:system-source-directory "ailh"))
          (tools-root (merge-pathnames "src/tools/" root))
@@ -668,7 +707,7 @@
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-kernel" "ailh-foundation" "ailh-llm" "ailh-content"
                       "ailh-security" "ailh-execution" "ailh-tools" "ailh-execution-adapters"
-                      "ailh-agent" "ailh-persistence"
+                      "ailh-builtins" "ailh-agent" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-integrations" "ailh-control" "ailh-cli"
                       "ailh-product" "ailh-plugin-example" "ailh-tests"))

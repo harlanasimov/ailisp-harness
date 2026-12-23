@@ -40,7 +40,9 @@ control adapters through it without adding package edges; R3-03 moved terminal,
 browser/computer-use, worktree, run-code adapters, and their configuration to
 `src/execution/adapters/` in the separate `ailh-execution-adapters` system
 (tools depends only on the execution core protocol) without changing package
-edges; the current production graph has 35 packages, 179 edges, and no cycles.
+edges; R3-04 extracted first-party builtins into standalone `ailh-builtins`
+under `src/builtins/` without changing package edges; the current production
+graph has 35 packages, 179 edges, and no cycles.
 
 ```text
 Package dependency graph: 35 packages, 179 edges
@@ -111,7 +113,7 @@ Current temporary exceptions:
 
 | Rule | From | To | Owner | Removal milestone | Reason |
 | --- | --- | --- | --- | --- | --- |
-| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R3-04 (builtins) | R3 | Builtins still receive the advanced execution facade; execution adapters moved to `src/execution/adapters/` in R3-03, builtins extraction remains R3-04. |
+| Core/concrete adapter | `ailh-builtins` | `ailh-execution-adapters` | R6-06 (final allowlist closeout) | R6 | Builtins now live in standalone `ailh-builtins` and consume the advanced execution facade; resolve via execution protocol extraction or final allowlist closeout. |
 | Core/concrete adapter | `ailh-integrations` | `ailh-llm-providers` | R6-01 (integrations/transport) | R6 | MCP HTTP client reuses provider HTTP transport; split the MCP client and move the shared HTTP transport boundary. |
 
 ## Related documents

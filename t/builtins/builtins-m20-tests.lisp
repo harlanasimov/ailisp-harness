@@ -1028,3 +1028,29 @@
                  (is (member :question.requested types))
                  (is (member :question.timed-out types)))))
         (when runtime (runtime-close runtime))))))
+
+(test m20-builtins-register-through-public-tool-registries
+  (session-with-temp-dir (directory)
+    (let ((workspace (merge-pathnames "workspace/" directory))
+          (execution nil))
+      (ensure-directories-exist workspace)
+      (unwind-protect
+           (let ((registry (make-tool-registry))
+                 (executor (make-tool-executor)))
+             (setf execution
+                   (make-advanced-execution
+                    :workspace-root workspace
+                    :workspace-directory workspace))
+             (register-builtin-tools registry executor
+                                     :workspace-root workspace
+                                     :workspace-directory workspace
+                                     :execution-runtime execution)
+             (dolist (tool-id (builtin-tool-ids))
+               (is (not (null (tool-registry-find registry tool-id)))
+                   "built-in ~S must be registered in the public registry"
+                   tool-id)
+               (is (not (null (tool-executor-find executor tool-id)))
+                   "built-in ~S must have a registered handler" tool-id)
+               (is (not (null (tool-executor-find-permission executor tool-id)))
+                   "built-in ~S must register its permission" tool-id)))
+        (when execution (advanced-execution-close execution))))))

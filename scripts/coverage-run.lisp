@@ -18,6 +18,7 @@
                       "ailh-tools"
                       "ailh-execution"
                       "ailh-execution-adapters"
+                      "ailh-builtins"
                       "ailh-llm"
                       "ailh-content"
                       "ailh-agent"

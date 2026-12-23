@@ -2,6 +2,13 @@
 
 ;;; RFC-0005 agent result model, validation, aggregation, and conflict resolution
 
+(defvar *agent-result-id-lock* (make-lock :name "agent-result-id"))
+
+(defun %next-agent-result-id ()
+  ;; GENSYM's counter is not safe across the parallel coordination workers.
+  (with-lock (*agent-result-id-lock*)
+    (format nil "result-~A" (gensym "AR-"))))
+
 (defclass agent-result ()
   ((id :initarg :id :reader agent-result-id)
    (task-id :initarg :task-id :reader agent-result-task-id)
@@ -39,7 +46,7 @@
                                output output-schema artifacts provenance confidence
                                created-at metadata)
   "Create a validated immutable AGENT-RESULT."
-  (let ((effective-id (or id (format nil "result-~A" (gensym "AR-")))))
+  (let ((effective-id (or id (%next-agent-result-id))))
     (%validate-agent-result-id effective-id "Agent result id")
     (unless (and status (symbolp status))
       (%agent-result-invalid
