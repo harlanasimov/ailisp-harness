@@ -156,9 +156,14 @@
   (:import-from #:ailh-event-registry
                 #:invalid-event-registry-entry #:unknown-event-type #:invalid-event-version #:event-descriptor #:event-descriptor-type #:event-descriptor-version
                 #:event-descriptor-class-name #:event-descriptor-encoder #:event-descriptor-decoder #:event-descriptor-upcasters #:event-descriptor-metadata #:event-handler-priority
+                #:duplicate-event-type #:event-version-conflict
+                #:event-envelope #:make-event-envelope #:event-envelope-id #:event-envelope-type
+                #:event-envelope-version #:event-envelope-payload #:event-envelope-metadata
+                #:event-envelope-correlation-id #:event-envelope-causation-id #:event-envelope-occurred-at
                 #:current-event-registry #:with-event-registry #:register-event-type #:register-event-upcaster #:find-event-descriptor #:event-registry-types
                 #:event-registry-descriptor-count #:register-event-handler #:event-registry-handlers #:find-event-handler #:event-registry-handler-count #:encode-event-payload
-                #:decode-event-payload #:dispatch-event-handlers #:call-event-handler #:event-registry-dump)
+                #:decode-event-payload #:encode-event-envelope #:decode-event-envelope
+                #:dispatch-event-handlers #:call-event-handler #:event-registry-dump)
   (:import-from #:ailh-execution-adapters
                 #:invalid-execution-config #:worktree-error #:find-executable #:+terminal-config-keys+ #:+run-code-config-keys+ #:+run-code-language-keys+
                 #:+worktree-config-keys+ #:make-terminal-config #:terminal-config-enabled-p #:terminal-config-max-sessions #:terminal-config-default-mode #:make-run-code-config

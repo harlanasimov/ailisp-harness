@@ -646,7 +646,9 @@
       (session-handle-close handle))))
 
 (test m33-startup-recovery-session-workflows-approvals
-  (let* ((backend (make-memory-session-backend))
+  (let ((platform (make-fake-platform :now 0.0d0 :universal-time 1000)))
+    (with-platform (platform)
+      (let* ((backend (make-memory-session-backend))
          (checkpoints (make-memory-checkpoint-store))
          (definitions (make-memory-definition-snapshot-store))
          (reconciliation (make-reconciliation-service))
@@ -857,9 +859,11 @@
                    :lease-seconds 30)))
         (initialize-recovery-manager next :now 200)
         (is (= 2 (recovery-runtime-epoch next)))
-        (is (eq :expired (runtime-lease-status (recovery-lease manager))))))))
+        (is (eq :expired (runtime-lease-status (recovery-lease manager))))))))))
 
 (test m33-recovery-policy-scanners-file-restart-and-app-service
+  (let ((platform (make-fake-platform :now 0.0d0 :universal-time 1000)))
+    (with-platform (platform)
   ;; Recovery policy defaults and overrides.
   (let ((policy (default-recovery-policy)))
     (is (eq :checkpoint-resume (recovery-policy-value policy :agent-run :on-crash)))
@@ -1079,7 +1083,7 @@
                      :run-cycle nil
                      :now 100)))
         (is (eq :ready (getf status :state)))
-        (is (= 1 (getf status :runtime-epoch)))))))
+        (is (= 1 (getf status :runtime-epoch)))))))))
 
 (test m33-rfc0003-task-recovery-nonterminal-statuses
   (let* ((backend (make-memory-session-backend))

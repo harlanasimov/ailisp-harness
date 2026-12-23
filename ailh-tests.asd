@@ -20,7 +20,8 @@
                  (:file "runtime-test-helpers")
                  (:file "hardening-test-helpers")
                  (:file "cli-test-helpers")
-                 (:file "control-test-helpers")))
+                 (:file "control-test-helpers")
+                 (:file "conformance-sample-module")))
    (:module "kernel"
     :pathname "kernel"
     :serial t
@@ -140,7 +141,11 @@
                  (:file "package-graph-tests")
                  (:file "architecture-metrics-tests")
                  (:file "compliance-tests")
-                 (:file "docs-consistency-tests"))))
+                 (:file "docs-consistency-tests")))
+   (:module "conformance"
+    :pathname "conformance"
+    :serial t
+    :components ((:file "protocol-conformance-tests"))))
   :perform (test-op (operation component)
              (declare (ignore operation component))
              (uiop:symbol-call :ailh-tests :run-tests)))

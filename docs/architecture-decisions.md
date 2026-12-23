@@ -4555,3 +4555,47 @@ integration were mixed into the same package as pure context primitives.
 - Agent-specific context governance and event/log specializations are isolated
   in one bridge package so later context extraction or alternative runtimes can
   replace them without changing pure context logic.
+
+
+## ADR-0107: Protocol conformance fixtures and new-module contract registration checklist
+
+**Status:** Accepted (R1-06)
+
+**Context:** R1-01 through R1-05 established shared event, definition, and
+agent runtime protocols, but conformance coverage was spread across domain test
+files and there was no single sample showing a module using the contracts
+end-to-end. New-module guidance also lacked an explicit list of contract
+registration points.
+
+**Decision:**
+
+- Add a dedicated offline test module `t/conformance/` and FiveAM suite
+  `:ailh-protocol-conformance` covering event codec/envelope/upcaster/handler
+  conformance, definition descriptor/registry/lifecycle conformance, and agent
+  runtime protocol conformance.
+- Add a fixture sample module package `ailh-conformance-sample`
+  (`t/support/conformance-sample-module.lisp`) that defines a domain model with
+  a `definition-descriptor-of` adapter, a versioned event with encoder,
+  decoder, upcaster, and projection handler in `ailh-event-registry`, and a
+  runtime implementing the `ailh-agent-protocol` context hook, event query,
+  tool dispatch, lifecycle observation, and run entry generics.
+  `run-sample-module` exercises all three contracts end-to-end offline; the
+  fixture package is test-only and not part of the production package graph.
+- Extend `ailh-tests.asd`, `t/suite.lisp`, and the compliance test directory
+  allowlist to register the conformance module.
+- Add a `New-module checklist and contract registration points` section to
+  `docs/developer-guide.md` covering ownership/package boundaries, conditions
+  and error policy, event descriptor/codec/handler registration, definition
+  adapter/registry registration, agent runtime protocol implementation,
+  conformance fixtures/tests, and documentation/baseline updates. A
+  conformance test checks that the checklist keeps these registration points
+  documented.
+
+**Consequences:**
+
+- Event/definition/runtime contracts have focused offline conformance coverage
+  independent of concrete providers, persistence, or control modules.
+- New modules have one documented checklist and a working sample fixture to
+  copy; production package graph and exported API metrics are unchanged.
+- The conformance suite and full `./scripts/check.sh` gate catch contract
+  regressions and stale registration guidance.

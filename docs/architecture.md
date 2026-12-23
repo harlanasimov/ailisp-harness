@@ -42,8 +42,9 @@ Tests are organized under `t/` by module (`kernel/`, `foundation/`, `llm/`,
 `execution/`, `tools/`, `agent/`, `session/`, `agent-lifecycle/`,
 `orchestration/`, `integrations/`, `control/`, `cli/`, `plugins/`,
 `acceptance/`, `architecture/`), with shared helpers in `t/support/`,
-deterministic data in `t/fixtures/`, and dedicated `property/`, `portability/`,
-and `stress/` suites. `ailh-plugin-example` (`ailh-plugin-example.asd`) is an
+deterministic data in `t/fixtures/`, dedicated `conformance/`, `property/`,
+`portability/`, and `stress/` suites, and the `ailh-conformance-sample` fixture
+in `t/support/`. `ailh-plugin-example` (`ailh-plugin-example.asd`) is an
 isolated example plugin.
 
 ## Target module ownership and dependency matrix (R0)
@@ -883,7 +884,7 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-control` | `src/control/` | Built-in tools (`builtins/`), default runtime (`runtime/`), management (`management/`), control plane (`host-services/`), application services (`services/`), protocol adapters (`protocols/`), and observability (`observability/`) |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, command handlers, and transports |
 | `ailh-product` | all capacity systems | Complete product umbrella depending on the capability systems above |
-| `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
+| `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol conformance fixtures/suite, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
 | `ailh-plugin-example` | `plugins/example/` | Isolated example plugin |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
 | `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh-cli:cli-main` |
@@ -1425,6 +1426,35 @@ mapped to shared descriptors through the domain adapters:
 | `workflow-version` | `:workflow` | `:workflow-version-v1` | `:orchestration` |
 | `security-policy` | `:policy` | `:security-policy-v1` | `:security` |
 | `skill` | `:skill` | `:skill-v1` | `:orchestration` |
+
+## Protocol conformance fixtures and sample module (R1-06)
+
+The offline suite `:ailh-protocol-conformance` (`t/conformance/`) verifies the
+three shared protocol contracts with reusable fixtures:
+
+- event codecs: descriptor registration, encoder/decoder round-trip, legacy
+  payload upcasting, envelope encode/decode, handler dispatch, and conflict
+  conditions;
+- definition registries: `definition-descriptor-of` adaptation, lifecycle
+  transitions, canonical data/hash round-trip, versioned lookup, duplicate
+  conflict handling, status updates, dump/restore, and unregister semantics;
+- agent runtime protocol: run state/transitions, context-controller
+  specialization (`agent-context-prepare-request`), event query/filtering,
+  tool definition lookup/dispatch, lifecycle observations, and run entry.
+
+The sample module fixture package `ailh-conformance-sample`
+(`t/support/conformance-sample-module.lisp`) uses all three contracts
+end-to-end without concrete providers or persistence: its definition adapts to
+the shared descriptor and registry, its versioned event registers a codec,
+upcaster, and projection handler, and its runtime implements the agent runtime
+protocol. `ailh-conformance-sample:run-sample-module` exercises that flow and is
+covered by the conformance suite.
+
+The new-module checklist in the
+[Developer Guide](developer-guide.md#43-new-module-checklist-and-contract-registration-points)
+records the registration points for event descriptors/codecs/handlers,
+definition adapters/registries, runtime protocol generics, context bridge
+placement, conformance fixtures, and documentation/baseline updates.
 
 ## Packages
 

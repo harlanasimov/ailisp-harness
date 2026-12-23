@@ -259,6 +259,10 @@
   :in :ailh
   :description "Bounded stress workloads for JSON payloads, session logs, locks, atomics, threads, and schedulers.")
 
+(def-suite :ailh-protocol-conformance
+  :in :ailh
+  :description "Protocol conformance fixtures for event codecs, definition registries, runtime protocol, and the end-to-end sample module.")
+
 (defun same-elements-p (expected actual)
   "Return true when EXPECTED and ACTUAL contain the same elements."
   (and (null (set-difference expected actual))

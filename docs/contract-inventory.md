@@ -176,9 +176,12 @@ R1–R5; no entry is an allowed permanent exception.
   descriptor/registry contract and domain adapters for agent, tool, workflow,
   policy, and skill definitions; R1-05 decoupled pure `ailh-context` from the
   concrete agent through `ailh-agent-protocol` and isolated governance/event
-  integration in `ailh-context-bridge`. Extension-event kinds remain generic
-  compatibility transport until their owning domains register versioned
-  descriptors in R2/R4/R5.
+  integration in `ailh-context-bridge`; R1-06 added the offline
+  `:ailh-protocol-conformance` suite and `ailh-conformance-sample` fixture
+  demonstrating event codecs, definition registries, and the agent runtime
+  protocol end-to-end, plus the developer-guide new-module registration
+  checklist. Extension-event kinds remain generic compatibility transport until
+  their owning domains register versioned descriptors in R2/R4/R5.
 - **R2** owns persistence extraction and codec independence; it must preserve
   the existing session storage format/version (`+session-storage-format-version+`
   = 2 and legacy snapshot v1) or add explicit tested migrations.
@@ -204,3 +207,7 @@ R1–R5; no entry is an allowed permanent exception.
 - The inventory is linked from [Architecture](architecture.md) and the
   [Refactoring Roadmap](refactoring-roadmap.md); no runtime code or
   compatibility surface is changed by R0-04.
+- R1-06 protocol conformance fixtures cover event codecs, definition
+  registries, runtime protocol, and the end-to-end sample module in the
+  offline `:ailh-protocol-conformance` suite; the event/definition/runtime
+  contract rows above map to those registration points.

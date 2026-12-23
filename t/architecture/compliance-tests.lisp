@@ -168,7 +168,7 @@
   '("support" "kernel" "foundation" "llm" "execution" "tools"
     "agent" "session" "agent-lifecycle" "orchestration" "integrations"
     "control" "cli" "plugins" "acceptance" "property" "portability"
-    "stress" "architecture"))
+    "stress" "conformance" "architecture"))
 
 (test tests-are-organized-by-module
   (let ((test-root (merge-pathnames "t/" (%compliance-root))))
@@ -187,7 +187,7 @@
                         "tools" "agent" "session" "agent-lifecycle"
                         "orchestration" "integrations" "control" "cli"
                         "plugins" "acceptance" "property" "portability"
-                        "stress" "architecture"))
+                        "stress" "conformance" "architecture"))
         (is (search (format nil "(:module \"~A\"" module) asdf-text)
             "ailh-tests.asd must register module ~A" module)))))
 

@@ -29,7 +29,7 @@ Load complete dependencies through the corresponding ASDF system; do not load an
 Unless you are iterating only on a small scope of functionality, do not treat optimized partial verification as a completion criterion; code,
 Runtime or compatibility changes should eventually implement `./scripts/check.sh`.## 2. Warehouse mapThe main directories are as follows:- `src/<component>/`: Common Lisp implementation, according to kernel, LLM, agent, session,
   Splitting of tools, persistence, orchestration and other capabilities;
-- `t/`: module-organized FiveAM tests (`support/`, module directories, `property/`, `portability/`, `stress/`) plus deterministic fixtures;
+- `t/`: module-organized FiveAM tests (`support/`, module directories, `conformance/`, `property/`, `portability/`, `stress/`) plus deterministic fixtures;
 - Root documents: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;
 - `scripts/`: CLI packaging, testing, acceptance, documentation, Emacs, benchmark, coverage and release access control;
 - `emacs/`: Emacs Lisp interface and ERT testing;
@@ -172,6 +172,82 @@ native compatibility tests may use implementation-specific helpers directly.
   no-`ignore-errors` rule, special allowlist, explicit imports, size bounds,
   module test layout, and CI report upload configuration.
 
+### 4.3 New-module checklist and contract registration points
+
+Use this checklist for every new module and for changes that add a cross-domain
+contract. The sample fixture `ailh-conformance-sample`
+(`t/support/conformance-sample-module.lisp`) and suite
+`:ailh-protocol-conformance` (`t/conformance/protocol-conformance-tests.lisp`)
+demonstrate the complete path end-to-end offline.
+
+1. **Ownership and package boundary**
+   - Place the module in its target directory from the
+     [target ownership matrix](architecture.md) and add explicit ASDF
+     `:components`.
+   - Declare one explicit package with `#:` symbols and only reviewed exports.
+     Add it to the layer classification in
+     `t/architecture/package-graph-tests.lisp`; preserve one-way dependencies
+     and zero package cycles.
+   - Put tests in the module directory under `t/`, register them in
+     `ailh-tests.asd` and `t/suite.lisp`, and update the allowed directory list
+     in `t/architecture/compliance-tests.lisp` when adding a new test module.
+2. **Conditions, validation, and error policy**
+   - Signal structured module or kernel conditions with useful `:reason`/
+     `:report` context and restarts at recoverable boundaries. Never use
+     `ignore-errors`; use `with-cleanup-errors-ignored` or
+     `with-best-effort-value` where appropriate.
+3. **Event contract registration**
+   - Define the domain event payload/class in the owning domain and register its
+     versioned descriptor, encoder, decoder, and upcasters through
+     `ailh-event-registry:register-event-type` (for session events, in the
+     owner-domain `ailh-agent-codec` module).
+   - Register projection, telemetry, control, or extension consumers with
+     `ailh-event-registry:register-event-handler`; keep handlers deterministic
+     and priority-aware.
+   - Serialize via the registered codec/envelope (`encode-event-envelope` /
+     `decode-event-envelope` or the session event codec facade). Preserve older
+     payload versions with explicit upcasters and add codec compatibility tests.
+   - Foundation and persistence layers must not import concrete agent event
+     classes; domain registration supplies the codec.
+4. **Definition contract registration**
+   - Represent the domain definition as a CLOS/struct model and specialize
+     `ailh-definition-registry:definition-descriptor-of` in the owning domain
+     package to expose identity, kind, version, schema, source, owner, status,
+     lifecycle, metadata, and canonical content.
+   - Register descriptors through
+     `ailh-definition-registry:definition-registry-register`; use
+     `definition-descriptor-with-status` or
+     `definition-registry-set-status` for lifecycle transitions. Document
+     idempotent duplicate registration and same-version conflict behavior.
+5. **Agent runtime protocol registration**
+   - Modules that expose or consume agent execution behavior implement or call
+     the `ailh-agent-protocol` generics: run state/transitions, context hooks
+     (for example `agent-context-prepare-request`), event query, context
+     log/event generics, tool definition lookup/dispatch, lifecycle
+     observations, and run entry.
+   - Keep pure context logic on protocol generics; place concrete agent event/log
+     specializations and `context-governor` in `ailh-context-bridge` (or an
+     equivalent owner-domain bridge), never in foundation or pure context.
+6. **Conformance fixtures and tests**
+   - Add focused offline tests to the module suite and extend
+     `:ailh-protocol-conformance` when a shared contract or registration point
+     changes. Use `ailh-conformance-sample:run-sample-module` or its fixture
+     classes as the reference for definition adapter, event codec/upcaster, and
+     runtime protocol conformance.
+   - Cover normal path, validation/error conditions, version/upcast
+     compatibility, lifecycle/duplicate handling, and isolation from global
+     registries.
+7. **Documentation and baselines**
+   - Update [Architecture](architecture.md),
+     [Architectural Decisions](architecture-decisions.md), the
+     [Contract Inventory](contract-inventory.md), the
+     [Refactoring Roadmap](refactoring-roadmap.md), and user-facing docs when
+     behavior or interfaces change.
+   - If the production package graph, exports, or source size changes, refresh
+     [Architecture Baseline Metrics](architecture-baseline.md) and
+     [Package Dependency Graph](package-dependencies.md), then run
+     `./scripts/check.sh`.
+
 ## 5. Common modification entrancesBefore modifying, determine which layer it should fall on:| Modify target | Typically involved locations |
 | --- | --- |
 | Kernel/platform primitives, plugin lifecycle | `src/kernel/` (`ailh-kernel`) |
@@ -198,11 +274,11 @@ Tests are organized by module under `t/`:
 ```text
 t/
 ├── package.lisp, suite.lisp   # test package and FiveAM suite hierarchy
-├── support/                   # shared helpers, test plugins, mock servers
+├── support/                   # shared helpers, conformance sample module, test plugins, mock servers
 ├── fixtures/                  # deterministic test data
 ├── kernel/, foundation/, llm/, execution/, tools/, agent/, session/,
 │   agent-lifecycle/, orchestration/, integrations/, control/, cli/,
-│   plugins/, acceptance/, architecture/
+│   plugins/, acceptance/, conformance/, architecture/
 ├── property/                  # property-style invariants (:ailh-property)
 ├── portability/               # adapter/encoding portability (:ailh-portability)
 └── stress/                    # bounded stress workloads (:ailh-stress)
