@@ -6130,3 +6130,63 @@ providers or credentials.
 - `./scripts/run-tests.sh` and `./scripts/check.sh` include the new suite in
   the default offline gate; no live-provider credentials or network access are
   required.
+
+## ADR-0132: Split persistence recovery and MCP client by responsibility (R6-01)
+
+**Status:** Accepted (R6-01)
+
+**Context:** After the R2/R3 extractions, `src/persistence/recovery.lisp` (990
+lines) combined recovery policy/model types, manager state/lease/status, all
+candidate scanners, validation/checkpoint selection, per-kind recovery
+handlers, external reconciliation, and the startup cycle. Similarly,
+`src/integrations/mcp-client.lisp` (962 lines) combined the client
+model/lifecycle, JSON-RPC response helpers, notification queueing and
+server-initiated handlers, stdio/HTTP/SSE transport, and high-level
+request/notification/roots APIs. R6-01 requires splitting these files by
+responsibility while preserving public behavior and tests and keeping every
+file below the 1000-line limit.
+
+**Decision:**
+
+- Split persistence recovery into three serial components in
+  `ailh-persistence.asd`:
+  - `recovery.lisp` — recovery policy/candidate/result models,
+    `recovery-manager` state and constructor, lease initialization/epoch
+    accessors, and `recovery-status`;
+  - `recovery-scan.lisp` — unfinished-work scanning over session/event-store/
+    state-repository sources, decision classification, candidate validation,
+    checkpoint selection, and agent-run restoration;
+  - `recovery-handlers.lisp` — recovery application, per-kind
+    `recover-agent-run`/`recover-task`/`recover-workflow`/`recover-approval`
+    handlers, `reconcile-external-execution`, and `run-recovery-cycle`.
+- Split the MCP client into four serial components in `ailh-integrations.asd`
+  before `mcp-features.lisp`:
+  - `mcp-client.lisp` — `mcp-client` model, constructor/lifecycle
+    (`mcp-client-connect`/`mcp-client-close`), shared JSON-RPC response,
+    deadline/id/envelope helpers, stdio object read/write primitives, roots
+    accessor, and active execution-context binding;
+  - `mcp-client-handlers.lisp` — notification queueing and server-initiated
+    ping/roots/elicitation/sampling request handlers and dispatch;
+  - `mcp-client-transport.lisp` — stdio request loop, HTTP headers/auth, SSE
+    parsing, response inspection, HTTP POST/notify, 401 retry, and transport
+    error mapping;
+  - `mcp-client-requests.lisp` — high-level request/notification orchestration,
+    `mcp-client-request`, telemetry span wrapping, and roots updates.
+- Move shared helpers (`%mcp-json-object-array`, `mcp-client-roots`) into
+  `mcp-client.lisp` so the handler, transport, and request files load in
+  dependency order without forward-reference warnings. Preserve public package
+  exports and all existing behavior.
+- Update the `m31`/`m33` architecture guards to include the new files and add an
+  `r601` guard verifying responsibility separation, ASDF ordering, and the
+  line-size bound. Update architecture, developer guide, contract inventory,
+  roadmap, baseline, package-dependency notes, and this ADR.
+
+**Consequences:**
+
+- Persistence recovery and MCP client code is readable by responsibility and
+  each file is well below the 1000-line limit; public package APIs, tests, and
+  behavior are unchanged.
+- Production metrics become 383 source files and 105352 production lines (five
+  new split files with package headers); packages, edges, cycles, and exports
+  remain 38 / 204 / 0 / 5725. The `ailh-integrations -> ailh-llm-providers`
+  temporary exception remains for the R6 transport-boundary closeout.

@@ -167,6 +167,9 @@
   (is (< (%m29-file-line-count "src/control/host.lisp") 500))
   (dolist (path '("src/integrations/mcp-config.lisp"
                   "src/integrations/mcp-client.lisp"
+                  "src/integrations/mcp-client-handlers.lisp"
+                  "src/integrations/mcp-client-transport.lisp"
+                  "src/integrations/mcp-client-requests.lisp"
                   "src/integrations/mcp-features.lisp"
                   "src/integrations/lsp-config.lisp"
                   "src/integrations/lsp-features.lisp"
@@ -420,7 +423,9 @@
                   "src/persistence/idempotency.lisp"
                   "src/persistence/reconciliation.lisp"
                   "src/persistence/service.lisp"
-                  "src/persistence/recovery.lisp"))
+                  "src/persistence/recovery.lisp"
+                  "src/persistence/recovery-scan.lisp"
+                  "src/persistence/recovery-handlers.lisp"))
     (let ((source (%m29-read-file path)))
       (is (not (search "ailh-control:" source))
           "persistence reaches control layer in ~A" path)
@@ -437,6 +442,10 @@
   (let ((event-source (%m29-read-file "src/persistence/event-store.lisp"))
         (service-source (%m29-read-file "src/persistence/service.lisp"))
         (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
+        (recovery-scan-source
+          (%m29-read-file "src/persistence/recovery-scan.lisp"))
+        (recovery-handlers-source
+          (%m29-read-file "src/persistence/recovery-handlers.lisp"))
         (bridge-source (%m29-read-file "src/session/persistence-bridge.lisp"))
         (app-source (%m29-read-file "src/services/application.lisp")))
     (is (search ":persistence-event" event-source))
@@ -446,10 +455,16 @@
     (is (search "make-extension-event" bridge-source))
     (is (search "persistence-session-event-record" bridge-source))
     (is (search "commit-state-transition" service-source))
-    (is (search "scan-incomplete-runs" recovery-source))
-    (is (search "scan-incomplete-tasks" recovery-source))
-    (is (search "scan-incomplete-workflows" recovery-source))
-    (is (search "scan-incomplete-approvals" recovery-source))
+    (is (search "make-recovery-manager" recovery-source))
+    (is (search "recovery-status" recovery-source))
+    (is (search "scan-incomplete-runs" recovery-scan-source))
+    (is (search "scan-incomplete-tasks" recovery-scan-source))
+    (is (search "scan-incomplete-workflows" recovery-scan-source))
+    (is (search "scan-incomplete-approvals" recovery-scan-source))
+    (is (search "select-recovery-checkpoint" recovery-scan-source))
+    (is (search "recover-agent-run" recovery-handlers-source))
+    (is (search "run-recovery-cycle" recovery-handlers-source))
+    (is (search "reconcile-external-execution" recovery-handlers-source))
     (is (search "application-service-recovery" app-source)))
   (dolist (symbol-name '("APPEND-EVENT" "QUERY-EVENTS" "REPLAY-EVENTS"
                          "VERIFY-EVENT-CHAIN" "GET-EVENT-POSITION"
@@ -1635,3 +1650,90 @@
     (is (search "defun cli-format-model-report"
                 (uiop:read-file-string
                  (merge-pathnames "src/cli/reports.lisp" root))))))
+
+
+(test r601-persistence-recovery-and-mcp-client-responsibility-splits
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (persistence-asd
+           (uiop:read-file-string
+            (merge-pathnames "ailh-persistence.asd" root)))
+         (integrations-asd
+           (uiop:read-file-string
+            (merge-pathnames "ailh-integrations.asd" root)))
+         (recovery-source (%m29-read-file "src/persistence/recovery.lisp"))
+         (recovery-scan
+           (%m29-read-file "src/persistence/recovery-scan.lisp"))
+         (recovery-handlers
+           (%m29-read-file "src/persistence/recovery-handlers.lisp"))
+         (mcp-client-source
+           (%m29-read-file "src/integrations/mcp-client.lisp"))
+         (mcp-handlers
+           (%m29-read-file "src/integrations/mcp-client-handlers.lisp"))
+         (mcp-transport
+           (%m29-read-file "src/integrations/mcp-client-transport.lisp"))
+         (mcp-requests
+           (%m29-read-file "src/integrations/mcp-client-requests.lisp")))
+    (dolist (path '("src/persistence/recovery.lisp"
+                    "src/persistence/recovery-scan.lisp"
+                    "src/persistence/recovery-handlers.lisp"
+                    "src/integrations/mcp-client.lisp"
+                    "src/integrations/mcp-client-handlers.lisp"
+                    "src/integrations/mcp-client-transport.lisp"
+                    "src/integrations/mcp-client-requests.lisp"))
+      (is (probe-file (merge-pathnames path root))
+          "missing responsibility-split source ~A" path)
+      (is (<= (%m29-file-line-count path) 1000)
+          "responsibility-split source ~A is oversized" path))
+    (let ((recovery-index (search "(:file \"recovery\")" persistence-asd))
+          (recovery-scan-index
+            (search "(:file \"recovery-scan\")" persistence-asd))
+          (recovery-handlers-index
+            (search "(:file \"recovery-handlers\")" persistence-asd)))
+      (is (not (null recovery-index)))
+      (is (> recovery-scan-index recovery-index))
+      (is (> recovery-handlers-index recovery-scan-index)))
+    (let ((client-index (search "(:file \"mcp-client\")" integrations-asd))
+          (handlers-index
+            (search "(:file \"mcp-client-handlers\")" integrations-asd))
+          (transport-index
+            (search "(:file \"mcp-client-transport\")" integrations-asd))
+          (requests-index
+            (search "(:file \"mcp-client-requests\")" integrations-asd))
+          (features-index (search "(:file \"mcp-features\")" integrations-asd)))
+      (is (not (null client-index)))
+      (is (> handlers-index client-index))
+      (is (> transport-index handlers-index))
+      (is (> requests-index transport-index))
+      (is (> features-index requests-index)))
+    ;; Persistence recovery: policy/manager state, scanners, handlers.
+    (is (search "(defclass recovery-manager" recovery-source))
+    (is (search "(defun make-recovery-manager" recovery-source))
+    (is (search "(defun default-recovery-policy" recovery-source))
+    (is (search "(defun recovery-status" recovery-source))
+    (is (not (search "(defun scan-incomplete-runs" recovery-source)))
+    (is (not (search "(defun run-recovery-cycle" recovery-source)))
+    (is (search "(defun scan-incomplete-runs" recovery-scan))
+    (is (search "(defun validate-recovery-candidate" recovery-scan))
+    (is (search "(defun select-recovery-checkpoint" recovery-scan))
+    (is (not (search "(defun recover-agent-run" recovery-scan)))
+    (is (search "(defun %recover-candidate" recovery-handlers))
+    (is (search "(defun recover-agent-run" recovery-handlers))
+    (is (search "(defmethod reconcile-external-execution" recovery-handlers))
+    (is (search "(defun run-recovery-cycle" recovery-handlers))
+    ;; MCP client: state/lifecycle, server-request handlers, transport, requests.
+    (is (search "(defclass mcp-client" mcp-client-source))
+    (is (search "(defun make-mcp-client" mcp-client-source))
+    (is (search "(defun mcp-client-connect" mcp-client-source))
+    (is (not (search "(defun %mcp-handle-sampling-request" mcp-client-source)))
+    (is (not (search "(defun %mcp-http-post" mcp-client-source)))
+    (is (search "(defun %mcp-handle-sampling-request" mcp-handlers))
+    (is (search "(defun %mcp-handle-elicitation-request" mcp-handlers))
+    (is (search "(defun %mcp-handle-server-request-unlocked" mcp-handlers))
+    (is (not (search "(defun %mcp-stdio-request" mcp-handlers)))
+    (is (search "(defun %mcp-stdio-request" mcp-transport))
+    (is (search "(defun %mcp-http-post" mcp-transport))
+    (is (search "(defun %mcp-http-request" mcp-transport))
+    (is (not (search "(defun mcp-client-request" mcp-transport)))
+    (is (search "(defun %mcp-send-notification" mcp-requests))
+    (is (search "(defun mcp-client-request" mcp-requests))
+    (is (search "(defun mcp-client-set-roots" mcp-requests))))

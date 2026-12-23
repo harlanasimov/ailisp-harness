@@ -295,7 +295,7 @@ temporary exceptions.
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| R6-01 | Split persistence recovery and MCP client files by responsibility (state, protocol, transport, handlers) after R2 extraction. | P2 | M | R2-05 | Public behavior and tests are unchanged; files stay below the project file-size threshold; responsibilities are documented. | Planned |
+| R6-01 | Split persistence recovery and MCP client files by responsibility (state, protocol, transport, handlers) after R2 extraction. | P2 | M | R2-05 | Public behavior and tests are unchanged; files stay below the project file-size threshold; responsibilities are documented. | Done |
 | R6-02 | Split execution remote and orchestration task/coordination files by responsibility after R3/R4 extraction. | P2 | M | R3-05, R4-05 | Behavior/tests remain unchanged; module ownership and dependency direction are preserved. | Planned |
 | R6-03 | Split foundation config schema and application service files by responsibility after R5 config/service extraction. | P2 | M | R5-04, R5-05 | Public packages remain stable; tests pass; no implementation logic remains in facade files. | Planned |
 | R6-04 | Add the new-module template and compliance tests. Document protocol/model/conditions/validation/runtime/adapters/tests/docs structure in both developer guides; enforce layer, package, and documentation rules in architecture tests. | P1 | M | R5 exit gate | Template contains a minimal example module or fixture; compliance tests fail when a new module omits boundaries or required docs. | Planned |

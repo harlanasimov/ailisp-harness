@@ -30,13 +30,13 @@ its module files directly and one subdirectory per subpackage.
 | `ailh-tools` | `src/tools/` | tool contracts and guarded pipeline |
 | `ailh-builtins` | `src/builtins/` | first-party built-in tool definitions/handlers, web configuration/transport seam, catalog registration and permissions |
 | `ailh-agent` | `src/agent/` | agent runtime, shared runtime protocol (`protocol/`), hooks, event loop, owner-domain event codecs (`codec/`), context governance |
-| `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, recovery, and adapters |
+| `ailh-persistence` | `src/persistence/` | persistence protocols, stores, codec/snapshot registry, checkpoints, outbox/inbox, leases, split recovery state/scanners/handlers, and adapters |
 | `ailh-session` | `src/session/` | sessions, attachments, backend-backed compatibility stores, session persistence adapter bridge and codec registrations |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | agent definitions, lifecycle, scheduling |
 | `ailh-orchestration` | `src/orchestration/` | tasks, coordination, handoffs, subagents |
 | `ailh-skills` | `src/skills/` | skill definitions, registries, selection, layered catalogs, lazy loading, and tool binding |
 | `ailh-workflow` | `src/workflow/` | durable sequential and versioned DAG workflows, approvals, timers/signals, retry/compensation, projections, and workflow persistence codecs |
-| `ailh-integrations` | `src/integrations/` | MCP and LSP integrations |
+| `ailh-integrations` | `src/integrations/` | MCP and LSP integrations; MCP client split into state/handlers/transport/requests files |
 | `ailh-observability` | `src/observability/` | span/event bridge, OTLP/HTTP JSON exporters, provenance/cost hooks, and evaluation/quality extension seams |
 | `ailh-product-adapter` | `src/product-adapter/` | application-layer orchestration, workflow, and skill product adapter |
 | `ailh-runtime` | `src/runtime/` | runtime composition root: profile/config normalization, system assembly, capability registration, and reports |
@@ -955,11 +955,11 @@ keeping source layout, ASDF systems, and packages aligned.
 | `ailh-agent` | `src/agent/` | Event-sourced agent runtime, hooks, controls, turn/step state machine, trace, and pure context primitives (`context/`) plus agent-side context bridge (`context-bridge/`); implements `ailh-agent-protocol` |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Provider-, session-, and control-independent agent runtime protocol: run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry; package boundary inside the `ailh-agent` ASDF system |
 | `ailh-agent-codec` | `src/agent/codec/` | Owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry`; package boundary inside the `ailh-agent` ASDF system |
-| `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery, session adapter protocol, and domain-owned codec/snapshot registry |
+| `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, split recovery state/scanners/handlers, session adapter protocol, and domain-owned codec/snapshot registry |
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent-lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
 | `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, and retained subagents (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
-| `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients and manager, LSP client/manager, and guarded integration tools |
+| `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools |
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `config`, `capabilities`, `runtime`, `runtime-report`): Profile v2 runtime config/schema, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config, and reports |
@@ -1327,7 +1327,9 @@ Load order inside `ailh-persistence` is serial:
 10. `idempotency.lisp` — idempotency records and wrappers.
 11. `reconciliation.lisp` — external side-effect reconciliation.
 12. `service.lisp` — persistence service, transactions, and state transition commits.
-13. `recovery.lisp` — recovery policy, manager, scanners, leases, and startup cycle.
+13. `recovery.lisp` — recovery policy, candidate/result models, manager state, lease initialization, runtime epoch/attempt accessors, and recovery status.
+14. `recovery-scan.lisp` — session/event-store/state-repository candidate scanners, unfinished-status classification, candidate validation, checkpoint selection, and agent-run restoration.
+15. `recovery-handlers.lisp` — candidate recovery application, per-kind `recover-agent-run`/`recover-task`/`recover-workflow`/`recover-approval` handlers, external-execution reconciliation, and startup recovery-cycle report.
 
 Load order inside `ailh-content` is serial:
 
@@ -1672,24 +1674,33 @@ Load order inside `ailh-integrations` is serial:
    bearer/OAuth client-credentials/refresh token providers, redacted descriptions.
 6. `mcp-config.lisp` — MCP server configuration, remote-tool metadata class,
    remote-tool parsing, and normalization helpers.
-7. `mcp-client.lisp` — `mcp-client` construction/lifecycle, stdio/HTTP
-   transport, JSON-RPC request/notification handling, sampling/elicitation/roots
-   server-request handling, OAuth headers/401 retry.
-8. `mcp-features.lisp` — initialization/capabilities, paged discovery, tools,
-   resources, prompts, subscriptions/notifications, and bounded content
-   projection helpers.
-9. `mcp-manager.lisp` — MCP server manager, allow/deny filters, lazy/eager tool
-   installation, resource/prompt/subscription tools, instruction prompt
-   sections, sampling/elicitation handler wiring, roots update, diagnostics.
-10. `lsp-config.lisp` — LSP config, Content-Length JSON-RPC client, connection
+7. `mcp-client.lisp` — `mcp-client` model construction/lifecycle
+   (`mcp-client-connect`/`mcp-client-close`), shared JSON-RPC envelope/response
+   helpers, deadline/id normalization, stdio object read/write primitives,
+   roots accessor, and telemetry execution-context binding.
+8. `mcp-client-handlers.lisp` — notification queueing, server-initiated
+   sampling/elicitation/roots/ping request handlers, and bounded server-request
+   dispatch.
+9. `mcp-client-transport.lisp` — stdio JSON-RPC request loop, HTTP request
+   headers/authorization, SSE parsing, response inspection, HTTP POST/notify,
+   OAuth 401 retry, and transport error normalization.
+10. `mcp-client-requests.lisp` — high-level client request/notification
+    orchestration, telemetry span wrapping, and roots updates.
+11. `mcp-features.lisp` — initialization/capabilities, paged discovery, tools,
+    resources, prompts, subscriptions/notifications, and bounded content
+    projection helpers.
+12. `mcp-manager.lisp` — MCP server manager, allow/deny filters, lazy/eager tool
+    installation, resource/prompt/subscription tools, instruction prompt
+    sections, sampling/elicitation handler wiring, roots update, diagnostics.
+13. `lsp-config.lisp` — LSP config, Content-Length JSON-RPC client, connection
     lifecycle, request/notify helpers, server-request handling
     (workspace/applyEdit, configuration, folders).
-11. `lsp-features.lisp` — initialize capabilities, navigation/diagnostic
+14. `lsp-features.lisp` — initialize capabilities, navigation/diagnostic
     methods, document/workspace symbols, definition/references/diagnostics.
-12. `lsp-edit.lisp` — document sync (`didOpen`/`didChange`/`didClose`), UTF-16
+15. `lsp-edit.lisp` — document sync (`didOpen`/`didChange`/`didClose`), UTF-16
     position mapping, text/workspace edit parsing/application helpers, formatting,
     rename, code-action and command methods, capability checks.
-13. `lsp-manager.lisp` — LSP server manager, navigation/edit tool definitions,
+16. `lsp-manager.lisp` — LSP server manager, navigation/edit tool definitions,
     pipeline handlers, workspace-root read/write path checks, approval-gated
     apply operations, diagnostics.
 
@@ -1815,6 +1826,31 @@ external services or credentials:
   propagation through agent spans and session events, event encode/decode
   correlation round-trips, event-span id correlation, OTLP derived span
   trace/parent/event-sequence attributes, and summary token/event totals.
+
+## Persistence recovery and MCP client responsibility splits (R6-01)
+
+R6-01 splits the two remaining large persistence/integration files without
+changing public package symbols, behavior, or tests:
+
+- Persistence recovery (`src/persistence/`): `recovery.lisp` owns recovery
+  policy/candidate/result models, `recovery-manager` state, lease
+  initialization/epoch accessors, and `recovery-status`; `recovery-scan.lisp`
+  owns unfinished-work scanners, `validate-recovery-candidate`,
+  `select-recovery-checkpoint`, and `restore-agent-run`; `recovery-handlers.lisp`
+  owns `%recover-candidate`, per-kind `recover-*` handlers,
+  `reconcile-external-execution`, and `run-recovery-cycle`.
+- MCP client (`src/integrations/`): `mcp-client.lisp` owns the client model,
+  construction/lifecycle, shared JSON-RPC/deadline/response helpers, and roots
+  accessor; `mcp-client-handlers.lisp` owns notification queueing and
+  server-initiated sampling/elicitation/roots/ping handlers;
+  `mcp-client-transport.lisp` owns stdio/HTTP/SSE transport and auth header/401
+  retry; `mcp-client-requests.lisp` owns high-level request/notification
+  orchestration, telemetry spans, and roots updates.
+- `ailh-persistence.asd` and `ailh-integrations.asd` register the new files in
+  serial dependency order. The `r601` architecture guard verifies file
+  responsibilities, ordering, and the 1000-line bound; behavior suites
+  (`:ailh-m33`, `:ailh-persistence-conformance`, `:ailh-integrations`,
+  `:ailh-integrations-m25`) pass unchanged.
 
 ## Packages
 
@@ -4316,13 +4352,19 @@ without persistence importing any domain implementation.
   `:retry`, running/pending/unknown to `:reconcile`, and manual to `:manual`.
   Memory and file-backed reconciliation services share the decision rules.
 
-### Runtime leases, recovery manager, and startup seam (`recovery.lisp`)
+### Runtime leases, recovery manager, and startup seam (`recovery*.lisp`)
 
 - `runtime-lease` stores runtime id, owner, epoch, acquisition/heartbeat/
   expiration timestamps, and status. Lease acquisition rejects unexpired active
   leases, expires stale leases while incrementing the epoch, renew/release
   verify the epoch, and valid-lease checks fence stale epochs; memory and file
   stores implement the same contract and persist leases across reopening.
+- R6-01 splits persistence recovery into three responsibility files loaded in
+  order: `recovery.lisp` (policy/candidate/result models, manager state/lease,
+  status), `recovery-scan.lisp` (session/event/state scanners, validation,
+  checkpoint selection/restoration), and `recovery-handlers.lisp` (recovery
+  application, per-kind recover APIs, external reconciliation, startup cycle).
+  Public package symbols and behavior are unchanged.
 - `recovery-manager` owns policy, runtime id/epoch/lease, session/event/state
   scanners, checkpoint/definition stores, and reconciliation. Scanners identify
   unfinished agent runs (open turns/steps/tool intents), pending approvals,

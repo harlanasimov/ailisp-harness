@@ -280,7 +280,15 @@ native compatibility tests may use implementation-specific helpers directly.
   command dispatch into `host-services/human-command.lisp`; R5-07 added the
   offline `:ailh-application-control-observability-contract` suite covering
   profile precedence, control lifecycle, query/command separation, and
-  span/event correlation.
+  span/event correlation; R6-01 split persistence recovery into
+  `recovery.lisp` (policy/model/manager state/status), `recovery-scan.lisp`
+  (candidate scanners/validation/checkpoint selection), and
+  `recovery-handlers.lisp` (recovery application/reconcile/cycle), and split
+  the MCP client into `mcp-client.lisp` (state/lifecycle/core helpers),
+  `mcp-client-handlers.lisp` (server requests/notifications),
+  `mcp-client-transport.lisp` (stdio/HTTP/SSE), and
+  `mcp-client-requests.lisp` (request/notification/roots API), preserving
+  behavior and tests.
   `t/architecture/orchestration-export-budget-tests.lisp` enforces the mapping,
   duplicate-free package exports, and budget consistency. New exports must stay
   within the approved group/package facade and belong to the owning module
@@ -545,6 +553,20 @@ public default-call form. Architecture tests enforce that CLI depends only on
 runtime internals or mutable state, the UI package-graph rule allows only
 services/protocols, protocol sources import no control or capability internals,
 and control never imports services or protocols.
+
+Persistence/integration responsibility changes must keep the R6-01 splits:
+persistence recovery is split across `src/persistence/recovery.lisp` (policy,
+candidate/result models, manager state/lease/status), `recovery-scan.lisp`
+(scanners, validation, checkpoint selection/restoration), and
+`recovery-handlers.lisp` (recovery handlers, external reconciliation, startup
+cycle); MCP client is split across `src/integrations/mcp-client.lisp`
+(state/lifecycle/core helpers), `mcp-client-handlers.lisp` (server-request
+handlers/notifications), `mcp-client-transport.lisp` (stdio/HTTP/SSE
+transport), and `mcp-client-requests.lisp` (requests/notifications/roots).
+Keep components in `ailh-persistence.asd`/`ailh-integrations.asd` in that serial
+order, update the `r601` architecture guard when responsibilities change, and
+run `:ailh-m33`, `:ailh-persistence-conformance`, `:ailh-integrations`, and
+`:ailh-integrations-m25` to confirm unchanged behavior.
 
 Application/control/observability contract changes must extend
 `t/conformance/application-control-observability-contract-tests.lisp`

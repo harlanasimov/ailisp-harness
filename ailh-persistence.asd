@@ -19,4 +19,6 @@
    (:file "idempotency")
    (:file "reconciliation")
    (:file "service")
-   (:file "recovery")))
+   (:file "recovery")
+   (:file "recovery-scan")
+   (:file "recovery-handlers")))
