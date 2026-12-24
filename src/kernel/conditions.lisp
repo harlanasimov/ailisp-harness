@@ -140,6 +140,36 @@
                      (plugin-has-dependents-dependent-ids condition))))
   (:documentation "Signaled when other registered plugins depend on the target plugin."))
 
+(define-condition plugin-service-conflict (plugin-error)
+  ((service-id :initarg :service-id
+               :reader plugin-service-conflict-service-id)
+   (provider-ids :initarg :provider-ids
+                 :reader plugin-service-conflict-provider-ids)
+   (reason :initarg :reason
+           :initform nil
+           :reader plugin-service-conflict-reason))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Service ~S provided by plugin ~S conflicts with providers ~{~S~^, ~}~@[: ~A~]."
+                     (plugin-service-conflict-service-id condition)
+                     (plugin-id (plugin-error-plugin condition))
+                     (plugin-service-conflict-provider-ids condition)
+                     (plugin-service-conflict-reason condition))))
+  (:documentation "Signaled when multiple plugins declare the same provided service id."))
+
+(define-condition plugin-service-cycle (plugin-error)
+  ((plugin-ids :initarg :plugin-ids
+               :reader plugin-service-cycle-plugin-ids)
+   (service-ids :initarg :service-ids
+                :initform nil
+                :reader plugin-service-cycle-service-ids))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Plugin service dependency cycle among ~{~S~^, ~}~@[ via services ~{~S~^, ~}~]."
+                     (plugin-service-cycle-plugin-ids condition)
+                     (plugin-service-cycle-service-ids condition))))
+  (:documentation "Signaled when required/optional service injections form a cycle."))
+
 (define-condition plugin-id-mismatch (plugin-error)
   ((expected-id :initarg :expected-id
                 :reader plugin-id-mismatch-expected-id))

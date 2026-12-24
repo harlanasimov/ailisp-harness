@@ -856,6 +856,19 @@ plugin itself provides in `:service-contracts` are rejected during validation.
 Manifests without service injections continue to work unchanged with their
 existing `:depends-on` and version-requirement declarations.
 
+At runtime, required service availability drives activation. A contract is
+compatible when its major version matches and the available version is greater
+than or equal to the requested version. Plugins missing required services enter
+`:waiting` without running initialize/start; plugins missing optional services
+start as `:degraded`. Service registration/removal emits
+`:kernel/service-available`/`:kernel/service-unavailable` typed events and
+reconciles activation: waiting plugins start when services appear, required
+service removal stops consumers into `:waiting`, and optional service removal
+degrades without restarting. Duplicate providers signal
+`plugin-service-conflict`; service cycles signal `plugin-service-cycle`.
+Lifecycle observers additionally receive `:waiting`, `:degraded`, and
+`:recovered` events whose `data` identifies missing services or dependencies.
+
 ```lisp
 (let* ((catalog (ailh-kernel:make-plugin-catalog
                  :descriptors

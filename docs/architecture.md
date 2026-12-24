@@ -1787,19 +1787,24 @@ Loading pipeline:
 
 ### Dynamic operations
 
-- `kernel-start-plugin` starts one registered or stopped plugin in a running
-  kernel. Required dependencies must be registered and started; missing ones
-  signal `plugin-dependency-error` / `plugin-dependency-not-started`.
-- `kernel-stop-plugin` stops one active plugin. Started or initialized required
-  dependents block stopping with `plugin-has-dependents`.
+- `kernel-start-plugin` starts one registered, stopped, or waiting plugin in a
+  running kernel. Required plugin dependencies must be registered and started;
+  missing ones signal `plugin-dependency-error` /
+  `plugin-dependency-not-started`. If required services are unavailable the
+  plugin enters `:waiting` without running lifecycle methods.
+- `kernel-stop-plugin` stops one active or waiting plugin. Active
+  `plugin-depends-on` dependents block stopping with `plugin-has-dependents`.
+  Active required-service consumers are stopped first, moved to `:waiting`, and
+  restored transactionally if the provider stop fails.
 - `kernel-unload-plugin` checks all required dependents (registered, regardless
   of status), records a `plugin-transaction`, snapshots context, stops the
-  plugin when active, disposes its scope/contributions, removes it from registry
-  and start order, sets status `:unregistered`, and emits `:unregistered`.
-  Optional dependents do not block unload. If stopping fails, the context
-  snapshot is restored, the plugin remains registered in its prior active
-  status, the transaction is recorded `:failed`, diagnostics are emitted, and
-  `plugin-unload-error` is signaled with the cause.
+  plugin when active (including service consumers), disposes its
+  scope/contributions, removes it from registry and start order, sets status
+  `:unregistered`, and emits `:unregistered`. Optional dependents do not block
+  unload; active required-service consumers move to `:waiting`. If stopping
+  fails, the context snapshot is restored, the plugin remains registered in its
+  prior active status, the transaction is recorded `:failed`, diagnostics are
+  emitted, and `plugin-unload-error` is signaled with the cause.
 - `kernel-replace-plugin` validates the replacement (id, `:new` status,
   dependents, required dependency registration/start, version requirements)
   before mutation. It records a `plugin-transaction`, snapshots context and
@@ -1809,7 +1814,44 @@ Loading pipeline:
   removed, the context/registry/start order snapshot is restored, the old plugin
   is reinitialized and restarted, and the transaction ends `:rolled-back` or
   `:rollback-failed`. `plugin-replace-error` carries the cause and rollback
-  errors; diagnostics report the failed/restored state.
+  errors; diagnostics report the failed/restored state. Service reconciliation is
+  deferred until the replacement transaction finishes.
+
+### Service-driven activation
+
+Service injection declarations drive activation through the kernel service
+registry:
+
+- A required/optional injection is available when the service registry contains
+  a definition whose contract version is compatible: the major version matches
+  and the available version is greater than or equal to the requested version.
+- Plugins missing required services enter `:waiting` without calling
+  `plugin-initialize`/`plugin-start` and emit a `:waiting` lifecycle event whose
+  `data` lists `:missing-required-services` (and `:waiting-dependencies` when a
+  plugin dependency is not active).
+- Plugins with unavailable optional services start as `:degraded` instead of
+  `:started`; the `:degraded` event data lists `:missing-optional-services`.
+  When optional services return, status becomes `:started` and a `:recovered`
+  event is emitted.
+- Registered service contracts participate in start ordering. Duplicate
+  providers signal `plugin-service-conflict`; service dependency cycles signal
+  `plugin-service-cycle` before any lifecycle method runs. Existing
+  `plugin-depends-on` ordering, optional dependency ordering, version
+  requirements, and `plugin-dependency-cycle` behavior are preserved.
+- Service registry registration/removal emits typed
+  `:kernel/service-available` and `:kernel/service-unavailable` events with
+  `(:service-id ... :contract-version ... :owner ...)` data. The kernel
+  reconciles activation in dependency order: waiting plugins whose required
+  services become available are initialized/started, active plugins that lose a
+  required service are stopped and moved to `:waiting`, and optional-only loss
+  degrades the plugin without restarting it.
+- Stopping or unloading an active provider first stops active required-service
+  consumers in reverse start order (including transitive service dependents),
+  then finalizes them as `:waiting`. If the provider stop fails, consumers are
+  restarted, the context snapshot is restored, and the original condition is
+  re-signaled. Start failures roll back earlier plugins, dispose scopes/effects,
+  and restore waiting plugins to `:registered`, leaving no half-initialized
+  plugin or leaked service/scope registration.
 
 ### Dependency ordering and versions
 
@@ -1825,8 +1867,11 @@ At `kernel-start`:
    (including optional ones that are present). Inclusive numeric dotted bounds
    use `compare-versions`; violations signal `plugin-version-mismatch`.
 3. Plugins are ordered topologically, treating registered optional dependencies
-   as ordering edges. Ties are broken by registration order.
-4. Unresolvable cycles signal `plugin-dependency-cycle` with unresolved ids.
+   and compatible declared service providers as ordering edges. Ties are
+   broken by registration order.
+4. Unresolvable cycles signal `plugin-service-cycle` when a service provider
+   edge participates; otherwise `plugin-dependency-cycle` is signaled with
+   unresolved ids.
 
 All validation happens before any lifecycle method runs. On validation failure
 the kernel remains in `:created` with plugin statuses unchanged.
@@ -1892,7 +1937,12 @@ explicit dependency ids, optional `:inject` key→service mapping, exactly one o
 `:singleton`/`:transient` scope. Resolution detects unknown/missing/cycle/factory
 failures with typed conditions, caches singleton values on the definition, and
 returns an `effect` for reversible registration. Kernels own one registry via
-`kernel-service-registry`.
+`kernel-service-registry`. Registration/unregistration notifies internal
+listeners; kernels convert those changes into typed
+`:kernel/service-available`/`:kernel/service-unavailable` events and service
+activation reconciliation. Contract compatibility uses
+`service-contract-version-compatible-p` (same major version and available >=
+required).
 
 #### Typed events and dispatch
 
@@ -4059,7 +4109,9 @@ construction behind a versioned capability registry.
   higher version, calls the new plugin's migration hook before transactional
   replacement, emits an upgraded event, and leaves the old plugin installed if
   migration fails. Service definitions/registration accept dotted numeric
-  contract versions.
+  contract versions. Lifecycle statuses add `:waiting` and `:degraded` for
+  service-injection activation, and lifecycle events add `:waiting`,
+  `:degraded`, and `:recovered` with optional structured `data`.
 - Management plugin stores serialize the new manifest fields, include
   compatibility/bundle details in `plugin-why`/doctor output, and expose
   `plugin-store-upgrade` with version-increase and optional install/kernel
@@ -5601,6 +5653,8 @@ harness-error
 │   ├── plugin-dependency-not-started
 │   ├── plugin-dependency-cycle
 │   ├── plugin-has-dependents
+│   ├── plugin-service-conflict
+│   ├── plugin-service-cycle
 │   ├── plugin-id-mismatch
 │   ├── plugin-version-mismatch
 │   ├── invalid-plugin-version-requirement

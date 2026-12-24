@@ -93,6 +93,26 @@ list of normalized (:ID ... :CONTRACT-VERSION ...) property lists."
           (when (and id (symbolp id))
             (push id ids)))))))
 
+(defun %service-injection-contract-version (entry)
+  (or (getf entry :contract-version)
+      +default-service-injection-contract-version+))
+
+(defun %service-injection-available-p (registry entry)
+  "Return true when ENTRY's service is registered with a compatible contract."
+  (let* ((service-id (getf entry :id))
+         (required-version (%service-injection-contract-version entry))
+         (definition (service-registry-find registry service-id)))
+    (and definition
+         (service-contract-version-compatible-p
+          (service-definition-contract-version definition)
+          required-version))))
+
+(defun %missing-service-injections (registry entries)
+  "Return the subset of ENTRIES not satisfied by REGISTRY."
+  (remove-if (lambda (entry)
+               (%service-injection-available-p registry entry))
+             entries))
+
 (defun %normalize-plugin-service-injections
     (required optional provided-services error-function)
   "Validate and normalize required/optional service injection declarations.

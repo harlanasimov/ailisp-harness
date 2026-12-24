@@ -82,7 +82,11 @@ dependency values."))
   ((definitions :initform (make-hash-table :test #'eq)
                 :reader %service-registry-definitions)
    (order :initform '()
-          :accessor %service-registry-order))
+          :accessor %service-registry-order)
+   (listeners :initform '()
+              :accessor %service-registry-listeners)
+   (listener-errors :initform '()
+                    :accessor %service-registry-listener-errors))
   (:documentation "Registry of named services with explicit dependency injection."))
 
 (defun make-service-registry (&key definitions)
@@ -106,6 +110,47 @@ DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
        (every (lambda (character)
                 (or (digit-char-p character) (char= character #\.)))
               version)))
+
+(defun %service-contract-major-version (version)
+  (let ((dot (position #\. version)))
+    (parse-integer (if dot (subseq version 0 dot) version))))
+
+(defun service-contract-version-compatible-p (available required)
+  "Return true when AVAILABLE contract version satisfies REQUIRED.
+
+Both versions are dotted numeric strings. The major version must match and
+AVAILABLE must be greater than or equal to REQUIRED."
+  (unless (and (%service-contract-version-valid-p available)
+               (%service-contract-version-valid-p required))
+    (return-from service-contract-version-compatible-p nil))
+  (and (= (%service-contract-major-version available)
+          (%service-contract-major-version required))
+       (>= (compare-versions available required) 0)))
+
+(defun %service-registry-add-listener (registry listener)
+  (check-type registry service-registry)
+  (check-type listener function)
+  (setf (%service-registry-listeners registry)
+        (append (%service-registry-listeners registry) (list listener)))
+  listener)
+
+(defun %service-registry-notify-listeners (registry type id definition)
+  (when definition
+    (let ((change (list :type type
+                        :id id
+                        :contract-version
+                        (service-definition-contract-version definition)
+                        :owner (service-definition-owner definition))))
+      (dolist (listener (copy-list (%service-registry-listeners registry)))
+        (handler-case
+            (funcall listener change)
+          (error (condition)
+            (setf (%service-registry-listener-errors registry)
+                  (append (%service-registry-listener-errors registry)
+                          (list (list :listener listener
+                                      :condition condition
+                                      :change change)))))))
+      change)))
 
 (defun service-registry-register (registry id &key dependencies inject factory
                                                (value nil value-supplied-p)
@@ -167,12 +212,15 @@ id)."
                           (remhash id (%service-registry-definitions registry))
                           (setf (%service-registry-order registry)
                                 (remove id (%service-registry-order registry) :test #'eq))
+                          (%service-registry-notify-listeners
+                           registry :unregistered id definition)
                           t)))
                     :description (format nil "service ~S" id)
                     :owner owner)))
       (setf (gethash id (%service-registry-definitions registry)) definition)
       (setf (%service-registry-order registry)
             (append (%service-registry-order registry) (list id)))
+      (%service-registry-notify-listeners registry :registered id definition)
       effect)))
 
 (defun service-definition-value-supplied-p (definition)
@@ -202,6 +250,8 @@ id)."
                              (remhash id (%service-registry-definitions registry))
                              (setf (%service-registry-order registry)
                                    (remove id (%service-registry-order registry) :test #'eq))
+                             (%service-registry-notify-listeners
+                              registry :unregistered id definition)
                              t))))))
           (not (null (effect-dispose effect))))
         nil)))

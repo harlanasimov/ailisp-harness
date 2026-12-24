@@ -25,6 +25,7 @@
    (:file "service-injection")
    (:file "plugin")
    (:file "kernel")
+   (:file "transactions")
    (:file "kernel-events")
    (:file "dynamic")
    (:file "introspection")

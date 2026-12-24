@@ -87,6 +87,7 @@ introspection, diagnostics, and plugin loading.")
    #:lifecycle-event-plugin
    #:lifecycle-event-plugin-id
    #:lifecycle-event-condition
+   #:lifecycle-event-data
    #:observe-lifecycle-event
    #:recording-observer
    #:make-recording-observer
@@ -296,6 +297,13 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-dependency-cycle-plugin-ids
    #:plugin-has-dependents
    #:plugin-has-dependents-dependent-ids
+   #:plugin-service-conflict
+   #:plugin-service-conflict-service-id
+   #:plugin-service-conflict-provider-ids
+   #:plugin-service-conflict-reason
+   #:plugin-service-cycle
+   #:plugin-service-cycle-plugin-ids
+   #:plugin-service-cycle-service-ids
    #:plugin-id-mismatch
    #:plugin-id-mismatch-expected-id
    #:invalid-version-string

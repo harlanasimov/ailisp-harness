@@ -27,9 +27,10 @@ inclusive."))
 (defgeneric plugin-status (plugin)
   (:documentation "Return the lifecycle status keyword of PLUGIN.
 
-Statuses are :NEW, :REGISTERED, :INITIALIZED, :STARTED, :STOPPED, :FAILED,
-and :UNREGISTERED. Status transitions are owned by the kernel lifecycle
-functions."))
+Statuses are :NEW, :REGISTERED, :WAITING, :INITIALIZED, :STARTED, :DEGRADED,
+:STOPPED, :FAILED, and :UNREGISTERED. :WAITING means required services or
+dependencies are unavailable; :DEGRADED means active with optional services
+unavailable. Status transitions are owned by the kernel lifecycle functions."))
 
 (defgeneric plugin-config (plugin)
   (:documentation "Return the validated configuration plist of PLUGIN."))

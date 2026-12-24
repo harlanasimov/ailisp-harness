@@ -224,7 +224,7 @@ activation and scoped contributions resolve through consumers.
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | AP1-01 | Extend plugin manifest, descriptor, and plugin class with service injection declarations: required/optional service IDs, contract versions, conflict/duplicate validation, and backward-compatible handling of `depends-on`. | P0 | M | AP0 | New manifests can declare service injection; old manifests behave unchanged; invalid declarations fail with structured conditions before startup side effects. | Done |
-| AP1-02 | Implement service-driven activation in the kernel: waiting/degraded states, service availability notifications, dependency-cycle/conflict detection, transactional start/stop, and rollback on failure. | P0 | L | AP1-01 | A plugin activates only when required services exist; service removal triggers defined stop behavior; no half-initialized state or leaked scope effects. | Planned |
+| AP1-02 | Implement service-driven activation in the kernel: waiting/degraded states, service availability notifications, dependency-cycle/conflict detection, transactional start/stop, and rollback on failure. | P0 | L | AP1-01 | A plugin activates only when required services exist; service removal triggers defined stop behavior; no half-initialized state or leaked scope effects. | Done |
 | AP1-03 | Integrate dynamic lifecycle operations (`start`, `stop`, `unload`, `replace`, `upgrade`) with service dependencies and consumer notification; expose waiting/provider reasons in snapshot and health output. | P0 | M | AP1-02 | Dynamic replacement either rebinds consumers or fails explicitly; health/doctor explains waiting or degradation; existing lifecycle tests pass. | Planned |
 | AP1-04 | Add child context/scope support with parent lookup, local service override, and deterministic scope disposal; preserve current root context behavior. | P0 | L | AP1-02 | Child-scope overrides affect only that scope and unwind to parent state; concurrent access and failure cleanup are tested. | Planned |
 | AP1-05 | Wire `plugin-contribute` namespaces (`:tool`, `:prompt`, `:provider`, `:skill`) into scoped registry resolution with explicit precedence, conflict, replace, and disposal semantics. | P0 | M | AP1-04 | Contributions are visible in the owning scope, invisible elsewhere, and removed on stop/unload; M19/M24/M34 behavior remains compatible. | Planned |
@@ -240,7 +240,28 @@ Delivered AP1-01:
   new keys; duplicate IDs, required/optional conflicts, malformed keys/versions,
   and self-provided service conflicts fail with structured validation errors.
 - Existing manifests/plugins and `:depends-on`/version-requirement behavior
-  remain backward compatible; AP1-02 will add service-driven activation.
+  remain backward compatible; AP1-02 adds service-driven activation.
+
+Delivered AP1-02:
+
+- Service availability is derived from the kernel service registry using
+  contract-version compatibility (same major version, available version >=
+  required version). Provider declarations participate in start ordering.
+- Plugins missing required services enter `:waiting` without running lifecycle
+  methods; plugins missing optional services start as `:degraded`.
+- Service registry registration/removal emits typed
+  `:kernel/service-available` and `:kernel/service-unavailable` events and
+  triggers reconciliation: newly available services activate waiting plugins,
+  optional recovery restores `:started`, and required-service removal stops
+  active consumers and returns them to `:waiting`.
+- Duplicate service providers signal `plugin-service-conflict`; service
+  dependency cycles signal `plugin-service-cycle` before lifecycle side effects.
+- Start/stop rollbacks restore context, scope effects, service registrations,
+  and pre-stopped service consumers; active provider stop/unload/dispose stops
+  required-service consumers transactionally first, with rollback on stop
+  failure.
+- Lifecycle events expose `:waiting`, `:degraded`, and `:recovered` plus
+  optional structured `data` with missing service/dependency details.
 
 Exit gate AP1:
 

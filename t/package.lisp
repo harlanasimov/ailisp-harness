@@ -269,7 +269,7 @@
                 #:kernel-configuration-p #:kernel-configuration-dump
                 #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context #:context-set #:context-get
                 #:context-remove #:context-has-p #:context-keys #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
-                #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
+                #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
                 #:+diagnostics-context-key+ #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
                 #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-config
@@ -295,7 +295,7 @@
                 #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:missing-context-entry #:missing-context-entry-key #:invalid-kernel-state #:duplicate-plugin
                 #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error
                 #:plugin-dependency-error-dependency #:plugin-dependency-error-dependencies #:plugin-dependency-not-started #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle #:plugin-dependency-cycle-plugin-ids
-                #:plugin-has-dependents #:plugin-has-dependents-dependent-ids #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency
+                #:plugin-has-dependents #:plugin-has-dependents-dependent-ids #:plugin-service-conflict #:plugin-service-conflict-service-id #:plugin-service-conflict-provider-ids #:plugin-service-conflict-reason #:plugin-service-cycle #:plugin-service-cycle-plugin-ids #:plugin-service-cycle-service-ids #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency
                 #:plugin-version-mismatch-actual-version #:plugin-version-mismatch-min-version #:plugin-version-mismatch-max-version #:invalid-plugin-configuration #:invalid-plugin-configuration-reason #:unknown-plugin-config-key #:unknown-plugin-config-key-key
                 #:missing-plugin-config-key #:missing-plugin-config-key-key #:invalid-plugin-config-value #:invalid-plugin-config-value-key #:invalid-plugin-config-value-value #:invalid-plugin-config-value-expected-type
                 #:invalid-plugin-config-spec #:invalid-plugin-descriptor #:invalid-plugin-descriptor-reason #:duplicate-plugin-descriptor #:unknown-plugin-descriptor #:plugin-load-error #:plugin-load-error-plugin-id

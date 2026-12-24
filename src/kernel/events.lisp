@@ -11,11 +11,16 @@
               :reader lifecycle-event-plugin-id)
    (condition :initarg :condition
               :initform nil
-              :reader lifecycle-event-condition))
+              :reader lifecycle-event-condition)
+   (data :initarg :data
+         :initform nil
+         :reader lifecycle-event-data))
   (:documentation "Structured notification of a plugin lifecycle transition.
 
-TYPE is one of :REGISTERED, :INITIALIZED, :STARTED, :STOPPED, :FAILED, or
-:UNREGISTERED. CONDITION is non-NIL only for :FAILED events."))
+TYPE is one of :REGISTERED, :INITIALIZED, :STARTED, :DEGRADED, :WAITING,
+:RECOVERED, :STOPPED, :FAILED, or :UNREGISTERED. CONDITION is non-NIL only for
+:FAILED events. DATA is optional structured context such as missing service
+injections."))
 
 (defclass recording-observer ()
   ((events :initform (make-array 0 :adjustable t :fill-pointer 0)

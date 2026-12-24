@@ -57,3 +57,14 @@ Return true when an entry was removed, NIL otherwise."
                (push key keys))
              (%context-services context))
     keys))
+
+(defun %snapshot-context (context)
+  (loop for key in (context-keys context)
+        collect (cons key (context-get context key nil))))
+
+(defun %restore-context (context snapshot)
+  (dolist (key (context-keys context))
+    (context-remove context key))
+  (dolist (entry snapshot)
+    (context-set context (car entry) (cdr entry)))
+  context)

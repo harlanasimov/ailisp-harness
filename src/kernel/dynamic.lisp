@@ -6,7 +6,7 @@
       (unless (eq (plugin-id plugin) plugin-id)
         (when (and (member plugin-id (plugin-depends-on plugin) :test #'eq)
                    (or (not started-only)
-                       (member (plugin-status plugin) '(:initialized :started))))
+                       (%plugin-active-status-p (plugin-status plugin))))
           (push (plugin-id plugin) dependents))))
     (nreverse dependents)))
 
@@ -19,24 +19,37 @@
              :dependent-ids dependents))))
 
 (defun kernel-start-plugin (kernel plugin-id)
-  "Initialize and start a single registered plugin in a running kernel.
+  "Initialize and start a single registered, stopped, or waiting plugin.
 
-A plugin in status :REGISTERED or :STOPPED is accepted; a previously stopped
-plugin is initialized again before starting. Required dependencies must already
-be started. Return the plugin on success. If initialize or start fails, remove
-nothing and re-signal the plugin's condition."
+A plugin in status :REGISTERED, :STOPPED, or :WAITING is accepted; a
+previously stopped plugin is initialized again before starting. Required
+dependencies must already be started. If required services are unavailable the
+plugin enters :WAITING and is returned without running lifecycle methods.
+Return the plugin on success. If initialize or start fails, remove nothing and
+re-signal the plugin's condition."
   (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:running) 'kernel-start-plugin)
   (let ((plugin (%require-plugin kernel plugin-id)))
-    (%ensure-plugin-status plugin '(:registered :stopped) 'kernel-start-plugin)
+    (%ensure-no-service-provider-conflicts kernel)
+    (%ensure-no-service-cycles kernel)
+    (%ensure-plugin-status plugin '(:registered :stopped :waiting) 'kernel-start-plugin)
     (%ensure-required-dependencies-registered kernel plugin)
     (%check-version-requirements kernel plugin)
     (%ensure-required-dependencies-started kernel plugin)
-    (%call-plugin-initialize kernel plugin)
-    (%call-plugin-start kernel plugin)
-    (setf (%kernel-start-order kernel)
-          (append (%kernel-start-order kernel) (list plugin)))
-    plugin))
+    (let ((missing (%plugin-missing-required-services kernel plugin)))
+      (if missing
+          (progn
+            (%set-plugin-waiting
+             kernel plugin
+             :data (list :missing-required-services (copy-tree missing))
+             :emit t)
+            plugin)
+          (%with-service-reconcile-deferred (kernel)
+            (%call-plugin-initialize kernel plugin)
+            (%call-plugin-start kernel plugin)
+            (setf (%kernel-start-order kernel)
+                  (append (%kernel-start-order kernel) (list plugin)))
+            plugin)))))
 
 (defun %plugin-runtime-compatible-p (plugin &optional (runtime-version +ailisp-harness-version+))
   (let ((min-version (plugin-runtime-min-version plugin))
@@ -118,28 +131,33 @@ the existing KERNEL-REGISTER-PLUGIN status semantics (:REGISTERED)."
   "Dispose PLUGIN-ID: stop when active, run PLUGIN-DISPOSE, remove registration.
 
 The final status is :DISPOSED. Rejected with PLUGIN-HAS-DEPENDENTS when other
-registered plugins depend on it."
+registered plugins depend on it. Active required-service consumers are stopped
+and moved to :WAITING before their provider is disposed."
   (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-dispose-plugin)
   (let* ((plugin (%require-plugin kernel plugin-id))
-         (context (kernel-context kernel)))
+         (context (kernel-context kernel))
+         (active-p (%plugin-active-status-p (plugin-status plugin))))
     (%ensure-no-dependents kernel plugin)
-    (when (member (plugin-status plugin) '(:initialized :started))
-      (%call-plugin-stop kernel plugin))
-    (plugin-dispose plugin context)
-    (let ((disposal-errors (%dispose-plugin-scope kernel plugin-id)))
-      (setf (%kernel-plugins kernel)
-            (remove plugin (%kernel-plugins kernel) :test #'eq))
-      (setf (%kernel-start-order kernel)
-            (remove plugin (%kernel-start-order kernel) :test #'eq))
-      (setf (plugin-status plugin) :disposed)
-      (%emit-event kernel :disposed plugin)
-      (when disposal-errors
-        (diagnostics-emit context :error
-                          (format nil "Plugin ~S scope disposal reported ~D error~:P."
-                                  plugin-id (length disposal-errors))
-                          :data (list :plugin-id plugin-id :errors disposal-errors)))
-      plugin)))
+    (%with-service-reconcile-deferred (kernel)
+      (let ((stop-info (when active-p
+                         (%call-plugin-stop-with-service-dependents kernel plugin))))
+        (plugin-dispose plugin context)
+        (let ((disposal-errors (%dispose-plugin-scope kernel plugin-id)))
+          (setf (%kernel-plugins kernel)
+                (remove plugin (%kernel-plugins kernel) :test #'eq))
+          (setf (%kernel-start-order kernel)
+                (remove plugin (%kernel-start-order kernel) :test #'eq))
+          (setf (plugin-status plugin) :disposed)
+          (%emit-event kernel :disposed plugin)
+          (when stop-info
+            (%finalize-service-dependent-stops kernel plugin stop-info))
+          (when disposal-errors
+            (diagnostics-emit context :error
+                              (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                                      plugin-id (length disposal-errors))
+                              :data (list :plugin-id plugin-id :errors disposal-errors)))
+          plugin)))))
 
 (defun kernel-health-check (kernel &optional plugin-id)
   "Return a deterministic health report for KERNEL plugins.
@@ -203,71 +221,88 @@ untouched."
       result)))
 
 (defun kernel-stop-plugin (kernel plugin-id)
-  "Stop a single initialized or started plugin in a running kernel.
+  "Stop a single active or waiting plugin in a running kernel.
 
 The plugin remains registered with status :STOPPED and can later be started
 again with KERNEL-START-PLUGIN or removed with KERNEL-UNLOAD-PLUGIN. Stopping
-is rejected with PLUGIN-HAS-DEPENDENTS when another started or initialized
-plugin requires this plugin. Return the plugin on success."
+is rejected with PLUGIN-HAS-DEPENDENTS when another active plugin uses
+:depends-on. Active required-service consumers are stopped first and moved to
+:WAITING when their service disappears. Return the plugin on success."
   (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:running) 'kernel-stop-plugin)
   (let ((plugin (%require-plugin kernel plugin-id)))
-    (%ensure-plugin-status plugin '(:initialized :started) 'kernel-stop-plugin)
+    (%ensure-plugin-status plugin '(:initialized :started :degraded :waiting)
+                           'kernel-stop-plugin)
     (%ensure-no-dependents kernel plugin :started-only t)
-    (%call-plugin-stop kernel plugin)
-    (setf (%kernel-start-order kernel)
-          (remove plugin (%kernel-start-order kernel) :test #'eq))
-    plugin))
+    (if (eq (plugin-status plugin) :waiting)
+        (progn
+          (%with-service-reconcile-deferred (kernel)
+            (setf (plugin-status plugin) :stopped)
+            (%emit-event kernel :stopped plugin)
+            (setf (%kernel-start-order kernel)
+                  (remove plugin (%kernel-start-order kernel) :test #'eq))
+            plugin))
+        (%with-service-reconcile-deferred (kernel)
+          (let ((stop-info (%call-plugin-stop-with-service-dependents kernel plugin)))
+            (%finalize-service-dependent-stops kernel plugin stop-info)
+            plugin)))))
 
 (defun kernel-unload-plugin (kernel plugin-id)
   "Stop (when active) and remove a plugin from KERNEL, returning the plugin.
 
 The plugin's final status is :UNREGISTERED and it can no longer be registered
 in another kernel. Unloading is rejected with PLUGIN-HAS-DEPENDENTS when any
-other registered plugin requires this plugin. Plugin contributions/effects are
-disposed after a successful stop; if stopping fails, the context snapshot is
-restored and the plugin remains registered in its previous active status."
+other registered plugin requires this plugin. Active required-service consumers
+are stopped and moved to :WAITING when their provider is unloaded. Plugin
+contributions/effects are disposed after a successful stop; if stopping fails,
+the context snapshot is restored and the plugin remains registered in its
+previous active status."
   (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-unload-plugin)
   (let* ((plugin (%require-plugin kernel plugin-id))
          (context (kernel-context kernel))
          (transaction (%begin-plugin-transaction kernel :unload plugin-id :plugin plugin))
          (snapshot (%snapshot-context context))
-         (was-active-p (member (plugin-status plugin) '(:initialized :started))))
+         (was-active-p (%plugin-active-status-p (plugin-status plugin))))
     (%ensure-no-dependents kernel plugin)
-    (when was-active-p
-      (handler-case
-          (%call-plugin-stop kernel plugin)
-        (error (condition)
-          (%restore-context context snapshot)
-          (%finish-plugin-transaction transaction :failed :condition condition)
-          (diagnostics-emit context :error
-                            (format nil "Plugin ~S unload failed and was rolled back: ~A"
-                                    plugin-id condition)
-                            :data (list :plugin-id plugin-id :condition condition))
-          (error 'plugin-unload-error
-                 :operation :unload
-                 :plugin-id plugin-id
-                 :cause condition))))
-    (let ((disposal-errors
-            (if was-active-p
-                nil
-                (%dispose-plugin-scope kernel plugin-id))))
-      (setf (%kernel-plugins kernel)
-            (remove plugin (%kernel-plugins kernel) :test #'eq))
-      (setf (%kernel-start-order kernel)
-            (remove plugin (%kernel-start-order kernel) :test #'eq))
-      (setf (plugin-status plugin) :unregistered)
-      (%emit-event kernel :unregistered plugin)
-      (when disposal-errors
-        (diagnostics-emit context :error
-                          (format nil "Plugin ~S scope disposal reported ~D error~:P."
-                                  plugin-id (length disposal-errors))
-                          :data (list :plugin-id plugin-id :errors disposal-errors)))
-      (%finish-plugin-transaction transaction
-                                  (if disposal-errors :committed-with-errors :committed)
-                                  :rollback-errors disposal-errors)
-      plugin)))
+    (%with-service-reconcile-deferred (kernel)
+      (let ((stop-info nil))
+        (when was-active-p
+          (handler-case
+              (setf stop-info
+                    (%call-plugin-stop-with-service-dependents kernel plugin))
+            (error (condition)
+              (%restore-context context snapshot)
+              (%finish-plugin-transaction transaction :failed :condition condition)
+              (diagnostics-emit context :error
+                                (format nil "Plugin ~S unload failed and was rolled back: ~A"
+                                        plugin-id condition)
+                                :data (list :plugin-id plugin-id :condition condition))
+              (error 'plugin-unload-error
+                     :operation :unload
+                     :plugin-id plugin-id
+                     :cause condition))))
+        (let ((disposal-errors
+                (if was-active-p
+                    nil
+                    (%dispose-plugin-scope kernel plugin-id))))
+          (setf (%kernel-plugins kernel)
+                (remove plugin (%kernel-plugins kernel) :test #'eq))
+          (setf (%kernel-start-order kernel)
+                (remove plugin (%kernel-start-order kernel) :test #'eq))
+          (setf (plugin-status plugin) :unregistered)
+          (%emit-event kernel :unregistered plugin)
+          (when stop-info
+            (%finalize-service-dependent-stops kernel plugin stop-info))
+          (when disposal-errors
+            (diagnostics-emit context :error
+                              (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                                      plugin-id (length disposal-errors))
+                              :data (list :plugin-id plugin-id :errors disposal-errors)))
+          (%finish-plugin-transaction transaction
+                                      (if disposal-errors :committed-with-errors :committed)
+                                      :rollback-errors disposal-errors)
+          plugin)))))
 
 (defun %restart-old-plugin-after-replace (kernel old-plugin context snapshot
                                           original-plugins original-start-order)
@@ -308,20 +343,23 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
              :expected-id plugin-id))
     (%ensure-plugin-status new-plugin '(:new) 'kernel-replace-plugin)
     (%ensure-no-dependents kernel old-plugin)
+    (%ensure-no-service-provider-conflicts kernel)
+    (%ensure-no-service-cycles kernel)
     (%ensure-required-dependencies-registered kernel new-plugin)
     (%check-version-requirements kernel new-plugin)
-    (let* ((context (kernel-context kernel))
-           (was-active-p (member (plugin-status old-plugin) '(:initialized :started)))
-           (transaction (%begin-plugin-transaction kernel :replace plugin-id
-                                                   :plugin old-plugin
-                                                   :new-plugin new-plugin)))
-      (if (not (and was-active-p (eq (kernel-state kernel) :running)))
-          (%replace-inactive-plugin kernel plugin-id old-plugin new-plugin
-                                    context transaction)
-          (progn
-            (%ensure-required-dependencies-started kernel new-plugin)
-            (%replace-active-plugin kernel plugin-id old-plugin new-plugin
-                                    context transaction))))))
+    (%with-service-reconcile-deferred (kernel)
+      (let* ((context (kernel-context kernel))
+             (was-active-p (%plugin-active-status-p (plugin-status old-plugin)))
+             (transaction (%begin-plugin-transaction kernel :replace plugin-id
+                                                     :plugin old-plugin
+                                                     :new-plugin new-plugin)))
+        (if (not (and was-active-p (eq (kernel-state kernel) :running)))
+            (%replace-inactive-plugin kernel plugin-id old-plugin new-plugin
+                                      context transaction)
+            (progn
+              (%ensure-required-dependencies-started kernel new-plugin)
+              (%replace-active-plugin kernel plugin-id old-plugin new-plugin
+                                      context transaction)))))))
 
 (defun %replace-inactive-plugin (kernel plugin-id old-plugin new-plugin
                                 context transaction)
