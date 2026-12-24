@@ -1,58 +1,38 @@
-; Generic secret-free AILisp Harness profile template.
+; All-plugin composition profile template using explicit plugin rows/tree.
 ;
-; Copy this file to the XDG config directory (or the legacy default directory
-; $HOME/.ailisp-harness/):
-;   mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
-;   cp examples/profiles/profile.sexp.example \
-;      "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
-;   # or: mkdir -p "$HOME/.ailisp-harness" && cp examples/profiles/profile.sexp.example "$HOME/.ailisp-harness/profile.sexp"
+; Copy this file to a private location, replace every /path/to/... placeholder,
+; and export the provider credential environment variable before running:
+;   export DEEPSEEK_API_KEY="..."
+;   ./scripts/ailisp-harness --profile /path/to/profile.sexp run "Hello"
 ;
-; Replace every /path/to/... placeholder, including a real workspace path.
-; Omitting or setting :session-directory to a path overrides the default state
-; "$XDG_STATE_HOME/ailisp-harness/sessions/" (or legacy
-; "$HOME/.ailisp-harness/sessions/"); set :session-directory nil for memory-only
-; sessions. `run`/`chat` also need a provider: uncomment one of the provider
-; examples below (or add your own) and export its credential environment
-; variable before running.
+; Capabilities are composed only through :plugin-bundles and :plugins rows.
+; Add external or optional core plugins by extending :plugins rows and
+; :plugin-bundles; see docs/configuration.md for the profile schema.
 ;
-; Opt in to default profile discovery when --profile is omitted:
-;   ./scripts/ailisp-harness --discover-profile run "Hello"
-;   # or: export AILISP_HARNESS_DISCOVER_PROFILE=1
-; Explicit --profile FILE always takes precedence over discovery.
-;
-; Security: never put API keys, tokens, or other secrets in a profile.
-; Profiles only reference credentials by environment variable name.
-(:id "local"
+; Security: never put API keys, tokens, or other secrets in a profile. Row
+; :config values reference credentials by environment variable name only.
+(:id "plugin-tree"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
  :session-directory "/path/to/sessions/"
- :max-turns 24
- :system-prompt "You are a concise, careful assistant."
  :sandbox-mode :workspace-write
  :approval-policy :ask
  :allow-network-p nil
- ;;
- ;; This template uses the current plugin-tree composition model by default.
- ;; See examples/profiles/plugin-tree.sexp.example for a complete :plugins
- ;; row example. A minimal DeepSeek provider row (export DEEPSEEK_API_KEY
- ;; first; uncomment :plugin-bundles/:start-plugins/:plugins together and add
- ;; any other rows you need):
- ;;
- ;; :plugin-bundles (:core-base)
- ;; :start-plugins t
- ;; :plugins
- ;; ((:id :provider/deepseek
- ;;   :plugin :provider/deepseek
- ;;   :config (:provider-id :deepseek
- ;;            :model "deepseek-chat"
- ;;            :credential-env "DEEPSEEK_API_KEY")))
- ;; :provider-id :deepseek
- ;; :model "deepseek-chat"
- ;;
- ;; OpenAI-compatible provider rows use :plugin :provider/openai-compatible
- ;; with :base-url, :endpoint, :model, and :credential-env "OPENAI_API_KEY".
- ;;
- ;; Composition capabilities are declared only through :plugin-bundles and
- ;; :plugins rows; flat legacy fields are rejected by the profile schema. See
- ;; docs/configuration.md and examples/profiles/plugin-tree.sexp.example.
- )
+ :max-turns 24
+ :provider-id :deepseek
+ :model "deepseek-chat"
+ :plugin-bundles (:core-base)
+ :start-plugins t
+ :plugins
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config (:auto-register-p t))
+  (:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config
+   (:provider-id :deepseek
+    :model "deepseek-chat"
+    :credential-env "DEEPSEEK_API_KEY"
+    :default-max-tokens 4096
+    :timeout 120
+    :idle-timeout 60))))
