@@ -262,6 +262,7 @@
                 #:kernel-find-plugin #:kernel-plugins #:kernel-start #:kernel-stop #:kernel-start-plugin #:kernel-stop-plugin
                 #:kernel-unload-plugin #:kernel-replace-plugin #:kernel-add-observer #:kernel-remove-observer #:kernel-observers #:kernel-observer-errors
                 #:plugin #:plugin-id #:plugin-name #:plugin-version #:plugin-depends-on #:plugin-status
+                #:plugin-required-service-injections #:plugin-optional-service-injections
                 #:plugin-config #:plugin-config-value #:plugin-config-spec #:plugin-initialize #:plugin-start #:plugin-stop
                 #:plugin-resolve #:plugin-install-resources #:plugin-dispose #:plugin-health #:plugin-migrate #:plugin-upgrade-instance
                 #:kernel-resolve-plugin #:kernel-install-plugin #:kernel-dispose-plugin #:kernel-health-check #:kernel-upgrade-plugin #:make-config-spec
@@ -271,11 +272,11 @@
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
                 #:+diagnostics-context-key+ #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
-                #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-config
+                #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-config
                 #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-keys
                 #:describe-plugin #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory
                 #:plugin-descriptor-description #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-runtime-min-version #:plugin-descriptor-runtime-max-version #:plugin-descriptor-manifest-version
-                #:plugin-descriptor-depends-on #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
+                #:plugin-descriptor-depends-on #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-required-service-injections #:plugin-descriptor-optional-service-injections #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
                 #:plugin-bundle-report #:validate-plugin-bundle #:load-plugin-descriptor #:discover-plugin-descriptors #:make-plugin-catalog #:catalog-register-descriptor
                 #:catalog-find-descriptor #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin #:effect
                 #:make-effect #:effect-dispose #:effect-disposed-p #:effect-failed-p #:effect-condition #:effect-description
@@ -295,9 +296,9 @@
                 #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error
                 #:plugin-dependency-error-dependency #:plugin-dependency-error-dependencies #:plugin-dependency-not-started #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle #:plugin-dependency-cycle-plugin-ids
                 #:plugin-has-dependents #:plugin-has-dependents-dependent-ids #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency
-                #:plugin-version-mismatch-actual-version #:plugin-version-mismatch-min-version #:plugin-version-mismatch-max-version #:invalid-plugin-configuration #:unknown-plugin-config-key #:unknown-plugin-config-key-key
+                #:plugin-version-mismatch-actual-version #:plugin-version-mismatch-min-version #:plugin-version-mismatch-max-version #:invalid-plugin-configuration #:invalid-plugin-configuration-reason #:unknown-plugin-config-key #:unknown-plugin-config-key-key
                 #:missing-plugin-config-key #:missing-plugin-config-key-key #:invalid-plugin-config-value #:invalid-plugin-config-value-key #:invalid-plugin-config-value-value #:invalid-plugin-config-value-expected-type
-                #:invalid-plugin-config-spec #:invalid-plugin-descriptor #:duplicate-plugin-descriptor #:unknown-plugin-descriptor #:plugin-load-error #:plugin-load-error-plugin-id
+                #:invalid-plugin-config-spec #:invalid-plugin-descriptor #:invalid-plugin-descriptor-reason #:duplicate-plugin-descriptor #:unknown-plugin-descriptor #:plugin-load-error #:plugin-load-error-plugin-id
                 #:plugin-load-error-system #:plugin-load-error-cause #:plugin-compatibility-error #:plugin-upgrade-error #:invalid-plugin-instance #:invalid-effect
                 #:invalid-scope #:scope-disposed #:duplicate-scope-contribution #:missing-scope-contribution #:scope-disposal-error #:scope-disposal-error-scope
                 #:scope-disposal-error-errors #:invalid-service-definition #:duplicate-service #:unknown-service #:missing-service-dependency #:missing-service-dependency-service-id

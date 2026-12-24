@@ -839,6 +839,23 @@ Plugins are CLOS `plugin` subclasses and are loaded via the `plugin.sexp` descri
  :service-contracts ((:id :hello/greeting :version "1.0")))
 ```
 
+Plugins can declare required or optional service injections alongside the
+existing `:depends-on` plugin dependencies:
+
+```lisp
+:required-service-injections (:prompt-registry
+                              (:id :security-manager :contract-version "1.0"))
+:optional-service-injections ((:id :diagnostics))
+```
+
+A service injection entry is either a service-id symbol (default contract
+version `"1.0"`) or a plist `(:id SERVICE-ID :contract-version STRING)`.
+Duplicate service ids, a service listed as both required and optional, invalid
+or unknown keys, non-dotted contract versions, and injecting a service the
+plugin itself provides in `:service-contracts` are rejected during validation.
+Manifests without service injections continue to work unchanged with their
+existing `:depends-on` and version-requirement declarations.
+
 ```lisp
 (let* ((catalog (ailh-kernel:make-plugin-catalog
                  :descriptors

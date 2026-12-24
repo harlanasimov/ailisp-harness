@@ -88,7 +88,11 @@ invoked."
             :optional-dependencies (copy-list (plugin-optional-dependencies plugin))
             :registered-optional-dependencies optional-registered
             :version-requirements (copy-tree (plugin-version-requirements plugin))
-            :service-contracts (copy-tree (plugin-service-contracts plugin))))))
+            :service-contracts (copy-tree (plugin-service-contracts plugin))
+            :required-service-injections
+            (copy-tree (plugin-required-service-injections plugin))
+            :optional-service-injections
+            (copy-tree (plugin-optional-service-injections plugin))))))
 
 (defun kernel-install-plugin (kernel plugin)
   "Resolve, install, and register PLUGIN in KERNEL and return PLUGIN.

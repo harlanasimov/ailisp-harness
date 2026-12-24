@@ -50,6 +50,8 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-runtime-max-version
    #:plugin-manifest-version
    #:plugin-service-contracts
+   #:plugin-required-service-injections
+   #:plugin-optional-service-injections
    #:plugin-resolve
    #:plugin-install-resources
    #:plugin-dispose
@@ -112,6 +114,8 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-info-dependencies
    #:plugin-info-optional-dependencies
    #:plugin-info-version-requirements
+   #:plugin-info-required-service-injections
+   #:plugin-info-optional-service-injections
    #:plugin-info-config
    #:plugin-info-class-name
    #:kernel-snapshot
@@ -138,6 +142,8 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-descriptor-optional-dependencies
    #:plugin-descriptor-version-requirements
    #:plugin-descriptor-service-contracts
+   #:plugin-descriptor-required-service-injections
+   #:plugin-descriptor-optional-service-injections
    #:plugin-descriptor-compatibility-report
    #:validate-plugin-descriptor-compatibility
    #:plugin-bundle-report

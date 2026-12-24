@@ -29,6 +29,12 @@
    (service-contracts :initarg :service-contracts
                       :initform '()
                       :reader plugin-service-contracts)
+   (required-service-injections :initarg :required-service-injections
+                                :initform '()
+                                :reader plugin-required-service-injections)
+   (optional-service-injections :initarg :optional-service-injections
+                                :initform '()
+                                :reader plugin-optional-service-injections)
    (config :initarg :config
            :initform nil
            :accessor %plugin-config)
@@ -71,6 +77,18 @@ kernel."))
              :plugin plugin
              :configuration (plugin-config plugin)
              :reason "Service contracts must be property lists.")))
+  (multiple-value-bind (required-injections optional-injections)
+      (%normalize-plugin-service-injections
+       (plugin-required-service-injections plugin)
+       (plugin-optional-service-injections plugin)
+       (%plugin-provided-service-ids (plugin-service-contracts plugin))
+       (lambda (reason)
+         (error 'invalid-plugin-configuration
+                :plugin plugin
+                :configuration (plugin-config plugin)
+                :reason reason)))
+    (setf (slot-value plugin 'required-service-injections) required-injections
+          (slot-value plugin 'optional-service-injections) optional-injections))
   (setf (%plugin-config plugin)
         (%validate-plugin-config plugin (%plugin-config plugin)))
   (%validate-plugin-version-requirements plugin))

@@ -68,6 +68,16 @@ stopped after initialize even if start was never reached."))
 (defgeneric plugin-service-contracts (plugin)
   (:documentation "Return declared service contract plists for PLUGIN."))
 
+(defgeneric plugin-required-service-injections (plugin)
+  (:documentation "Return required service injection plists for PLUGIN.
+
+Each normalized entry has the form (:id SERVICE-ID :contract-version STRING)."))
+
+(defgeneric plugin-optional-service-injections (plugin)
+  (:documentation "Return optional service injection plists for PLUGIN.
+
+Each normalized entry has the form (:id SERVICE-ID :contract-version STRING)."))
+
 (defgeneric plugin-resolve (plugin resolver)
   (:documentation "Resolve PLUGIN dependencies and compatibility using RESOLVER.
 

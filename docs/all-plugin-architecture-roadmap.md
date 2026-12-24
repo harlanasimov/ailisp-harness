@@ -223,12 +223,24 @@ activation and scoped contributions resolve through consumers.
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| AP1-01 | Extend plugin manifest, descriptor, and plugin class with service injection declarations: required/optional service IDs, contract versions, conflict/duplicate validation, and backward-compatible handling of `depends-on`. | P0 | M | AP0 | New manifests can declare service injection; old manifests behave unchanged; invalid declarations fail with structured conditions before startup side effects. | Planned |
+| AP1-01 | Extend plugin manifest, descriptor, and plugin class with service injection declarations: required/optional service IDs, contract versions, conflict/duplicate validation, and backward-compatible handling of `depends-on`. | P0 | M | AP0 | New manifests can declare service injection; old manifests behave unchanged; invalid declarations fail with structured conditions before startup side effects. | Done |
 | AP1-02 | Implement service-driven activation in the kernel: waiting/degraded states, service availability notifications, dependency-cycle/conflict detection, transactional start/stop, and rollback on failure. | P0 | L | AP1-01 | A plugin activates only when required services exist; service removal triggers defined stop behavior; no half-initialized state or leaked scope effects. | Planned |
 | AP1-03 | Integrate dynamic lifecycle operations (`start`, `stop`, `unload`, `replace`, `upgrade`) with service dependencies and consumer notification; expose waiting/provider reasons in snapshot and health output. | P0 | M | AP1-02 | Dynamic replacement either rebinds consumers or fails explicitly; health/doctor explains waiting or degradation; existing lifecycle tests pass. | Planned |
 | AP1-04 | Add child context/scope support with parent lookup, local service override, and deterministic scope disposal; preserve current root context behavior. | P0 | L | AP1-02 | Child-scope overrides affect only that scope and unwind to parent state; concurrent access and failure cleanup are tested. | Planned |
 | AP1-05 | Wire `plugin-contribute` namespaces (`:tool`, `:prompt`, `:provider`, `:skill`) into scoped registry resolution with explicit precedence, conflict, replace, and disposal semantics. | P0 | M | AP1-04 | Contributions are visible in the owning scope, invisible elsewhere, and removed on stop/unload; M19/M24/M34 behavior remains compatible. | Planned |
 | AP1-06 | Extend kernel introspection/control diagnostics with effective service graph, plugin states, waiting reasons, scoped contributions, and degraded health details. | P1 | S | AP1-03, AP1-05 | CLI/control can read structured data and explain actionable failures. | Planned |
+
+Delivered AP1-01:
+
+- Extended `plugin`, `plugin-descriptor`, `plugin-info`, and
+  `kernel-resolve-plugin` with required/optional service injection
+  declarations (`:required-service-injections`, `:optional-service-injections`)
+  normalized to `(:id SERVICE-ID :contract-version STRING)` entries.
+- Manifest loader and management `plugin-install-system` accept and preserve the
+  new keys; duplicate IDs, required/optional conflicts, malformed keys/versions,
+  and self-provided service conflicts fail with structured validation errors.
+- Existing manifests/plugins and `:depends-on`/version-requirement behavior
+  remain backward compatible; AP1-02 will add service-driven activation.
 
 Exit gate AP1:
 

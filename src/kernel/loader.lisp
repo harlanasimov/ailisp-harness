@@ -136,7 +136,13 @@
                          :reader plugin-descriptor-version-requirements)
    (service-contracts :initarg :service-contracts
                       :initform '()
-                      :reader plugin-descriptor-service-contracts))
+                      :reader plugin-descriptor-service-contracts)
+   (required-service-injections :initarg :required-service-injections
+                                :initform '()
+                                :reader plugin-descriptor-required-service-injections)
+   (optional-service-injections :initarg :optional-service-injections
+                                :initform '()
+                                :reader plugin-descriptor-optional-service-injections))
   (:documentation "Declarative description of a loadable plugin.
 
 FACTORY may be a function, a symbol naming a function, or a string containing
@@ -147,7 +153,9 @@ a package-qualified symbol name resolved after the system is loaded."))
                                     runtime-min-version runtime-max-version
                                     (manifest-version 1)
                                     depends-on optional-dependencies
-                                    version-requirements service-contracts)
+                                    version-requirements service-contracts
+                                    required-service-injections
+                                    optional-service-injections)
   "Create and validate a plugin descriptor.
 
 ID must be a non-nil symbol, SYSTEM a non-empty string, and FACTORY a
@@ -196,21 +204,31 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
                                         (getf requirement :max-version))
                       0))
           (invalid "Version requirement minimum exceeds maximum.")))
-      (make-instance 'plugin-descriptor
-                     :id id
-                     :system system
-                     :factory factory
-                     :description description
-                     :source source
-                     :version version
-                     :runtime-min-version runtime-min-version
-                     :runtime-max-version runtime-max-version
-                     :manifest-version normalized-manifest
-                     :depends-on normalized-depends
-                     :optional-dependencies normalized-optional
-                     :version-requirements normalized-requirements
-                     :service-contracts
-                     (%normalize-service-contracts service-contracts source)))))
+      (let ((normalized-service-contracts
+              (%normalize-service-contracts service-contracts source)))
+        (multiple-value-bind (normalized-required-injections
+                              normalized-optional-injections)
+            (%normalize-plugin-service-injections
+             required-service-injections
+             optional-service-injections
+             (%plugin-provided-service-ids normalized-service-contracts)
+             (lambda (reason) (invalid reason)))
+          (make-instance 'plugin-descriptor
+                         :id id
+                         :system system
+                         :factory factory
+                         :description description
+                         :source source
+                         :version version
+                         :runtime-min-version runtime-min-version
+                         :runtime-max-version runtime-max-version
+                         :manifest-version normalized-manifest
+                         :depends-on normalized-depends
+                         :optional-dependencies normalized-optional
+                         :version-requirements normalized-requirements
+                         :service-contracts normalized-service-contracts
+                         :required-service-injections normalized-required-injections
+                         :optional-service-injections normalized-optional-injections))))))
 
 (defun plugin-descriptor-compatibility-report
     (descriptor &key (runtime-version +ailisp-harness-version+))
@@ -254,6 +272,10 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
           :runtime-version runtime-version
           :runtime-min-version (plugin-descriptor-runtime-min-version descriptor)
           :runtime-max-version (plugin-descriptor-runtime-max-version descriptor)
+          :required-service-injections
+          (copy-tree (plugin-descriptor-required-service-injections descriptor))
+          :optional-service-injections
+          (copy-tree (plugin-descriptor-optional-service-injections descriptor))
           :issues (nreverse issues))))
 
 (defun validate-plugin-descriptor-compatibility
@@ -310,8 +332,9 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
 The file must contain exactly one property list using known manifest keys
 (:ID, :SYSTEM, :FACTORY, :DESCRIPTION, :VERSION, :RUNTIME-MIN-VERSION,
 :RUNTIME-MAX-VERSION, :MANIFEST-VERSION, :DEPENDS-ON,
-:OPTIONAL-DEPENDENCIES, :VERSION-REQUIREMENTS, :SERVICE-CONTRACTS). Reading
-uses *READ-EVAL* NIL and standard IO syntax; no code is evaluated."
+:OPTIONAL-DEPENDENCIES, :VERSION-REQUIREMENTS, :SERVICE-CONTRACTS,
+:REQUIRED-SERVICE-INJECTIONS, :OPTIONAL-SERVICE-INJECTIONS). Reading uses
+*READ-EVAL* NIL and standard IO syntax; no code is evaluated."
   (let* ((source (merge-pathnames pathname))
          (form
            (handler-case
@@ -342,7 +365,8 @@ uses *READ-EVAL* NIL and standard IO syntax; no code is evaluated."
       (let ((allowed '(:id :system :factory :description :version
                        :runtime-min-version :runtime-max-version :manifest-version
                        :depends-on :optional-dependencies :version-requirements
-                       :service-contracts))
+                       :service-contracts :required-service-injections
+                       :optional-service-injections))
             (seen '()))
         (loop for (key nil) on form by #'cddr
               do (unless (member key allowed :test #'eq)
@@ -361,7 +385,11 @@ uses *READ-EVAL* NIL and standard IO syntax; no code is evaluated."
             (depends-on (getf form :depends-on))
             (optional-dependencies (getf form :optional-dependencies))
             (version-requirements (getf form :version-requirements))
-            (service-contracts (getf form :service-contracts)))
+            (service-contracts (getf form :service-contracts))
+            (required-service-injections
+              (getf form :required-service-injections))
+            (optional-service-injections
+              (getf form :optional-service-injections)))
         (unless (and id (symbolp id))
           (invalid "Descriptor :ID must be a non-nil symbol."))
         (unless (and (stringp system) (plusp (length system)))
@@ -380,7 +408,9 @@ uses *READ-EVAL* NIL and standard IO syntax; no code is evaluated."
              :depends-on depends-on
              :optional-dependencies optional-dependencies
              :version-requirements version-requirements
-             :service-contracts service-contracts)
+             :service-contracts service-contracts
+             :required-service-injections required-service-injections
+             :optional-service-injections optional-service-injections)
           (invalid-plugin-descriptor (condition)
             (error condition)))))))
 

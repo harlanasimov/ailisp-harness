@@ -1749,6 +1749,24 @@ Each plugin directory contains a `plugin.sexp` manifest. Example:
  :service-contracts ((:id :hello/greeting :version "1.0")))
 ```
 
+Plugins may additionally declare service injection requirements without
+changing existing `:depends-on` behavior:
+
+```lisp
+:required-service-injections (:prompt-registry
+                              (:id :security-manager :contract-version "1.0"))
+:optional-service-injections ((:id :diagnostics))
+```
+
+Each entry may be a service-id symbol (default contract version `"1.0"`) or a
+property list `(:id SERVICE-ID :contract-version STRING)`. Duplicate service
+injections, a service declared as both required and optional, malformed/unknown
+keys or invalid dotted numeric contract versions, and injecting a service the
+plugin itself declares in `:service-contracts` are rejected during plugin or
+descriptor validation. Manifests without service injection declarations remain
+backward compatible and keep their existing `:depends-on`/version-requirement
+semantics.
+
 Loading pipeline:
 
 1. `load-plugin-descriptor` reads one plist with `*read-eval*` NIL and
@@ -4023,7 +4041,12 @@ construction behind a versioned capability registry.
 
 - Kernel plugin descriptors validate manifest schema and allowed keys, version
   strings, runtime min/max compatibility ranges, dependency version
-  requirements, and service contracts (explicit id and string version).
+  requirements, service contracts (explicit id and string version), and
+  required/optional service injection declarations (normalized `:id` plus
+  dotted numeric `:contract-version`, duplicate/conflict/self-provided service
+  validation, with existing `:depends-on` behavior preserved).
+  `make-plugin-descriptor`/`plugin` classes, `plugin-info`, and
+  `kernel-resolve-plugin` expose required/optional service injections;
   `plugin-descriptor-compatibility-report`/`validate-plugin-descriptor-compatibility` produce structured compatibility issues, and
   `plugin-bundle-report`/`validate-plugin-bundle` check manifest/ASDF bundle
   consistency before `catalog-load-plugin` instantiates a plugin.

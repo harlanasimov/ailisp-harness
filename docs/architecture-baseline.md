@@ -386,9 +386,15 @@ Baseline captured at AP0-03:
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Total exported symbols | 5392 |
-| Production Lisp source files | 406 |
-| Production Lisp source lines | 107537 |
+| Total exported symbols | 5398 |
+| Production Lisp source files | 407 |
+| Production Lisp source lines | 107759 |
+
+AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
+`plugin-descriptor` required and optional declarations) and the
+`src/kernel/service-injection.lisp` normalization helpers; package/edge/role and
+boundary-violation baseline counts remain unchanged (37 packages, 209 edges,
+0 cycles, 0 violations).
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

@@ -15,6 +15,10 @@
                           :reader plugin-info-optional-dependencies)
    (version-requirements :initarg :version-requirements
                          :reader plugin-info-version-requirements)
+   (required-service-injections :initarg :required-service-injections
+                                :reader plugin-info-required-service-injections)
+   (optional-service-injections :initarg :optional-service-injections
+                                :reader plugin-info-optional-service-injections)
    (config :initarg :config
            :reader plugin-info-config)
    (class-name :initarg :class-name
@@ -33,6 +37,10 @@
                  :optional-dependencies (copy-list (plugin-optional-dependencies plugin))
                  :version-requirements (mapcar #'copy-list
                                                (plugin-version-requirements plugin))
+                 :required-service-injections
+                 (copy-tree (plugin-required-service-injections plugin))
+                 :optional-service-injections
+                 (copy-tree (plugin-optional-service-injections plugin))
                  :config (plugin-config plugin)
                  :class-name (class-name (class-of plugin))))
 
@@ -65,7 +73,7 @@ started plugin ids in start order, and sorted context keys."
   "Write a human-readable description of PLUGIN to STREAM and return PLUGIN."
   (check-type plugin plugin)
   (format stream
-          "Plugin ~S~%  name: ~A~%  version: ~A~%  class: ~S~%  status: ~S~%  dependencies: ~{~S~^, ~}~%  optional dependencies: ~{~S~^, ~}~%  version requirements: ~S~%  config: ~S~%"
+          "Plugin ~S~%  name: ~A~%  version: ~A~%  class: ~S~%  status: ~S~%  dependencies: ~{~S~^, ~}~%  optional dependencies: ~{~S~^, ~}~%  version requirements: ~S~%  required service injections: ~S~%  optional service injections: ~S~%  config: ~S~%"
           (plugin-id plugin)
           (plugin-name plugin)
           (plugin-version plugin)
@@ -74,6 +82,8 @@ started plugin ids in start order, and sorted context keys."
           (plugin-depends-on plugin)
           (plugin-optional-dependencies plugin)
           (plugin-version-requirements plugin)
+          (plugin-required-service-injections plugin)
+          (plugin-optional-service-injections plugin)
           (plugin-config plugin))
   plugin)
 

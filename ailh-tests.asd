@@ -32,6 +32,7 @@
                  (:file "dynamic-tests")
                  (:file "introspection-tests")
                  (:file "loader-tests")
+                 (:file "service-injection-tests")
                  (:file "platform-tests")
                  (:file "kernel-v2-tests")))
    (:module "foundation"

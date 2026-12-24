@@ -13,6 +13,8 @@
 
 (defun make-recording-plugin (id &key depends-on optional-dependencies
                                     version-requirements (version "0.2.0")
+                                    required-service-injections
+                                    optional-service-injections
                                     events fail-on published-key)
   (make-instance 'recording-plugin
                  :id id
@@ -20,6 +22,8 @@
                  :depends-on depends-on
                  :optional-dependencies optional-dependencies
                  :version-requirements version-requirements
+                 :required-service-injections required-service-injections
+                 :optional-service-injections optional-service-injections
                  :events events
                  :fail-on fail-on
                  :published-key published-key))

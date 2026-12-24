@@ -189,7 +189,9 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
                                     &key version runtime-min-version
                                       runtime-max-version depends-on
                                       optional-dependencies version-requirements
-                                      service-contracts)
+                                      service-contracts
+                                      required-service-injections
+                                      optional-service-injections)
   (with-output-to-string (out)
     (with-standard-io-syntax
       (let ((*package* (find-package '#:keyword))
@@ -210,13 +212,23 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
           (setf data (append data (list :version-requirements version-requirements))))
         (when service-contracts
           (setf data (append data (list :service-contracts service-contracts))))
+        (when required-service-injections
+          (setf data (append data
+                             (list :required-service-injections
+                                   required-service-injections))))
+        (when optional-service-injections
+          (setf data (append data
+                             (list :optional-service-injections
+                                   optional-service-injections))))
         (write data :stream out :escape t :readably t)
         (terpri out)))))
 
 (defun plugin-install-system (store &key id system factory description force
                                          version runtime-min-version runtime-max-version
                                          depends-on optional-dependencies
-                                         version-requirements service-contracts)
+                                         version-requirements service-contracts
+                                         required-service-injections
+                                         optional-service-injections)
   "Install a plugin manifest referencing an existing ASDF SYSTEM local plugin.
 ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
   (check-type store plugin-store)
@@ -251,7 +263,9 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                      :depends-on depends-on
                      :optional-dependencies optional-dependencies
                      :version-requirements version-requirements
-                     :service-contracts service-contracts)
+                     :service-contracts service-contracts
+                     :required-service-injections required-service-injections
+                     :optional-service-injections optional-service-injections)
                     stream))
     (load-plugin-descriptor manifest)))
 
@@ -375,6 +389,12 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               :version-requirements
               (copy-tree (plugin-descriptor-version-requirements descriptor))
               :service-contracts (copy-tree (plugin-descriptor-service-contracts descriptor))
+              :required-service-injections
+              (copy-tree
+               (plugin-descriptor-required-service-injections descriptor))
+              :optional-service-injections
+              (copy-tree
+               (plugin-descriptor-optional-service-injections descriptor))
               :compatibility compatibility
               :bundle bundle
               :registered-p (not (null kernel-plugin))

@@ -45,6 +45,8 @@
                 #:plugin-descriptor-optional-dependencies
                 #:plugin-descriptor-version-requirements
                 #:plugin-descriptor-service-contracts
+                #:plugin-descriptor-required-service-injections
+                #:plugin-descriptor-optional-service-injections
                 #:plugin-descriptor-compatibility-report
                 #:plugin-bundle-report)
   (:import-from #:ailh-platform

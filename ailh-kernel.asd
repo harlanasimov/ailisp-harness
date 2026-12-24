@@ -22,6 +22,7 @@
    (:file "services")
    (:file "typed-events")
    (:file "versions")
+   (:file "service-injection")
    (:file "plugin")
    (:file "kernel")
    (:file "kernel-events")
