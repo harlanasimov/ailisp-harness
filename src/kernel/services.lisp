@@ -27,15 +27,16 @@
    (contract-version :initarg :contract-version
                      :initform "1.0"
                      :reader service-definition-contract-version)
-   (cached-p :initform nil
-             :accessor %service-definition-cached-p)
-   (cached-value :initform nil
-                 :accessor %service-definition-cached-value))
+   (cache :initform (make-hash-table :test #'eq)
+          :reader %service-definition-cache)
+   (cache-lock :initform (make-lock :name "service-definition-cache")
+               :reader %service-definition-cache-lock))
   (:documentation "Definition of a named injectable service.
 
 Exactly one of :FACTORY or :VALUE is supplied. FACTORY is called with
 (DEPENDENCY-PLIST CONTEXT); DEPENDENCY-PLIST maps injection keys to resolved
-dependency values."))
+dependency values. Singleton cache entries are keyed by resolving registry so
+child registries with local overrides never share cached parent values."))
 
 (defun %validate-service-dependencies (dependencies)
   (unless (listp dependencies)
@@ -79,24 +80,108 @@ dependency values."))
             :reason "Service :INJECT must be a property list mapping keys to dependency ids."))))
 
 (defclass service-registry ()
-  ((definitions :initform (make-hash-table :test #'eq)
+  ((parent :initarg :parent
+           :initform nil
+           :reader service-registry-parent)
+   (children :initform '()
+             :accessor %service-registry-children)
+   (detached-p :initform nil
+               :accessor %service-registry-detached-p)
+   (definitions :initform (make-hash-table :test #'eq)
                 :reader %service-registry-definitions)
    (order :initform '()
           :accessor %service-registry-order)
    (listeners :initform '()
               :accessor %service-registry-listeners)
    (listener-errors :initform '()
-                    :accessor %service-registry-listener-errors))
-  (:documentation "Registry of named services with explicit dependency injection."))
+                    :accessor %service-registry-listener-errors)
+   (lock :initform (make-lock :name "service-registry")
+         :reader %service-registry-lock))
+  (:documentation "Registry of named services with explicit dependency injection.
 
-(defun make-service-registry (&key definitions)
-  "Create an empty service registry.
+A registry may have a PARENT registry. Local definitions shadow parent
+definitions for lookups and resolution without mutating the parent; removing
+or disposing local definitions restores parent lookup."))
+
+(defun make-service-registry (&key parent definitions)
+  "Create an empty service registry, optionally inheriting from PARENT.
 
 DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
+  (check-type parent (or null service-registry))
   (when definitions
     (error 'invalid-service-definition
            :reason "Use SERVICE-REGISTRY-REGISTER to add service definitions."))
-  (make-instance 'service-registry))
+  (let ((registry (make-instance 'service-registry :parent parent)))
+    (when parent
+      (with-lock ((%service-registry-lock parent))
+        (setf (%service-registry-children parent)
+              (append (%service-registry-children parent) (list registry)))))
+    registry))
+
+(defun %service-registry-chain (registry)
+  "Return REGISTRY and its ancestors ordered from root to REGISTRY."
+  (let ((chain '()))
+    (loop for current = registry then (service-registry-parent current)
+          while current
+          do (push current chain))
+    chain))
+
+(defun %service-registry-child-registries (registry)
+  (with-lock ((%service-registry-lock registry))
+    (copy-list (%service-registry-children registry))))
+
+(defun %service-registry-descendants (registry)
+  (let ((seen '())
+        (queue (list registry)))
+    (loop while queue
+          do (let ((current (pop queue)))
+               (dolist (child (%service-registry-child-registries current))
+                 (unless (member child seen :test #'eq)
+                   (push child seen)
+                   (push child queue)))))
+    seen))
+
+(defun %service-registry-local-definition (registry id)
+  (with-lock ((%service-registry-lock registry))
+    (gethash id (%service-registry-definitions registry))))
+
+(defun %service-definition-cache-get (definition registry)
+  (with-lock ((%service-definition-cache-lock definition))
+    (gethash registry (%service-definition-cache definition))))
+
+(defun %service-definition-cache-set (definition registry value)
+  (with-lock ((%service-definition-cache-lock definition))
+    (setf (gethash registry (%service-definition-cache definition)) value))
+  value)
+
+(defun %service-definition-cache-clear (definition registry)
+  (with-lock ((%service-definition-cache-lock definition))
+    (remhash registry (%service-definition-cache definition)))
+  definition)
+
+(defun %service-registry-detach (registry)
+  "Detach REGISTRY from its parent's cache-invalidation children list."
+  (let ((parent (service-registry-parent registry)))
+    (when parent
+      (with-lock ((%service-registry-lock parent))
+        (setf (%service-registry-children parent)
+              (remove registry (%service-registry-children parent)
+                      :test #'eq))))
+    (setf (%service-registry-detached-p registry) t))
+  registry)
+
+(defun %service-registry-clear-cache (registry)
+  "Invalidate singleton caches for REGISTRY and descendant registries."
+  (dolist (target (cons registry (%service-registry-descendants registry)))
+    (dolist (current (%service-registry-chain target))
+      (let ((definitions '()))
+        (with-lock ((%service-registry-lock current))
+          (maphash (lambda (id definition)
+                     (declare (ignore id))
+                     (push definition definitions))
+                   (%service-registry-definitions current)))
+        (dolist (definition definitions)
+          (%service-definition-cache-clear definition target))))))
 
 (defun %normalize-service-factory (factory)
   (cond
@@ -130,27 +215,64 @@ AVAILABLE must be greater than or equal to REQUIRED."
 (defun %service-registry-add-listener (registry listener)
   (check-type registry service-registry)
   (check-type listener function)
-  (setf (%service-registry-listeners registry)
-        (append (%service-registry-listeners registry) (list listener)))
+  (with-lock ((%service-registry-lock registry))
+    (setf (%service-registry-listeners registry)
+          (append (%service-registry-listeners registry) (list listener))))
   listener)
 
 (defun %service-registry-notify-listeners (registry type id definition)
   (when definition
-    (let ((change (list :type type
-                        :id id
-                        :contract-version
-                        (service-definition-contract-version definition)
-                        :owner (service-definition-owner definition))))
-      (dolist (listener (copy-list (%service-registry-listeners registry)))
+    (let* ((change (list :type type
+                         :id id
+                         :contract-version
+                         (service-definition-contract-version definition)
+                         :owner (service-definition-owner definition)))
+           (listeners
+             (with-lock ((%service-registry-lock registry))
+               (copy-list (%service-registry-listeners registry)))))
+      (dolist (listener listeners)
         (handler-case
             (funcall listener change)
           (error (condition)
-            (setf (%service-registry-listener-errors registry)
-                  (append (%service-registry-listener-errors registry)
-                          (list (list :listener listener
-                                      :condition condition
-                                      :change change)))))))
+            (with-lock ((%service-registry-lock registry))
+              (setf (%service-registry-listener-errors registry)
+                    (append (%service-registry-listener-errors registry)
+                            (list (list :listener listener
+                                        :condition condition
+                                        :change change))))))))
       change)))
+
+(defun %service-registry-remove-local (registry id definition)
+  (let ((removed nil))
+    (with-lock ((%service-registry-lock registry))
+      (let ((current (gethash id (%service-registry-definitions registry))))
+        (when (eq current definition)
+          (remhash id (%service-registry-definitions registry))
+          (setf (%service-registry-order registry)
+                (remove id (%service-registry-order registry) :test #'eq))
+          (setf removed t))))
+    (when removed
+      (%service-registry-clear-cache registry)
+      (%service-registry-notify-listeners registry :unregistered id definition))
+    removed))
+
+(defun %service-registry-dispose-local (registry)
+  "Remove all local definitions from REGISTRY, restoring parent lookup."
+  (check-type registry service-registry)
+  (let ((entries '()))
+    (with-lock ((%service-registry-lock registry))
+      (dolist (id (%service-registry-order registry))
+        (let ((definition (gethash id (%service-registry-definitions registry))))
+          (when definition
+            (push (cons id definition) entries))))
+      (clrhash (%service-registry-definitions registry))
+      (setf (%service-registry-order registry) '()))
+    (setf entries (nreverse entries))
+    (%service-registry-clear-cache registry)
+    (dolist (entry entries)
+      (%service-registry-notify-listeners registry :unregistered
+                                          (car entry) (cdr entry)))
+    (length entries)))
 
 (defun service-registry-register (registry id &key dependencies inject factory
                                                (value nil value-supplied-p)
@@ -165,7 +287,7 @@ default each dependency is injected under its own id. FACTORY is called with
 (DEPENDENCY-PLIST CONTEXT) and VALUE supplies a constant service; specify
 exactly one. SCOPE is :SINGLETON (cached first resolution) or :TRANSIENT
 (resolved on every lookup). OWNER is optional metadata (for example a plugin
-id)."
+id). A local definition shadows a parent registry definition while registered."
   (check-type registry service-registry)
   (unless (and id (symbolp id))
     (error 'invalid-service-definition
@@ -174,7 +296,7 @@ id)."
     (error 'invalid-service-definition
            :reason (format nil "Service contract version must be a dotted numeric string, got ~S."
                            contract-version)))
-  (when (nth-value 1 (gethash id (%service-registry-definitions registry)))
+  (when (%service-registry-local-definition registry id)
     (error 'duplicate-service :service-id id))
   (unless (member scope '(:singleton :transient) :test #'eq)
     (error 'invalid-service-definition
@@ -207,19 +329,16 @@ id)."
                             :contract-version contract-version))
            (effect (make-effect
                     (lambda ()
-                      (let ((current (gethash id (%service-registry-definitions registry))))
-                        (when (eq current definition)
-                          (remhash id (%service-registry-definitions registry))
-                          (setf (%service-registry-order registry)
-                                (remove id (%service-registry-order registry) :test #'eq))
-                          (%service-registry-notify-listeners
-                           registry :unregistered id definition)
-                          t)))
+                      (%service-registry-remove-local registry id definition))
                     :description (format nil "service ~S" id)
                     :owner owner)))
-      (setf (gethash id (%service-registry-definitions registry)) definition)
-      (setf (%service-registry-order registry)
-            (append (%service-registry-order registry) (list id)))
+      (with-lock ((%service-registry-lock registry))
+        (when (nth-value 1 (gethash id (%service-registry-definitions registry)))
+          (error 'duplicate-service :service-id id))
+        (setf (gethash id (%service-registry-definitions registry)) definition)
+        (setf (%service-registry-order registry)
+              (append (%service-registry-order registry) (list id))))
+      (%service-registry-clear-cache registry)
       (%service-registry-notify-listeners registry :registered id definition)
       effect)))
 
@@ -229,31 +348,43 @@ id)."
   (%service-definition-value-supplied-p definition))
 
 (defun service-registry-find (registry id)
-  "Return the SERVICE-DEFINITION for ID in REGISTRY, or NIL."
+  "Return the effective SERVICE-DEFINITION for ID in REGISTRY, or NIL."
   (check-type registry service-registry)
-  (gethash id (%service-registry-definitions registry)))
+  (loop for current = registry then (service-registry-parent current)
+        while current
+        do (multiple-value-bind (definition found-p)
+               (with-lock ((%service-registry-lock current))
+                 (gethash id (%service-registry-definitions current)))
+             (when found-p
+               (return-from service-registry-find definition))))
+  nil)
 
-(defun service-registry-ids (registry)
-  "Return service ids in registration order."
+(defun service-registry-ids (registry &key include-inherited)
+  "Return local service ids in registration order.
+
+With INCLUDE-INHERITED true return effective ids across the ancestor chain,
+keeping a parent position when a local override has the same id and appending
+new local ids."
   (check-type registry service-registry)
-  (copy-list (%service-registry-order registry)))
+  (if (not include-inherited)
+      (with-lock ((%service-registry-lock registry))
+        (copy-list (%service-registry-order registry)))
+      (let ((ids '()))
+        (dolist (current (%service-registry-chain registry) (copy-list ids))
+          (dolist (id (with-lock ((%service-registry-lock current))
+                        (copy-list (%service-registry-order current))))
+            (unless (member id ids :test #'eq)
+              (setf ids (append ids (list id)))))))))
 
 (defun service-registry-unregister (registry id)
-  "Unregister service ID from REGISTRY, returning true when removed."
+  "Unregister local service ID from REGISTRY, returning true when removed.
+
+Looks only in REGISTRY's local definitions so a child registry cannot remove a
+parent definition; removing a local override restores parent lookup."
   (check-type registry service-registry)
-  (let ((definition (service-registry-find registry id)))
+  (let ((definition (%service-registry-local-definition registry id)))
     (if definition
-        (let ((effect (make-effect
-                       (lambda ()
-                         (let ((current (gethash id (%service-registry-definitions registry))))
-                           (when (eq current definition)
-                             (remhash id (%service-registry-definitions registry))
-                             (setf (%service-registry-order registry)
-                                   (remove id (%service-registry-order registry) :test #'eq))
-                             (%service-registry-notify-listeners
-                              registry :unregistered id definition)
-                             t))))))
-          (not (null (effect-dispose effect))))
+        (%service-registry-remove-local registry id definition)
         nil)))
 
 (defun %resolve-service-dependency (registry dependency parent stack context)
@@ -280,9 +411,11 @@ cycle tracking."
       (error 'service-dependency-cycle
              :service-ids (reverse (cons id stack))))
     (when (and (eq (service-definition-scope definition) :singleton)
-               (%service-definition-cached-p definition))
-      (return-from service-registry-resolve
-        (%service-definition-cached-value definition)))
+               (not (%service-registry-detached-p registry)))
+      (multiple-value-bind (value found-p)
+          (%service-definition-cache-get definition registry)
+        (when found-p
+          (return-from service-registry-resolve value))))
     (let* ((next-stack (cons id stack))
            (values-by-id
              (loop for dependency in (service-definition-dependencies definition)
@@ -305,9 +438,9 @@ cycle tracking."
                     (error 'service-factory-error
                            :service-id id
                            :cause condition)))))))
-      (when (eq (service-definition-scope definition) :singleton)
-        (setf (%service-definition-cached-p definition) t
-              (%service-definition-cached-value definition) value))
+      (when (and (eq (service-definition-scope definition) :singleton)
+                 (not (%service-registry-detached-p registry)))
+        (%service-definition-cache-set definition registry value))
       value)))
 
 (defun service-inject (registry ids &key context)
@@ -319,12 +452,22 @@ cycle tracking."
   (loop for id in ids
         append (list id (service-registry-resolve registry id :context context))))
 
-(defun service-registry-reset-cache (registry)
-  "Clear cached singleton values in REGISTRY and return REGISTRY."
+(defun service-registry-reset-cache (registry &key include-inherited)
+  "Clear cached singleton values for REGISTRY and return REGISTRY.
+
+By default only local definitions are reset; INCLUDE-INHERITED true also resets
+definitions visible from parent registries for this registry."
   (check-type registry service-registry)
-  (maphash (lambda (id definition)
-             (declare (ignore id))
-             (setf (%service-definition-cached-p definition) nil
-                   (%service-definition-cached-value definition) nil))
-           (%service-registry-definitions registry))
+  (let ((registries (if include-inherited
+                        (%service-registry-chain registry)
+                        (list registry))))
+    (dolist (target registries)
+      (let ((definitions '()))
+        (with-lock ((%service-registry-lock target))
+          (maphash (lambda (id definition)
+                     (declare (ignore id))
+                     (push definition definitions))
+                   (%service-registry-definitions target)))
+        (dolist (definition definitions)
+          (%service-definition-cache-clear definition target)))))
   registry)

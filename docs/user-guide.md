@@ -881,6 +881,19 @@ reports waiting/degraded plugins with the same reasons and top-level
 doctor` and health reports report `:waiting-for-services`/`:degraded-services`
 issues with provider details.
 
+Contexts and scopes support child hierarchies. `make-context :parent` or
+`context-child` creates a child context whose lookups fall back to its parent;
+local `context-set` overrides are isolated and `context-remove` reveals the
+parent value again. `context-dispose`/`with-context` dispose children in reverse
+creation order and reject subsequent access with `context-disposed`. Scopes
+created under a scope with a context/service registry automatically own a child
+context and a local service-registry overlay; `scope-context`,
+`scope-service-registry`, and `scope-provide-service` expose local context and
+service overrides. Disposing a scope deterministically removes effects,
+contributions, owned contexts, and local service overrides, restoring parent
+lookup even when a disposer fails (`scope-disposal-error` reports collected
+failures after cleanup).
+
 ```lisp
 (let* ((catalog (ailh-kernel:make-plugin-catalog
                  :descriptors

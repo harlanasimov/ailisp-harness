@@ -16,6 +16,17 @@
                      (missing-context-entry-key condition))))
   (:documentation "Signaled when CONTEXT-GET finds no entry and no default was supplied."))
 
+(define-condition context-disposed (context-error)
+  ((context :initarg :context
+            :reader context-disposed-context)
+   (operation :initarg :operation
+              :reader context-disposed-operation))
+  (:report (lambda (condition stream)
+             (format stream "Cannot perform ~S on disposed context ~S."
+                     (context-disposed-operation condition)
+                     (context-disposed-context condition))))
+  (:documentation "Signaled when an operation targets a disposed context."))
+
 (define-condition kernel-error (harness-error)
   ()
   (:documentation "Base condition for kernel lifecycle and registry errors."))

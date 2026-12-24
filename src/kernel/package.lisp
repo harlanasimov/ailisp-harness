@@ -3,7 +3,9 @@
   (:import-from #:ailh-platform
                 #:spawn-thread
                 #:join-thread
-                #:environment-variable)
+                #:environment-variable
+                #:make-lock
+                #:with-lock)
   (:documentation "Plugin kernel: registry, lifecycle, plugin-local configuration, events,
 introspection, diagnostics, and plugin loading.")
   (:export
@@ -78,6 +80,13 @@ introspection, diagnostics, and plugin loading.")
    #:context-remove
    #:context-has-p
    #:context-keys
+   #:context-parent
+   #:context-children
+   #:context-child
+   #:context-ancestor-p
+   #:context-disposed-p
+   #:context-dispose
+   #:with-context
    ;; Versions
    #:compare-versions
    ;; Lifecycle events
@@ -177,10 +186,13 @@ introspection, diagnostics, and plugin loading.")
    #:make-scope
    #:scope-name
    #:scope-parent
+   #:scope-context
+   #:scope-service-registry
    #:scope-disposed-p
    #:scope-children
    #:scope-child
    #:scope-ancestor-p
+   #:scope-provide-service
    #:scope-add-effect
    #:scope-effect
    #:scope-register
@@ -198,6 +210,7 @@ introspection, diagnostics, and plugin loading.")
    #:service-definition
    #:service-registry
    #:make-service-registry
+   #:service-registry-parent
    #:service-registry-register
    #:service-registry-find
    #:service-registry-ids
@@ -274,6 +287,9 @@ introspection, diagnostics, and plugin loading.")
    #:context-error
    #:missing-context-entry
    #:missing-context-entry-key
+   #:context-disposed
+   #:context-disposed-context
+   #:context-disposed-operation
    #:kernel-error
    #:invalid-kernel-state
    #:invalid-kernel-state-kernel

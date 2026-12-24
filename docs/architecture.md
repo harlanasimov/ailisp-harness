@@ -1526,13 +1526,13 @@ construct user-scoped `~/.ailisp-harness` defaults directly (ADR-0144).
 
 `kernel` owns:
 
-- `context` — the dependency-injection container shared with plugins;
+- `context` — the hierarchical dependency-injection container shared with plugins;
 - `observers` — lifecycle observers in invocation order;
 - `observer-errors` — recorded `(observer . condition)` failures;
 - `plugins` — registered plugins in registration order;
 - `start-order` — resolved dependency order used for reverse-order shutdown;
 - `state` — `:created`, `:running`, or `:stopped`;
-- root `scope` (`kernel-root-scope`) with per-plugin child scopes;
+- root `scope` (`kernel-root-scope`) attached to the kernel context and service registry, with per-plugin child scopes that own child contexts and local service-registry overlays;
 - `service-registry` (`kernel-service-registry`);
 - `event-registry` (`kernel-event-registry`);
 - optional minimal configuration protocol object (`kernel-config`,
@@ -1905,20 +1905,27 @@ their dependencies.
 
 ### Context and dependency injection
 
-`context` is a per-kernel container mapping non-nil symbol keys (keywords are
-recommended) to arbitrary values. It is passed explicitly to every plugin
-lifecycle method and is accessible through `kernel-context`.
+`context` is a per-kernel hierarchical container mapping non-nil symbol keys
+(keywords are recommended) to arbitrary values. It is passed explicitly to every
+plugin lifecycle method and is accessible through `kernel-context`.
 
 | Function | Behavior |
 | --- | --- |
-| `make-context` | Create an empty context |
-| `context-set` | Associate a key with a value and return the value |
-| `context-get` | Look up a key; return supplied default, or signal `missing-context-entry` |
-| `context-remove` | Remove a key; return true if it was present |
-| `context-has-p` | Test for a key without signaling |
-| `context-keys` | Return a fresh unordered list of keys |
+| `make-context` | Create an empty context, optionally with `:parent` |
+| `context-set` | Associate a local key with a value and return the value |
+| `context-get` | Look up a key across the context/parent chain; return supplied default, or signal `missing-context-entry` |
+| `context-remove` | Remove a local key; return true if present; parent value becomes visible again |
+| `context-has-p` | Test a key across the context/parent chain without signaling |
+| `context-keys` | Return local keys; `:include-inherited t` returns effective keys |
+| `context-child` / `context-children` / `context-parent` / `context-ancestor-p` | Navigate the context hierarchy |
+| `context-disposed-p` / `context-dispose` | Check/dispose a context deterministically (children in reverse creation order) |
+| `with-context` | Create and dispose a context around a body |
 
-Keys must be non-nil symbols; other values signal a type error.
+Local child entries override parent values only within that child's subtree;
+removing them reveals the parent value. Context operations are protected by
+platform locks. Disposed contexts clear local entries and signal
+`context-disposed` on subsequent access. Keys must be non-nil symbols; other
+values signal a type error. Root context behavior is unchanged.
 
 This design keeps the kernel free of global registries and extends naturally to
 diagnostics sinks, scoped registries, and the M14 service/event registries.
@@ -1935,22 +1942,35 @@ returns `(:effect effect :condition condition)` plists).
 
 `scope` objects carry a name, parent/children, namespaced contributions
 (`scope-register`, `scope-find`, `scope-get`, `scope-remove`, `scope-keys`,
-`scope-effective-entries`), effects (`scope-effect`, `scope-add-effect`), and
-disposal state. Effective entries merge ancestor chains root→leaf with later
-contributions overriding in place; sibling scopes are isolated. `scope-dispose`
-disposes children in reverse creation order then effects in reverse registration
-order, clears contributions, removes itself from its parent, is idempotent, and
-optionally signals `scope-disposal-error` after collecting all failures.
+`scope-effective-entries`), effects (`scope-effect`, `scope-add-effect`),
+optional own/auto child context (`scope-context`) and service-registry overlay
+(`scope-service-registry`), and disposal state. Effective entries merge ancestor
+chains root→leaf with later contributions overriding in place; sibling scopes
+are isolated. `make-scope` accepts `:context` and `:service-registry`; when
+omitted and the parent has them, a child context and child registry overlay are
+created and owned by the scope. `scope-provide-service` registers a reversible
+local service override into the scope overlay (`:dependencies`, `:inject`,
+`:factory`/`:value`, `:scope`, `:owner`, `:contract-version`), rejecting scopes
+without an overlay and rolling back registration if attachment fails.
+`scope-dispose` disposes children in reverse creation order then effects in
+reverse registration order, disposes owned child contexts, clears local service
+overlay definitions/cache membership, clears contributions, removes itself from
+its parent, is idempotent, and optionally signals `scope-disposal-error` after
+collecting all failures. Scope state is protected by platform locks; code holding
+a scope/context/registry object after disposal sees empty local state and parent
+overlay lookup still falls back through the registry chain.
 `with-scope` disposes a temporary scope on unwind. `make-scope :name` accepts a
 non-nil symbol, non-empty string, or non-empty list of symbols.
 
-The kernel root scope is `:kernel`; each plugin lifecycle receives a dynamic
-binding to its per-plugin child scope via `*current-kernel*`,
-`*current-plugin-id*`, and `*current-plugin-scope*` (`current-kernel`,
-`current-plugin-id`, `current-plugin-scope`). Plugin helpers
-`plugin-register-effect`, `plugin-contribute`, `plugin-provide-service`, and
-`plugin-listen-event` register disposers/contributions owned by the active
-plugin scope and are rejected outside a lifecycle scope.
+The kernel root scope is `:kernel` and is attached to the kernel root context
+and service registry; each plugin lifecycle receives a dynamic binding to its
+per-plugin child scope (which owns an auto child context and local registry
+overlay) via `*current-kernel*`, `*current-plugin-id*`, and
+`*current-plugin-scope*` (`current-kernel`, `current-plugin-id`,
+`current-plugin-scope`). Plugin helpers `plugin-register-effect`,
+`plugin-contribute`, `plugin-provide-service`, and `plugin-listen-event`
+register disposers/contributions owned by the active plugin scope and are
+rejected outside a lifecycle scope.
 
 #### Named service registry
 
@@ -1959,14 +1979,21 @@ plugin scope and are rejected outside a lifecycle scope.
 explicit dependency ids, optional `:inject` key→service mapping, exactly one of
 `:factory` (called with `(dependency-plist context)`) or `:value`, and
 `:singleton`/`:transient` scope. Resolution detects unknown/missing/cycle/factory
-failures with typed conditions, caches singleton values on the definition, and
-returns an `effect` for reversible registration. Kernels own one registry via
-`kernel-service-registry`. Registration/unregistration notifies internal
-listeners; kernels convert those changes into typed
+failures with typed conditions, caches singleton values per resolving registry
+on the definition (invalidated for the registry and descendant overlays on
+definition changes), and returns an `effect` for reversible registration.
+Registries can form overlays via `make-service-registry :parent` /
+`service-registry-parent`: local definitions shadow parent definitions,
+`service-registry-ids :include-inherited t` returns effective ids, and
+unregistering/removing a local definition restores parent lookup. Kernels own
+one root registry via `kernel-service-registry`; child scope overlays are
+created automatically by `make-scope`. Registration/unregistration notifies
+internal listeners; kernels convert those changes into typed
 `:kernel/service-available`/`:kernel/service-unavailable` events and service
 activation reconciliation. Contract compatibility uses
 `service-contract-version-compatible-p` (same major version and available >=
-required).
+required). Registry operations use platform locks; disposed scope overlays are
+detached from parent cache invalidation while retaining parent fallback lookup.
 
 #### Typed events and dispatch
 
@@ -5667,7 +5694,8 @@ All harness conditions derive from `harness-error`:
 ```text
 harness-error
 ├── context-error
-│   └── missing-context-entry
+│   ├── missing-context-entry
+│   └── context-disposed
 ├── invalid-version-string
 ├── kernel-error
 │   ├── invalid-kernel-state

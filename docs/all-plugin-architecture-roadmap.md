@@ -226,7 +226,7 @@ activation and scoped contributions resolve through consumers.
 | AP1-01 | Extend plugin manifest, descriptor, and plugin class with service injection declarations: required/optional service IDs, contract versions, conflict/duplicate validation, and backward-compatible handling of `depends-on`. | P0 | M | AP0 | New manifests can declare service injection; old manifests behave unchanged; invalid declarations fail with structured conditions before startup side effects. | Done |
 | AP1-02 | Implement service-driven activation in the kernel: waiting/degraded states, service availability notifications, dependency-cycle/conflict detection, transactional start/stop, and rollback on failure. | P0 | L | AP1-01 | A plugin activates only when required services exist; service removal triggers defined stop behavior; no half-initialized state or leaked scope effects. | Done |
 | AP1-03 | Integrate dynamic lifecycle operations (`start`, `stop`, `unload`, `replace`, `upgrade`) with service dependencies and consumer notification; expose waiting/provider reasons in snapshot and health output. | P0 | M | AP1-02 | Dynamic replacement either rebinds consumers or fails explicitly; health/doctor explains waiting or degradation; existing lifecycle tests pass. | Done |
-| AP1-04 | Add child context/scope support with parent lookup, local service override, and deterministic scope disposal; preserve current root context behavior. | P0 | L | AP1-02 | Child-scope overrides affect only that scope and unwind to parent state; concurrent access and failure cleanup are tested. | Planned |
+| AP1-04 | Add child context/scope support with parent lookup, local service override, and deterministic scope disposal; preserve current root context behavior. | P0 | L | AP1-02 | Child-scope overrides affect only that scope and unwind to parent state; concurrent access and failure cleanup are tested. | Done |
 | AP1-05 | Wire `plugin-contribute` namespaces (`:tool`, `:prompt`, `:provider`, `:skill`) into scoped registry resolution with explicit precedence, conflict, replace, and disposal semantics. | P0 | M | AP1-04 | Contributions are visible in the owning scope, invisible elsewhere, and removed on stop/unload; M19/M24/M34 behavior remains compatible. | Planned |
 | AP1-06 | Extend kernel introspection/control diagnostics with effective service graph, plugin states, waiting reasons, scoped contributions, and degraded health details. | P1 | S | AP1-03, AP1-05 | CLI/control can read structured data and explain actionable failures. | Planned |
 
@@ -285,6 +285,30 @@ Delivered AP1-03:
   diagnostics include waiting/degraded reasons, provider details, and specific
   `:waiting-for-services`/`:degraded-services` issues instead of generic
   `:not-started` issues for service-blocked plugins.
+
+Delivered AP1-04:
+
+- Contexts support parent lookup (`make-context :parent`, `context-child`,
+  `context-parent`, `context-children`, `context-ancestor-p`), local overrides,
+  local removal revealing parent values, effective `context-keys
+  :include-inherited t`, thread-safe access, deterministic `context-dispose`
+  (children in reverse creation order), and `with-context`.
+- Scopes can own child contexts and child service-registry overlays:
+  `make-scope` auto-creates both when the parent scope has them;
+  `scope-context`/`scope-service-registry` expose them and owned child state is
+  disposed with the scope.
+- Service registries form parent/child overlays (`service-registry-parent`,
+  `make-service-registry :parent`): local definitions shadow parent definitions,
+  `service-registry-ids :include-inherited t` returns effective order, and
+  unregistering/removing a local override restores parent lookup.
+- `scope-provide-service` registers a local service override attached to the
+  scope effect chain; singleton caches are keyed per resolving registry and
+  invalidated for the registry and descendant overlays on definition changes.
+- Scope/context/registry operations are protected by platform locks; scope
+  disposal clears local contributions/effects, owned child contexts, local
+  service overrides, and owner registry cache membership even when a disposer
+  fails, then signals `scope-disposal-error` after cleanup. Root context and
+  kernel root scope behavior remain unchanged.
 
 Exit gate AP1:
 

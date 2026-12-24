@@ -35,47 +35,117 @@
                         :accessor %scope-contribution-order)
    (effects :initform '()
             :accessor %scope-effects)
+   (context :initarg :context
+            :initform nil
+            :reader scope-context)
+   (context-owned-p :initarg :context-owned-p
+                    :initform nil
+                    :reader %scope-context-owned-p)
+   (service-registry :initarg :service-registry
+                     :initform nil
+                     :reader scope-service-registry)
+   (service-registry-owned-p :initarg :service-registry-owned-p
+                             :initform nil
+                             :reader %scope-service-registry-owned-p)
+   (lock :initform (make-lock :name "kernel-scope")
+         :reader %scope-lock)
    (disposed-p :initform nil
                :accessor %scope-disposed-p))
   (:documentation "Lifetime and contribution scope with parent inheritance and LIFO disposal.
 
-A scope owns reversible registrations (contributions/effects) and child scopes.
-Disposing a scope disposes children first, then runs effects in reverse
-registration order, removes all contributions, and is idempotent."))
+A scope owns reversible registrations (contributions/effects), optional child
+context and service-registry overlays, and child scopes. Disposing a scope
+disposes children first, then runs effects in reverse registration order,
+disposes owned context/overlay definitions, clears contributions, and is
+idempotent."))
 
-(defun make-scope (&key parent (name :scope))
+(defun scope-entry-key (namespace id)
+  (list namespace id))
+
+(defun %remove-scope-entry-by-token (scope namespace id token)
+  (with-lock ((%scope-lock scope))
+    (let* ((key (scope-entry-key namespace id))
+           (table (%scope-contributions scope))
+           (entry (gethash key table)))
+      (when (and entry (eq (slot-value entry 'token) token))
+        (remhash key table)
+        (setf (%scope-contribution-order scope)
+              (remove key (%scope-contribution-order scope) :test #'equal))
+        t))))
+
+(defun make-scope (&key parent (name :scope)
+                        (context nil context-supplied-p)
+                        (dispose-context-p nil)
+                        (service-registry nil service-registry-supplied-p))
   "Create and return a SCOPE, optionally attached to PARENT.
 
-NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols."
+NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols.
+When CONTEXT is omitted and PARENT has a context, a child context is created and
+owned by the scope. When SERVICE-REGISTRY is omitted and PARENT has a service
+registry, a child overlay registry is created and its local definitions are
+disposed with the scope."
   (when parent
-    (check-type parent scope)
-    (when (%scope-disposed-p parent)
-      (error 'scope-disposed :scope parent :operation 'make-scope)))
+    (check-type parent scope))
   (unless (%valid-scope-name-p name)
     (error 'invalid-scope
            :reason (format nil "Scope name must be a non-nil symbol, non-empty string, or non-empty list of symbols, got ~S."
                            name)))
-  (let ((scope (make-instance 'scope :name name :parent parent)))
-    (when parent
-      (setf (%scope-children parent)
-            (append (%scope-children parent) (list scope))))
-    scope))
+  (flet ((create-scope ()
+           (let* ((resolved-context
+                    (cond
+                      (context-supplied-p context)
+                      ((and parent (scope-context parent))
+                       (context-child (scope-context parent)))
+                      (t nil)))
+                  (context-owned-p
+                    (or dispose-context-p
+                        (and (not context-supplied-p)
+                             (not (null resolved-context)))))
+                  (resolved-registry
+                    (cond
+                      (service-registry-supplied-p service-registry)
+                      ((and parent (scope-service-registry parent))
+                       (make-service-registry
+                        :parent (scope-service-registry parent)))
+                      (t nil)))
+                  (registry-owned-p
+                    (and (not service-registry-supplied-p)
+                         (not (null resolved-registry)))))
+             (make-instance 'scope
+                            :name name
+                            :parent parent
+                            :context resolved-context
+                            :context-owned-p context-owned-p
+                            :service-registry resolved-registry
+                            :service-registry-owned-p registry-owned-p))))
+    (if parent
+        (with-lock ((%scope-lock parent))
+          (when (%scope-disposed-p parent)
+            (error 'scope-disposed :scope parent :operation 'make-scope))
+          (let ((scope (create-scope)))
+            (setf (%scope-children parent)
+                  (append (%scope-children parent) (list scope)))
+            scope))
+        (create-scope))))
 
 (defun scope-disposed-p (scope)
   "Return true when SCOPE has been disposed."
   (check-type scope scope)
-  (%scope-disposed-p scope))
+  (with-lock ((%scope-lock scope))
+    (%scope-disposed-p scope)))
 
 (defun %require-live-scope (scope operation)
   (check-type scope scope)
-  (when (%scope-disposed-p scope)
-    (error 'scope-disposed :scope scope :operation operation))
+  (with-lock ((%scope-lock scope))
+    (when (%scope-disposed-p scope)
+      (error 'scope-disposed :scope scope :operation operation)))
   scope)
 
 (defun scope-children (scope)
   "Return SCOPE's direct child scopes in creation order."
   (check-type scope scope)
-  (copy-list (%scope-children scope)))
+  (with-lock ((%scope-lock scope))
+    (copy-list (%scope-children scope))))
 
 (defun scope-ancestor-p (ancestor scope)
   "Return true when ANCESTOR is SCOPE or one of its ancestors."
@@ -85,35 +155,24 @@ NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols."
         while current
         thereis (eq current ancestor)))
 
-(defun %scope-add-effect-internal (scope effect)
+(defun %scope-add-effect-locked (scope effect)
   (setf (%scope-effects scope)
         (append (%scope-effects scope) (list effect)))
   effect)
 
 (defun scope-add-effect (scope effect)
   "Attach EFFECT to SCOPE for disposal and return EFFECT."
-  (%require-live-scope scope 'scope-add-effect)
   (check-type effect effect)
-  (%scope-add-effect-internal scope effect))
+  (with-lock ((%scope-lock scope))
+    (when (%scope-disposed-p scope)
+      (error 'scope-disposed :scope scope :operation 'scope-add-effect))
+    (%scope-add-effect-locked scope effect)))
 
 (defun scope-effect (scope function &key description owner)
   "Create an effect from FUNCTION, attach it to SCOPE, and return the effect."
   (scope-add-effect scope (make-effect function
                                        :description description
                                        :owner owner)))
-
-(defun scope-entry-key (namespace id)
-  (list namespace id))
-
-(defun %remove-scope-entry-by-token (scope namespace id token)
-  (let* ((key (scope-entry-key namespace id))
-         (table (%scope-contributions scope))
-         (entry (gethash key table)))
-    (when (and entry (eq (slot-value entry 'token) token))
-      (remhash key table)
-      (setf (%scope-contribution-order scope)
-            (remove key (%scope-contribution-order scope) :test #'equal))
-      t)))
 
 (defun scope-register (scope namespace id value &key owner replace)
   "Register VALUE as contribution ID in NAMESPACE within SCOPE.
@@ -122,7 +181,7 @@ Returns an EFFECT whose disposal removes the contribution (if it is still
 current). Replacing an existing contribution keeps its order position; the
 previous contribution's disposer becomes a no-op. Signals
 DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true."
-  (%require-live-scope scope 'scope-register)
+  (check-type scope scope)
   (unless (and namespace (symbolp namespace))
     (error 'invalid-scope
            :reason (format nil "Scope namespace must be a non-nil symbol, got ~S."
@@ -136,30 +195,33 @@ DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true."
       (error 'invalid-scope
              :reason (format nil "Scope contribution owner must be NIL, a non-nil symbol, or a non-empty string, got ~S."
                              owner))))
-  (let* ((key (scope-entry-key namespace id))
-         (table (%scope-contributions scope))
-         (existing (gethash key table)))
-    (when (and existing (not replace))
-      (error 'duplicate-scope-contribution :namespace namespace :id id))
-    (let* ((token (list :scope-token))
-           (effect (make-effect
-                    (lambda ()
-                      (%remove-scope-entry-by-token scope namespace id token))
-                    :description (format nil "scope contribution ~S/~S" namespace id)
-                    :owner owner))
-           (entry (%make-scope-entry namespace id value owner token effect)))
-      (setf (gethash key table) entry)
-      (unless existing
-        (setf (%scope-contribution-order scope)
-              (append (%scope-contribution-order scope) (list key))))
-      (%scope-add-effect-internal scope effect)
-      effect)))
+  (let ((key (scope-entry-key namespace id))
+        (token (list :scope-token)))
+    (with-lock ((%scope-lock scope))
+      (when (%scope-disposed-p scope)
+        (error 'scope-disposed :scope scope :operation 'scope-register))
+      (let* ((table (%scope-contributions scope))
+             (existing (gethash key table)))
+        (when (and existing (not replace))
+          (error 'duplicate-scope-contribution :namespace namespace :id id))
+        (let* ((effect (make-effect
+                        (lambda ()
+                          (%remove-scope-entry-by-token scope namespace id token))
+                        :description (format nil "scope contribution ~S/~S" namespace id)
+                        :owner owner))
+               (entry (%make-scope-entry namespace id value owner token effect)))
+          (setf (gethash key table) entry)
+          (unless existing
+            (setf (%scope-contribution-order scope)
+                  (append (%scope-contribution-order scope) (list key))))
+          (%scope-add-effect-locked scope effect)
+          effect)))))
 
 (defun scope-find (scope namespace id)
   "Look up contribution ID in NAMESPACE from SCOPE or its ancestors.
 
 Returns (values value found-p). Signals SCOPE-DISPOSED when SCOPE is disposed."
-  (%require-live-scope scope 'scope-find)
+  (check-type scope scope)
   (unless (and namespace (symbolp namespace))
     (error 'invalid-scope
            :reason (format nil "Scope namespace must be a non-nil symbol, got ~S."
@@ -170,11 +232,17 @@ Returns (values value found-p). Signals SCOPE-DISPOSED when SCOPE is disposed."
                            id)))
   (loop for current = scope then (scope-parent current)
         while current
-        do (let ((entry (gethash (scope-entry-key namespace id)
-                                 (%scope-contributions current))))
-             (when entry
-               (return-from scope-find
-                 (values (slot-value entry 'value) t)))))
+        do (multiple-value-bind (value found-p)
+               (with-lock ((%scope-lock current))
+                 (when (%scope-disposed-p current)
+                   (error 'scope-disposed :scope current :operation 'scope-find))
+                 (let ((entry (gethash (scope-entry-key namespace id)
+                                       (%scope-contributions current))))
+                   (if entry
+                       (values (slot-value entry 'value) t)
+                       (values nil nil))))
+             (when found-p
+               (return-from scope-find (values value t)))))
   (values nil nil))
 
 (defun scope-get (scope namespace id &optional (default nil default-supplied-p))
@@ -190,13 +258,15 @@ Signals MISSING-SCOPE-CONTRIBUTION if absent and no DEFAULT was supplied."
   "Remove ID from SCOPE's own NAMESPACE contributions.
 
 Returns true when a contribution was removed, NIL otherwise."
-  (%require-live-scope scope 'scope-remove)
-  (let ((entry (gethash (scope-entry-key namespace id)
-                        (%scope-contributions scope))))
+  (check-type scope scope)
+  (with-lock ((%scope-lock scope))
+    (when (%scope-disposed-p scope)
+      (error 'scope-disposed :scope scope :operation 'scope-remove)))
+  (let ((entry (with-lock ((%scope-lock scope))
+                 (gethash (scope-entry-key namespace id)
+                          (%scope-contributions scope)))))
     (if entry
-        (progn
-          (effect-dispose (slot-value entry 'effect))
-          t)
+        (not (null (effect-dispose (slot-value entry 'effect))))
         nil)))
 
 (defun %scope-chain (scope)
@@ -212,84 +282,159 @@ Returns true when a contribution was removed, NIL otherwise."
 
 With INCLUDE-INHERITED true return effective ids across the ancestor chain,
 with later scopes overriding values at the same position."
-  (%require-live-scope scope 'scope-keys)
+  (check-type scope scope)
   (unless (and namespace (symbolp namespace))
     (error 'invalid-scope
            :reason (format nil "Scope namespace must be a non-nil symbol, got ~S."
                            namespace)))
   (if include-inherited
       (mapcar #'car (scope-effective-entries scope namespace))
-      (let ((ids '()))
-        (dolist (key (%scope-contribution-order scope) (nreverse ids))
-          (when (eq (first key) namespace)
-            (let ((entry (gethash key (%scope-contributions scope))))
-              (when entry
-                (push (slot-value entry 'id) ids))))))))
+      (with-lock ((%scope-lock scope))
+        (when (%scope-disposed-p scope)
+          (error 'scope-disposed :scope scope :operation 'scope-keys))
+        (let ((ids '()))
+          (dolist (key (%scope-contribution-order scope) (nreverse ids))
+            (when (eq (first key) namespace)
+              (let ((entry (gethash key (%scope-contributions scope))))
+                (when entry
+                  (push (slot-value entry 'id) ids)))))))))
 
 (defun scope-effective-entries (scope namespace)
   "Return effective (ID . VALUE) entries for NAMESPACE from root to SCOPE.
 
 Later scopes override values for the same ID in place; new IDs append in
 registration order."
-  (%require-live-scope scope 'scope-effective-entries)
+  (check-type scope scope)
   (unless (and namespace (symbolp namespace))
     (error 'invalid-scope
            :reason (format nil "Scope namespace must be a non-nil symbol, got ~S."
                            namespace)))
   (let ((entries '()))
     (dolist (current (%scope-chain scope) (copy-list entries))
-      (dolist (key (%scope-contribution-order current))
-        (when (eq (first key) namespace)
-          (let ((entry (gethash key (%scope-contributions current))))
-            (when entry
-              (let* ((id (slot-value entry 'id))
-                     (value (slot-value entry 'value))
-                     (existing (assoc id entries :test #'equal)))
-                (if existing
-                    (setf (cdr existing) value)
-                    (setf entries (append entries (list (cons id value)))))))))))))
+      (let ((local-entries
+              (with-lock ((%scope-lock current))
+                (when (%scope-disposed-p current)
+                  (error 'scope-disposed :scope current
+                         :operation 'scope-effective-entries))
+                (loop for key in (%scope-contribution-order current)
+                      when (eq (first key) namespace)
+                        append (let ((entry (gethash key (%scope-contributions current))))
+                                 (when entry
+                                   (list (cons (slot-value entry 'id)
+                                               (slot-value entry 'value)))))))))
+        (dolist (local local-entries)
+          (let ((existing (assoc (car local) entries :test #'equal)))
+            (if existing
+                (setf (cdr existing) (cdr local))
+                (setf entries (append entries (list local))))))))))
 
 (defun scope-child (parent &key (name :child))
   "Create and attach a child scope to PARENT."
   (%require-live-scope parent 'scope-child)
   (make-scope :parent parent :name name))
 
+(defun scope-provide-service (target-scope id &key dependencies inject factory
+                                             (value nil value-supplied-p)
+                                             (scope :singleton) owner
+                                             (contract-version "1.0"))
+  "Register a local service override in TARGET-SCOPE's overlay registry.
+
+The definition is owned by TARGET-SCOPE (disposed with its effect chain) and
+shadows the parent registry for lookups/resolution through TARGET-SCOPE's
+service registry. Returns the effective SERVICE-DEFINITION."
+  (check-type target-scope scope)
+  (let ((registry (or (scope-service-registry target-scope)
+                      (error 'invalid-scope
+                             :reason "Scope has no service registry overlay.")))
+        (effect nil))
+    (%require-live-scope target-scope 'scope-provide-service)
+    (setf effect
+          (apply #'service-registry-register
+                 registry id
+                 (append (list :dependencies dependencies
+                               :inject inject
+                               :factory factory
+                               :scope scope
+                               :owner owner
+                               :contract-version contract-version)
+                         (when value-supplied-p (list :value value)))))
+    (handler-case
+        (scope-add-effect target-scope effect)
+      (error (condition)
+        (effect-dispose effect)
+        (error condition)))
+    (or (%service-registry-local-definition registry id)
+        (service-registry-find registry id))))
+
 (defun %collect-scope-disposal-errors (scope)
-  (let ((errors '()))
-    (dolist (child (reverse (copy-list (%scope-children scope))))
+  (let ((errors '())
+        (children '())
+        (effects '())
+        (context nil)
+        (dispose-context-p nil)
+        (registry nil)
+        (dispose-registry-p nil)
+        (parent nil))
+    (with-lock ((%scope-lock scope))
+      (when (%scope-disposed-p scope)
+        (return-from %collect-scope-disposal-errors '()))
+      (setf (%scope-disposed-p scope) t
+            children (reverse (copy-list (%scope-children scope)))
+            effects (reverse (copy-list (%scope-effects scope)))
+            context (scope-context scope)
+            dispose-context-p (%scope-context-owned-p scope)
+            registry (scope-service-registry scope)
+            dispose-registry-p (%scope-service-registry-owned-p scope)
+            parent (scope-parent scope)
+            (%scope-children scope) '()
+            (%scope-effects scope) '()
+            (%scope-contribution-order scope) '())
+      (clrhash (%scope-contributions scope)))
+    (dolist (child children)
       (handler-case
           (let ((child-errors (scope-dispose child :signal-errors nil)))
             (setf errors (append errors child-errors)))
         (error (condition)
           (setf errors (append errors
                                (list (list :scope child :condition condition)))))))
-    (setf (%scope-children scope) '())
-    (dolist (effect (reverse (copy-list (%scope-effects scope))))
+    (dolist (effect effects)
       (handler-case
           (effect-dispose effect)
         (error (condition)
           (setf errors (append errors
                                (list (list :effect effect :condition condition)))))))
-    (setf (%scope-effects scope) '())
-    (clrhash (%scope-contributions scope))
-    (setf (%scope-contribution-order scope) '())
-    (let ((parent (scope-parent scope)))
-      (when (and parent (not (%scope-disposed-p parent)))
-        (setf (%scope-children parent)
-              (remove scope (%scope-children parent) :test #'eq))))
+    (when (and context dispose-context-p)
+      (handler-case
+          (context-dispose context)
+        (error (condition)
+          (setf errors (append errors
+                               (list (list :context context :condition condition)))))))
+    (when (and registry dispose-registry-p)
+      (handler-case
+          (progn
+            (%service-registry-dispose-local registry)
+            (%service-registry-detach registry))
+        (error (condition)
+          (setf errors (append errors
+                               (list (list :service-registry registry
+                                           :condition condition)))))))
+    (when parent
+      (with-lock ((%scope-lock parent))
+        (unless (%scope-disposed-p parent)
+          (setf (%scope-children parent)
+                (remove scope (%scope-children parent) :test #'eq)))))
     errors))
 
 (defun scope-dispose (scope &key (signal-errors t))
   "Dispose SCOPE, its children, and its effects once.
 
 Children are disposed in reverse creation order before this scope's effects,
-which run in reverse registration order. Returns the list of collected error
-plists (:SCOPE/:CONDITION or :EFFECT/:CONDITION). When SIGNAL-ERRORS is true
-and errors occurred, signals SCOPE-DISPOSAL-ERROR after all disposers ran."
+which run in reverse registration order. Owned child context and local service
+overlay definitions are also disposed. Returns the list of collected error
+plists (:SCOPE/:EFFECT/:CONTEXT/:SERVICE-REGISTRY :CONDITION). When
+SIGNAL-ERRORS is true and errors occurred, signals SCOPE-DISPOSAL-ERROR after
+all disposers ran."
   (check-type scope scope)
-  (when (%scope-disposed-p scope)
-    (return-from scope-dispose '()))
-  (setf (%scope-disposed-p scope) t)
   (let ((errors (%collect-scope-disposal-errors scope)))
     (when (and errors signal-errors)
       (error 'scope-disposal-error :scope scope :errors errors))

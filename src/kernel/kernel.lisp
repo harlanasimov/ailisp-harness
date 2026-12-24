@@ -50,14 +50,18 @@ provided by the composition root."
            :configuration config
            :reason (format nil "Kernel :CONFIG must be NIL or implement KERNEL-CONFIGURATION-P, got ~S."
                            config)))
-  (let ((kernel
-          (make-instance 'kernel
-                         :context (or context (make-context))
-                         :observers (copy-list observers)
-                         :scope (make-scope :name :kernel)
-                         :service-registry (make-service-registry)
-                         :event-registry (make-event-registry)
-                         :config config)))
+  (let* ((context (or context (make-context)))
+         (service-registry (make-service-registry))
+         (kernel
+           (make-instance 'kernel
+                          :context context
+                          :observers (copy-list observers)
+                          :scope (make-scope :name :kernel
+                                             :context context
+                                             :service-registry service-registry)
+                          :service-registry service-registry
+                          :event-registry (make-event-registry)
+                          :config config)))
     (%service-registry-add-listener
      (kernel-service-registry kernel)
      (lambda (change)
