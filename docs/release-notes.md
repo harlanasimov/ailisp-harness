@@ -1,5 +1,33 @@
 # Release Notes
 
+## Unreleased — Lifecycle fault injection and causal failure health (AP6-02)
+
+### Fixed
+
+- Failed plugin initialize/start now restores the context snapshot captured
+  before the lifecycle method; failed kernel startup restores the original
+  start snapshot.
+- Bulk `kernel-stop` and startup rollback dispose the plugin scope best-effort
+  after a plugin stop method fails, preventing leaked plugin threads, child
+  processes, services, service listeners, and scopes while transactional
+  unload/replace still retain the old scope for rollback.
+- `kernel-health-check` reports `:failed` plugins as `:unhealthy` with
+  `:error` and a `:plugin-failed` issue; management `plugin-why`,
+  `plugin-doctor`, and health summaries report failed plugins and their actual
+  failure cause even when the kernel stopped after failed startup. Control
+  diagnostics inherit the same issues.
+
+### Verification
+
+- Added `t/kernel/lifecycle-fault-injection-tests.lisp` (suite
+  `:ailh-lifecycle-faults`) with startup/initialize failure, startup rollback
+  with failing stop, bulk shutdown stop failure, unload/replace failure and
+  rollback-failed, service disappearance/waiting/degraded recovery, provider
+  stop-failure consumer restore/restart failure, and bootstrap-host
+  startup/shutdown failure tests using real worker threads and child processes,
+  child scopes, and effects. `./scripts/check.sh` passes with zero compiler
+  warnings.
+
 ## Unreleased — Session plugin composition recording (AP6-01)
 
 ### Added

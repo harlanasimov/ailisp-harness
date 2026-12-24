@@ -51,11 +51,13 @@ context/system-prompt core plugins (ADR-0168), tools/built-ins/MCP-LSP core
 plugins (ADR-0169), agent registry/loop/lifecycle core plugins (ADR-0170), and
 workflow/orchestration/skills/scheduler/subagent core plugins (ADR-0171), and
 per-agent scope/context isolation, presets, and disposal (ADR-0172), the
-host runtime composition/service-resolution cutover (ADR-0173), and the
-application service facade/adapter split (ADR-0174), and the bootstrap-host
-entrypoints and public inspect/diagnostics change (ADR-0175), and the
-compatibility deprecation diagnostics/migration policy change (ADR-0176) from
-the current production tree:
+host runtime composition/service-resolution cutover (ADR-0173), the
+application service facade/adapter split (ADR-0174), the bootstrap-host
+entrypoints and public inspect/diagnostics change (ADR-0175), the
+compatibility deprecation diagnostics/migration policy change (ADR-0176), the
+all-plugin examples/documentation migration (ADR-0177), session plugin
+composition recording (ADR-0178), and lifecycle fault-injection hardening
+(ADR-0179) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
@@ -63,8 +65,8 @@ the current production tree:
 | Package dependency edges | 217 |
 | Package dependency cycles | 0 |
 | Total exported symbols | 5930 |
-| Production Lisp source files | 451 |
-| Production Lisp source | 125210 |
+| Production Lisp source files | 453 |
+| Production Lisp source | 126147 |
 
 ## 3. Per-package export counts
 
@@ -392,7 +394,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP6-01; originally captured at AP0-03):
+Latest baseline (refreshed at AP6-02; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -412,8 +414,8 @@ Latest baseline (refreshed at AP6-01; originally captured at AP0-03):
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
 | Total exported symbols | 5930 |
-| Production Lisp source files | 451 |
-| Production Lisp source lines | 126056 |
+| Production Lisp source files | 453 |
+| Production Lisp source lines | 126147 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -760,6 +762,18 @@ boundary/service-contract violations. Focused tests cover composition schema
 validation, legacy migration, compatible/incompatible comparisons, import/fork/
 export/replay behavior, control error mapping, real profile composition
 inspection, and architecture guards.
+
+AP6-02 adds lifecycle fault-injection coverage in
+`t/kernel/lifecycle-fault-injection-tests.lisp` (suite `:ailh-lifecycle-faults`)
+without changing packages, edges, exported symbols, or service contracts. Failed
+plugin initialize/start restores the context snapshot; failed bulk stop and
+startup rollback dispose plugin scopes best-effort after stop failure; failed
+plugins record their cause and `kernel-health-check` reports `:failed` as
+`:unhealthy` with `:error` and `:plugin-failed`, which management doctor/health
+surfaces propagate even for a stopped kernel. The graph remains 39 packages,
+217 edges, and 0 cycles with 5930 exports across 453 production source files and
+126147 production lines; service contracts remain 55 (55 active, 0 reserved, 0
+planned) with 23 protected contracts and 0 boundary/service-contract violations.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

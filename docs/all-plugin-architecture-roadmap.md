@@ -636,6 +636,34 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP6-02:
+
+- Added `t/kernel/lifecycle-fault-injection-tests.lisp` (suite
+  `:ailh-lifecycle-faults`) with startup/initialize failure, startup rollback
+  with failing stop, bulk shutdown stop failure, transactional unload/replace
+  failure and rollback-failed, service disappearance/waiting/degraded
+  recovery, provider stop-failure consumer restore/restart failure, and
+  bootstrap-host startup/shutdown failure coverage. Tests create real worker
+  threads and child processes plus child scopes/effects and assert exact-once
+  cleanup, terminated threads/processes, disposed scopes, and cleaned context
+  keys.
+- Hardened kernel failure paths: failed initialize/start restores the context
+  snapshot before re-signaling; failed kernel-start restores the original
+  context snapshot; transactional unload/replace retains the old plugin scope
+  for rollback; bulk stop and startup rollback still dispose the plugin scope
+  best-effort after a stop failure so shutdown does not leak threads, processes,
+  services, or scopes. Plugins record their last lifecycle failure internally.
+- `kernel-health-check` now reports `:failed` plugins as `:unhealthy` with
+  `:error` and a `:plugin-failed` issue (without invoking `plugin-health`);
+  management `plugin-why`/`plugin-doctor`/health summaries report the failed
+  plugin and actual cause even when the kernel stopped after failed startup.
+  Control diagnostics inherit the same health issues through existing merge
+  logic.
+- Added ADR-0179 and updated architecture/developer/user/roadmap/inventory/
+  compatibility/release/baseline/package documentation. Production metrics
+  remain 39 packages, 217 edges, 0 cycles, 5930 exports, 453 source files, and
+  126147 lines; service contracts remain 55 active with 23 protected.
+
 Delivered AP6-01:
 
 - Added versioned session metadata `:plugin-composition` (schema version 1)
@@ -1250,7 +1278,7 @@ Goal: make the all-plugin architecture production-ready and enforceable.
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | AP6-01 | Record effective plugin composition in session metadata and control/replay surfaces: plugin IDs, versions, service providers, and contract versions; validate or migrate on replay/fork/export/import. | P0 | M | AP5 | A session can explain its plugin composition; incompatible replay fails clearly or uses a defined migration; schema compatibility is documented. | Done |
-| AP6-02 | Add lifecycle fault-injection tests for startup failure, stop/replace failure, service disappearance, leaked threads/processes/scopes, rollback, and degraded health. | P0 | M | AP5 | Every failure path cleans resources or reaches a safe stopped state; health/doctor reports the actual cause; no leaks. | Planned |
+| AP6-02 | Add lifecycle fault-injection tests for startup failure, stop/replace failure, service disappearance, leaked threads/processes/scopes, rollback, and degraded health. | P0 | M | AP5 | Every failure path cleans resources or reaches a safe stopped state; health/doctor reports the actual cause; no leaks. | Done |
 | AP6-03 | Complete the security review and threat model: protected services, external plugin trust, manifest parsing safety, secret redaction, profile overrides, and tool/execution boundaries. | P0 | M | AP4, AP5 | Security review exists; malicious or misconfigured plugin tests fail closed; no untrusted bypass of protected contracts. | Planned |
 | AP6-04 | Establish performance baselines and caching strategy for startup, plugin-tree resolution, scoped service lookup, and agent hot paths; ensure no significant regression. | P1 | S | AP5 | `./scripts/bench.sh` baseline exists; service-resolution caching is tested for replacement/disposal; benchmark gate passes. | Planned |
 | AP6-05 | Consolidate architecture compliance tests: dependency guards, host allowlist, no-direct-constructor checks, plugin/service contract compliance, and tree boot matrix. | P0 | S | AP5 | Violations fail automatically in `./scripts/check.sh`; all core plugins have contract tests. | Planned |

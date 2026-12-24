@@ -695,6 +695,19 @@ document any explicit migration path. Use `bootstrap-host-plugin-composition`
 or `ailh-session:session-plugin-composition-report` to inspect/validate a
 composition in tests.
 
+Lifecycle fault-injection note (AP6-02): `t/kernel/lifecycle-fault-injection-tests.lisp`
+(suite `:ailh-lifecycle-faults`) covers initialize/start failures, startup
+rollback with failing stop, bulk shutdown stop failure, transactional
+unload/replace failures and rollback-failed states, service disappearance and
+waiting/degraded recovery, provider stop-failure consumer restore/restart
+failure, bootstrap-host startup/shutdown failure, and real worker-thread,
+child-process, child-scope, and effect cleanup. Preserve context-snapshot
+rollback on failed initialize/start, best-effort plugin-scope disposal when bulk
+shutdown or startup rollback encounters a stop failure, and causal
+`kernel-health-check`/management `plugin-doctor` reporting: `:failed` plugins
+must appear `:unhealthy` with `:error` and a `:plugin-failed` issue even when
+the kernel stopped after failed startup.
+
 ## 5. Common modification entrances
 
 Before modifying, determine which layer it should fall on:

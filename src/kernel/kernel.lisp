@@ -476,28 +476,36 @@ validate a newly started plugin without rejecting unrelated registered plugins."
 
 (defun %call-plugin-initialize (kernel plugin)
   (%ensure-plugin-status plugin '(:registered :stopped :waiting) 'plugin-initialize)
-  (%with-plugin-lifecycle (kernel plugin)
-    (handler-case
-        (plugin-initialize plugin (kernel-context kernel))
-      (error (condition)
-        (%dispose-plugin-scope kernel (plugin-id plugin))
-        (setf (plugin-status plugin) :failed)
-        (%emit-event kernel :failed plugin :condition condition)
-        (error condition))))
+  (let ((context-snapshot (%snapshot-context (kernel-context kernel))))
+    (%with-plugin-lifecycle (kernel plugin)
+      (handler-case
+          (plugin-initialize plugin (kernel-context kernel))
+        (error (condition)
+          (setf (%plugin-failure-condition plugin) condition)
+          (%dispose-plugin-scope kernel (plugin-id plugin))
+          (%restore-context (kernel-context kernel) context-snapshot)
+          (setf (plugin-status plugin) :failed)
+          (%emit-event kernel :failed plugin :condition condition)
+          (error condition)))))
+  (setf (%plugin-failure-condition plugin) nil)
   (setf (plugin-status plugin) :initialized)
   (%emit-event kernel :initialized plugin)
   plugin)
 
 (defun %call-plugin-start (kernel plugin)
   (%ensure-plugin-status plugin '(:initialized) 'plugin-start)
-  (%with-plugin-lifecycle (kernel plugin)
-    (handler-case
-        (plugin-start plugin (kernel-context kernel))
-      (error (condition)
-        (%dispose-plugin-scope kernel (plugin-id plugin))
-        (setf (plugin-status plugin) :failed)
-        (%emit-event kernel :failed plugin :condition condition)
-        (error condition))))
+  (let ((context-snapshot (%snapshot-context (kernel-context kernel))))
+    (%with-plugin-lifecycle (kernel plugin)
+      (handler-case
+          (plugin-start plugin (kernel-context kernel))
+        (error (condition)
+          (setf (%plugin-failure-condition plugin) condition)
+          (%dispose-plugin-scope kernel (plugin-id plugin))
+          (%restore-context (kernel-context kernel) context-snapshot)
+          (setf (plugin-status plugin) :failed)
+          (%emit-event kernel :failed plugin :condition condition)
+          (error condition)))))
+  (setf (%plugin-failure-condition plugin) nil)
   (let ((missing-optional (%plugin-missing-optional-services kernel plugin)))
     (if missing-optional
         (progn
@@ -516,8 +524,10 @@ validate a newly started plugin without rejecting unrelated registered plugins."
     (handler-case
         (plugin-stop plugin (kernel-context kernel))
       (error (condition)
+        (setf (%plugin-failure-condition plugin) condition)
         (%emit-event kernel :failed plugin :condition condition)
         (error condition))))
+  (setf (%plugin-failure-condition plugin) nil)
   (setf (plugin-status plugin) :stopped)
   (%emit-event kernel :stopped plugin)
   (let ((disposal-errors (%dispose-plugin-scope kernel (plugin-id plugin))))
@@ -793,27 +803,38 @@ Returns NIL."
                                  :condition condition))))))))))
   nil)
 
+(defun %dispose-plugin-scope-after-failed-stop (kernel plugin)
+  (with-cleanup-errors-ignored
+    (%dispose-plugin-scope kernel (plugin-id plugin))))
+
 (defun %stop-plugins (kernel plugins)
-  "Attempt to stop PLUGINS in the given order and return all errors as a list."
+  "Attempt to stop PLUGINS in the given order and return all errors as a list.
+
+When a plugin's STOP method fails, its plugin scope effects are still disposed
+best-effort so shutdown does not leave threads, processes, services, or scopes
+behind."
   (let ((errors '()))
     (dolist (plugin plugins)
       (handler-case
           (%call-plugin-stop kernel plugin)
         (error (condition)
-          (push condition errors))))
+          (push condition errors)
+          (%dispose-plugin-scope-after-failed-stop kernel plugin))))
     (nreverse errors)))
 
 (defun %rollback-started-plugins (kernel plugins)
   "Best-effort stop of initialized or started PLUGINS in reverse start order.
 
-PLUGINS must be ordered newest-first. Return the list of stop errors."
+PLUGINS must be ordered newest-first. Failed STOP methods still dispose plugin
+scope effects best-effort. Return the list of stop errors."
   (let ((errors '()))
     (dolist (plugin plugins)
       (when (%plugin-active-status-p (plugin-status plugin))
         (handler-case
             (%call-plugin-stop kernel plugin)
           (error (condition)
-            (push condition errors)))))
+            (push condition errors)
+            (%dispose-plugin-scope-after-failed-stop kernel plugin)))))
     (nreverse errors)))
 
 (defun kernel-start (kernel)
@@ -840,6 +861,7 @@ the original condition."
          (layers (getf config-data :layers))
          (effective-values (getf config-data :effective))
          (order (%resolve-start-order kernel))
+         (start-context-snapshot (%snapshot-context context))
          (attempted '())
          (waiting-mutated '())
          (active-order '()))
@@ -904,6 +926,7 @@ the original condition."
         (setf (%kernel-start-order kernel) '())
         (setf (%kernel-service-reconcile-pending-p kernel) nil)
         (%rollback-started-plugins kernel attempted)
+        (%restore-context context start-context-snapshot)
         (setf (kernel-state kernel) :stopped)
         (diagnostics-emit context
                           :error

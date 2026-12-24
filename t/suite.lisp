@@ -27,6 +27,10 @@
   :in :ailh
   :description "Plugin kernel registry and lifecycle tests.")
 
+(def-suite :ailh-lifecycle-faults
+  :in :ailh
+  :description "Lifecycle fault-injection tests for startup, stop/replace, services, resources, rollback, and health.")
+
 (def-suite :ailh-kernel-v2
   :in :ailh-kernel
   :description "Plugin kernel 2.0 scopes, effects, services, typed events, layered config, and transactions tests.")

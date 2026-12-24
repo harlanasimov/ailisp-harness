@@ -9140,3 +9140,61 @@ must remain readable.
   `ailh-control` 230, `ailh-services` 190), 453 source files, and 126056 lines;
   service contracts remain 55 (55 active, 23 protected) with zero boundary/
   service-contract violations.
+
+## ADR-0179: Lifecycle fault-injection hardening and causal failed-plugin health reporting
+
+**Status:** Accepted (AP6-02)
+
+**Context:** AP1–AP5 established service-driven plugin activation, scoped
+effects/services, transactional replace/unload, and bootstrap-host shutdown,
+but lifecycle failure paths were mostly verified for status/effects and not for
+real worker threads, child processes, child scopes, or failed-plugin health.
+Failed plugin initialize/start could leave context mutations behind, bulk
+shutdown or startup rollback could leave a failed-stop plugin's scope and
+resources allocated, and health/doctor reports treated `:failed` plugins as
+healthy or omitted them after a stopped kernel, hiding the actual cause.
+
+**Decision:**
+
+1. Treat failed lifecycle methods as rollback boundaries at the plugin scope:
+   `plugin-initialize` and `plugin-start` capture the context snapshot before
+   invocation and restore it after disposing the plugin scope on failure; a
+   failed `kernel-start` also restores the start-wide context snapshot after
+   best-effort rollback. `plugin-stop` still retains the old plugin scope on
+   failure so transactional unload/replace can restore the previous plugin.
+2. For non-transactional shutdown/rollback paths (`kernel-stop` bulk stop and
+   startup rollback), best-effort dispose the plugin scope after a stop method
+   failure so threads, child processes, service registrations, event listeners,
+   and child scopes do not leak. Preserve the existing failure condition and
+   `kernel-stop-error` aggregation semantics.
+3. Record the last lifecycle failure condition on the plugin internally.
+   `kernel-health-check` reports `:failed` plugins as `:unhealthy` with `:error`
+   and a `:plugin-failed` issue without invoking `plugin-health`; management
+   `plugin-why`/`plugin-doctor`/health summaries report `:plugin-failed` with
+   the failure text even when the kernel is stopped after failed startup.
+   Control diagnostics inherit the issue through health merge logic.
+4. Add deterministic fault-injection fixtures/tests in
+   `t/kernel/lifecycle-fault-injection-tests.lisp` (suite
+   `:ailh-lifecycle-faults`) covering initialize/start failure, startup
+   rollback with failing stop, bulk shutdown stop failure, transactional
+   unload/replace failure and rollback-failed, service disappearance and
+   waiting/degraded recovery, provider stop-failure consumer
+   restore/restart failure, and bootstrap-host startup/shutdown failure. The
+   test plugins own real worker threads and `/bin/sleep` child processes (when
+   the platform supports them) plus child scopes/effects, and assert exact-once
+   cleanup, terminated threads/processes, disposed scopes, and cleaned context.
+5. Keep all public statuses, lifecycle error types, session/storage formats,
+   service contracts, package edges, and export surfaces compatible. No new
+   dependencies or exported symbols are introduced.
+
+**Consequences:**
+
+- Failure paths either restore the prior transaction state or reach a safe
+  stopped state without leaked threads, processes, services, listeners, or
+  scopes; health/doctor output explains failed plugins and the failure cause.
+- Plugin authors must still register cleanup effects for resources they create
+  during lifecycle methods; the kernel disposes those effects on failed
+  initialize/start and best-effort after failed bulk stop/rollback.
+- Metrics remain 39 packages, 217 edges, 0 cycles, 5930 exports, 453 production
+  source files, and 126147 production lines; service contracts remain 55 (55
+  active, 23 protected) with zero boundary/service-contract violations.

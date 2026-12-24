@@ -158,6 +158,22 @@
                        :service-providers
                        (copy-tree (getf entry :service-providers)))
                  issues))
+          ((eq status :failed)
+           (push (list :plugin-id plugin-id
+                       :issue :plugin-failed
+                       :status status
+                       :health health
+                       :message
+                       (format nil "Plugin ~S failed~@[: ~A~]."
+                               plugin-id (getf entry :error))
+                       :error (getf entry :error)
+                       :waiting-reasons
+                       (copy-tree (getf entry :waiting-reasons))
+                       :degraded-reasons
+                       (copy-tree (getf entry :degraded-reasons))
+                       :service-providers
+                       (copy-tree (getf entry :service-providers)))
+                 issues))
           ((eq health :unhealthy)
            (push (list :plugin-id plugin-id
                        :issue :unhealthy

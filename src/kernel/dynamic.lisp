@@ -163,11 +163,12 @@ and moved to :WAITING before their provider is disposed."
   "Return a deterministic health report for KERNEL plugins.
 
 Calls PLUGIN-HEALTH for active plugins and isolates errors as :UNHEALTHY
-entries. Waiting plugins are reported :DEGRADED without invoking
-PLUGIN-HEALTH; plugins with missing optional services are reported :DEGRADED
-instead of :HEALTHY. Each entry includes waiting/degraded reasons and service
-provider diagnostics, and :ISSUES contains actionable problem plists derived
-from waiting, degraded, and unhealthy entries."
+entries. Waiting plugins are reported :DEGRADED and failed plugins :UNHEALTHY
+without invoking PLUGIN-HEALTH; failed entries include the captured lifecycle
+failure as :ERROR. Plugins with missing optional services are reported
+:DEGRADED instead of :HEALTHY. Each entry includes waiting/degraded reasons and
+service provider diagnostics, and :ISSUES contains actionable problem plists
+derived from waiting, failed, degraded, and unhealthy entries."
   (check-type kernel kernel)
   (let* ((plugins (if plugin-id
                       (list (%require-plugin kernel plugin-id))
@@ -175,37 +176,51 @@ from waiting, degraded, and unhealthy entries."
          (entries
            (mapcar
             (lambda (plugin)
-              (let ((status (plugin-status plugin))
-                    (waiting-reasons (%plugin-waiting-reasons kernel plugin))
-                    (degraded-reasons (%plugin-degraded-reasons kernel plugin))
-                    (service-providers
-                      (%plugin-service-provider-diagnostics kernel plugin)))
+              (let* ((status (plugin-status plugin))
+                     (waiting-reasons (%plugin-waiting-reasons kernel plugin))
+                     (degraded-reasons (%plugin-degraded-reasons kernel plugin))
+                     (service-providers
+                       (%plugin-service-provider-diagnostics kernel plugin))
+                     (failure-condition
+                       (and (eq status :failed)
+                            (%plugin-failure-condition plugin)))
+                     (failure-text
+                       (and failure-condition
+                            (princ-to-string failure-condition))))
                 (handler-case
                     (let* ((reported-health
-                             (if (eq status :waiting)
-                                 :degraded
-                                 (plugin-health plugin (kernel-context kernel))))
+                             (cond
+                               ((eq status :waiting) :degraded)
+                               ((eq status :failed) :unhealthy)
+                               (t (plugin-health plugin
+                                                 (kernel-context kernel)))))
                            (health
                              (cond
                                ((eq status :waiting) :degraded)
+                               ((eq status :failed) :unhealthy)
                                ((and (eq status :degraded)
                                      (eq reported-health :healthy))
                                 :degraded)
                                (t reported-health))))
-                      (list :id (plugin-id plugin)
-                            :status status
-                            :health health
-                            :waiting-reasons waiting-reasons
-                            :degraded-reasons degraded-reasons
-                            :service-providers service-providers))
+                      (append
+                       (list :id (plugin-id plugin)
+                             :status status
+                             :health health
+                             :waiting-reasons waiting-reasons
+                             :degraded-reasons degraded-reasons
+                             :service-providers service-providers)
+                       (when failure-text
+                         (list :error failure-text))))
                   (error (condition)
-                    (list :id (plugin-id plugin)
-                          :status status
-                          :health :unhealthy
-                          :error (princ-to-string condition)
-                          :waiting-reasons waiting-reasons
-                          :degraded-reasons degraded-reasons
-                          :service-providers service-providers)))))
+                    (append
+                     (list :id (plugin-id plugin)
+                           :status status
+                           :health :unhealthy
+                           :error (or failure-text
+                                      (princ-to-string condition))
+                           :waiting-reasons waiting-reasons
+                           :degraded-reasons degraded-reasons
+                           :service-providers service-providers))))))
             plugins)))
     (list :ok (every (lambda (entry) (eq (getf entry :health) :healthy)) entries)
           :waiting-plugins

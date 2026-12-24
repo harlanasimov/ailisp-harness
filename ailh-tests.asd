@@ -40,7 +40,8 @@
                  (:file "platform-tests")
                  (:file "kernel-v2-tests")
                  (:file "scoped-context-tests")
-                 (:file "contribution-scope-tests")))
+                 (:file "contribution-scope-tests")
+                 (:file "lifecycle-fault-injection-tests")))
    (:module "foundation"
     :pathname "foundation"
     :serial t

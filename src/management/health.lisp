@@ -81,17 +81,24 @@
                                           :message (princ-to-string condition)))
                               :plugins '()))))
             (issues '()))
-       (when (eq (kernel-snapshot-state snapshot) :running)
+       (let ((running-p (eq (kernel-snapshot-state snapshot) :running)))
          (dolist (plugin plugins)
-           (unless (eq (getf plugin :status) :started)
-             (push (append
-                    (list :plugin-id (getf plugin :id))
-                    (%plugin-state-issue
-                     (getf plugin :id)
-                     (getf plugin :status)
-                     :waiting-reasons (getf plugin :waiting-reasons)
-                     :degraded-reasons (getf plugin :degraded-reasons)))
-                   issues))))
+           (let* ((status (getf plugin :status))
+                  (health-entry
+                    (find (getf plugin :id) (getf health :plugins)
+                          :key (lambda (entry) (getf entry :id))
+                          :test #'eq)))
+             (when (or (eq status :failed)
+                       (and running-p (not (eq status :started))))
+               (push (append
+                      (list :plugin-id (getf plugin :id))
+                      (%plugin-state-issue
+                       (getf plugin :id)
+                       status
+                       :waiting-reasons (getf plugin :waiting-reasons)
+                       :degraded-reasons (getf plugin :degraded-reasons)
+                       :error (getf health-entry :error)))
+                     issues)))))
        (append (list :available-p t
                      :state (kernel-snapshot-state snapshot)
                      :plugins plugins

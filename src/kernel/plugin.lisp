@@ -48,7 +48,9 @@
            :initform nil
            :accessor %plugin-config)
    (status :initform :new
-           :accessor plugin-status))
+           :accessor plugin-status)
+   (failure-condition :initform nil
+                      :accessor %plugin-failure-condition))
   (:documentation "Base class for harness plugins.
 
 Subclasses specialize PLUGIN-CONFIG-SPEC, PLUGIN-INITIALIZE, PLUGIN-START,

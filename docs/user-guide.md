@@ -956,9 +956,12 @@ the old provider.
 `make-kernel-snapshot` exposes per-plugin `:waiting-reasons`,
 `:degraded-reasons`, and `:service-providers` diagnostics; `kernel-health-check`
 reports waiting/degraded plugins with the same reasons and top-level
-`:waiting-plugins`/`:degraded-plugins` ids. Management `plugin why`/`plugin
-doctor` and health reports report `:waiting-for-services`/`:degraded-services`
-issues with provider details.
+`:waiting-plugins`/`:degraded-plugins` ids. Failed plugins are reported
+`:unhealthy` with an `:error` cause and a `:plugin-failed` issue. Management
+`plugin why`/`plugin doctor` and health reports report
+`:waiting-for-services`/`:degraded-services`/`:plugin-failed` issues with
+provider details and failure causes, including failed plugins after startup
+rollback.
 
 Contexts and scopes support child hierarchies. `make-context :parent` or
 `context-child` creates a child context whose lookups fall back to its parent;
@@ -988,9 +991,9 @@ fall back to local definitions after the attached scope is disposed.
 (`:plugin-states`), the effective service graph (`:service-graph`, including
 provider/dependency/consumer edges and missing required/optional services), and
 scoped contribution summaries (`:scoped-contributions`). Kernel health issues
-detail waiting/degraded/unhealthy plugins with reasons and provider
-diagnostics; `describe-kernel`, `render-kernel`, `render-plugins`, `health`, and
-`diagnostics summary` render those details.
+detail waiting/degraded/unhealthy/failed plugins with reasons, provider
+diagnostics, and lifecycle failure causes; `describe-kernel`, `render-kernel`,
+`render-plugins`, `health`, and `diagnostics summary` render those details.
 
 ```lisp
 (let* ((catalog (ailh-kernel:make-plugin-catalog

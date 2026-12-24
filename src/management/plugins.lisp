@@ -340,7 +340,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                (t (format nil "~S" reason))))
            reasons)))
 
-(defun %plugin-state-issue (plugin-id status &key waiting-reasons degraded-reasons)
+(defun %plugin-state-issue (plugin-id status &key waiting-reasons degraded-reasons error)
   (let* ((reasons (if (eq status :waiting)
                       waiting-reasons
                       degraded-reasons))
@@ -363,6 +363,13 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                                 plugin-id status reason-text)
                         (format nil "Kernel is running but plugin ~S is ~S due to missing optional services."
                                 plugin-id status))))
+             ((eq status :failed)
+              (list :issue :plugin-failed
+                    :message
+                    (if error
+                        (format nil "Plugin ~S failed: ~A." plugin-id error)
+                        (format nil "Plugin ~S failed." plugin-id))
+                    :error error))
              (t
               (list :issue :not-started
                     :message
@@ -372,6 +379,15 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
             (list :status status)
             (when (and reasons (member status '(:waiting :degraded) :test #'eq))
               (list :reasons (copy-tree reasons))))))
+
+(defun %kernel-plugin-health-error (kernel plugin-id)
+  (when kernel
+    (let* ((health (handler-case (kernel-health-check kernel)
+                     (error () nil)))
+           (entry (find plugin-id (getf health :plugins)
+                        :key (lambda (entry) (getf entry :id))
+                        :test #'eq)))
+      (getf entry :error))))
 
 (defun %plugin-source-namestring (value)
   (and value
@@ -458,14 +474,21 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                                        (plugin-descriptor-factory descriptor)
                                        factory-status))
                 issues))
-        (when (and kernel-plugin (kernel-running-p kernel)
-                   (not (eq (plugin-info-status kernel-info) :started)))
-          (push (%plugin-state-issue
-                 (plugin-info-id kernel-info)
-                 (plugin-info-status kernel-info)
-                 :waiting-reasons (plugin-info-waiting-reasons kernel-info)
-                 :degraded-reasons (plugin-info-degraded-reasons kernel-info))
-                issues))
+        (let ((kernel-info-status (and kernel-info
+                                       (plugin-info-status kernel-info))))
+          (when (and kernel-plugin
+                     (or (eq kernel-info-status :failed)
+                         (and (kernel-running-p kernel)
+                              (not (eq kernel-info-status :started)))))
+            (push (%plugin-state-issue
+                   (plugin-info-id kernel-info)
+                   kernel-info-status
+                   :waiting-reasons (plugin-info-waiting-reasons kernel-info)
+                   :degraded-reasons (plugin-info-degraded-reasons kernel-info)
+                   :error (and (eq kernel-info-status :failed)
+                               (%kernel-plugin-health-error
+                                kernel (plugin-info-id kernel-info))))
+                  issues)))
         (let ((dependencies (if kernel-info
                                 (copy-list (plugin-info-dependencies kernel-info))
                                 '())))
@@ -598,16 +621,21 @@ the built-in catalog and STORE are reported as diagnostics."
     ;; Kernel plugins registered but not present in the store are still health-relevant.
     (when kernel
       (dolist (plugin (kernel-plugins kernel))
-        (let ((info (make-plugin-info plugin kernel)))
-          (when (and (kernel-running-p kernel)
-                     (not (eq (plugin-info-status info) :started)))
+        (let* ((info (make-plugin-info plugin kernel))
+               (status (plugin-info-status info)))
+          (when (or (eq status :failed)
+                    (and (kernel-running-p kernel)
+                         (not (eq status :started))))
             (push (append
                    (list :plugin-id (plugin-info-id info))
                    (%plugin-state-issue
                     (plugin-info-id info)
-                    (plugin-info-status info)
+                    status
                     :waiting-reasons (plugin-info-waiting-reasons info)
-                    :degraded-reasons (plugin-info-degraded-reasons info)))
+                    :degraded-reasons (plugin-info-degraded-reasons info)
+                    :error (and (eq status :failed)
+                                (%kernel-plugin-health-error
+                                 kernel (plugin-info-id info)))))
                   issues)))))
     (let ((sorted (nreverse issues)))
       (list :ok (null sorted)

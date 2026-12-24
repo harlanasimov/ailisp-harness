@@ -1855,12 +1855,17 @@ Rules:
   rollback to release resources when a later plugin fails to start.
 - A plugin whose initialize or start method signals an error transitions to
   `:failed`; its plugin scope and all M14 contributions/effects are disposed
-  automatically. Rollback still stops other plugins that reached
-  `:initialized` or `:started`.
+  automatically, the context snapshot from before that lifecycle method is
+  restored, and the condition is recorded for health reporting. Rollback still
+  stops other plugins that reached `:initialized` or `:started`; failed bulk
+  startup restores the context snapshot captured before `kernel-start`.
 - A successful `plugin-stop` transitions to `:stopped` and disposes the plugin
   scope after emitting `:stopped`; a failed `plugin-stop` leaves the plugin
   status unchanged, emits a `:failed` event, is re-signaled, and leaves the
-  plugin scope intact so unload/replace can restore the context snapshot.
+  plugin scope intact so transactional unload/replace can restore the context
+  snapshot. Bulk `kernel-stop` and startup rollback dispose the failed plugin's
+  scope best-effort after a stop failure so shutdown/rollback does not leak
+  threads, processes, services, or scopes.
 - In a running kernel, `kernel-stop-plugin` leaves the plugin registered in
   status `:stopped`; `kernel-start-plugin` re-initializes and starts it.
 - `kernel-unload-plugin` and `kernel-replace-plugin` end the old plugin's
@@ -1978,12 +1983,16 @@ Introspection returns detached data structures:
   stream and return their argument; `describe-kernel` also renders waiting and
   degraded reasons, services, missing required services, and contribution
   scopes.
-- `kernel-health-check` reports waiting plugins as `:degraded` without invoking
-  `plugin-health`, degrades active plugins with missing optional services, and
-  returns per-entry `:waiting-reasons`, `:degraded-reasons`, and
-  `:service-providers` plus top-level `:waiting-plugins`, `:degraded-plugins`,
-  and actionable `:issues` (`:waiting-for-services`, `:degraded-services`,
-  `:unhealthy`, `:degraded-health`) with reasons and provider details.
+- `kernel-health-check` reports waiting plugins as `:degraded` and failed
+  plugins as `:unhealthy` with `:error` without invoking `plugin-health`,
+  degrades active plugins with missing optional services, and returns per-entry
+  `:waiting-reasons`, `:degraded-reasons`, and `:service-providers` plus
+  top-level `:waiting-plugins`, `:degraded-plugins`, and actionable `:issues`
+  (`:waiting-for-services`, `:degraded-services`, `:plugin-failed`,
+  `:unhealthy`, `:degraded-health`) with reasons, provider details, and failure
+  causes. Management `plugin-why`/`plugin-doctor`/health summaries report
+  failed plugins (`:plugin-failed`) even when the kernel stopped after failed
+  startup.
 
 Snapshots copy metadata so later kernel mutations do not affect captured
 snapshots. These functions are the intended foundation for the future Emacs
@@ -4533,9 +4542,11 @@ construction behind a versioned capability registry.
   compatibility/bundle details in `plugin-why`/doctor output, and expose
   `plugin-store-upgrade` with version-increase and optional install/kernel
   upgrade validation. `plugin-why`, `plugin-doctor`, and management/control
-  health summaries include waiting/degraded reasons and provider diagnostics and
-  report `:waiting-for-services`/`:degraded-services` issues for service-blocked
-  plugins.
+  health summaries include waiting/degraded reasons, provider diagnostics, and
+  causal failed-plugin errors, reporting `:waiting-for-services`/
+  `:degraded-services` issues for service-blocked plugins and `:plugin-failed`
+  issues (with lifecycle error text) for failed plugins, including after failed
+  startup rollback.
 
 #### Runtime capability registration
 
