@@ -6,10 +6,15 @@
    (list :id :core-base
          :description "Base built-in core capability bundles for the runtime."
          :plugin-ids '(:core/prompt-registry
+                       :core/workspace-instructions
+                       :core/context-budgets
+                       :core/context-compaction
                        :core/content-store
                        :provider/content-memory
+                       :core/context-artifacts
                        :core/attachment-store
                        :provider/attachment-memory
+                       :core/context
                        :core/session
                        :provider/session-memory
                        :core/persistence
@@ -29,12 +34,17 @@
                        :core/agent-manager)
          :default-enabled-p t)
    (list :id :core-context
-         :description "Prompt, content, and attachment store core plugins."
+         :description "Prompt, context governance, content, and attachment core plugins."
          :plugin-ids '(:core/prompt-registry
+                       :core/workspace-instructions
+                       :core/context-budgets
+                       :core/context-compaction
                        :core/content-store
                        :provider/content-memory
+                       :core/context-artifacts
                        :core/attachment-store
-                       :provider/attachment-memory)
+                       :provider/attachment-memory
+                       :core/context)
          :default-enabled-p nil)
    (list :id :core-storage
          :description "Session, persistence, projections, and content/artifact store core plugins."
@@ -124,9 +134,46 @@ the :BUILT-IN source type."
                     (copy-tree optional-service-injections))))))
     (list
      (manifest :core/prompt-registry
-               "AILH-RUNTIME:MAKE-CORE-PROMPT-REGISTRY-PLUGIN"
-               "Built-in core prompt registry capability plugin."
+               "AILH-CONTEXT:MAKE-PROMPT-REGISTRY-CORE-PLUGIN"
+               "Built-in core scope-aware prompt registry plugin."
+               :system "ailh-context"
                :service-contracts '((:id :prompt-registry :version "1.0")))
+     (manifest :core/workspace-instructions
+               "AILH-CONTEXT:MAKE-WORKSPACE-INSTRUCTIONS-CORE-PLUGIN"
+               "Built-in core workspace instruction loader plugin."
+               :system "ailh-context"
+               :service-contracts
+               '((:id :workspace-instructions :version "1.0")))
+     (manifest :core/context-budgets
+               "AILH-CONTEXT:MAKE-CONTEXT-BUDGETS-CORE-PLUGIN"
+               "Built-in core token budget registry plugin."
+               :system "ailh-context"
+               :service-contracts '((:id :context-budgets :version "1.0")))
+     (manifest :core/context-compaction
+               "AILH-CONTEXT:MAKE-CONTEXT-COMPACTION-CORE-PLUGIN"
+               "Built-in core context compaction and spill policy plugin."
+               :system "ailh-context"
+               :service-contracts
+               '((:id :context-compaction :version "1.0")
+                 (:id :context-spill :version "1.0")))
+     (manifest :core/context-artifacts
+               "AILH-CONTEXT:MAKE-CONTEXT-ARTIFACTS-CORE-PLUGIN"
+               "Built-in core context artifact event and spill plugin."
+               :system "ailh-context"
+               :service-contracts '((:id :context-artifacts :version "1.0"))
+               :required-service-injections
+               '((:id :content-store :contract-version "1.0")
+                 (:id :context-spill :contract-version "1.0")))
+     (manifest :core/context
+               "AILH-CONTEXT-BRIDGE:MAKE-CONTEXT-CORE-PLUGIN"
+               "Built-in core context controller plugin."
+               :system "ailh-context-bridge"
+               :service-contracts '((:id :context-controller :version "1.0"))
+               :required-service-injections
+               '((:id :context-budgets :contract-version "1.0")
+                 (:id :context-compaction :contract-version "1.0")
+                 (:id :context-spill :contract-version "1.0")
+                 (:id :content-store :contract-version "1.0")))
      (manifest :core/content-store
                "AILH-CONTENT:MAKE-CONTENT-STORE-CORE-PLUGIN"
                "Built-in core content store capability plugin."

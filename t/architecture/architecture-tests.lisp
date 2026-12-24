@@ -2278,7 +2278,7 @@
       (is (search (string-downcase (concatenate 'string "#:" factory))
                   runtime-package)
           "runtime package must export built-in core plugin factory ~A" factory))
-    (dolist (descriptor-call '("AILH-RUNTIME:MAKE-CORE-PROMPT-REGISTRY-PLUGIN"
+    (dolist (descriptor-call '("AILH-CONTEXT:MAKE-PROMPT-REGISTRY-CORE-PLUGIN"
                                "AILH-RUNTIME:MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
                                "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"))
       (is (search descriptor-call boot-catalog)

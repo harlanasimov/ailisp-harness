@@ -636,6 +636,49 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP4-03:
+
+- Moved `:core/prompt-registry` into the `ailh-context` domain plugin
+  (`src/agent/context/plugin.lisp`): it reuses or creates a scope-aware
+  `prompt-section-registry`, attaches the kernel root scope so `:prompt`
+  contributions apply and unwind dynamically, installs/restores the
+  `:prompt-registry` context binding, publishes `:prompt-registry`, and bridges
+  the runtime capability. Runtime scoped prompt registries copy only local
+  sections so root and agent-scoped prompt contributions remain dynamic.
+- Added context core plugins and services in `ailh-context`:
+  `:core/workspace-instructions` (`:workspace-instructions`, configurable
+  root/directories/filenames/byte bounds/role), `:core/context-budgets`
+  (`:context-budgets`, configurable window/reserve/thresholds),
+  `:core/context-compaction` (`:context-compaction` and `:context-spill`,
+  configurable compaction/pruning/summary and spill policies), and
+  `:core/context-artifacts` (`:context-artifacts`, a `context-artifact-service`
+  wrapping `content-store` and `spill-policy` services with spill and
+  artifact-event operations). All publish context bindings, health, structured
+  diagnostics, and scope-owned cleanup.
+- Activated `:context-controller` through the `:core/context` plugin in
+  `ailh-context-bridge` (`src/agent/context-bridge/plugin.lisp`): it requires
+  `:context-budgets`, `:context-compaction`, `:context-spill`, and
+  `:content-store`, composes a `context-governor`, publishes the controller
+  service, and installs the context binding. `ailh-context-bridge` now declares
+  an explicit `ailh-kernel` dependency.
+- Wired runtime composition to prefer matching context plugin services
+  (`:prompt-registry` bridge, workspace loader, budget registry, compaction and
+  spill policies) while keeping direct constructors as compatibility fallbacks
+  and preserving runtime configuration precedence, prompt reports,
+  instruction-chain diagnostics, and agent scope behavior (including `:prompt`
+  contribution unwind and sibling scope isolation).
+- Expanded the built-in catalog to 35 descriptors, `:core-base` to 27 rows, and
+  `:core-context` to 10 rows. The service-contract inventory grows to 47
+  contracts (46 active, 0 reserved, 1 planned) with `:context-controller`
+  activated; protected contracts remain 23. Added
+  `t/plugins/context-core-plugin-tests.lisp` (suite `:ailh-context-plugins`)
+  covering catalog/config validation, service publication/context/bridge
+  wiring, workspace instruction sync, artifact spill/event conversion,
+  root/agent prompt contribution isolation and unwind, runtime diagnostics,
+  plugin stop/restart, disabled-plugin runtime fallback, and clean shutdown.
+  Updated bootstrap, pilot, storage, security/execution, M24, and architecture
+  count/contract expectations.
+
 Delivered AP4-02:
 
 - Replaced the transitional runtime capability wrapper descriptors with domain
@@ -836,7 +879,7 @@ Recommended migration waves:
 | --- | --- | --- | --- | --- | --- | --- |
 | AP4-01 | Wrap session, persistence, projections, and content/artifact stores as core plugins and services; make storage backends replaceable provider plugins; preserve session format, replay, fork, and export. | P1 | L | AP3 | Session lifecycle and replay tests pass; at least memory/file/provider backends can be selected in a tree; resources dispose cleanly. | Done |
 | AP4-02 | Wrap security and execution as protected core plugins: policy, approval, capability tokens, audit, usage ledger, and execution backend providers; preserve fail-closed behavior. | P0 | L | AP3 | Untrusted plugins cannot bypass approval, sandbox, capability, or execution boundaries; security and execution suites pass. | Done |
-| AP4-03 | Wrap context and system-prompt assembly as core plugins: prompt section registry, workspace instructions, token budgets, compaction, and artifacts with scoped contributions. | P1 | M | AP4-01, AP2 | Existing context tests pass; agent-scoped prompt contributions apply and unwind; effective prompt diagnostics remain compatible. | Planned |
+| AP4-03 | Wrap context and system-prompt assembly as core plugins: prompt section registry, workspace instructions, token budgets, compaction, and artifacts with scoped contributions. | P1 | M | AP4-01, AP2 | Existing context tests pass; agent-scoped prompt contributions apply and unwind; effective prompt diagnostics remain compatible. | Done |
 | AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Planned |
 | AP4-05 | Wrap agent registry, agent loop, agent lifecycle, pause/resume, checkpoints, and recovery as core plugins while keeping `agent-protocol` stable for consumers. | P1 | L | AP4-01, AP4-02, AP4-03, AP4-04 | Agent lifecycle tests pass; a mock/alternate agent loop can be mounted; consumers do not construct concrete agent classes directly. | Planned |
 | AP4-06 | Wrap workflow, orchestration, skills, scheduler, and subagent/coordination services as core plugins while preserving durable events and projections. | P1 | L | AP4-05 | Existing M15/M23/M35 tests pass; optional orchestration capabilities can be disabled; durable event schemas remain compatible. | Planned |

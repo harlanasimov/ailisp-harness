@@ -90,6 +90,90 @@
     (provider-registry-missing () nil)
     (error () nil)))
 
+(defun %runtime-directory-string (directory)
+  (when directory
+    (handler-case
+        (namestring
+         (uiop:ensure-directory-pathname
+          (truename (uiop:ensure-directory-pathname directory))))
+      (error ()
+        (namestring (uiop:ensure-directory-pathname directory))))))
+
+(defun %runtime-budget-equal-p (left right)
+  (and (typep left 'context-budget)
+       (typep right 'context-budget)
+       (= (context-budget-context-window left)
+          (context-budget-context-window right))
+       (= (context-budget-output-reserve left)
+          (context-budget-output-reserve right))
+       (= (context-budget-pressure-threshold left)
+          (context-budget-pressure-threshold right))
+       (= (context-budget-critical-threshold left)
+          (context-budget-critical-threshold right))))
+
+(defun %runtime-plugin-workspace-instruction-loader (context config)
+  (let ((loader (context-get context +workspace-instructions-context-key+ nil)))
+    (when (and (typep loader 'workspace-instruction-loader)
+               (string= (%runtime-directory-string
+                         (workspace-instruction-loader-root loader))
+                        (%runtime-directory-string
+                         (runtime-config-workspace-root config)))
+               (string= (%runtime-directory-string
+                         (workspace-instruction-loader-directory loader))
+                        (%runtime-directory-string
+                         (runtime-config-workspace-directory config)))
+               (equal (workspace-instruction-loader-filenames loader)
+                      (runtime-config-instruction-filenames config))
+               (= (workspace-instruction-loader-max-file-bytes loader)
+                  (runtime-config-instruction-max-file-bytes config))
+               (= (workspace-instruction-loader-max-total-bytes loader)
+                  (runtime-config-instruction-max-total-bytes config))
+               (eq (workspace-instruction-loader-role loader) :developer))
+      loader)))
+
+(defun %runtime-plugin-budget-registry (context config)
+  (let ((plugin-registry
+          (context-get context +context-budgets-context-key+ nil))
+        (default (%runtime-context-budget config nil)))
+    (cond
+      ((not (typep plugin-registry 'context-budget-registry))
+       (make-context-budget-registry :default-budget default))
+      ((%runtime-budget-equal-p
+        (context-budget-registry-default plugin-registry) default)
+       plugin-registry)
+      (t
+       (make-context-budget-registry
+        :default-budget default
+        :budgets (context-budget-entries plugin-registry))))))
+
+(defun %runtime-plugin-compaction-policy (context config)
+  (let ((policy (context-get context +context-compaction-context-key+ nil)))
+    (when (and (typep policy 'compaction-policy)
+               (= (compaction-policy-keep-recent-turns policy)
+                  (runtime-config-keep-recent-turns config))
+               (= (compaction-policy-keep-recent-events policy)
+                  (runtime-config-keep-recent-events config))
+               (eq (compaction-policy-prune-tool-results-p policy)
+                   (runtime-config-prune-tool-results-p config))
+               (= (compaction-policy-keep-recent-tool-results policy)
+                  (runtime-config-keep-recent-tool-results config))
+               (= (compaction-policy-max-summary-chars policy)
+                  (runtime-config-max-summary-chars config))
+               (string= (compaction-policy-summary-prefix policy)
+                        "[Compacted context]"))
+      policy)))
+
+(defun %runtime-plugin-spill-policy (context config)
+  (let ((policy (context-get context +context-spill-context-key+ nil)))
+    (when (and (typep policy 'spill-policy)
+               (= (spill-policy-max-inline-bytes policy)
+                  (runtime-config-spill-max-inline-bytes config))
+               (= (spill-policy-preview-bytes policy)
+                  (runtime-config-spill-preview-bytes config))
+               (eq (spill-policy-enabled-p policy)
+                   (runtime-config-spill-enabled-p config)))
+      policy)))
+
 (defun context-runtime (context)
   "Return the RUNTIME installed in CONTEXT, or NIL."
   (check-type context context)
@@ -386,13 +470,17 @@
           (when (and workspace-instructions-p
                      (runtime-config-instruction-filenames config))
             (setf instruction-loader
-                  (make-workspace-instruction-loader
-                   :root (runtime-config-workspace-root config)
-                   :directory (runtime-config-workspace-directory config)
-                   :filenames (runtime-config-instruction-filenames config)
-                   :max-file-bytes (runtime-config-instruction-max-file-bytes config)
-                   :max-total-bytes (runtime-config-instruction-max-total-bytes config)
-                   :role :developer)))
+                  (or (%runtime-plugin-workspace-instruction-loader
+                       context config)
+                      (make-workspace-instruction-loader
+                       :root (runtime-config-workspace-root config)
+                       :directory (runtime-config-workspace-directory config)
+                       :filenames (runtime-config-instruction-filenames config)
+                       :max-file-bytes
+                       (runtime-config-instruction-max-file-bytes config)
+                       :max-total-bytes
+                       (runtime-config-instruction-max-total-bytes config)
+                       :role :developer))))
           (setf content-store
                 (runtime-capability-resolve effective-capability-registry
                                             :content-store
@@ -441,21 +529,30 @@
             (%runtime-invalid "Execution runtime must satisfy ADVANCED-EXECUTION, got ~S."
                               effective-execution))
           (setf budget-registry
-                (make-context-budget-registry
-                 :default-budget (%runtime-context-budget config nil)))
+                (%runtime-plugin-budget-registry context config))
           (%runtime-register-model-budgets budget-registry config context)
           (setf compaction-policy
-                (make-compaction-policy
-                 :keep-recent-turns (runtime-config-keep-recent-turns config)
-                 :keep-recent-events (runtime-config-keep-recent-events config)
-                 :prune-tool-results-p (runtime-config-prune-tool-results-p config)
-                 :keep-recent-tool-results (runtime-config-keep-recent-tool-results config)
-                 :max-summary-chars (runtime-config-max-summary-chars config)))
+                (or (%runtime-plugin-compaction-policy context config)
+                    (make-compaction-policy
+                     :keep-recent-turns
+                     (runtime-config-keep-recent-turns config)
+                     :keep-recent-events
+                     (runtime-config-keep-recent-events config)
+                     :prune-tool-results-p
+                     (runtime-config-prune-tool-results-p config)
+                     :keep-recent-tool-results
+                     (runtime-config-keep-recent-tool-results config)
+                     :max-summary-chars
+                     (runtime-config-max-summary-chars config))))
           (setf spill-policy
-                (make-spill-policy
-                 :max-inline-bytes (runtime-config-spill-max-inline-bytes config)
-                 :preview-bytes (runtime-config-spill-preview-bytes config)
-                 :enabled-p (runtime-config-spill-enabled-p config)))
+                (or (%runtime-plugin-spill-policy context config)
+                    (make-spill-policy
+                     :max-inline-bytes
+                     (runtime-config-spill-max-inline-bytes config)
+                     :preview-bytes
+                     (runtime-config-spill-preview-bytes config)
+                     :enabled-p
+                     (runtime-config-spill-enabled-p config))))
           (when orchestration-p
             (setf skill-catalog
                   (make-skill-catalog

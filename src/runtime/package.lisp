@@ -128,6 +128,9 @@
   (:import-from #:ailh-content
                 #:spill-policy
                 #:make-spill-policy
+                #:spill-policy-max-inline-bytes
+                #:spill-policy-preview-bytes
+                #:spill-policy-enabled-p
                 #:content-store
                 #:make-memory-content-store
                 #:make-file-content-store
@@ -154,6 +157,16 @@
                 #:install-prompt-registry
                 #:workspace-instruction-loader
                 #:make-workspace-instruction-loader
+                #:workspace-instruction-loader-root
+                #:workspace-instruction-loader-directory
+                #:workspace-instruction-loader-filenames
+                #:workspace-instruction-loader-max-file-bytes
+                #:workspace-instruction-loader-max-total-bytes
+                #:workspace-instruction-loader-role
+                #:+workspace-instructions-context-key+
+                #:+context-budgets-context-key+
+                #:+context-compaction-context-key+
+                #:+context-spill-context-key+
                 #:workspace-instruction-loader-last-chain
                 #:sync-workspace-instructions
                 #:workspace-instruction-chain-instructions
@@ -169,13 +182,27 @@
                 #:workspace-instruction-chain-digest
                 #:workspace-instruction-chain-truncated-p
                 #:refresh-workspace-instructions
+                #:context-budget
                 #:make-context-budget
                 #:make-context-budget-registry
+                #:context-budget-registry
+                #:context-budget-registry-default
+                #:context-budget-entries
                 #:context-budget-register
+                #:context-budget-context-window
+                #:context-budget-output-reserve
+                #:context-budget-pressure-threshold
+                #:context-budget-critical-threshold
                 #:make-token-meter
                 #:make-token-meter-for-model
                 #:compaction-policy
-                #:make-compaction-policy)
+                #:make-compaction-policy
+                #:compaction-policy-keep-recent-turns
+                #:compaction-policy-keep-recent-events
+                #:compaction-policy-prune-tool-results-p
+                #:compaction-policy-keep-recent-tool-results
+                #:compaction-policy-max-summary-chars
+                #:compaction-policy-summary-prefix)
   (:import-from #:ailh-context-bridge
                 #:make-context-governor)
   (:import-from #:ailh-orchestration

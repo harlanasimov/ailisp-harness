@@ -164,12 +164,17 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 30 (length descriptors)))
+    (is (= 35 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
                descriptors))
     (is (equal '(:core/prompt-registry
+                 :core/workspace-instructions
+                 :core/context-budgets
+                 :core/context-compaction
+                 :core/context-artifacts
+                 :core/context
                  :core/content-store
                  :provider/content-memory
                  :provider/content-file
@@ -213,16 +218,21 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 30 (length (getf report :plugins))))
+    (is (= 35 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
     (is (getf assembly :ok))
     (is (equal '(:core/prompt-registry
+                 :core/workspace-instructions
+                 :core/context-budgets
+                 :core/context-compaction
                  :core/content-store
                  :provider/content-memory
+                 :core/context-artifacts
                  :core/attachment-store
                  :provider/attachment-memory
+                 :core/context
                  :core/session
                  :provider/session-memory
                  :core/persistence
@@ -241,7 +251,7 @@
                  :core/model-gateway
                  :core/agent-manager)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 30))
+    (is (<= (length (getf assembly :descriptors)) 35))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 
@@ -357,12 +367,17 @@
                       'ailh-boot:core-plugin-catalog))
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host :bundles '(:core-base))))
-             (is (= 22 (length loaded)))
+             (is (= 27 (length loaded)))
              (is (equal '(:core/prompt-registry
+                          :core/workspace-instructions
+                          :core/context-budgets
+                          :core/context-compaction
                           :core/content-store
                           :provider/content-memory
+                          :core/context-artifacts
                           :core/attachment-store
                           :provider/attachment-memory
+                          :core/context
                           :core/session
                           :provider/session-memory
                           :core/persistence
@@ -455,8 +470,8 @@
         (is (member :hello (getf tree :plugin-ids)))
         (is (member :custom/alternate (getf tree :plugin-ids)))
         (is (not (member :core/model-gateway (getf tree :plugin-ids))))
-        (is (= 22 (length (getf tree :plugin-ids))))
-        (is (= 23 (length rows)))
+        (is (= 27 (length (getf tree :plugin-ids))))
+        (is (= 28 (length rows)))
         (is (getf model :disabled))
         (is (not (getf model :active-p)))
         (is (eq :disabled (getf model :status)))
@@ -482,7 +497,7 @@
         (is (member :extra (mapcar (lambda (row) (getf row :id))
                                    (getf effective :plugins))))
         (let ((dump (ailh-boot:bootstrap-profile-dump resolved)))
-          (is (= 23 (length (getf (getf dump :plugin-tree) :rows))))
+          (is (= 28 (length (getf (getf dump :plugin-tree) :rows))))
           (is (getf (getf dump :plugin-tree) :service-bindings))))
       ;; Unauthorized plugin identity change fails closed with attribution.
       (handler-case
@@ -520,7 +535,7 @@
              :core-catalog
              (ailh-boot:default-core-plugin-catalog))))
       (is (null (ailh-boot:bootstrap-profile-plugin-tree-explicit-p only-model)))
-      (is (= 22 (length (ailh-boot:bootstrap-plugin-tree-rows
+      (is (= 27 (length (ailh-boot:bootstrap-plugin-tree-rows
                          (ailh-boot:bootstrap-profile-plugin-tree only-model))))))
     (let ((profile (merge-pathnames "bundles.sexp" directory)))
       (m24-write-file

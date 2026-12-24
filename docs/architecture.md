@@ -160,7 +160,7 @@ providers are a standalone concrete-adapter system depending on `ailh-llm`.
 and depends on protocol/foundation/kernel/LLM/platform/tools without depending
 on codec/context/context-bridge; `ailh-agent-codec` depends on agent;
 `ailh-context` depends on protocol/content/foundation/kernel/LLM/platform; and
-`ailh-context-bridge` depends on agent/protocol/content/context/LLM.
+`ailh-context-bridge` depends on agent/protocol/content/context/kernel/LLM.
 `execution-core` is the execution domain foundation above
 kernel/platform/security and below `execution-adapters`, `tools`,
 `orchestration`, and `runtime`; `execution-adapters` also uses the kernel
@@ -195,7 +195,7 @@ ADR-0101; historical extraction stages are documented in
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, durable memory/file session backends and handles, and the shared persistence adapter bridge; attachments live in the shared content module |
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
-| L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Five standalone ASDF systems since ADR-0140: protocol depends only on kernel; `agent` implements protocol; codec depends on agent; context depends on protocol/content/foundation/kernel/LLM/platform; context-bridge depends on agent/protocol/content/context/LLM |
+| L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Five standalone ASDF systems since ADR-0140: protocol depends only on kernel; `agent` implements protocol; codec depends on agent; context depends on protocol/content/foundation/kernel/LLM/platform; context-bridge depends on agent/protocol/content/context/kernel/LLM |
 | L2 Capability domain | `agent-lifecycle` | `src/agent/lifecycle/` (`ailh-agent-lifecycle`) | Co-located under `src/agent/` as a separate L2 system: definition/instance/run lifecycle and scheduling |
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 474-export facade (386 core + 88 retained subagent) and responsibility-split source modules; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
 | L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
@@ -376,8 +376,8 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-skills` | Skill definitions/registries, deterministic selection, prompt rendering, safe `skill.sexp` loading, layered catalogs, lazy loader tool binding, context helpers, and skill definition descriptor adapter |
 | `ailh-workflow` | Durable sequential and versioned DAG workflows: definitions/registries, prompt templates, approvals, cancellation, timers/signals, retries/compensation, durable events/projections, and workflow persistence codecs |
 | `ailh-product-adapter` | Standalone application-layer orchestration product adapter (`ailh-product-adapter.asd`, `src/product-adapter/`): runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 and extracted from `ailh-control.asd` in R5-02; source moved out of `src/control/` in R5-04 |
-| `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; depends on shared content contracts and protocol only |
-| `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller |
+| `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; AP4-03 adds the `:core/prompt-registry`, `:core/workspace-instructions`, `:core/context-budgets`, `:core/context-compaction`, and `:core/context-artifacts` core plugins (`plugin.lisp`) with config specs, services, context bindings, health, and cleanup; depends on shared content contracts and protocol only |
+| `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller; AP4-03 adds the `:core/context` plugin (`plugin.lisp`) publishing `:context-controller` over budget/policy/content services |
 | `ailh-builtins` | Built-in tool definitions/handlers, advanced execution through the `ailh-execution-core` adapter port, web config/policy over shared HTTP transport, catalog registration and permissions |
 | `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system (`src/control/`): registries, versioned control protocol/host with disjoint query/command method sets, sessions/agents/runs, live assistant/tool event bridge, separate human-command host dispatch in `host-human-command.lisp`, host service modules in `host-*.lisp`, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers; consumes orchestration through `ailh-product-adapter` rather than direct `ailh-orchestration` imports |
 | `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): service-owned conditions/UI error classification/control error translation, headless profiles over management composition/safe reader/directory helpers with `service-read-profile-file`, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, public human-command/control-client/query-command/console facades, auth-token/protocol-version helpers, `service-format-health-report`/`service-format-plugin-report`, export/reload/report/plugin facades; no lower-layer re-exports |
@@ -689,8 +689,8 @@ cannot satisfy or pollute a system.
 | `ailh-agent-protocol` | `src/agent/protocol/` | Standalone protocol system (`ailh-agent-protocol.asd`, depends only on kernel): run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry |
 | `ailh-agent` | `src/agent/` | Standalone agent runtime (`ailh-agent.asd`): event-sourced agent, hooks, controls, turn/step state machine, trace, and protocol implementation; no longer hosts the separately extracted protocol/codec/context/context-bridge/lifecycle systems |
 | `ailh-agent-codec` | `src/agent/codec/` | Standalone codec system (`ailh-agent-codec.asd`, depends on `ailh-agent` and shared contracts): owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry` |
-| `ailh-context` | `src/agent/context/` | Standalone pure context system (`ailh-context.asd`, depends on protocol/content/foundation/kernel/LLM/platform): prompt sections/registry, instructions, token meter/budgets, compaction, overflow, and artifact-to-event bridge |
-| `ailh-context-bridge` | `src/agent/context-bridge/` | Standalone agent bridge system (`ailh-context-bridge.asd`, depends on agent/protocol/content/context/LLM): concrete session-log/event protocol specializations and `context-governor` |
+| `ailh-context` | `src/agent/context/` | Standalone pure context system (`ailh-context.asd`, depends on protocol/content/foundation/kernel/LLM/platform): prompt sections/registry, instructions, token meter/budgets, compaction, overflow, artifact-to-event bridge, and AP4-03 core plugins (`plugin.lisp`) for prompt registry, workspace instructions, context budgets, compaction/spill policies, and artifacts |
+| `ailh-context-bridge` | `src/agent/context-bridge/` | Standalone agent bridge system (`ailh-context-bridge.asd`, depends on agent/protocol/content/context/kernel/LLM): concrete session-log/event protocol specializations, `context-governor`, and the AP4-03 `:core/context` controller plugin (`plugin.lisp`) |
 | `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, split recovery state/scanners/handlers, session adapter protocol, and domain-owned codec/snapshot registry |
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent/lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
@@ -1108,14 +1108,22 @@ Load order inside pure `ailh-context` is serial:
 8. `overflow.lisp` — context-overflow classification predicates.
 9. `compaction.lisp` — compaction policy/result, summaries, region/prune ops
    over protocol log/event operations.
+10. `plugin.lisp` — AP4-03 core plugins (`:core/prompt-registry`,
+    `:core/workspace-instructions`, `:core/context-budgets`,
+    `:core/context-compaction`, `:core/context-artifacts`) and
+    `context-artifact-service`.
 
 Load order inside `ailh-context-bridge` is serial:
 
-1. `package.lisp` — exports the agent-side `context-governor` API.
+1. `package.lisp` — exports the agent-side `context-governor` and `:core/context`
+   plugin APIs.
 2. `events.lisp` — `session-log` and concrete event specializations of the
    protocol log/event generics.
 3. `governor.lisp` — `context-governor` implementing the context controller
    hooks for the concrete agent runtime.
+4. `plugin.lisp` — AP4-03 `:core/context` plugin publishing
+   `:context-controller` over the budget, compaction/spill, and content
+   services.
 
 Load order inside `ailh-orchestration` is serial:
 
@@ -1571,7 +1579,8 @@ session, or workflow logic.
   (distinct from external `plugin.sexp` descriptors), core bundles
   (`:core-base`, `:core-context`, `:core-storage`, `:core-tools`,
   `:core-execution`, `:core-model`, `:core-observability`, `:core-skills`,
-  `:core-providers`; `:core-base` has twenty-two rows after AP4-02),
+  `:core-providers`; `:core-base` has twenty-seven rows and `:core-context`
+  has ten rows after AP4-03),
   dependency-ordered bundle assembly
   (`core-plugin-bundle-assembly`/`assemble-core-plugin-bundles`), duplicate
   detection, and `core-plugin-catalog-report` compatibility/conflict
@@ -1620,8 +1629,18 @@ session, or workflow logic.
   (`:provider/execution-local-process`, `:provider/execution-terminal`,
   `:provider/execution-browser`, `:provider/execution-computer`,
   `:provider/execution-worktree`) register their backends into the execution
-  service and restore/unregister them on stop/rollback. `:core-base` expands
-  to twenty-two rows, and the built-in catalog has thirty descriptors.
+  service and restore/unregister them on stop/rollback.
+  AP4-03 (ADR-0168) moves `:core/prompt-registry` into `ailh-context` and adds
+  `:core/workspace-instructions`, `:core/context-budgets`,
+  `:core/context-compaction`, `:core/context-artifacts`, and `:core/context`
+  (`:context-controller`). The prompt registry attaches the kernel root scope
+  and bridges `:prompt-registry`; context services publish context bindings,
+  health, diagnostics, and scope cleanup; the artifact service wraps content
+  and spill services and creates protocol artifact events; `:core/context`
+  composes the budget/policy/content services into a `context-governor`.
+  `:core-base` expands to twenty-seven rows, `:core-context` to ten rows, and
+  the built-in catalog has thirty-five descriptors; service contracts total 47
+  (46 active, 0 reserved, 1 planned).
 - Protected service contracts and trust metadata (ADR-0161) live in
   `src/boot/service-protection.lisp` for security, execution, approval,
   policy, and session persistence. Built-in core descriptors declare their
@@ -3266,7 +3285,17 @@ prompt, instruction, compaction, and artifact-event logic. Shared artifact
 model, content stores, and spill policy live in `ailh-content`; agent-specific
 event/log specializations and `context-governor` live in
 `ailh-context-bridge`, which depends on `ailh-content`, `ailh-context`,
-`ailh-agent`, `ailh-agent-protocol`, and `ailh-llm`.
+`ailh-agent`, `ailh-agent-protocol`, `ailh-kernel`, and `ailh-llm`. AP4-03
+exposes context primitives through `:core/prompt-registry`,
+`:core/workspace-instructions`, `:core/context-budgets`,
+`:core/context-compaction` (`:context-compaction`/`:context-spill`), and
+`:core/context-artifacts` services in `ailh-context`; `:core/context` in
+`ailh-context-bridge` composes them into `:context-controller`. The prompt
+registry plugin attaches the kernel root scope so scoped `:prompt`
+contributions apply and unwind; runtime scoped prompt registries copy only
+local sections to preserve dynamic root/agent scope resolution, while runtime
+composition prefers matching context plugin services and keeps direct
+construction fallback for compatibility.
 
 #### Prompt assembly
 
@@ -5246,9 +5275,13 @@ runtime, and capability modules never import it.
   records whether the window is `:profile`, `:model-capability`, `:default`, or
   `:model-capability-capped`. The schema fallback default is 32768, and the
   primary agent `max-turns` default is 24 (TUI composition 32).
-- `make-runtime` constructs the prompt section registry, workspace instruction
-  loader, budget registry, compaction/spill policies, content store (file store
-  in the resolved cache artifacts directory by default; explicit `nil` for
+- `make-runtime` resolves the prompt registry through the runtime capability
+  bridge (which receives the `:core/prompt-registry` plugin registry when
+  active), prefers matching `:workspace-instructions`, `:context-budgets`,
+  `:context-compaction`, and `:context-spill` plugin services for the workspace
+  loader, budget registry, and policies, and otherwise retains direct
+  construction fallbacks; it also resolves content store (file store in the
+  resolved cache artifacts directory by default; explicit `nil` for
   `:artifact-directory` selects memory), skill registry, tool
   registry/executor with sandbox policy and approval policy, and starts MCP/LSP
   managers. Per-server manager errors are isolated and reported by
@@ -5267,8 +5300,11 @@ runtime, and capability modules never import it.
   contribute tools/services. `:enabled-tools`/`:disabled-tools` filter installed
   tools; MCP lazy loading should use per-server allow/deny filters.
 - `runtime-create-agent` creates an agent using the runtime registry/executor,
-  a per-model token meter and `context-governor` (`ailh-context-bridge`), system prompt combined with
-  assembled prompt sections, durable workspace instruction sync, and an
+  a per-model token meter and `context-governor` (`ailh-context-bridge`) using
+  the resolved compaction/spill policies and content store, system prompt
+  combined with assembled prompt sections (including scoped `:prompt`
+  contributions without snapshotting root contributions into agent-local
+  registries), durable workspace instruction sync, and an
   optional host-provided session handle/checkpoint function. The control host
   prepares session handles/event logs/hooks and passes them to `:agent-factory`;
   CLI `run`/`chat`/`serve` use `runtime-make-agent-factory`, eliminating the

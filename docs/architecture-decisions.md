@@ -8290,3 +8290,97 @@ providers.
   432 production source files, and 118533 production lines; service contracts
   become 42 (40 active, 0 reserved, 2 planned) with 23 protected contracts and
   0 boundary/service-contract violations.
+
+## ADR-0168: Wrap context and system-prompt assembly as core plugins
+
+**Status:** Accepted (AP4-03)
+
+**Context:** AP3-01 finalized `:prompt-registry` and reserved
+`:context-controller`, and AP3-03 wired scoped `:prompt` contributions into
+prompt assembly. However the prompt registry descriptor still used the
+transitional `ailh-runtime` capability wrapper, workspace instructions, token
+budgets, compaction/spill policies, and artifact bridging were constructed
+directly by `make-runtime`/`runtime-create-agent`, and the context governor was
+not published as a service. AP4-03 must keep prompt assembly, workspace
+instruction sync, token metering, compaction, artifact events, effective prompt
+diagnostics, and agent-scoped prompt contribution apply/unwind behavior
+compatible while moving these capabilities behind core plugin services.
+
+**Decision:**
+
+1. Move `:core/prompt-registry` to the `ailh-context` domain plugin
+   (`src/agent/context/plugin.lisp`). The plugin reuses or creates a
+   `prompt-section-registry`, attaches the kernel root scope when available so
+   root-scoped `:prompt` contributions resolve dynamically, installs/restores the
+   `:prompt-registry` context binding with a plugin scope effect, publishes
+   `:prompt-registry`, and bridges the runtime `:prompt-registry` capability.
+   `prompt-registry-sections` gains an additive `:include-scoped-p` option;
+   runtime agent-scoped registries copy only local sections so root and agent
+   scoped contributions apply and unwind instead of being snapshotted into
+   local sections.
+2. Add context core plugins in `ailh-context`: `:core/workspace-instructions`
+   (`:workspace-instructions` loader with root/directory/filenames/byte
+   bounds/role config), `:core/context-budgets` (`:context-budgets` registry
+   with window/reserve/threshold config), `:core/context-compaction`
+   (`:context-compaction` and `:context-spill` policies with compaction/summary
+   and spill config), and `:core/context-artifacts` (`:context-artifacts`
+   service wrapping required `:content-store` and `:context-spill` services with
+   `context-artifact-service` spill-content/tool-output and artifact-event
+   operations). Each plugin publishes context bindings, health, diagnostics, and
+   scope-owned cleanup.
+3. Activate `:context-controller` through the `:core/context` plugin in
+   `ailh-context-bridge` (`src/agent/context-bridge/plugin.lisp`). It requires
+   `:context-budgets`, `:context-compaction`, `:context-spill`, and
+   `:content-store`, composes a `context-governor` with a token meter for the
+   configured `:model`, publishes the controller service, installs the
+   `:ailh-context/context-controller` binding, and reports health/diagnostics.
+   `ailh-context-bridge.asd` and its package add an explicit `ailh-kernel`
+   dependency for plugin lifecycle APIs.
+4. Update runtime composition to prefer matching context plugin services:
+   prompt registry via the runtime bridge value, workspace loader when its
+   configuration matches runtime config, the budget registry when its default
+   budget matches, and compaction/spill policies when matching. If plugin
+   configuration differs from explicit runtime configuration, runtime retains
+   direct construction fallback so existing profile/runtime precedence and
+   diagnostics remain compatible. Runtime `runtime-create-agent` keeps building
+   per-model governors from the resolved policies/content store and existing
+   prompt reports/diagnostics fields remain unchanged.
+5. Expand the built-in catalog to 35 descriptors, `:core-base` to 27 rows, and
+   `:core-context` to 10 rows. Add five active service contracts
+   (`:workspace-instructions`, `:context-budgets`, `:context-compaction`,
+   `:context-spill`, `:context-artifacts`) and activate `:context-controller`,
+   bringing the inventory to 47 contracts (46 active, 0 reserved, 1 planned)
+   with 23 protected contracts unchanged. Add
+   `t/plugins/context-core-plugin-tests.lisp` (suite
+   `:ailh-context-plugins`) covering catalog/config validation,
+   service/context/runtime publication, workspace sync, artifact spill/event
+   conversion, root and agent prompt contribution isolation/unwind, runtime
+   diagnostics and service preference, plugin stop/restart, disabled-plugin
+   runtime fallback, and clean shutdown. Update bootstrap, pilot, storage,
+   security/execution, M24, and architecture count/contract expectations.
+
+**Consequences:**
+
+- Context and system-prompt assembly now resolve through built-in core plugin
+  services with explicit contracts, config specs, context bindings, health,
+  structured diagnostics, stop/restart restoration, and scope-owned cleanup.
+  Context services are replaceable core services rather than protected
+  services.
+- Prompt registries remain scope-aware: root-scoped and per-agent `:prompt`
+  contributions apply dynamically, sibling agent scopes remain isolated, and
+  stopping a contributor unwinds prompt sections. Existing prompt snapshot
+  digests, notices, effective config/diagnostics fields, workspace instruction
+  chains, token budgets, compaction/spill behavior, and artifact-event
+  semantics remain compatible.
+- Runtime still owns per-model token meters and agent governors and retains
+  direct workspace/budget/policy construction as a compatibility fallback when
+  plugin services are absent or differ from explicit runtime configuration;
+  AP5-01 owns final runtime composition cutover. Because runtime reuses the
+  plugin prompt registry, runtime-local `time-context`/MCP sections are still
+  installed into that shared registry until runtime ownership is removed;
+  existing single-runtime composition paths remain compatible.
+- Production metrics become 38 packages, 216 edges, 0 cycles, 5758 exports, 434
+  production source files, and 119768 production lines (`ailh-context` 125 to
+  155 exports, `ailh-context-bridge` 6 to 9); service contracts become 47 (46
+  active, 0 reserved, 1 planned) with 23 protected contracts and 0
+  boundary/service-contract violations.

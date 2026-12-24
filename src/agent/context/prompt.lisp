@@ -133,14 +133,15 @@ SCOPE, when supplied, layers :PROMPT contributions over local sections."
                            name)))
   value)
 
-(defun prompt-registry-sections (registry)
+(defun prompt-registry-sections (registry &key (include-scoped-p t))
   "Return REGISTRY's effective sections in order as a fresh list.
 
 Scoped :PROMPT contributions override sections with the same name in place and
-append new sections in registration order."
+append new sections in registration order. When INCLUDE-SCOPED-P is NIL only
+the registry's local sections are returned."
   (check-type registry prompt-section-registry)
   (let ((sections (copy-list (%prompt-registry-sections registry)))
-        (scope (prompt-registry-scope registry)))
+        (scope (and include-scoped-p (prompt-registry-scope registry))))
     (when (and scope (not (scope-disposed-p scope)))
       (dolist (entry (scope-effective-entries scope :prompt) sections)
         (let* ((name (car entry))

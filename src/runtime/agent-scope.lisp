@@ -41,7 +41,8 @@
 (defun %runtime-scoped-prompt-registry (runtime scope)
   (make-prompt-section-registry
    :scope scope
-   :sections (prompt-registry-sections (runtime-prompt-registry runtime))))
+   :sections (prompt-registry-sections (runtime-prompt-registry runtime)
+                                        :include-scoped-p nil)))
 
 (defun %runtime-scoped-provider-registry (context scope)
   (let* ((base (handler-case (context-provider-registry context)

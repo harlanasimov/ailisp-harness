@@ -83,10 +83,12 @@ not use these keys keep the legacy `:plugin-directory`/
 - `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
-  applied. Built-in bundles are `:core-base` (default twenty-two core rows,
-  including storage core/provider rows and the AP4-02 protected security,
+  applied. Built-in bundles are `:core-base` (default twenty-seven core rows,
+  including storage core/provider rows, the AP4-02 protected security,
   execution usage-ledger, execution-service, and execution backend provider
-  rows), `:core-context`, `:core-storage` (`:core/content-store`,
+  rows, and the AP4-03 prompt/workspace/budget/compaction/artifact/context
+  controller rows), `:core-context` (ten prompt/context/content/attachment
+  rows), `:core-storage` (`:core/content-store`,
   `:core/attachment-store`, `:core/session`, `:core/persistence` plus memory
   providers), `:core-tools` (security, ledger, execution service/backend
   providers, tool registry/executor), `:core-execution` (security, ledger,
@@ -138,9 +140,24 @@ not use these keys keep the legacy `:plugin-directory`/
   `:skill-directories`, `:layer-name`, and `:priority`; `:core/model-gateway`
   accepts `:name`, token/timeout limits, and boolean middleware toggles;
   `:provider/deepseek` and `:provider/openai-compatible` accept provider
-  connection/model/credential-environment keys (never raw secrets). A disabled
-  row does not load or provide its service; a `:replace t` row can substitute
-  an external descriptor such as a replacement `:observability-hooks` provider.
+  connection/model/credential-environment keys (never raw secrets). Context
+  core plugins validate config through shared specs: `:core/workspace-instructions`
+  accepts `:root`, `:directory`, `:filenames`, `:max-file-bytes`,
+  `:max-total-bytes`, and `:role`; `:core/context-budgets` accepts
+  `:context-window`, `:output-reserve`, `:pressure-threshold`, and
+  `:critical-threshold`; `:core/context-compaction` accepts compaction and spill
+  policy keys (`:keep-recent-turns`, `:keep-recent-events`,
+  `:prune-tool-results-p`, `:keep-recent-tool-results`, `:max-summary-chars`,
+  `:summary-prefix`, `:spill-max-inline-bytes`, `:spill-preview-bytes`,
+  `:spill-enabled-p`); `:core/context-artifacts` resolves required
+  `:content-store` and `:context-spill` services; `:core/context` accepts
+  `:model` and requires the context budget/policy and content services. A
+  disabled row does not load or provide its service; a `:replace t` row can
+  substitute an external descriptor such as a replacement
+  `:observability-hooks` provider. Runtime workspace/budget/compaction/spill
+  configuration keeps precedence over matching plugin defaults through AP5-01;
+  when values match, runtime consumes the plugin service objects and otherwise
+  retains the direct compatibility fallback.
 
 ## Boot diagnostics and fail-fast output
 

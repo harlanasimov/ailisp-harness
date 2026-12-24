@@ -31,7 +31,102 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Prompt section registry; runtime context key :prompt-registry.")
+   :notes "Scope-aware prompt section registry served by the built-in :core/prompt-registry context plugin; runtime context key :prompt-registry.")
+  (:id :workspace-instructions
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-context"
+   :interface-system "ailh-context"
+   :implementation-systems ()
+   :provider-plugin :core/workspace-instructions
+   :context-key :ailh-context/workspace-instructions
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Workspace instruction loader core plugin service; runtime resolves matching configured loaders and falls back to direct construction until AP5-01.")
+  (:id :context-budgets
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-context"
+   :interface-system "ailh-context"
+   :implementation-systems ()
+   :provider-plugin :core/context-budgets
+   :context-key :ailh-context/context-budgets
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-context-bridge" "ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Context token budget registry core plugin service.")
+  (:id :context-compaction
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-context"
+   :interface-system "ailh-context"
+   :implementation-systems ()
+   :provider-plugin :core/context-compaction
+   :context-key :ailh-context/context-compaction
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-context-bridge" "ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Compaction policy core plugin service.")
+  (:id :context-spill
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-context"
+   :interface-system "ailh-context"
+   :implementation-systems ()
+   :provider-plugin :core/context-compaction
+   :context-key :ailh-context/context-spill
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-context-bridge" "ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Spill policy core plugin service.")
+  (:id :context-artifacts
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-context"
+   :interface-system "ailh-context"
+   :implementation-systems ()
+   :provider-plugin :core/context-artifacts
+   :context-key :ailh-context/context-artifacts
+   :required-services (:content-store :context-spill)
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Context artifact spill/event service core plugin backed by content and spill services.")
   (:id :content-store
    :contract-version "1.0"
    :status :active
@@ -563,15 +658,16 @@
    :notes "Managed agent definition/instance/run manager contract.")
   (:id :context-controller
    :contract-version "1.0"
-   :status :planned
+   :status :active
    :kind :core-service
    :category nil
    :owner-system "ailh-agent-protocol"
    :interface-system "ailh-agent-protocol"
    :implementation-systems ("ailh-context-bridge")
    :provider-plugin :core/context
-   :context-key nil
-   :required-services ()
+   :context-key :ailh-context/context-controller
+   :required-services (:context-budgets :context-compaction
+                       :context-spill :content-store)
    :optional-services ()
    :consumer-systems ("ailh-agent")
    :composition-systems ("ailh-runtime")
@@ -579,7 +675,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Context controller protocol is in ailh-agent-protocol; context-bridge is the concrete governor implementation.")
+   :notes "Active context controller core plugin service in ailh-context-bridge over the governor protocol; requires context budget/policy and content services; runtime direct construction remains a compatibility fallback until AP5-01.")
   (:id :session-persistence
    :contract-version "1.0"
    :status :active

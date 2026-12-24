@@ -5,7 +5,7 @@
 (test pilot-core-plugin-catalog-config-specs-and-validation
   (let* ((catalog (ailh-boot:default-core-plugin-catalog))
          (descriptor-ids (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
-    (is (= 30 (length descriptor-ids)))
+    (is (= 35 (length descriptor-ids)))
     (dolist (id '(:core/observability :core/skills
                   :provider/deepseek :provider/openai-compatible))
       (is (member id descriptor-ids :test #'eq)))
@@ -94,7 +94,7 @@
                           host
                           :bundles '(:core-base :core-observability
                                      :core-skills :core-providers))))
-             (is (= 26 (length loaded)))
+             (is (= 31 (length loaded)))
              (is (member :core/observability
                          (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
                          :test #'eq))

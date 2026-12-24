@@ -103,7 +103,7 @@ and package-hygiene cleanup (ADR-0142) removed the unused whole-package edges
 cycles. The XDG Base Directory compliance change (ADR-0144) adds the `ailh-management -> ailh-platform` package edge for XDG default plugin-store resolution, producing the current graph of 37 packages, 209 edges, and no cycles. AP2-01 adds the capability-free `ailh-boot` package (edges to `ailh-config`, `ailh-kernel`, and `ailh-platform`) and the `ailh-services -> ailh-boot` package import edge, producing 38 packages, 213 edges, and no cycles. AP2-02 adds the `ailh-management -> ailh-boot` package import edge for built-in core catalog diagnostics, producing 38 packages, 214 edges, and no cycles. AP2-03–AP2-06 add no new package edges (38 packages, 214 edges, 0 cycles).
 
 ```text
-Package dependency graph: 38 packages, 214 edges
+Package dependency graph: 38 packages, 216 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -114,7 +114,7 @@ Package dependency graph: 38 packages, 214 edges
   ailh-config -> ailh-kernel
   ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm
-  ailh-context-bridge -> ailh-agent, ailh-agent-protocol, ailh-content, ailh-context, ailh-llm
+  ailh-context-bridge -> ailh-agent, ailh-agent-protocol, ailh-content, ailh-context, ailh-kernel, ailh-llm
   ailh-control -> ailh-agent, ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-product-adapter, ailh-session, ailh-tools
   ailh-definition-registry -> ailh-kernel, ailh-platform
   ailh-event-registry -> ailh-kernel
@@ -205,7 +205,7 @@ then pruned unused imports and duplicate package definitions, removed the three
 stale package edges above, flattened the control host service files into
 `src/control/host-*.lisp` to eliminate the package-boundary exception, and
 froze the `ailh-kernel` and `ailh-services` export surfaces at 365 and 183
-symbols. The graph now is 38 packages, 214 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution, AP2-01 adds the boot package and services -> boot edge, and AP2-02 adds the management -> boot edge (the kernel/services budget is now 420/190 exports after AP2-05 adds protected-service kernel APIs; `ailh-boot` exports 137 after AP2-06 adds fail-fast diagnostics).
+symbols. The graph now is 38 packages, 216 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution, AP2-01 adds the boot package and services -> boot edge, AP2-02 adds the management -> boot edge, AP4-02 adds the execution-adapters -> kernel edge, and AP4-03 adds the context-bridge -> kernel edge (the kernel/services budget is now 420/190 exports after AP2-05 adds protected-service kernel APIs; `ailh-boot` exports 137 after AP2-06 adds fail-fast diagnostics; `ailh-context` exports 155 and `ailh-context-bridge` exports 9 after AP4-03).
 
 ## Related documents
 

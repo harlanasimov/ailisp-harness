@@ -21,6 +21,12 @@ Related documents:
 | Skills | `ailh-skills` | internal `skills-plugin` / internal `make-skills-core-plugin` (preserves the 56-export budget) | `:core/skills` | `:core-skills` | `:skill-registry` | `:ailh-orchestration/skill-registry` | `:skill-directories`, `:layer-name`, `:priority` |
 | Model gateway | `ailh-llm` | `model-gateway-core-plugin` / `make-model-gateway-core-plugin` | `:core/model-gateway` | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry` | `:ailh-llm/model-gateway`, `:ailh-llm/provider-registry` (plus legacy runtime `:model-gateway` bridge) | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
 | Provider | `ailh-llm-providers` | `deepseek-provider-plugin` / `make-deepseek-provider-plugin`; `openai-compatible-provider-plugin` / `make-openai-compatible-provider-plugin` | `:provider/deepseek`, `:provider/openai-compatible` | `:core-providers` | registers in `:provider-registry` (required injection) | — | `:provider-id`, `:base-url`, `:endpoint`, `:model`, `:timeout`, `:idle-timeout`, `:credential-env`, `:default-max-tokens`, `:replace-provider`, plus API-specific keys |
+| Prompt registry | `ailh-context` | `prompt-registry-core-plugin` / `make-prompt-registry-core-plugin` | `:core/prompt-registry` | `:core-base`, `:core-context` | `:prompt-registry` | `:prompt-registry` (plus runtime `:prompt-registry` bridge) | — (attaches kernel root scope for scoped `:prompt` contributions) |
+| Workspace instructions | `ailh-context` | `workspace-instructions-core-plugin` / `make-workspace-instructions-core-plugin` | `:core/workspace-instructions` | `:core-base`, `:core-context` | `:workspace-instructions` | `:ailh-context/workspace-instructions` | `:root`, `:directory`, `:filenames`, `:max-file-bytes`, `:max-total-bytes`, `:role` |
+| Context budgets | `ailh-context` | `context-budgets-core-plugin` / `make-context-budgets-core-plugin` | `:core/context-budgets` | `:core-base`, `:core-context` | `:context-budgets` | `:ailh-context/context-budgets` | `:context-window`, `:output-reserve`, `:pressure-threshold`, `:critical-threshold` |
+| Context compaction/spill | `ailh-context` | `context-compaction-core-plugin` / `make-context-compaction-core-plugin` | `:core/context-compaction` | `:core-base`, `:core-context` | `:context-compaction`, `:context-spill` | `:ailh-context/context-compaction`, `:ailh-context/context-spill` | `:keep-recent-turns`, `:keep-recent-events`, `:prune-tool-results-p`, `:keep-recent-tool-results`, `:max-summary-chars`, `:summary-prefix`, `:spill-max-inline-bytes`, `:spill-preview-bytes`, `:spill-enabled-p` |
+| Context artifacts | `ailh-context` | `context-artifacts-core-plugin` / `make-context-artifacts-core-plugin` | `:core/context-artifacts` | `:core-base`, `:core-context` | `:context-artifacts` | `:ailh-context/context-artifacts` | — (resolves `:content-store` and `:context-spill`) |
+| Context controller | `ailh-context-bridge` | `context-core-plugin` / `make-context-core-plugin` | `:core/context` | `:core-base`, `:core-context` | `:context-controller` | `:ailh-context/context-controller` | `:model` (requires `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store`) |
 | Content store | `ailh-content` | `content-store-core-plugin` / `make-content-store-core-plugin` | `:core/content-store` | `:core-base`, `:core-context`, `:core-storage` | `:content-store` | `:ailh-content/content-store` (plus runtime `:content-store` bridge) | — |
 | Content backend provider | `ailh-content` | `content-memory-backend-plugin` / `make-content-memory-backend-plugin`; `content-file-backend-plugin` / `make-content-file-backend-plugin` | `:provider/content-memory`, `:provider/content-file` | `:core-base`, `:core-context`, `:core-storage` | `:content-store-backend` | — | `:directory` (file provider) |
 | Attachment store | `ailh-content` | `attachment-store-core-plugin` / `make-attachment-store-core-plugin` | `:core/attachment-store` | `:core-base`, `:core-context`, `:core-storage` | `:attachment-store` | `:ailh-content/attachment-store` (plus runtime `:attachment-store` bridge) | — |
@@ -40,11 +46,14 @@ AP3-02 preserved the original ten `:core-base` rows at delivery. AP4-01 extends
 with domain plugins and adding session/persistence core plugins and memory
 backend providers. AP4-02 extends `:core-base` to twenty-two rows with the
 protected security, execution usage-ledger, execution-service, and execution
-backend provider plugins. Pilot bundles remain opt-in (`:core-observability`,
-`:core-skills`, `:core-providers`), and storage-only composition is available
-through `:core-storage`. Rows can be disabled (`:disabled t`) or replaced
-(`:replace t`) using normal profile/patch rules; replace a memory provider row
-with its file provider row and an absolute `:directory` to select file storage.
+backend provider plugins. AP4-03 extends `:core-base` to twenty-seven rows and
+`:core-context` to ten rows with the prompt registry, workspace instructions,
+context budgets, compaction/spill, context artifacts, and context controller
+plugins. Pilot bundles remain opt-in (`:core-observability`, `:core-skills`,
+`:core-providers`), and storage-only composition is available through
+`:core-storage`. Rows can be disabled (`:disabled t`) or replaced (`:replace t`)
+using normal profile/patch rules; replace a memory provider row with its file
+provider row and an absolute `:directory` to select file storage.
 
 ### 1.1 Replaceable storage and execution backend provider pattern (AP4-01/AP4-02)
 
@@ -74,6 +83,22 @@ silently falling back. The security core plugin publishes policy, approval,
 capability-token, and audit contracts from one protected descriptor with
 `:security`, `:policy`, and `:approval` permissions; external providers of any
 new protected contract require explicit `:trusted-plugins` authorization.
+
+### 1.2 Context/system-prompt plugin pattern (AP4-03)
+
+Context primitives remain in `ailh-context`; agent-side governor behavior stays
+in `ailh-context-bridge`. The prompt registry plugin attaches the kernel root
+scope to its registry so scoped `:prompt` contributions apply and unwind, and
+bridges the legacy runtime `:prompt-registry` capability. Workspace
+instructions, token budgets, compaction/spill policies, and context artifacts
+publish kernel services and compatibility context keys; the artifact service
+wraps `content-store` and `spill-policy` services and creates protocol artifact
+events. `:core/context` composes the budget registry, policies, and content
+store into a `context-governor` and publishes `:context-controller`.
+Runtime `make-runtime` prefers matching plugin service objects for workspace,
+budgets, compaction, and spill while retaining direct construction fallback;
+agent-scoped prompt registries copy only local sections so root and agent scope
+contributions remain dynamic.
 
 ## 2. Implementation checklist
 
@@ -188,9 +213,10 @@ row without editing consumers.
   capability IDs, and error/diagnostic fields; add compatibility bridges rather
   than reverse dependencies.
 - `:core-base` is the default bundle; AP3-02 kept its original ten rows, AP4-01
-  expanded it with the storage core/provider rows (sixteen rows), and AP4-02
+  expanded it with the storage core/provider rows (sixteen rows), AP4-02
   expanded it with protected security/execution core and backend provider rows
-  (twenty-two rows). Opt-in bundles remain additive and can be selected
+  (twenty-two rows), and AP4-03 expanded it with context/system-prompt rows
+  (twenty-seven rows). Opt-in bundles remain additive and can be selected
   alongside `:core-base` without duplicate rows.
 - External replacement of a built-in row requires `:replace t`; protected
   contracts additionally require manifest permissions and explicit profile

@@ -46,17 +46,17 @@ protected service contracts (ADR-0161), fail-fast boot diagnostics
 (ADR-0162), the finalized canonical service contract inventory
 (ADR-0163), the pilot core plugins/template (ADR-0164), scoped agent
 contribution resolution (ADR-0165), storage core plugins/provider backends
-(ADR-0166), and protected security/execution core plugins (ADR-0167) from the
-current production tree:
+(ADR-0166), protected security/execution core plugins (ADR-0167), and
+context/system-prompt core plugins (ADR-0168) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Package dependency edges | 215 |
+| Package dependency edges | 216 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5725 |
-| Production Lisp source files | 432 |
-| Production Lisp source | 118533 |
+| Total exported symbols | 5758 |
+| Production Lisp source files | 434 |
+| Production Lisp source | 119768 |
 
 ## 3. Per-package export counts
 
@@ -79,12 +79,12 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-security` | 175 |
 | `ailh-session` | 167 |
 | `ailh-agent-lifecycle` | 158 |
+| `ailh-context` | 155 |
 | `ailh-runtime` | 154 |
 | `ailh-transport` | 151 |
 | `ailh-execution-adapters` | 149 |
 | `ailh-boot` | 137 |
 | `ailh-content` | 130 |
-| `ailh-context` | 125 |
 | `ailh-observability` | 105 |
 | `ailh-workflow` | 102 |
 | `ailh-telemetry` | 91 |
@@ -102,7 +102,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-product-adapter` | 35 |
 | `ailh-ir` | 32 |
 | `ailh-agent-codec` | 25 |
-| `ailh-context-bridge` | 6 |
+| `ailh-context-bridge` | 9 |
 
 The largest export surfaces are the primary refactoring targets:
 `ailh-orchestration` (to split into orchestration/workflow/skills and reduce its
@@ -265,25 +265,25 @@ export requires an explicit budget review and architecture-test update.
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed at AP2-05):
+Top 15 production Lisp files by line count (refreshed at AP4-03):
 
 | File | Lines |
 | --- | ---: |
 | `src/kernel/kernel.lisp` | 937 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
+| `src/boot/core-catalog.lisp` | 873 |
 | `src/agent/loop-steps.lisp` | 872 |
 | `src/llm/providers/deepseek.lisp` | 851 |
 | `src/boot/bootstrap.lisp` | 848 |
 | `src/agent/event.lisp` | 846 |
 | `src/builtins/web.lisp` | 828 |
+| `src/runtime/runtime-report.lisp` | 823 |
 | `src/security/capability.lisp` | 811 |
-| `src/runtime/runtime-report.lisp` | 806 |
 | `src/llm/providers/provider-base.lisp` | 805 |
+| `src/agent/context/plugin.lisp` | 801 |
 | `src/cli/interactive.lisp` | 795 |
 | `src/execution/core/container.lisp` | 793 |
 | `src/builtins/web-extract.lisp` | 789 |
-| `src/integrations/lsp-manager.lisp` | 784 |
-| `src/integrations/mcp-manager.lisp` | 784 |
 
 The compliance limit is 1000 lines per source file and 600 lines per
 `package.lisp`. R4-05 split the former orchestration hotspots
@@ -316,7 +316,7 @@ and files at the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **38 packages, 214 edges, and 0 cycles**. R0-03
+The package dependency graph has **38 packages, 216 edges, and 0 cycles**. R0-03
 forbidden-dependency rules have **0 unlisted violations** and **0 temporary
 exceptions** after the R6-06 closeout and ADR-0138 compatibility cleanup:
 
@@ -383,12 +383,12 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP4-01; originally captured at AP0-03):
+Latest baseline (refreshed at AP4-03; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Production package edges | 215 |
+| Production package edges | 216 |
 | Production package cycles | 0 |
 | Protocol packages | 10 |
 | Host/application packages | 8 |
@@ -399,12 +399,12 @@ Latest baseline (refreshed at AP4-01; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Service contracts | 42 (40 active, 0 reserved, 2 planned) |
+| Service contracts | 47 (46 active, 0 reserved, 1 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5725 |
-| Production Lisp source files | 432 |
-| Production Lisp source lines | 118533 |
+| Total exported symbols | 5758 |
+| Production Lisp source files | 434 |
+| Production Lisp source lines | 119768 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -545,6 +545,24 @@ violations remain 0. Fail-closed policy, approval, capability, audit,
 execution-ledger, and backend-provider behavior is covered by the new suite;
 direct runtime/host construction of security, execution, and backend services
 remains a transitional compatibility fallback until AP5-01.
+
+AP4-03 adds `src/agent/context/plugin.lisp`,
+`src/agent/context-bridge/plugin.lisp`, and
+`t/plugins/context-core-plugin-tests.lisp` (suite `:ailh-context-plugins`).
+Prompt registry, workspace instructions, context budgets, compaction/spill
+policies, context artifacts, and the context controller are now built-in core
+plugins; `:core-base` expands to 27 rows, `:core-context` to 10 rows, and the
+catalog to 35 descriptors; service contracts grow to 47 (46 active, 0 reserved,
+1 planned) with `:context-controller` activated and protected contracts remain
+23. The production graph grows by one package edge (38 packages, 216 edges, 0
+cycles, `ailh-context-bridge` now imports the kernel plugin API) with exports
+5758 across 434 production source files and 119768 production lines
+(`ailh-context` 125 to 155, `ailh-context-bridge` 6 to 9). Boundary and
+service-contract violations remain 0. Prompt scope apply/unwind, runtime
+context service preference with compatibility fallback, effective prompt
+diagnostics, plugin lifecycle cleanup, and clean shutdown are covered by the
+new suite; runtime direct construction of workspace/budget/policy objects
+remains a compatibility fallback until AP5-01.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

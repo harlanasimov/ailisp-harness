@@ -1,6 +1,7 @@
 (defpackage #:ailh-context
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:+ailisp-harness-version+
                 #:harness-error
                 #:context
                 #:context-get
@@ -10,6 +11,25 @@
                 #:scope-effective-entries
                 #:scope-register
                 #:scope-disposed-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve
+                #:kernel-root-scope
+                #:context-remove
+                #:context-has-p
                 #:plugin-contribution-validation-error)
   (:import-from #:ailh-ir
                 #:tool-definition
@@ -76,7 +96,16 @@
                 #:artifact-media-type
                 #:artifact-size
                 #:artifact-digest
-                #:artifact-metadata)
+                #:artifact-metadata
+                #:invalid-content-store
+                #:content-store
+                #:spill-policy
+                #:make-spill-policy
+                #:spill-policy-max-inline-bytes
+                #:spill-policy-preview-bytes
+                #:spill-policy-enabled-p
+                #:spill-content
+                #:spill-tool-output)
   (:documentation "Pure context primitives: prompt assembly, instruction loading, token budgets, compaction policy, and artifact event bridging. Depends on the agent runtime protocol and shared content contracts, not the concrete agent implementation.")
   (:export
    ;; Conditions
@@ -146,6 +175,12 @@
    #:workspace-instruction-message
    #:workspace-instruction-loader
    #:make-workspace-instruction-loader
+   #:workspace-instruction-loader-root
+   #:workspace-instruction-loader-directory
+   #:workspace-instruction-loader-filenames
+   #:workspace-instruction-loader-max-file-bytes
+   #:workspace-instruction-loader-max-total-bytes
+   #:workspace-instruction-loader-role
    #:workspace-instruction-loader-last-chain
    #:refresh-workspace-instructions
    #:record-instruction-chain
@@ -160,6 +195,7 @@
    #:context-budget-critical-threshold
    #:context-budget-registry
    #:make-context-budget-registry
+   #:context-budget-registry-default
    #:context-budget-register
    #:context-budget-for-model
    #:context-budget-entries
@@ -210,4 +246,28 @@
    #:session-log-compaction-ranges
    ;; Context overflow classification
    #:context-overflow-kind
-   #:context-overflow-condition-p))
+   #:context-overflow-condition-p
+   ;; Core context plugins, services, and artifact service
+   #:+workspace-instructions-context-key+
+   #:+context-budgets-context-key+
+   #:+context-compaction-context-key+
+   #:+context-spill-context-key+
+   #:+context-artifacts-context-key+
+   #:prompt-registry-core-plugin
+   #:make-prompt-registry-core-plugin
+   #:workspace-instructions-core-plugin
+   #:make-workspace-instructions-core-plugin
+   #:context-budgets-core-plugin
+   #:make-context-budgets-core-plugin
+   #:context-compaction-core-plugin
+   #:make-context-compaction-core-plugin
+   #:context-artifact-service
+   #:make-context-artifact-service
+   #:context-artifact-service-content-store
+   #:context-artifact-service-spill-policy
+   #:context-artifact-service-spill-content
+   #:context-artifact-service-spill-tool-output
+   #:context-artifact-service-artifact-to-event
+   #:context-artifact-service-report
+   #:context-artifacts-core-plugin
+   #:make-context-artifacts-core-plugin))

@@ -468,3 +468,7 @@ Return true when all tests pass."
 (def-suite :ailh-security-execution-plugins
   :in :ailh
   :description "Protected security and execution core plugin tests.")
+
+(def-suite :ailh-context-plugins
+  :in :ailh
+  :description "Context/system-prompt core plugin tests.")

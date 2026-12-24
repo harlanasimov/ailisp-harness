@@ -1,5 +1,28 @@
 (defpackage #:ailh-context-bridge
   (:use #:cl)
+  (:import-from #:ailh-kernel
+                #:+ailisp-harness-version+
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve
+                #:context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p)
   (:import-from #:ailh-agent-protocol
                 #:agent-runtime-log-events
                 #:agent-runtime-log-model-messages
@@ -45,11 +68,14 @@
                 #:spill-tool-output)
   (:import-from #:ailh-context
                 #:token-meter
+                #:make-token-meter
                 #:token-meter-budget
                 #:token-meter-anchors
                 #:token-meter-record-usage
                 #:estimate-request-tokens
                 #:context-budget-pressure
+                #:context-budget-registry
+                #:context-budget-for-model
                 #:context-budget-name
                 #:context-budget-context-window
                 #:context-budget-output-reserve
@@ -72,7 +98,8 @@
                 #:compact-now
                 #:request-with-log-messages
                 #:context-overflow-kind
-                #:context-overflow-condition-p)
+                #:context-overflow-condition-p
+                #:invalid-context-budget)
   (:import-from #:ailh-llm
                 #:make-completion-request
                 #:completion-request-max-tokens
@@ -120,4 +147,7 @@
    #:context-governor-token-meter
    #:context-governor-compaction-policy
    #:context-governor-spill-policy
-   #:context-governor-content-store))
+   #:context-governor-content-store
+   #:+context-controller-context-key+
+   #:context-core-plugin
+   #:make-context-core-plugin))

@@ -99,7 +99,7 @@
                 #:attachment-locator-id #:make-attachment-locator #:content-id-p #:content-media-type-p #:content-digest-p #:content-digest
                 #:content-locator-p #:content-locator-scheme #:content-locator-id #:+artifact-locator-scheme+ #:+attachment-locator-scheme+
                 #:content-store #:content-store-put #:content-store-get #:content-store-exists-p #:content-store-delete #:content-store-attach
-                #:make-memory-content-store #:make-file-content-store #:file-content-store-directory #:make-spill-policy #:spill-policy-enabled-p #:spill-content
+                #:make-memory-content-store #:make-file-content-store #:file-content-store-directory #:make-spill-policy #:spill-policy #:spill-policy-enabled-p #:spill-content
                 #:spill-tool-output)
   (:import-from #:ailh-builtins
                 #:builtin-tool-error #:builtin-tool-error-reason #:web-config #:make-web-config #:web-config-enabled-p #:web-config-allowed-domains #:web-config-denied-domains
@@ -117,22 +117,40 @@
                 #:validate-config-keys #:validate-config-plist #:normalize-config-plist)
   (:import-from #:ailh-context
                 #:invalid-prompt-section #:duplicate-prompt-section #:unknown-prompt-section #:invalid-prompt-registry #:invalid-context-budget #:invalid-token-meter
-                #:invalid-workspace-instructions #:make-prompt-section #:prompt-section-name #:prompt-section-content
+                #:invalid-workspace-instructions #:prompt-section #:make-prompt-section #:prompt-section-name #:prompt-section-content #:prompt-section-registry
                 #:make-prompt-section-registry #:prompt-registry-register #:prompt-registry-replace #:prompt-registry-retire #:prompt-registry-find #:prompt-registry-sections
                 #:prompt-registry-scope #:prompt-registry-attach-scope #:prompt-registry-notices #:prompt-registry-clear-notices #:prompt-snapshot-sections #:prompt-snapshot-text
                 #:prompt-snapshot-digest #:prompt-snapshot-notices #:render-prompt-snapshot #:assemble-prompt #:prompt-snapshot-message #:install-prompt-registry
-                #:context-prompt-registry #:workspace-instruction-path #:workspace-instruction-name #:workspace-instruction-content #:workspace-instruction-size #:workspace-instruction-truncated-p
+                #:context-prompt-registry #:+prompt-registry-context-key+ #:workspace-instruction-loader #:workspace-instruction-path #:workspace-instruction-name #:workspace-instruction-content #:workspace-instruction-size #:workspace-instruction-truncated-p
                 #:workspace-instruction-chain-instructions #:workspace-instruction-chain-truncated-p #:load-workspace-instruction-chain #:make-workspace-instruction-loader #:refresh-workspace-instructions #:record-instruction-chain
                 #:sync-workspace-instructions #:make-context-budget #:context-budget-context-window #:context-budget-output-reserve #:make-context-budget-registry #:context-budget-register
-                #:context-budget-for-model #:context-budget-entries #:make-token-meter #:make-token-meter-for-model #:token-meter-budget #:token-meter-anchors
+                #:context-budget-for-model #:context-budget-entries #:make-token-meter #:make-token-meter-for-model #:token-meter-model #:token-meter-budget #:token-meter-anchors
                 #:token-meter-reset-anchors #:estimate-text-tokens #:estimate-message-tokens #:estimate-request-tokens #:token-meter-record-usage #:token-meter-pressure
                 #:artifact-to-event
-                #:make-compaction-policy #:compaction-policy-prune-tool-results-p #:compaction-result-compacted-p #:compaction-result-strategy #:compaction-result-reason
+                #:compaction-policy #:make-compaction-policy #:compaction-policy-prune-tool-results-p #:compaction-result-compacted-p #:compaction-result-strategy #:compaction-result-reason
                 #:compaction-result-event #:compaction-result-pruned-sequences #:compaction-result-summary #:compaction-result-tokens-before #:compaction-result-tokens-after #:compact-region
-                #:prune-tool-results #:compact-if-needed #:request-with-log-messages #:context-overflow-kind #:context-overflow-condition-p)
+                #:prune-tool-results #:compact-if-needed #:request-with-log-messages #:context-overflow-kind #:context-overflow-condition-p
+                #:context-budget-registry #:context-budget-registry-default
+                #:+workspace-instructions-context-key+ #:+context-budgets-context-key+
+                #:+context-compaction-context-key+ #:+context-spill-context-key+ #:+context-artifacts-context-key+
+                #:prompt-registry-core-plugin #:make-prompt-registry-core-plugin
+                #:workspace-instructions-core-plugin #:make-workspace-instructions-core-plugin
+                #:workspace-instruction-loader-root #:workspace-instruction-loader-directory
+                #:workspace-instruction-loader-filenames #:workspace-instruction-loader-max-file-bytes
+                #:workspace-instruction-loader-max-total-bytes #:workspace-instruction-loader-role
+                #:context-budgets-core-plugin #:make-context-budgets-core-plugin
+                #:context-compaction-core-plugin #:make-context-compaction-core-plugin
+                #:context-artifact-service #:make-context-artifact-service
+                #:context-artifact-service-content-store #:context-artifact-service-spill-policy
+                #:context-artifact-service-spill-tool-output #:context-artifact-service-artifact-to-event
+                #:context-artifact-service-report
+                #:context-artifacts-core-plugin #:make-context-artifacts-core-plugin)
   (:import-from #:ailh-context-bridge
                 #:context-governor #:make-context-governor #:context-governor-token-meter
-                #:context-governor-compaction-policy #:context-governor-spill-policy)
+                #:context-governor-compaction-policy #:context-governor-spill-policy
+                #:context-governor-content-store
+                #:+context-controller-context-key+
+                #:context-core-plugin #:make-context-core-plugin)
   (:import-from #:ailh-control
                 #:make-control-plane #:*control-plane* #:default-control-plane #:install-control-plane #:control-kernel-register #:control-kernel-find
                 #:control-kernel-remove #:control-kernel-ids #:control-agent-register #:control-agent-find #:control-agent-remove #:control-agent-ids
@@ -595,7 +613,11 @@
                 #:runtime-attachment-store #:runtime-execution #:runtime-security-manager #:runtime-execution-service #:runtime-model-gateway #:runtime-agent-manager
                 #:runtime-capability-registry-of #:make-runtime-capability-registry #:runtime-capability-id #:runtime-capability-contract-version #:runtime-capability-register #:runtime-capability-unregister
                 #:runtime-capability-find #:runtime-capability-ids #:runtime-capability-resolve #:install-runtime-capability-registry #:context-runtime-capability-registry #:make-runtime-capability-plugin
-                #:runtime-reload-mcp #:runtime-reload-lsp #:runtime-reload-skills #:runtime-model-report)
+                #:runtime-reload-mcp #:runtime-reload-lsp #:runtime-reload-skills #:runtime-model-report
+                #:runtime-compaction-policy #:runtime-spill-policy #:runtime-prompt-report
+                #:runtime-config-keep-recent-turns #:runtime-config-keep-recent-events
+                #:runtime-config-max-summary-chars #:runtime-config-spill-max-inline-bytes
+                #:runtime-config-spill-preview-bytes)
   (:import-from #:ailh-security
                 #:invalid-security-request #:invalid-security-policy #:invalid-policy-decision #:capability-invalid #:capability-denied #:capability-expired
                 #:capability-revoked #:capability-revoked-revocation-reason #:capability-revoked-ancestor-id #:capability-delegation-denied #:capability-delegation-denied-decision #:make-security-principal

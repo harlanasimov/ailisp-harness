@@ -62,6 +62,11 @@ Dependencies are service IDs.
 | Service ID | Version / status | Owner / interface system | Provider plugin / implementation systems | Context key | Required / optional services | Protected | Consumers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `:prompt-registry` | `1.0` active | `ailh-context` / `ailh-context` | `:core/prompt-registry` / — | `:prompt-registry` | — / — | No | `ailh-context-bridge`, `ailh-integrations`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:workspace-instructions` | `1.0` active | `ailh-context` / `ailh-context` | `:core/workspace-instructions` / — | `:ailh-context/workspace-instructions` | — / — | No | `ailh-runtime` (`C`) |
+| `:context-budgets` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-budgets` / — | `:ailh-context/context-budgets` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
+| `:context-compaction` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-compaction` / — | `:ailh-context/context-compaction` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
+| `:context-spill` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-compaction` / — | `:ailh-context/context-spill` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
+| `:context-artifacts` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-artifacts` / — | `:ailh-context/context-artifacts` | `:content-store`, `:context-spill` / — | No | — |
 | `:content-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/content-store` / — | `:ailh-content/content-store` | `:content-store-backend` / — | No | `ailh-builtins`, `ailh-context`, `ailh-context-bridge`, `ailh-runtime`, `ailh-services` (`C`) |
 | `:content-store-backend` | `1.0` active | `ailh-content` / `ailh-content` | `:provider/content-memory`, `:provider/content-file` / — | — | — / — | No | provider-only replacement contract |
 | `:attachment-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/attachment-store` / — | `:ailh-content/attachment-store` | `:attachment-store-backend` / — | No | `ailh-builtins`, `ailh-context`, `ailh-runtime`, `ailh-services` (`C`) |
@@ -89,7 +94,7 @@ Dependencies are service IDs.
 | `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | `:ailh-llm/model-gateway` | — / `:provider-registry` | No | `ailh-agent`, `ailh-agent-codec`, `ailh-agent-lifecycle`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-runtime`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`); composition: `ailh-services` |
 | `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | `:ailh-llm/provider-registry` | — / — | No | `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime`, `ailh-services` (`C`) |
 | `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:ailh-runtime/agent-manager` | `:model-gateway` / `:persistence-service` | No | `ailh-runtime` (`C`) |
-| `:context-controller` | `1.0` planned | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | — | — / — | No | `ailh-agent` (`C`); composition: `ailh-runtime` |
+| `:context-controller` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | `:ailh-context/context-controller` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` / — | No | `ailh-agent` (`C`); composition: `ailh-runtime` |
 | `:session-persistence` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/service` | `:session-backend-provider` / `:persistence-service` | Yes (`:session-persistence`) | `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-services`, `ailh-skills`, `ailh-workflow` (`C`) |
 | `:session-backend` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/backend` | `:session-backend-provider` / — | Yes (`:session-persistence`) | `ailh-control`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-services` (`C`) |
 | `:session-backend-provider` | `1.0` active | `ailh-session` / `ailh-session` | `:provider/session-memory`, `:provider/session-file` / — | — | — / — | Yes (`:session-persistence`) | provider-only protected replacement contract |
@@ -104,20 +109,29 @@ Dependencies are service IDs.
 | `:host/control-host-factory` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | `:host/control-plane`, `:host/session-backend`, `:host/runtime` / — | No | `ailh-services` (`C`) |
 | `:hello/greeting` | `1.0` active | `ailh-plugin-hello` / `ailh-plugin-hello` | `:hello` / — | — | — / — | No | reference only (`C`, `:hello/greet`) |
 
-## 2.1 AP3-02, AP4-01, and AP4-02 core plugins
+## 2.1 AP3-02, AP4-01, AP4-02, and AP4-03 core plugins
 
 AP3-02 activates the pilot observability, skills, and model gateway/provider
 contracts. AP4-01 activates session/persistence/content/attachment core
 services and replaceable storage backend provider contracts. AP4-02 activates
 the protected security policy/approval/capability/audit services, execution
-usage ledger, and execution backend provider contracts. All are built-in core
-plugins registered in `ailh-boot`'s core catalog and documented in
+usage ledger, and execution backend provider contracts. AP4-03 activates the
+context/system-prompt services: scope-aware prompt registry, workspace
+instructions, token budgets, compaction/spill policies, artifact spill/event
+service, and the context controller governor. All are built-in core plugins
+registered in `ailh-boot`'s core catalog and documented in
 [Core Plugin Template](core-plugin-template.md):
 
 | Core plugin | Built-in bundle | Services / context keys | Config spec keys |
 | --- | --- | --- | --- |
 | `:core/observability` (`ailh-observability`) | `:core-observability` | `:observability-hooks`, `:ailh-observability/service` | `:service-name`, `:provenance-enabled`, `:cost-enabled`, `:otlp-endpoint` |
 | `:core/skills` (`ailh-skills`) | `:core-skills` | `:skill-registry`, `:ailh-orchestration/skill-registry` | `:skill-directories`, `:layer-name`, `:priority` |
+| `:core/prompt-registry` (`ailh-context`) | `:core-base`, `:core-context` | `:prompt-registry`, context `:prompt-registry`, runtime `:prompt-registry` bridge, kernel root-scope attachment for `:prompt` contributions | — |
+| `:core/workspace-instructions` (`ailh-context`) | `:core-base`, `:core-context` | `:workspace-instructions`, context `:ailh-context/workspace-instructions` | `:root`, `:directory`, `:filenames`, `:max-file-bytes`, `:max-total-bytes`, `:role` |
+| `:core/context-budgets` (`ailh-context`) | `:core-base`, `:core-context` | `:context-budgets`, context `:ailh-context/context-budgets` | `:context-window`, `:output-reserve`, `:pressure-threshold`, `:critical-threshold` |
+| `:core/context-compaction` (`ailh-context`) | `:core-base`, `:core-context` | `:context-compaction`, `:context-spill`, context keys `:ailh-context/context-compaction` and `:ailh-context/context-spill` | `:keep-recent-turns`, `:keep-recent-events`, `:prune-tool-results-p`, `:keep-recent-tool-results`, `:max-summary-chars`, `:summary-prefix`, `:spill-max-inline-bytes`, `:spill-preview-bytes`, `:spill-enabled-p` |
+| `:core/context-artifacts` (`ailh-context`) | `:core-base`, `:core-context` | `:context-artifacts`, context `:ailh-context/context-artifacts` | — (requires `:content-store` and `:context-spill` services) |
+| `:core/context` (`ailh-context-bridge`) | `:core-base`, `:core-context` | `:context-controller`, context `:ailh-context/context-controller` | `:model` (required `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` services) |
 | `:core/model-gateway` (`ailh-llm`) | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry`, context keys `:ailh-llm/model-gateway` and `:ailh-llm/provider-registry`, legacy runtime `:model-gateway` bridge | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
 | `:provider/deepseek`, `:provider/openai-compatible` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection) | provider id/base URL/endpoint/model/timeouts/credential env/default max tokens/replace-provider and API-specific keys |
 | `:core/content-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store`, `:ailh-content/content-store`, runtime `:content-store` bridge | — (resolves `:content-store-backend`) |
@@ -139,22 +153,29 @@ AP3-02 preserved the original ten `:core-base` rows at delivery; AP4-01 extends
 with domain core plugins and adding the memory storage provider plugins plus
 session/persistence core plugins and providers. AP4-02 extends `:core-base` to
 twenty-two rows by adding the protected execution usage ledger, execution
-backend provider plugins, and domain security/execution plugins; the opt-in
-`:core-storage` bundle assembles the storage subset, while `:core-observability`,
+backend provider plugins, and domain security/execution plugins. AP4-03 extends
+`:core-base` to twenty-seven rows and `:core-context` to ten rows with the
+prompt registry, workspace instructions, context budgets, compaction/spill,
+context artifacts, and context controller plugins; the opt-in `:core-storage`
+bundle assembles the storage subset, while `:core-observability`,
 `:core-skills`, and `:core-providers` remain opt-in. :core-tools and
 `:core-execution` include the ledger, execution service, backend providers, and
 `:core/execution` so they start without missing required services. Existing
 profiles without explicit plugin rows receive the expanded default rows;
 profiles can disable or replace rows (`:provider/content-memory` →
-`:provider/content-file`, `:provider/execution-*`, etc.) with `:replace t`.
-Twenty-three contracts are protected (security, policy, approval, capability,
-audit, execution, execution-service, execution-usage-ledger, execution backend
-providers, and session/persistence). Plugin scopes dispose context bindings,
-backend registrations, and service publications on stop/rollback; health and
-structured diagnostics report the started service/provider identity. Runtime
-capability bridges preserve legacy `:model-gateway`, `:content-store`,
-`:attachment-store`, `:security-manager`, `:execution-service`, and `:execution`
-resolution without reverse dependencies.
+`:provider/content-file`, `:provider/execution-*`, `:core/context`, etc.) with
+`:replace t`. Twenty-three contracts are protected (security, policy, approval,
+capability, audit, execution, execution-service, execution-usage-ledger,
+execution backend providers, and session/persistence); the context services are
+replaceable core services. The service-contract inventory now contains 47
+contracts (46 active, 0 reserved, 1 planned). Plugin scopes dispose context
+bindings, backend registrations, and service publications on stop/rollback;
+health and structured diagnostics report the started service/provider identity.
+Runtime capability bridges preserve legacy `:model-gateway`, `:content-store`,
+`:attachment-store`, `:security-manager`, `:execution-service`, `:execution`,
+and `:prompt-registry` resolution without reverse dependencies; runtime
+workspace/budget/compaction/spill resolution prefers matching plugin services
+and retains direct construction fallback until AP5-01.
 
 ## 3. Consumer and implementation boundary rules
 
