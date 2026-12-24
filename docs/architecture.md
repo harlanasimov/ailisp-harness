@@ -9,8 +9,9 @@ logs (R1–R6 and post-R6 ADRs) are kept in
 [RFCs](rfcs/README.md) and [RFC glossary](rfcs/glossary.md); decisions live in
 [Architecture decisions](architecture-decisions.md); delivery status lives in
 the [Roadmap](roadmap.md), [Refactoring Roadmap](refactoring-roadmap.md),
-[All-Plugin Architecture Roadmap](all-plugin-architecture-roadmap.md), and
-[All-Plugin System and Contract Inventory](all-plugin-system-inventory.md).
+[All-Plugin Architecture Roadmap](all-plugin-architecture-roadmap.md),
+[All-Plugin System and Contract Inventory](all-plugin-system-inventory.md), and
+[All-Plugin Architecture Compatibility Matrix](all-plugin-compatibility-matrix.md).
 The current code audit against RFC-0001–RFC-0006 is in
 [RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
 

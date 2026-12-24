@@ -16,6 +16,7 @@ Related documents:
 - [Future RFC Module Map](future-module-map.md)
 - [Developer Guide](developer-guide.md)
 - [Architecture Baseline Metrics](architecture-baseline.md)
+- [All-Plugin Architecture Compatibility Matrix (AP0-04)](all-plugin-compatibility-matrix.md)
 
 ## 1. Purpose and scope
 
@@ -137,6 +138,11 @@ added by directly constructing capability implementations in `runtime`,
 `services`, or other consumers; new wiring goes through the kernel service,
 plugin tree, or an explicit compatibility adapter.
 
+All AP tasks are subject to the frozen
+[All-Plugin Architecture Compatibility Matrix](all-plugin-compatibility-matrix.md):
+preserved and adapted surfaces must keep their documented behavior, and any
+intentional breaking change requires a versioned migration procedure and ADR.
+
 ## 4. Milestone overview
 
 | Milestone | Goal | Priority | Depends on | Exit gate |
@@ -159,7 +165,7 @@ enforceable guardrails before moving code.
 | AP0-01 | Publish an ADR for All-Plugin Architecture: define bootstrap host, protocol library, built-in core plugin, and extension plugin; state why kernel/platform/foundation are not plugins; record security, replay, and compatibility constraints. | P0 | S | — | ADR is accepted; architecture and RFC-0004 wording are reconciled; no runtime code changes. | Done |
 | AP0-02 | Inventory every ASDF system, package, service contract, and direct construction site; classify each system as host, protocol, core plugin, protocol/provider, or optional plugin. | P0 | M | AP0-01 | A system-to-target matrix exists; every direct constructor of a replaceable core component has a migration task ID; no core system is omitted. | Done |
 | AP0-03 | Add architecture dependency guards for host/protocol/capability/plugin boundaries; fail on forbidden imports and cycles; record baseline metrics. | P0 | M | AP0-02 | Seeded violations fail; architecture tests run in the quality gate; baseline is recorded; existing tests stay green. | Done |
-| AP0-04 | Freeze the compatibility matrix for CLI, profiles, control/ACP, session/event schemas, MCP/LSP, plugin manifests, and examples; classify each surface as preserved, adapted, or versioned breaking change. | P0 | S | AP0-01 | Matrix is linked from developer documentation and referenced by every migration task. | Planned |
+| AP0-04 | Freeze the compatibility matrix for CLI, profiles, control/ACP, session/event schemas, MCP/LSP, plugin manifests, and examples; classify each surface as preserved, adapted, or versioned breaking change. | P0 | S | AP0-01 | Matrix is linked from developer documentation and referenced by every migration task. | Done |
 
 Delivered AP0-01:
 
@@ -193,6 +199,15 @@ Delivered AP0-03:
   packages, 10 protocol, 7 host/application, 18 core, 2 protocol/provider,
   1 plugin package, 1 plugin manifest, 209 package edges, and 0 cycles or
   boundary violations.
+
+Delivered AP0-04:
+
+- [All-Plugin Architecture Compatibility Matrix](all-plugin-compatibility-matrix.md)
+  freezes preserved/adapted/versioned-breaking-change classifications for CLI,
+  profiles/configuration, control/ACP/SDK, session/event schemas, MCP/LSP,
+  plugin manifests/store/lifecycle, examples, developer APIs, and
+  documentation, with security, migration, versioning, verification, and
+  per-task reference rules.
 
 Exit gate AP0:
 

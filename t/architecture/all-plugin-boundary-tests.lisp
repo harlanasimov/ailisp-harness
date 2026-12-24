@@ -132,6 +132,22 @@
       (is (search "a -> b -> a" output))
       (is (string= "" error-output)))))
 
+(test all-plugin-compatibility-matrix-is-frozen-and-linked
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (matrix-path (merge-pathnames "docs/all-plugin-compatibility-matrix.md" root))
+         (roadmap-path (merge-pathnames "docs/all-plugin-architecture-roadmap.md" root))
+         (developer-path (merge-pathnames "docs/developer-guide.md" root)))
+    (is (probe-file matrix-path) "All-Plugin compatibility matrix must exist")
+    (let ((matrix (uiop:read-file-string matrix-path))
+          (roadmap (uiop:read-file-string roadmap-path))
+          (developer (uiop:read-file-string developer-path)))
+      (is (search "**Preserved**" matrix))
+      (is (search "**Adapted**" matrix))
+      (is (search "**Versioned breaking change**" matrix))
+      (is (search "AP0-04" matrix))
+      (is (search "all-plugin-compatibility-matrix.md" roadmap))
+      (is (search "all-plugin-compatibility-matrix.md" developer)))))
+
 (test all-plugin-boundary-guard-usage
   (multiple-value-bind (code output error-output)
       (%run-all-plugin-boundary-check '("--help"))

@@ -286,7 +286,10 @@ adapter):
   mapped here for AP3–AP5 removal.
 - [x] AP0-03 baseline recorded in
   [Architecture Baseline Metrics](architecture-baseline.md#7-all-plugin-architecture-baseline-ap0-03).
-- [ ] AP0-04 compatibility matrix freeze (next task).
+- [x] AP0-04 compatibility matrix frozen in
+  [All-Plugin Architecture Compatibility Matrix](all-plugin-compatibility-matrix.md);
+  every migration task references the applicable surfaces and classification
+  rules.
 
 ## 6. Decisions carried into later tasks
 

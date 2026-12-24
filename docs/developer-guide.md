@@ -910,6 +910,10 @@ Directly related documents should be updated simultaneously:
 - [Observation and Error Document](observability.md), [Error Code](error-codes.md),
   [JSON events](json-events.md): Protocol, diagnostics and error codes;
 - [Roadmap](roadmap.md), [Release Notes](release-notes.md): scope and release status;
+- [All-Plugin Architecture Roadmap](all-plugin-architecture-roadmap.md) and
+  [All-Plugin Compatibility Matrix](all-plugin-compatibility-matrix.md): AP0–AP6
+  migration tasks and frozen compatibility classifications for CLI/profile/
+  control/session/MCP-LSP/plugin/example surfaces;
 - [Future RFC Module Map](future-module-map.md): M36–M40 owner modules, protocols, and dependency boundaries;
 - Cross-module protocol or semantic proposal: maintain English RFCs under `docs/rfcs/`,
   Does not replace RFCs in general development guides.
@@ -919,8 +923,9 @@ Don't leave unverified test numbers, baselines, versions, or platform support cl
 Updated when restrictions change.
 
 The compatibility surface includes CLI flags, profile format, control/ACP/SDK schemas, session files,
-event schema and MCP/LSP integration. A version/migration or negotiation mechanism should be provided when breaking intentionally,
-and documented in architectural decisions and user documentation.
+event schema, MCP/LSP integration, plugin manifests/store, examples, and public Lisp APIs as recorded in the
+[All-Plugin Compatibility Matrix](all-plugin-compatibility-matrix.md). A version/migration or negotiation mechanism should be provided when breaking intentionally,
+and documented in architectural decisions and user documentation. Every All-Plugin (AP0–AP6) task must check the matrix rows for its touched surface.
 
 ## 9. Pre-completion checklist
 
