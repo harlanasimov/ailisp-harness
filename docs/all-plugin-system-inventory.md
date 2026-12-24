@@ -1,0 +1,311 @@
+# All-Plugin System and Contract Inventory (AP0-02)
+
+This document is the AP0-02 deliverable for the
+[All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md).
+It inventories every ASDF system, package, service contract, and direct
+construction site that must be accounted for when moving AILisp Harness to an
+All-Plugin Architecture. It adds no runtime code, packages, schemas, or
+dependencies.
+
+Related documents:
+
+- [All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md)
+- [ADR-0155: Adopt All-Plugin Architecture target boundaries](architecture-decisions.md#adr-0155-adopt-all-plugin-architecture-target-boundaries)
+- [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
+- [Package Dependency Graph](package-dependencies.md)
+- [Cross-Domain Contract and Duplication Inventory](contract-inventory.md)
+- [RFC-0004: Plugin Packaging and Lifecycle](rfcs/RFC-0004-plugin-lifecycle.md)
+
+## 1. Scope and classification
+
+The inventory covers the current production tree and its build/example
+surfaces:
+
+- **36 ASDF files**: 31 production module systems, the `ailh` and
+  `ailh-product` umbrellas, `ailh-plugin-hello`, `ailh-tests`, and the
+  `templates/new-module/ailh-template-example.asd` compliance fixture.
+- **41 packages**: 37 production packages, `ailh-plugin-hello`, `ailh-tests`,
+  and the template fixture packages `ailh-template-example` and
+  `ailh-template-example-tests`. `ailh` and `ailh-product` have no packages.
+- Current package graph: 37 packages, 209 edges, 0 cycles (see
+  [Package Dependency Graph](package-dependencies.md)).
+- All current runtime capability IDs, context-installed service keys, plugin
+  lifecycle/service/protocol contracts, and direct constructors of replaceable
+  core components.
+
+### Target-role labels
+
+| Label | Meaning |
+| --- | --- |
+| `host` | Non-plugin bootstrap/entry/application/protocol mode host, or a transitional composition root to be split into host and plugins. |
+| `protocol` | Non-plugin kernel/platform/foundation infrastructure, shared contract library, service definition, or codec/schema library. |
+| `core plugin` | Product capability to be wrapped as a built-in core plugin through a kernel service contract. |
+| `protocol/provider` | Concrete adapter/provider package (or mixed protocol/provider package) whose implementation becomes provider plugin(s), while any stable protocol remains a non-plugin library. |
+| `optional plugin` | Optional/example extension plugin or optional integration bundle that is enabled/disabled through the plugin tree. |
+| `test` | Test-only system outside runtime composition; excluded from runtime plugin taxonomy but updated/validated by migration tasks. |
+
+A plugin is a runtime composition and lifecycle unit. A system marked `protocol`
+may still gain plugin wrappers around its implementation while its interface
+remains non-plugin; a system marked `core plugin` may keep internal modules as
+ordinary ASDF libraries.
+
+### Task-ID conventions
+
+Migration tasks refer to the AP workstream in
+[All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md).
+`AP0-03` adds automated guards after this inventory; `AP0-04` freezes the
+compatibility matrix. Implementation tasks start with AP1.
+
+## 2. ASDF system and package inventory
+
+The `Packages` column lists every package owned by each system. For systems
+whose package name matches the system, the package is omitted from prose but
+listed in the table.
+
+| ASDF system | Packages | Target role | Target owner/plugin | Migration tasks | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `ailh-platform` | `ailh-platform` | `protocol` | Non-plugin platform runtime primitives and host adapters | AP0-03, AP6-05 | Clocks, locks, scheduler, cancellation, process/filesystem, XDG, native/fake adapters; no capability knowledge. |
+| `ailh-kernel` | `ailh-kernel` | `protocol` | Non-plugin kernel/plugin runtime | AP1-01–AP1-06, AP2-05, AP6-05 | Owns plugin lifecycle, services, effects/scopes, typed events, loader, transactions, introspection; target service injection/activation is added here. |
+| `ailh-foundation` | `ailh-config`, `ailh-definition-registry`, `ailh-event-registry`, `ailh-ir`, `ailh-json`, `ailh-telemetry`, `ailh-transport` | `protocol` | Non-plugin shared contract bundle | AP0-03, AP6-05 | Shared config/definition/event/IR/JSON/transport/telemetry contracts. Domain codec/event registration moves under owning core plugins; libraries remain non-plugin. |
+| `ailh-agent-protocol` | `ailh-agent-protocol` | `protocol` | Non-plugin agent runtime service contract | AP3-01, AP4-05 | Run state/transitions, context hooks, event query, tool dispatch, lifecycle observations; stable contract for the agent plugin. |
+| `ailh-agent` | `ailh-agent` | `core plugin` | Agent runtime/agent-loop core plugin | AP4-05, AP4-04, AP4-07 | Event-sourced agent, hooks, loop, trace, protocol implementation. Direct default tool components at `src/agent/agent.lisp:205,249`; route through services/scope. |
+| `ailh-agent-codec` | `ailh-agent-codec` | `protocol` | Non-plugin owner-domain payload/session codec library | AP3-01, AP4-01, AP4-05 | Registers event descriptors/upcasters with event registry; registration/activation owned by session/agent core plugins; no replaceable service instance constructors. |
+| `ailh-agent-lifecycle` | `ailh-agent-lifecycle` | `core plugin` | Agent-manager/lifecycle core plugin | AP4-05 | Agent definitions/instances/runs, registry, middleware, scheduler, manager, checkpoint/recovery. Provides runtime capability `:agent-manager`. |
+| `ailh-context` | `ailh-context` | `core plugin` | Context/system-prompt core plugin | AP4-03, AP3-01 | Pure prompt sections/registry, workspace instructions, token budgets, compaction, overflow, artifact bridge. Provides `:prompt-registry`. |
+| `ailh-context-bridge` | `ailh-context-bridge` | `core plugin` | Context-governor/agent bridge plugin | AP4-03, AP4-05 | Session-log specializations and governor; default compaction/spill/content-store constructors at `src/agent/context-bridge/governor.lisp:7,10,13,20-22`. |
+| `ailh-llm` | `ailh-llm` | `core plugin` | Model-gateway core plugin plus provider protocol library | AP3-01, AP3-02 | Provider-neutral content/stream/gateway/routing; direct default gateway constructions at `src/llm/gateway-api.lisp:218,223,230,239,248` and routing fallback at `src/llm/routing.lisp:418`. |
+| `ailh-llm-providers` | `ailh-llm-providers` | `protocol/provider` | Provider plugins (DeepSeek/OpenAI/credential provider) | AP3-02, AP3-04 | Concrete HTTP/SSE adapters, provider config/factory, credential resolution; direct provider/registry construction at `src/llm/providers/config.lisp:272,274`. |
+| `ailh-tools` | `ailh-tools` | `core plugin` | Tool runtime/guarded pipeline core plugin | AP3-01, AP4-04, AP4-02 | Tool protocol/registry/executor, permissions, approval hooks, sandbox policy/backends, filesystem/process boundaries. Provides `:tool-registry` and `:tool-executor`. |
+| `ailh-builtins` | `ailh-builtins` | `core plugin` | Built-in tool bundle plugin | AP4-04 | First-party tool definitions/handlers and catalog registration; fallback content/attachment/transport constructors at `src/builtins/catalog.lisp:162,164,166`. |
+| `ailh-security` | `ailh-security` | `core plugin` (protected) | Protected security/policy/approval/capability plugin | AP2-05, AP3-01, AP4-02, AP6-03 | Security manager, policy decisions, capability lifecycle, approval pipeline/audit. Provides `:security-manager`; default manager constructors at `src/security/model.lisp:594,598,618`. |
+| `ailh-execution-core` | `ailh-execution-core` | `core plugin` (protected) | Protected execution service/core plugin plus execution protocol library | AP4-02 | Execution backend protocol, profiles, usage ledger, isolation/quota boundaries. Provides `:execution-service`; fallback service construction at `src/execution/core/service.lisp:604`. |
+| `ailh-execution-adapters` | `ailh-execution-adapters` | `protocol/provider` | Execution backend provider plugins and advanced-execution provider | AP4-02 | Terminal, browser/computer-use, worktree, run-code adapters and advanced execution facade; direct service/backend construction at `src/execution/adapters/execution.lisp:395,659`. |
+| `ailh-content` | `ailh-content` | `core plugin` | Content/artifact/attachment store plugin | AP4-01, AP3-01 | Content identity/locator/media contracts, memory/file stores, spill policy, attachments. Provides `:content-store` and `:attachment-store`. |
+| `ailh-persistence` | `ailh-persistence` | `core plugin` | Persistence service/backend plugin | AP4-01 | Repositories, event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, leases, recovery; context key `:ailh-persistence/service`. |
+| `ailh-session` | `ailh-session` | `core plugin` | Session service/backend plugin | AP4-01 | Session snapshots, durable backends/handles, projections, replay/query/export, persistence bridge. Session-backend protocol remains a stable contract; backend providers become plugins/providers. |
+| `ailh-orchestration` | `ailh-orchestration` | `core plugin` | Orchestration/task/subagent plugin | AP4-06 | Durable task DAG, planning/jobs, subagents, coordination and durable records; direct default tool/provider/backend constructions in `src/orchestration/subagent*.lisp`. |
+| `ailh-skills` | `ailh-skills` | `core plugin` | Skills plugin (AP3 pilot) | AP3-02, AP4-06 | Skill definitions/registries, selection, rendering, safe `skill.sexp` loading, layered catalogs, lazy loader binding. Context key `:ailh-orchestration/skill-registry`. |
+| `ailh-workflow` | `ailh-workflow` | `core plugin` | Workflow plugin | AP4-06 | Durable sequential/versioned DAG workflows, templates, approvals, cancellation, timers/signals, retries/compensation, projections/codecs. |
+| `ailh-integrations` | `ailh-integrations` | `optional plugin` | MCP/LSP integration plugin or optional bundle | AP4-04, AP5-05 | MCP stdio/HTTP clients and manager, LSP manager, guarded integration tools. Managers are currently constructed by runtime/report; optional bundle behavior remains. |
+| `ailh-observability` | `ailh-observability` | `core plugin` | Observability plugin (AP3 pilot) | AP3-02, AP3-04 | Session-event telemetry bridge, OTLP exporter, provenance/cost hooks, future evaluation seams. Hooks/exporters become plugin service/effects. |
+| `ailh-product-adapter` | `ailh-product-adapter` | `core plugin` | Orchestration product/runtime plugin (or application-plugin split) | AP4-06, AP5-02 | Product orchestration runtime, tools, durable projections; direct constructors at `src/product-adapter/runtime.lisp:37,50,54` and `src/product-adapter/job-task-tools.lisp:161-163`. |
+| `ailh-runtime` | `ailh-runtime` | `host` (transitional composition root) | Bootstrap/assembly host plus core plugins; `runtime-capability-plugin` becomes compatibility bridge | AP2-01, AP2-03, AP5-01 | Largest direct-construction surface: `capabilities.lisp`, `runtime.lisp`, `config.lisp`, `runtime-report.lisp`. Split into host assembly and plugin-provided services in AP5-01. |
+| `ailh-management` | `ailh-management` | `host` (bootstrap/composition support) | Host profile/bundle/plugin-store library; application plugin parts split in AP5-02 | AP2-01, AP2-02, AP2-03, AP5-02 | Layered profile/bundle/patch composition, local plugin store, health, reload; no capability component constructors. |
+| `ailh-services` | `ailh-services` | `host` (application facade/current bootstrap) | Host + application service plugins after AP5-02 split | AP5-02, AP5-04 | Application facade over control/runtime/management/observability/product-adapter; direct constructors at `src/services/profile.lisp`, `application-profile.lisp`, `application.lisp`. |
+| `ailh-control` | `ailh-control` | `core plugin` | Control service/host plugin with host protocol adapter split | AP5-02, AP5-03 | Control plane/host/client/inspect/human commands/transports; direct host/agent defaults at `src/control/host.lisp:102-141`, `host-agent.lisp:230-231`, `plane.lisp:23`. |
+| `ailh-protocols` | `ailh-protocols` | `host` (protocol mode adapters) | Non-plugin host protocol adapters (SDK JSON-RPC, ACP, control wire) | AP5-03, AP5-04 | Concrete protocol servers/adapters over public `ailh-services`; not core capability implementations. |
+| `ailh-cli` | `ailh-cli` | `host` (UI/mode front-end) | Non-plugin CLI/TUI/REPL mode launcher | AP5-03, AP5-04, AP5-05 | Depends only on `ailh-services` and `ailh-protocols`; starts through bootstrap host and resolves mode services. |
+| `ailh-plugin-hello` | `ailh-plugin-hello` | `optional plugin` | Reference extension plugin | AP3-02, AP5-05 | Existing `plugin.sexp` + lifecycle/service/scope/event example; template for extension plugins and docs. |
+| `ailh-product` | — (no package) | `host` (umbrella aggregator) | Non-plugin product ASDF umbrella | AP5-01, AP6-06 | Depends on all 31 production module systems; updated as systems split/rename; remains product dependency aggregator. |
+| `ailh` | — (no package) | `host` (root entry umbrella) | Non-plugin root entry/test delegate | AP5-01, AP6-06 | Depends on `ailh-product`; delegates `test-op` to `ailh-tests`; no runtime capability logic. |
+| `ailh-tests` | `ailh-tests` | `test` | N/A (test-only; not a plugin) | AP0-03, AP6-05, AP6-06 | FiveAM suites and fixtures; updated per migration task; architecture/conformance guards live here. |
+| `templates/new-module/ailh-template-example.asd` | `ailh-template-example`, `ailh-template-example-tests` | `test` (template fixture) | N/A (compliance fixture; not a runtime plugin) | AP6-05 | New-module template fixture checked by compliance tests; not loaded into the product runtime. |
+
+Coverage check: 36/36 ASDF files and 41/41 packages are mapped; 31/31
+production module systems have a target role and at least one migration task.
+
+## 3. Service contract inventory
+
+### 3.1 Current runtime capability contracts
+
+These IDs are registered in `runtime-capability-registry` and currently
+resolved by `make-runtime`/`runtime-capability-resolve` (see
+`src/runtime/capabilities.lisp` and `src/runtime/runtime.lisp`). Target owners
+must become kernel services provided by core plugins.
+
+| Capability ID | Current provider/system | Current construction/resolution | Target owner/plugin | Migration tasks |
+| --- | --- | --- | --- | --- |
+| `:prompt-registry` (`1.0`) | `ailh-context` | `register-default-runtime-capabilities` factory `make-prompt-section-registry`; context key `:prompt-registry` | Context/system-prompt core plugin | AP4-03 |
+| `:content-store` (`1.0`) | `ailh-content` | default factory selecting `make-file-content-store`/`make-memory-content-store` | Content/artifact core plugin | AP4-01 |
+| `:attachment-store` (`1.0`) | `ailh-content` | default factory `make-attachment-store` | Content/attachment core plugin | AP4-01 |
+| `:security-manager` (`1.0`) | `ailh-security` | default factory `default-security-manager`; context key `:ailh-security/manager` | Protected security core plugin | AP4-02 |
+| `:execution-service` (`1.0`) | `ailh-execution-core` | default factory resolving context value/`execution-service`; context key `:ailh-execution-core/service` | Protected execution core plugin | AP4-02 |
+| `:execution` (`1.0`) | `ailh-execution-adapters` | default factory `make-advanced-execution` | Protected execution core plugin plus execution provider plugins | AP4-02 |
+| `:tool-registry` (`1.0`) | `ailh-tools` | default factory `make-tool-registry`; runtime context key `:ailh-runtime/tool-registry` | Tool runtime core plugin | AP4-04 |
+| `:tool-executor` (`1.0`) | `ailh-tools` | default factory `make-tool-executor` + `make-sandbox-policy`; runtime context key `:ailh-runtime/tool-executor` | Tool runtime core plugin | AP4-04 |
+| `:model-gateway` (`1.0`) | `ailh-llm` | default factory `make-model-gateway`; context key `:ailh-llm/model-gateway` | Model-gateway core plugin | AP3-02 |
+| `:agent-manager` (`1.0`) | `ailh-agent-lifecycle` | default factory `make-agent-manager`; runtime context key `:ailh-runtime/agent-manager` | Agent/lifecycle core plugin | AP4-05 |
+
+### 3.2 Other service, registry, and context-key contracts
+
+| Contract / key | Current owner/provider | Current bindings/consumers | Target owner/plugin | Migration tasks |
+| --- | --- | --- | --- | --- |
+| Kernel plugin lifecycle/service protocol (`plugin`, `plugin-provide-service`, `plugin-contribute`, `plugin-register-effect`, `plugin-listen-event`) | `ailh-kernel` | `ailh-runtime` capability plugin, `ailh-plugin-hello`, tests | Kernel non-plugin host; extended with `:inject`/service-driven activation | AP1-01–AP1-06, AP2-05 |
+| `context` and `service-registry` DI protocol | `ailh-kernel` | All production modules | Kernel host; scoped child context/service overlay | AP1-04, AP1-05 |
+| Diagnostics sink (`:ailh-kernel/diagnostics`, `diagnostics-sink`) | `ailh-kernel` | Kernel lifecycle/plugin diagnostics, runtime/tooling hooks | Kernel/host diagnostics boundary; plugin diagnostics via injected context | AP1-06, AP6-05 |
+| Runtime context keys `:ailh-runtime/runtime`, `:ailh-runtime/tool-registry`, `:ailh-runtime/tool-executor`, `:ailh-runtime/agent-manager`, `:ailh-runtime/capability-registry` | `ailh-runtime` | `ailh-services`, `ailh-control`, `ailh-cli`, `ailh-builtins`, tests | Host/service resolution and compatibility adapter; remove runtime composition keys over time | AP5-01, AP5-04 |
+| Provider registry (`:ailh-llm/provider-registry`, `provider-registry` protocol) | `ailh-llm` | `ailh-llm-providers`, runtime/profile provider wiring, subagents | Model-gateway core plugin; provider registry service + provider plugins | AP3-01, AP3-02 |
+| Model gateway (`:ailh-llm/model-gateway`) | `ailh-llm` | Gateway API/routing/middleware | Model-gateway core plugin service | AP3-02 |
+| Credential provider (`:ailh-llm-providers/credential-provider`) | `ailh-llm-providers` | Provider credential resolution | Provider/credential plugin; protected secret reference policy | AP3-02, AP6-03 |
+| Prompt registry (`:prompt-registry`) | `ailh-context` | runtime assembly, context bridge, MCP prompt sections | Context/system-prompt core plugin | AP4-03 |
+| Context governor/controller (`context-controller` protocol) | `ailh-context-bridge` | Agent loop, runtime agent factory | Context bridge/context core plugin | AP4-03, AP4-05 |
+| Security manager/policy/approval/capability contracts | `ailh-security` | `ailh-tools`, `ailh-execution-core`, runtime, control approval hooks | Protected security core plugin | AP2-05, AP4-02, AP6-03 |
+| Execution service/backend/ledger contracts | `ailh-execution-core`, `ailh-execution-adapters` | `ailh-tools`, runtime, security, control | Protected execution core plugin + execution provider plugins | AP4-02 |
+| Persistence service (`:ailh-persistence/service`) | `ailh-persistence` | runtime, agent-lifecycle, orchestration, session bridge | Persistence core plugin + backend providers | AP4-01 |
+| Session backend/handle protocol (`session-backend`, `open-session-handle`, projections/replay/export) | `ailh-session` | profiles, control host, runtime, orchestration subagents | Session core plugin + backend providers | AP4-01 |
+| Agent protocol (run state/transitions, context hooks, event query, tool dispatch, lifecycle observations) | `ailh-agent-protocol` | `ailh-agent`, context bridge, lifecycle, orchestration | Stable non-plugin agent contract; agent plugin implements it | AP3-01, AP4-05 |
+| Agent manager/registry/scheduler contracts | `ailh-agent-lifecycle` | runtime, control, orchestration | Agent-manager core plugin | AP4-05 |
+| Tool permission/approval/sandbox/execution pipeline contracts | `ailh-tools` | builtins, agent, orchestration, control | Tool runtime core plugin | AP4-04 |
+| Orchestration runtime context (`:ailh-orchestration/runtime`) | `ailh-product-adapter` | runtime, control, orchestration tools/projections | Orchestration product/runtime core plugin | AP4-06, AP5-02 |
+| Skill registry (`:ailh-orchestration/skill-registry`) and skill loader | `ailh-skills` | runtime, orchestration, product tool registration | Skills core plugin | AP3-02, AP4-06 |
+| Workflow registry/engine/durable projections | `ailh-workflow` | product-adapter, orchestration, runtime | Workflow core plugin | AP4-06 |
+| Observability hooks (`apply-provenance-hook`, `apply-cost-hook`, OTLP exporter) | `ailh-observability` | runtime/session telemetry | Observability core plugin | AP3-02 |
+| MCP/LSP manager and tool-install protocol | `ailh-integrations` | runtime, diagnostics/reload, control | Optional MCP/LSP integration plugin/bundle | AP4-04, AP5-05 |
+| Control host/plane/client protocol and SDK/ACP JSON-RPC adapters | `ailh-control`, `ailh-protocols` | `ailh-cli`, `ailh-services`, Emacs/protocol clients | Control core plugin service + host protocol adapters | AP5-02, AP5-03 |
+| Plugin manifest/service-contract descriptors (`plugin.sexp`, `:service-contracts`) | `ailh-kernel`, `ailh-management` | catalog/loader, plugin store/doctor | Kernel/host manifest and catalog protocol | AP1-01, AP2-02, AP2-03 |
+| Runtime configuration/profile/bundle composition (`:bundles`, `:disabled-bundles`, patches) | `ailh-management`, `ailh-runtime` | profiles, runtime config validation | Host profile/plugin-tree composition; core bundle definitions | AP2-03, AP2-04, AP5-04 |
+
+## 4. Direct construction site inventory
+
+### 4.1 Scope of the scan
+
+The scan covers production constructors of replaceable core components and
+service/registry/manager objects in assembly, bootstrap, and default-fallback
+paths. It excludes value objects, messages, tool parameters/definitions,
+configuration validation-only temporary objects (for example
+`src/runtime/config.lisp:298-309`), data structures, test fixtures, and pure
+helper objects.
+
+Each entry has a target migration task; `AP5-01` owns removal of the final
+runtime composition path after the owning domain plugin is available.
+
+### 4.2 Runtime capability and runtime assembly sites
+
+| Site | Direct constructors / components | Target owner/plugin | Migration tasks |
+| --- | --- | --- | --- |
+| `src/runtime/capabilities.lisp:243` | `make-prompt-section-registry` (`:prompt-registry`) | Context plugin | AP4-03 |
+| `src/runtime/capabilities.lisp:249-251` | `make-file-content-store` / `make-memory-content-store` (`:content-store`) | Content plugin | AP4-01 |
+| `src/runtime/capabilities.lisp:256-261` | `make-attachment-store` (`:attachment-store`) | Content plugin | AP4-01 |
+| `src/runtime/capabilities.lisp:267` | `default-security-manager` (`:security-manager`) | Security plugin (protected) | AP4-02 |
+| `src/runtime/capabilities.lisp:270` | context execution-service value (`:execution-service`) | Execution plugin (protected) | AP4-02 |
+| `src/runtime/capabilities.lisp:276-285` | `make-advanced-execution` (`:execution`) | Execution plugin (protected) | AP4-02 |
+| `src/runtime/capabilities.lisp:290` | `make-tool-registry` (`:tool-registry`) | Tools plugin | AP4-04 |
+| `src/runtime/capabilities.lisp:295-306` | `make-tool-executor`, `make-sandbox-policy` (`:tool-executor`) | Tools plugin | AP4-04 |
+| `src/runtime/capabilities.lisp:310-311` | `make-model-gateway` (`:model-gateway`) | Model-gateway plugin | AP3-02 |
+| `src/runtime/capabilities.lisp:316-319` | `make-agent-manager` (`:agent-manager`) | Agent/lifecycle plugin | AP4-05 |
+| `src/runtime/capabilities.lisp:175-201` | `make-runtime-capability-plugin` bridge (only production plugin subclass) | Compatibility bridge replaced by core services | AP1-01, AP5-01 |
+| `src/runtime/runtime.lisp:341,357` | `make-runtime-capability-registry`, `register-default-runtime-capabilities` | Host service-tree assembly | AP5-01 |
+| `src/runtime/runtime.lisp:373-380` | `runtime-capability-resolve :prompt-registry`, `make-time-context-prompt-section` | Context plugin | AP4-03 |
+| `src/runtime/runtime.lisp:384-390` | `make-workspace-instruction-loader` | Context plugin | AP4-03 |
+| `src/runtime/runtime.lisp:392-401` | `runtime-capability-resolve :content-store/:attachment-store` | Content plugin | AP4-01 |
+| `src/runtime/runtime.lisp:407-437` | resolve/fallback security-manager, execution-service, execution | Security/execution plugins | AP4-02 |
+| `src/runtime/runtime.lisp:439-453` | `make-context-budget-registry`, `make-compaction-policy`, `make-spill-policy` | Context plugin | AP4-03 |
+| `src/runtime/runtime.lisp:456-466` | `make-skill-catalog`, `load-workflow-registry`, `make-subagent-manager` | Skills/workflow/orchestration plugins | AP3-02, AP4-06 |
+| `src/runtime/runtime.lisp:468-494` | resolve tool-registry/tool-executor; `register-builtin-tools` | Tools/builtins plugin | AP4-04 |
+| `src/runtime/runtime.lisp:497-505` | `make-orchestration-runtime`, `orchestration-register-tools` | Orchestration product plugin | AP4-06 |
+| `src/runtime/runtime.lisp:509-522` | `make-mcp-manager`, `make-lsp-manager` | MCP/LSP integration plugin | AP4-04 |
+| `src/runtime/runtime.lisp:524-533` | resolve model-gateway/agent-manager | Model-gateway/agent plugins | AP3-02, AP4-05 |
+| `src/runtime/runtime.lisp:535-559` | `make-instance 'runtime` object storing assembled components | Host/runtime assembly coordinator | AP5-01 |
+| `src/runtime/runtime.lisp:224-225` | `%runtime-subagent-session-backend` constructs file/memory session backend | Session plugin | AP4-01, AP4-06 |
+| `src/runtime/runtime.lisp:136-159` | `%runtime-install-context` installs service/runtime/context keys | Host service resolution + compatibility | AP5-01, AP1-04 |
+| `src/runtime/runtime-report.lisp:692-707` | reload constructs `make-mcp-manager`, `make-lsp-manager` | MCP/LSP integration plugin | AP4-04 |
+
+### 4.3 Bootstrap, profile, services, and control sites
+
+| Site | Direct constructors / components | Target owner/plugin | Migration tasks |
+| --- | --- | --- | --- |
+| `src/services/profile.lisp:33-34` | `make-control-plane`, `make-memory-session-backend` defaults | Host bootstrap + session/control plugins | AP2-01, AP5-02 |
+| `src/services/profile.lisp:83-85` | `make-runtime`, `make-runtime-config` | Runtime assembly host | AP5-01 |
+| `src/services/profile.lisp:156-171` | `make-context`, `make-kernel`, `make-control-plane`, file/memory session backend | Bootstrap host + session plugin | AP2-01, AP5-02 |
+| `src/services/profile.lisp:189-190` | `install-provider-from-config`, `install-model-routes-from-config` | Provider/model-gateway plugins | AP3-02 |
+| `src/services/profile.lisp:205-214` | `make-runtime` | Runtime assembly host | AP5-01 |
+| `src/services/profile.lisp:218-225` | `make-plugin-catalog`, `discover-plugin-descriptors`, `catalog-load-plugin` | Host built-in/external catalog (reuse M24) | AP2-02, AP2-03 |
+| `src/services/application-profile.lisp:15,19` | file/memory session backend resolution | Session plugin | AP4-01, AP5-02 |
+| `src/services/application-profile.lisp:127-130` | `make-runtime` for runtime overrides | Runtime assembly host | AP5-01 |
+| `src/services/application.lisp:42,45,68,78,83,88,93,96,104-105` | `make-application-service`, `make-profile-control-host`, `make-control-host`, `make-profile-application-service`, component coercion | Host/application plugin architecture | AP5-02 |
+| `src/cli/context.lisp:61` | `make-profile-application-service` in CLI context | Host/application plugin architecture | AP5-02, AP5-03 |
+| `src/control/host.lisp:102-110` | `make-control-host` defaults: plane, session backend, context, human-command registry | Control plugin/host adapter | AP5-02, AP5-03 |
+| `src/control/host-agent.lisp:230-231` | `make-tool-registry`, `make-tool-executor` in default agent factory | Tools plugin | AP4-04, AP5-03 |
+| `src/control/plane.lisp:23` | `make-control-plane` | Control plugin/host adapter | AP5-02, AP5-03 |
+| `src/management/plugins.lisp:427,500` | `make-plugin-catalog` for plugin store diagnostics/reload | Host plugin store/catalog (reuse M24) | AP2-02 |
+
+### 4.4 Domain-local default/fallback construction sites
+
+| Site | Direct constructors / components | Target owner/plugin | Migration tasks |
+| --- | --- | --- | --- |
+| `src/agent/agent.lisp:205,249` | default `make-tool-executor`, `make-tool-registry` in `make-agent` | Tools/agent plugins | AP4-04, AP4-05, AP4-07 |
+| `src/agent/lifecycle/manager.lisp:87` | `make-agent-registry` inside `make-agent-manager` | Agent/lifecycle plugin | AP4-05 |
+| `src/agent/context/compaction.lisp:250,300,402,456` | default `make-compaction-policy` fallbacks in compaction helpers | Context plugin | AP4-03 |
+| `src/agent/context-bridge/governor.lisp:7,10,13,20-22` | default `make-compaction-policy`, `make-spill-policy`, `make-memory-content-store` | Context plugin | AP4-03 |
+| `src/content/content-store.lisp:330,356` | default `make-spill-policy` fallbacks in content-store helpers | Content/context plugins | AP4-01, AP4-03 |
+| `src/orchestration/subagent.lisp:22,101,118,143,149,301,306` | default executor/registry, isolated context/provider registry, budgeted executor, scoped registry | Orchestration/session/tools/agent plugins | AP4-06, AP4-01, AP4-04 |
+| `src/orchestration/subagent-local-provider.lisp:68,73,79` | `budgeted-tool-executor`, scoped `make-tool-registry`, `make-agent` | Orchestration/agent plugins | AP4-06, AP4-05 |
+| `src/orchestration/subagent-runtime.lisp:70,74,79` | `make-subagent-provider-registry`, local subagent providers, memory session backend | Orchestration/session plugins | AP4-06, AP4-01 |
+| `src/builtins/catalog.lisp:162,164,166` | fallback `make-memory-content-store`, `make-attachment-store`, `make-curl-web-transport` | Builtins/content plugin | AP4-04 |
+| `src/skills/skill-catalog.lisp:306` | `make-skill-loader-executor` constructs tool executor | Skills plugin | AP3-02, AP4-06 |
+| `src/llm/gateway-api.lisp:218,223,230,239,248` | default `make-model-gateway` in context/helper/routing paths | Model-gateway plugin | AP3-02 |
+| `src/llm/providers/config.lisp:272,274` | `make-provider-from-config`, fallback `make-provider-registry` | Provider plugin | AP3-02 |
+| `src/llm/routing.lisp:418,421` | fallback `make-provider-registry`, `make-routing-provider-from-config` | Provider/model-gateway plugin | AP3-02 |
+| `src/security/model.lisp:594,598,618` | `default-security-manager` / `make-security-manager` / install fallback | Security plugin (protected) | AP4-02 |
+| `src/execution/core/service.lisp:604` | fallback `make-execution-service` in context helper | Execution plugin (protected) | AP4-02 |
+| `src/execution/adapters/execution.lisp:395,659` | fallback `make-execution-service` and backend setup | Execution plugin (protected) | AP4-02 |
+| `src/tools/boundaries.lisp:679,705` | `make-local-process-execution-service` / `make-execution-service` fallback | Security/execution/tools plugins | AP4-02, AP4-04 |
+| `src/product-adapter/runtime.lisp:37,50,54,201` | `make-orchestration-runtime`, context installation, default `load-workflow-registry` | Orchestration product plugin | AP4-06 |
+| `src/product-adapter/job-task-tools.lisp:161-163` | `make-task-tool-executor` | Orchestration product plugin | AP4-06 |
+| `src/runtime/runtime-report.lisp:66` | `make-context-governor` for runtime agent factory/report path | Context/agent plugins | AP4-03, AP4-05 |
+
+### 4.5 Service install/context binding sites
+
+These sites bind service objects into kernel contexts and must migrate from
+ad-hoc context keys to scoped service resolution (or a documented compatibility
+adapter):
+
+| Site | Binding/helper | Owner/target | Migration tasks |
+| --- | --- | --- | --- |
+| `src/agent/context/prompt.lisp:337-341` | `install-prompt-registry` / `:prompt-registry` | Context plugin | AP4-03 |
+| `src/llm/provider.lisp:149-153` | `install-provider-registry` / `:ailh-llm/provider-registry` | Model-gateway/provider plugin | AP3-02 |
+| `src/llm/gateway-api.lisp:207-211` | `install-model-gateway` / `:ailh-llm/model-gateway` | Model-gateway plugin | AP3-02 |
+| `src/llm/providers/credentials.lisp:180-184` | `install-credential-provider` | Provider/credential plugin | AP3-02, AP6-03 |
+| `src/security/model.lisp:605-609` | `install-security-manager` / `:ailh-security/manager` | Security plugin (protected) | AP4-02 |
+| `src/execution/core/service.lisp:589-593` | `install-execution-service` / `:ailh-execution-core/service` | Execution plugin (protected) | AP4-02 |
+| `src/persistence/service.lisp:174-178` | `install-persistence-service` / `:ailh-persistence/service` | Persistence plugin | AP4-01 |
+| `src/product-adapter/runtime.lisp:50-54` | `install-orchestration-runtime` / `:ailh-orchestration/runtime` | Orchestration product plugin | AP4-06 |
+| `src/skills/skill.lisp:420-424` | `install-skill-registry` / `:ailh-orchestration/skill-registry` | Skills plugin | AP3-02, AP4-06 |
+| `src/runtime/capabilities.lisp:149-153` | `install-runtime-capability-registry` | Host compatibility adapter/service tree | AP5-01, AP5-04 |
+| `src/runtime/runtime.lisp:136-159` | `%runtime-install-context` runtime/tool/agent-manager keys | Host service resolution/compatibility | AP5-01, AP5-04 |
+
+## 5. Verification checklist
+
+- [x] All 36 ASDF files classified; 31 production systems have a target
+  owner/plugin and migration tasks.
+- [x] All 41 packages mapped to their owning system (37 production, example
+  plugin, test package, and template fixture packages).
+- [x] All 10 current runtime capability IDs mapped to target plugins and AP
+  tasks.
+- [x] Context-installed services and the documented service/registry/protocol
+  contracts mapped to target owners.
+- [x] Direct constructors of replaceable core components in runtime,
+  bootstrap/profile/services, control, agent, orchestration, builtins, skills,
+  LLM, security, execution, and product adapters mapped to AP tasks.
+- [x] Non-plugin boundaries recorded for kernel/platform/foundation/protocol
+  libraries and bootstrap/entry/UI mode hosts.
+- [x] Known test-only/umbrella exceptions recorded (`ailh-tests`,
+  `ailh-product`, `ailh`).
+- [ ] AP0-03 automated dependency/constructor guards (next task).
+- [ ] AP0-04 compatibility matrix freeze (next task).
+
+## 6. Decisions carried into later tasks
+
+The following decisions are intentionally left to their owning migration tasks:
+
+- **Runtime split** (`AP5-01`): decide whether `ailh-runtime` becomes a host
+  assembly coordinator or a core runtime plugin, and remove `make-runtime`
+  default construction from production paths.
+- **Services split** (`AP5-02`): decide which `ailh-services` facades remain
+  host libraries and which become application plugins.
+- **Control placement** (`AP5-02`, `AP5-03`): split control service core,
+  control-plane host, and external protocol adapters; protect control host
+  access and auth boundaries.
+- **Provider boundaries** (`AP3-02`, `AP4-02`): keep protocol/interface
+  libraries non-plugin while packaging DeepSeek/OpenAI and execution backend
+  implementations as provider plugins.
+- **Agent codec registration** (`AP4-01`, `AP4-05`): keep codec libraries
+  non-plugin while owning event descriptor registration by session/agent core
+  plugins.
+- **MCP/LSP integration** (`AP4-04`): keep integration managers/optional bundle
+  replaceable through plugin tree while preserving guarded tool registration.
+- **Protected service policy** (`AP2-05`, `AP6-03`): security, execution,
+  approval, policy, and session-persistence contracts require explicit trust
+  and cannot be silently replaced by external plugins.
+- **Session/replay composition recording** (`AP6-01`): record effective plugin
+  composition and validate/migrate on replay, fork, export, and import.
