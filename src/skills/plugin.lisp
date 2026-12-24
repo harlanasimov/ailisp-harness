@@ -11,19 +11,23 @@
       (intern (format nil "~A-~D" (symbol-name base) (1+ index)) :keyword)))
 
 (defun %skills-plugin-layers (plugin)
-  (let ((directories (plugin-config-value plugin :skill-directories))
+  (let ((layers (slot-value plugin 'layers))
+        (directories (plugin-config-value plugin :skill-directories))
         (base-name (plugin-config-value plugin :layer-name))
         (priority (plugin-config-value plugin :priority)))
-    (loop for directory in directories
-          for index from 0
-          collect (make-skill-layer
-                   :name (%skills-plugin-layer-name base-name index)
-                   :directory directory
-                   :priority (+ priority index)))))
+    (if layers
+        (copy-list layers)
+        (loop for directory in directories
+              for index from 0
+              collect (make-skill-layer
+                       :name (%skills-plugin-layer-name base-name index)
+                       :directory directory
+                       :priority (+ priority index))))))
 
 (defclass skills-plugin (plugin)
   ((catalog :initarg :catalog :initform nil :accessor skills-plugin-catalog)
-   (registry :initarg :registry :initform nil :accessor skills-plugin-registry))
+   (registry :initarg :registry :initform nil :accessor skills-plugin-registry)
+   (layers :initarg :layers :initform nil :reader skills-plugin-layers))
   (:documentation "Core skills plugin providing the :SKILL-REGISTRY service.
 
 The plugin builds a layered skill catalog from validated config specs, attaches
@@ -46,14 +50,24 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
     (&key (id :core/skills) (version +ailisp-harness-version+)
           (skill-directories nil skill-directories-supplied-p)
           (layer-name nil layer-name-supplied-p)
-          (priority nil priority-supplied-p))
+          (priority nil priority-supplied-p)
+          layers)
   "Create the built-in core skills plugin."
+  (when (and layers (not (listp layers)))
+    (error 'invalid-skill-layer
+           :reason "Skills plugin :LAYERS must be a list of SKILL-LAYER objects."))
+  (dolist (layer layers)
+    (unless (typep layer 'skill-layer)
+      (error 'invalid-skill-layer
+             :reason (format nil "Skills plugin :LAYERS entry must be a SKILL-LAYER, got ~S."
+                             layer))))
   (make-instance 'skills-plugin
                  :id id
                  :name "Core skills plugin"
                  :version version
                  :runtime-min-version +ailisp-harness-version+
                  :manifest-version 1
+                 :layers (copy-list layers)
                  :service-contracts
                  (list (list :id :skill-registry
                              :version +skill-service-contract-version+))

@@ -432,16 +432,43 @@ legacy runtime :CONTENT-STORE capability when the host supplies the bridge."))
   ()
   (:documentation "File-backed attachment store backend provider plugin."))
 
-(defmethod %attachment-backend-plugin-build-store
-    ((plugin attachment-memory-backend-plugin) context)
-  (declare (ignore plugin context))
-  (make-attachment-store))
+(defun %attachment-backend-limit-config-specs ()
+  (list (make-config-spec :max-files
+                          :type '(or null integer)
+                          :default nil)
+        (make-config-spec :max-image-bytes
+                          :type '(or null integer)
+                          :default nil)
+        (make-config-spec :max-file-bytes
+                          :type '(or null integer)
+                          :default nil)
+        (make-config-spec :max-total-bytes
+                          :type '(or null integer)
+                          :default nil)))
+
+(defun %attachment-backend-store-limits (plugin)
+  (append
+   (loop for key in '(:max-files :max-image-bytes :max-file-bytes :max-total-bytes)
+         for value = (plugin-config-value plugin key)
+         when value
+           append (list key value))))
+
+(defmethod plugin-config-spec ((plugin attachment-memory-backend-plugin))
+  (declare (ignore plugin))
+  (%attachment-backend-limit-config-specs))
 
 (defmethod plugin-config-spec ((plugin attachment-file-backend-plugin))
   (declare (ignore plugin))
-  (list (make-config-spec :directory
-                          :type '(or null string)
-                          :default nil)))
+  (append (list (make-config-spec :directory
+                                  :type '(or null string)
+                                  :default nil))
+          (%attachment-backend-limit-config-specs)))
+
+(defmethod %attachment-backend-plugin-build-store
+    ((plugin attachment-memory-backend-plugin) context)
+  (declare (ignore context))
+  (apply #'make-attachment-store
+         (%attachment-backend-store-limits plugin)))
 
 (defmethod %attachment-backend-plugin-build-store
     ((plugin attachment-file-backend-plugin) context)
@@ -450,11 +477,29 @@ legacy runtime :CONTENT-STORE capability when the host supplies the bridge."))
     (unless (and directory (plusp (length directory)))
       (error 'invalid-attachment
              :reason "File attachment backend provider requires a non-empty :DIRECTORY."))
-    (make-attachment-store :directory directory)))
+    (apply #'make-attachment-store
+           :directory directory
+           (%attachment-backend-store-limits plugin))))
+
+(defun %attachment-backend-factory-config
+    (directory directory-supplied-p max-files max-files-supplied-p
+     max-image-bytes max-image-bytes-supplied-p max-file-bytes
+     max-file-bytes-supplied-p max-total-bytes max-total-bytes-supplied-p)
+  (append
+   (when directory-supplied-p (list :directory directory))
+   (when max-files-supplied-p (list :max-files max-files))
+   (when max-image-bytes-supplied-p (list :max-image-bytes max-image-bytes))
+   (when max-file-bytes-supplied-p (list :max-file-bytes max-file-bytes))
+   (when max-total-bytes-supplied-p
+     (list :max-total-bytes max-total-bytes))))
 
 (defun make-attachment-memory-backend-plugin
     (&key (id :provider/attachment-memory)
-          (version +ailisp-harness-version+))
+          (version +ailisp-harness-version+)
+          (max-files nil max-files-supplied-p)
+          (max-image-bytes nil max-image-bytes-supplied-p)
+          (max-file-bytes nil max-file-bytes-supplied-p)
+          (max-total-bytes nil max-total-bytes-supplied-p))
   "Create the built-in in-memory attachment store backend provider plugin."
   (make-instance 'attachment-memory-backend-plugin
                  :id id
@@ -466,12 +511,23 @@ legacy runtime :CONTENT-STORE capability when the host supplies the bridge."))
                  :service-contracts
                  (list (list :id :attachment-store-backend
                              :version
-                             +attachment-store-backend-service-contract-version+))))
+                             +attachment-store-backend-service-contract-version+))
+                 :config
+                 (%attachment-backend-factory-config
+                  nil nil
+                  max-files max-files-supplied-p
+                  max-image-bytes max-image-bytes-supplied-p
+                  max-file-bytes max-file-bytes-supplied-p
+                  max-total-bytes max-total-bytes-supplied-p)))
 
 (defun make-attachment-file-backend-plugin
     (&key (id :provider/attachment-file)
           (version +ailisp-harness-version+)
-          (directory nil directory-supplied-p))
+          (directory nil directory-supplied-p)
+          (max-files nil max-files-supplied-p)
+          (max-image-bytes nil max-image-bytes-supplied-p)
+          (max-file-bytes nil max-file-bytes-supplied-p)
+          (max-total-bytes nil max-total-bytes-supplied-p))
   "Create the built-in file-backed attachment store backend provider plugin."
   (make-instance 'attachment-file-backend-plugin
                  :id id
@@ -485,6 +541,9 @@ legacy runtime :CONTENT-STORE capability when the host supplies the bridge."))
                              :version
                              +attachment-store-backend-service-contract-version+))
                  :config
-                 (append
-                  (when directory-supplied-p
-                    (list :directory directory)))))
+                 (%attachment-backend-factory-config
+                  directory directory-supplied-p
+                  max-files max-files-supplied-p
+                  max-image-bytes max-image-bytes-supplied-p
+                  max-file-bytes max-file-bytes-supplied-p
+                  max-total-bytes max-total-bytes-supplied-p)))

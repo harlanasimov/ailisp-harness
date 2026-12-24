@@ -232,6 +232,7 @@ falls back to memory when no user state directory is available."
          (auth-token (getf form :auth-token))
          (start-plugins (%profile-boolean form :start-plugins nil))
          (first-provider (and (listp providers) (first providers)))
+         (runtime-config-object nil)
          (runtime nil))
     (unless (or (null providers) (listp providers))
       (error 'invalid-headless-profile
@@ -254,28 +255,49 @@ falls back to memory when no user state directory is available."
                 (setf model (routing-provider-default-model route-provider)))))
           (when (null model)
             (setf model (and first-provider (getf first-provider :model))))
+          (setf runtime-config-object
+                (runtime-config-from-profile-plist
+                 form :base-directory base :id id
+                 :source (or (and (profile-composition-path composition-object)
+                                  (namestring
+                                   (profile-composition-path composition-object)))
+                             "effective profile")))
+          (install-host-runtime-capability-bridge context)
+          (let ((activation-tree
+                  (compose-runtime-profile-plugin-tree
+                   plugin-tree runtime-config-object
+                   :context context
+                   :provider-id provider-id
+                   :model model
+                   :explicit-p explicit-plugin-tree-p)))
+            (bootstrap-adopt-plugin-tree boot-host activation-tree)
+            (if explicit-plugin-tree-p
+                (progn
+                  (bootstrap-activate-plugin-tree
+                   boot-host :plugin-tree activation-tree :start nil)
+                  (when start-plugins
+                    (bootstrap-start boot-host)))
+                (progn
+                  (when (and plugin-directories start-plugins)
+                    (bootstrap-load-plugins boot-host
+                                            :directories plugin-directories))
+                  (bootstrap-activate-plugin-tree
+                   boot-host :plugin-tree activation-tree :start t)
+                  (when (and plugin-directories (not start-plugins))
+                    (bootstrap-load-plugins boot-host
+                                            :directories plugin-directories)))))
           (setf runtime
                 (compose-host-runtime
                  context
-                 :config (runtime-config-from-profile-plist
-                          form :base-directory base :id id
-                          :source (or (and (profile-composition-path composition-object)
-                                           (namestring
-                                            (profile-composition-path composition-object)))
-                                      "effective profile"))
+                 :config runtime-config-object
                  :scope (and kernel (kernel-root-scope kernel))
+                 :service-registry (kernel-service-registry kernel)
                  :mcp-sampling-provider provider-id
                  :mcp-sampling-model model))
           (compose-host-profile-services boot-host
                                          :runtime runtime
                                          :session-backend session-backend
                                          :control-plane plane)
-          (if explicit-plugin-tree-p
-              (bootstrap-activate-plugin-tree boot-host :start nil)
-              (when plugin-directories
-                (bootstrap-load-plugins boot-host :directories plugin-directories)))
-          (when (and start-plugins (or explicit-plugin-tree-p plugin-directories))
-            (bootstrap-start boot-host))
           (make-headless-profile :id id
                                  :context context
                                  :kernel kernel

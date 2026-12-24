@@ -263,6 +263,21 @@ assembled descriptors."
           (unless (catalog-find-descriptor catalog id)
             (catalog-register-descriptor catalog descriptor)))))))
 
+(defun bootstrap-adopt-plugin-tree (host tree)
+  "Replace HOST's effective profile plugin tree with TREE and return it.
+
+Host composition uses this to record runtime-derived plugin row config and
+built-in bundle rows before activation so diagnostics inspect the same tree
+that is activated."
+  (check-type host bootstrap-host)
+  (%bootstrap-require-active host 'bootstrap-adopt-plugin-tree)
+  (%bootstrap-require-not-failed host 'bootstrap-adopt-plugin-tree)
+  (unless (listp tree)
+    (error 'bootstrap-plugin-tree-error
+           :reason "Plugin tree must be a list."))
+  (setf (slot-value host 'profile-plugin-tree) (copy-tree tree))
+  (bootstrap-host-profile-plugin-tree host))
+
 (defun bootstrap-activate-plugin-tree
     (host &key (plugin-tree nil plugin-tree-supplied-p) (start t))
   "Activate the effective profile plugin TREE on HOST.

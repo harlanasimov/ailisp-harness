@@ -112,7 +112,13 @@ ids contributed or observed by the plugin without duplicating tool handlers."))
    (tool-executor :initarg :tool-executor :initform nil
                   :accessor builtin-tools-plugin-executor)
    (auto-register-p :initarg :auto-register-p :initform t
-                    :reader builtin-tools-plugin-auto-register-p))
+                    :reader builtin-tools-plugin-auto-register-p)
+   (web-config :initarg :web-config :initform nil
+               :accessor builtin-tools-plugin-web-config)
+   (web-transport :initarg :web-transport :initform nil
+                  :accessor builtin-tools-plugin-web-transport)
+   (web-search-function :initarg :web-search-function :initform nil
+                        :accessor builtin-tools-plugin-web-search-function))
   (:documentation "Core plugin registering the first-party built-in tool set.
 
 Definitions are contributed as scoped :TOOL entries when the kernel root scope
@@ -147,8 +153,13 @@ owned by the plugin."))
           (workspace-directory nil workspace-directory-supplied-p)
           (additional-roots nil additional-roots-supplied-p)
           (shell-executable nil shell-executable-supplied-p)
-          (auto-register-p nil auto-register-p-supplied-p))
+          (auto-register-p nil auto-register-p-supplied-p)
+          web-config web-transport web-search-function)
   "Create the built-in core built-in tools plugin."
+  (when (and web-config (not (typep web-config 'web-config)))
+    (error 'builtin-tool-error
+           :reason (format nil "Web config must be NIL or a WEB-CONFIG, got ~S."
+                           web-config)))
   (let ((auto-p (if auto-register-p-supplied-p auto-register-p t)))
     (make-instance 'builtin-tools-core-plugin
                    :id id
@@ -158,6 +169,9 @@ owned by the plugin."))
                    :manifest-version 1
                    :service service
                    :auto-register-p auto-p
+                   :web-config web-config
+                   :web-transport web-transport
+                   :web-search-function web-search-function
                    :config
                    (list :workspace-root (if workspace-root-supplied-p
                                              workspace-root nil)
@@ -270,6 +284,11 @@ owned by the plugin."))
                   :content-store content-store
                   :attachment-store attachment-store
                   :execution-runtime execution-runtime
+                  :web-config (or (builtin-tools-plugin-web-config plugin)
+                                  (make-web-config))
+                  :web-transport (builtin-tools-plugin-web-transport plugin)
+                  :web-search-function
+                  (builtin-tools-plugin-web-search-function plugin)
                   :shell-executable shell-executable))
           (let ((added (or (%builtin-plugin-contribute-tool
                             registry executor root-scope entry)

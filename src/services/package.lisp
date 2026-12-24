@@ -6,6 +6,7 @@
                 #:+ailisp-harness-commit+
                 #:kernel
                 #:kernel-root-scope
+                #:kernel-service-registry
                 #:context
                 #:plugin-descriptor-id)
   (:import-from #:ailh-boot
@@ -23,10 +24,12 @@
                 #:bootstrap-host-mode-services
                 #:bootstrap-load-plugins
                 #:bootstrap-activate-plugin-tree
+                #:bootstrap-adopt-plugin-tree
                 #:bootstrap-start
                 #:bootstrap-shutdown
                 #:bootstrap-shutdown-p
                 #:bootstrap-plugin-tree
+                #:bootstrap-plugin-tree-rows
                 #:bootstrap-host-health
                 #:bootstrap-host-diagnostics
                 #:bootstrap-register-service
@@ -127,6 +130,48 @@
                 #:runtime-config-workspace-root
                 #:runtime-config-workspace-directory
                 #:runtime-config-additional-roots
+                #:runtime-config-id
+                #:runtime-config-instruction-filenames
+                #:runtime-config-instruction-max-file-bytes
+                #:runtime-config-instruction-max-total-bytes
+                #:runtime-config-sandbox-mode
+                #:runtime-config-approval-policy
+                #:runtime-config-allow-network-p
+                #:runtime-config-mcp-servers
+                #:runtime-config-lsp-servers
+                #:runtime-config-subagent-max-active
+                #:runtime-config-subagent-max-depth
+                #:runtime-config-enabled-tools
+                #:runtime-config-disabled-tools
+                #:runtime-config-web
+                #:runtime-config-terminal
+                #:runtime-config-run-code
+                #:runtime-config-worktrees
+                #:runtime-config-context-window
+                #:runtime-config-output-reserve
+                #:runtime-config-pressure-threshold
+                #:runtime-config-critical-threshold
+                #:runtime-config-keep-recent-turns
+                #:runtime-config-keep-recent-events
+                #:runtime-config-prune-tool-results-p
+                #:runtime-config-keep-recent-tool-results
+                #:runtime-config-max-summary-chars
+                #:runtime-config-spill-max-inline-bytes
+                #:runtime-config-spill-preview-bytes
+                #:runtime-config-spill-enabled-p
+                #:runtime-config-artifact-directory
+                #:runtime-config-attachment-directory
+                #:runtime-config-attachment-max-files
+                #:runtime-config-attachment-max-image-bytes
+                #:runtime-config-attachment-max-file-bytes
+                #:runtime-config-attachment-max-total-bytes
+                #:runtime-config-bundle-enabled-p
+                #:runtime-plugin-skill-layers
+                #:runtime-plugin-workflow-directories
+                #:runtime-plugin-subagent-session-backend
+                #:make-runtime-mcp-sampling-handler
+                #:install-runtime-capability-registry
+                #:make-runtime-capability-registry
                 #:runtime-budget-registry
                 #:runtime-orchestration
                 #:runtime-skill-text

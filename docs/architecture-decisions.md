@@ -8738,3 +8738,79 @@ lifecycle cleanup.
   (`ailh-agent` 277 to 282, `ailh-agent-lifecycle` 169 to 172, `ailh-runtime`
   154 to 173); service contracts remain 55 (55 active, 0 reserved, 0 planned)
   with 23 protected contracts and 0 boundary/service-contract violations.
+
+## ADR-0173: Keep runtime as host assembly coordinator with contract-based core service resolution
+
+**Status:** Accepted (AP5-01)
+
+**Context:** ADR-0157/0160 introduced the bootstrap host and host-mode service
+resolution, and ADR-0164–0172 moved core capabilities into built-in plugins with
+kernel service contracts. However, `load-headless-profile` still created the
+runtime before loading/starting the profile plugin tree, and `make-runtime`
+directly constructed replaceable components (or used the capability registry as
+the primary resolution path) when plugins were not started. AP5-01 required an
+explicit architectural decision about runtime's role, removal of hardwired
+component construction from production boot, and restricting
+`runtime-capability-registry` to a compatibility bridge.
+
+**Decision:**
+
+1. `ailh-runtime` remains a **host assembly coordinator**, not a core runtime
+   plugin: it spans domain and product layers, owns per-agent factory/scope
+   composition and legacy profile configuration compatibility, and must remain
+   usable by embedders/tests without requiring a plugin tree. No
+   `:core/runtime` plugin or service contract is added.
+2. Production profile boot (`load-headless-profile`) builds the runtime
+   configuration, installs the compatibility capability registry bridge,
+   translates runtime/profile configuration into an effective plugin-row tree
+   (`compose-runtime-profile-plugin-tree` in `src/services/host-composition.lisp`),
+   adopts that tree on the bootstrap host (`bootstrap-adopt-plugin-tree`), and
+   activates/starts the plugin tree before creating the runtime. The translated
+   rows configure workspace instructions, context budgets/compaction/spill,
+   security/execution approval policy and execution configs, tool executor
+   policy/sandbox, model gateway, agent manager, built-in tools/web config,
+   skill layers, workflow directories, subagent limits/backend, and MCP/LSP
+   servers/sampling. Explicit row config overrides generated values; default
+   non-explicit trees receive runtime-enabled builtin/orchestration/MCP/LSP
+   rows, while explicit profile trees (including explicit empty trees and
+   `:start-plugins` semantics) remain authoritative.
+3. `make-runtime` accepts an optional `:service-registry` and resolves
+   replaceable core components through kernel service contracts first
+   (`%runtime-service-component`), validating contract version and component
+   type. `runtime-capability-registry` and compatibility context bindings are
+   mirrors/fallbacks only; direct construction fallback remains for legacy
+   standalone callers and explicit trees whose services were not started.
+   `compose-host-runtime`/`compose-host-runtime-for-overrides` pass the host
+   kernel service registry in production paths.
+4. Plugin injection surfaces were extended without changing service IDs,
+   contract versions, or package edges: built-in tools accept runtime web
+   config/transport/search injection; execution core accepts terminal/run-code/
+   worktree runtime configs; skills accepts precomputed runtime layers;
+   attachment memory/file providers accept bounded-store limits; storage
+   providers switch to file providers when artifact/attachment directories are
+   configured while preserving explicit row replacement.
+5. Add `t/plugins/runtime-host-composition-tests.lisp` (suite
+   `:ailh-runtime-host-composition`) covering production profile boot and
+   plugin service identity, translated config values, explicit row precedence,
+   explicit-empty-tree compatibility fallback, capability bridge parity, and
+   service type/fallback validation.
+
+**Consequences:**
+
+- Default production profile boot no longer directly constructs replaceable
+  core services: the bootstrap host plugin tree starts core plugins first and
+  runtime components resolve to the same plugin service objects. Diagnostics
+  and health inspect the adopted effective tree.
+- Explicit plugin trees, legacy direct `make-runtime`/`make-headless-profile`
+  callers, `runtime-capability-plugin`, `runtime-capability-registry` mirror
+  values, and plugin-directory discovery remain compatible. Hardwired
+  constructor paths remain only as compatibility fallbacks for callers that do
+  not supply a service registry or whose explicit tree does not start the
+  relevant plugin.
+- Adds one `ailh-boot` export (`bootstrap-adopt-plugin-tree`, 137 to 138) and
+  four `ailh-runtime` exports (177 total: skill layers, workflow directories,
+  subagent session backend, MCP sampling helper). Production metrics become 38
+  packages, 216 edges, 0 cycles, 5865 exports, 443 production source files, and
+  124253 production lines; service contracts remain 55 (55 active, 0 reserved,
+  0 planned) with 23 protected contracts and 0 boundary/service-contract
+  violations.

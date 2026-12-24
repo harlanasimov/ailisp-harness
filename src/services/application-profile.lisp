@@ -123,7 +123,10 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
                      (compose-host-runtime-for-overrides
                       (headless-profile-context base)
                       (%service-runtime-config-for-options
-                       (runtime-config old-runtime) options))
+                       (runtime-config old-runtime) options)
+                      :service-registry
+                      (kernel-service-registry
+                       (headless-profile-kernel base)))
                      old-runtime))
                (profile
                  (%clone-headless-profile

@@ -383,7 +383,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): service-owned conditions/UI error classification/control error translation, headless profiles over management composition/safe reader/directory helpers with `service-read-profile-file`, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, public human-command/control-client/query-command/console facades, auth-token/protocol-version helpers, `service-format-health-report`/`service-format-plugin-report`, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
-| `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, per-agent child scope/context and preset overrides, effective config/diagnostics (including tracked agents), agent disposal, and transitional built-in core capability plugin factories referenced by the bootstrap catalog |
+| `ailh-runtime` | Standalone runtime host assembly coordinator (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), compatibility capability registry bridge, kernel service-contract resolution and runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, per-agent child scope/context and preset overrides, effective config/diagnostics (including tracked agents), agent disposal, and compatibility built-in core capability plugin factories referenced by the bootstrap catalog |
 | `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, `default-profile-path` for opt-in XDG profile discovery, shared `config-layer`-based layered profile composition via `resolve-config-layers`, kernel configuration protocol implementation on `profile-composition`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp/provider model listing), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-plugin-hello` | Reference plugin, greeting service contract, scoped contribution, and typed event listener |
@@ -698,7 +698,7 @@ cannot satisfy or pollute a system.
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools; AP4-04 plugins (`plugin.lisp`) publish `:mcp-manager` (root-scoped MCP tools/instructions) and `:lsp-manager` with failed-server isolation and manager-close cleanup |
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`, AP4-06 `plugin` orchestration runtime/tool plugin); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
-| `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `time-context`, `config`, `capabilities`, `runtime`, `agent-preset`, `agent-scope`, `runtime-report`): Profile v2 runtime config/schema, current date/time prompt context, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, per-agent presets and owned child scope/context overlays, agent tracking/disposal, effective config, and reports |
+| `ailh-runtime` | `src/runtime/` | Standalone runtime host assembly coordinator (`package`, `conditions`, `config-normalize`, `time-context`, `config`, `capabilities`, `runtime`, `agent-preset`, `agent-scope`, `runtime-report`): Profile v2 runtime config/schema, current date/time prompt context, compatibility capability bridge, kernel service-registry resolution (`:service-registry`), system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, per-agent presets and owned child scope/context overlays, agent tracking/disposal, effective config, and reports |
 | `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, `default-profile-path`/`default-profile-paths` under XDG config or legacy `$HOME/.ailisp-harness/`, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy `$HOME/.ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
 | `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
 | `ailh-services` | `src/services/` | Standalone application facade (`package`, `conditions`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports |
@@ -5350,17 +5350,34 @@ runtime, and capability modules never import it.
   records whether the window is `:profile`, `:model-capability`, `:default`, or
   `:model-capability-capped`. The schema fallback default is 32768, and the
   primary agent `max-turns` default is 24 (TUI composition 32).
-- `make-runtime` resolves the prompt registry through the runtime capability
-  bridge (which receives the `:core/prompt-registry` plugin registry when
-  active), prefers matching `:workspace-instructions`, `:context-budgets`,
-  `:context-compaction`, and `:context-spill` plugin services for the workspace
-  loader, budget registry, and policies, and otherwise retains direct
-  construction fallbacks; it also resolves content store (file store in the
-  resolved cache artifacts directory by default; explicit `nil` for
-  `:artifact-directory` selects memory), skill registry, tool
-  registry/executor with sandbox policy and approval policy, and starts MCP/LSP
-  managers. Per-server manager errors are isolated and reported by
-  `runtime-diagnostics`; `runtime-close` closes managers idempotently.
+- `make-runtime` accepts an optional `:service-registry` (the bootstrap host
+  kernel service registry in production profile boot). It resolves prompt
+  registry, workspace instructions, context budgets/compaction/spill, content
+  and attachment stores, security/execution services, tool
+  registry/executor, model gateway, agent manager, skills/workflow/subagent,
+  orchestration runtime, and MCP/LSP managers through plugin service contracts
+  first, validating contract version and component type. The
+  `runtime-capability-registry` and context bindings remain a compatibility
+  bridge and fallback for legacy/standalone callers; direct construction
+  fallback is used only when a service is absent (explicit partial/empty trees
+  or callers without a service registry). It derives MCP/LSP manager behavior
+  and skill/workflow/orchestration wiring from resolved services and starts
+  compatibility MCP/LSP managers only when no plugin manager is present.
+  Per-server manager errors are isolated and reported by `runtime-diagnostics`;
+  `runtime-close` closes managers idempotently.
+- **Production profile host composition (AP5-01):** `load-headless-profile`
+  builds the runtime configuration before assembly, installs the compatibility
+  capability bridge, translates runtime config into effective core plugin row
+  config (`compose-runtime-profile-plugin-tree`) — preserving explicit row
+  config overrides, selecting file storage providers when artifact/attachment
+  directories are configured, and adding runtime-enabled builtin/orchestration/
+  MCP/LSP rows for default non-explicit trees — then activates/starts the
+  bootstrap host plugin tree before creating the runtime with the kernel service
+  registry. Explicit profile trees remain authoritative (including explicit
+  empty trees and `:start-plugins` semantics); legacy plugin-directory loading
+  and direct `make-runtime` callers stay compatible. `bootstrap-adopt-plugin-tree`
+  records the translated tree on the host so diagnostics and health inspect the
+  same tree that activates.
   `runtime-diagnostics` includes a `:readiness` summary (per-MCP status,
   usable/ready flags, reason/message; web fetch/search status, credential env
   availability boolean, network policy and degradation reason) and adds
@@ -5713,8 +5730,10 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   registry before invoking the mode launcher and exposes them via
   `bootstrap-host-mode-services`. `services/host-composition.lisp` is the only
   service module assembling control plane, session backend, runtime, and
-  control host (`compose-host-profile-services`, `compose-host-control-host`);
-  entrypoints delegate to it. CLI profiles created by the CLI own their
+  control host (`compose-host-profile-services`, `compose-host-control-host`,
+  `compose-runtime-profile-plugin-tree`); entrypoints delegate to it and
+  runtime assembly receives the host kernel service registry so core plugin
+  services are resolved through contracts. CLI profiles created by the CLI own their
   bootstrap hosts and shut them down before closing owned runtimes on exit;
   supplied profile objects retain caller-owned lifecycle.
 - **Bundles:** runtime config adds `:bundles`/`:disabled-bundles` with default

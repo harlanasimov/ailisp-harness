@@ -263,7 +263,7 @@ native compatibility tests may use implementation-specific helpers directly.
   `kernel-and-services-export-budgets` in
   `t/architecture/system-boundary-tests.lisp` enforce this, including reviewed
   export ceilings of 420 symbols for `ailh-kernel` and 190 for `ailh-services`
-  (`ailh-boot` currently exports 137 symbols).
+  (`ailh-boot` currently exports 138 symbols).
 - Keep `package.lisp` definitions duplicate-free and canonically formatted:
   `production-package-definitions-are-duplicate-free-and-well-formed` in
   `t/architecture/compliance-tests.lisp` rejects duplicate imports or exports,

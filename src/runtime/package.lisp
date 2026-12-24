@@ -20,7 +20,11 @@
                 #:plugin-id
                 #:plugin-start
                 #:plugin-stop
-                #:plugin-health)
+                #:plugin-health
+                #:service-registry
+                #:service-registry-find
+                #:service-registry-resolve
+                #:service-definition-contract-version)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -408,6 +412,10 @@
    #:runtime-config-subagent-max-active
    #:runtime-config-subagent-max-depth
    #:runtime-config-subagent-session-directory
+   #:runtime-plugin-skill-layers
+   #:runtime-plugin-workflow-directories
+   #:runtime-plugin-subagent-session-backend
+   #:make-runtime-mcp-sampling-handler
    ;; M23 orchestration runtime
    #:runtime-skill-catalog
    #:runtime-workflow-registry

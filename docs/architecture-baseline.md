@@ -50,7 +50,8 @@ contribution resolution (ADR-0165), storage core plugins/provider backends
 context/system-prompt core plugins (ADR-0168), tools/built-ins/MCP-LSP core
 plugins (ADR-0169), agent registry/loop/lifecycle core plugins (ADR-0170), and
 workflow/orchestration/skills/scheduler/subagent core plugins (ADR-0171), and
-per-agent scope/context isolation, presets, and disposal (ADR-0172) from
+per-agent scope/context isolation, presets, and disposal (ADR-0172), and the
+host runtime composition/service-resolution cutover (ADR-0173) from
 the current production tree:
 
 | Metric | Baseline |
@@ -58,9 +59,9 @@ the current production tree:
 | Production packages | 38 |
 | Package dependency edges | 216 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5860 |
+| Total exported symbols | 5865 |
 | Production Lisp source files | 443 |
-| Production Lisp source | 123720 |
+| Production Lisp source | 124253 |
 
 ## 3. Per-package export counts
 
@@ -80,14 +81,14 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-services` | 190 |
 | `ailh-integrations` | 187 |
 | `ailh-platform` | 180 |
+| `ailh-runtime` | 177 |
 | `ailh-security` | 175 |
 | `ailh-agent-lifecycle` | 172 |
 | `ailh-session` | 167 |
 | `ailh-context` | 155 |
-| `ailh-runtime` | 173 |
 | `ailh-transport` | 151 |
 | `ailh-execution-adapters` | 149 |
-| `ailh-boot` | 137 |
+| `ailh-boot` | 138 |
 | `ailh-content` | 130 |
 | `ailh-workflow` | 106 |
 | `ailh-observability` | 105 |
@@ -387,7 +388,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP4-06; originally captured at AP0-03):
+Latest baseline (refreshed at AP5-01; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -406,9 +407,9 @@ Latest baseline (refreshed at AP4-06; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5860 |
+| Total exported symbols | 5865 |
 | Production Lisp source files | 443 |
-| Production Lisp source lines | 123720 |
+| Production Lisp source lines | 124253 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -643,6 +644,21 @@ source files and 123720 production lines (`ailh-agent` 277 to 282,
 `ailh-agent-lifecycle` 169 to 172, `ailh-runtime` 154 to 173); service
 contracts remain 55 (55 active, 0 reserved, 0 planned) with 23 protected
 contracts and 0 boundary/service-contract violations.
+
+AP5-01 keeps `ailh-runtime` as a host assembly coordinator and moves production
+profile composition onto the bootstrap host/plugin tree. `load-headless-profile`
+translates runtime configuration into core plugin rows, activates and starts
+the effective tree before creating the runtime, and passes the kernel service
+registry to `make-runtime`; `make-runtime` resolves plugin services through
+contracts with the runtime capability registry retained only as a compatibility
+bridge/fallback. Explicit plugin trees, legacy direct `make-runtime` callers,
+and compatibility plugin bridges remain supported. Boot/tree adoption adds one
+`ailh-boot` export (`137` to `138`) and runtime host helpers add four
+`ailh-runtime` exports (`173` to `177`). The graph remains 38 packages, 216
+edges, and 0 cycles with 5865 exports across 443 production source files and
+124253 production lines; service contracts remain 55 (55 active, 0 reserved, 0
+planned) with 23 protected contracts and 0 boundary/service-contract
+violations.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

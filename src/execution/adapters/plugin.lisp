@@ -49,7 +49,13 @@
    (execution-service :initarg :execution-service :initform nil
                       :accessor execution-core-plugin-execution-service)
    (security-manager :initarg :security-manager :initform nil
-                     :accessor execution-core-plugin-security-manager))
+                     :accessor execution-core-plugin-security-manager)
+   (terminal-config :initarg :terminal-config :initform nil
+                    :accessor execution-core-plugin-terminal-config)
+   (run-code-config :initarg :run-code-config :initform nil
+                    :accessor execution-core-plugin-run-code-config)
+   (worktree-config :initarg :worktree-config :initform nil
+                    :accessor execution-core-plugin-worktree-config))
   (:documentation "Protected core plugin providing the :EXECUTION advanced
 execution service over the injected :EXECUTION-SERVICE and :SECURITY-MANAGER.
 
@@ -71,8 +77,21 @@ remain the only path that registers backends; it bridges the legacy runtime
     (&key (id :core/execution) (version +ailisp-harness-version+)
           (workspace-root nil workspace-root-supplied-p)
           (workspace-directory nil workspace-directory-supplied-p)
-          (execution nil))
+          (execution nil)
+          terminal-config run-code-config worktree-config)
   "Create the protected built-in advanced execution core plugin."
+  (when (and terminal-config (not (typep terminal-config 'terminal-config)))
+    (error 'execution-error
+           :reason (format nil "Execution plugin terminal config must be NIL or a TERMINAL-CONFIG, got ~S."
+                           terminal-config)))
+  (when (and run-code-config (not (typep run-code-config 'run-code-config)))
+    (error 'execution-error
+           :reason (format nil "Execution plugin run-code config must be NIL or a RUN-CODE-CONFIG, got ~S."
+                           run-code-config)))
+  (when (and worktree-config (not (typep worktree-config 'worktree-config)))
+    (error 'execution-error
+           :reason (format nil "Execution plugin worktree config must be NIL or a WORKTREE-CONFIG, got ~S."
+                           worktree-config)))
   (make-instance 'execution-core-plugin
                  :id id
                  :name "Core execution plugin"
@@ -82,6 +101,9 @@ remain the only path that registers backends; it bridges the legacy runtime
                  :trusted-p t
                  :permissions '(:execution)
                  :execution execution
+                 :terminal-config terminal-config
+                 :run-code-config run-code-config
+                 :worktree-config worktree-config
                  :depends-on '(:core/security-manager :core/execution-service)
                  :service-contracts
                  (list (list :id :execution
@@ -142,6 +164,12 @@ remain the only path that registers backends; it bridges the legacy runtime
                  (make-advanced-execution
                   :workspace-root workspace-root
                   :workspace-directory workspace-directory
+                  :terminal-config (or (execution-core-plugin-terminal-config plugin)
+                                       (make-terminal-config))
+                  :run-code-config (or (execution-core-plugin-run-code-config plugin)
+                                       (make-run-code-config))
+                  :worktree-config (or (execution-core-plugin-worktree-config plugin)
+                                       (make-worktree-config))
                   :browser-adapter browser-adapter
                   :computer-use-adapter computer-use-adapter
                   :execution-service service

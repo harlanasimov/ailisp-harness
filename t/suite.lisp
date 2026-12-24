@@ -488,3 +488,7 @@ Return true when all tests pass."
 (def-suite :ailh-agent-scope-isolation
   :in :ailh
   :description "AP4-07 per-agent context/scope isolation, preset overrides, and disposal tests.")
+
+(def-suite :ailh-runtime-host-composition
+  :in :ailh
+  :description "AP5-01 host composition, service resolution, and runtime compatibility bridge tests.")

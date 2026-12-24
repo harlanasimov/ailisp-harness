@@ -233,6 +233,7 @@
    #:bootstrap-load-plugins
    #:bootstrap-load-core-plugin-bundles
    #:bootstrap-activate-plugin-tree
+   #:bootstrap-adopt-plugin-tree
    #:bootstrap-start
    #:bootstrap-shutdown
    #:bootstrap-shutdown-p

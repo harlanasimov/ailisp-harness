@@ -636,6 +636,41 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP5-01:
+
+- Kept `ailh-runtime` as a host assembly coordinator rather than adding a core
+  runtime plugin/service; production profile boot now owns plugin-tree
+  composition and passes kernel service resolution into runtime assembly.
+- `load-headless-profile` installs the compatibility runtime capability
+  bridge, translates runtime/profile configuration into core plugin row config
+  (including workspace/instructions, context budgets/compaction/spill,
+  security/execution approval policy and execution configs, tool executor
+  policy/sandbox, model gateway, agent manager, builtin web config, skill
+  layers, workflow directories, subagent limits/backend, MCP/LSP servers and
+  sampling), adopts the translated tree on the bootstrap host, and activates
+  or starts core plugins before runtime creation. Explicit plugin trees remain
+  authoritative; default trees gain runtime-enabled builtin/orchestration/MCP/
+  LSP rows while explicit rows keep config precedence.
+- Added `bootstrap-adopt-plugin-tree` and runtime helper exports for skill
+  layers, workflow directories, subagent session backend, and MCP sampling.
+  `make-runtime` accepts `:service-registry` and resolves prompt/context,
+  storage, security/execution, tools/executor, model-gateway, agent-manager,
+  workflow/subagent, orchestration, and integration services through kernel
+  service contracts; `runtime-capability-registry` remains a compatibility
+  mirror/fallback only. Legacy direct `make-runtime`, default/empty explicit
+  trees, and capability plugins remain compatible.
+- Extended plugin injection surfaces for builtin web config/transport/search,
+  execution terminal/run-code/worktree configs, skill layers, and attachment
+  provider limits without changing service IDs or contract versions.
+- Added `t/plugins/runtime-host-composition-tests.lisp` (suite
+  `:ailh-runtime-host-composition`) covering production profile plugin start
+  and service identity, translated config values, explicit row precedence,
+  explicit-empty-tree fallback, capability bridge parity, and service
+  type/fallback validation. Production metrics become 38 packages, 216 edges,
+  0 cycles, 5865 exports, 443 source files, and 124253 lines (`ailh-boot` 137
+  to 138, `ailh-runtime` 173 to 177); service contracts remain 55 (55 active,
+  23 protected).
+
 Delivered AP4-07:
 
 - `runtime-create-agent` now always creates an owned child context and child
@@ -1066,7 +1101,7 @@ bootstrap host plus plugin tree the default runtime path.
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| AP5-01 | Decide whether runtime is a host assembly coordinator or a core runtime plugin; remove hardwired `make-runtime` construction of replaceable core components from production paths; keep `runtime-capability-registry` only as a compatibility bridge. | P0 | L | AP4 | Production boot no longer directly constructs all core services; consumers resolve services through contracts; legacy profile behavior stays compatible. | Planned |
+| AP5-01 | Decide whether runtime is a host assembly coordinator or a core runtime plugin; remove hardwired `make-runtime` construction of replaceable core components from production paths; keep `runtime-capability-registry` only as a compatibility bridge. | P0 | L | AP4 | Production boot no longer directly constructs all core services; consumers resolve services through contracts; legacy profile behavior stays compatible. | Done |
 | AP5-02 | Split `ailh-services` responsibilities into host-facing application services and/or application plugins; preserve public service APIs while removing dependencies on concrete capability classes. | P1 | L | AP5-01 | CLI/control calls use host/service resolution; architecture guards show no forbidden edges; public behavior and errors remain compatible. | Planned |
 | AP5-03 | Route control, ACP, Emacs, and CLI entrypoints through the bootstrap host; expose plugin tree, service providers, waiting reasons, effective config, and health through public inspect/diagnostics. | P1 | L | AP5-02 | `run`, `chat`, `serve`, control, and Emacs workflows pass; existing wire schemas remain compatible; `--dump-config` shows the effective tree. | Planned |
 | AP5-04 | Add compatibility adapters and deprecation diagnostics for old profile fields, `plugin-directory`, and `runtime-capability-plugin`; define removal conditions and a migration window. | P1 | M | AP5-03 | Existing examples boot and report migration guidance; new examples use plugin rows/tree; docs define the deprecation path. | Planned |
@@ -1122,6 +1157,7 @@ Parallel opportunities:
   AP4-02 security service contracts are drafted; contract-owning changes land
   first.
 - AP4-07 per-agent scope was delivered after AP1-04/AP1-05 and AP4-05.
+- AP5-01 host runtime composition and service resolution was delivered after AP4.
 - AP6 tasks can start after their AP5 dependency is green; do not defer
   security/trust work to only the end, since AP2-05 defines protected services.
 
