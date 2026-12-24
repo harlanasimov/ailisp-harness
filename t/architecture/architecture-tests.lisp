@@ -1446,7 +1446,7 @@
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
                       "ailh-product-adapter" "ailh-runtime" "ailh-management"
                       "ailh-control" "ailh-services" "ailh-protocols" "ailh-cli"
-                      "ailh-product" "ailh-plugin-example" "ailh-tests"))
+                      "ailh-product" "ailh-plugin-hello" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)
       (when (or (string= name "ailh")
@@ -1462,7 +1462,7 @@
                       "ailh.tools" "ailh.agent" "ailh.session"
                       "ailh.agent.lifecycle" "ailh.orchestration"
                       "ailh.integrations" "ailh.control" "ailh.cli"
-                      "ailh.product" "ailh.tests" "ailh.plugin.example"))
+                      "ailh.product" "ailh.tests" "ailh.plugin.hello"))
       (is (null (asdf:find-system legacy nil))
           "dotted legacy ASDF system name ~A must not be registered" legacy))
     (dolist (name registered)
@@ -1484,16 +1484,16 @@
   (dolist (legacy '("LISP-HARNESS" "LISP-HARNESS.KERNEL"
                     "LISP-HARNESS.EVENT.REGISTRY" "LISP-HARNESS.EXECUTION.CORE"
                     "LISP-HARNESS.EXECUTION.ADAPTERS" "LISP-HARNESS.AGENT.LIFECYCLE"
-                    "LISP-HARNESS.LLM.PROVIDERS" "LISP-HARNESS.PLUGIN.EXAMPLE"
+                    "LISP-HARNESS.LLM.PROVIDERS" "LISP-HARNESS.PLUGIN.HELLO"
                     "LISP-HARNESS.TESTS"
                     "AILH.KERNEL" "AILH.EVENT.REGISTRY" "AILH.EXECUTION.CORE"
                     "AILH.EXECUTION.ADAPTERS" "AILH.AGENT.LIFECYCLE"
-                    "AILH.LLM.PROVIDERS" "AILH.PLUGIN.EXAMPLE" "AILH.TESTS"))
+                    "AILH.LLM.PROVIDERS" "AILH.PLUGIN.HELLO" "AILH.TESTS"))
     (is (null (find-package legacy))
         "legacy package name ~A must not exist" legacy))
   (dolist (name '("AILH-KERNEL" "AILH-EVENT-REGISTRY" "AILH-EXECUTION-CORE"
                   "AILH-EXECUTION-ADAPTERS" "AILH-AGENT-LIFECYCLE"
-                  "AILH-LLM-PROVIDERS" "AILH-PLUGIN-EXAMPLE" "AILH-TESTS"))
+                  "AILH-LLM-PROVIDERS" "AILH-PLUGIN-HELLO" "AILH-TESTS"))
     (is (not (null (find-package name)))
         "expected canonical kebab-case package ~A" name))
   (dolist (package (list-all-packages))

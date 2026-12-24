@@ -175,7 +175,7 @@ ADR-0101; historical extraction stages are documented in
 | L4 Experience and operations | `cli` / `emacs` / `devtools` / `testing` | `src/cli/`, `emacs/`, future `src/devtools/` (`ailh-devtools`), future `src/testing/` (`ailh-testing`) | R5-06: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`; reports/queries stay separate from human commands, Emacs consumes the public protocol client; M38 workbench/testing consume public services/protocols and read APIs; see [Future RFC Module Map](future-module-map.md) |
 | L4 Experience and operations | tests and operations | `t/`, `scripts/` | Mirror target modules in tests; keep tooling offline and deterministic |
 | Product umbrella | `product` | `ailh.asd`, `ailh-product` | Umbrella only; no business logic |
-| Example plugin | `ailh-plugin-example` | `examples/plugins/example/` | Isolated example; not a core capability |
+| Reference plugin | `ailh-plugin-hello` | `examples/plugins/hello/` | Loadable reference plugin; not a core capability |
 
 ### Allowed import directions
 
@@ -336,7 +336,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-runtime` | Standalone runtime composition root (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), capability registry, runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, effective config/diagnostics |
 | `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, `default-profile-path` for opt-in XDG profile discovery, shared `config-layer`-based layered profile composition via `resolve-config-layers`, kernel configuration protocol implementation on `profile-composition`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp/provider model listing), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
-| `ailh-plugin-example` | Example plugin and its greeting service |
+| `ailh-plugin-hello` | Reference plugin, greeting service contract, scoped contribution, and typed event listener |
 | `ailh-tests` | FiveAM test suites and runner, including protocol, orchestration, security/execution, and application/control/observability contract/conformance suites |
 
 Each package exports only its public API. Internal helpers are prefixed with `%`
@@ -654,8 +654,8 @@ cannot satisfy or pollute a system.
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, reports, human commands, handlers, and transports; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-product` | all production module systems | Complete product umbrella depending exactly on all 31 production module systems above |
-| `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-example`, and FiveAM |
-| `ailh-plugin-example` | `examples/plugins/example/` | Isolated example plugin |
+| `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-hello`, and FiveAM |
+| `ailh-plugin-hello` | `examples/plugins/hello/` | Loadable reference plugin (`package`, `hello`) |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
 | `scripts/ailisp-harness` | `scripts/` | Executable shell/ASDF wrapper for `ailh-cli:cli-main` |
 | `scripts/*` | `scripts/` | Benchmark, coverage gate, reproducible archive/executable builders, release smoke checks, and `check.sh` orchestration |
@@ -1439,8 +1439,8 @@ Repository assets outside the production systems are grouped by purpose
   research),
   `examples/skills/` (copyable `skill.sexp` skill directories such as
   `equity-research`),
-  `examples/plugins/example/` (loadable `ailh-plugin-example` plugin used by
-  documentation and loader tests), and `examples/market-data-mcp/` (local
+  `examples/plugins/hello/` (loadable `ailh-plugin-hello` reference plugin used
+  by documentation and tests), and `examples/market-data-mcp/` (local
   credential wrapper example). See [`examples/README.md`](../examples/README.md).
 - `templates/` contains contributor scaffolding: `templates/new-module/` is the
   minimal new-module template copied into a production module and validated by
@@ -1609,10 +1609,10 @@ Plugins declare accepted configuration with `plugin-config-spec`, returning a
 list of entries built with `make-config-spec`:
 
 ```lisp
-(defmethod plugin-config-spec ((plugin example-plugin))
-  (list (make-config-spec :greeting
-                          :type 'string
-                          :default "Hello from the example plugin.")))
+(defmethod plugin-config-spec ((plugin hello-plugin))
+  (list (make-config-spec :greeting :type 'string :default "Hello")
+        (make-config-spec :recipient :type 'string :default "AILisp Harness")
+        (make-config-spec :punctuation :type 'string :default "!")))
 ```
 
 At instantiation, the `:config` initarg (a property list) is validated against
@@ -1706,10 +1706,14 @@ interface.
 Each plugin directory contains a `plugin.sexp` manifest. Example:
 
 ```lisp
-(:id :example
- :system "ailh-plugin-example"
- :factory "AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN"
- :description "Example plugin that publishes a greeting service while started.")
+(:id :hello
+ :system "ailh-plugin-hello"
+ :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+ :description "Reference plugin providing a configurable greeting service, scoped contribution, and typed event response."
+ :version "1.0.0"
+ :runtime-min-version "0.3.1"
+ :manifest-version 1
+ :service-contracts ((:id :hello/greeting :version "1.0")))
 ```
 
 Loading pipeline:
@@ -5497,18 +5501,29 @@ that SLY/SLIME can marshal as simple values:
   window, and buffer refresh functions are buffer-local. Loading the package
   does not alter global Emacs configuration or keybindings.
 
-### Example plugin
+### Reference plugin (`hello`)
 
-`ailh-plugin-example` demonstrates the protocol:
+`ailh-plugin-hello` (`examples/plugins/hello/`) is the reference plugin example:
 
-- `example-plugin` subclasses `plugin` and declares a `:greeting`
-  configuration spec with a string type and default.
-- `plugin-start` publishes a `greeting-service` into the context under
-  `+greeting-service-key+`.
-- `plugin-stop` removes that service.
-- `examples/plugins/example/plugin.sexp` describes how to load it.
-- The plugin lives in its own ASDF system and depends only on `ailh`,
-  proving the kernel does not depend on plugins.
+- `hello-plugin` subclasses `plugin` and declares string configuration specs for
+  `:greeting`, `:recipient`, and `:punctuation` (defaulting to `"Hello"`,
+  `"AILisp Harness"`, and `"!"`, producing `"Hello, AILisp Harness!"`).
+- `plugin-initialize` builds a `greeting-service`; `plugin-start` publishes it
+  into the kernel context under `+greeting-service-key+`, registers the
+  `:hello/greeting` singleton service with contract version `"1.0"`, adds the
+  scoped contribution `:hello`/`:greeting`, registers a reversible context
+  cleanup effect, and listens for `:hello/greet` typed events (optional
+  `:recipient` data; returns the formatted greeting).
+- `plugin-stop` removes the context entry and clears the service slot; plugin
+  scope disposal removes the service registry entry, contribution, listener, and
+  context effect. `plugin-health` reports `:healthy` while started with the
+  published service present and `:degraded` otherwise.
+- `examples/plugins/hello/plugin.sexp` declares version `1.0.0`, runtime minimum
+  version `0.3.1`, manifest version `1`, and the `:hello/greeting` service
+  contract.
+- The plugin lives in its own ASDF system (`ailh-plugin-hello`) depending only
+  on `ailh-kernel`, proving the kernel does not depend on plugins; loader,
+  introspection, management, and architecture tests exercise it.
 
 ## Error model
 

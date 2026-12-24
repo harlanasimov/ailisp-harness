@@ -17,9 +17,14 @@ configuration templates, grouped by purpose:
   citations, facts/inferences/risks, and not-investment-advice boundaries); copy
   it to `$XDG_CONFIG_HOME/ailisp-harness/skills/equity-research/` or point a
   profile's `:skill-directories` at `examples/skills/`.
-- `plugins/example/` — loadable example plugin system
-  (`ailh-plugin-example`), used by documentation and tests to demonstrate the
-  plugin protocol.
+- `plugins/hello/` — loadable reference plugin system (`ailh-plugin-hello`).
+  The `:hello` plugin demonstrates declarative configuration (`:greeting`,
+  `:recipient`, `:punctuation`), lifecycle hooks, context and service
+  registration (`:hello/greeting`), scoped contributions, typed event handling
+  (`:hello/greet`), health reporting, and reversible cleanup. Add future plugin
+  examples as sibling directories under `examples/plugins/<name>/` with their
+  own ASDF system and `plugin.sexp` manifest; see
+  `plugins/hello/README.md` for loading, configuration, and copying guidance.
 - `market-data-mcp/` — local credential wrapper example for a market-data MCP
   server.
 

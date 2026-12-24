@@ -38,9 +38,10 @@
         "example plugins belong under examples/plugins/")
     (dolist (relative '("examples/README.md"
                         "examples/market-data-mcp/market-data-mcp-wrapper.sh.example"
-                        "examples/plugins/example/package.lisp"
-                        "examples/plugins/example/example.lisp"
-                        "examples/plugins/example/plugin.sexp"
+                        "examples/plugins/hello/README.md"
+                        "examples/plugins/hello/package.lisp"
+                        "examples/plugins/hello/hello.lisp"
+                        "examples/plugins/hello/plugin.sexp"
                         "examples/profiles/equity-research.sexp.example"
                         "examples/profiles/live-acceptance-deepseek.sexp.example"
                         "examples/profiles/live-acceptance-openai.sexp.example"
@@ -52,8 +53,8 @@
       (is (probe-file (%compliance-file relative))
           "example/template asset ~A is missing" relative))
     (let ((asd (uiop:read-file-string
-                (%compliance-file "ailh-plugin-example.asd"))))
-      (is (search ":pathname \"examples/plugins/example\"" asd)
+                (%compliance-file "ailh-plugin-hello.asd"))))
+      (is (search ":pathname \"examples/plugins/hello\"" asd)
           "example plugin ASDF pathname must live under examples/plugins/"))))
 
 (test asdf-systems-declare-license-and-test-operation

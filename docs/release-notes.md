@@ -1,5 +1,46 @@
 # Release Notes
 
+## Unreleased — Reference `hello` plugin example
+
+### Added
+
+- Added a complete reference plugin at `examples/plugins/hello/`
+  (`ailh-plugin-hello`, plugin id `:hello`) with:
+  - declarative string configuration for `:greeting`, `:recipient`, and
+    `:punctuation` (defaulting to `Hello, AILisp Harness!`) plus config
+    validation;
+  - `plugin-initialize`, `plugin-start`, `plugin-stop`, `plugin-dispose`, and
+    `plugin-health` lifecycle hooks;
+  - context publication (`+greeting-service-key+`) with a reversible cleanup
+    effect, named service registration (`:hello/greeting`, contract `1.0`),
+    scoped contribution (`:hello`/`:greeting`), and a `:hello/greet` typed event
+    listener with optional `:recipient` data;
+  - a full `plugin.sexp` manifest with version `1.0.0`, runtime minimum
+    `0.3.1`, manifest version, service contract metadata, and a usage/copying
+    guide (`examples/plugins/hello/README.md`).
+- Added `ailh-hello-plugin` tests (37 checks) covering config defaults and
+  validation, service registry/context/scope publication, event responses,
+  health, stop cleanup, and restart state rebuilds; updated loader,
+  introspection, management store, M34 manifest fixtures, architecture
+  naming/boundary, compliance, and documentation tests/examples.
+
+### Changed
+
+- Renamed `examples/plugins/example/` (`ailh-plugin-example`) to
+  `examples/plugins/hello/` (`ailh-plugin-hello`) and updated the ASDF system,
+  package, plugin id, factory symbol, test suite, CLI examples, and active
+  documentation references. The plugin still depends only on `ailh-kernel`.
+
+### Verification
+
+- Targeted suites passed: `:ailh-hello-plugin` (37 checks), `:ailh-loader`
+  (47 checks), `:ailh-introspection` (29 checks), `:ailh-management-m24`
+  (214 checks), `:ailh-m34` (203 checks), `:ailh-architecture` (5339 checks),
+  `:ailh-docs` (18 checks), and `:ailh-compliance` (1089 checks).
+- `./scripts/check.sh` passes with zero compiler warnings, 19774 FiveAM checks
+  (19772 pass, 2 opt-in live-provider skips, 0 failures), 7 Emacs ERT tests,
+  coverage gate (66.9%), and reproducible release checks.
+
 ## Unreleased — PDF page ranges and extraction provenance
 
 ### Added
@@ -773,7 +814,7 @@
   Harness), together with matching root `.asd` files.
 - Renamed all Common Lisp packages to `ailh.*` (for example `ailh-kernel`,
   `ailh-event-registry`, `ailh-execution-core`, `ailh-agent-lifecycle`,
-  `ailh-llm-providers`, `ailh-plugin-example`) and renamed helper script
+  `ailh-llm-providers`, `ailh-plugin-hello`) and renamed helper script
   packages to dot-separated `ailh.*` names. FiveAM suite keywords and context
   keys follow the same prefix.
 - Applied a hard switch without ASDF aliases/package nicknames across systems,

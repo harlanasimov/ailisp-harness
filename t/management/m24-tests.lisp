@@ -216,24 +216,24 @@
   (m24-with-temp-dir (directory)
     (let* ((store-dir (merge-pathnames "plugins/" directory))
            (store (make-plugin-store :directory store-dir))
-           (example-dir (m24-example-plugin-directory)))
+           (hello-dir (m24-hello-plugin-directory)))
       (is (null (plugin-store-descriptors store)))
-      (let ((descriptor (plugin-install store example-dir)))
-        (is (eq :example (plugin-descriptor-id descriptor)))
-        (is (probe-file (merge-pathnames "example/plugin.sexp" store-dir)))
-        (is (equal '(:example)
+      (let ((descriptor (plugin-install store hello-dir)))
+        (is (eq :hello (plugin-descriptor-id descriptor)))
+        (is (probe-file (merge-pathnames "hello/plugin.sexp" store-dir)))
+        (is (equal '(:hello)
                    (mapcar #'plugin-descriptor-id
                            (plugin-store-descriptors store))))
-        (signals plugin-store-error (plugin-install store example-dir))
-        (is (eq :example
-                (plugin-descriptor-id (plugin-install store example-dir :force t))))
-        (let ((why (plugin-why store :example)))
-          (is (eq :example (getf why :id)))
-          (is (string= "ailh-plugin-example" (getf why :system)))
+        (signals plugin-store-error (plugin-install store hello-dir))
+        (is (eq :hello
+                (plugin-descriptor-id (plugin-install store hello-dir :force t))))
+        (let ((why (plugin-why store :hello)))
+          (is (eq :hello (getf why :id)))
+          (is (string= "ailh-plugin-hello" (getf why :system)))
           (is (getf why :system-available-p))
           (is (member (getf why :factory-status) '(:fbound :function) :test #'eq))
           (is (null (getf why :issues)))
-          (is (search "example/plugin.sexp" (getf why :manifest))))
+          (is (search "hello/plugin.sexp" (getf why :manifest))))
         (let ((doctor (plugin-doctor store)))
           (is (getf doctor :ok))
           (is (= 1 (length (getf doctor :plugins))))))
@@ -241,11 +241,11 @@
       (let* ((context (make-context))
              (kernel (make-kernel :context context)))
         (kernel-start kernel)
-        (let ((result (plugin-reload store :example :kernel kernel)))
+        (let ((result (plugin-reload store :hello :kernel kernel)))
           (is (getf result :reloaded-p))
           (is (not (getf result :replaced-p)))
           (is (eq :registered (getf result :status))))
-        (let* ((why (plugin-why store :example :kernel kernel))
+        (let* ((why (plugin-why store :hello :kernel kernel))
                (issues (getf why :issues)))
           (is (getf why :registered-p))
           (is (eq :registered (getf why :status)))
@@ -253,22 +253,22 @@
                       (eq :not-started (getf issue :issue)))
                     issues)))
         (is (not (getf (plugin-doctor store :kernel kernel) :ok)))
-        (let ((result (plugin-restart kernel :example)))
+        (let ((result (plugin-restart kernel :hello)))
           (is (getf result :restarted-p))
           (is (not (getf result :stopped-p)))
           (is (eq :started (getf result :status))))
-        (is (context-has-p context ailh-plugin-example:+greeting-service-key+))
-        (let ((result (plugin-restart kernel :example)))
+        (is (context-has-p context ailh-plugin-hello:+greeting-service-key+))
+        (let ((result (plugin-restart kernel :hello)))
           (is (getf result :restarted-p))
           (is (getf result :stopped-p))
           (is (eq :started (getf result :status))))
-        (let ((result (plugin-reload store :example :kernel kernel)))
+        (let ((result (plugin-reload store :hello :kernel kernel)))
           (is (getf result :replaced-p))
           (is (eq :committed (getf result :transaction-status)))
           (is (eq :started (getf result :status))))
         (let ((doctor (plugin-doctor store :kernel kernel)))
           (is (getf doctor :ok))
-          (let ((why (plugin-why store :example :kernel kernel)))
+          (let ((why (plugin-why store :hello :kernel kernel)))
             (is (getf why :registered-p))
             (is (eq :started (getf why :status)))
             (is (null (getf why :issues))))))
@@ -276,8 +276,8 @@
       (let ((descriptor
               (plugin-install-system
                store :id :sysplug
-               :system "ailh-plugin-example"
-               :factory "AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+               :system "ailh-plugin-hello"
+               :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
                :description "System-backed plugin")))
         (is (eq :sysplug (plugin-descriptor-id descriptor)))
         (let ((why (plugin-why store :sysplug)))
@@ -286,47 +286,47 @@
           (is (null (getf why :issues)))))
       (signals plugin-store-error
         (plugin-install-system store :id :sysplug
-                               :system "ailh-plugin-example"
-                               :factory "AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN"))
+                               :system "ailh-plugin-hello"
+                               :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"))
       (is (not (null (plugin-remove store :sysplug))))
       (signals plugin-store-error (plugin-remove store :sysplug))
-      ;; Remove the API-installed example so CLI add exercises installation.
-      (is (not (null (plugin-remove store :example))))
+      ;; Remove the API-installed HELLO plugin so CLI add exercises installation.
+      (is (not (null (plugin-remove store :hello))))
       ;; CLI plugin management over a local store.
       (multiple-value-bind (code output error)
-          (m21-cli-run (list "plugin" "add" (namestring example-dir)
+          (m21-cli-run (list "plugin" "add" (namestring hello-dir)
                              "--plugin-dir" (namestring store-dir))
                        :interactive-p nil)
         (declare (ignore error))
         (is (= 0 code))
-        (is (search "Plugin EXAMPLE" output)))
+        (is (search "Plugin HELLO" output)))
       (multiple-value-bind (code output error)
           (m21-cli-run (list "plugin" "list"
                              "--plugin-dir" (namestring store-dir))
                        :interactive-p nil)
         (declare (ignore error))
         (is (= 0 code))
-        (is (search "EXAMPLE" output))
-        (is (search "system=ailh-plugin-example" output)))
+        (is (search "HELLO" output))
+        (is (search "system=ailh-plugin-hello" output)))
       (multiple-value-bind (code output error)
-          (m21-cli-run (list "plugin" "why" "EXAMPLE"
+          (m21-cli-run (list "plugin" "why" "HELLO"
                              "--plugin-dir" (namestring store-dir))
                        :interactive-p nil)
         (declare (ignore error))
         (is (= 0 code))
-        (is (search "Plugin EXAMPLE" output))
-        (is (search "system: ailh-plugin-example" output)))
+        (is (search "Plugin HELLO" output))
+        (is (search "system: ailh-plugin-hello" output)))
       (multiple-value-bind (code output error)
           (m21-cli-run (list "plugin" "doctor"
                              "--plugin-dir" (namestring store-dir))
                        :interactive-p nil)
         (declare (ignore error))
         (is (= 0 code))
-        (is (search "EXAMPLE" output)))
+        (is (search "HELLO" output)))
       (multiple-value-bind (code output error)
-          (m21-cli-run (list "plugin" "add" "--system" "ailh-plugin-example"
+          (m21-cli-run (list "plugin" "add" "--system" "ailh-plugin-hello"
                              "--id" "sysplug"
-                             "--factory" "AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+                             "--factory" "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
                              "--plugin-dir" (namestring store-dir))
                        :interactive-p nil)
         (declare (ignore error))
@@ -353,25 +353,25 @@
                          :interactive-p nil)
           (declare (ignore error))
           (is (= 0 code))
-          (is (search "EXAMPLE" output))
+          (is (search "HELLO" output))
           (is (search "status=STARTED" output)))
         (multiple-value-bind (code output error)
             (m21-cli-run (list "--profile" (namestring profile)
-                               "plugin" "reload" "EXAMPLE")
+                               "plugin" "reload" "HELLO")
                          :interactive-p nil)
           (declare (ignore error))
           (is (= 0 code))
-          (is (search "Plugin EXAMPLE reloaded" output))
+          (is (search "Plugin HELLO reloaded" output))
           (is (search "replaced=T" output)))
         (multiple-value-bind (code output error)
             (m21-cli-run (list "--profile" (namestring profile)
-                               "plugin" "restart" "EXAMPLE")
+                               "plugin" "restart" "HELLO")
                          :interactive-p nil)
           (declare (ignore error))
           (is (= 0 code))
-          (is (search "Plugin EXAMPLE restarted" output))
+          (is (search "Plugin HELLO restarted" output))
           (is (search "status=STARTED" output))))
-      (is (not (null (plugin-remove store :example))))
+      (is (not (null (plugin-remove store :hello))))
       (is (null (plugin-store-descriptors store))))))
 
 (test m24-health-reload-servers-skills-and-cli
@@ -382,7 +382,7 @@
            (store (make-plugin-store :directory store-dir)))
       (ensure-directories-exist workspace)
       (m24-write-skill skills "initial" "INITIAL_SKILL")
-      (plugin-install store (m24-example-plugin-directory))
+      (plugin-install store (m24-hello-plugin-directory))
       (let* ((context (m23-provider-context
                        (make-fake-provider :id :fake :responses (list "ok"))))
              (config (runtime-config-from-profile-plist
@@ -434,7 +434,7 @@
                       (composition (compose-profile :profile-path nil
                                                     :composition :headless
                                                     :base-directory directory)))
-                 (plugin-reload store :example :kernel kernel)
+                 (plugin-reload store :hello :kernel kernel)
                  (kernel-start kernel)
                  (let* ((report (management-health-report
                                  runtime :kernel kernel :plugin-store store
@@ -451,7 +451,7 @@
                    (is (search "Kernel:" text))
                    (is (search "Plugin store:" text))
                    (is (search "Profile composition:" text)))
-                 (kernel-stop-plugin kernel :example)
+                 (kernel-stop-plugin kernel :hello)
                  (let ((report (management-health-report
                                 runtime :kernel kernel :plugin-store store)))
                    (is (not (getf report :ok)))
@@ -524,7 +524,7 @@
               (is (not (null (getf (getf data :runtime) :bundles))))
               (is (not (null (getf (getf data :runtime) :tools))))
               (is (some (lambda (plugin)
-                          (eq :example (getf plugin :id)))
+                          (eq :hello (getf plugin :id)))
                         (getf data :plugins)))))))))
 
 (test m24-profile-composition-satisfies-kernel-config-protocol

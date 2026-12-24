@@ -44,18 +44,18 @@ as modules built on top of kernel interfaces.
   through the context or dedicated plugins rather than hardwired into the
   kernel.
 
-## ADR-0003: Separate ASDF systems for core, example plugin, and tests
+## ADR-0003: Separate ASDF systems for core, reference plugin, and tests
 
 **Status:** Accepted (M0)
 
-**Context:** Putting the example plugin or tests inside the core system would
+**Context:** Putting the reference plugin or tests inside the core system would
 hide accidental coupling and bloat the runtime dependency graph.
 
 **Decision:** Define three systems:
 
 - `ailh` — core kernel only;
-- `ailh-plugin-example` — example plugin, depends on `ailh`;
-- `ailh-tests` — tests, depends on core, example plugin, and FiveAM.
+- `ailh-plugin-hello` — reference plugin, depends on `ailh-kernel`;
+- `ailh-tests` — tests, depends on core, reference plugin, and FiveAM.
 
 **Consequences:**
 
@@ -3925,7 +3925,7 @@ Harness).
 - Rename packages to `ailh.*`, preserving the dot hierarchy and
   one-package-per-system mapping (for example `ailh-kernel`,
   `ailh-event-registry`, `ailh-execution-core`, `ailh-agent-lifecycle`,
-  `ailh-llm-providers`, and `ailh-plugin-example`). Script/helper packages use
+  `ailh-llm-providers`, and `ailh-plugin-hello`). Script/helper packages use
   dot-separated `ailh.*` names: `ailh-benchmark`, `ailh-docs-check`,
   `ailh-live-acceptance`, `ailh-market-mcp-health`, and `ailh-tests-mock`.
 - Rename FiveAM suite keywords to `:ailh*`, package context keys, and plugin
@@ -4222,7 +4222,7 @@ code moves, otherwise new modules can recreate the same coupling.
   | L3 | `runtime` / `management` / `services` / `protocols` | `src/runtime/` (extracted R5-02), `src/management/` (extracted R5-03), `src/services/` and `src/protocols/` (extracted R5-04) |
   | L3 | `control` | `src/control/` (host/plane/client/transport/inspect/human commands and `host-*.lisp` service files) |
   | L4 | `cli` / workbench / tests / operations | `src/cli/`, `emacs/`, `t/`, `scripts/`; future `src/devtools/` |
-  | Umbrella | `product` / example | `ailh.asd`, `ailh-product`, `examples/plugins/example/` |
+  | Umbrella | `product` / reference plugin | `ailh.asd`, `ailh-product`, `examples/plugins/hello/` |
 
 - Allow imports only in the downward direction:
   - `kernel`/platform depend on nothing outside kernel/platform; `foundation`
@@ -6652,7 +6652,7 @@ there was no automated contract between package dependencies and ASDF
 
 - The production model is 31 single-purpose module systems plus the
   `ailh-foundation` seven-package contract bundle; canonical ASDF systems total
-  35 including `ailh`, `ailh-product`, `ailh-plugin-example`, and `ailh-tests`.
+  35 including `ailh`, `ailh-product`, `ailh-plugin-hello`, and `ailh-tests`.
   Source layout, directories, packages, and systems now align for every module:
   `src/kernel/platform/`, `src/llm/providers/`, and the four `src/agent/`
   subpackages load independently with minimal dependency closure.
@@ -6828,7 +6828,7 @@ and `ailh-services` (183 exports) had no reviewed growth ceiling.
 **Status:** Accepted (repository layout hardening)
 
 **Context:** Example and template assets were spread across four locations:
-`profiles/*.sexp.example`, `examples/market-data-mcp/`, `plugins/example/`, and
+`profiles/*.sexp.example`, `examples/market-data-mcp/`, `plugins/hello/`, and
 `templates/new-module/`. The first three are user-facing examples or safe
 configuration templates; `templates/new-module/` is contributor scaffolding
 that is copied into `src/`, `t/`, and `docs/` and checked by compliance tests.
@@ -6845,8 +6845,8 @@ validation rules.
     the market-data MCP health check;
   - `examples/skills/` — copyable `skill.sexp` skill directories (for example
     `equity-research`);
-  - `examples/plugins/example/` — the loadable `ailh-plugin-example` ASDF
-    system (`ailh-plugin-example.asd` points to this path);
+  - `examples/plugins/hello/` — the loadable `ailh-plugin-hello` ASDF
+    system (`ailh-plugin-hello.asd` points to this path);
   - `examples/market-data-mcp/` — local credential wrapper example;
   - `examples/README.md` — index explaining each group and copy/secret rules.
 - Keep `templates/new-module/` as the only contributor source-scaffolding
@@ -6856,16 +6856,16 @@ validation rules.
   README layout references to the new paths. Add a compliance guard
   (`example-and-template-assets-are-organized-by-purpose`) that rejects
   top-level `profiles/` or `plugins/` directories and verifies the expected
-  example/template assets and the `ailh-plugin-example.asd` pathname.
+  example/template assets and the `ailh-plugin-hello.asd` pathname.
 
 **Consequences:**
 
 - Root layout now has one conventional user-facing `examples/` tree plus
   `templates/` for scaffolding; no top-level `profiles/` or `plugins/`
   directories. User commands copy from `examples/profiles/...` and load
-  `./examples/plugins/example`; all behavior and file formats are unchanged.
-- The example plugin remains a loadable ASDF system with the same system,
-  package, and plugin descriptor identities; only its directory path changed.
+  `./examples/plugins/hello`; all behavior and file formats are unchanged.
+- The reference plugin remains a loadable ASDF system; its identity was later
+  standardized as `:hello` / `ailh-plugin-hello`.
 - The compliance suite verifies the layout so new examples/templates do not
   drift into ad-hoc top-level directories.
 

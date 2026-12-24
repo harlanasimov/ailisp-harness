@@ -369,7 +369,7 @@ keys in the profile or wrapper file.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-19745 FiveAM checks (19743 pass, 2 opt-in live-provider skips), 7 Emacs ERT
+19774 FiveAM checks (19772 pass, 2 opt-in live-provider skips), 7 Emacs ERT
 tests, coverage gate (66.9%), and reproducible release checks. The suite
 includes focused acceptance, live-acceptance, market-MCP health, docs
 consistency, repository compliance, property, portability, stress, and
@@ -392,7 +392,7 @@ ailisp-harness/
 │   └── rfcs/            # RFC-0001–RFC-0018 + glossary
 ├── examples/            # Usage examples grouped by kind
 │   ├── market-data-mcp/ # Local credential wrapper example
-│   ├── plugins/example/ # Loadable example plugin (`ailh-plugin-example`)
+│   ├── plugins/hello/   # Reference plugin (`ailh-plugin-hello`)
 │   ├── profiles/        # Safe profile templates (generic, equity research, live acceptance, market MCP)
 │   └── skills/          # Copyable skill directories (equity-research)
 ├── templates/           # Contributor module scaffolding (`new-module`)
@@ -400,7 +400,7 @@ ailisp-harness/
 ├── emacs/               # Emacs interface and ERT tests
 ├── ailh.asd             # Product entry point + sibling system loader
 ├── ailh-*.asd           # Capability and product ASDF systems
-├── ailh-plugin-example.asd
+├── ailh-plugin-hello.asd
 ├── ailh-tests.asd
 ├── CHANGELOG.md         # Release history (Keep a Changelog)
 ├── CONTRIBUTING.md      # Contribution workflow and validation gates

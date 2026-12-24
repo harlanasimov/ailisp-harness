@@ -388,13 +388,13 @@ ailisp-harness --profile profile.sexp --dump-config-schema
 # The default store is ${XDG_DATA_HOME:-$HOME/.local/share}/ailisp-harness/plugins/.
 plugin_dir="${XDG_DATA_HOME:-$HOME/.local/share}/ailisp-harness/plugins"
 ailisp-harness --plugin-dir "$plugin_dir" plugin list
-ailisp-harness --plugin-dir "$plugin_dir" plugin add ./examples/plugins/example
-ailisp-harness --plugin-dir "$plugin_dir" plugin add --system ailh-plugin-example \
-  --id example --factory AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN
-ailisp-harness --plugin-dir "$plugin_dir" plugin why example
+ailisp-harness --plugin-dir "$plugin_dir" plugin add ./examples/plugins/hello
+ailisp-harness --plugin-dir "$plugin_dir" plugin add --system ailh-plugin-hello \
+  --id hello --factory AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN
+ailisp-harness --plugin-dir "$plugin_dir" plugin why hello
 ailisp-harness --plugin-dir "$plugin_dir" plugin doctor [ID]
-ailisp-harness --plugin-dir "$plugin_dir" plugin reload example
-ailisp-harness --profile profile.sexp plugin restart example
+ailisp-harness --plugin-dir "$plugin_dir" plugin reload hello
+ailisp-harness --profile profile.sexp plugin restart hello
 ailisp-harness --profile profile.sexp --plugin-dir "$plugin_dir" health [--json]
 ailisp-harness --profile profile.sexp reload [all|skills|mcp|lsp]
 
@@ -829,23 +829,29 @@ Available session capabilities include: `session-handle-append-event(s)`, `sessi
 Plugins are CLOS `plugin` subclasses and are loaded via the `plugin.sexp` description:
 
 ```lisp
-(:id :example
- :system "ailh-plugin-example"
- :factory "AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN"
- :description "Example plugin that publishes a greeting service while started.")
+(:id :hello
+ :system "ailh-plugin-hello"
+ :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+ :description "Reference plugin providing a configurable greeting service, scoped contribution, and typed event response."
+ :version "1.0.0"
+ :runtime-min-version "0.3.1"
+ :manifest-version 1
+ :service-contracts ((:id :hello/greeting :version "1.0")))
 ```
 
 ```lisp
 (let* ((catalog (ailh-kernel:make-plugin-catalog
                  :descriptors
-                 (ailh-kernel:discover-plugin-descriptors #P"plugins/")))
+                 (ailh-kernel:discover-plugin-descriptors #P"examples/plugins/")))
        (kernel (ailh-kernel:make-kernel)))
-  (ailh-kernel:catalog-load-plugin catalog :example :kernel kernel)
+  (ailh-kernel:catalog-load-plugin catalog :hello :kernel kernel)
   (ailh-kernel:kernel-start kernel)
   (ailh-kernel:context-get
    (ailh-kernel:kernel-context kernel)
-   ailh-plugin-example:+greeting-service-key+))
+   ailh-plugin-hello:+greeting-service-key+))
 ```
+
+The `:hello` reference plugin also registers the `:hello/greeting` kernel service, contributes `:hello`/`:greeting` in its plugin scope, and answers `:hello/greet` typed events (with optional `:recipient` data) while started. Its source in `examples/plugins/hello/` shows declarative configuration, lifecycle hooks, reversible effects, and disposal; it depends only on `ailh-kernel`.
 
 Plug-ins can declare configuration schema, dependency/version constraints, services, hierarchical scope resources (tool/provider/skill/prompt, etc.), effect disposer, and support transactional start/stop/unload/replace.
 
@@ -855,10 +861,10 @@ Local plug-in repository (M24, default `$XDG_DATA_HOME/ailisp-harness/plugins/`,
 (asdf:load-system "ailh-control")
 (let* ((store (ailh-management:make-plugin-store))
        (kernel (ailh-kernel:make-kernel)))
-  (ailh-management:plugin-install store #P"examples/plugins/example" :force t)
-  (ailh-management:plugin-why store :example :kernel kernel)
+  (ailh-management:plugin-install store #P"examples/plugins/hello" :force t)
+  (ailh-management:plugin-why store :hello :kernel kernel)
   (ailh-management:plugin-doctor store :kernel kernel)
-  (ailh-management:plugin-reload store :example :kernel kernel)
+  (ailh-management:plugin-reload store :hello :kernel kernel)
   (ailh-management:management-health-report
    runtime :kernel kernel :plugin-store store))
 ```

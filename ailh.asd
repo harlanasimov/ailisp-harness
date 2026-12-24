@@ -14,7 +14,7 @@
                     "ailh-persistence" "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration" "ailh-skills" "ailh-workflow"
                     "ailh-integrations" "ailh-observability" "ailh-product-adapter" "ailh-runtime" "ailh-management"
                     "ailh-control" "ailh-services" "ailh-protocols" "ailh-cli"
-                    "ailh-product" "ailh-plugin-example" "ailh-tests"))
+                    "ailh-product" "ailh-plugin-hello" "ailh-tests"))
       (let ((asd (merge-pathnames (concatenate 'string name ".asd") directory)))
         (when (probe-file asd)
           (asdf:load-asd asd))))))

@@ -20,23 +20,28 @@
       (when (probe-file path)
         (delete-file path)))))
 
-(defun example-catalog ()
+(defun hello-catalog ()
   (make-plugin-catalog
    :descriptors (discover-plugin-descriptors (plugins-directory))))
 
-(test load-example-descriptor-from-manifest
-  (let* ((manifest (merge-pathnames "example/plugin.sexp" (plugins-directory)))
+(test load-hello-descriptor-from-manifest
+  (let* ((manifest (merge-pathnames "hello/plugin.sexp" (plugins-directory)))
          (descriptor (load-plugin-descriptor manifest)))
-    (is (eq :example (plugin-descriptor-id descriptor)))
-    (is (string= "ailh-plugin-example"
+    (is (eq :hello (plugin-descriptor-id descriptor)))
+    (is (string= "ailh-plugin-hello"
                  (plugin-descriptor-system descriptor)))
-    (is (string= "AILH-PLUGIN-EXAMPLE:MAKE-EXAMPLE-PLUGIN"
+    (is (string= "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
                  (plugin-descriptor-factory descriptor)))
-    (is (search "Example plugin" (plugin-descriptor-description descriptor)))
+    (is (search "Reference plugin" (plugin-descriptor-description descriptor)))
+    (is (string= "1.0.0" (plugin-descriptor-version descriptor)))
+    (is (string= "0.3.1" (plugin-descriptor-runtime-min-version descriptor)))
+    (is (= 1 (plugin-descriptor-manifest-version descriptor)))
+    (is (equal '((:id :hello/greeting :version "1.0"))
+               (plugin-descriptor-service-contracts descriptor)))
     (is (not (null (plugin-descriptor-source descriptor))))))
 
-(test discover-plugin-descriptors-finds-example
-  (is (equal '(:example)
+(test discover-plugin-descriptors-finds-hello
+  (is (equal '(:hello)
              (mapcar #'plugin-descriptor-id
                      (discover-plugin-descriptors (plugins-directory)))))
   (is (null (discover-plugin-descriptors
@@ -78,31 +83,33 @@
        catalog
        (make-plugin-descriptor :id :alpha :system "s3" :factory "f3")))))
 
-(test catalog-loads-example-plugin-without-starting
-  (let* ((catalog (example-catalog))
+(test catalog-loads-hello-plugin-without-starting
+  (let* ((catalog (hello-catalog))
          (kernel (make-kernel))
-         (plugin (catalog-load-plugin catalog :example :kernel kernel)))
-    (is (typep plugin 'example-plugin))
-    (is (eq :example (plugin-id plugin)))
+         (plugin (catalog-load-plugin catalog :hello :kernel kernel)))
+    (is (typep plugin 'hello-plugin))
+    (is (eq :hello (plugin-id plugin)))
     (is (eq :registered (plugin-status plugin)))
     (is (eq :created (kernel-state kernel)))
-    (is (eq plugin (kernel-find-plugin kernel :example)))
-    (is (string= "Hello from the example plugin."
-                 (example-plugin-greeting plugin)))))
+    (is (eq plugin (kernel-find-plugin kernel :hello)))
+    (is (string= "Hello, AILisp Harness!"
+                 (hello-plugin-greeting plugin)))))
 
 (test catalog-load-plugin-forwards-initargs
-  (let* ((catalog (example-catalog))
-         (plugin (catalog-load-plugin catalog :example
-                                      :initargs (list :greeting "Hi"))))
-    (is (string= "Hi" (example-plugin-greeting plugin)))
+  (let* ((catalog (hello-catalog))
+         (plugin (catalog-load-plugin catalog :hello
+                                      :initargs (list :greeting "Hi"
+                                                      :recipient "Ada"
+                                                      :punctuation "?"))))
+    (is (string= "Hi, Ada?" (hello-plugin-greeting plugin)))
     (is (eq :new (plugin-status plugin)))))
 
 (test catalog-load-plugin-registers-in-running-kernel-without-starting
-  (let* ((catalog (example-catalog))
+  (let* ((catalog (hello-catalog))
          (kernel (make-kernel)))
     (kernel-register-plugin kernel (make-recording-plugin :seed))
     (kernel-start kernel)
-    (let ((plugin (catalog-load-plugin catalog :example :kernel kernel)))
+    (let ((plugin (catalog-load-plugin catalog :hello :kernel kernel)))
       (is (eq :registered (plugin-status plugin)))
       (is (kernel-running-p kernel))
       (is (not (context-has-p (kernel-context kernel)
@@ -132,7 +139,7 @@
         (is (typep (plugin-load-error-cause condition) 'error))))))
 
 (test catalog-load-validates-factory-and-instance
-  (let* ((system "ailh-plugin-example")
+  (let* ((system "ailh-plugin-hello")
          (catalog
            (make-plugin-catalog
             :descriptors
@@ -144,7 +151,7 @@
                    :id :mismatch
                    :system system
                    :factory (lambda ()
-                              (make-example-plugin :id :example)))
+                              (make-hello-plugin :id :hello)))
                   (make-plugin-descriptor
                    :id :not-fbound
                    :system system
@@ -161,7 +168,7 @@
           (fail "Expected PLUGIN-ID-MISMATCH to be signaled."))
       (plugin-id-mismatch (condition)
         (is (eq :mismatch (plugin-id-mismatch-expected-id condition)))
-        (is (eq :example (plugin-id (plugin-error-plugin condition))))))
+        (is (eq :hello (plugin-id (plugin-error-plugin condition))))))
     (signals invalid-plugin-descriptor
       (catalog-load-plugin catalog :not-fbound))
     (signals invalid-plugin-descriptor

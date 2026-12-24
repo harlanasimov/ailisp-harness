@@ -99,6 +99,15 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Changed
 
+- Renamed the loadable example plugin to the `:hello` reference plugin
+  (`ailh-plugin-hello`, `examples/plugins/hello/`) and expanded it into a
+  practical template demonstrating declarative configuration, lifecycle hooks,
+  context publication with reversible effects, named service registration
+  (`:hello/greeting`, contract version `1.0`), scoped contributions, typed
+  event handling (`:hello/greet`), health reporting, disposal, and a complete
+  `plugin.sexp` manifest with version, runtime minimum, and service contract
+  metadata.
+
 - Raised the default primary agent and profile turn budget from 8 to 24 turns
   (TUI composition 32, serve/headless 24), matching multi-step research
   workflows such as equity analysis; the equity-research profile template now

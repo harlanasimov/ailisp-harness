@@ -271,9 +271,9 @@
   :in :ailh
   :description "M35 orchestration decomposition, hierarchical budgets, handoffs, supervisors, schedulers, and versioned workflow graphs.")
 
-(def-suite :ailh-example-plugin
+(def-suite :ailh-hello-plugin
   :in :ailh
-  :description "Example plugin tests.")
+  :description "Reference HELLO plugin tests.")
 
 (def-suite :ailh-property
   :in :ailh

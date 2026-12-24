@@ -38,7 +38,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-protocols" :force t)' \
   --eval '(asdf:compile-system "ailh-cli" :force t)' \
   --eval '(asdf:compile-system "ailh-product" :force t)' \
-  --eval '(asdf:compile-system "ailh-plugin-example" :force t)' \
+  --eval '(asdf:compile-system "ailh-plugin-hello" :force t)' \
   --eval '(asdf:compile-system "ailh-tests" :force t)' 2>&1)"
 
 if grep -Eqi 'warning' <<<"$output"; then

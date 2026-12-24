@@ -58,7 +58,7 @@ The main directories are as follows:
 - Root documents: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;
 - `scripts/`: CLI packaging, testing, acceptance, documentation, Emacs, benchmark, coverage and release access control;
 - `emacs/`: Emacs Lisp interface and ERT testing;
-- `examples/`: runnable/copyable examples grouped by kind (`profiles/` safe profile templates including the generic `profile.sexp.example` and `equity-research.sexp.example`, `skills/` copyable `skill.sexp` directories, `plugins/example/` loadable example plugin, `market-data-mcp/` local wrapper example);
+- `examples/`: runnable/copyable examples grouped by kind (`profiles/` safe profile templates including the generic `profile.sexp.example` and `equity-research.sexp.example`, `skills/` copyable `skill.sexp` directories, `plugins/hello/` loadable reference plugin (`ailh-plugin-hello`), `market-data-mcp/` local wrapper example);
 - `templates/`: contributor module scaffolding (`new-module/` template);
 - `docs/`: Architecture, guidance, acceptance, observation and release documentation;
 - Root directory `ailh*.asd`: ASDF system definition;

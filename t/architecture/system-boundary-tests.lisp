@@ -3,7 +3,7 @@
 (in-suite :ailh-architecture)
 
 (defparameter *system-boundary-meta-systems*
-  '("ailh" "ailh-product" "ailh-plugin-example" "ailh-tests"))
+  '("ailh" "ailh-product" "ailh-plugin-hello" "ailh-tests"))
 
 (defparameter *system-boundary-package-name-exceptions* nil)
 

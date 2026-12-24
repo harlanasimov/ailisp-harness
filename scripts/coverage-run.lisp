@@ -41,7 +41,7 @@
                       "ailh-protocols"
                       "ailh-cli"
                       "ailh-product"
-                      "ailh-plugin-example"))
+                      "ailh-plugin-hello"))
       (asdf:load-system system :force t))
     (asdf:load-system "ailh-tests"))
   (let ((result (uiop:symbol-call :fiveam :run :ailh)))

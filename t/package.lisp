@@ -566,8 +566,12 @@
                 #:utf8-string-to-octets #:utf8-octets-to-string #:utf8-octet-length #:environment-variable
                 #:run-host-program #:cancel-cancellation-token #:cancellation-token #:cancellation-token-cancelled-p
                 #:cancellation-token-reason #:make-cancellation-token)
-  (:import-from #:ailh-plugin-example
-                #:+greeting-service-key+ #:example-plugin #:greeting-service #:make-example-plugin #:example-plugin-greeting #:greeting-message)
+  (:import-from #:ailh-plugin-hello
+                #:+greet-event-type+ #:+greeting-service-contract-version+
+                #:+greeting-service-id+ #:+greeting-service-key+
+                #:format-greeting #:greeting-message #:greeting-service
+                #:hello-plugin #:hello-plugin-greeting #:hello-plugin-service
+                #:make-hello-plugin)
   (:import-from #:ailh-protocols
                 #:protocol-control-error #:json-to-protocol-data #:protocol-data-to-json #:condition-to-json-rpc-error
                 #:make-control-adapter #:control-adapter-service #:control-adapter-result #:sdk-server

@@ -2,7 +2,7 @@
   :description "FiveAM test suite for ailh."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-product" "ailh-plugin-example" "fiveam")
+  :depends-on ("ailh-product" "ailh-plugin-hello" "fiveam")
   :pathname "t"
   :serial t
   :components (
@@ -151,7 +151,7 @@
    (:module "plugins"
     :pathname "plugins"
     :serial t
-    :components ((:file "example-plugin-tests")))
+    :components ((:file "hello-plugin-tests")))
    (:module "acceptance"
     :pathname "acceptance"
     :serial t
