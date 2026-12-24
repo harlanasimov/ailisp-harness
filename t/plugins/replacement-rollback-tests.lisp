@@ -68,7 +68,10 @@
     path))
 
 (defun ap304-build-host (directory plugin-root profile &optional patches)
-  (let* ((resolved
+  (let* ((catalog (ailh-kernel:make-plugin-catalog
+                   :descriptors
+                   (ailh-kernel:discover-plugin-descriptors plugin-root)))
+         (resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
             :patches patches
@@ -76,19 +79,16 @@
             :schema-domain :profile))
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
-         (registry (ailh-runtime:make-runtime-capability-registry))
          (sink (make-recording-diagnostics)))
     (context-set context +diagnostics-context-key+ sink)
-    (ailh-runtime:install-runtime-capability-registry context registry)
     (list :resolved resolved
           :tree tree
           :context context
-          :registry registry
           :sink sink
           :host (ailh-boot:make-bootstrap-host
                  :context context
-                 :profile-plugin-tree tree
-                 :plugin-directories (list plugin-root)))))
+                 :catalog catalog
+                 :profile-plugin-tree tree))))
 
 (defun ap304-shutdown-host (host)
   (when host
@@ -101,7 +101,7 @@
           (equal (getf (getf entry :data) key) value))
         (recording-diagnostics-entries sink)))
 
-(defun ap304-runtime-model-report (context workspace)
+(defun ap304-runtime-model-report (context workspace service-registry)
   (let ((config (make-runtime-config
                  :id "ap304-runtime"
                  :workspace-root (namestring workspace)
@@ -115,6 +115,7 @@
          (progn
            (setf runtime (make-runtime :context context
                                        :config config
+                                       :service-registry service-registry
                                        :start-managers nil))
            (runtime-model-report runtime))
       (when runtime
@@ -122,7 +123,7 @@
             (runtime-close runtime)
           (error () nil))))))
 
-(defun ap304-assert-clean-services (kernel context registry)
+(defun ap304-assert-clean-services (kernel context)
   (let ((services (kernel-service-registry kernel)))
     (dolist (id '(:observability-hooks :skill-registry
                   :model-gateway :provider-registry))
@@ -135,7 +136,7 @@
               ailh-skills::+skill-registry-context-key+)))
     (is (not (context-has-p context ailh-llm:+model-gateway-context-key+)))
     (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
-    (is (null (ailh-runtime:runtime-capability-find registry :model-gateway)))))
+    ))
 
 (defun ap304-assert-professional-context-keys-present (context)
   (is (context-has-p
@@ -177,7 +178,6 @@
            (let* ((fixture (ap304-build-host directory plugin-root profile
                                               (list swap-patch)))
                   (context (getf fixture :context))
-                  (registry (getf fixture :registry))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
@@ -228,7 +228,10 @@
                  (is (eq :started
                          (plugin-status (kernel-find-plugin kernel id))))))
              (let ((model-report
-                     (ap304-runtime-model-report context workspace)))
+                     (ap304-runtime-model-report
+                      context workspace
+                      (kernel-service-registry
+                       (ailh-boot:bootstrap-host-kernel host)))))
                (is (eq :primary (getf model-report :provider-id)))
                (is (getf model-report :provider-found-p))
                (is (equal '(:primary)
@@ -241,7 +244,7 @@
              (let ((kernel (ailh-boot:bootstrap-host-kernel host)))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context registry)))
+               (ap304-assert-clean-services kernel context)))
         (ap304-shutdown-host host)))))
 
 (test profile-patch-disables-and-reenables-pilot-plugins
@@ -266,7 +269,6 @@
              (let* ((fixture (ap304-build-host directory plugin-root profile
                                                 (list disable-patch)))
                     (context (getf fixture :context))
-                    (registry (getf fixture :registry))
                     (host (setf host (getf fixture :host)))
                     (kernel (ailh-boot:bootstrap-host-kernel host))
                     (report
@@ -289,12 +291,11 @@
                    (ailh-observability:context-observability-service context)))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context registry))
+               (ap304-assert-clean-services kernel context))
              (let* ((fixture (ap304-build-host directory plugin-root profile
                                                 (list disable-patch
                                                       enable-patch)))
                     (context (getf fixture :context))
-                    (registry (getf fixture :registry))
                     (host (setf host (getf fixture :host)))
                     (kernel (ailh-boot:bootstrap-host-kernel host))
                     (report
@@ -322,7 +323,7 @@
                  (ap304-assert-professional-context-keys-present context))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context registry)))
+               (ap304-assert-clean-services kernel context)))
         (ap304-shutdown-host host)))))
 
 (test dynamic-pilot-plugin-replacement-consumers-observed
@@ -341,7 +342,6 @@
       (unwind-protect
            (let* ((fixture (ap304-build-host directory plugin-root profile))
                   (context (getf fixture :context))
-                  (registry (getf fixture :registry))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host))))
              (ailh-boot:bootstrap-activate-plugin-tree host :start t)
@@ -418,7 +418,7 @@
                (ap304-assert-professional-context-keys-present context)
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context registry)))
+               (ap304-assert-clean-services kernel context)))
         (ap304-shutdown-host host)))))
 
 (test dynamic-pilot-replacement-failure-rolls-back-and-cleans-effects
@@ -433,7 +433,6 @@
       (unwind-protect
            (let* ((fixture (ap304-build-host directory plugin-root profile))
                   (context (getf fixture :context))
-                  (registry (getf fixture :registry))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host))))
              (ailh-boot:bootstrap-activate-plugin-tree host :start t)
@@ -530,7 +529,7 @@
                  (ap304-assert-professional-context-keys-present context)
                  (ailh-boot:bootstrap-shutdown host)
                  (setf host nil)
-                 (ap304-assert-clean-services kernel context registry)))
+                 (ap304-assert-clean-services kernel context)))
         (ap304-shutdown-host host)))))
 
 (test profile-activation-failure-cleans-started-pilot-plugins
@@ -550,7 +549,6 @@
            (let* ((fixture (ap304-build-host directory plugin-root profile
                                               (list provider-conflict-patch)))
                   (context (getf fixture :context))
-                  (registry (getf fixture :registry))
                   (host (setf host (getf fixture :host)))
                   (condition-seen nil))
              (handler-case
@@ -586,8 +584,6 @@
                        ailh-skills::+skill-registry-context-key+)))
              (is (not (context-has-p context ailh-llm:+model-gateway-context-key+)))
              (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
-             (is (null (ailh-runtime:runtime-capability-find
-                        registry :model-gateway)))
              (is (not (getf (ailh-boot:bootstrap-host-health host) :ok)))
              (setf host nil))
         (ap304-shutdown-host host)))))

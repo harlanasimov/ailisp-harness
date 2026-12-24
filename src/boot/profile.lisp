@@ -1,9 +1,5 @@
 (in-package #:ailh-boot)
 
-(defparameter +bootstrap-default-bundles+
-  '(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)
-  "Default bundle ids used when a caller does not supply runtime-specific defaults.")
-
 (defparameter +bootstrap-profile-control-keys+
   '(:extends :patches)
   "Profile keys that control composition and are removed from effective values.")
@@ -40,9 +36,7 @@
                 :reader %bootstrap-profile-plugin-tree)
    (plugin-tree-explicit-p :initarg :plugin-tree-explicit-p
                            :initform nil
-                           :reader %bootstrap-profile-plugin-tree-explicit-p)
-   (deprecations :initarg :deprecations :initform nil
-                 :reader %bootstrap-profile-deprecations))
+                           :reader %bootstrap-profile-plugin-tree-explicit-p))
   (:documentation "Resolved layered bootstrap profile with effective values and provenance."))
 
 (defmethod kernel-configuration-p ((profile bootstrap-profile))
@@ -79,11 +73,6 @@
   "Return true when PROFILE explicitly configured plugin rows or plugin bundles."
   (check-type profile bootstrap-profile)
   (not (null (%bootstrap-profile-plugin-tree-explicit-p profile))))
-
-(defun bootstrap-profile-deprecations (profile)
-  "Return deprecation diagnostics detected while composing PROFILE layers."
-  (check-type profile bootstrap-profile)
-  (copy-tree (%bootstrap-profile-deprecations profile)))
 
 (defun shipped-bootstrap-compositions ()
   "Return shipped profile composition definitions as fresh plists."
@@ -335,7 +324,6 @@ foundation configuration validation; otherwise enforce safe proper plist data."
 (defun compose-bootstrap-profile
     (&key profile-path patches composition
           (base-directory (uiop:getcwd))
-          (default-bundles +bootstrap-default-bundles+)
           core-catalog
           schema-domain)
   "Compose shipped defaults, composition, profile chain, and patch overlays.
@@ -377,9 +365,6 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                             :sandbox-mode :workspace-write
                             :approval-policy :ask
                             :allow-network-p nil)
-                      (when default-bundles
-                        (list :bundles (copy-list default-bundles)))
-                      (list :disabled-bundles nil)
                       (list :plugin-bundles (copy-list default-plugin-bundles)))))
       (push (%bootstrap-profile-layer :defaults priority "shipped defaults" defaults)
             layers)
@@ -466,10 +451,7 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                          :name composition-name
                          :patch-paths patch-paths
                          :plugin-tree plugin-tree
-                         :plugin-tree-explicit-p explicit-p
-                         :deprecations
-                         (%bootstrap-normalize-deprecation-warnings
-                          (%bootstrap-layer-profile-deprecations ordered))))))))
+                         :plugin-tree-explicit-p explicit-p))))))
 
 (defparameter +bootstrap-secret-value-placeholder+ "[REDACTED]"
   "Replacement text used when redacting secrets from profile and diagnostic dumps.")
@@ -622,26 +604,7 @@ Secret values are redacted; runtime/effective accessors retain real values."
                                  :values (copy-tree (config-layer-values layer))))
                          (bootstrap-profile-layers profile))
          :plugin-tree (bootstrap-profile-plugin-tree profile)
-         :effective (bootstrap-profile-effective profile)
-         :deprecations (bootstrap-profile-deprecations profile))))
-
-(defun bootstrap-profile-plugin-directories (profile)
-  "Return configured plugin directories resolved against PROFILE's base."
-  (check-type profile bootstrap-profile)
-  (let* ((effective (bootstrap-profile-effective profile))
-         (base (bootstrap-profile-base-directory profile))
-         (single (getf effective :plugin-directory))
-         (multiple (getf effective :plugin-directories))
-         (directories '()))
-    (when single
-      (setf directories
-            (append directories
-                    (list (resolve-bootstrap-profile-directory single base)))))
-    (dolist (directory multiple)
-      (setf directories
-            (append directories
-                    (list (resolve-bootstrap-profile-directory directory base)))))
-    directories))
+         :effective (bootstrap-profile-effective profile))))
 
 (defun bootstrap-profile-schema ()
   "Return a capability-free schema summary for bootstrap profile composition."

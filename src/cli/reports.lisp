@@ -299,21 +299,6 @@
                              (getf control-data :service-graph)))
          (plugin-states (and (listp control-data)
                              (getf control-data :plugin-states)))
-         (bootstrap-data
-           (or (and (listp data) (getf data :bootstrap-diagnostics))
-               (and (listp control-data) (getf control-data :bootstrap-diagnostics))
-               (and (listp data) (getf data :bootstrap))))
-         (warnings
-           (remove-duplicates
-            (append (copy-list (getf data :warnings))
-                    (copy-list (getf data :deprecations))
-                    (copy-list (and (listp control-data)
-                                    (getf control-data :warnings)))
-                    (copy-list (and bootstrap-data (getf bootstrap-data :warnings))))
-            :test #'equal))
-         (deprecation-policy
-           (or (getf data :deprecation-policy)
-               (and bootstrap-data (getf bootstrap-data :deprecation-policy))))
          (issues (append (copy-list (getf data :issues))
                          (copy-list (getf (getf data :diagnostics) :issues))
                          (copy-list (and runtime (getf runtime :issues))))))
@@ -391,17 +376,4 @@
             (dolist (issue issues)
               (format stream "  - ~A~%"
                       (cli-format-diagnostic-issue issue)))))
-      (when warnings
-        (format stream "Deprecation warnings (~D):~%" (length warnings))
-        (dolist (warning warnings)
-          (format stream "  - [~(~A~)] ~A~@[ replacement: ~A~]~@[ migration: ~A~]~@[ removal: ~A~]~%"
-                  (getf warning :code)
-                  (getf warning :message)
-                  (getf warning :replacement)
-                  (getf warning :migration)
-                  (getf warning :removal-task)))
-        (when deprecation-policy
-          (format stream "Deprecation policy: ~A (earliest removal: ~A; docs: ~A)~%"
-                  (getf deprecation-policy :migration-window)
-                  (getf deprecation-policy :earliest-removal)
-                  (getf deprecation-policy :documentation)))))))
+      )))

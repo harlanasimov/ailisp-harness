@@ -12,17 +12,17 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        parent
-       (format nil "(:id \"parent\" :workspace-root ~S :workspace-directory ~S :sandbox-mode :workspace-write :context (:context-window 4096 :pressure-threshold 0.7))~%"
+       (format nil "(:id \"parent\" :workspace-root ~S :workspace-directory ~S :sandbox-mode :workspace-write :time-context (:enabled t :timezones (:utc)))~%"
                (namestring workspace) (namestring workspace)))
       (m24-write-file
        child
-       "(:id \"m24\" :extends \"base.sexp\" :composition :tui :context (:context-window 8192) :max-turns 10 :disabled-bundles (:lsp))")
+       "(:id \"m24\" :extends \"base.sexp\" :composition :tui :time-context (:market-session-p nil) :max-turns 10)")
       (m24-write-file
        patch1
-       "(:approval-policy :never :max-turns 20 :context (:pressure-threshold 0.8 :keep-recent-turns 3))")
+       "(:approval-policy :never :max-turns 20 :time-context (:enabled nil))")
       (m24-write-file
        patch2
-       "(:disabled-bundles (:lsp :mcp) :allow-network-p t)")
+       "(:allow-network-p t :plugin-bundles (:core-base :core-orchestration) :start-plugins t :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 8192 :pressure-threshold 0.8))))")
       (let* ((composition (compose-profile :profile-path child
                                           :patches (list patch1 patch2)
                                           :base-directory directory))
@@ -38,10 +38,14 @@
         (is (eq :never (getf effective :approval-policy)))
         (is (eq :workspace-write (getf effective :sandbox-mode)))
         (is (getf effective :allow-network-p))
-        (is (equal '(:lsp :mcp) (getf effective :disabled-bundles)))
-        (is (= 8192 (getf (getf effective :context) :context-window)))
-        (is (eql 0.8 (getf (getf effective :context) :pressure-threshold)))
-        (is (= 3 (getf (getf effective :context) :keep-recent-turns)))
+        (is (eq nil (getf (getf effective :time-context) :enabled)))
+        (is (equal '(:utc) (getf (getf effective :time-context) :timezones)))
+        (is (eq nil (getf (getf effective :time-context) :market-session-p)))
+        (let* ((tree (profile-composition-plugin-tree composition))
+               (budget-row (ailh-boot:bootstrap-plugin-tree-find-row
+                            tree :core/context-budgets)))
+          (is (= 8192 (getf (getf budget-row :config) :context-window)))
+          (is (eql 0.8 (getf (getf budget-row :config) :pressure-threshold))))
         (is (not (getf effective :composition)))
         (is (not (getf effective :extends)))
         (is (not (getf effective :patches)))
@@ -57,12 +61,11 @@
           (is (eq :read-only (getf (getf serve :effective) :sandbox-mode)))
           (is (eq :never (getf (getf serve :effective) :approval-policy)))
           (is (eq :workspace-write (getf (getf headless :effective) :sandbox-mode)))
-          (is (equal (list :builtin-tools :workspace-instructions :orchestration :mcp :lsp)
-                     (getf (getf headless :effective) :bundles))))
+          (is (equal '(:core-base)
+                     (getf (getf headless :effective) :plugin-bundles))))
         (let ((schema (profile-config-schema)))
           (is (not (null (getf schema :profile))))
           (is (not (null (getf schema :runtime))))
-          (is (= 5 (length (getf schema :bundles))))
           (is (= 3 (length (getf schema :compositions)))))
         (let* ((loaded (load-headless-profile child :patches (list patch1 patch2)))
                (config (runtime-config (headless-profile-runtime loaded))))
@@ -70,12 +73,15 @@
                (progn
                  (is (string= "m24" (headless-profile-id loaded)))
                  (is (not (null (headless-profile-composition loaded))))
-                 (is (= 8192 (runtime-config-context-window config)))
-                 (is (eql 0.8 (runtime-config-pressure-threshold config)))
                  (is (= 20 (headless-profile-max-turns loaded)))
-                 (is (equal '(:lsp :mcp) (runtime-config-disabled-bundles config)))
-                 (is (not (runtime-config-bundle-enabled-p config :lsp)))
-                 (is (runtime-config-bundle-enabled-p config :builtin-tools))
+                 (is (= 8192
+                        (ailh-context:context-budget-context-window
+                         (ailh-context:context-budget-registry-default
+                          (runtime-budget-registry
+                           (headless-profile-runtime loaded))))))
+                 (is (eq nil
+                         (ailh-runtime:time-context-config-enabled-p
+                          (ailh-runtime:runtime-config-time-context config))))
                  (is (equal effective
                             (headless-profile-effective-plist loaded))))
             (ignore-errors (runtime-close (headless-profile-runtime loaded)))))
@@ -93,8 +99,13 @@
             (is (= 6 (length (getf data :layers))))
             (is (= 20 (getf (getf data :effective) :max-turns)))
             (is (not (null (getf data :runtime))))
-            (is (= 8192 (getf (getf (getf data :runtime) :context)
-                              :context-window)))
+            (let* ((rows (getf (getf data :plugin-tree) :rows))
+                   (budget-row (find "CORE/CONTEXT-BUDGETS" rows
+                                     :key (lambda (row)
+                                            (string-upcase
+                                             (princ-to-string (getf row :id))))
+                                     :test #'string=)))
+              (is (= 8192 (getf (getf budget-row :config) :context-window))))
             (is (not (null (getf data :diagnostics))))
             (is (getf (getf data :diagnostics) :ok))))
         (multiple-value-bind (code output error)
@@ -216,7 +227,8 @@
 
 (test m24-plugin-store-install-list-remove-why-doctor-reload-and-cli
   (m24-with-temp-dir (directory)
-    (let* ((store-dir (merge-pathnames "plugins/" directory))
+    (let* ((data-home (merge-pathnames "data/" directory))
+           (store-dir (merge-pathnames "ailisp-harness/plugins/" data-home))
            (store (make-plugin-store :directory store-dir))
            (hello-dir (m24-hello-plugin-directory)))
       (is (null (plugin-store-descriptors store)))
@@ -343,36 +355,41 @@
         (is (search "Removed plugin SYSPLUG" output)))
       ;; Profile plugin directory loading, reload, restart, and list status.
       (let ((profile (merge-pathnames "profile.sexp" directory))
-            (workspace (merge-pathnames "workspace/" directory)))
+            (workspace (merge-pathnames "workspace/" directory))
+            (adapter
+              (ailh-platform:make-fake-runtime-adapter
+               :environment
+               (list (cons "HOME" (namestring directory))
+                     (cons "XDG_DATA_HOME" (namestring data-home))))))
         (ensure-directories-exist workspace)
         (m24-write-file
          profile
-         (format nil "(:id \"m24-plugin-profile\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :start-plugins t :max-turns 4)~%"
-                 (namestring workspace) (namestring workspace)
-                 (namestring store-dir)))
-        (multiple-value-bind (code output error)
-            (m21-cli-run (list "--profile" (namestring profile) "plugin" "list")
-                         :interactive-p nil)
-          (declare (ignore error))
-          (is (= 0 code))
-          (is (search "HELLO" output))
-          (is (search "status=STARTED" output)))
-        (multiple-value-bind (code output error)
-            (m21-cli-run (list "--profile" (namestring profile)
-                               "plugin" "reload" "HELLO")
-                         :interactive-p nil)
-          (declare (ignore error))
-          (is (= 0 code))
-          (is (search "Plugin HELLO reloaded" output))
-          (is (search "replaced=T" output)))
-        (multiple-value-bind (code output error)
-            (m21-cli-run (list "--profile" (namestring profile)
-                               "plugin" "restart" "HELLO")
-                         :interactive-p nil)
-          (declare (ignore error))
-          (is (= 0 code))
-          (is (search "Plugin HELLO restarted" output))
-          (is (search "status=STARTED" output))))
+         (format nil "(:id \"m24-plugin-profile\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :hello-row :plugin :hello :service-binding :hello/greeting :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"!\"))) :start-plugins t :max-turns 4)~%"
+                 (namestring workspace) (namestring workspace)))
+        (ailh-platform:with-runtime-adapter (adapter)
+          (multiple-value-bind (code output error)
+              (m21-cli-run (list "--profile" (namestring profile) "plugin" "list")
+                           :interactive-p nil)
+            (declare (ignore error))
+            (is (= 0 code))
+            (is (search "HELLO" output))
+            (is (search "status=STARTED" output)))
+          (multiple-value-bind (code output error)
+              (m21-cli-run (list "--profile" (namestring profile)
+                                 "plugin" "reload" "HELLO")
+                           :interactive-p nil)
+            (declare (ignore error))
+            (is (= 0 code))
+            (is (search "Plugin HELLO reloaded" output))
+            (is (search "replaced=T" output)))
+          (multiple-value-bind (code output error)
+              (m21-cli-run (list "--profile" (namestring profile)
+                                 "plugin" "restart" "HELLO")
+                           :interactive-p nil)
+            (declare (ignore error))
+            (is (= 0 code))
+            (is (search "Plugin HELLO restarted" output))
+            (is (search "status=STARTED" output)))))
       (is (not (null (plugin-remove store :hello))))
       (is (null (plugin-store-descriptors store))))))
 
@@ -380,8 +397,14 @@
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (skills (merge-pathnames "skills/" workspace))
-           (store-dir (merge-pathnames "plugins/" directory))
-           (store (make-plugin-store :directory store-dir)))
+           (data-home (merge-pathnames "data/" directory))
+           (store-dir (merge-pathnames "ailisp-harness/plugins/" data-home))
+           (store (make-plugin-store :directory store-dir))
+           (adapter
+             (ailh-platform:make-fake-runtime-adapter
+              :environment
+              (list (cons "HOME" (namestring directory))
+                    (cons "XDG_DATA_HOME" (namestring data-home))))))
       (ensure-directories-exist workspace)
       (m24-write-skill skills "initial" "INITIAL_SKILL")
       (plugin-install store (m24-hello-plugin-directory))
@@ -485,9 +508,9 @@
         (let ((profile (merge-pathnames "profile.sexp" directory)))
           (m24-write-file
            profile
-           (format nil "(:id \"m24-health-cli\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :start-plugins t :max-turns 4)~%"
-                   (namestring workspace) (namestring workspace)
-                   (namestring store-dir)))
+           (format nil "(:id \"m24-health-cli\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :hello-row :plugin :hello :service-binding :hello/greeting :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"!\"))) :start-plugins t :max-turns 4)~%"
+                   (namestring workspace) (namestring workspace)))
+          (ailh-platform:with-runtime-adapter (adapter)
           (multiple-value-bind (code output error)
               (m21-cli-run (list "--profile" (namestring profile) "health")
                            :interactive-p nil)
@@ -538,7 +561,7 @@
               (is (not (null (getf data :health))))
               (is (some (lambda (plugin)
                           (eq :hello (getf plugin :id)))
-                        (getf data :plugins)))))))))
+                        (getf data :plugins))))))))))
 
 (test m24-profile-composition-satisfies-kernel-config-protocol
   (let* ((composition (compose-profile :composition :headless))
@@ -695,26 +718,35 @@
 (test m24-profile-plugin-rows-patches-dump-and-activation
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
-           (hello-root (asdf:system-relative-pathname
-                        "ailh-tests" "examples/plugins/"))
            (profile (merge-pathnames "plugin-profile.sexp" directory))
            (patch (merge-pathnames "plugin-patch.sexp" directory))
            (activation-profile
-             (merge-pathnames "plugin-activation.sexp" directory)))
+             (merge-pathnames "plugin-activation.sexp" directory))
+           (xdg-data (merge-pathnames "data/" directory))
+           (plugin-target (merge-pathnames "ailisp-harness/plugins/hello/"
+                                           xdg-data))
+           (adapter
+             (ailh-platform:make-fake-runtime-adapter
+              :environment
+              (list (cons "HOME" (namestring directory))
+                    (cons "XDG_DATA_HOME" (namestring xdg-data))))))
       (ensure-directories-exist workspace)
+      (ensure-directories-exist plugin-target)
+      (dolist (name '("plugin.sexp" "hello.lisp" "package.lisp"))
+        (uiop:copy-file
+         (merge-pathnames name (m24-hello-plugin-directory))
+         (merge-pathnames name plugin-target)))
       (m24-write-file
        profile
-       (format nil "(:id \"plugin-tree\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :plugin-bundles (:core-base) :plugins ((:id :core/agent-manager :plugin :hello :replace t :config (:greeting \"Hey\"))))~%"
-               (namestring workspace) (namestring workspace)
-               (namestring hello-root)))
+       (format nil "(:id \"plugin-tree\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :core/agent-manager :plugin :hello :replace t :config (:greeting \"Hey\"))))~%"
+               (namestring workspace) (namestring workspace)))
       (m24-write-file
        patch
        "(:plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :core/agent-manager :plugin :hello :config (:recipient \"Ada\"))))")
       (m24-write-file
        activation-profile
-       (format nil "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :plugin-bundles (:core-model) :plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
-               (namestring workspace) (namestring workspace)
-               (namestring hello-root)))
+       (format nil "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :core/workspace-instructions :plugin :core/workspace-instructions :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
+               (namestring workspace) (namestring workspace)))
       (let* ((composition (compose-profile
                            :profile-path profile
                            :patches (list patch)
@@ -735,10 +767,11 @@
         (is (= (length (getf tree :rows))
                (length (getf (getf dump :plugin-tree) :rows)))))
       (multiple-value-bind (code output error)
-          (m21-cli-run (list "--profile" (namestring profile)
-                             "--patch" (namestring patch)
-                             "--dump-config")
-                       :interactive-p nil)
+          (ailh-platform:with-runtime-adapter (adapter)
+            (m21-cli-run (list "--profile" (namestring profile)
+                               "--patch" (namestring patch)
+                               "--dump-config")
+                         :interactive-p nil))
         (is (= 0 code) "CLI dump-config failed: ~A" error)
         (let* ((data (m24-read-data output))
                (tree (getf data :plugin-tree))
@@ -764,7 +797,8 @@
             (is (getf model-row :disabled)))))
       ;; Explicit plugin rows activate through the profile loader with config
       ;; initargs and disabled rows excluded from the kernel tree.
-      (let* ((loaded (load-headless-profile activation-profile))
+      (let* ((loaded (ailh-platform:with-runtime-adapter (adapter)
+                        (load-headless-profile activation-profile)))
              (kernel (headless-profile-kernel loaded))
              (hello (kernel-find-plugin kernel :hello)))
         (unwind-protect
@@ -772,14 +806,17 @@
                (is (typep hello 'hello-plugin))
                (is (eq :started (plugin-status hello)))
                (is (string= "Hi, Ada!" (hello-plugin-greeting hello)))
-               (is (null (kernel-find-plugin kernel :core/model-gateway)))
-               (is (equal '(:hello-row)
-                          (getf (ailh-boot:bootstrap-profile-plugin-tree
-                                 (ailh-boot:compose-bootstrap-profile
-                                  :profile-path activation-profile
-                                  :base-directory directory
-                                  :schema-domain :profile))
-                                :active-row-ids))))
+               (is (null (kernel-find-plugin kernel :core/workspace-instructions)))
+               (let ((active-rows
+                       (getf (ailh-boot:bootstrap-profile-plugin-tree
+                              (ailh-boot:compose-bootstrap-profile
+                               :profile-path activation-profile
+                               :base-directory directory
+                               :schema-domain :profile))
+                             :active-row-ids)))
+                 (is (member :hello-row active-rows :test #'eq))
+                 (is (not (member :core/workspace-instructions active-rows
+                                  :test #'eq)))))
           (ignore-errors (runtime-close (headless-profile-runtime loaded)))
           (ignore-errors
            (ailh-boot:bootstrap-shutdown
@@ -789,10 +826,10 @@
       (let ((explicit-empty (merge-pathnames "plugin-explicit-empty.sexp" directory)))
         (m24-write-file
          explicit-empty
-         (format nil "(:id \"plugin-explicit-empty\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :plugin-bundles nil :plugins nil)~%"
-                 (namestring workspace) (namestring workspace)
-                 (namestring hello-root)))
-        (let ((loaded (load-headless-profile explicit-empty)))
+         (format nil "(:id \"plugin-explicit-empty\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins nil)~%"
+                 (namestring workspace) (namestring workspace)))
+        (let ((loaded (ailh-platform:with-runtime-adapter (adapter)
+                        (load-headless-profile explicit-empty))))
           (unwind-protect
                (progn
                  (is (null (kernel-find-plugin

@@ -5,18 +5,12 @@
 ;;; Plugin store and health facade
 
 (defun %service-plugin-store (service &key plugin-dir)
-  (let* ((profile (application-service-profile service))
-         (profile-dirs (and profile (headless-profile-plugin-directories profile)))
-         (default-dirs (unless (or plugin-dir profile-dirs)
-                         (default-plugin-directories)))
-         (primary (cond
-                    (plugin-dir (%resolve-profile-directory plugin-dir (uiop:getcwd)))
-                    (profile-dirs (first profile-dirs))
-                    (t (or (first default-dirs) (default-plugin-directory)))))
-         (extras (cond
-                   (plugin-dir profile-dirs)
-                   (profile-dirs (rest profile-dirs))
-                   (t (rest default-dirs)))))
+  (declare (ignore service))
+  (let* ((default-dirs (unless plugin-dir (default-plugin-directories)))
+         (primary (if plugin-dir
+                      (%resolve-profile-directory plugin-dir (uiop:getcwd))
+                      (or (first default-dirs) (default-plugin-directory))))
+         (extras (if plugin-dir '() (rest default-dirs))))
     (make-plugin-store :directory primary :extra-directories extras)))
 
 (defun %service-core-plugin-catalog (service)
@@ -105,9 +99,7 @@
          (builtin-catalog (%service-core-plugin-catalog service))
          (bootstrap-diagnostics
            (%service-bootstrap-host-diagnostics service :doctor))
-         (bootstrap-issues (%service-bootstrap-issues bootstrap-diagnostics))
-         (bootstrap-warnings
-           (copy-tree (getf bootstrap-diagnostics :warnings))))
+         (bootstrap-issues (%service-bootstrap-issues bootstrap-diagnostics)))
     (if id
         (let* ((why (plugin-why store id :kernel kernel
                                 :builtin-catalog builtin-catalog))
@@ -119,14 +111,12 @@
           (list :ok (null issues)
                 :plugins (list why)
                 :issues issues
-                :warnings bootstrap-warnings
                 :bootstrap-diagnostics bootstrap-diagnostics))
         (let* ((report (plugin-doctor store :kernel kernel
                                       :builtin-catalog builtin-catalog))
                (issues (append (getf report :issues) bootstrap-issues)))
           (setf (getf report :ok) (null issues)
                 (getf report :issues) issues
-                (getf report :warnings) bootstrap-warnings
                 (getf report :bootstrap-diagnostics) bootstrap-diagnostics)
           report))))
 

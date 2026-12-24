@@ -11,19 +11,15 @@
             :schema-domain :profile))
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
-         (registry (ailh-runtime:make-runtime-capability-registry))
          (sink (make-recording-diagnostics)))
     (context-set context +diagnostics-context-key+ sink)
-    (ailh-runtime:install-runtime-capability-registry context registry)
     (list :resolved resolved
           :tree tree
           :context context
-          :registry registry
           :sink sink
           :host (ailh-boot:make-bootstrap-host
                  :context context
-                 :profile-plugin-tree tree
-                 :plugin-directories nil))))
+                 :profile-plugin-tree tree))))
 
 (defun ap402-write-profile (directory name bundles)
   (let ((path (merge-pathnames name directory)))
@@ -43,7 +39,7 @@
         (ailh-boot:bootstrap-shutdown host)
       (error () nil))))
 
-(defun ap402-assert-clean-services (kernel context registry)
+(defun ap402-assert-clean-services (kernel context)
   (let ((services (ailh-kernel:kernel-service-registry kernel)))
     (dolist (id '(:security-manager :security-policy :policy-service :policy
                   :capability-service :capability-token
@@ -59,9 +55,7 @@
                        ailh-execution-core:+execution-usage-ledger-context-key+))
       (is (not (context-has-p context key))
           "context key ~S must be removed after shutdown" key))
-    (dolist (id '(:security-manager :execution-service :execution))
-      (is (null (ailh-runtime:runtime-capability-find registry id))
-          "runtime capability ~S bridge must be removed after shutdown" id))))
+    ))
 
 (test security-execution-plugin-catalog-config-and-protection
   (let* ((catalog (ailh-boot:default-core-plugin-catalog))
@@ -174,11 +168,33 @@
        manifest
        (format nil "(:id :evil/execution-backend :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"untrusted backend\" :version \"1.0.0\" :runtime-min-version ~S :manifest-version 1 :service-contracts ((:id :execution-backend-local-process :version \"1.0\")) :permissions (:execution))~%"
                ailh-kernel:+ailisp-harness-version+))
-      (let ((host (ailh-boot:make-bootstrap-host
-                   :plugin-directories (list directory))))
+      (let* ((catalog (ailh-kernel:make-plugin-catalog
+                       :descriptors
+                       (ailh-kernel:discover-plugin-descriptors directory)))
+             (tree (list :schema-version 1
+                         :plugin-bundles '()
+                         :disabled-plugin-bundles '()
+                         :trusted-plugins '()
+                         :rows (list (list :id :evil-row
+                                           :plugin :evil/execution-backend
+                                           :config nil
+                                           :disabled nil
+                                           :replace nil
+                                           :active-p t
+                                           :bundles '()
+                                           :sources '()
+                                           :service-binding
+                                           (list :service
+                                                 :execution-backend-local-process
+                                                 :contract-version "1.0"
+                                                 :required t)))
+                         :issues nil))
+             (host (ailh-boot:make-bootstrap-host
+                    :catalog catalog
+                    :profile-plugin-tree tree)))
         (handler-case
             (progn
-              (ailh-boot:bootstrap-load-plugins host)
+              (ailh-boot:bootstrap-activate-plugin-tree host)
               (fail "Expected untrusted protected execution backend provider to fail."))
           (ailh-boot:bootstrap-protected-service-error (condition)
             (is (eq :evil/execution-backend
@@ -201,7 +217,6 @@
       (unwind-protect
            (let* ((fixture (ap402-build-host directory profile))
                   (context (getf fixture :context))
-                  (registry (getf fixture :registry))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
                            host :start t)))
@@ -231,9 +246,6 @@
                        (context-get
                         context
                         ailh-security:+security-manager-context-key+)))
-               (is (eq manager
-                       (ailh-runtime:runtime-capability-resolve
-                        registry :security-manager)))
                (dolist (id '(:security-policy :policy-service :policy
                              :capability-service :capability-token))
                  (is (eq manager
@@ -256,9 +268,6 @@
                        (context-get
                         context
                         ailh-execution-core:+execution-service-context-key+)))
-               (is (eq execution-service
-                       (ailh-runtime:runtime-capability-resolve
-                        registry :execution-service)))
                (is (eq manager
                        (ailh-execution-core:execution-service-security-manager
                         execution-service)))
@@ -270,9 +279,6 @@
                         context
                         ailh-execution-core:+execution-usage-ledger-context-key+)))
                (is (typep execution 'ailh-execution-adapters:advanced-execution))
-               (is (eq execution
-                       (ailh-runtime:runtime-capability-resolve
-                        registry :execution)))
                (is (eq execution-service
                        (ailh-execution-adapters:advanced-execution-execution-service
                         execution)))
@@ -492,6 +498,7 @@
                                  (setf runtime
                                        (make-runtime
                                         :context context
+                                        :service-registry services
                                         :start-managers nil
                                         :config
                                         (make-runtime-config
@@ -543,7 +550,7 @@
              (setf host nil)
              (ap402-assert-clean-services
               (ailh-boot:bootstrap-host-kernel (getf fixture :host))
-              context registry))
+              context))
         (ap402-shutdown-host host)))))
 
 (test execution-backend-provider-disable-and-fail-closed
@@ -558,7 +565,6 @@
       (unwind-protect
            (let* ((fixture (ap402-build-host directory profile (list patch)))
                   (context (getf fixture :context))
-                  (registry (getf fixture :registry))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
                            host :start t)))
@@ -592,5 +598,5 @@
              (setf host nil)
              (ap402-assert-clean-services
               (ailh-boot:bootstrap-host-kernel (getf fixture :host))
-              context registry))
+              context))
         (ap402-shutdown-host host)))))

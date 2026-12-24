@@ -3,13 +3,12 @@
 
 (defun make-bootstrap-host
     (&key context kernel config profile effective-profile profile-path composition
-          profile-plugin-tree (plugin-directories '()) catalog core-catalog
-          (deprecations nil deprecations-supplied-p))
+          profile-plugin-tree catalog core-catalog)
   "Create and return a BOOTSTRAP-HOST.
 
-When PROFILE is a BOOTSTRAP-PROFILE its effective values, path, composition,
-and plugin directories are used as defaults. CONTEXT/KERNEL default to a fresh
-context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
+When PROFILE is a BOOTSTRAP-PROFILE its effective values, path, and composition
+are used as defaults. CONTEXT/KERNEL default to a fresh context and a kernel
+bound to it; CATALOG defaults to an empty plugin catalog."
   (let* ((boot-profile-p (bootstrap-profile-p profile))
          (effective (or effective-profile
                         (and boot-profile-p
@@ -20,9 +19,6 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
          (composition-name (or composition
                                (and boot-profile-p
                                      (bootstrap-profile-name profile))))
-         (directories (or plugin-directories
-                          (and boot-profile-p
-                               (bootstrap-profile-plugin-directories profile))))
          (resolved-context
            (or context
                (and kernel (kernel-context kernel))
@@ -42,13 +38,7 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
          (trusted-plugins
            (if raw-trusted
                (%normalize-trusted-plugin-ids raw-trusted nil nil)
-               '()))
-         (resolved-deprecations
-           (cond
-             (deprecations-supplied-p (copy-tree deprecations))
-             (boot-profile-p (bootstrap-profile-deprecations profile))
-             (effective (%bootstrap-plist-profile-deprecations effective))
-             (t nil))))
+               '())))
     (when (and kernel (not (eq resolved-context (kernel-context kernel))))
       (error 'bootstrap-error
              :reason "Bootstrap host CONTEXT must match the supplied KERNEL context."))
@@ -70,11 +60,9 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
                    :effective-profile effective
                    :profile-plugin-tree (and profile-plugin-tree
                                              (copy-tree profile-plugin-tree))
-                   :deprecations resolved-deprecations
                    :trusted-plugins trusted-plugins
                    :profile-path path
-                   :composition composition-name
-                   :plugin-directories (copy-list directories))))
+                   :composition composition-name)))
 
 (defun bootstrap-shutdown-p (host)
   "Return true when HOST has been shut down."
@@ -172,62 +160,18 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
 
 (defun bootstrap-discover-plugins (host &key directories)
   "Register external plugin descriptors found under DIRECTORIES into HOST's
-catalog without loading or starting them. When DIRECTORIES is omitted, use the
-host's plugin directories. Existing catalog ids are not overwritten."
+catalog without loading or starting them. Existing catalog ids are not
+overwritten."
   (check-type host bootstrap-host)
   (%bootstrap-require-active host 'bootstrap-discover-plugins)
   (%bootstrap-require-not-failed host 'bootstrap-discover-plugins)
-  (let ((catalog (bootstrap-host-catalog host))
-        (search-directories (or directories
-                                (bootstrap-host-plugin-directories host))))
-    (dolist (directory search-directories)
+  (let ((catalog (bootstrap-host-catalog host)))
+    (dolist (directory directories)
       (when (and directory (probe-file directory))
         (dolist (descriptor (discover-plugin-descriptors directory))
           (let ((id (plugin-descriptor-id descriptor)))
             (unless (catalog-find-descriptor catalog id)
               (catalog-register-descriptor catalog descriptor))))))
-    host))
-
-(defun bootstrap-load-plugins (host &key directories)
-  "Discover and load plugins into HOST's plugin catalog and kernel.
-
-When DIRECTORIES is supplied it replaces the host plugin directories. Loading
-is idempotent for already loaded plugin ids. Returns HOST."
-  (check-type host bootstrap-host)
-  (%bootstrap-require-active host 'bootstrap-load-plugins)
-  (%bootstrap-require-not-failed host 'bootstrap-load-plugins)
-  (when directories
-    (setf (bootstrap-host-plugin-directories host) (copy-list directories)))
-  (let ((catalog (bootstrap-host-catalog host))
-        (kernel (bootstrap-host-kernel host))
-        (loaded (%bootstrap-host-loaded-plugin-ids host)))
-    (dolist (directory (bootstrap-host-plugin-directories host))
-      (dolist (descriptor (discover-plugin-descriptors directory))
-        (let ((id (plugin-descriptor-id descriptor)))
-          (unless (catalog-find-descriptor catalog id)
-            (catalog-register-descriptor catalog descriptor)))))
-    (handler-case
-        (dolist (descriptor (catalog-descriptors catalog))
-          (let* ((id (plugin-descriptor-id descriptor))
-                 (trusted-external-p
-                   (and (member id (bootstrap-host-trusted-plugin-ids host)
-                                :test #'eq)
-                        t)))
-            (unless (member id loaded :test #'eq)
-              (%validate-descriptor-protected-services
-               descriptor trusted-external-p)
-              (catalog-load-plugin catalog id :kernel kernel
-                                   :trusted-p trusted-external-p)
-              (push id loaded))))
-      (error (condition)
-        (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
-        (%bootstrap-cleanup-failed-host
-         host (%bootstrap-condition-issues condition :load))
-        (error condition)))
-    (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
-    (when (member (bootstrap-host-state host) '(:created :plugins-loaded)
-                  :test #'eq)
-      (setf (bootstrap-host-state host) :plugins-loaded))
     host))
 
 (defun bootstrap-load-core-plugin-bundles
@@ -280,14 +224,6 @@ assembled descriptors."
         (%bootstrap-cleanup-failed-host
          host (%bootstrap-condition-issues condition :bundle-load))
         (error condition)))))
-
-(defun %bootstrap-register-external-descriptors (host)
-  (let ((catalog (bootstrap-host-catalog host)))
-    (dolist (directory (bootstrap-host-plugin-directories host))
-      (dolist (descriptor (discover-plugin-descriptors directory))
-        (let ((id (plugin-descriptor-id descriptor)))
-          (unless (catalog-find-descriptor catalog id)
-            (catalog-register-descriptor catalog descriptor)))))))
 
 (defun bootstrap-adopt-plugin-tree (host tree)
   "Replace HOST's effective profile plugin tree with TREE and return it.
@@ -342,7 +278,6 @@ state."
                    :key (lambda (row) (symbol-name (getf row :plugin))))))
       (handler-case
           (progn
-            (%bootstrap-register-external-descriptors host)
             (%bootstrap-ensure-diagnostics-ok host :stage :activation)
             (dolist (row ordered-rows)
               (let* ((row-id (getf row :id))
@@ -528,10 +463,6 @@ state is marked shut down."
           (core-plugin-catalog-plugin-ids (bootstrap-host-core-catalog host))
           :core-bundle-ids
           (core-plugin-catalog-bundle-ids (bootstrap-host-core-catalog host))
-          :plugin-directories
-          (mapcar (lambda (directory)
-                    (namestring (uiop:ensure-directory-pathname directory)))
-                  (bootstrap-host-plugin-directories host))
           :catalog
           (mapcar (lambda (descriptor)
                     (list :id (plugin-descriptor-id descriptor)
@@ -548,9 +479,7 @@ state is marked shut down."
           :start-order (copy-list (kernel-snapshot-start-order
                                    (make-kernel-snapshot kernel)))
           :diagnostics diagnostics
-          :issues (copy-tree (getf diagnostics :issues))
-          :warnings (copy-tree (getf diagnostics :warnings))
-          :warning-summary (copy-tree (getf diagnostics :warning-summary)))))
+          :issues (copy-tree (getf diagnostics :issues)))))
 
 (defun bootstrap-host-health (host)
   "Return bootstrap host state, plugin tree, diagnostics, and kernel health for HOST."
@@ -565,9 +494,7 @@ state is marked shut down."
           :plugin-tree (bootstrap-plugin-tree host)
           :kernel-health kernel-health
           :diagnostics diagnostics
-          :issues (copy-tree (getf diagnostics :issues))
-          :warnings (copy-tree (getf diagnostics :warnings))
-          :warning-summary (copy-tree (getf diagnostics :warning-summary)))))
+          :issues (copy-tree (getf diagnostics :issues)))))
 
 (defun %normalize-bootstrap-service-specs (services)
   "Normalize SERVICE specifications into (:ID ... :CONTRACT-VERSION ...) entries.

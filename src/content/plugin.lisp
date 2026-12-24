@@ -20,10 +20,6 @@
 (defconstant +attachment-store-context-key+ :ailh-content/attachment-store
   "Context key under which the core attachment store plugin installs its store.")
 
-(defconstant +runtime-capability-bridge-context-key+
-  :ailh-plugin/capability-bridge
-  "Optional context hook installed by the host for capability plugin bridges.")
-
 (defun %plugin-install-context-binding (context key value description)
   (let ((previous (context-get context key nil))
         (previous-present-p (context-has-p context key)))
@@ -35,21 +31,6 @@
              (context-remove context key))))
      :description description)
     (context-set context key value)))
-
-(defun %plugin-register-runtime-capability
-    (plugin context id value contract-version)
-  (let ((bridge (context-get context +runtime-capability-bridge-context-key+ nil)))
-    (when bridge
-      (funcall (getf bridge :register)
-               id
-               :contract-version contract-version
-               :value value
-               :owner (plugin-id plugin))
-      (plugin-register-effect
-       (lambda ()
-         (when (getf bridge :unregister)
-           (funcall (getf bridge :unregister) id)))
-       :description (format nil "unregister ~S runtime capability bridge" id)))))
 
 (defun %resolve-provider-service (context service-id condition-maker)
   (let* ((kernel (current-kernel))
@@ -71,9 +52,8 @@
   ((store :initarg :store :initform nil :accessor content-store-plugin-store))
   (:documentation "Core plugin providing the :CONTENT-STORE service.
 
-The plugin resolves a configured :CONTENT-STORE-BACKEND provider plugin,
-publishes the store as a kernel service and context binding, and bridges the
-legacy runtime :CONTENT-STORE capability when the host supplies the bridge."))
+The plugin resolves a configured :CONTENT-STORE-BACKEND provider plugin and
+publishes the store as a kernel service and context binding."))
 
 (defun make-content-store-core-plugin
     (&key (id :core/content-store) (version +ailisp-harness-version+))
@@ -117,9 +97,6 @@ legacy runtime :CONTENT-STORE capability when the host supplies the bridge."))
                             :scope :singleton
                             :contract-version
                             +content-store-service-contract-version+)
-    (%plugin-register-runtime-capability
-     plugin context :content-store store
-     +content-store-service-contract-version+)
     (diagnostics-emit context :info
                       (format nil "Content store core plugin ~S started."
                               (plugin-id plugin))
@@ -328,9 +305,6 @@ legacy runtime :CONTENT-STORE capability when the host supplies the bridge."))
                             :scope :singleton
                             :contract-version
                             +attachment-store-service-contract-version+)
-    (%plugin-register-runtime-capability
-     plugin context :attachment-store store
-     +attachment-store-service-contract-version+)
     (diagnostics-emit context :info
                       (format nil "Attachment store core plugin ~S started."
                               (plugin-id plugin))

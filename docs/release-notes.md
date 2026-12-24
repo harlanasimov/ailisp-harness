@@ -9,9 +9,13 @@
   `make-builtins-core-plugin` from `ailh-builtins`, and
   `make-mcp-integration-core-plugin` / `make-lsp-integration-core-plugin` from
   `ailh-integrations`; architecture guards assert the symbols remain absent.
-  Built-in core plugin descriptors use domain plugin factories. Legacy profile
-  fields, plugin-directory discovery, and `runtime-capability-plugin` remain
-  supported compatibility adapters under the AP5-04 deprecation/removal policy.
+  Built-in core plugin descriptors use domain plugin factories. For the
+  internal prototype (ADR-0184), all compatibility adapters were removed:
+  legacy profile fields, profile plugin-directory discovery,
+  `runtime-capability-registry`/`runtime-capability-plugin`,
+  `src/boot/deprecation.lisp`, `src/runtime/capabilities.lisp`,
+  `src/application/providers.lisp`, and deprecation diagnostics. Profiles now
+  reject legacy flat composition keys through the `:profile-runtime` schema.
 
 ### Changed
 
@@ -202,17 +206,16 @@
 ### Changed
 
 - Migrated all shipped profile templates to the `:plugin-bundles` +
-  `:plugins` rows composition model with zero deprecation warnings:
+  `:plugins` rows composition model (no compatibility adapters remain):
   `equity-research.sexp.example`, `market-mcp.sexp.example`,
   `live-acceptance-deepseek.sexp.example`/`live-acceptance-openai.sexp.example`,
   `plugin-tree.sexp.example`, and `profile.sexp.example`.
 - Added profile-row support for `:core/builtin-tools` `:web-config` (safe plist
   validation/coercion, service exposure, and runtime readiness/effective-config
   resolution), provider `:model-capabilities`, and explicit-tree external
-  descriptor discovery from the default per-user plugin store/profile
-  `:plugin-directories` without legacy auto-loading.
-- Updated the market-MCP and live-acceptance helpers to accept plugin-row MCP
-  and provider configuration while keeping legacy profiles compatible.
+  descriptor discovery from the default per-user plugin store.
+- Updated the market-MCP and live-acceptance helpers to use plugin-row MCP and
+  provider configuration exclusively.
 - Updated user, configuration, developer, architecture, core-plugin template,
   README, examples, and hello plugin documentation; added a developer guide for
   adding core and extension plugins and ADR-0177.

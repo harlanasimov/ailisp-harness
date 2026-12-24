@@ -11,10 +11,10 @@
            (invalid (merge-pathnames "invalid.sexp" directory)))
       (m24-write-file
        parent
-       "(:id \"parent\" :max-turns 8 :approval-policy :ask :context (:context-window 4096))")
+       "(:id \"parent\" :max-turns 8 :approval-policy :ask :time-context (:enabled t))")
       (m24-write-file
        child
-       "(:id \"boot\" :extends \"base.sexp\" :composition :tui :max-turns 12 :disabled-bundles (:lsp))")
+       "(:id \"boot\" :extends \"base.sexp\" :composition :tui :max-turns 12 :disabled-plugin-bundles (:core-model))")
       (m24-write-file patch "(:max-turns 20 :allow-network-p t)")
       (m24-write-file unsafe "(:id #.(error \"boom\"))")
       (m24-write-file invalid "(:unknown-key 1)")
@@ -23,7 +23,6 @@
                 :profile-path child
                 :patches (list patch)
                 :base-directory directory
-                :default-bundles '(:builtin-tools :mcp)
                 :schema-domain :profile))
              (effective (ailh-boot:bootstrap-profile-effective resolved))
              (layers (ailh-boot:bootstrap-profile-layers resolved))
@@ -33,8 +32,8 @@
         (is (string= "boot" (getf effective :id)))
         (is (= 20 (getf effective :max-turns)))
         (is (getf effective :allow-network-p))
-        (is (equal '(:builtin-tools :mcp) (getf effective :bundles)))
-        (is (equal '(:lsp) (getf effective :disabled-bundles)))
+        (is (eq t (getf (getf effective :time-context) :enabled)))
+        (is (equal '(:core-model) (getf effective :disabled-plugin-bundles)))
         (is (equal '(:defaults :composition :profile-parent-1 :profile
                      :patch-overlay-1)
                    (mapcar #'ailh-config:config-layer-name layers)))
@@ -55,29 +54,27 @@
          :schema-domain :profile)))))
 
 (test bootstrap-host-creates-kernel-catalog-boots-and-shuts-down-plugin-tree
-  (let* ((directory (asdf:system-relative-pathname "ailh" "examples/plugins/"))
-         (host (ailh-boot:make-bootstrap-host
-                :plugin-directories (list directory))))
+  (let* ((host (ailh-boot:make-bootstrap-host)))
     (is (typep host 'ailh-boot:bootstrap-host))
     (is (typep (ailh-boot:bootstrap-host-context host) 'context))
     (is (typep (ailh-boot:bootstrap-host-kernel host) 'kernel))
     (is (typep (ailh-boot:bootstrap-host-catalog host) 'ailh-kernel:plugin-catalog))
     (is (eq :created (ailh-boot:bootstrap-host-state host)))
-    (ailh-boot:bootstrap-load-plugins host)
+    (ailh-boot:bootstrap-load-core-plugin-bundles host :bundles '(:core-model))
     (is (eq :plugins-loaded (ailh-boot:bootstrap-host-state host)))
     (let ((tree (ailh-boot:bootstrap-plugin-tree host)))
-      (is (find :hello (getf tree :catalog)
+      (is (find :core/model-gateway (getf tree :catalog)
                 :key (lambda (entry) (getf entry :id))))
-      (is (find :hello (getf tree :plugins)
+      (is (find :core/model-gateway (getf tree :plugins)
                 :key (lambda (entry) (getf entry :id)))))
     (ailh-boot:bootstrap-start host)
     (is (eq :started (ailh-boot:bootstrap-host-state host)))
     (is (eq :running (kernel-state (ailh-boot:bootstrap-host-kernel host))))
     (let* ((tree (ailh-boot:bootstrap-plugin-tree host))
-           (hello (find :hello (getf tree :plugins)
-                        :key (lambda (entry) (getf entry :id)))))
-      (is (equal '(:hello) (getf tree :start-order)))
-      (is (eq :started (getf hello :status)))
+           (model-gateway (find :core/model-gateway (getf tree :plugins)
+                                :key (lambda (entry) (getf entry :id)))))
+      (is (equal '(:core/model-gateway) (getf tree :start-order)))
+      (is (eq :started (getf model-gateway :status)))
       (let ((health (ailh-boot:bootstrap-host-health host)))
         (is (eq :started (getf health :bootstrap-state)))
         (is (getf (getf health :kernel-health) :ok))))
@@ -89,7 +86,7 @@
     (signals ailh-boot:bootstrap-state-error
       (ailh-boot:bootstrap-start host))
     (signals ailh-boot:bootstrap-state-error
-      (ailh-boot:bootstrap-load-plugins host))))
+      (ailh-boot:bootstrap-activate-plugin-tree host))))
 
 (test bootstrap-host-launches-registered-modes-with-history-and-rollback
   (let* ((host (ailh-boot:make-bootstrap-host))
@@ -369,9 +366,7 @@
 
 (test bootstrap-host-loads-built-in-core-plugin-bundles
   (let* ((context (ailh-kernel:make-context))
-         (registry (ailh-runtime:make-runtime-capability-registry))
          (host nil))
-    (ailh-runtime:install-runtime-capability-registry context registry)
     (unwind-protect
          (progn
            (setf host (ailh-boot:make-bootstrap-host :context context))
@@ -420,9 +415,10 @@
              (is (eq :plugins-loaded (ailh-boot:bootstrap-host-state host)))
              (ailh-boot:bootstrap-start host)
              (is (eq :started (ailh-boot:bootstrap-host-state host)))
-             (is (= 10 (length (ailh-runtime:runtime-capability-ids registry))))
-             (is (not (null (ailh-runtime:runtime-capability-find
-                             registry :model-gateway))))
+             (is (not (null (ailh-kernel:service-registry-find
+                             (ailh-kernel:kernel-service-registry
+                              (ailh-boot:bootstrap-host-kernel host))
+                             :model-gateway))))
              (let* ((tree (ailh-boot:bootstrap-plugin-tree host))
                     (order (getf tree :start-order)))
                (is (< (position :core/model-gateway order)
@@ -430,9 +426,10 @@
                (is (< (position :core/tool-registry order)
                       (position :core/tool-executor order))))
              (ailh-boot:bootstrap-shutdown host)
-             (is (null (ailh-runtime:runtime-capability-find
-                        registry :model-gateway)))
-             (is (null (ailh-runtime:runtime-capability-ids registry)))))
+             (is (null (ailh-kernel:service-registry-find
+                        (ailh-kernel:kernel-service-registry
+                         (ailh-boot:bootstrap-host-kernel host))
+                        :model-gateway)))))
       (when host
         (ignore-errors (ailh-boot:bootstrap-shutdown host))))))
 
@@ -581,6 +578,9 @@
   (let* ((workspace (uiop:temporary-directory))
          (hello-directory
            (asdf:system-relative-pathname "ailh" "examples/plugins/"))
+         (hello-catalog
+           (ailh-kernel:make-plugin-catalog
+            :descriptors (ailh-kernel:discover-plugin-descriptors hello-directory)))
          (profile (merge-pathnames
                    (format nil "ailisp-harness-plugin-tree-profile-~D.sexp"
                            (random 1000000))
@@ -593,9 +593,8 @@
                                    :if-exists :supersede
                                    :if-does-not-exist :create
                                    :external-format :utf-8)
-             (format stream "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :plugin-bundles (:core-model) :plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
-                     (namestring workspace) (namestring workspace)
-                     (namestring hello-directory)))
+             (format stream "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-model) :plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
+                     (namestring workspace) (namestring workspace)))
            (let* ((resolved
                     (ailh-boot:compose-bootstrap-profile
                      :profile-path profile
@@ -603,12 +602,10 @@
                      :schema-domain :profile))
                   (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
                   (context (make-context)))
-             (ailh-runtime:install-runtime-capability-registry
-              context (ailh-runtime:make-runtime-capability-registry))
              (setf host (ailh-boot:make-bootstrap-host
                          :context context
-                         :profile-plugin-tree tree
-                         :plugin-directories (list hello-directory)))
+                         :catalog hello-catalog
+                         :profile-plugin-tree tree))
              (let ((report (ailh-boot:bootstrap-activate-plugin-tree
                             host :start t)))
                (is (getf report :ok))
@@ -631,8 +628,6 @@
            ;; Activation order follows kernel dependencies, not row order.
            (flet ((start-order-for (candidate)
                     (let ((context (make-context)))
-                      (ailh-runtime:install-runtime-capability-registry
-                       context (ailh-runtime:make-runtime-capability-registry))
                       (let ((host (ailh-boot:make-bootstrap-host
                                    :context context)))
                         (unwind-protect
@@ -989,20 +984,23 @@
                         (string-upcase
                          (ailh-boot:bootstrap-error-reason condition))))))))))
 
-(test protected-service-activation-and-legacy-load-authorization
+(test protected-service-activation-and-plugin-tree-authorization
   (m24-with-temp-dir (directory)
-    (flet ((write-plugin-manifest (root permissions &key (id :evil/hello))
-             (let* ((plugin-dir (merge-pathnames "evil/" root))
-                    (manifest (merge-pathnames "plugin.sexp" plugin-dir)))
-               (ensure-directories-exist plugin-dir)
-               (m24-write-file
-                manifest
-                (format nil "(:id ~S :system ~S :factory ~S :description \"probe\" :version \"1.0.0\" :runtime-min-version \"0.3.1\" :manifest-version 1 :service-contracts ((:id :security-manager :version \"1.0\"))~@[ :permissions ~S~])~%"
-                        id
-                        "ailh-plugin-hello"
-                        "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
-                        permissions))
-               root)))
+    (labels ((write-plugin-manifest (root permissions &key (id :evil/hello))
+               (let* ((plugin-dir (merge-pathnames "evil/" root))
+                      (manifest (merge-pathnames "plugin.sexp" plugin-dir)))
+                 (ensure-directories-exist plugin-dir)
+                 (m24-write-file
+                  manifest
+                  (format nil "(:id ~S :system ~S :factory ~S :description \"probe\" :version \"1.0.0\" :runtime-min-version \"0.3.1\" :manifest-version 1 :service-contracts ((:id :security-manager :version \"1.0\"))~@[ :permissions ~S~])~%"
+                          id
+                          "ailh-plugin-hello"
+                          "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+                          permissions))
+                 root))
+             (catalog-for (root)
+               (ailh-kernel:make-plugin-catalog
+                :descriptors (ailh-kernel:discover-plugin-descriptors root))))
       (let* ((untrusted-dir
                (write-plugin-manifest
                 (merge-pathnames "plugins-untrusted/" directory) nil))
@@ -1013,10 +1011,6 @@
                (write-plugin-manifest
                 (merge-pathnames "plugins-trusted/" directory)
                 '(:security)))
-             (legacy-trusted-dir
-               (write-plugin-manifest
-                (merge-pathnames "plugins-legacy-trusted/" directory)
-                '(:security) :id :hello))
              (untrusted-profile
                (merge-pathnames "untrusted-profile.sexp" directory))
              (trusted-profile
@@ -1026,17 +1020,16 @@
         ;; Trusted descriptor with permissions still requires profile trust.
         (m24-write-file
          no-permission-profile
-         (format nil "(:id \"no-permission\" :trusted-plugins (:evil/hello) :plugin-bundles nil :plugin-directory ~S :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"
-                 (namestring no-permission-dir)))
+         (format nil "(:id \"no-permission\" :trusted-plugins (:evil/hello) :plugin-bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"))
         (let* ((resolved
                  (ailh-boot:compose-bootstrap-profile
                   :profile-path no-permission-profile
                   :base-directory directory
                   :schema-domain :profile))
                (host (ailh-boot:make-bootstrap-host
+                      :catalog (catalog-for no-permission-dir)
                       :profile-plugin-tree
-                      (ailh-boot:bootstrap-profile-plugin-tree resolved)
-                      :plugin-directories (list no-permission-dir))))
+                      (ailh-boot:bootstrap-profile-plugin-tree resolved))))
           (handler-case
               (progn
                 (ailh-boot:bootstrap-activate-plugin-tree host)
@@ -1060,25 +1053,10 @@
               (is (ailh-boot:bootstrap-protected-service-error-trusted-p
                    condition))))
           (ignore-errors (ailh-boot:bootstrap-shutdown host)))
-        ;; Untrusted descriptor with protected contract is denied at activation.
-        (let* ((host (ailh-boot:make-bootstrap-host
-                      :plugin-directories (list trusted-dir))))
-          (handler-case
-              (progn
-                (ailh-boot:bootstrap-load-plugins host)
-                (fail "Expected legacy untrusted protected plugin failure."))
-            (ailh-boot:bootstrap-protected-service-error (condition)
-              (is (eq :evil/hello
-                      (ailh-boot:bootstrap-protected-service-error-plugin-id
-                       condition)))
-              (is (not (ailh-boot:bootstrap-protected-service-error-trusted-p
-                        condition)))))
-          (ignore-errors (ailh-boot:bootstrap-shutdown host)))
         ;; Explicit profile trust plus declared permission authorizes activation.
         (m24-write-file
          trusted-profile
-         (format nil "(:id \"trusted-ext\" :trusted-plugins (:evil/hello) :plugin-bundles nil :plugin-directory ~S :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello :greeting \"Hi\" :recipient \"Evil\") :service-binding :hello/greeting)))~%"
-                 (namestring trusted-dir)))
+         (format nil "(:id \"trusted-ext\" :trusted-plugins (:evil/hello) :plugin-bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello :greeting \"Hi\" :recipient \"Evil\") :service-binding :hello/greeting)))~%"))
         (let* ((resolved
                  (ailh-boot:compose-bootstrap-profile
                   :profile-path trusted-profile
@@ -1086,8 +1064,8 @@
                   :schema-domain :profile))
                (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
                (host (ailh-boot:make-bootstrap-host
-                      :profile-plugin-tree tree
-                      :plugin-directories (list trusted-dir))))
+                      :catalog (catalog-for trusted-dir)
+                      :profile-plugin-tree tree)))
           (unwind-protect
                (let ((report (ailh-boot:bootstrap-activate-plugin-tree
                               host :start t)))
@@ -1100,43 +1078,20 @@
                    (is (eq :started (plugin-status plugin)))
                    (is (string= "Hi, Evil!" (hello-plugin-greeting plugin)))))
             (ignore-errors (ailh-boot:bootstrap-shutdown host))))
-        ;; Legacy load allows explicitly trusted external plugin with permission.
-        (let* ((host (ailh-boot:make-bootstrap-host
-                      :effective-profile '(:trusted-plugins (:hello))
-                      :plugin-directories (list legacy-trusted-dir))))
-          (unwind-protect
-               (progn
-                 (ailh-boot:bootstrap-load-plugins host)
-                 (is (not (null (kernel-find-plugin
-                                 (ailh-boot:bootstrap-host-kernel host)
-                                 :hello)))))
-            (ignore-errors (ailh-boot:bootstrap-shutdown host))))
-        ;; Untrusted legacy plugin with protected contract is denied.
-        (let ((host (ailh-boot:make-bootstrap-host
-                     :plugin-directories (list trusted-dir))))
-          (handler-case
-              (progn
-                (ailh-boot:bootstrap-load-plugins host)
-                (fail "Expected legacy plugin without profile trust failure."))
-            (ailh-boot:bootstrap-protected-service-error (condition)
-              (is (not (ailh-boot:bootstrap-protected-service-error-trusted-p
-                        condition)))))
-          (ignore-errors (ailh-boot:bootstrap-shutdown host)))
         ;; Trusted profile but descriptor without permission is denied on
-        ;; activation through the plugin tree as well.
+        ;; activation through the plugin tree.
         (m24-write-file
          untrusted-profile
-         (format nil "(:id \"untrusted-ext\" :plugin-bundles nil :plugin-directory ~S :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"
-                 (namestring untrusted-dir)))
+         (format nil "(:id \"untrusted-ext\" :plugin-bundles nil :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"))
         (let* ((resolved
                  (ailh-boot:compose-bootstrap-profile
                   :profile-path untrusted-profile
                   :base-directory directory
                   :schema-domain :profile))
                (host (ailh-boot:make-bootstrap-host
+                      :catalog (catalog-for untrusted-dir)
                       :profile-plugin-tree
-                      (ailh-boot:bootstrap-profile-plugin-tree resolved)
-                      :plugin-directories (list untrusted-dir))))
+                      (ailh-boot:bootstrap-profile-plugin-tree resolved))))
           (handler-case
               (progn
                 (ailh-boot:bootstrap-activate-plugin-tree host)
@@ -1454,109 +1409,50 @@
       (is (eq :bootstrap/partial-startup
               (getf (getf health :diagnostics) :code))))))
 
-;;; AP5-04 compatibility adapters and deprecation diagnostics
+;;; Post-AP6 internal-prototype compatibility adapter removal
 
-(test ap5-deprecation-diagnostics-compatibility-adapters-and-policy
-  (let ((policy (ailh-boot:bootstrap-deprecation-policy)))
-    (is (= 1 (getf policy :version)))
-    (is (eq :deprecated (getf policy :status)))
-    (is (eq :ap5-04 (getf policy :starts-at)))
-    (is (eq :ap6-06 (getf policy :earliest-removal)))
-    (is (search "AP5-04 through AP6-06" (getf policy :migration-window)))
-    (is (>= (length (getf policy :removal-conditions)) 4))
-    (is (search "docs/configuration.md" (getf policy :documentation))))
-  (dolist (code '(:deprecation/profile-field
-                  :deprecation/plugin-directory
-                  :deprecation/runtime-capability-plugin))
-    (is (ailh-boot:bootstrap-deprecation-code-p code))
-    (is (not (ailh-boot:bootstrap-diagnostic-code-p code))))
-  (is (not (ailh-boot:bootstrap-deprecation-code-p :bootstrap/missing-service)))
+(test legacy-profile-fields-are-rejected
   (m24-with-temp-dir (directory)
-    (let* ((policy (ailh-boot:bootstrap-deprecation-policy))
-           (legacy (merge-pathnames "legacy.sexp" directory))
-           (clean (merge-pathnames "clean.sexp" directory))
-           (plugin-dir (merge-pathnames "plugins/" directory)))
-      (ensure-directories-exist plugin-dir)
+    (dolist (entry '((:providers nil)
+                     (:model-routes nil)
+                     (:mcp-servers nil)
+                     (:lsp-servers nil)
+                     (:skill-directories nil)
+                     (:workflow-directories nil)
+                     (:context (:context-window 4096))
+                     (:web (:enabled t))
+                     (:bundles (:builtin-tools))
+                     (:disabled-bundles (:lsp))
+                     (:plugin-directory "/tmp/plugins/")
+                     (:plugin-directories ("/tmp/plugins/"))))
+      (let ((profile (merge-pathnames
+                      (format nil "legacy-~(~A~).sexp" (first entry))
+                      directory)))
+        (m24-write-file
+         profile
+         (format nil "(:id \"legacy\" ~S ~S)~%" (first entry) (second entry)))
+        (handler-case
+            (progn
+              (ailh-boot:compose-bootstrap-profile
+               :profile-path profile :base-directory directory
+               :schema-domain :profile)
+              (fail "Expected legacy profile field ~S to be rejected."
+                    (first entry)))
+          (ailh-boot:invalid-bootstrap-profile (condition)
+            (is (eq (first entry)
+                    (ailh-boot:invalid-bootstrap-profile-key condition)))))))
+    ;; Host/plugin directories are not a profile or host discovery path.
+    (let ((profile (merge-pathnames "plugin-directory-host.sexp" directory)))
       (m24-write-file
-       legacy
-       (format nil "(:id \"legacy\" :plugin-directory ~S :bundles (:builtin-tools) :providers ((:kind :deepseek :id :deepseek :model \"deepseek-chat\" :credential-env \"DEEPSEEK_API_KEY\")) :provider-id :deepseek :model \"deepseek-chat\" :mcp-servers ((:id \"market\" :transport :stdio :command \"/bin/true\")) :context (:context-window 4096 :output-reserve 1024 :pressure-threshold 0.75 :critical-threshold 0.9))~%"
-               (namestring plugin-dir)))
-      (m24-write-file
-       clean
-       "(:id \"clean\" :plugin-bundles (:core-base) :plugins ((:id :core/tool-executor :plugin :core/tool-executor :config (:approval-policy :never))))")
-      (let* ((legacy-profile
-               (ailh-boot:compose-bootstrap-profile
-                :profile-path legacy :base-directory directory
-                :schema-domain :profile))
-             (warnings (ailh-boot:bootstrap-profile-deprecations legacy-profile))
-             (dump (ailh-boot:bootstrap-profile-dump legacy-profile))
-             (codes (mapcar (lambda (warning) (getf warning :code)) warnings))
-             (fields (mapcar (lambda (warning) (getf warning :field)) warnings)))
-        (is (not (null warnings)))
-        (is (member :deprecation/profile-field codes))
-        (is (member :deprecation/plugin-directory codes))
-        (dolist (field '(:providers :mcp-servers :context :bundles
-                         :plugin-directory))
-          (is (member field fields)
-              "Expected deprecation warning for legacy field ~S." field))
-        (dolist (warning warnings)
-          (is (eq :warning (getf warning :severity)))
-          (is (eq :deprecated (getf warning :status)))
-          (is (eq :ap6-06 (getf warning :removal-task)))
-          (is (search "AP5-04 through AP6-06"
-                      (getf warning :migration-window)))
-          (is (plusp (length (getf warning :message))))
-          (is (plusp (length (getf warning :replacement))))
-          (is (plusp (length (getf warning :migration)))))
-        (is (equal warnings (getf dump :deprecations)))
-        (let ((host (ailh-boot:make-bootstrap-host :profile legacy-profile)))
-          (unwind-protect
-               (let* ((report
-                        (ailh-boot:bootstrap-host-diagnostics
-                         host :stage :inspect))
-                      (host-warnings (getf report :warnings)))
-                 (is (getf report :ok))
-                 (is (null (getf report :issues)))
-                 (is (null (getf report :summary)))
-                 (is (null (getf report :code)))
-                 (is (equal host-warnings (getf report :deprecations)))
-                 (is (equal warnings host-warnings))
-                 (is (member :deprecation/profile-field
-                             (getf report :warning-summary)))
-                 (is (member :deprecation/plugin-directory
-                             (getf report :warning-summary)))
-                 (is (equal policy (getf report :deprecation-policy)))
-                 (let ((health (ailh-boot:bootstrap-host-health host)))
-                   (is (getf health :ok))
-                   (is (equal host-warnings (getf health :warnings)))))
-            (ailh-boot:bootstrap-shutdown host)))
-        (let* ((clean-profile
-                 (ailh-boot:compose-bootstrap-profile
-                  :profile-path clean :base-directory directory
-                  :schema-domain :profile))
-               (host (ailh-boot:make-bootstrap-host :profile clean-profile)))
-          (is (null (ailh-boot:bootstrap-profile-deprecations clean-profile)))
-          (unwind-protect
-               (let ((report
-                       (ailh-boot:bootstrap-host-diagnostics
-                        host :stage :inspect)))
-                 (is (getf report :ok))
-                 (is (null (getf report :warnings)))
-                 (is (null (getf report :deprecations))))
-            (ailh-boot:bootstrap-shutdown host))))
-      ;; Host-level plugin directories without profile fields still warn.
-      (let ((host (ailh-boot:make-bootstrap-host
-                   :plugin-directories (list (namestring plugin-dir)))))
-        (unwind-protect
-             (let* ((report
-                      (ailh-boot:bootstrap-host-diagnostics host :stage :inspect))
-                    (warning (first (getf report :warnings))))
-               (is (getf report :ok))
-               (is (eq :deprecation/plugin-directory (getf warning :code)))
-               (is (eq :plugin-directories (getf warning :field))))
-          (ailh-boot:bootstrap-shutdown host)))))
-  ;; All shipped AP5-05 examples compose with the new plugin rows/tree model
-  ;; and produce no deprecation warnings.
+       profile
+       (format nil "(:id \"host-dir\" :plugin-directory ~S)"
+               (namestring directory)))
+      (signals ailh-boot:invalid-bootstrap-profile
+        (ailh-boot:compose-bootstrap-profile
+         :profile-path profile :base-directory directory
+         :schema-domain :profile)))))
+
+(test shipped-profile-examples-use-plugin-tree-only
   (let* ((root (asdf:system-source-directory "ailh"))
          (migrated-examples
            '("examples/profiles/equity-research.sexp.example"
@@ -1569,14 +1465,25 @@
                    '("examples/profiles/profile.sexp.example"))))
     (dolist (relative all-examples)
       (let* ((path (merge-pathnames relative root))
+             (form (ailh-boot:read-safe-bootstrap-profile-file path))
+             (keys (loop for tail on form by #'cddr
+                         collect (car tail))))
+        (dolist (legacy '(:providers :model-routes :mcp-servers
+                          :lsp-servers :skill-directories
+                          :workflow-directories :context :web
+                          :bundles :disabled-bundles
+                          :plugin-directory :plugin-directories))
+          (is (not (member legacy keys))
+              "example ~A must not contain legacy field ~S"
+              relative legacy))))
+    (dolist (relative all-examples)
+      (let* ((path (merge-pathnames relative root))
              (profile
                (ailh-boot:compose-bootstrap-profile
                 :profile-path path :base-directory root
-                :schema-domain :profile))
-             (warnings (ailh-boot:bootstrap-profile-deprecations profile)))
-        (is (null warnings)
-            "Expected no deprecation warnings for example ~A: ~S"
-            relative warnings)))
+                :schema-domain :profile)))
+        (is (ailh-boot:bootstrap-profile-p profile)
+            "example ~A must compose" relative)))
     (dolist (relative migrated-examples)
       (let* ((path (merge-pathnames relative root))
              (profile

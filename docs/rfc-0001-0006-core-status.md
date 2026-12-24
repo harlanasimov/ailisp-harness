@@ -21,8 +21,9 @@ substrate. See the
   deployment gaps.
 - **Explicitly deferred** — planned in a later RFC/milestone (M36–M40) and not
   part of the current runtime.
-- **Compatibility boundary** — legacy inputs remain accepted through explicit
-  compatibility adapters with deprecation diagnostics and removal conditions.
+- **Removed internal-prototype adapter** — legacy inputs are intentionally not
+  supported; the post-AP6 internal prototype removed all compatibility adapters
+  (ADR-0184) and rejects legacy profile fields.
 
 ## Summary
 
@@ -72,9 +73,10 @@ M38), identity/authorization/governance (RFC-0017/0018 and M39), image
 lifecycle/deployment/HA (RFC-0010/0012 and M40), and optional relational
 persistence (RFC-0009; SQLite/PostgreSQL plan in
 [Persistence backends](persistence-backends.md)). Legacy profile composition
-inputs and `runtime-capability-plugin` remain compatibility adapters with
-deprecation diagnostics under the AP5-04 policy; dead transitional
-`make-core-*`/alias factories were removed in AP6-06.
+inputs, profile plugin-directory discovery, `runtime-capability-registry`,
+`runtime-capability-plugin`, deprecation diagnostics, and dead transitional
+`make-core-*`/alias factories were removed for the internal prototype
+(ADR-0184).
 
 ## RFC-0002 — Model gateway and provider protocol
 
@@ -149,13 +151,13 @@ composition implemented; ecosystem partial.
   composition, dependency/service-driven activation, replacement/disable
   rollback, built-in core/provider plugins with service contracts, local plugin
   store/doctor/reload, and session composition recording with replay/fork/
-  export validation. Compatibility adapters for legacy profile fields,
-  `plugin-directory` discovery, and `runtime-capability-plugin` emit stable
-  deprecation warnings while AP5-04 removal conditions remain unmet.
-- Dead transitional compatibility factories (`make-core-*`,
-  `make-builtins-core-plugin`, `make-mcp-integration-core-plugin`,
-  `make-lsp-integration-core-plugin`) were removed in AP6-06; built-in catalog
-  descriptors reference domain plugin factories.
+  export validation. All internal-prototype compatibility adapters (legacy
+  profile fields, profile `plugin-directory` discovery, runtime capability
+  registry/plugin, deprecation diagnostics) and dead transitional factories
+  (`make-core-*`, `make-builtins-core-plugin`,
+  `make-mcp-integration-core-plugin`, `make-lsp-integration-core-plugin`) were
+  removed under ADR-0184; built-in catalog descriptors reference domain plugin
+  factories.
 
 **Verification:** `:ailh-kernel`, `:ailh-loader`, `:ailh-introspection`,
 `:ailh-core-plugins`, `:ailh-storage-plugins`, `:ailh-security-execution-plugins`,
@@ -166,8 +168,10 @@ composition implemented; ecosystem partial.
 `:ailh-all-plugin-compliance`.
 
 **Deferred/limitations:** external plugin protocol/signing/marketplace, plugin
-DSL (M37), persisted relational plugin registry, hot module replacement in the
-Lisp image, and removal/breaking migration of AP5-04 compatibility adapters.
+DSL (M37), persisted relational plugin registry, and hot module replacement in
+the Lisp image. Compatibility adapters were removed for the internal prototype
+(ADR-0184); a future public release must define its own profile migration policy
+if needed.
 
 ## RFC-0005 — Multi-agent orchestration and coordination
 
@@ -269,13 +273,11 @@ restricted-token sandbox remains an unavailable stub.
 - No unresolved TODO/FIXME markers remain in production source, scripts, or
   test code; `:TODO_WRITE` is a model-facing planning tool identifier, not a
   tracking marker.
-- Compatibility adapters (legacy profile fields, plugin-directory discovery,
-  `runtime-capability-plugin`) remain intentional supported boundaries with
-  warning-only deprecation diagnostics. Removal requires the recorded AP5-04
-  conditions: an ADR, compatibility-matrix update, release notes, migration
-  guide, versioned breaking change, and elapsed migration window (including at
-  least one published minor release after AP5-04). AP6-06 does not remove
-  these adapters.
+- Compatibility adapters (legacy profile fields, profile plugin-directory
+  discovery, `runtime-capability-registry`/`runtime-capability-plugin`, and
+  deprecation diagnostics) were removed for the internal prototype under
+  ADR-0184. Profiles reject legacy composition keys; architecture tests assert
+  removed adapter files, exports, docs, and example fields stay absent.
 - `docs/all-plugin-system-inventory.md`, `docs/architecture-baseline.md`,
   `docs/package-dependencies.md`, and `docs/release-notes.md` record the
   current package/export/source/contract metrics and known limitations.

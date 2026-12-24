@@ -649,13 +649,12 @@
                   "src/agent/lifecycle/registry.lisp"
                   "src/agent/lifecycle/manager.lisp"
                   "src/agent/lifecycle/run.lisp"
-                  "src/runtime/capabilities.lisp"))
+                  "src/runtime/defaults.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
   (let ((agent-source (%m29-read-file "src/agent/lifecycle/run.lisp"))
         (manager-source (%m29-read-file "src/agent/lifecycle/manager.lisp"))
         (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
-        (capability-source (%m29-read-file "src/runtime/capabilities.lisp"))
         (loader-source (%m29-read-file "src/kernel/loader.lisp"))
         (dynamic-source (%m29-read-file "src/kernel/dynamic.lisp")))
     (is (search "run-agent-middleware-chain" agent-source))
@@ -663,9 +662,7 @@
     (is (search "resume-agent-run" agent-source))
     (is (search "recover-managed-agent-run" manager-source))
     (is (search "create-checkpoint" manager-source))
-    (is (search "runtime-capability-resolve" runtime-source))
-    (is (search "register-default-runtime-capabilities" capability-source))
-    (is (search "make-runtime-capability-plugin" capability-source))
+    (is (search "%runtime-resolve-service" runtime-source))
     (is (search "validate-plugin-descriptor-compatibility" loader-source))
     (is (search "plugin-bundle-report" loader-source))
     (is (search "kernel-install-plugin" dynamic-source))
@@ -689,8 +686,13 @@
     (is (symbolp (find-symbol symbol-name :ailh-kernel))))
   (dolist (symbol-name '("MAKE-RUNTIME-CAPABILITY-REGISTRY" "RUNTIME-CAPABILITY-REGISTER"
                          "RUNTIME-CAPABILITY-RESOLVE" "MAKE-RUNTIME-CAPABILITY-PLUGIN"
-                         "RUNTIME-AGENT-MANAGER" "RUNTIME-CAPABILITY-REGISTRY-OF"))
-    (is (symbolp (find-symbol symbol-name :ailh-runtime)))))
+                         "RUNTIME-CAPABILITY-REGISTRY-OF"))
+    (multiple-value-bind (symbol status)
+        (find-symbol symbol-name :ailh-runtime)
+      (declare (ignore symbol))
+      (is (not (eq :external status))
+          "removed runtime compatibility symbol ~A must not be exported"
+          symbol-name))))
 
 (test m35-orchestration-runtime-and-workflow-boundaries
   (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration")))
@@ -1205,7 +1207,7 @@
               (merge-pathnames "src/control/runtime/" root)))
         "src/control/runtime/ must be removed after R5-02")
     (dolist (file '("package.lisp" "conditions.lisp" "config-normalize.lisp"
-                    "time-context.lisp" "config.lisp" "capabilities.lisp"
+                    "time-context.lisp" "config.lisp" "defaults.lisp"
                     "runtime.lisp" "runtime-report.lisp"))
       (is (probe-file (merge-pathnames file runtime-dir))
           "missing runtime source ~A" file)))
@@ -2248,8 +2250,8 @@
         (cli-transport-source (%m29-read-file "src/cli/transport-handlers.lisp"))
         (management-source (%m29-read-file "src/management/profile.lisp")))
     (is (search "(make-bootstrap-host" services-source))
-    (is (search "bootstrap-load-plugins" services-source))
-    (is (search "bootstrap-start" services-source))
+    (is (not (search "bootstrap-load-plugins" services-source)))
+    (is (search "bootstrap-activate-plugin-tree" services-source))
     (is (search "bootstrap-shutdown" services-source))
     (is (not (search "(make-context" services-source)))
     (is (not (search "(make-kernel" services-source)))
@@ -2432,7 +2434,7 @@
     (is (search "plugin-tree-explicit-p" boot-profile))
     (is (search ":plugin-tree" boot-profile))
     (is (search "bootstrap-activate-plugin-tree" boot-bootstrap))
-    (is (search "%bootstrap-register-external-descriptors" boot-bootstrap))
+    (is (search "bootstrap-discover-plugins" boot-bootstrap))
     (is (search "symbol-name (getf row :plugin)" boot-bootstrap))
     (dolist (symbol '("#:profile-composition-plugin-tree"
                       "#:profile-composition-plugin-tree-explicit-p"))
@@ -2574,7 +2576,7 @@
          (services-sources (%r501-files-under "src/services/"))
          (application-sources (%r501-files-under "src/application/"))
          (concrete-packages
-           '("ailh-content" "ailh-context" "ailh-llm" "ailh-llm-providers"
+           '("ailh-content" "ailh-context" "ailh-llm"
              "ailh-observability" "ailh-orchestration" "ailh-persistence"
              "ailh-product-adapter" "ailh-session")))
     (is (member "ailh-application" services-deps :test #'string=))
@@ -2602,7 +2604,6 @@
     (dolist (adapter '("application-make-session-backend"
                        "application-context-session-metrics"
                        "application-export-session-otlp"
-                       "application-install-profile-providers"
                        "application-ingest-file-attachment"
                        "application-run-orchestration-job"
                        "application-run-recovery"))
@@ -2693,23 +2694,28 @@
 
 (test ap5-compatibility-deprecation-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
-         (boot-asd (%m29-read-file "ailh-boot.asd"))
          (boot-package (%m29-read-file "src/boot/package.lisp"))
-         (boot-deprecation (%m29-read-file "src/boot/deprecation.lisp"))
-         (boot-diagnostics (%m29-read-file "src/boot/diagnostics.lisp"))
-         (boot-profile (%m29-read-file "src/boot/profile.lisp"))
          (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
+         (boot-profile (%m29-read-file "src/boot/profile.lisp"))
+         (boot-diagnostics (%m29-read-file "src/boot/diagnostics.lisp"))
          (kernel-plugin (%m29-read-file "src/kernel/plugin.lisp"))
          (kernel-package (%m29-read-file "src/kernel/package.lisp"))
-         (runtime-capabilities (%m29-read-file "src/runtime/capabilities.lisp"))
+         (runtime-package (%m29-read-file "src/runtime/package.lisp"))
+         (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
          (management-profile (%m29-read-file "src/management/profile.lisp"))
          (management-health (%m29-read-file "src/management/health.lisp"))
          (services-profile (%m29-read-file "src/services/profile.lisp"))
+         (services-package (%m29-read-file "src/services/package.lisp"))
+         (application-package (%m29-read-file "src/application/package.lisp"))
          (cli-reports (%m29-read-file "src/cli/reports.lisp"))
          (configuration (%m29-read-file "docs/configuration.md"))
          (example (%m29-read-file
                    "examples/profiles/plugin-tree.sexp.example")))
-    (is (search "\"deprecation\"" boot-asd))
+    (dolist (removed '("src/boot/deprecation.lisp"
+                       "src/runtime/capabilities.lisp"
+                       "src/application/providers.lisp"))
+      (is (not (probe-file (merge-pathnames removed root)))
+          "compatibility adapter file ~A must be removed" removed))
     (dolist (symbol '("#:+bootstrap-deprecation-codes+"
                       "#:bootstrap-deprecation-code-p"
                       "#:+bootstrap-deprecation-migration-window+"
@@ -2717,40 +2723,46 @@
                       "#:+bootstrap-deprecation-policy+"
                       "#:bootstrap-deprecation-policy"
                       "#:bootstrap-profile-deprecations"
-                      "#:bootstrap-host-deprecations"))
-      (is (search symbol boot-package)
-          "boot package must export deprecation API ~A" symbol))
-    (dolist (code '(":deprecation/profile-field"
-                    ":deprecation/plugin-directory"
-                    ":deprecation/runtime-capability-plugin"))
-      (is (search code boot-deprecation)
-          "boot deprecation diagnostics must define ~A" code))
-    (is (search "+bootstrap-legacy-profile-field-migrations+" boot-deprecation))
-    (is (search "removal-conditions" boot-deprecation))
-    (is (search "migration-window" boot-deprecation))
-    (is (search ":warnings" boot-diagnostics))
-    (is (search ":deprecation-policy" boot-diagnostics))
-    (is (search "bootstrap-host-deprecations" boot-diagnostics))
-    (is (search ":deprecations" boot-profile))
-    (is (search "resolved-deprecations" boot-bootstrap))
-    (is (search "plugin-deprecation-diagnostics" kernel-plugin))
-    (is (search "#:plugin-deprecation-diagnostics" kernel-package))
-    (is (search "runtime-capability-plugin-deprecated" runtime-capabilities))
-    (is (search "plugin-deprecation-diagnostics" runtime-capabilities))
-    (is (search "profile-composition-deprecations" management-profile))
-    (is (search ":deprecations" management-profile))
-    (is (search ":warnings" management-health))
-    (is (search "profile-composition-deprecations" services-profile))
-    (is (search "Deprecation warnings" cli-reports))
-    (is (search "## Deprecations and migration window" configuration))
-    (is (search "runtime-capability-plugin" configuration))
-    (is (search "Removal conditions" configuration))
+                      "#:bootstrap-host-deprecations"
+                      "#:+bootstrap-default-bundles+"
+                      "#:bootstrap-load-plugins"
+                      "#:bootstrap-host-plugin-directories"
+                      "#:bootstrap-profile-plugin-directories"))
+      (is (not (search symbol boot-package))
+          "boot package must not export removed compatibility API ~A" symbol))
+    (dolist (symbol '("#:plugin-deprecation-diagnostics"
+                      "#:runtime-capability-registry-of"
+                      "#:install-runtime-capability-registry"
+                      "#:context-runtime-capability-registry"
+                      "#:+runtime-capability-registry-context-key+"
+                      "#:+runtime-agent-manager-context-key+"))
+      (is (not (search symbol kernel-package))
+          "kernel package must not export removed symbol ~A" symbol)
+      (is (not (search symbol runtime-package))
+          "runtime package must not export removed symbol ~A" symbol))
+    (dolist (text (list boot-bootstrap boot-profile boot-diagnostics
+                        services-profile services-package))
+      (is (not (search "deprecation" text))
+          "removed deprecation diagnostics must not remain in sources"))
+    (is (not (search "bootstrap-load-plugins" services-profile)))
+    (is (not (search "plugin-deprecation-diagnostics" kernel-plugin)))
+    (is (not (search "runtime-capability" runtime-source)))
+    (dolist (text (list management-profile management-health))
+      (is (not (search "deprecation" text)))
+      (is (not (search "warnings" text))))
+    (is (not (search "application-install-profile-providers"
+                     application-package)))
+    (is (not (search "bootstrap-load-plugins" services-profile)))
+    (is (not (search "Deprecation warnings" cli-reports)))
+    (is (not (search "Deprecations and migration window" configuration)))
+    (is (not (search "runtime-capability-plugin" configuration)))
+    (is (not (search "Removal conditions" configuration)))
     (is (search ":plugins" example))
     (is (search ":plugin-bundles" example))
     (dolist (legacy '(":providers" ":mcp-servers" ":context"
                       ":bundles" ":plugin-directory"))
       (is (not (search legacy example))
-          "new plugin-tree example must not use legacy field ~A" legacy))
+          "plugin-tree example must not use legacy field ~A" legacy))
     (is (probe-file (merge-pathnames "examples/profiles/plugin-tree.sexp.example"
                                      root)))))
 

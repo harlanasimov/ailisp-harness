@@ -611,8 +611,6 @@
                 #:runtime-workspace-instruction-loader #:runtime-content-store #:runtime-tool-registry #:runtime-tool-executor #:runtime-mcp-manager #:runtime-lsp-manager
                 #:runtime-closed-p #:runtime-make-agent-factory #:runtime-create-agent #:runtime-close #:runtime-effective-config #:runtime-diagnostics
                 #:runtime-attachment-store #:runtime-execution #:runtime-security-manager #:runtime-execution-service #:runtime-model-gateway #:runtime-agent-manager
-                #:runtime-capability-registry-of #:make-runtime-capability-registry #:runtime-capability-id #:runtime-capability-contract-version #:runtime-capability-register #:runtime-capability-unregister
-                #:runtime-capability-find #:runtime-capability-ids #:runtime-capability-resolve #:install-runtime-capability-registry #:context-runtime-capability-registry #:make-runtime-capability-plugin
                 #:runtime-reload-mcp #:runtime-reload-lsp #:runtime-reload-skills #:runtime-model-report
                 #:runtime-compaction-policy #:runtime-spill-policy #:runtime-prompt-report
                 #:runtime-config-keep-recent-turns #:runtime-config-keep-recent-events

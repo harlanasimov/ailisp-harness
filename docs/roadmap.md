@@ -1518,13 +1518,13 @@ M24 delivered:
 - **M24.1 Layered profiles/compositions/patches:** new `ailh-management`
   system composes ordered safe layers (shipped defaults, `headless`/`tui`/`serve`
   compositions, `:extends` profile chains, profile `:patches`, repeatable CLI
-  `--patch` overlays) with provenance priorities, `:context`/`:web` deep merge,
-  replace semantics elsewhere, cycle/depth/unsafe-file checks, effective config
+  `--patch` overlays) with provenance priorities, deep merge for `:time-context`
+  and plugin row `:config`, replace semantics elsewhere, cycle/depth/unsafe-file
+  checks, effective config
   plus layers dump (`--dump-config`), default dump, and profile/runtime/bundle
   schema (`--dump-config-schema`) with raw secrets still rejected.
 - **M24.2 Local plugin management:** `plugin-store` (`$XDG_DATA_HOME/ailisp-harness/plugins/`, fallback `~/.local/share`
-  default, profile `:plugin-directory`/`:plugin-directories`, CLI
-  `--plugin-dir`) supports transactional directory/manifest installs
+  default, CLI `--plugin-dir`) supports transactional directory/manifest installs
   (`plugin-install`, `plugin-install-system`), safe removal, descriptor/duplicate
   discovery, `plugin list/add/remove/why/doctor/reload/restart` CLI with
   `--force`/`--system`/`--id`/`--factory`, kernel transactional replace/restart,
@@ -2189,10 +2189,9 @@ persistence. Kernel plugin descriptors validate manifest schema, runtime
 version range, dependencies, and versioned service contracts; bundle and
 compatibility reports gate loading; explicit resolve/install/dispose/health/
 migrate/upgrade operations and `plugin-store-upgrade` are testable, with
-migration-before-replace upgrade semantics. Runtime capability registry and
-`runtime-capability-plugin` replace hardwired wiring for prompts, content/
-attachments, security, execution, tools, model gateway, and agent manager,
-with context-installed providers and visible effective configuration. Added
+migration-before-replace upgrade semantics. Versioned service contracts cover
+prompts, content/attachments, security, execution, tools, model gateway, and
+agent manager with visible effective configuration. Added
 `:ailh-m34` (203 checks) and M34 architecture boundary checks (74
 checks); existing runtime/kernel/management suites remain compatible. ADR-0087
 records the design.

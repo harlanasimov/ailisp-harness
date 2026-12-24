@@ -9385,7 +9385,7 @@ every core plugin has contract tests.
 
 ## ADR-0183: AP6-06 architecture closeout, dead-factory removal, and RFC status refresh
 
-**Status:** Accepted (AP6-06)
+**Status:** Accepted (AP6-06); compatibility-adapter retention superseded by ADR-0184
 
 **Context:** After AP0–AP5, the built-in core plugin catalog replaced the
 transitional runtime capability factories, but the dead `make-core-*` exports
@@ -9440,3 +9440,71 @@ status updates, and the final quality gate.
   architecture and current limitations.
 - `./scripts/check.sh` passes with zero compiler warnings, 32734 FiveAM checks (32732 pass, 2 opt-in live-provider skips, 0 fail), 7 Emacs ERT tests, documentation consistency,
   benchmark, coverage, and reproducible release gates.
+
+## ADR-0184: Remove internal-prototype compatibility adapters
+
+**Status:** Accepted (post-AP6 internal prototype cleanup)
+
+**Supersedes:** the compatibility-adapter retention clause in ADR-0183 and the
+AP5-04 migration-window policy.
+
+**Context:** All AP0–AP6 tasks are complete, but AILisp Harness has not been
+publicly released and remains an internal prototype. AP5-04 compatibility
+adapters (legacy profile fields, profile `plugin-directory` discovery,
+`runtime-capability-registry`/`runtime-capability-plugin`, deprecation
+diagnostics, and application-level provider/model-route adapters) continued to
+duplicate the plugin-tree path and complicate profiles, runtime assembly,
+examples, and diagnostics. There is no external compatibility obligation while
+the project is pre-release.
+
+**Decision:**
+
+1. Delete the compatibility adapter implementation:
+   `src/boot/deprecation.lisp`, `src/runtime/capabilities.lisp`, and
+   `src/application/providers.lisp`, plus all runtime-capability bridge
+   exports, condition/accessor APIs, host/profile deprecation surfaces, and
+   plugin capability-bridge context hooks. Remove `plugin-deprecation-diagnostics`
+   from the kernel plugin protocol.
+2. Split profile schema validation: `:profile` inherits `:profile-runtime`
+   instead of the full programmatic `:runtime` domain, so legacy flat
+   composition fields (`:providers`, `:model-routes`, `:mcp-servers`,
+   `:lsp-servers`, `:skill-directories`, `:workflow-directories`, `:context`,
+   `:web`, `:bundles`, `:disabled-bundles`, `:plugin-directory`, and
+   `:plugin-directories`) are rejected with structured schema errors. Profiles
+   select capabilities only through `:plugin-bundles`, `:disabled-plugin-bundles`,
+   `:trusted-plugins`, and `:plugins` rows.
+3. Remove profile/host plugin-directory discovery state,
+   `bootstrap-load-plugins`, automatic literal-bundle row injection, and
+   `%runtime-optional-plugin-ids` translation; explicit-tree discovery scans
+   only the default per-user plugin store for descriptors referenced by active
+   rows. `compose-runtime-profile-plugin-tree` applies runtime-derived defaults
+   only to existing rows.
+4. Make profile-composed runtime assembly service-driven: when a profile kernel
+   service registry contains core services, `make-runtime` resolves
+   prompt/context/content/attachment/security/execution/tools/model/agent
+   manager components from kernel service contracts and fails closed when a
+   required service is missing. `load-headless-profile` validates the required
+   core service set after plugin activation. Programmatic `make-runtime` calls
+   without a plugin service registry keep direct default constructors in
+   `src/runtime/defaults.lisp` for embedding and tests; these are not
+   compatibility adapters.
+5. Migrate all tests, fixtures, examples, and documentation to plugin rows and
+   service contracts; replace AP5-04 deprecation tests with removal guards
+   asserting the adapter files, exports, diagnostics, legacy profile fields,
+   and compatibility documentation stay absent. This ADR records the decision
+   and migration boundary; because the project is an internal prototype, no
+   shipped compatibility window or versioned profile migration is retained.
+
+**Consequences:**
+
+- One composition path exists: bootstrap host + profile plugin tree + kernel
+  service contracts. Legacy flat profile files fail validation with clear key
+  attribution instead of silently booting through adapters.
+- Runtime capability registries, capability plugins, deprecation warnings, and
+  profile `plugin-directory` fields are gone from package exports, source,
+  tests, examples, and docs.
+- Direct programmatic `make-runtime` without a service registry remains
+  available for tests/embedding and is explicitly separated from profile
+  composition.
+- Architecture tests and `./scripts/check.sh` guard against reintroducing
+  compatibility adapter files, exports, diagnostics, or examples.

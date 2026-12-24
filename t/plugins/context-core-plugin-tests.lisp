@@ -6,7 +6,7 @@
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
      path
-     (format nil "(:id ~S :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-context) :plugins ~A)~%"
+     (format nil "(:id ~S :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-context) :plugins ~A)~%"
              name (namestring workspace) (namestring workspace) plugins))
     path))
 
@@ -18,19 +18,15 @@
             :schema-domain :profile))
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
-         (registry (ailh-runtime:make-runtime-capability-registry))
          (sink (make-recording-diagnostics)))
     (context-set context +diagnostics-context-key+ sink)
-    (ailh-runtime:install-runtime-capability-registry context registry)
     (list :resolved resolved
           :tree tree
           :context context
-          :registry registry
           :sink sink
           :host (ailh-boot:make-bootstrap-host
                  :context context
-                 :profile-plugin-tree tree
-                 :plugin-directories nil))))
+                 :profile-plugin-tree tree))))
 
 (defun ap403-shutdown-host (host)
   (when host
@@ -208,7 +204,6 @@
       (unwind-protect
            (let* ((fixture (ap403-build-host directory profile))
                   (context (getf fixture :context))
-                  (registry (getf fixture :registry))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
@@ -237,9 +232,6 @@
                (is (eq prompt-registry (context-prompt-registry context)))
                (is (eq prompt-registry
                        (context-get context +prompt-registry-context-key+)))
-               (is (eq prompt-registry
-                       (ailh-runtime:runtime-capability-resolve
-                        registry :prompt-registry)))
                (is (eq root-scope (prompt-registry-scope prompt-registry)))
                (is (typep workspace-service 'workspace-instruction-loader))
                (is (eq workspace-service
@@ -379,9 +371,12 @@
                          :base-directory directory
                          :id "ap403-runtime"))
                       (runtime (setf runtime
-                                     (make-runtime :context context
-                                                   :config config
-                                                   :start-managers nil)))
+                                     (make-runtime
+                                      :context context
+                                      :config config
+                                      :service-registry
+                                      (ailh-kernel:kernel-service-registry kernel)
+                                      :start-managers nil)))
                       (services (ailh-kernel:kernel-service-registry kernel))
                       (prompt-registry
                         (service-registry-resolve services :prompt-registry))
@@ -578,8 +573,7 @@
                                     +context-controller-context-key+))
                    (is (not (context-has-p context key))
                        "context key ~S must be removed after shutdown" key))
-                 (is (null (ailh-runtime:runtime-capability-find
-                            registry :prompt-registry))))))
+                 )))
         (when runtime
           (handler-case (runtime-close runtime) (error () nil)))
         (when scope-a (handler-case (scope-dispose scope-a) (error () nil)))

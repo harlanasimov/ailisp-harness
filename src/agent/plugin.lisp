@@ -68,7 +68,7 @@ runtime protocol for all protocol-conforming runtimes."))
   (:documentation "Core plugin providing the :AGENT-LOOP service.
 
 The plugin reuses a supplied or context-installed AGENT-LOOP, installs the
-compatibility context binding with scope-owned cleanup, publishes the service,
+context binding with scope-owned cleanup, publishes the service,
 and validates loop configuration. Replacing this plugin swaps loop behavior for
 all service-driven consumers."))
 

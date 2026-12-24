@@ -1,15 +1,7 @@
 (defpackage #:ailh-application
   (:use #:cl)
   (:import-from #:ailh-llm
-                #:make-completion-request
-                #:context-provider-registry
-                #:provider-registry-find
-                #:provider-registry-missing
-                #:install-model-routes-from-config
-                #:routing-provider
-                #:routing-provider-default-model)
-  (:import-from #:ailh-llm-providers
-                #:install-provider-from-config)
+                #:make-completion-request)
   (:import-from #:ailh-session
                 #:session-backend
                 #:make-memory-session-backend
@@ -71,8 +63,6 @@
    #:application-unknown-session-p
    #:application-context-session-metrics
    #:application-export-session-otlp
-   #:application-install-profile-providers
-   #:application-provider-default-model
    #:application-ingest-file-attachment
    #:application-plan-mode-state
    #:application-enter-plan-mode

@@ -30,58 +30,67 @@
            :description "Whether large tool output spills to artifacts.")
         (config-field-spec :artifact-directory :path :allow-nil t :default nil
            :description "Artifact spill directory; omitted uses the user cache artifacts directory, NIL for memory.")))
-(register-default-config-domain :runtime
-       :extends '(:attachment)
-  :description "Profile runtime assembly configuration."
-  :fields
-  (list
-        (config-field-spec :workspace-root :path :allow-nil t :default nil
+(let ((core-fields
+        (list
+         (config-field-spec :workspace-root :path :allow-nil t :default nil
            :description "Workspace root for instructions, sandbox, and containment.")
-        (config-field-spec :workspace-directory :path :allow-nil t :default nil
+         (config-field-spec :workspace-directory :path :allow-nil t :default nil
            :description "Working/instruction directory below workspace root.")
-        (config-field-spec :additional-roots :list :allow-nil t :default '()
+         (config-field-spec :additional-roots :list :allow-nil t :default '()
            :description "Additional read-only sandbox roots.")
-        (config-field-spec :sandbox-mode :enum
+         (config-field-spec :sandbox-mode :enum
            :choices '(:read-only :workspace-write :danger-full-access)
            :normalizer :keyword :allow-nil t :default :workspace-write
            :description "Sandbox capability mode.")
-        (config-field-spec :approval-policy :enum :choices '(:ask :never) :normalizer :keyword
+         (config-field-spec :approval-policy :enum :choices '(:ask :never) :normalizer :keyword
            :allow-nil t :default :ask
            :description "Approval policy for guarded tools.")
-        (config-field-spec :allow-network-p :boolean :allow-nil t :default nil
+         (config-field-spec :allow-network-p :boolean :allow-nil t :default nil
            :description "Whether sandboxed child processes may use the network.")
-        (config-field-spec :mcp-servers :list :item-domain :mcp-server :allow-nil t
-           :default '())
-        (config-field-spec :lsp-servers :list :item-domain :lsp-server :allow-nil t
-           :default '())
-        (config-field-spec :skill-directories :list :allow-nil t :default '())
-        (config-field-spec :workflow-directories :list :allow-nil t :default '())
-        (config-field-spec :subagent-max-active :positive-integer :default 4)
-        (config-field-spec :subagent-max-depth :non-negative-integer :default 2)
-        (config-field-spec :subagent-session-directory :path :allow-nil t
+         (config-field-spec :artifact-directory :path :allow-nil t :default nil
+           :description "Artifact/content store directory; omitted uses the user cache artifacts directory, NIL for memory.")
+         (config-field-spec :subagent-max-active :positive-integer :default 4)
+         (config-field-spec :subagent-max-depth :non-negative-integer :default 2)
+         (config-field-spec :subagent-session-directory :path :allow-nil t
            :default nil
            :description "Subagent session directory; omitted uses the user state subagent-sessions directory, NIL for memory.")
-        (config-field-spec :enabled-tools :list :allow-nil t :default nil)
-        (config-field-spec :disabled-tools :list :allow-nil t :default nil)
-        (config-field-spec :web :plist :child-domain :web :allow-nil t :default nil
-           :merge-policy :deep-merge)
-        (config-field-spec :time-context :plist :child-domain :time-context :allow-nil t
+         (config-field-spec :enabled-tools :list :allow-nil t :default nil)
+         (config-field-spec :disabled-tools :list :allow-nil t :default nil)
+         (config-field-spec :time-context :plist :child-domain :time-context :allow-nil t
            :default nil :merge-policy :deep-merge)
-        (config-field-spec :terminal :plist :child-domain :terminal :allow-nil t
+         (config-field-spec :terminal :plist :child-domain :terminal :allow-nil t
            :default nil)
-        (config-field-spec :run-code :plist :child-domain :run-code :allow-nil t
+         (config-field-spec :run-code :plist :child-domain :run-code :allow-nil t
            :default nil)
-        (config-field-spec :worktrees :plist :child-domain :worktree :allow-nil t
+         (config-field-spec :worktrees :plist :child-domain :worktree :allow-nil t
            :default nil)
-        (config-field-spec :bundles :list :allow-nil t
-           :default '(:builtin-tools :workspace-instructions :orchestration :mcp :lsp))
-        (config-field-spec :disabled-bundles :list :allow-nil t :default '())
-        (config-field-spec :instruction-files :list :allow-nil t
+         (config-field-spec :instruction-files :list :allow-nil t
            :default '("AGENTS.md" "AGENTS.txt" "AGENTS.lisp"))
-        (config-field-spec :instruction-max-file-bytes :positive-integer :default 16384)
-        (config-field-spec :instruction-max-total-bytes :positive-integer :default 65536)
-        (config-field-spec :context :plist :child-domain :runtime-context :allow-nil t
-           :default nil :merge-policy :deep-merge)))
+         (config-field-spec :instruction-max-file-bytes :positive-integer :default 16384)
+         (config-field-spec :instruction-max-total-bytes :positive-integer :default 65536)))
+      (legacy-fields
+        (list
+         (config-field-spec :mcp-servers :list :item-domain :mcp-server :allow-nil t
+           :default '())
+         (config-field-spec :lsp-servers :list :item-domain :lsp-server :allow-nil t
+           :default '())
+         (config-field-spec :skill-directories :list :allow-nil t :default '())
+         (config-field-spec :workflow-directories :list :allow-nil t :default '())
+         (config-field-spec :web :plist :child-domain :web :allow-nil t :default nil
+           :merge-policy :deep-merge)
+         (config-field-spec :bundles :list :allow-nil t
+           :default '(:builtin-tools :workspace-instructions :orchestration :mcp :lsp))
+         (config-field-spec :disabled-bundles :list :allow-nil t :default '())
+         (config-field-spec :context :plist :child-domain :runtime-context :allow-nil t
+           :default nil :merge-policy :deep-merge))))
+  (register-default-config-domain :runtime
+    :extends '(:attachment)
+    :description "Programmatic runtime assembly configuration."
+    :fields (append core-fields legacy-fields))
+  (register-default-config-domain :profile-runtime
+    :extends '(:attachment)
+    :description "Profile runtime selection and safety configuration."
+    :fields core-fields))
 
 ;;; Runtime configuration for profile v2 and programmatic assembly
 

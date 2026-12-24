@@ -52,20 +52,6 @@
         (is (find-package (string-upcase system))
             "contract ~S owner/interface system ~A must be a loaded package"
             (getf contract :id) system)))
-    (let ((registry (ailh-runtime:make-runtime-capability-registry)))
-      (ailh-runtime:register-default-runtime-capabilities registry)
-      (dolist (id (ailh-runtime:runtime-capability-ids registry))
-        (let* ((definition (ailh-runtime:runtime-capability-find registry id))
-               (entry (%service-contract-entry id)))
-          (is (not (null entry))
-              "runtime capability ~S must have a service contract" id)
-          (when entry
-            (is (eq (getf entry :status) :active))
-            (is (eq (getf entry :kind) :core-service))
-            (is (equal (getf entry :contract-version)
-                       (ailh-runtime:runtime-capability-contract-version
-                        definition)))
-            (is (getf entry :provider-plugin))))))
     (let ((catalog (ailh-boot:default-core-plugin-catalog)))
       (dolist (descriptor (ailh-boot:core-plugin-catalog-descriptors catalog))
         (dolist (declared

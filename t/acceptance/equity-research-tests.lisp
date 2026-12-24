@@ -128,7 +128,7 @@
                (config (runtime-config-from-profile-plist
                         effective :base-directory directory
                         :id "equity-research" :source "profile")))
-          (is (null (ailh-management:profile-composition-deprecations composition)))
+
           (is (eq t (runtime-config-allow-network-p config)))
           (is (eq :never (runtime-config-approval-policy config)))
           (is (member "WRITE" (runtime-config-disabled-tools config)

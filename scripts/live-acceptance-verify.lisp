@@ -217,14 +217,12 @@
          (id (or (getf effective :id) "default"))
          (row-mcp-servers (%plugin-row-mcp-servers composition))
          (runtime-effective
-           (if (and row-mcp-servers (null (getf effective :mcp-servers)))
-               (append (copy-list effective)
-                       (list :mcp-servers (copy-tree row-mcp-servers)))
-               effective))
+           (append (copy-list effective)
+                   (when row-mcp-servers
+                     (list :mcp-servers (copy-tree row-mcp-servers)))))
          (runtime-config (runtime-config-from-profile-plist
                           runtime-effective :base-directory base :id id))
-         (providers (or (getf effective :providers)
-                        (%plugin-row-provider-configs composition)))
+         (providers (%plugin-row-provider-configs composition))
          (provider-id (or (getf effective :provider-id)
                           (and providers (getf (first providers) :id))))
          (provider-config (or (and provider-id
@@ -239,18 +237,18 @@
          provider summary kind model max-turns default-max-tokens)
     (%price-config)
     (unless providers
-      (error "Live acceptance profile must configure at least one provider (:providers or an active :provider/* :plugins row)."))
+      (error "Live acceptance profile must configure at least one provider (:provider/* :plugins row)."))
     (when (and provider-id
                (not (find provider-id providers
                           :key (lambda (config) (getf config :id))
                           :test #'eq)))
-      (error "Live acceptance profile :PROVIDER-ID ~S is not a concrete provider in :PROVIDERS or an active :provider/* :plugins row; model routes are not supported by this live template."
+      (error "Live acceptance profile :PROVIDER-ID ~S is not a concrete provider in an active :provider/* :plugins row; model routes are not supported by this live template."
              provider-id))
     (unless provider-config
       (error "Live acceptance profile provider configuration could not be resolved."))
     (when require-mcp
       (unless mcp-servers
-        (error "Live acceptance profile must configure :MCP-SERVERS or an active :core/mcp plugin row :servers for a market-data MCP, or set AILISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test.")))
+        (error "Live acceptance profile must configure an active :core/mcp plugin row :servers for a market-data MCP, or set AILISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test.")))
     (setf provider (make-provider-from-config provider-config)
           summary (provider-config-summary provider)
           kind (getf summary :kind)
@@ -379,7 +377,7 @@
                             (push (list (%tool-name-string name) status)
                                   mcp-failures)))))))
                (when (and require-mcp (null mcp-successes))
-                 (error "No successful MCP tool call was recorded for session ~A (calls=~S, failures=~S). Configure :MCP-SERVERS with a working market-data MCP, keep its read-only tool in :ALLOW-TOOLS, and ensure the prompt uses it; or set AILISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test."
+                 (error "No successful MCP tool call was recorded for session ~A (calls=~S, failures=~S). Configure the :core/mcp plugin row with a working market-data MCP, keep its read-only tool in :ALLOW-TOOLS, and ensure the prompt uses it; or set AILISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test."
                         session-id (nreverse mcp-calls) (nreverse mcp-failures)))
                (when markdown-output
                  (with-open-file (stream markdown-output

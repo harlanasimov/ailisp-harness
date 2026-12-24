@@ -21,8 +21,6 @@
    (path :initarg :path :initform nil :reader headless-profile-path)
    (composition :initarg :composition :initform nil
                 :reader headless-profile-composition)
-   (plugin-directories :initarg :plugin-directories :initform '()
-                       :reader headless-profile-plugin-directories)
    (effective-plist :initarg :effective-plist :initform nil
                     :reader headless-profile-effective-plist)
    (bootstrap-host :initarg :bootstrap-host :reader headless-profile-bootstrap-host))
@@ -43,7 +41,6 @@
                                    (max-turns 24)
                                    path
                                    composition
-                                   (plugin-directories '())
                                    effective-plist)
   "Create a validated HEADLESS-PROFILE.
 
@@ -74,9 +71,6 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
   (when (and composition (not (typep composition 'profile-composition)))
     (error 'invalid-headless-profile
            :reason "Headless profile :COMPOSITION must be a PROFILE-COMPOSITION or NIL."))
-  (unless (listp plugin-directories)
-    (error 'invalid-headless-profile
-           :reason "Headless profile plugin directories must be a list."))
   (when (and runtime runtime-config)
     (error 'invalid-headless-profile
            :reason "Specify either :RUNTIME or :RUNTIME-CONFIG, not both."))
@@ -88,13 +82,9 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
                 :effective-profile effective-plist
                 :profile-path path
                 :composition (and composition
-                                  (profile-composition-name composition))
-                :plugin-directories plugin-directories)))
+                                  (profile-composition-name composition)))))
          (resolved-context (bootstrap-host-context host))
-         (resolved-kernel (bootstrap-host-kernel host))
-         (resolved-plugin-directories
-           (or plugin-directories
-               (bootstrap-host-plugin-directories host))))
+         (resolved-kernel (bootstrap-host-kernel host)))
     (when (and context (not (eq context resolved-context)))
       (error 'invalid-headless-profile
              :reason "Headless profile context must match its bootstrap host context."))
@@ -141,7 +131,6 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
                      :max-turns max-turns
                      :path path
                      :composition composition
-                     :plugin-directories (copy-list resolved-plugin-directories)
                      :effective-plist
                      (and effective-plist (copy-tree effective-plist))))))
 
@@ -179,6 +168,42 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
   (loop for tail on plist by #'cddr
         thereis (eq (car tail) key)))
 
+(defun %profile-runtime-config-plist (form)
+  (let ((result '()))
+    (loop for (key value) on form by #'cddr
+          when (member key +runtime-profile-keys+ :test #'eq)
+            do (setf result (append result (list key value))))
+    result))
+
+(defun %profile-provider-defaults (plugin-tree provider-id model)
+  (dolist (row (bootstrap-plugin-tree-active-rows plugin-tree))
+    (let ((config (getf row :config)))
+      (when (and (listp config)
+                 (getf config :provider-id)
+                 (getf config :model))
+        (setf provider-id (or provider-id (getf config :provider-id))
+              model (or model (getf config :model)))
+        (return-from %profile-provider-defaults
+          (values provider-id model)))))
+  (values provider-id model))
+
+(defparameter +profile-required-core-services+
+  '(:prompt-registry :content-store :attachment-store :security-manager
+    :execution-service :execution :tool-registry :tool-executor
+    :model-gateway :agent-manager :context-budgets :context-compaction
+    :context-spill)
+  "Core services required for a profile-composed runtime.")
+
+(defun %validate-profile-core-services (kernel)
+  (let ((services (kernel-service-registry kernel)))
+    (dolist (id +profile-required-core-services+)
+      (unless (ailh-kernel:service-registry-find services id)
+        (error 'invalid-headless-profile
+               :reason
+               (format nil
+                       "Required core service ~S is not registered; declare its plugin tree row."
+                       id))))))
+
 (defun load-headless-profile (pathname &key (session-directory nil session-directory-p)
                                          patches composition)
   "Load, compose, and validate a safe headless profile from PATHNAME.
@@ -186,31 +211,26 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
 PATHNAME may be NIL when composing shipped defaults/composition with PATCHES.
 The profile supports shipped compositions, :EXTENDS chains, and :PATCHES plus
 explicit PATCHES; reading disables evaluation and rejects unknown/duplicate
-keys. Plugin directories from :PLUGIN-DIRECTORY/:PLUGIN-DIRECTORIES are
-discovered and loaded (started when :START-PLUGINS is true). The session backend
-uses SESSION-DIRECTORY or the profile's :SESSION-DIRECTORY when supplied
-(explicit NIL selects memory), otherwise the user state sessions directory, and
-falls back to memory when no user state directory is available."
+keys. Required capabilities are selected through :PLUGIN-BUNDLES and :PLUGINS
+plugin rows. The session backend uses SESSION-DIRECTORY or the profile's
+:SESSION-DIRECTORY when supplied (explicit NIL selects memory), otherwise the
+user state sessions directory, and falls back to memory when no user state
+directory is available."
   (let* ((composition-object
            (%compose-profile-or-error pathname patches composition))
          (form (profile-composition-effective composition-object))
          (base (profile-composition-base-directory composition-object))
          (id (or (getf form :id) "default"))
-         (plugin-directories (profile-plugin-directories composition-object))
          (plugin-tree (profile-composition-plugin-tree composition-object))
          (explicit-plugin-tree-p
            (profile-composition-plugin-tree-explicit-p composition-object))
-         (profile-deprecations
-           (profile-composition-deprecations composition-object))
          (boot-host
            (make-bootstrap-host
             :config composition-object
             :effective-profile form
             :profile-path (profile-composition-path composition-object)
             :composition (profile-composition-name composition-object)
-            :profile-plugin-tree plugin-tree
-            :plugin-directories plugin-directories
-            :deprecations profile-deprecations))
+            :profile-plugin-tree plugin-tree))
          (context (bootstrap-host-context boot-host))
          (kernel (bootstrap-host-kernel boot-host))
          (plane (compose-host-control-plane))
@@ -227,65 +247,44 @@ falls back to memory when no user state directory is available."
                  (if (or session-directory-p form-session-directory-p)
                      (%resolve-profile-directory session-dir base)
                      session-dir))))
-         (providers (getf form :providers))
-         (model-routes (getf form :model-routes))
          (provider-id (getf form :provider-id))
          (model (getf form :model))
          (system-prompt (getf form :system-prompt))
          (max-turns (getf form :max-turns 24))
          (auth-token (getf form :auth-token))
          (start-plugins (%profile-boolean form :start-plugins nil))
-         (first-provider (and (listp providers) (first providers)))
          (runtime-config-object nil)
          (runtime nil))
-    (unless (or (null providers) (listp providers))
-      (error 'invalid-headless-profile
-             :reason "Profile :PROVIDERS must be a list of provider config plists."))
     (when explicit-plugin-tree-p
       (bootstrap-discover-plugins
        boot-host
-       :directories (append (copy-list plugin-directories)
-                            (default-plugin-directories))))
+       :directories (default-plugin-directories)))
     (handler-case
         (progn
-          (application-install-profile-providers context providers model-routes)
-          (when first-provider
-            (setf provider-id (or provider-id (getf first-provider :id))))
-          (when (null model)
-            (setf model (application-provider-default-model context provider-id)))
-          (when (null model)
-            (setf model (and first-provider (getf first-provider :model))))
+          (multiple-value-setq (provider-id model)
+            (%profile-provider-defaults plugin-tree provider-id model))
           (setf runtime-config-object
                 (runtime-config-from-profile-plist
-                 form :base-directory base :id id
+                 (%profile-runtime-config-plist form)
+                 :base-directory base :id id
                  :source (or (and (profile-composition-path composition-object)
                                   (namestring
                                    (profile-composition-path composition-object)))
                              "effective profile")))
-          (install-host-runtime-capability-bridge context)
           (let ((activation-tree
                   (compose-runtime-profile-plugin-tree
                    plugin-tree runtime-config-object
                    :context context
                    :provider-id provider-id
-                   :model model
-                   :explicit-p explicit-plugin-tree-p)))
+                   :model model)))
             (bootstrap-adopt-plugin-tree boot-host activation-tree)
-            (if explicit-plugin-tree-p
-                (progn
-                  (bootstrap-activate-plugin-tree
-                   boot-host :plugin-tree activation-tree :start nil)
-                  (when start-plugins
-                    (bootstrap-start boot-host)))
-                (progn
-                  (when (and plugin-directories start-plugins)
-                    (bootstrap-load-plugins boot-host
-                                            :directories plugin-directories))
-                  (bootstrap-activate-plugin-tree
-                   boot-host :plugin-tree activation-tree :start t)
-                  (when (and plugin-directories (not start-plugins))
-                    (bootstrap-load-plugins boot-host
-                                            :directories plugin-directories)))))
+            (if (or (not explicit-plugin-tree-p) start-plugins)
+                (bootstrap-activate-plugin-tree
+                 boot-host :plugin-tree activation-tree :start t)
+                (bootstrap-activate-plugin-tree
+                 boot-host :plugin-tree activation-tree :start nil)))
+          (when (or (not explicit-plugin-tree-p) start-plugins)
+            (%validate-profile-core-services kernel))
           (setf runtime
                 (compose-host-runtime
                  context
@@ -312,7 +311,6 @@ falls back to memory when no user state directory is available."
                                  :max-turns max-turns
                                  :path (profile-composition-path composition-object)
                                  :composition composition-object
-                                 :plugin-directories plugin-directories
                                  :effective-plist form))
       (invalid-headless-profile (condition)
         (when runtime (ailh-kernel:with-cleanup-errors-ignored

@@ -69,12 +69,11 @@ rows with `:core/agent-registry` and `:core/agent-loop`, moving
 40 descriptors. AP4-06 keeps `:core-base` at twenty-nine rows, adds the opt-in
 `:core-orchestration` bundle (ten rows), and grows the catalog to 44
 descriptors.
-AP5-05 migrates all shipped profile examples to `:plugin-bundles` plus
-`:plugins` rows and adds profile-row support for `:core/builtin-tools`
-`:web-config` and provider `:model-capabilities`; explicit-tree profiles also
-discover external descriptors from the per-user plugin store and profile
-`:plugin-directories` without legacy auto-loading. The compatibility adapters
-and deprecation window continue to cover old profiles through AP6-06.
+Shipped profile examples use `:plugin-bundles` plus `:plugins` rows with
+profile-row support for `:core/builtin-tools` `:web-config` and provider
+`:model-capabilities`; explicit-tree profiles discover external descriptors
+from the per-user plugin store only. Legacy flat profile fields and profile
+plugin-directory discovery were removed (ADR-0184) and are rejected by schema.
 
 Pilot and orchestration bundles remain opt-in (`:core-observability`,
 `:core-skills`, `:core-orchestration`, `:core-providers`), and storage-only
@@ -198,8 +197,9 @@ orchestration product tools/handlers/permissions with rollback effects,
 publishes `:orchestration-runtime`, and installs the
 `:ailh-orchestration/runtime` context binding. Runtime assembly prefers the
 plugin skill catalog (`:ailh-skills/catalog`), workflow registry, subagent
-manager, and orchestration runtime, and retains compatibility fallback until
-AP5-01. Durable workflow/task/orchestration events, projections, and codecs
+manager, and orchestration runtime through their service contracts;
+disabling `:core/orchestration` makes orchestration unavailable in a
+profile-composed runtime. Durable workflow/task/orchestration events, projections, and codecs
 remain unchanged.
 
 ## 2. Implementation checklist
@@ -311,9 +311,10 @@ row without editing consumers.
 
 ## 4. Compatibility rules
 
-- Preserve existing service IDs, contract versions, context keys, runtime
-  capability IDs, and error/diagnostic fields; add compatibility bridges rather
-  than reverse dependencies.
+- Preserve existing service IDs, contract versions, context keys, and
+  error/diagnostic fields; publish versioned kernel service contracts rather
+  than adding reverse dependencies. Do not create compatibility adapters
+  (legacy profile fields or runtime capability plugins were removed).
 - `:core-base` is the default bundle; AP3-02 kept its original ten rows, AP4-01
   expanded it with the storage core/provider rows (sixteen rows), AP4-02
   expanded it with protected security/execution core and backend provider rows

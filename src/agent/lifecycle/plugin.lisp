@@ -12,11 +12,7 @@
   "Context key under which the core agent registry plugin installs its registry.")
 
 (defconstant +agent-manager-context-key+ :AILH-RUNTIME/AGENT-MANAGER
-  "Compatibility context key for the active AGENT-MANAGER.")
-
-(defconstant +runtime-capability-bridge-context-key+
-  :ailh-plugin/capability-bridge
-  "Optional context hook installed by the host for capability plugin bridges.")
+  "Context key under which the agent manager core plugin installs its manager.")
 
 (defun %agent-plugin-install-context-binding (context key value description)
   (let ((previous (context-get context key nil))
@@ -29,21 +25,6 @@
              (context-remove context key))))
      :description description)
     (context-set context key value)))
-
-(defun %agent-plugin-register-runtime-capability
-    (plugin context id value contract-version)
-  (let ((bridge (context-get context +runtime-capability-bridge-context-key+ nil)))
-    (when bridge
-      (funcall (getf bridge :register)
-               id
-               :contract-version contract-version
-               :value value
-               :owner (plugin-id plugin))
-      (plugin-register-effect
-       (lambda ()
-         (when (getf bridge :unregister)
-           (funcall (getf bridge :unregister) id)))
-       :description (format nil "unregister ~S runtime capability bridge" id)))))
 
 (defun %agent-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
@@ -198,8 +179,7 @@ cleanup, and reports registry counts in diagnostics."))
 The plugin requires :AGENT-REGISTRY, :AGENT-LOOP, and :MODEL-GATEWAY, optionally
 resolves :PERSISTENCE-SERVICE, constructs or reuses an AGENT-MANAGER, and
 publishes lifecycle operations (run creation/execution, pause/resume,
-checkpoints, recovery) through the service contract, context binding, and
-legacy runtime :AGENT-MANAGER capability bridge."))
+checkpoints, recovery) through the service contract and context binding."))
 
 (defmethod plugin-config-spec ((plugin agent-manager-core-plugin))
   (declare (ignore plugin))
@@ -308,9 +288,6 @@ legacy runtime :AGENT-MANAGER capability bridge."))
                             :scope :singleton
                             :contract-version
                             +agent-manager-service-contract-version+)
-    (%agent-plugin-register-runtime-capability
-     plugin context :agent-manager manager
-     +agent-manager-service-contract-version+)
     (diagnostics-emit context :info
                       (format nil "Agent manager core plugin ~S started."
                               (plugin-id plugin))

@@ -54,23 +54,24 @@ per-agent scope/context isolation, presets, and disposal (ADR-0172), the
 host runtime composition/service-resolution cutover (ADR-0173), the
 application service facade/adapter split (ADR-0174), the bootstrap-host
 entrypoints and public inspect/diagnostics change (ADR-0175), the
-compatibility deprecation diagnostics/migration policy change (ADR-0176), the
+compatibility diagnostics/migration change (ADR-0176, later superseded by ADR-0184), the
 all-plugin examples/documentation migration (ADR-0177), session plugin
 composition recording (ADR-0178), lifecycle fault-injection hardening
 (ADR-0179), the security review/manifest bounds/protected-service/dump
 redaction change (ADR-0180), the performance baselines/scoped service caching
 change (ADR-0181), the consolidated All-Plugin compliance gates change
-(ADR-0182), and the AP6-06 architecture closeout/dead-factory cleanup
-(ADR-0183) from the current production tree:
+(ADR-0182), the AP6-06 architecture closeout/dead-factory cleanup
+(ADR-0183), and the internal-prototype compatibility-adapter removal
+(ADR-0184) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 39 |
-| Package dependency edges | 217 |
+| Package dependency edges | 216 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5918 |
-| Production Lisp source files | 453 |
-| Production Lisp source | 126319 |
+| Total exported symbols | 5872 |
+| Production Lisp source files | 451 |
+| Production Lisp source | 125267 |
 
 ## 3. Per-package export counts
 
@@ -540,7 +541,7 @@ production lines (`ailh-persistence` 382 to 390, `ailh-session` 144 to 167,
 reserved, and 2 planned; boundary and service-contract violations remain 0.
 The file persistence provider uses file-backed state/checkpoint/definition/
 outbox/inbox/idempotency/reconciliation stores while its event store remains
-memory-backed; runtime/host direct storage construction remained a compatibility fallback at AP4-01 delivery; AP5-01 later routed production profile boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
+memory-backed; runtime/host direct storage construction remains a reviewed programmatic default site (AP6-05 allowlist); production profile boot resolves storage core/provider plugins.
 
 AP4-02 adds `src/security/plugin.lisp`, `src/execution/core/plugin.lisp`,
 `src/execution/adapters/plugin.lisp`, and
@@ -557,7 +558,7 @@ to 372, `ailh-execution-adapters` 130 to 149). `:core-base` expands to 22 rows
 and the built-in catalog to 30 descriptors; boundary and service-contract
 violations remain 0. Fail-closed policy, approval, capability, audit,
 execution-ledger, and backend-provider behavior is covered by the new suite;
-direct runtime/host construction of security, execution, and backend services remained a compatibility fallback at AP4-02 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
+direct runtime/host construction of security, execution, and backend services remains a reviewed programmatic default site (AP6-05 allowlist); production profile boot resolves security/execution core/provider plugins.
 
 AP4-03 adds `src/agent/context/plugin.lisp`,
 `src/agent/context-bridge/plugin.lisp`, and
@@ -572,9 +573,9 @@ cycles, `ailh-context-bridge` now imports the kernel plugin API) with exports
 5758 across 434 production source files and 119768 production lines
 (`ailh-context` 125 to 155, `ailh-context-bridge` 6 to 9). Boundary and
 service-contract violations remain 0. Prompt scope apply/unwind, runtime
-context service preference with compatibility fallback, effective prompt
+context service preference with programmatic defaults for service-less callers, effective prompt
 diagnostics, plugin lifecycle cleanup, and clean shutdown are covered by the
-new suite; runtime direct construction of workspace/budget/policy objects remained a compatibility fallback at AP4-03 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
+new suite; runtime direct construction of workspace/budget/policy objects remains a reviewed programmatic default site (AP6-05 allowlist); production profile boot resolves context core plugins.
 
 AP4-04 adds `src/tools/plugin.lisp`, `src/builtins/plugin.lisp`, and
 `src/integrations/plugin.lisp`. Tool registry/guarded executor, built-in tool
@@ -591,7 +592,7 @@ Scoped tool contribution apply/unwind, guarded executor approval/sandbox
 configuration, built-in plugin disable/runtime bundle gating, MCP filtering and
 failed-server isolation, LSP tool guards, runtime manager reuse, and clean
 shutdown are covered by `t/plugins/tools-integration-plugin-tests.lisp` (suite
-`:ailh-tools-integration-plugins`); runtime direct tool/built-in/MCP/LSP construction and reload remained compatibility fallbacks at AP4-04 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
+`:ailh-tools-integration-plugins`); runtime direct tool/built-in/MCP/LSP construction and reload remain reviewed programmatic default sites (AP6-05 allowlist); production profile boot resolves tools/builtins/MCP/LSP core plugins.
 
 AP4-05 adds `src/agent/plugin.lisp`, `src/agent/lifecycle/plugin.lisp`, and
 `t/plugins/agent-core-plugin-tests.lisp` (suite `:ailh-agent-plugins`). Agent
@@ -624,8 +625,9 @@ services are now built-in core plugins (`:core/skills` also installs the
 backend reuse; `:core/orchestration` publishes `:orchestration-runtime` and
 contributes missing orchestration product tools with owned-entry cleanup).
 Runtime assembly prefers plugin skill catalog/workflow registry/subagent
-manager/orchestration runtime services and keeps compatibility fallback when
-the orchestration plugin is disabled. The catalog grows to 44 descriptors, adds
+manager/orchestration runtime services; profile-composed runtimes require the
+declared services, and disabling `:core/orchestration` makes orchestration
+unavailable instead of constructing a fallback. The catalog grows to 44 descriptors, adds
 the opt-in `:core-orchestration` bundle (10 rows), and service contracts become
 55 (55 active, 0 reserved, 0 planned) with 23 protected contracts unchanged.
 The production graph remains 38 packages and 216 edges with 5833 exports across
@@ -698,42 +700,29 @@ service resolution, inspect/diagnostics fields, effective-tree dump, CLI
 run/chat/serve mode routing, protocol entrypoints/default bridge, and the
 entrypoint architecture guard.
 
-AP5-04 adds compatibility deprecation diagnostics and a documented migration
-policy for legacy profile fields, plugin directories, and
-`runtime-capability-plugin`. `ailh-boot` gains
-`src/boot/deprecation.lisp` with stable warning codes, per-field migration
-guidance, `bootstrap-deprecation-policy` (migration window through AP6-06 and
-removal conditions), profile/host deprecation accessors, and bootstrap
-diagnostics `:warnings`/`:deprecations`/`:warning-summary`/
-`:deprecation-policy` fields while leaving `:ok`, fatal issues, fail-fast, and
-existing keys unchanged. Profile/management dumps include `:deprecations`;
-health, plugin doctor, CLI `diagnostics summary`, and `--dump-config` surface
-warnings; `runtime-capability-plugin` construction warns through
-`runtime-capability-plugin-deprecated` and implements the new kernel
-`plugin-deprecation-diagnostics` hook (kernel budget reviewed 420 to 421).
-`ailh-boot` grows from 138 to 146 exports, `ailh-runtime` from 177 to 180
-(condition + two readers), and `ailh-management` from 61 to 62
-(`profile-composition-deprecations`); `ailh-services` remains 190. The graph
-remains 39 packages, 217 edges, and 0 cycles with 5908 exports across 451
-production source files and 125210 production lines; service contracts remain
-55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
-boundary/service-contract violations. Focused tests cover policy/removal
-conditions, legacy profile/plugin-directory warnings, shipped-example
-migration guidance, clean plugin-row profiles, CLI/dump/health diagnostics,
-and runtime-capability-plugin host diagnostics.
+AP5-04 originally added warning-only compatibility adapters, deprecation
+diagnostics, and a migration policy for legacy profile fields, plugin
+directories, and `runtime-capability-plugin`. Those adapters were removed
+entirely for the internal prototype under ADR-0184: `src/boot/deprecation.lisp`,
+`src/runtime/capabilities.lisp`, and `src/application/providers.lisp` no
+longer exist; profiles reject legacy composition fields through the
+`:profile-runtime` schema; runtime capability registries/plugins and
+deprecation diagnostics are gone; and all profile/example paths use plugin
+rows and service contracts. Focused tests now assert the removed files,
+exports, diagnostics, legacy profile inputs, and documentation sections stay
+absent.
 
 AP5-05 migrates every shipped profile example (`profile.sexp.example`,
 `plugin-tree.sexp.example`, `equity-research.sexp.example`,
 `market-mcp.sexp.example`, `live-acceptance-deepseek.sexp.example`,
 `live-acceptance-openai.sexp.example`) to `:plugin-bundles`/`:plugins` rows
-with zero deprecation warnings and updates user/developer docs and the hello
-plugin guide to the composition model. `:core/builtin-tools` row config gains
-safe-plist `:web-config` coercion/exposure (runtime resolves it through
-`runtime-web-config` for readiness/effective-config/fallback), provider rows
-accept `:model-capabilities`, explicit-tree boot discovers external descriptors
-from the default per-user plugin store plus profile `:plugin-directories`
-through `bootstrap-discover-plugins` without legacy auto-loading, and the
-market-MCP/live-acceptance helpers read both legacy and plugin-row provider/MCP
+and updates user/developer docs and the hello plugin guide to the composition
+model. `:core/builtin-tools` row config gains safe-plist `:web-config`
+coercion/exposure (runtime resolves it through `runtime-web-config` for
+readiness/effective-config), provider rows accept `:model-capabilities`,
+explicit-tree boot discovers external descriptors from the default per-user
+plugin store through `bootstrap-discover-plugins`, and the
+market-MCP/live-acceptance helpers read plugin-row provider/MCP
 configuration. `ailh-boot` grows from 146 to 147 exports,
 `ailh-builtins` from 59 to 60 (`builtin-tools-service-web-config`), and
 `ailh-runtime` from 180 to 181 (`runtime-web-config`); `ailh-services` remains
@@ -741,7 +730,7 @@ configuration. `ailh-boot` grows from 146 to 147 exports,
 across 451 production source files and 125327 production lines; service
 contracts remain 55 (55 active, 0 reserved, 0 planned) with 23 protected
 contracts and 0 boundary/service-contract violations. Focused tests cover the
-migrated examples (zero deprecation warnings, composition and boot), row-based
+migrated examples (composition and boot), row-based
 web/provider/MCP behavior, explicit-tree default-store discovery, and script
 helpers.
 

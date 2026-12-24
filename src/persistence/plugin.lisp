@@ -66,7 +66,7 @@
   (:documentation "Core plugin providing the protected :PERSISTENCE-SERVICE service.
 
 The plugin resolves the active :PERSISTENCE-BACKEND-PROVIDER plugin, installs
-the service under the compatibility context key, and publishes it through the
+the service context binding, and publishes it through the
 kernel service registry with scope-owned cleanup, health, and diagnostics."))
 
 (defun make-persistence-core-plugin

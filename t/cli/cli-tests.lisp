@@ -87,14 +87,12 @@
 (test cli-profile-sessions-config-schema-diagnostics-and-serve
   (cli-with-temp-dir (directory)
     (let* ((session-dir (merge-pathnames "sessions/" directory))
-           (plugin-dir (merge-pathnames "plugins/" (uiop:getcwd)))
            (profile (merge-pathnames "profile.sexp" directory))
            (profile-args (list "--profile" (namestring profile))))
       (cli-write-profile
        profile
        (list :id "smoke"
              :session-directory (namestring session-dir)
-             :plugin-directory (namestring plugin-dir)
              :start-plugins t
              :max-turns 4))
       (multiple-value-bind (code output error)
@@ -546,16 +544,16 @@
         (ignore-errors (runtime-close (headless-profile-runtime profile)))
         (ignore-errors (ailh-boot:bootstrap-shutdown host))))))
 
-;;; AP5-04 deprecation diagnostics in CLI surfaces
+;;; Internal-prototype profiles reject legacy fields
 
-(test ap5-cli-reports-deprecation-warnings-and-dumps-profile-deprecations
+(test cli-rejects-legacy-profile-fields
   (cli-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
-           (profile (merge-pathnames "deprecated.sexp" directory)))
+           (profile (merge-pathnames "legacy.sexp" directory)))
       (ensure-directories-exist workspace)
       (cli-write-profile
        profile
-       (list :id "deprecated-cli"
+       (list :id "legacy-cli"
              :workspace-root (namestring workspace)
              :workspace-directory (namestring workspace)
              :session-directory nil
@@ -567,17 +565,6 @@
       (multiple-value-bind (code output error)
           (cli-run (list "--profile" (namestring profile)
                          "diagnostics" "summary"))
-        (is (zerop code) "diagnostics summary failed: ~A" error)
-        (is (search "Deprecation warnings" output))
-        (is (search "[deprecation/profile-field]" output))
-        (is (search "Profile field :CONTEXT is deprecated" output))
-        (is (search "replacement:" output))
-        (is (search "migration:" output))
-        (is (search "removal: AP6-06" output))
-        (is (search "Deprecation policy:" output)))
-      (multiple-value-bind (code output error)
-          (cli-run (list "--profile" (namestring profile) "--dump-config"))
-        (is (zerop code) "dump-config failed: ~A" error)
-        (is (search "DEPRECATIONS" output))
-        (is (search "DEPRECATION/PROFILE-FIELD" output))
-        (is (search "MIGRATION-WINDOW" output))))))
+        (declare (ignore output))
+        (is (= ailh-cli:+exit-config+ code))
+        (is (search "Unknown profile key" error))))))

@@ -57,8 +57,8 @@ from lowest to highest:
 
 Each layer is validated in isolation, then merged into the effective plist;
 fields declared with `:merge-policy :deep-merge` merge nested plist keys,
-while all other fields replace (`:context`, `:web`, and `:time-context` are the
-current deep-merge fields). The effective plist is validated again after merging.
+while all other fields replace (`:time-context` and plugin row `:config` plists
+are the deep-merge fields). The effective plist is validated again after merging.
 `include-defaults` (or `config-effective-values`) overlays schema defaults in
 schema order when callers need complete effective values.
 
@@ -68,14 +68,13 @@ explicit composition override is supplied.
 
 ## Profile plugin rows and effective plugin tree
 
-Profiles and patches can describe the plugin tree additively; profiles that do
-not use these keys keep the legacy `:plugin-directory`/
-`:plugin-directories` discovery/loading behavior and emit deprecation warnings
-(see [Deprecations and migration window](#deprecations-and-migration-window)).
-All shipped profile examples in `examples/profiles/` use the new model with
-zero deprecation warnings; `plugin-tree.sexp.example` is the smallest complete
-provider example and `equity-research.sexp.example` combines provider, web,
-MCP, and context plugin rows. A minimal shape is:
+Profiles and patches describe the plugin tree additively through
+`:plugin-bundles`, `:disabled-plugin-bundles`, `:trusted-plugins`, and
+`:plugins`; flat legacy composition fields are rejected by the `:profile`
+schema. All shipped examples in `examples/profiles/` use plugin rows;
+`plugin-tree.sexp.example` is the smallest complete provider example and
+`equity-research.sexp.example` combines provider, web, MCP, and context plugin
+rows. A minimal shape is:
 
 ```lisp
 (:id "local"
@@ -118,9 +117,7 @@ plugin bundles and rows. Explicit-tree profiles set `:start-plugins t` to start
 the composed plugin tree during boot. External plugin descriptors for an
 explicit tree are discovered from the default per-user plugin store
 (`$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy
-`$HOME/.ailisp-harness/plugins/`) plus any profile `:plugin-directories`
-discovery directories, without enabling legacy automatic directory loading;
-only active `:plugins` rows are loaded.
+`$HOME/.ailisp-harness/plugins/`); only active `:plugins` rows are loaded.
 
 - `:plugins` is a list of plugin rows. Row keys:
   `:id` (row id, required; stable merge key), `:plugin` (plugin descriptor id;
@@ -163,19 +160,17 @@ only active `:plugins` rows are loaded.
   makes the corresponding backend unavailable fail-closed. Agent plugin rows
   accept `:core/agent-loop` `:config (:default-max-turns N)` and
   `:core/agent-manager` `:config (:runtime-id "...":persist-p t|nil)`; disabling
-  `:core/agent-manager` leaves the runtime fallback factory able to reuse the
-  plugin registry/loop context bindings. Orchestration plugin rows accept
+  `:core/agent-manager` removes the `:agent-manager` service and profile
+  startup fails closed. Orchestration plugin rows accept
   `:core/workflow` `:config (:workflow-directories (...))`,
   `:core/orchestration-scheduler` `:config (:max-concurrent N :policy
   :fifo|:priority)`, `:core/subagent-manager` `:config
   (:max-active-subagents N :max-depth N)`, and `:core/orchestration` `:config
   (:register-tools-p t|nil)`; `:core/skills` also installs the layered catalog
   at `:ailh-skills/catalog`. Disabling `:core/orchestration-scheduler` is
-  independent, while disabling the orchestration runtime plugin leaves runtime
-  compatibility fallback able to assemble an orchestration runtime from active
-  workflow/skill/subagent/tool services when the `:orchestration` runtime bundle
-  is enabled; disabling the runtime `:orchestration` bundle suppresses the
-  orchestration runtime entirely.
+  independent; disabling `:core/orchestration` removes the
+  `:orchestration-runtime` service and orchestration features are unavailable
+  in the composed runtime.
 - `:trusted-plugins` is an optional list of external plugin ids explicitly
   trusted to provide or replace protected services (security, execution,
   approval, policy, capability, audit, execution usage ledger, execution
@@ -184,8 +179,8 @@ only active `:plugins` rows are loaded.
   invalid entries fail validation). Built-in core plugins are trusted by
   construction; an external provider must also declare the protected
   contract's required `:permissions` in its manifest. An unauthorized external
-  plugin fails closed during profile composition, activation, or legacy load
-  with `bootstrap-protected-service-error` or `protected-service-violation`.
+  plugin fails closed during profile composition or activation with
+  `bootstrap-protected-service-error` or `protected-service-violation`.
   Later layers replace the list (clearing it in a patch removes trust);
   protected service provisioning also fails closed for out-of-lifecycle scope
   overlays and direct service-registry calls because protection is enforced on
@@ -206,10 +201,11 @@ only active `:plugins` rows are loaded.
   schema-marked secrets (for example `:auth-token`) and literal
   `:headers`/`:environment` values to `"[REDACTED]"`, while runtime/effective
   accessors retain actual values. Service-binding entries include
-  `:protected-p` and `:required-permission` for protected contracts. Activation loads active rows by plugin id rather
-  than row order and delegates start order/waiting/degraded handling to kernel
-  service/dependency resolution; when explicit plugin-tree keys are present the
-  tree is authoritative over plugin-directory auto-loading. Row `:config` is
+  `:protected-p` and `:required-permission` for protected contracts. Activation
+  loads active rows by plugin id rather than row order and delegates start
+  order/waiting/degraded handling to kernel service/dependency resolution;
+  active rows are authoritative and directory discovery only resolves
+  descriptors referenced by those rows. Row `:config` is
   passed as factory initargs; factories that do not accept them fail closed.
   Pilot core plugins validate row `:config` through shared kernel config specs:
   `:core/observability` accepts `:service-name`, `:provenance-enabled`,
@@ -242,59 +238,12 @@ only active `:plugins` rows are loaded.
   `:max-active-subagents`, `:max-depth`, and `:register-tools-p`. A disabled row
   does not load or provide its service; a `:replace t` row can
   substitute an external descriptor such as a replacement
-  `:observability-hooks` provider. Runtime workspace/budget/compaction/spill
-  configuration keeps precedence over matching plugin defaults through AP5-01;
-  when values match, runtime consumes the plugin service objects and otherwise
-  retains the direct compatibility fallback.
-
-## Deprecations and migration window
-
-AP5-04 adds compatibility adapters and warning-only deprecation diagnostics
-for legacy composition inputs; existing profiles still boot and keep their
-semantics, but diagnostics report migration guidance. The machine-readable
-policy is exposed by `ailh-boot:bootstrap-deprecation-policy` and attached to
-bootstrap diagnostics as `:deprecation-policy`.
-
-- **Status/migration window:** `:deprecated`, starting at AP5-04, with earliest
-  removal at AP6-06 and at least one published minor release after AP5-04.
-  AP6-06 keeps these adapters active because the full removal conditions
-  (versioned breaking change, ADR, compatibility-matrix update, migration
-  guide, and elapsed migration window) still apply; new profiles must use
-  `:plugin-bundles`/`:plugins` rows.
-- **Removal conditions:** all shipped examples/templates/docs use `:plugins`
-  rows and `:plugin-bundles`/`:disabled-plugin-bundles`; every legacy field has
-  a tested replacement; a versioned replacement exists for
-  `runtime-capability-plugin`; shipped examples report zero deprecation
-  warnings; no supported workflow depends on legacy plugin-directory
-  auto-loading; removal is recorded in an ADR, compatibility matrix, release
-  notes, migration guide, and versioned breaking change.
-- **Warning codes:** `:deprecation/profile-field`,
-  `:deprecation/plugin-directory`, `:deprecation/runtime-capability-plugin`.
-  Warnings carry `:severity :warning`, `:status :deprecated`, `:field` or
-  `:plugin-id`, `:replacement`, `:migration`, `:migration-window`, and
-  `:removal-task :ap6-06`. Warnings never make diagnostics `:ok` false and never
-  trigger fail-fast startup.
-
-| Legacy input | Deprecation code | Replacement guidance |
-| --- | --- | --- |
-| `:providers`, `:model-routes` | `:deprecation/profile-field` | Provider plugin rows (`:provider/deepseek` / `:provider/openai-compatible`) under `:plugins` with `:plugin-bundles (:core-base :core-providers)`; credential env references only. |
-| `:mcp-servers`, `:lsp-servers` | `:deprecation/profile-field` | `:core/mcp` or `:core/lsp` row with `:config (:servers (...))`, or `:plugin-bundles (:core-base :core-integrations)`. |
-| `:skill-directories`, `:workflow-directories` | `:deprecation/profile-field` | `:core/skills` / `:core/workflow` row `:config` with matching directories. |
-| `:context` | `:deprecation/profile-field` | `:core/context-budgets` and `:core/context-compaction` row configs. |
-| `:web` | `:deprecation/profile-field` | `:core/builtin-tools` row config (the compatibility adapter continues translating `:web` during the migration window). |
-| `:bundles`, `:disabled-bundles` | `:deprecation/profile-field` | `:plugin-bundles`, `:disabled-plugin-bundles`, or disabled `:plugins` rows. |
-| `:plugin-directory`, `:plugin-directories` | `:deprecation/plugin-directory` | Explicit `:plugins` rows (with `:trusted-plugins` for protected services); directories remain only for descriptor discovery during migration. |
-| `runtime-capability-plugin` / `make-runtime-capability-plugin` | `:deprecation/runtime-capability-plugin` | Domain core plugin/`:plugins` row publishing a versioned kernel service contract; construction signals `runtime-capability-plugin-deprecated` warning and host diagnostics report `plugin-deprecation-diagnostics`. |
-
-Deprecation diagnostics are visible in `bootstrap-profile-dump`
-(`:deprecations`), `profile-composition-dump` (`:deprecations`),
-`--dump-config` (`:deprecations` and `:diagnostics :warnings`),
-`bootstrap-host-diagnostics` (`:warnings`/`:deprecations`,
-`:warning-summary`, `:deprecation-policy`), `diagnostics`/`diagnostics summary`,
-`health`, and `plugin doctor`. Per-field replacements are defined in
-`src/boot/deprecation.lisp` (`+bootstrap-legacy-profile-field-migrations+`);
-new profiles should use `examples/profiles/plugin-tree.sexp.example` as the
-starting template.
+  `:observability-hooks` provider. When profile composition supplies a kernel
+  service registry, the runtime resolves required core components
+  (prompt/context/content/attachment/security/execution/tools/model/agent
+  manager) from active plugin services and fails closed if a required service
+  is missing; direct programmatic `make-runtime` calls without
+  `:service-registry` can still assemble default components.
 
 ## Boot diagnostics and fail-fast output
 
@@ -354,14 +303,13 @@ Validation failures identify **layer, key, and source**:
   permissions and avoid literal credentials. Relative paths resolve from the
   directory containing the referenced profile or patch; explicit CLI patches
   typically resolve from the current directory.
-- Runtime profile validation cross-checks explicit legacy `:web`/search
-  settings: a profile that explicitly enables `:web` or configures a search
-  backend must set `:allow-network-p t` and configure a backend (`:tavily` or
-  `:brave` with endpoint/environment credential references); explicit
-  `:search-backend :none` opts into web_fetch-only use. New profiles set the
-  same keys in `:core/builtin-tools` row `:config (:web-config (...))` (ensure
-  `:allow-network-p t`), and external search MCP servers may be configured in
-  the `:core/mcp` row `:config (:servers (...))` instead.
+- Runtime profile validation cross-checks explicit web/search settings in the
+  `:core/builtin-tools` row `:config (:web-config (...))`: when web tools are
+  enabled or a search backend is configured, the profile must set
+  `:allow-network-p t` and configure a backend (`:tavily` or `:brave` with
+  endpoint/environment credential references); explicit `:search-backend :none`
+  opts into web_fetch-only use. External search MCP servers may be configured
+  in the `:core/mcp` row `:config (:servers (...))` instead.
 
 ## User file locations (XDG Base Directory and legacy default)
 
@@ -407,17 +355,17 @@ Runtime defaults use the resolver for state/cache-backed storage:
   `:subagent-session-directory` is supplied;
 - attachment store: state `attachments/` unless `:attachment-directory` is
   supplied;
-- artifact/content store: cache `artifacts/` unless `:context :artifact-directory` is supplied.
+- artifact/content store: cache `artifacts/` unless `:artifact-directory` is
+  supplied.
 
 Explicit CLI/profile paths always win: `--profile`, `--session-dir`,
-`--plugin-dir`, `:session-directory`, `:plugin-directory`/
-`:plugin-directories`, `:skill-directories`, `:workflow-directories`,
-`:attachment-directory`, `:artifact-directory`, and
-`:subagent-session-directory`. Supplying an explicit `nil` for
-`:session-directory`, `:subagent-session-directory`,
-`:attachment-directory`, or `:context :artifact-directory` selects memory-only
-storage for that component; if no user state/cache directory can be resolved,
-the runtime falls back to memory storage.
+`--plugin-dir`, `:session-directory`, `:attachment-directory`,
+`:artifact-directory`, and `:subagent-session-directory`. Skill, workflow, and
+provider directories are configured on the corresponding plugin rows. Supplying
+an explicit `nil` for `:session-directory`, `:subagent-session-directory`,
+`:attachment-directory`, or `:artifact-directory` selects memory-only storage
+for that component; if no user state/cache directory can be resolved, the
+runtime falls back to memory storage.
 
 ### Opt-in default profile discovery
 

@@ -111,10 +111,11 @@ and the project uses Semantic Versioning. Detailed release notes live in
   `make-mcp-integration-core-plugin`, `make-lsp-integration-core-plugin`);
   built-in core plugin descriptors use domain plugin factories. Legacy profile
   composition fields/plugin-directory discovery and `runtime-capability-plugin`
-  remain compatibility adapters with deprecation diagnostics under the AP5-04
-  removal policy. Production metrics are 39 packages, 217 edges, 5918 exports,
-  453 source files, and 126319 lines with 55 active service contracts (23
-  protected).
+  were also removed for the internal prototype (ADR-0184): profiles reject
+  legacy composition fields through the `:profile-runtime` schema and all
+  production, test, example, and documentation paths use plugin rows/service
+  contracts directly. Production metrics are 39 packages, 217 edges, 453
+  source files with 55 active service contracts (23 protected).
 - Renamed the loadable example plugin to the `:hello` reference plugin
   (`ailh-plugin-hello`, `examples/plugins/hello/`) and expanded it into a
   practical template demonstrating declarative configuration, lifecycle hooks,

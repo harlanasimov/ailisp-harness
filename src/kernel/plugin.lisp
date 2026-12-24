@@ -161,17 +161,6 @@ MISSING-PLUGIN-CONFIG-KEY."
   (declare (ignore plugin context))
   :healthy)
 
-(defgeneric plugin-deprecation-diagnostics (plugin)
-  (:documentation "Return structured deprecation warning plists for PLUGIN.
-
-Each warning is a property list with at least :CODE, :ISSUE, :SEVERITY,
-:STATUS, :MESSAGE, :REPLACEMENT, and :REMOVAL-TASK. Implementations report
-legacy compatibility adapters without signaling errors during normal
-lifecycle operations.")
-  (:method ((plugin plugin))
-    (declare (ignore plugin))
-    nil))
-
 (defmethod plugin-migrate ((plugin plugin) from-version context)
   (declare (ignore plugin from-version context))
   t)

@@ -41,8 +41,6 @@
                           :reader runtime-orchestration)
    (model-gateway :initarg :model-gateway :initform nil
                   :reader runtime-model-gateway)
-   (capability-registry :initarg :capability-registry :initform nil
-                        :reader runtime-capability-registry-of)
    (agent-manager :initarg :agent-manager :initform nil
                   :reader runtime-agent-manager)
    (agent-preset :initarg :agent-preset :initform nil
@@ -210,6 +208,30 @@
                "Service ~S must provide ~S, got ~S." id type value))
             value))))))
 
+(defparameter +runtime-core-service-ids+
+  '(:prompt-registry :content-store :attachment-store :security-manager
+    :execution-service :execution :tool-registry :tool-executor
+    :model-gateway :agent-manager :context-budgets :context-compaction
+    :context-spill)
+  "Kernel services that indicate a plugin-composed runtime.")
+
+(defun %runtime-plugin-services-p (service-registry)
+  (and service-registry
+       (some (lambda (service-id)
+               (service-registry-find service-registry service-id))
+             +runtime-core-service-ids+)))
+
+(defun %runtime-resolve-service (service-registry context id type fallback)
+  (let ((service (%runtime-service-component
+                  service-registry context id type)))
+    (cond
+      (service service)
+      ((%runtime-plugin-services-p service-registry)
+       (%runtime-invalid
+        "Required core service ~S is not registered; declare its plugin tree row."
+        id))
+      (t (funcall fallback)))))
+
 (defun runtime-plugin-skill-layers (config)
   "Return runtime-derived skill layers for CONFIG as a fresh list."
   (check-type config runtime-configuration)
@@ -294,12 +316,6 @@
       (install-security-manager context (runtime-security-manager runtime)))
     (when (runtime-execution-service runtime)
       (install-execution-service context (runtime-execution-service runtime)))
-    (when (runtime-capability-registry-of runtime)
-      (install-runtime-capability-registry context
-                                          (runtime-capability-registry-of runtime)))
-    (when (runtime-agent-manager runtime)
-      (context-set context +runtime-agent-manager-context-key+
-                   (runtime-agent-manager runtime)))
     (context-set context +runtime-tool-registry-context-key+
                  (runtime-tool-registry runtime))
     (context-set context +runtime-tool-executor-context-key+
@@ -441,7 +457,6 @@
                           mcp-sampling-handler
                           mcp-sampling-provider
                           mcp-sampling-model
-                          capability-registry
                           agent-manager
                           persistence-service
                           agent-preset
@@ -465,14 +480,36 @@
     (%runtime-invalid "Service registry must be NIL or a KERNEL SERVICE-REGISTRY, got ~S."
                       service-registry))
   (setf agent-preset (%coerce-agent-preset agent-preset))
-  (let ((builtin-tools-p
-          (runtime-config-bundle-enabled-p config :builtin-tools))
-        (workspace-instructions-p
-          (runtime-config-bundle-enabled-p config :workspace-instructions))
-        (orchestration-p
-          (runtime-config-bundle-enabled-p config :orchestration))
-        (mcp-p (runtime-config-bundle-enabled-p config :mcp))
-        (lsp-p (runtime-config-bundle-enabled-p config :lsp))
+  (let* ((plugin-services-p (%runtime-plugin-services-p service-registry))
+         (builtin-tools-p
+           (and (not plugin-services-p)
+                (runtime-config-bundle-enabled-p config :builtin-tools)))
+         (workspace-instructions-p
+           (and (not plugin-services-p)
+                (runtime-config-bundle-enabled-p config :workspace-instructions)))
+         (service-orchestration-runtime
+           (and plugin-services-p
+                (%runtime-service-component
+                 service-registry context :orchestration-runtime
+                 'orchestration-runtime)))
+         (service-mcp-manager
+           (and plugin-services-p
+                (%runtime-service-component
+                 service-registry context :mcp-manager 'mcp-manager)))
+         (service-lsp-manager
+           (and plugin-services-p
+                (%runtime-service-component
+                 service-registry context :lsp-manager 'lsp-manager)))
+         (orchestration-p
+           (or (not (null service-orchestration-runtime))
+               (and (not plugin-services-p)
+                    (runtime-config-bundle-enabled-p config :orchestration))))
+         (mcp-p (or (not (null service-mcp-manager))
+                    (and (not plugin-services-p)
+                         (runtime-config-bundle-enabled-p config :mcp))))
+         (lsp-p (or (not (null service-lsp-manager))
+                    (and (not plugin-services-p)
+                         (runtime-config-bundle-enabled-p config :lsp))))
         (prompt-registry nil)
         (instruction-loader nil)
         (budget-registry nil)
@@ -500,10 +537,6 @@
         (mcp-manager nil)
         (lsp-manager nil)
         (model-gateway nil)
-        (effective-capability-registry
-          (or capability-registry
-              (context-runtime-capability-registry context)
-              (make-runtime-capability-registry)))
         (effective-agent-manager agent-manager)
         (effective-persistence-service persistence-service)
         (build-context nil))
@@ -519,7 +552,6 @@
                (not (typep effective-agent-manager 'agent-manager)))
       (%runtime-invalid "Agent manager must be NIL or an AGENT-MANAGER, got ~S."
                         effective-agent-manager))
-    (register-default-runtime-capabilities effective-capability-registry)
     (setf build-context
           (list :context context
                 :config config
@@ -536,81 +568,72 @@
     (handler-case
         (progn
           (setf prompt-registry
-                (or (%runtime-service-component
-                     service-registry context :prompt-registry
-                     'prompt-section-registry)
-                    (runtime-capability-resolve effective-capability-registry
-                                                :prompt-registry
-                                                :context build-context
-                                                :require-version "1.0")))
+                (%runtime-resolve-service
+                 service-registry context :prompt-registry
+                 'prompt-section-registry
+                 (lambda ()
+                   (%runtime-default-prompt-registry build-context))))
           (%runtime-install-time-context-prompt-section
            prompt-registry
            (runtime-config-time-context config))
-          (when (and workspace-instructions-p
-                     (runtime-config-instruction-filenames config))
-            (setf instruction-loader
-                  (or (%runtime-service-component
-                       service-registry context :workspace-instructions
-                       'workspace-instruction-loader)
-                      (%runtime-plugin-workspace-instruction-loader
-                       context config)
-                      (make-workspace-instruction-loader
-                       :root (runtime-config-workspace-root config)
-                       :directory (runtime-config-workspace-directory config)
-                       :filenames (runtime-config-instruction-filenames config)
-                       :max-file-bytes
-                       (runtime-config-instruction-max-file-bytes config)
-                       :max-total-bytes
-                       (runtime-config-instruction-max-total-bytes config)
-                       :role :developer))))
+          (let ((service-loader
+                  (when plugin-services-p
+                    (%runtime-service-component
+                     service-registry context :workspace-instructions
+                     'workspace-instruction-loader))))
+            (when (and (or service-loader workspace-instructions-p)
+                       (runtime-config-instruction-filenames config))
+              (setf instruction-loader
+                    (or service-loader
+                        (%runtime-plugin-workspace-instruction-loader
+                         context config)
+                        (make-workspace-instruction-loader
+                         :root (runtime-config-workspace-root config)
+                         :directory (runtime-config-workspace-directory config)
+                         :filenames (runtime-config-instruction-filenames config)
+                         :max-file-bytes
+                         (runtime-config-instruction-max-file-bytes config)
+                         :max-total-bytes
+                         (runtime-config-instruction-max-total-bytes config)
+                         :role :developer)))))
           (setf content-store
-                (or (%runtime-service-component
-                     service-registry context :content-store 'content-store)
-                    (runtime-capability-resolve effective-capability-registry
-                                                :content-store
-                                                :context build-context
-                                                :require-version "1.0")))
+                (%runtime-resolve-service
+                 service-registry context :content-store 'content-store
+                 (lambda ()
+                   (%runtime-default-content-store build-context))))
           (unless effective-attachment-store
             (setf effective-attachment-store
-                  (or (%runtime-service-component
-                       service-registry context :attachment-store
-                       'attachment-store)
-                      (runtime-capability-resolve effective-capability-registry
-                                                  :attachment-store
-                                                  :context build-context
-                                                  :require-version "1.0"))))
+                  (%runtime-resolve-service
+                   service-registry context :attachment-store
+                   'attachment-store
+                   (lambda ()
+                     (%runtime-default-attachment-store build-context)))))
           (unless (typep effective-attachment-store 'attachment-store)
             (%runtime-invalid "Attachment store must satisfy ATTACHMENT-STORE, got ~S."
                               effective-attachment-store))
           (setf effective-security-manager
                 (or effective-security-manager
-                    (%runtime-service-component
+                    (%runtime-resolve-service
                      service-registry context :security-manager
-                     'security-manager)
-                    (runtime-capability-resolve effective-capability-registry
-                                                :security-manager
-                                                :context build-context
-                                                :require-version "1.0")))
+                     'security-manager
+                     (lambda ()
+                       (%runtime-default-security-manager build-context)))))
           (setf (getf build-context :security-manager) effective-security-manager)
           (setf effective-execution-service
                 (or effective-execution-service
-                    (%runtime-service-component
+                    (%runtime-resolve-service
                      service-registry context :execution-service
-                     'execution-service)
-                    (runtime-capability-resolve effective-capability-registry
-                                                :execution-service
-                                                :context build-context
-                                                :require-version "1.0")))
+                     'execution-service
+                     (lambda ()
+                       (%runtime-default-execution-service build-context)))))
           (setf (getf build-context :execution-service) effective-execution-service)
           (unless effective-execution
             (setf effective-execution
-                  (or (%runtime-service-component
-                       service-registry context :execution
-                       'advanced-execution)
-                      (runtime-capability-resolve effective-capability-registry
-                                                  :execution
-                                                  :context build-context
-                                                  :require-version "1.0"))))
+                  (%runtime-resolve-service
+                   service-registry context :execution
+                   'advanced-execution
+                   (lambda ()
+                     (%runtime-default-execution build-context)))))
           (setf effective-security-manager
                 (or effective-security-manager
                     (advanced-execution-security-manager effective-execution)
@@ -625,39 +648,62 @@
             (%runtime-invalid "Execution runtime must satisfy ADVANCED-EXECUTION, got ~S."
                               effective-execution))
           (setf budget-registry
-                (or (%runtime-service-component
-                     service-registry context :context-budgets
-                     'context-budget-registry)
-                    (%runtime-plugin-budget-registry context config)))
+                (%runtime-resolve-service
+                 service-registry context :context-budgets
+                 'context-budget-registry
+                 (lambda ()
+                   (or (%runtime-plugin-budget-registry context config)
+                       (make-context-budget-registry
+                        :default-budget (make-context-budget
+                                  :context-window
+                                  (runtime-config-context-window config)
+                                  :output-reserve
+                                  (runtime-config-output-reserve config)))))))
           (%runtime-register-model-budgets budget-registry config context)
           (setf compaction-policy
-                (or (%runtime-service-component
-                     service-registry context :context-compaction
-                     'compaction-policy)
-                    (%runtime-plugin-compaction-policy context config)
-                    (make-compaction-policy
-                     :keep-recent-turns
-                     (runtime-config-keep-recent-turns config)
-                     :keep-recent-events
-                     (runtime-config-keep-recent-events config)
-                     :prune-tool-results-p
-                     (runtime-config-prune-tool-results-p config)
-                     :keep-recent-tool-results
-                     (runtime-config-keep-recent-tool-results config)
-                     :max-summary-chars
-                     (runtime-config-max-summary-chars config))))
+                (%runtime-resolve-service
+                 service-registry context :context-compaction
+                 'compaction-policy
+                 (lambda ()
+                   (or (%runtime-plugin-compaction-policy context config)
+                       (make-compaction-policy
+                        :keep-recent-turns
+                        (runtime-config-keep-recent-turns config)
+                        :keep-recent-events
+                        (runtime-config-keep-recent-events config)
+                        :prune-tool-results-p
+                        (runtime-config-prune-tool-results-p config)
+                        :keep-recent-tool-results
+                        (runtime-config-keep-recent-tool-results config)
+                        :max-summary-chars
+                        (runtime-config-max-summary-chars config))))))
           (setf spill-policy
-                (or (%runtime-service-component
-                     service-registry context :context-spill
-                     'spill-policy)
-                    (%runtime-plugin-spill-policy context config)
-                    (make-spill-policy
-                     :max-inline-bytes
-                     (runtime-config-spill-max-inline-bytes config)
-                     :preview-bytes
-                     (runtime-config-spill-preview-bytes config)
-                     :enabled-p
-                     (runtime-config-spill-enabled-p config))))
+                (%runtime-resolve-service
+                 service-registry context :context-spill 'spill-policy
+                 (lambda ()
+                   (or (%runtime-plugin-spill-policy context config)
+                       (make-spill-policy
+                        :max-inline-bytes
+                        (runtime-config-spill-max-inline-bytes config)
+                        :preview-bytes
+                        (runtime-config-spill-preview-bytes config)
+                        :enabled-p
+                        (runtime-config-spill-enabled-p config))))))
+          (when plugin-services-p
+            (when (and (not orchestration-p)
+                       (null skill-registry))
+              (setf skill-registry
+                    (%runtime-service-component
+                     service-registry context :skill-registry
+                     'skill-registry)))
+            (setf workflow-registry
+                  (%runtime-service-component
+                   service-registry context :workflow-registry
+                   'workflow-registry))
+            (setf subagent-manager
+                  (%runtime-service-component
+                   service-registry context :subagent-manager
+                   'subagent-manager)))
           (when orchestration-p
             (let ((plugin-catalog (%runtime-plugin-skill-catalog context)))
               (if plugin-catalog
@@ -684,12 +730,10 @@
                        :max-active-subagents (runtime-config-subagent-max-active config)
                        :max-depth (runtime-config-subagent-max-depth config)))))
           (setf tool-registry
-                (or (%runtime-service-component
-                     service-registry context :tool-registry 'tool-registry)
-                    (runtime-capability-resolve effective-capability-registry
-                                                :tool-registry
-                                                :context build-context
-                                                :require-version "1.0")))
+                (%runtime-resolve-service
+                 service-registry context :tool-registry 'tool-registry
+                 (lambda ()
+                   (%runtime-default-tool-registry build-context))))
           (when (and web-search-function
                      (not (or (functionp web-search-function)
                               (and (symbolp web-search-function)
@@ -697,12 +741,10 @@
             (%runtime-invalid "Web search function must be NIL, a function, or an fbound symbol, got ~S."
                               web-search-function))
           (setf tool-executor
-                (or (%runtime-service-component
-                     service-registry context :tool-executor 'tool-executor)
-                    (runtime-capability-resolve effective-capability-registry
-                                                :tool-executor
-                                                :context build-context
-                                                :require-version "1.0")))
+                (%runtime-resolve-service
+                 service-registry context :tool-executor 'tool-executor
+                 (lambda ()
+                   (%runtime-default-tool-executor build-context))))
           (let* ((builtin-tools-service
                    (%runtime-service-component
                     service-registry context :builtin-tools
@@ -755,7 +797,7 @@
                                   (orchestration-tool-ids))
                       (orchestration-register-tools
                        orchestration-runtime tool-registry tool-executor)))
-                  (progn
+                  (unless plugin-services-p
                     (setf orchestration-runtime
                           (make-orchestration-runtime
                            :context context
@@ -781,7 +823,8 @@
                            plugin-manager
                            (runtime-config-mcp-servers config))))
                  (setf mcp-manager plugin-manager))
-                ((and start-managers (runtime-config-mcp-servers config))
+                ((and (not plugin-services-p)
+                      start-managers (runtime-config-mcp-servers config))
                  (setf mcp-manager
                        (make-mcp-manager
                         :servers (runtime-config-mcp-servers config)
@@ -806,7 +849,8 @@
                            plugin-manager
                            (runtime-config-lsp-servers config))))
                  (setf lsp-manager plugin-manager))
-                ((and start-managers (runtime-config-lsp-servers config))
+                ((and (not plugin-services-p)
+                      start-managers (runtime-config-lsp-servers config))
                  (setf lsp-manager
                        (make-lsp-manager
                         :servers (runtime-config-lsp-servers config)))
@@ -814,20 +858,16 @@
                                     :registry tool-registry
                                     :executor tool-executor)))))
           (setf model-gateway
-                (or (%runtime-service-component
-                     service-registry context :model-gateway 'model-gateway)
-                    (runtime-capability-resolve effective-capability-registry
-                                                :model-gateway
-                                                :context build-context
-                                                :require-version "1.0")))
+                (%runtime-resolve-service
+                 service-registry context :model-gateway 'model-gateway
+                 (lambda ()
+                   (%runtime-default-model-gateway build-context))))
           (unless effective-agent-manager
             (setf effective-agent-manager
-                  (or (%runtime-service-component
-                       service-registry context :agent-manager 'agent-manager)
-                      (runtime-capability-resolve effective-capability-registry
-                                                  :agent-manager
-                                                  :context build-context
-                                                  :require-version "1.0"))))
+                  (%runtime-resolve-service
+                   service-registry context :agent-manager 'agent-manager
+                   (lambda ()
+                     (%runtime-default-agent-manager build-context)))))
           (let ((runtime
                   (make-instance 'runtime
                                  :config config
@@ -853,7 +893,6 @@
                                  :skill-catalog skill-catalog
                                  :orchestration-runtime orchestration-runtime
                                  :model-gateway model-gateway
-                                 :capability-registry effective-capability-registry
                                  :agent-manager effective-agent-manager
                                  :agent-preset agent-preset
                                  :scope scope)))

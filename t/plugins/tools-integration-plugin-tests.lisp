@@ -19,19 +19,15 @@
             :schema-domain :profile))
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
-         (registry (ailh-runtime:make-runtime-capability-registry))
          (sink (make-recording-diagnostics)))
     (context-set context +diagnostics-context-key+ sink)
-    (ailh-runtime:install-runtime-capability-registry context registry)
     (list :resolved resolved
           :tree tree
           :context context
-          :registry registry
           :sink sink
           :host (ailh-boot:make-bootstrap-host
                  :context context
-                 :profile-plugin-tree tree
-                 :plugin-directories nil))))
+                 :profile-plugin-tree tree))))
 
 (defun ap404-shutdown-host (host)
   (when host
@@ -201,7 +197,7 @@
       (setf profile
             (ap404-write-profile
              directory "ap404-tools.sexp" workspace
-             :bundles '(:core-tools)
+             :bundles '(:core-base :core-tools)
              :plugins
              (format nil "((:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S :additional-roots (~S) :approval-policy :never :sandbox-mode :workspace-write)) (:id :core/builtin-tools :plugin :core/builtin-tools :config (:workspace-root ~S :workspace-directory ~S :auto-register-p t)))"
                      (namestring workspace) (namestring additional)
@@ -209,7 +205,6 @@
       (unwind-protect
            (let* ((fixture (ap404-build-host directory profile))
                   (context (getf fixture :context))
-                  (capability-registry (getf fixture :registry))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
@@ -238,16 +233,10 @@
                (is (eq tools-registry
                        (context-get context
                                     ailh-tools:+tool-registry-context-key+)))
-               (is (eq tools-registry
-                       (ailh-runtime:runtime-capability-resolve
-                        capability-registry :tool-registry)))
                (is (typep tool-executor 'tool-executor))
                (is (eq tool-executor
                        (context-get context
                                     ailh-tools:+tool-executor-context-key+)))
-               (is (eq tool-executor
-                       (ailh-runtime:runtime-capability-resolve
-                        capability-registry :tool-executor)))
                (is (eq security-manager
                        (tool-executor-security-manager tool-executor)))
                (is (eq execution-service
@@ -368,6 +357,7 @@
                  (setf runtime
                        (make-runtime :context context
                                      :config runtime-config
+                                     :service-registry services
                                      :start-managers nil))
                  (is (eq tools-registry (runtime-tool-registry runtime)))
                  (is (eq tool-executor (runtime-tool-executor runtime)))
@@ -382,8 +372,7 @@
                                  (getf fixture :host)))))
                  (dolist (id '(:tool-registry :tool-executor :builtin-tools))
                    (is (null (ailh-kernel:service-registry-find services id)))
-                   (is (null (ailh-runtime:runtime-capability-find
-                              capability-registry id))))
+                   )
                  (dolist (key (list ailh-tools:+tool-registry-context-key+
                                     ailh-tools:+tool-executor-context-key+
                                     ailh-builtins:+builtin-tools-context-key+))
@@ -406,7 +395,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"ap404-tools-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-tools) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S))))~%"
+       (format nil "(:id \"ap404-tools-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-tools) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S))))~%"
                (namestring workspace) (namestring workspace) (namestring workspace)))
       (unwind-protect
            (let* ((fixture (ap404-build-host directory profile))
@@ -430,6 +419,7 @@
                (setf runtime
                      (make-runtime
                       :context context
+                      :service-registry services
                       :start-managers nil
                       :config
                       (make-runtime-config
@@ -444,9 +434,13 @@
                (is (null (tool-registry-ids tools-registry)))
                (runtime-close runtime)
                (setf runtime nil)
+               ;; Plugin composition is authoritative: a disabled
+               ;; :core/builtin-tools row does not register built-ins even when
+               ;; the programmatic runtime bundle flag is enabled.
                (setf runtime
                      (make-runtime
                       :context context
+                      :service-registry services
                       :start-managers nil
                       :config
                       (make-runtime-config
@@ -457,9 +451,8 @@
                        :disabled-bundles '(:workspace-instructions
                                            :orchestration
                                            :mcp :lsp))))
-               (dolist (tool-id (builtin-tool-ids))
-                 (is (not (null (tool-registry-find tools-registry tool-id))))
-                 (is (not (null (tool-executor-find tool-executor tool-id)))))
+               (is (null (tool-registry-ids tools-registry)))
+               (is (null (tool-executor-find tool-executor :read)))
                (runtime-close runtime)
                (setf runtime nil))
              (ailh-boot:bootstrap-shutdown host)

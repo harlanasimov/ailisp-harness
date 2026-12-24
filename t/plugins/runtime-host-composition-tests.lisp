@@ -29,7 +29,7 @@
        "(:id :demo-workflow :description \"Demo workflow\" :steps ((:id :first :description \"First\" :prompt \"Do {{input}}\")))")
       (m24-write-file
        profile
-       (format nil "(:id \"ap501-prod\" :workspace-root ~S :workspace-directory ~S :session-directory nil :allow-network-p t :approval-policy :never :sandbox-mode :workspace-write :web (:enabled t :search-backend :none) :context (:context-window 4096 :output-reserve 128 :pressure-threshold 0.6 :critical-threshold 0.85 :keep-recent-turns 2 :keep-recent-events 3 :prune-tool-results nil :keep-recent-tool-results 1 :max-summary-chars 512 :spill-max-inline-bytes 128 :spill-preview-bytes 32 :spill-enabled nil :artifact-directory ~S) :attachment-directory ~S)~%"
+       (format nil "(:id \"ap501-prod\" :workspace-root ~S :workspace-directory ~S :session-directory nil :allow-network-p t :approval-policy :never :sandbox-mode :workspace-write :plugin-bundles (:core-base :core-orchestration) :start-plugins t :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:enabled t :search-backend :none))) (:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 4096 :output-reserve 128 :pressure-threshold 0.6 :critical-threshold 0.85)) (:id :core/context-compaction :plugin :core/context-compaction :config (:keep-recent-turns 2 :keep-recent-events 3 :prune-tool-results-p nil :keep-recent-tool-results 1 :max-summary-chars 512 :spill-max-inline-bytes 128 :spill-preview-bytes 32 :spill-enabled-p nil))) :artifact-directory ~S :attachment-directory ~S)~%"
                (namestring workspace) (namestring workspace)
                (namestring artifacts) (namestring attachments)))
       (unwind-protect
@@ -145,8 +145,7 @@
                          (ailh-execution-core:execution-service-approval-policy
                           (runtime-execution-service runtime)))))
                (let ((tools (ailh-tools:tool-registry-ids
-                             (runtime-tool-registry runtime)))
-                     (cap-registry (runtime-capability-registry-of runtime)))
+                             (runtime-tool-registry runtime))))
                  (dolist (tool-id (ailh-builtins:builtin-tool-ids))
                    (is (member tool-id tools :test #'eq)))
                  (is (member :demo
@@ -156,15 +155,7 @@
                  (is (member :demo-workflow
                              (ailh-workflow:workflow-registry-ids
                               (ailh-runtime:runtime-workflow-registry runtime))
-                             :test #'eq))
-                 (dolist (id '(:prompt-registry :content-store
-                               :attachment-store :security-manager
-                               :execution-service :execution
-                               :tool-registry :tool-executor
-                               :model-gateway :agent-manager))
-                   (is (eq (ailh-runtime:runtime-capability-resolve
-                            cap-registry id)
-                           (ap501-service services id)))))
+                             :test #'eq)))
                (let* ((host-tree (ailh-boot:bootstrap-host-profile-plugin-tree host))
                       (rows (ailh-boot:bootstrap-plugin-tree-rows host-tree))
                       (content-row (find :provider/content-memory rows
@@ -186,7 +177,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"ap501-explicit\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 2048 :output-reserve 64 :pressure-threshold 0.5 :critical-threshold 0.8))) :start-plugins t :context (:context-window 4096))~%"
+       (format nil "(:id \"ap501-explicit\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 2048 :output-reserve 64 :pressure-threshold 0.5 :critical-threshold 0.8))) :start-plugins t)~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
            (progn
@@ -201,52 +192,32 @@
                        (ap501-service services :context-budgets)))
                (is (= 2048
                       (ailh-context:context-budget-context-window budget)))
-               ;; Explicit trees are authoritative, so optional bundle rows are
-               ;; not injected; runtime compatibility fallback still supplies
-               ;; built-in tools when the runtime bundle is enabled.
                (is (null (ailh-kernel:kernel-find-plugin
                           kernel :core/builtin-tools)))
-               (is (every (lambda (tool-id)
-                            (member tool-id
-                                    (ailh-tools:tool-registry-ids
-                                     (runtime-tool-registry runtime))
-                                    :test #'eq))
-                          (ailh-builtins:builtin-tool-ids)))))
+               (is (null (ailh-tools:tool-registry-ids
+                          (runtime-tool-registry runtime))))))
         (ap501-shutdown-profile loaded)))))
 
-(test explicit-empty-plugin-tree-keeps-runtime-fallback-compatible
+(test explicit-empty-plugin-tree-requires-declared-core-services
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (profile (merge-pathnames "empty-tree.sexp" directory))
-           (loaded nil))
+           (loaded nil)
+           (caught nil))
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"ap501-empty-tree\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles nil :plugins nil)~%"
+       (format nil "(:id \"ap501-empty-tree\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles nil :plugins nil :start-plugins t)~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
            (progn
-             (setf loaded (load-headless-profile profile))
-             (let* ((runtime (headless-profile-runtime loaded))
-                    (kernel (headless-profile-kernel loaded))
-                    (cap-registry (runtime-capability-registry-of runtime)))
-               (is (not (ailh-kernel:kernel-running-p kernel)))
-               (is (null (ailh-kernel:kernel-find-plugin
-                          kernel :core/prompt-registry)))
-               (is (typep runtime 'ailh-runtime:runtime))
-               (is (not (null (runtime-prompt-registry runtime))))
-               (is (not (null (runtime-tool-registry runtime))))
-               (is (not (null (runtime-model-gateway runtime))))
-               (is (= 10 (length (ailh-runtime:runtime-capability-ids
-                                  cap-registry))))
-               (is (every (lambda (id)
-                            (not (null (ailh-runtime:runtime-capability-find
-                                        cap-registry id))))
-                          '(:prompt-registry :content-store
-                            :attachment-store :security-manager
-                            :execution-service :execution
-                            :tool-registry :tool-executor
-                            :model-gateway :agent-manager)))))
+             (handler-case
+                 (setf loaded (load-headless-profile profile))
+               (condition (condition)
+                 (setf caught condition)))
+             (is (not (null caught)))
+             (is (null loaded))
+             (is (search "PROMPT-REGISTRY" (princ-to-string caught))))
         (ap501-shutdown-profile loaded)))))
 
 (test runtime-service-registry-validates-types-and-falls-back-when-empty
@@ -255,8 +226,7 @@
            (wrong-registry (ailh-kernel:make-service-registry))
            (empty-registry (ailh-kernel:make-service-registry))
            (config nil)
-           (condition nil)
-           (runtime nil))
+           (condition nil))
       (ensure-directories-exist workspace)
       (setf config
             (make-runtime-config
@@ -283,113 +253,19 @@
       (is (search ":PROMPT-REGISTRY"
                   (string-upcase
                    (ailh-runtime:runtime-error-reason condition))))
-      (unwind-protect
-           (progn
-             (setf runtime
-                   (ailh-runtime:make-runtime
-                    :context (make-context)
-                    :config config
-                    :service-registry empty-registry
-                    :start-managers nil))
-             (is (typep runtime 'ailh-runtime:runtime))
-             (is (not (null (runtime-prompt-registry runtime))))
-             (is (not (null (runtime-content-store runtime))))
-             (is (not (null (runtime-tool-registry runtime))))
-             (is (= 10 (length (ailh-runtime:runtime-capability-ids
-                                (runtime-capability-registry-of runtime))))))
-        (when runtime
-          (ailh-kernel:with-cleanup-errors-ignored
-            (runtime-close runtime)))))))
-
-;;; AP5-04 runtime-capability-plugin deprecation diagnostics
-
-(test ap5-runtime-capability-plugin-warning-and-host-diagnostics
-  (let ((condition nil)
-        (plugin nil))
-    (handler-bind
-        ((ailh-runtime:runtime-capability-plugin-deprecated
-           (lambda (warning)
-             (setf condition warning)
-             (muffle-warning warning))))
-      (setf plugin
-            (ailh-runtime:make-runtime-capability-plugin
-             :id :ap504/legacy-capability
-             :capability-id :ap504/legacy
-             :factory (lambda (context)
-                        (declare (ignore context))
-                        :ready))))
-    (is (typep condition
-               'ailh-runtime:runtime-capability-plugin-deprecated))
-    (is (eq :ap504/legacy-capability
-            (ailh-runtime:runtime-capability-plugin-deprecated-plugin-id
-             condition)))
-    (is (eq :ap504/legacy
-            (ailh-runtime:runtime-capability-plugin-deprecated-capability-id
-             condition)))
-    (let* ((warnings (ailh-kernel:plugin-deprecation-diagnostics plugin))
-           (warning (first warnings)))
-      (is (= 1 (length warnings)))
-      (is (eq :deprecation/runtime-capability-plugin (getf warning :code)))
-      (is (eq :deprecated-runtime-capability-plugin (getf warning :issue)))
-      (is (eq :warning (getf warning :severity)))
-      (is (eq :ap6-06 (getf warning :removal-task)))
-      (is (eq :ap504/legacy-capability (getf warning :plugin-id)))
-      (is (eq :ap504/legacy (getf warning :capability-id)))
-      (is (search "kernel service contract" (getf warning :replacement)))
-      (is (search "AP5-04 through AP6-06"
-                  (getf warning :migration-window))))
-    (let* ((descriptor
-             (ailh-kernel:make-plugin-descriptor
-              :id :ap504/legacy-capability
-              :system "ailh-runtime"
-              :factory
-              (lambda (&rest initargs)
-                (declare (ignore initargs))
-                (handler-bind
-                    ((ailh-runtime:runtime-capability-plugin-deprecated
-                       #'muffle-warning))
-                  (ailh-runtime:make-runtime-capability-plugin
-                   :id :ap504/legacy-capability
-                   :capability-id :ap504/legacy
-                   :factory (lambda (context)
-                              (declare (ignore context))
-                              :ready))))))
-           (tree
-             (list :schema-version 1
-                   :plugin-bundles '()
-                   :disabled-plugin-bundles '()
-                   :trusted-plugins '()
-                   :rows
-                   (list (list :id :ap504/legacy-row
-                               :plugin :ap504/legacy-capability
-                               :config nil
-                               :disabled nil
-                               :replace nil
-                               :active-p t
-                               :bundles '()
-                               :sources '()))
-                   :issues nil))
-           (host
-             (ailh-boot:make-bootstrap-host
-              :catalog (ailh-kernel:make-plugin-catalog
-                        :descriptors (list descriptor))
-              :profile-plugin-tree tree)))
-      (unwind-protect
-           (progn
-             (ailh-boot:bootstrap-activate-plugin-tree host :start nil)
-             (let* ((report
-                      (ailh-boot:bootstrap-host-diagnostics
-                       host :stage :inspect))
-                    (warnings (getf report :warnings))
-                    (warning
-                      (find :deprecation/runtime-capability-plugin warnings
-                            :key (lambda (entry) (getf entry :code))
-                            :test #'eq)))
-               (is (getf report :ok))
-               (is (null (getf report :issues)))
-               (is (not (null warning)))
-               (is (eq :ap504/legacy-capability (getf warning :plugin-id)))
-               (is (member :deprecation/runtime-capability-plugin
-                           (getf report :warning-summary)))
-               (is (equal warnings (getf report :deprecations)))))
-        (ailh-boot:bootstrap-shutdown host)))))
+      (let ((runtime nil))
+        (unwind-protect
+             (progn
+               (setf runtime
+                     (ailh-runtime:make-runtime
+                      :context (make-context)
+                      :config config
+                      :service-registry empty-registry
+                      :start-managers nil))
+               (is (typep runtime 'ailh-runtime:runtime))
+               (is (not (null (runtime-prompt-registry runtime))))
+               (is (not (null (runtime-content-store runtime))))
+               (is (not (null (runtime-tool-registry runtime)))))
+          (when runtime
+            (ailh-kernel:with-cleanup-errors-ignored
+              (runtime-close runtime))))))))

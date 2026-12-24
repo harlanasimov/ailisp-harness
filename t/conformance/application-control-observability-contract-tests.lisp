@@ -58,17 +58,17 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        base
-       (format nil "(:id \"base\" :workspace-root ~S :workspace-directory ~S :sandbox-mode :workspace-write :max-turns 6 :context (:context-window 4096 :pressure-threshold 0.7 :keep-recent-turns 1))~%"
+       (format nil "(:id \"base\" :workspace-root ~S :workspace-directory ~S :sandbox-mode :workspace-write :max-turns 6 :time-context (:enabled t :timezones (:utc)))~%"
                (namestring workspace) (namestring workspace)))
       (m24-write-file
        profile
-       "(:id \"r507\" :extends \"base.sexp\" :composition :tui :max-turns 10 :disabled-bundles (:lsp) :context (:context-window 8192 :keep-recent-turns 2))")
+       "(:id \"r507\" :extends \"base.sexp\" :composition :tui :max-turns 10 :time-context (:market-session-p nil))")
       (m24-write-file
        patch1
-       "(:approval-policy :never :max-turns 20 :context (:pressure-threshold 0.8))")
+       "(:approval-policy :never :max-turns 20 :time-context (:enabled nil))")
       (m24-write-file
        patch2
-       "(:max-turns 15 :disabled-bundles (:lsp :mcp) :allow-network-p t)")
+       "(:max-turns 15 :allow-network-p t)")
       (let* ((composition (compose-profile :profile-path profile
                                            :patches (list patch1 patch2)
                                            :base-directory directory))
@@ -84,11 +84,10 @@
         (is (= 15 (getf effective :max-turns)))
         (is (eq :never (getf effective :approval-policy)))
         (is (eq :workspace-write (getf effective :sandbox-mode)))
-        (is (equal '(:lsp :mcp) (getf effective :disabled-bundles)))
         (is (getf effective :allow-network-p))
-        (is (= 8192 (getf (getf effective :context) :context-window)))
-        (is (eql 0.8 (getf (getf effective :context) :pressure-threshold)))
-        (is (= 2 (getf (getf effective :context) :keep-recent-turns)))
+        (is (eq nil (getf (getf effective :time-context) :enabled)))
+        (is (equal '(:utc) (getf (getf effective :time-context) :timezones)))
+        (is (eq nil (getf (getf effective :time-context) :market-session-p)))
         (is (not (getf effective :composition)))
         (is (not (getf effective :extends)))
         (is (not (getf effective :patches)))

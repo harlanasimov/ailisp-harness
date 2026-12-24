@@ -60,7 +60,6 @@
                 #:plugin-id
                 #:plugin-status
                 #:plugin-version
-                #:plugin-deprecation-diagnostics
                 #:plugin-depends-on
                 #:plugin-required-service-injections
                 #:plugin-optional-service-injections
@@ -156,15 +155,6 @@
    #:+bootstrap-diagnostic-codes+
    #:bootstrap-diagnostic-code-p
    #:bootstrap-host-diagnostics
-   ;; Deprecation diagnostics and migration policy
-   #:+bootstrap-deprecation-codes+
-   #:bootstrap-deprecation-code-p
-   #:+bootstrap-deprecation-migration-window+
-   #:+bootstrap-deprecation-removal-conditions+
-   #:+bootstrap-deprecation-policy+
-   #:bootstrap-deprecation-policy
-   #:bootstrap-profile-deprecations
-   #:bootstrap-host-deprecations
    ;; Protected/trusted service contracts and plugin permissions
    #:+protected-plugin-permissions+
    #:+protected-service-contracts+
@@ -202,7 +192,6 @@
    #:bootstrap-plugin-tree-issues
    #:bootstrap-plugin-tree-trusted-plugins
    ;; Profile resolution
-   #:+bootstrap-default-bundles+
    #:bootstrap-profile
    #:bootstrap-profile-p
    #:bootstrap-profile-layers
@@ -221,7 +210,6 @@
    #:compose-bootstrap-profile
    #:bootstrap-profile-dump
    #:bootstrap-redact-profile-values
-   #:bootstrap-profile-plugin-directories
    #:bootstrap-profile-plugin-tree
    #:bootstrap-profile-plugin-tree-explicit-p
    ;; Bootstrap host
@@ -237,13 +225,11 @@
    #:bootstrap-host-profile-plugin-tree
    #:bootstrap-host-trusted-plugin-ids
    #:bootstrap-host-composition
-   #:bootstrap-host-plugin-directories
    #:bootstrap-host-state
    #:bootstrap-host-mode
    #:bootstrap-host-mode-history
    #:bootstrap-host-mode-services
    #:bootstrap-discover-plugins
-   #:bootstrap-load-plugins
    #:bootstrap-load-core-plugin-bundles
    #:bootstrap-activate-plugin-tree
    #:bootstrap-adopt-plugin-tree

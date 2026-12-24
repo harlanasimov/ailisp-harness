@@ -203,15 +203,14 @@
          (id (or (getf effective :id) "market-mcp-health"))
          (row-servers (%plugin-row-mcp-servers composition))
          (effective
-           (if (and row-servers (null (getf effective :mcp-servers)))
-               (append (copy-list effective)
-                       (list :mcp-servers (copy-tree row-servers)))
-               effective))
+           (append (copy-list effective)
+                   (when row-servers
+                     (list :mcp-servers (copy-tree row-servers)))))
          (config (runtime-config-from-profile-plist
                   effective :base-directory base :id id))
          (mcp-configs (runtime-config-mcp-servers config)))
     (unless mcp-configs
-      (error "Profile ~A does not configure any :MCP-SERVERS or active :core/mcp plugin row :servers." profile-path))
+      (error "Profile ~A does not configure any active :core/mcp plugin row :servers." profile-path))
     (let ((configured-ids (mapcar #'mcp-server-config-id mcp-configs)))
       (when (and server-filter
                  (not (find-if (lambda (id)

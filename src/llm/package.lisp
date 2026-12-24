@@ -419,7 +419,6 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    ;; Core model gateway plugin and service contract
    #:+model-gateway-service-contract-version+
    #:+provider-registry-service-contract-version+
-   #:+runtime-capability-bridge-context-key+
    #:model-gateway-core-plugin
    #:make-model-gateway-core-plugin
    #:model-gateway-plugin-gateway

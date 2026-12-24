@@ -21,13 +21,11 @@
                 #:bootstrap-host-effective-profile
                 #:bootstrap-host-profile-plugin-tree
                 #:bootstrap-host-composition
-                #:bootstrap-host-plugin-directories
                 #:bootstrap-host-state
                 #:bootstrap-host-mode
                 #:bootstrap-host-mode-history
                 #:bootstrap-host-mode-services
                 #:bootstrap-discover-plugins
-                #:bootstrap-load-plugins
                 #:bootstrap-activate-plugin-tree
                 #:bootstrap-adopt-plugin-tree
                 #:bootstrap-start
@@ -35,6 +33,7 @@
                 #:bootstrap-shutdown-p
                 #:bootstrap-plugin-tree
                 #:bootstrap-plugin-tree-rows
+                #:bootstrap-plugin-tree-active-rows
                 #:bootstrap-host-health
                 #:bootstrap-host-plugin-composition
                 #:bootstrap-host-diagnostics
@@ -60,8 +59,6 @@
                 #:application-unknown-session-p
                 #:application-context-session-metrics
                 #:application-export-session-otlp
-                #:application-install-profile-providers
-                #:application-provider-default-model
                 #:application-ingest-file-attachment
                 #:application-plan-mode-state
                 #:application-enter-plan-mode
@@ -84,7 +81,6 @@
                 #:profile-composition-effective
                 #:profile-composition-plugin-tree
                 #:profile-composition-plugin-tree-explicit-p
-                #:profile-composition-deprecations
                 #:profile-composition-path
                 #:profile-composition-base-directory
                 #:read-safe-profile-file
@@ -94,7 +90,6 @@
                 #:profile-composition-dump
                 #:default-profile-config-dump
                 #:profile-config-schema
-                #:profile-plugin-directories
                 #:profile-directory-value
                 #:default-plugin-directory
                 #:default-plugin-directories
@@ -118,6 +113,7 @@
                 #:make-runtime
                 #:make-runtime-config
                 #:runtime-config-from-profile-plist
+                #:+runtime-profile-keys+
                 #:runtime-config-with-permission-overrides
                 #:runtime-config
                 #:runtime-config-workspace-root
@@ -158,13 +154,10 @@
                 #:runtime-config-attachment-max-image-bytes
                 #:runtime-config-attachment-max-file-bytes
                 #:runtime-config-attachment-max-total-bytes
-                #:runtime-config-bundle-enabled-p
                 #:runtime-plugin-skill-layers
                 #:runtime-plugin-workflow-directories
                 #:runtime-plugin-subagent-session-backend
                 #:make-runtime-mcp-sampling-handler
-                #:install-runtime-capability-registry
-                #:make-runtime-capability-registry
                 #:runtime-budget-registry
                 #:runtime-orchestration
                 #:runtime-skill-text
@@ -300,7 +293,6 @@
    #:headless-profile-max-turns
    #:headless-profile-path
    #:headless-profile-composition
-   #:headless-profile-plugin-directories
    #:headless-profile-effective-plist
    #:service-error-kind
    #:service-unknown-session

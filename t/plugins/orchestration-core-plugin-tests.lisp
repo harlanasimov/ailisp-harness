@@ -11,8 +11,7 @@
              name (namestring workspace) (namestring workspace) bundles plugins))
     path))
 
-(defun ap406-build-host (directory profile &key provider-responses
-                                             (runtime-capability-registry t))
+(defun ap406-build-host (directory profile &key provider-responses)
   (let* ((resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
@@ -20,9 +19,6 @@
             :schema-domain :profile))
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
-         (capability-registry
-           (and runtime-capability-registry
-                (ailh-runtime:make-runtime-capability-registry)))
          (sink (make-recording-diagnostics))
          (provider (and provider-responses
                         (make-fake-provider :id :fake
@@ -31,19 +27,14 @@
     (when provider
       (install-provider-registry
        context (make-provider-registry :providers (list provider))))
-    (when capability-registry
-      (ailh-runtime:install-runtime-capability-registry
-       context capability-registry))
     (list :resolved resolved
           :tree tree
           :context context
-          :registry capability-registry
           :sink sink
           :provider provider
           :host (ailh-boot:make-bootstrap-host
                  :context context
-                 :profile-plugin-tree tree
-                 :plugin-directories nil))))
+                 :profile-plugin-tree tree))))
 
 (defun ap406-shutdown-host (host)
   (when host

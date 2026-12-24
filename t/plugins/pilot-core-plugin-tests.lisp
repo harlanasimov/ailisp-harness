@@ -84,10 +84,8 @@
 (test pilot-core-plugins-publish-services-effects-health-and-diagnostics
   (let* ((context (make-context))
          (sink (make-recording-diagnostics))
-         (registry (ailh-runtime:make-runtime-capability-registry))
          (host nil))
     (context-set context +diagnostics-context-key+ sink)
-    (ailh-runtime:install-runtime-capability-registry context registry)
     (unwind-protect
          (progn
            (setf host (ailh-boot:make-bootstrap-host :context context))
@@ -137,9 +135,7 @@
              (is (equal '(:deepseek :openai-compatible)
                         (sort (provider-registry-ids providers)
                               #'string< :key #'symbol-name)))
-             (is (member :model-gateway
-                         (ailh-runtime:runtime-capability-ids registry)
-                         :test #'eq)))
+             )
            (let ((health (ailh-boot:bootstrap-host-health host)))
              (is (getf health :ok))
              (dolist (plugin-health
@@ -167,8 +163,7 @@
                                      ailh-skills::+skill-registry-context-key+)))
              (is (not (context-has-p context ailh-llm:+model-gateway-context-key+)))
              (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
-             (is (null (ailh-runtime:runtime-capability-find
-                        registry :model-gateway)))))
+             ))
       (when host
         (ignore-errors (ailh-boot:bootstrap-shutdown host))))))
 
@@ -202,14 +197,15 @@
                              :schema-domain :profile))
                   (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
                   (context (make-context))
-                  (registry (ailh-runtime:make-runtime-capability-registry))
-                  (sink (make-recording-diagnostics)))
+                           (sink (make-recording-diagnostics)))
              (context-set context +diagnostics-context-key+ sink)
-             (ailh-runtime:install-runtime-capability-registry context registry)
-             (setf host (ailh-boot:make-bootstrap-host
+                      (setf host (ailh-boot:make-bootstrap-host
                          :context context
-                         :profile-plugin-tree tree
-                         :plugin-directories (list plugin-root)))
+                         :catalog (ailh-kernel:make-plugin-catalog
+                                   :descriptors
+                                   (ailh-kernel:discover-plugin-descriptors
+                                    plugin-root))
+                         :profile-plugin-tree tree))
              (let ((report (ailh-boot:bootstrap-activate-plugin-tree
                             host :start t)))
                (is (getf report :ok))

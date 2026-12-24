@@ -92,7 +92,6 @@
                 #:core-plugin-descriptor-bundle-ids
                 #:plugin-descriptor-protected-services
                 #:plugin-permission-satisfies-p
-                #:bootstrap-profile-deprecations
                 #:bootstrap-redact-profile-values)
   (:import-from #:ailh-runtime
                 #:+runtime-default-bundles+
@@ -132,7 +131,6 @@
    #:profile-composition-effective
    #:profile-composition-plugin-tree
    #:profile-composition-plugin-tree-explicit-p
-   #:profile-composition-deprecations
    #:profile-composition-path
    #:profile-composition-base-directory
    #:profile-composition-name
@@ -147,7 +145,6 @@
    #:profile-composition-dump
    #:default-profile-config-dump
    #:profile-config-schema
-   #:profile-plugin-directories
    #:profile-directory-value
    ;; Local plugin store and management
    #:default-plugin-directory

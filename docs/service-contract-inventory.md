@@ -212,14 +212,15 @@ replaceable core services. The service-contract inventory now contains 55
 contracts (55 active, 0 reserved, 0 planned). Plugin scopes dispose context
 bindings, backend registrations, and service publications on stop/rollback;
 health and structured diagnostics report the started service/provider identity.
-Runtime capability bridges preserve legacy `:model-gateway`, `:content-store`,
+Profile-composed runtime assembly resolves `:model-gateway`, `:content-store`,
 `:attachment-store`, `:security-manager`, `:execution-service`, `:execution`,
-`:prompt-registry`, `:tool-registry`, `:tool-executor`, and `:agent-manager`
-resolution without reverse dependencies; runtime workspace/budget/compaction/
-spill, agent loop/manager resolution, matching MCP/LSP manager resolution, and
-skill catalog/workflow registry/subagent manager/orchestration runtime
-resolution prefer plugin services and retain reviewed direct-construction
-compatibility fallback (AP6-05 allowlist).
+`:prompt-registry`, `:tool-registry`, `:tool-executor`, `:agent-manager`,
+context budget/compaction/spill, agent loop/manager, MCP/LSP managers, and
+skill catalog/workflow registry/subagent manager/orchestration runtime through
+these kernel service contracts without reverse dependencies. Transitional
+runtime capability registries/bridges were removed under ADR-0184; programmatic
+`make-runtime` without a service registry uses reviewed direct defaults
+(`src/runtime/defaults.lisp`, AP6-05 allowlist).
 
 ## 3. Consumer and implementation boundary rules
 

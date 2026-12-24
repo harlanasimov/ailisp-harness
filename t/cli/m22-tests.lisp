@@ -2,6 +2,33 @@
 
 (in-suite :ailh-cli-m22)
 
+(defun m22-provider-row (provider-config)
+  (let* ((kind (getf provider-config :kind))
+         (provider-id (getf provider-config :id))
+         (plugin (ecase kind
+                   (:deepseek :provider/deepseek)
+                   (:openai-compatible :provider/openai-compatible)))
+         (config (loop for (key value) on provider-config by #'cddr
+                       unless (eq key :kind)
+                         append (list (if (eq key :id) :provider-id key)
+                                      value))))
+    (list :id (intern (format nil "PROVIDER/~A"
+                              (string-upcase (string provider-id)))
+                      :keyword)
+          :plugin plugin
+          :config config)))
+
+(defun m22-provider-profile (id workspace providers
+                             &key provider-id (model nil))
+  (list :id id
+        :workspace-root (namestring workspace)
+        :workspace-directory (namestring workspace)
+        :plugin-bundles '(:core-base)
+        :start-plugins t
+        :provider-id provider-id
+        :model (or model (getf (first providers) :model))
+        :plugins (mapcar #'m22-provider-row providers)))
+
 (test m22-json-run-streaming-stdin-and-error-envelope
   (m21-with-temp-dir (workspace)
     (let ((provider (m22-make-stream-provider
@@ -256,18 +283,18 @@
       (let ((profile-file (merge-pathnames "bad-profile.sexp" directory)))
         (m19-write-profile
          profile-file
-         (list :id "bad"
-               :workspace-root (namestring directory)
-               :workspace-directory (namestring directory)
-               :providers (list (list :kind :deepseek
-                                      :id :ds
-                                      :model "deepseek-chat"
-                                      :reasoning-effort :high))))
+         (m22-provider-profile
+          "bad" directory
+          (list (list :kind :deepseek
+                      :id :ds
+                      :model "deepseek-chat"
+                      :reasoning-effort :high))
+          :provider-id :ds))
         (multiple-value-bind (code output error)
             (m21-cli-run (list "--profile" (namestring profile-file) "model"))
           (declare (ignore output))
           (is (= ailh-cli:+exit-config+ code))
-          (is (search "reasoning-effort is only valid" error)))))))
+          (is (search "REASONING-EFFORT" (string-upcase error))))))))
 
 (test m22-runtime-model-report-capabilities-and-context
   (let* ((context (make-context))
@@ -531,14 +558,13 @@
       (ensure-directories-exist home)
       (m19-write-profile
        deepseek-profile
-       (list :id "deepseek-models"
-             :workspace-root (namestring workspace)
-             :workspace-directory (namestring workspace)
-             :providers (list (list :kind :deepseek
-                                    :id :deepseek
-                                    :model "deepseek-chat"
-                                    :credential-env "M22_MISSING_KEY"))
-             :provider-id :deepseek))
+       (m22-provider-profile
+        "deepseek-models" workspace
+        (list (list :kind :deepseek
+                    :id :deepseek
+                    :model "deepseek-chat"
+                    :credential-env "M22_MISSING_KEY"))
+        :provider-id :deepseek))
       (multiple-value-bind (code output error)
           (m21-cli-run (list "--profile" (namestring deepseek-profile)
                              "models"))
@@ -561,18 +587,17 @@
                :body "{\"object\":\"list\",\"data\":[{\"id\":\"local-model\",\"owned_by\":\"mock\"},{\"id\":\"extra-model\",\"owned_by\":\"mock\"}]}")))
         (m19-write-profile
          remote-profile
-         (list :id "remote-models"
-               :workspace-root (namestring workspace)
-               :workspace-directory (namestring workspace)
-               :providers (list (list :kind :openai-compatible
-                                      :id :oa
-                                      :model "local-model"
-                                      :base-url (mock-server-url server)
-                                      :credential-env "M22_REMOTE_KEY"
-                                      :model-capabilities
-                                      (list (list :model "local-model"
-                                                  :context-window 8192))))
-               :provider-id :oa))
+         (m22-provider-profile
+          "remote-models" workspace
+          (list (list :kind :openai-compatible
+                      :id :oa
+                      :model "local-model"
+                      :base-url (mock-server-url server)
+                      :credential-env "M22_REMOTE_KEY"
+                      :model-capabilities
+                      (list (list :model "local-model"
+                                  :context-window 8192))))
+          :provider-id :oa))
         (let ((previous-key (sb-ext:posix-getenv "M22_REMOTE_KEY")))
           (sb-posix:setenv "M22_REMOTE_KEY" "secret" 1)
           (unwind-protect
@@ -621,15 +646,14 @@
                           :body "{\"error\":{\"message\":\"bad key\"}}")))
                    (m19-write-profile
                     error-profile
-                    (list :id "error-models"
-                          :workspace-root (namestring workspace)
-                          :workspace-directory (namestring workspace)
-                          :providers (list (list :kind :openai-compatible
-                                                 :id :oa
-                                                 :model "local-model"
-                                                 :base-url (mock-server-url error-server)
-                                                 :credential-env "M22_REMOTE_KEY"))
-                          :provider-id :oa))
+                    (m22-provider-profile
+                     "error-models" workspace
+                     (list (list :kind :openai-compatible
+                                 :id :oa
+                                 :model "local-model"
+                                 :base-url (mock-server-url error-server)
+                                 :credential-env "M22_REMOTE_KEY"))
+                     :provider-id :oa))
                    (multiple-value-bind (code output error)
                        (m21-cli-run (list "--profile" (namestring error-profile)
                                           "models"))

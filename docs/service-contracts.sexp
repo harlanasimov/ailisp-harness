@@ -770,7 +770,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Active context controller core plugin service in ailh-context-bridge over the governor protocol; requires context budget/policy and content services; runtime direct construction remains a compatibility fallback until AP5-01.")
+   :notes "Active context controller core plugin service in ailh-context-bridge over the governor protocol; requires context budget/policy and content services; profile-composed runtime resolves the service contract; programmatic defaults remain.")
   (:id :session-persistence
    :contract-version "1.0"
    :status :active

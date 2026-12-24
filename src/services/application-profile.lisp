@@ -61,7 +61,6 @@ directory, and falls back to the memory backend when no directory is available."
    :max-turns (or max-turns (headless-profile-max-turns profile))
    :path (headless-profile-path profile)
    :composition (headless-profile-composition profile)
-   :plugin-directories (headless-profile-plugin-directories profile)
    :effective-plist (headless-profile-effective-plist profile)))
 
 (defun %profile-discovery-enabled-p (options)

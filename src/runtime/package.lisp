@@ -21,7 +21,6 @@
                 #:plugin-start
                 #:plugin-stop
                 #:plugin-health
-                #:plugin-deprecation-diagnostics
                 #:service-registry
                 #:service-registry-find
                 #:service-registry-resolve
@@ -510,33 +509,6 @@
    #:runtime-execution-service
    #:runtime-model-gateway
    #:runtime-agent-manager
-   #:runtime-capability-registry-of
-   #:+runtime-capability-registry-context-key+
-   #:+runtime-agent-manager-context-key+
-   #:runtime-capability-definition
-   #:runtime-capability-registry
-   #:make-runtime-capability-registry
-   #:runtime-capability-id
-   #:runtime-capability-contract-version
-   #:runtime-capability-factory
-   #:runtime-capability-owner
-   #:runtime-capability-metadata
-   #:runtime-capability-register
-   #:runtime-capability-unregister
-   #:runtime-capability-find
-   #:runtime-capability-ids
-   #:runtime-capability-resolve
-   #:install-runtime-capability-registry
-   #:context-runtime-capability-registry
-   #:runtime-capability-plugin
-   #:runtime-capability-plugin-deprecated
-   #:runtime-capability-plugin-deprecated-plugin-id
-   #:runtime-capability-plugin-deprecated-capability-id
-   #:make-runtime-capability-plugin
-   #:runtime-capability-plugin-id
-   #:runtime-capability-plugin-contract-version
-   #:runtime-capability-plugin-factory
-   #:register-default-runtime-capabilities
    #:runtime-reload-mcp
    #:runtime-reload-lsp
    #:runtime-reload-skills

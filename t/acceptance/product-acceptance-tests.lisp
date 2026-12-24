@@ -372,25 +372,44 @@
 
 (defun pa-profile-plist (workspace sessions provider-config
                          &key approval-policy mcp-servers)
-  (append
-   (list :id "product-acceptance"
-         :workspace-root (namestring workspace)
-         :workspace-directory (namestring workspace)
-         :session-directory (namestring sessions)
-         :sandbox-mode :workspace-write
-         :approval-policy (or approval-policy :never)
-         :allow-network-p t
-         :providers (list provider-config)
-         :provider-id :accept
-         :model "accept-model"
-         :max-turns 8
-         :context (list :context-window 32000
-                        :output-reserve 512
-                        :pressure-threshold 0.8
-                        :critical-threshold 0.95
-                        :spill-enabled nil))
-   (when mcp-servers
-     (list :mcp-servers mcp-servers))))
+  (let ((provider-row-config
+          (loop for (key value) on provider-config by #'cddr
+                unless (eq key :kind)
+                  append (list (if (eq key :id) :provider-id key)
+                               value))))
+    (list :id "product-acceptance"
+          :workspace-root (namestring workspace)
+          :workspace-directory (namestring workspace)
+          :session-directory (namestring sessions)
+          :sandbox-mode :workspace-write
+          :approval-policy (or approval-policy :never)
+          :allow-network-p t
+          :provider-id :accept
+          :model "accept-model"
+          :max-turns 8
+          :plugin-bundles '(:core-base :core-tools)
+          :start-plugins t
+          :plugins
+          (append
+           (list
+            (list :id :provider/accept
+                  :plugin :provider/openai-compatible
+                  :config provider-row-config)
+            (list :id :core/context-budgets
+                  :plugin :core/context-budgets
+                  :config (list :context-window 32000
+                                :output-reserve 512
+                                :pressure-threshold 0.8
+                                :critical-threshold 0.95))
+            (list :id :core/context-compaction
+                  :plugin :core/context-compaction
+                  :config (list :spill-enabled-p nil)))
+           (when mcp-servers
+             (list
+              (list :id :core/mcp
+                    :plugin :core/mcp
+                    :config (list :start-p t
+                                  :servers mcp-servers))))))))
 
 ;;; Scenario 1: real CLI process, streamed tools, durable session, resume, OTLP
 

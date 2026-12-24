@@ -39,10 +39,11 @@ The target architecture is:
 > kernel/platform/foundation code, every product capability is provided by a
 > plugin in a service-driven plugin tree.
 
-**Delivery status (AP6-06):** all AP0–AP6 tasks are `Done`; the target
-composition model is the production path. The historical gap description below
-records the pre-AP0 baseline, and the delivered blocks in this document remain
-the task-by-task record.
+**Delivery status (post-AP6):** all AP0–AP6 tasks are `Done`, and the
+internal-prototype compatibility adapters were removed after AP6-06 (ADR-0184);
+all profiles, examples, CLI paths, and tests use the plugin-tree architecture
+directly. The historical gap description below records the pre-AP0 baseline,
+and the delivered blocks remain the task-by-task record.
 
 This document uses the provisional workstream identifiers **AP0–AP6** so it
 does not consume or renumber the existing product milestones M36–M40. If the
@@ -58,7 +59,8 @@ The plan builds on existing completed work and must not duplicate it:
 - **M24**: layered profiles, bundles, patches, plugin store, CLI plugin
   management, health/reload diagnostics, and configuration dumps.
 - **M34**: explicit plugin resolve/install/dispose/health/upgrade lifecycle,
-  versioned service contracts, and the `runtime-capability-plugin` bridge.
+  versioned service contracts (the transitional `runtime-capability-plugin`
+  bridge was removed after AP6).
 - Existing CLOS/generic-function protocols, context injection, event
   dispatch modes (`emit`, `waterfall`, `parallel`, `serial`, `bail`), and
   per-plugin cleanup scopes.
@@ -74,7 +76,8 @@ Unless an explicit ADR and migration path are added, every AP task preserves:
 - session files, event schemas, projections, replay, fork, export, and
   recovery semantics;
 - MCP/LSP integration and plugin manifest/contract compatibility;
-- existing profile examples and plugin examples through a migration window.
+- existing profile examples and plugin examples migrated to plugin rows; the
+  internal prototype maintains no compatibility adapters.
 
 ### Non-goals for the initial migration
 
@@ -140,8 +143,8 @@ logic.
 Each milestone ends with an explicit exit gate. Do not start a task whose
 dependency is not `Done`. Throughout the AP migration (AP0–AP6), new product behavior must not be
 added by directly constructing capability implementations in `runtime`,
-`services`, or other consumers; new wiring goes through the kernel service,
-plugin tree, or an explicit compatibility adapter.
+`services`, or other consumers; new wiring goes through the kernel service
+contract and plugin tree.
 
 All AP tasks are subject to the frozen
 [All-Plugin Architecture Compatibility Matrix](all-plugin-compatibility-matrix.md):
@@ -402,8 +405,9 @@ Delivered AP2-01:
   resolver; invalid/unsafe/unknown/cycle/missing inputs signal
   `invalid-bootstrap-profile` with layer/key/source attribution.
 - `bootstrap-host` creates or adopts context/kernel/plugin catalog, provides
-  idempotent plugin discovery/loading (`bootstrap-load-plugins`), kernel/plugin
-  tree start (`bootstrap-start`), reverse-order shutdown (`bootstrap-shutdown`),
+  idempotent plugin discovery/tree activation (`bootstrap-discover-plugins`,
+  `bootstrap-activate-plugin-tree`), kernel/plugin tree start
+  (`bootstrap-start`), reverse-order shutdown (`bootstrap-shutdown`),
   and inspectable tree/health (`bootstrap-plugin-tree`,
   `bootstrap-host-health`). `bootstrap-register-mode`/`bootstrap-launch-mode`
   manage host modes, arguments, mode history, and rollback on launcher failure.
@@ -571,8 +575,8 @@ Delivered AP2-05:
   explicitly listed in `:trusted-plugins` and declares the permission; profile
   tree dumps and effective profiles expose `:trusted-plugins`, and
   service-bindings report `:protected-p`/`:required-permission`.
-  `bootstrap-activate-plugin-tree` and legacy `bootstrap-load-plugins` enforce
-  the same rules before loading, pass `:trusted-p`, and signal
+  `bootstrap-activate-plugin-tree` enforces the same rules before loading,
+  passes `:trusted-p`, and signals
   `bootstrap-protected-service-error` with row/plugin/service/category/
   required-permission/trusted diagnostics.
 - Added management profile schema support for `:trusted-plugins`, manifest
@@ -623,8 +627,7 @@ Delivered AP2-06:
 Exit gate AP2:
 
 - Minimal host plus a base bundle boots a working minimal runtime.
-- Existing example profiles boot through a compatibility path and dump a
-  plugin tree.
+- Existing example profiles boot through the plugin tree and dump it.
 - An optional core plugin can be disabled or replaced without breaking the
   kernel; protected-service bypass attempts fail closed.
 - Existing M24 profile/bundle/patch/plugin-store tests remain green.
@@ -649,10 +652,10 @@ Delivered AP6-06:
   `make-mcp-integration-core-plugin` / `make-lsp-integration-core-plugin` from
   `ailh-integrations`. Built-in catalog descriptors already reference domain
   plugin factories; architecture guards assert the removed symbols stay absent.
-  Legacy profile composition inputs, plugin-directory discovery, and
-  `runtime-capability-plugin` remain active compatibility adapters under the
-  AP5-04 policy because the documented removal conditions (versioned breaking
-  change, ADR, migration guide, elapsed migration window) still apply.
+  The internal prototype subsequently removed all compatibility adapters
+  (legacy profile fields, profile `plugin-directory` discovery,
+  `runtime-capability-registry`, `runtime-capability-plugin`, and deprecation
+  diagnostics); see ADR-0184 and `docs/all-plugin-compatibility-matrix.md`.
 - Refreshed the RFC implementation audit in `docs/rfc-0001-0006-core-status.md`
   and `docs/rfcs/README.md` with per-RFC status, implementation locations,
   verification suites, deferred areas, and All-Plugin completion status; updated
@@ -821,14 +824,12 @@ Delivered AP5-05:
   `plugin-tree.sexp.example`, `equity-research.sexp.example`,
   `market-mcp.sexp.example`, `live-acceptance-deepseek.sexp.example`,
   `live-acceptance-openai.sexp.example`) to `:plugin-bundles` plus
-  `:plugins` rows with zero deprecation warnings; added profile-row support for
-  `:core/builtin-tools` `:web-config` (safe plist coercion, service exposure,
-  and runtime readiness/effective-config/fallback resolution), provider
-  `:model-capabilities`, and explicit-tree external descriptor discovery from
-  the default per-user plugin store/profile `:plugin-directories`
-  (`bootstrap-discover-plugins`) without legacy auto-loading. Updated
-  market-MCP/live-acceptance helpers to read plugin-row provider/MCP settings
-  while preserving legacy compatibility.
+  `:plugins` rows; added profile-row support for `:core/builtin-tools`
+  `:web-config` (safe plist coercion, service exposure, and runtime
+  readiness/effective-config resolution), provider `:model-capabilities`, and
+  explicit-tree external descriptor discovery from the default per-user plugin
+  store (`bootstrap-discover-plugins`). Updated market-MCP/live-acceptance
+  helpers to read plugin-row provider/MCP settings.
 - Updated `docs/user-guide.md`, `docs/configuration.md`,
   `docs/developer-guide.md` (new core/extension plugin authoring section),
   `docs/architecture.md`, `docs/core-plugin-template.md`, `examples/README.md`,
@@ -841,37 +842,19 @@ Delivered AP5-05:
   source files, and 125327 lines; service contracts remain 55 active with 23
   protected.
 
-Delivered AP5-04:
+Delivered AP5-04 (superseded post-AP6):
 
-- Added capability-free deprecation diagnostics/policy in
-  `src/boot/deprecation.lisp`: stable warning codes
-  (`:deprecation/profile-field`, `:deprecation/plugin-directory`,
-  `:deprecation/runtime-capability-plugin`), per-field replacement/migration
-  guidance, `bootstrap-deprecation-policy` (migration window AP5-04 through
-  AP6-06 plus one minor release, removal conditions), profile/host
-  deprecation accessors, and warning-only diagnostics that preserve
-  boot/fail-fast behavior.
-- Extended `bootstrap-host-diagnostics` with `:warnings`/`:deprecations`,
-  `:warning-summary`, and `:deprecation-policy`; included `:deprecations` in
-  profile/composition dumps and warnings in health, plugin doctor, CLI
-  `diagnostics summary`, and `--dump-config`.
-- Marked `runtime-capability-plugin`/`make-runtime-capability-plugin`
-  deprecated with the `runtime-capability-plugin-deprecated` warning condition
-  and the new kernel `plugin-deprecation-diagnostics` hook (export budget
-  420 to 421); bootstrap diagnostics include legacy capability plugin
-  warnings.
-- Added `examples/profiles/plugin-tree.sexp.example` using `:plugins` rows and
-  `:plugin-bundles` with zero deprecation warnings; legacy examples still boot
-  and report migration guidance (AP5-05 migrates them). Documented the
-  deprecation path in configuration/user/architecture/developer docs and
-  ADR-0176.
-- Focused tests cover policy/removal conditions, legacy field and
-  plugin-directory warnings, shipped-example guidance, clean plugin-row
-  profiles, CLI/dump diagnostics, and runtime-capability-plugin host
-  diagnostics. Metrics: 39 packages, 217 edges, 5908 exports (`ailh-boot`
-  138 to 146, `ailh-kernel` 420 to 421, `ailh-runtime` 177 to 180,
-  `ailh-management` 61 to 62), 451 source files, 125210 lines; service
-  contracts remain 55 (55 active, 23 protected).
+- AP5-04 originally introduced warning-only compatibility adapters for legacy
+  composition inputs and `runtime-capability-plugin`. For the internal
+  prototype (ADR-0184) those adapters, their diagnostics, and their
+  documentation were removed entirely: `src/boot/deprecation.lisp`,
+  `src/runtime/capabilities.lisp`, and `src/application/providers.lisp` no
+  longer exist, profiles reject legacy composition fields through the
+  `:profile-runtime` schema, and `runtime-capability-plugin` is no longer
+  available.
+- `examples/profiles/plugin-tree.sexp.example` and all other templates use
+  `:plugins` rows and `:plugin-bundles`; architecture tests assert that removed
+  compatibility files, exports, diagnostics, and doc sections stay absent.
 
 Delivered AP5-03:
 
@@ -924,8 +907,8 @@ Delivered AP5-01:
 - Kept `ailh-runtime` as a host assembly coordinator rather than adding a core
   runtime plugin/service; production profile boot now owns plugin-tree
   composition and passes kernel service resolution into runtime assembly.
-- `load-headless-profile` installs the compatibility runtime capability
-  bridge, translates runtime/profile configuration into core plugin row config
+- `load-headless-profile` translates runtime/profile configuration into core
+  plugin row config
   (including workspace/instructions, context budgets/compaction/spill,
   security/execution approval policy and execution configs, tool executor
   policy/sandbox, model gateway, agent manager, builtin web config, skill
@@ -939,17 +922,19 @@ Delivered AP5-01:
   `make-runtime` accepts `:service-registry` and resolves prompt/context,
   storage, security/execution, tools/executor, model-gateway, agent-manager,
   workflow/subagent, orchestration, and integration services through kernel
-  service contracts; `runtime-capability-registry` remains a compatibility
-  mirror/fallback only. Legacy direct `make-runtime`, default/empty explicit
-  trees, and capability plugins remain compatible.
+  service contracts. The transitional `runtime-capability-registry` mirror and
+  capability-plugin bridge were removed post-AP6; profile-composed runtimes
+  require declared core plugin services, while programmatic `make-runtime`
+  without a service registry retains direct default constructors for embedding
+  and tests.
 - Extended plugin injection surfaces for builtin web config/transport/search,
   execution terminal/run-code/worktree configs, skill layers, and attachment
   provider limits without changing service IDs or contract versions.
 - Added `t/plugins/runtime-host-composition-tests.lisp` (suite
   `:ailh-runtime-host-composition`) covering production profile plugin start
   and service identity, translated config values, explicit row precedence,
-  explicit-empty-tree fallback, capability bridge parity, and service
-  type/fallback validation. Production metrics become 38 packages, 216 edges,
+  required-service validation for explicit empty trees, and service type
+  validation. Production metrics become 38 packages, 216 edges,
   0 cycles, 5865 exports, 443 source files, and 124253 lines (`ailh-boot` 137
   to 138, `ailh-runtime` 173 to 177); service contracts remain 55 (55 active,
   23 protected).
@@ -1010,12 +995,11 @@ Delivered AP4-06:
   `:orchestration-runtime` (context `:ailh-orchestration/runtime`), contributes
   missing 28 orchestration product tools/definitions/handlers/permissions with
   owned-entry cleanup, and honors `:register-tools-p`.
-- Runtime assembly (`src/runtime/runtime.lisp`) prefers the plugin skill
-  catalog, workflow registry, subagent manager, and orchestration runtime when
-  present; disabling `:core/orchestration` while component plugins remain
-  active still lets runtime compatibility fallback construct the orchestration
-  runtime from those plugin services. Direct fallback/reload remains until
-  AP5-01.
+- Runtime assembly (`src/runtime/runtime.lisp`) resolves the plugin skill
+  catalog, workflow registry, subagent manager, and orchestration runtime
+  through their services; disabling `:core/orchestration` makes orchestration
+  unavailable in a profile-composed runtime instead of constructing a
+  fallback instance.
 - The catalog grows to 44 descriptors and adds the opt-in
   `:core-orchestration` bundle (10 rows). Service contracts grow to 55
   (55 active, 0 reserved, 0 planned) with 23 protected contracts unchanged by
@@ -1100,12 +1084,11 @@ Delivered AP4-04:
   and close managers on stop/rollback. MCP/LSP managers now clean up installed
   tools, handlers, permissions, and prompt instruction sections on close while
   keeping failed servers isolated in degraded diagnostics.
-- Updated runtime composition: tool registry/executor resolve through plugin
-  capability bridges with existing direct factories as compatibility fallback;
-  built-in registration skips duplicate work when plugin tools are already
-  present and preserves `:builtin-tools` bundle gating; matching plugin MCP/LSP
-  managers are reused when their runtime bundles are enabled, while direct
-  manager creation and reload remained compatibility paths at AP4-04 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
+- Runtime composition resolves tool registry/executor, built-in tools, and
+  MCP/LSP managers through plugin service contracts; profile-composed runtimes
+  require the declared core plugin services, and programmatic `make-runtime`
+  without a service registry retains direct default constructors. Compatibility
+  capability bridges and direct fallbacks were removed after AP6 (ADR-0184).
 - Expanded the built-in catalog to 38 descriptors, added the opt-in
   `:core-integrations` bundle (`:core/mcp`, `:core/lsp`), expanded `:core-tools`
   to 11 rows with `:core/builtin-tools`, and kept `:core-base` at 27 rows.
@@ -1125,8 +1108,8 @@ Delivered AP4-03:
   (`src/agent/context/plugin.lisp`): it reuses or creates a scope-aware
   `prompt-section-registry`, attaches the kernel root scope so `:prompt`
   contributions apply and unwind dynamically, installs/restores the
-  `:prompt-registry` context binding, publishes `:prompt-registry`, and bridges
-  the runtime capability. Runtime scoped prompt registries copy only local
+  `:prompt-registry` context binding, and publishes the `:prompt-registry`
+  service contract. Runtime scoped prompt registries copy only local
   sections so root and agent-scoped prompt contributions remain dynamic.
 - Added context core plugins and services in `ailh-context`:
   `:core/workspace-instructions` (`:workspace-instructions`, configurable
@@ -1144,10 +1127,10 @@ Delivered AP4-03:
   `:content-store`, composes a `context-governor`, publishes the controller
   service, and installs the context binding. `ailh-context-bridge` now declares
   an explicit `ailh-kernel` dependency.
-- Wired runtime composition to prefer matching context plugin services
-  (`:prompt-registry` bridge, workspace loader, budget registry, compaction and
-  spill policies) while keeping direct constructors as compatibility fallbacks
-  and preserving runtime configuration precedence, prompt reports,
+- Wired runtime composition to resolve matching context plugin services
+  (`:prompt-registry`, workspace loader, budget registry, compaction and spill
+  policies); direct constructors remain only for programmatic `make-runtime`
+  without a service registry. Runtime configuration precedence, prompt reports,
   instruction-chain diagnostics, and agent scope behavior (including `:prompt`
   contribution unwind and sibling scope isolation).
 - Expanded the built-in catalog to 35 descriptors, `:core-base` to 27 rows, and
@@ -1384,19 +1367,22 @@ bootstrap host plus plugin tree the default runtime path.
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| AP5-01 | Decide whether runtime is a host assembly coordinator or a core runtime plugin; remove hardwired `make-runtime` construction of replaceable core components from production paths; keep `runtime-capability-registry` only as a compatibility bridge. | P0 | L | AP4 | Production boot no longer directly constructs all core services; consumers resolve services through contracts; legacy profile behavior stays compatible. | Done |
+| AP5-01 | Decide whether runtime is a host assembly coordinator or a core runtime plugin; remove hardwired `make-runtime` construction of replaceable core components from production paths; remove the transitional `runtime-capability-registry` bridge. | P0 | L | AP4 | Production boot resolves core services through plugin contracts; profile-composed runtime fails closed on missing required services; no compatibility bridge remains. | Done |
 | AP5-02 | Split `ailh-services` responsibilities into host-facing application services and/or application plugins; preserve public service APIs while removing dependencies on concrete capability classes. | P1 | L | AP5-01 | CLI/control calls use host/service resolution; architecture guards show no forbidden edges; public behavior and errors remain compatible. | Done |
 | AP5-03 | Route control, ACP, Emacs, and CLI entrypoints through the bootstrap host; expose plugin tree, service providers, waiting reasons, effective config, and health through public inspect/diagnostics. | P1 | L | AP5-02 | `run`, `chat`, `serve`, control, and Emacs workflows pass; existing wire schemas remain compatible; `--dump-config` shows the effective tree. | Done |
-| AP5-04 | Add compatibility adapters and deprecation diagnostics for old profile fields, `plugin-directory`, and `runtime-capability-plugin`; define removal conditions and a migration window. | P1 | M | AP5-03 | Existing examples boot and report migration guidance; new examples use plugin rows/tree; docs define the deprecation path. | Done |
+| AP5-04 | Replace legacy composition inputs with plugin rows/tree, then remove internal-prototype compatibility adapters, deprecation diagnostics, `plugin-directory` profile fields, and `runtime-capability-plugin` (post-AP6). | P1 | M | AP5-03 | All examples and tests use plugin rows/tree; legacy profile fields are rejected by schema; no compatibility adapter code, docs, config, or examples remain. | Done |
 | AP5-05 | Migrate examples and user/developer docs to the new composition model, including equity-research, market-mcp, live-acceptance-deepseek, and hello plugin examples. | P1 | M | AP5-04 | Profile examples and plugin docs use the new tree; docs check passes; developers can add core and extension plugins from the guide. | Done |
 
 Exit gate AP5:
 
 - Every shipped profile boots through the bootstrap host and plugin tree.
-- Outside bootstrap/compatibility adapters, production code no longer constructs
-  replaceable core components directly.
-- CLI, control, ACP, Emacs, plugin management, session/replay, and existing
-  profiles remain compatible or have clear migration diagnostics.
+- Production profile boot constructs replaceable core components only through
+  the bootstrap host plugin tree and service contracts; direct `make-runtime`
+  defaults are limited to programmatic embedding/tests without a service
+  registry.
+- CLI, control, ACP, Emacs, plugin management, and session/replay behavior are
+  preserved; profiles use `:plugin-bundles`/`:plugins` exclusively and legacy
+  composition fields are rejected.
 
 ## 11. AP6 — Security, replay, resilience, performance, and cleanup
 
@@ -1441,7 +1427,7 @@ Parallel opportunities:
   first.
 - AP4-07 per-agent scope was delivered after AP1-04/AP1-05 and AP4-05.
 - AP5-01 host runtime composition and service resolution was delivered after AP4.
-- AP5-05 example/doc migration was delivered after AP5-04; AP6 can start after AP5 exit-gate verification.
+- AP5-05 example/doc migration was delivered after AP5-04; post-AP6 removal of internal-prototype compatibility adapters is recorded in ADR-0184.
 - AP6 tasks can start after their AP5 dependency is green; do not defer
   security/trust work to only the end, since AP2-05 defines protected services.
 

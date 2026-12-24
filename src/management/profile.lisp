@@ -6,11 +6,7 @@
   (list
         (config-field-spec :id :string :allow-nil t :description "Profile identifier.")
         (config-field-spec :session-directory :path :allow-nil t)
-        (config-field-spec :plugin-directory :path :allow-nil t)
-        (config-field-spec :plugin-directories :list :element-type :path :allow-nil t)
         (config-field-spec :start-plugins :boolean :default nil)
-        (config-field-spec :providers :list :allow-nil t)
-        (config-field-spec :model-routes :list :allow-nil t)
         (config-field-spec :provider-id :symbol :allow-nil t)
         (config-field-spec :model :string :allow-nil t)
         (config-field-spec :system-prompt :string :allow-nil t)
@@ -34,7 +30,7 @@
         (config-field-spec :patches :list :element-type :path :allow-nil t :control-p t
            :description "Patch overlay files applied after this profile.")))
 (register-default-config-domain :profile
-  :extends '(:profile-management :profile-control :runtime)
+  :extends '(:profile-management :profile-control :profile-runtime)
   :description "Complete headless profile schema (management, control, and runtime keys)."
   :fields nil)
 
@@ -91,9 +87,7 @@
                 :reader %profile-plugin-tree)
    (plugin-tree-explicit-p :initarg :plugin-tree-explicit-p
                            :initform nil
-                           :reader %profile-plugin-tree-explicit-p)
-   (deprecations :initarg :deprecations :initform nil
-                 :reader %profile-deprecations))
+                           :reader %profile-plugin-tree-explicit-p))
   (:documentation "Resolved layered profile with effective plist, plugin tree, and provenance."))
 
 (defmethod kernel-configuration-p ((composition profile-composition))
@@ -197,7 +191,6 @@ used by application/profile diagnostics."
              :patches patches
              :composition composition
              :base-directory base-directory
-             :default-bundles (copy-list +runtime-default-bundles+)
              :schema-domain :profile)))
       (make-instance 'profile-composition
                      :layers (mapcar #'%management-layer-from-config-layer
@@ -214,14 +207,7 @@ used by application/profile diagnostics."
                      (ailh-boot:bootstrap-profile-plugin-tree resolved)
                      :plugin-tree-explicit-p
                      (ailh-boot:bootstrap-profile-plugin-tree-explicit-p
-                      resolved)
-                     :deprecations
-                     (ailh-boot:bootstrap-profile-deprecations resolved)))))
-
-(defun profile-composition-deprecations (composition)
-  "Return deprecation diagnostics detected while composing COMPOSITION."
-  (check-type composition profile-composition)
-  (copy-tree (%profile-deprecations composition)))
+                      resolved)))))
 
 (defun profile-composition-dump (composition)
   "Return a safe deterministic dump of COMPOSITION layers and effective values.
@@ -242,8 +228,7 @@ Secret values are redacted; profile composition accessors retain real values."
                                  :values (profile-layer-values layer)))
                          (profile-composition-layers composition))
          :plugin-tree (profile-composition-plugin-tree composition)
-         :effective (profile-composition-effective composition)
-         :deprecations (profile-composition-deprecations composition))))
+         :effective (profile-composition-effective composition))))
 
 (defun default-profile-config-dump (&key (composition :headless))
   "Return the shipped default profile composition dump."
@@ -268,21 +253,3 @@ Secret values are redacted; profile composition accessors retain real values."
                      :values (copy-tree (getf entry :values))))
              +shipped-profile-compositions+)
      :domains (config-schema-domain-names registry))))
-
-(defun profile-plugin-directories (composition)
-  "Return configured plugin directories resolved against COMPOSITION's base."
-  (check-type composition profile-composition)
-  (let* ((effective (profile-composition-effective composition))
-         (base (profile-composition-base-directory composition))
-         (single (getf effective :plugin-directory))
-         (multiple (getf effective :plugin-directories))
-         (directories '()))
-    (when single
-      (setf directories
-            (append directories
-                    (list (profile-directory-value single base)))))
-    (dolist (directory multiple)
-      (setf directories
-            (append directories
-                    (list (profile-directory-value directory base)))))
-    directories))

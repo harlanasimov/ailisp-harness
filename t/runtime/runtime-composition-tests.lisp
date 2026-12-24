@@ -21,34 +21,20 @@
       (ensure-directories-exist workspace)
       (unwind-protect
            (let* ((config (r502-runtime-config workspace workspace))
-                  (registry (make-runtime-capability-registry))
                   (context (make-context)))
-             (runtime-capability-register registry :r502-provider
-                                          :value :ready
-                                          :owner :r502)
              (setf runtime (make-runtime :context context
                                          :config config
-                                         :start-managers nil
-                                         :capability-registry registry))
+                                         :start-managers nil))
              (let ((effective (runtime-effective-config runtime))
                    (diagnostics (runtime-diagnostics runtime))
-                   (bundle-report (runtime-bundle-report runtime))
-                   (capability-ids (runtime-capability-ids registry)))
+                   (bundle-report (runtime-bundle-report runtime)))
                (is (eq runtime (context-runtime context)))
-               (is (eq registry (runtime-capability-registry-of runtime)))
                (is (eq (runtime-tool-registry runtime)
                        (context-runtime-tool-registry context)))
                (is (eq (runtime-tool-executor runtime)
                        (context-runtime-tool-executor context)))
-               (is (member :prompt-registry capability-ids))
-               (is (member :content-store capability-ids))
-               (is (member :tool-registry capability-ids))
-               (is (member :r502-provider capability-ids))
-               (is (eq :ready
-                       (runtime-capability-resolve registry :r502-provider)))
                (is (string= "r502-runtime" (getf effective :id)))
                (is (not (getf effective :closed-p)))
-               (is (member :r502-provider (getf effective :capabilities)))
                (is (getf effective :registered-tools))
                (is (getf diagnostics :ok))
                (is (not (getf diagnostics :closed-p)))
@@ -61,47 +47,6 @@
                (is (runtime-closed-p (runtime-close runtime)))
                (is (getf (runtime-diagnostics runtime) :closed-p))
                (is (getf (runtime-effective-config runtime) :closed-p))))
-        (when runtime
-          (ailh-kernel:with-cleanup-errors-ignored
-            (runtime-close runtime)))))))
-
-(test r502-runtime-capability-plugin-registration
-  (session-with-temp-dir (directory)
-    (let* ((workspace (merge-pathnames "workspace/" directory))
-           (runtime nil))
-      (ensure-directories-exist workspace)
-      (unwind-protect
-           (let* ((config (r502-runtime-config workspace workspace
-                                               :id "r502-plugin"))
-                  (context (make-context))
-                  (plugin (handler-bind
-                              ((ailh-runtime:runtime-capability-plugin-deprecated
-                                 #'muffle-warning))
-                            (make-runtime-capability-plugin
-                             :id :r502-capability-plugin
-                             :name "R5-02 capability plugin"
-                             :capability-id :r502-plugin-capability
-                             :factory (lambda (plugin-context)
-                                        (declare (ignore plugin-context))
-                                        :plugin-ready)))))
-             (setf runtime (make-runtime :context context
-                                         :config config
-                                         :start-managers nil))
-             (let ((registry (context-runtime-capability-registry context)))
-               (is (not (null registry)))
-               (is (eq plugin (plugin-start plugin context)))
-               (is (not (null (runtime-capability-find
-                               registry :r502-plugin-capability))))
-               (is (eq :plugin-ready
-                       (runtime-capability-resolve
-                        registry :r502-plugin-capability)))
-               (is (eq :healthy (plugin-health plugin context)))
-               (is (eq plugin (plugin-stop plugin context)))
-               (is (null (runtime-capability-find
-                          registry :r502-plugin-capability)))
-               (signals invalid-runtime-config
-                 (runtime-capability-resolve registry :r502-plugin-capability)))
-             (is (runtime-closed-p (runtime-close runtime))))
         (when runtime
           (ailh-kernel:with-cleanup-errors-ignored
             (runtime-close runtime)))))))

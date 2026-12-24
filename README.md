@@ -69,8 +69,8 @@ documented partial and deferred areas; see
 - **All-Plugin runtime composition:** capability-free bootstrap host, built-in
   core plugin catalog and bundles, layered profile plugin tree, service-driven
   activation/replacement/disable/rollback, protected contracts, session
-  composition recording, plugin contributions scoped per agent, and reviewed
-  compatibility/deprecation adapters.
+  composition recording, plugin contributions scoped per agent, and direct
+  plugin-tree composition with no compatibility adapters.
 - **Interfaces:** headless CLI, interactive TUI/REPL, Emacs interface, stdio/
   loopback TCP control services, ACP and SDK JSON-RPC stdio adapters, and a
   single-user remote control client.
@@ -157,8 +157,8 @@ catalog-only output and `--refresh` requires a successful remote query.
 
 For an OpenAI-compatible endpoint, use a `:provider/openai-compatible` plugin row
 with `:base-url`/`:endpoint` and the `OPENAI_API_KEY` credential environment
-variable. New profiles use `:plugin-bundles` and `:plugins` rows; legacy flat
-composition fields load with deprecation migration diagnostics. See the
+variable. Profiles use `:plugin-bundles` and `:plugins` rows; legacy flat
+composition fields are rejected by the profile schema. See the
 [User guide](docs/user-guide.md) and [Configuration](docs/configuration.md) for
 the full CLI and profile reference.
 Build a standalone executable with:
@@ -196,8 +196,8 @@ resolved state/cache directories; set the corresponding profile/runtime value
 to explicit `nil` (for example `:session-directory nil` or
 `:attachment-directory nil`) to select memory-only storage. Explicit
 `:headless` profile paths (`:session-directory`, plugin row `:config` values such
-as `:skill-directories`/`:workflow-directories`, legacy `:plugin-directory`, etc.)
-and explicit `--profile FILE` always take precedence.
+as `:skill-directories`/`:workflow-directories`, `--plugin-dir`, etc.) and
+explicit `--profile FILE` always take precedence.
 
 Default profile discovery is opt-in and never changes the existing no-profile
 CLI behavior unless enabled: pass `--discover-profile` or set
@@ -327,9 +327,8 @@ skip conditions, options, and outputs.
 - Control services: `serve` (stdio control), `serve socket`, `serve acp`,
   `serve sdk`; connect over loopback with `remote ...` when needed. CLI
   `inspect plugin-tree|plugin-composition|service-providers|waiting-reasons|effective-config|health`
-  and `diagnostics` expose bootstrap-host composition, health, and deprecation
-  warnings/migration guidance for legacy profile, plugin-directory, and
-  runtime-capability-plugin inputs; new profiles can start from
+  and `diagnostics` expose bootstrap-host composition and health; profiles use
+  `:plugin-bundles`/`:plugins` rows such as
   `examples/profiles/plugin-tree.sexp.example`. Durable sessions record their
   effective plugin composition (plugin IDs/versions/service providers/contract
   versions) in `:plugin-composition` metadata; replay/fork/export/import
@@ -490,11 +489,12 @@ ailisp-harness/
   [RFC core status](docs/rfc-0001-0006-core-status.md).
 - Local auth is a single-user bearer token; there is no TLS, multi-user
   authorization, or Web Remote API (ACP/SDK adapters are local stdio only).
-- Legacy flat profile composition keys, plugin-directory discovery, and
-  `runtime-capability-plugin` remain accepted through compatibility adapters
-  with warning-only deprecation diagnostics; removal requires the documented
-  AP5-04 conditions (ADR, compatibility-matrix update, versioned breaking
-  change, migration guide, and elapsed migration window).
+- This internal prototype maintains no compatibility adapters: legacy flat
+  profile composition keys, profile plugin-directory discovery,
+  `runtime-capability-registry`/`runtime-capability-plugin`, and deprecation
+  diagnostics were removed (ADR-0184). Profiles must use
+  `:plugin-bundles`/`:plugins` rows; programmatic `make-runtime` without a
+  service registry retains direct default constructors for tests/embedding.
 - Live acceptance is opt-in, needs user credentials and a user-configured
   market-data MCP; no vendor market-data adapter is bundled, and price estimates
   are local estimates rather than provider invoices. Never put secrets in

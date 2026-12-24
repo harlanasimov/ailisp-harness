@@ -333,8 +333,6 @@ explicit keyword arguments take precedence over preset fields."
     :lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime))
     :model-gateway (and (runtime-model-gateway runtime)
                         (gateway-health (runtime-model-gateway runtime)))
-    :capabilities (and (runtime-capability-registry-of runtime)
-                       (runtime-capability-ids (runtime-capability-registry-of runtime)))
     :agent-manager (and (runtime-agent-manager runtime)
                         (agent-manager-report (runtime-agent-manager runtime)))))))
 

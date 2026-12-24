@@ -40,8 +40,7 @@
 ; closed in non-interactive runs.
 ;
 ; Composition: :PLUGIN-BUNDLES selects built-in core plugin bundles and
-; :PLUGINS configures provider, web, MCP, and context core plugin rows; no
-; deprecated flat composition fields are used.
+; :PLUGINS configures provider, web, MCP, and context core plugin rows.
 (:id "equity-research"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"

@@ -339,10 +339,11 @@ security-relevant change is complete.
 - **No plugin store signatures, marketplace verification, or supply-chain
   attestation.** Plugin management is local copy/manifest based; operators are
   responsible for plugin provenance and file permissions.
-- **Legacy compatibility paths remain.** Profile deprecations and legacy
-  `:plugin-directory` auto-loading are retained for the documented migration
-  window through AP6-06; avoid them in new profiles, and note that legacy
-  loading still executes trusted ASDF plugin code.
+- **No compatibility adapter paths exist.** The internal prototype removed
+  legacy profile field parsing and profile plugin-directory discovery
+  (ADR-0184); legacy flat keys are rejected by schema and explicit plugin rows
+  are authoritative. Loading any explicit external plugin still executes
+  trusted ASDF plugin code; review plugin provenance before installation.
 - **Redaction is schema/heuristic based at known output boundaries.** Known
   schema secrets and `:headers`/`:environment` collections are redacted, but a
   custom plugin config containing an undocumented secret key value or an

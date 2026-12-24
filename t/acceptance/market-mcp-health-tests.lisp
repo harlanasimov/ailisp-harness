@@ -43,40 +43,36 @@
         (sessions (merge-pathnames "sessions/" directory)))
     (ensure-directories-exist workspace)
     (ensure-directories-exist sessions)
-    (pa-write-profile
-     path
-     (append (list :id "market-mcp-health-test"
-                   :workspace-root (namestring workspace)
-                   :workspace-directory (namestring workspace)
-                   :session-directory (namestring sessions)
-                   :sandbox-mode :workspace-write
-                   :approval-policy approval-policy
-                   :allow-network-p nil)
-             (when mcp-servers
-               (list :mcp-servers mcp-servers))))))
+    (mh-write-plugin-mcp-profile path directory mcp-servers
+                                 :id "market-mcp-health-test"
+                                 :approval-policy approval-policy)))
 
-(defun mh-write-plugin-mcp-profile (path directory mcp-servers)
+(defun mh-write-plugin-mcp-profile (path directory mcp-servers
+                                          &key (id "market-mcp-plugin-row-test")
+                                               (approval-policy :never))
   (let ((workspace (merge-pathnames "workspace/" directory))
         (sessions (merge-pathnames "sessions/" directory)))
     (ensure-directories-exist workspace)
     (ensure-directories-exist sessions)
     (pa-write-profile
      path
-     (list :id "market-mcp-plugin-row-test"
-           :workspace-root (namestring workspace)
-           :workspace-directory (namestring workspace)
-           :session-directory (namestring sessions)
-           :sandbox-mode :workspace-write
-           :approval-policy :never
-           :allow-network-p nil
-           :plugin-bundles '(:core-base)
-           :start-plugins t
-           :plugins
-           (list (list :id :core/mcp
-                       :plugin :core/mcp
-                       :config
-                       (list :start-p t
-                             :servers mcp-servers)))))))
+     (append
+      (list :id id
+            :workspace-root (namestring workspace)
+            :workspace-directory (namestring workspace)
+            :session-directory (namestring sessions)
+            :sandbox-mode :workspace-write
+            :approval-policy approval-policy
+            :allow-network-p nil
+            :plugin-bundles '(:core-base)
+            :start-plugins t)
+      (when mcp-servers
+        (list :plugins
+              (list (list :id :core/mcp
+                          :plugin :core/mcp
+                          :config
+                          (list :start-p t
+                                :servers mcp-servers)))))))))
 
 (defun mh-example-mcp-servers (plist)
   (let* ((row (find :core/mcp (getf plist :plugins)
@@ -135,7 +131,7 @@
           (mh-run-script (list "--profile" (namestring profile)))
         (declare (ignore output))
         (is (= 1 code))
-        (is (search "does not configure any :MCP-SERVERS" error-output)))
+        (is (search "does not configure any active :core/mcp plugin row :servers" error-output)))
       (multiple-value-bind (code output error-output)
           (mh-run-script (list "--profile" (namestring profile)
                                "--arguments" "{\"symbol\":\"AAPL\"}"))
@@ -306,9 +302,10 @@
       (is (eq t (getf server :auto-approve-read-only-p))))
     (is (search "/path/to/market-data-mcp-wrapper.sh" text))
     (is (not (search "sk-" text)))
-    (let ((composition (compose-profile :profile-path template
-                                        :base-directory (pa-repo-root))))
-      (is (null (ailh-management:profile-composition-deprecations composition)))))
+    (is (not (null
+              (profile-composition-plugin-tree
+               (compose-profile :profile-path template
+                                :base-directory (pa-repo-root)))))))
   (let* ((wrapper-template
            (merge-pathnames
             "examples/market-data-mcp/market-data-mcp-wrapper.sh.example"

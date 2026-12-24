@@ -8,10 +8,6 @@
 (defparameter +provider-registry-service-contract-version+ "1.0"
   "Contract version for the :PROVIDER-REGISTRY service.")
 
-(defconstant +runtime-capability-bridge-context-key+
-  :ailh-plugin/capability-bridge
-  "Optional context hook installed by the host for capability plugin bridges.")
-
 (defun %model-gateway-plugin-middleware (plugin)
   (let ((middleware '()))
     (when (plugin-config-value plugin :request-validation)
@@ -49,8 +45,7 @@
 
 The plugin validates shared config specs for gateway middleware and limits,
 publishes its gateway and provider registry in the kernel service registry and
-context, bridges the legacy runtime capability registry when present, and owns
-cleanup/health/diagnostics."))
+context, and owns cleanup/health/diagnostics."))
 
 (defmethod plugin-config-spec ((plugin model-gateway-core-plugin))
   (declare (ignore plugin))
@@ -127,20 +122,6 @@ cleanup/health/diagnostics."))
            "restore provider registry context binding")
           registry))))
 
-(defun %model-gateway-plugin-register-capability-bridge (plugin gateway context)
-  (let ((bridge (context-get context +runtime-capability-bridge-context-key+ nil)))
-    (when bridge
-      (funcall (getf bridge :register)
-               :model-gateway
-               :contract-version +model-gateway-service-contract-version+
-               :value gateway
-               :owner (plugin-id plugin))
-      (plugin-register-effect
-       (lambda ()
-         (when (getf bridge :unregister)
-           (funcall (getf bridge :unregister) :model-gateway)))
-       :description "unregister model gateway runtime capability bridge"))))
-
 (defmethod plugin-initialize ((plugin model-gateway-core-plugin) context)
   (declare (ignore context))
   plugin)
@@ -177,7 +158,6 @@ cleanup/health/diagnostics."))
                             :value gateway
                             :scope :singleton
                             :contract-version +model-gateway-service-contract-version+)
-    (%model-gateway-plugin-register-capability-bridge plugin gateway context)
     (diagnostics-emit context :info
                       (format nil "Model gateway core plugin ~S started."
                               (plugin-id plugin))

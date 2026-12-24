@@ -392,24 +392,38 @@
              :instruction-files '("AGENTS.md")
              :sandbox-mode :workspace-write
              :approval-policy :ask
-             :mcp-servers
-             (list (m19-mcp-config-plist :id "mock"
-                                         :allow-tools '("echo")
-                                         :deny-tools '("write")))
              :disabled-tools '("MCP__MOCK__ADD")
-             :context (list :context-window 4096
-                            :output-reserve 128
-                            :pressure-threshold 0.6
-                            :critical-threshold 0.85
-                            :keep-recent-turns 2
-                            :keep-recent-events 3
-                            :prune-tool-results nil
-                            :keep-recent-tool-results 1
-                            :max-summary-chars 512
-                            :spill-max-inline-bytes 128
-                            :spill-preview-bytes 32
-                            :spill-enabled nil
-                            :artifact-directory (namestring artifact-dir))))
+             :artifact-directory (namestring artifact-dir)
+             :plugin-bundles '(:core-base)
+             :start-plugins t
+             :plugins
+             (list
+              (list :id :core/mcp
+                    :plugin :core/mcp
+                    :config
+                    (list :start-p t
+                          :servers
+                          (list (m19-mcp-config-plist :id "mock"
+                                                      :allow-tools '("echo")
+                                                      :deny-tools '("write")))))
+              (list :id :core/context-budgets
+                    :plugin :core/context-budgets
+                    :config
+                    (list :context-window 4096
+                          :output-reserve 128
+                          :pressure-threshold 0.6
+                          :critical-threshold 0.85))
+              (list :id :core/context-compaction
+                    :plugin :core/context-compaction
+                    :config
+                    (list :keep-recent-turns 2
+                          :keep-recent-events 3
+                          :prune-tool-results-p nil
+                          :keep-recent-tool-results 1
+                          :max-summary-chars 512
+                          :spill-max-inline-bytes 128
+                          :spill-preview-bytes 32
+                          :spill-enabled-p nil)))))
       (unwind-protect
            (progn
              (setf loaded (load-headless-profile profile-file))
@@ -430,7 +444,7 @@
                                       "snapshot"))
                  (declare (ignore output))
                  (is (= ailh-cli:+exit-config+ code))
-                 (is (search "Unknown Profile :CONTEXT key" error))))
+                 (is (search "Unknown profile key :CONTEXT" error))))
              ;; config/schema/diagnostics expose the effective runtime assembly.
              (multiple-value-bind (code output error)
                  (m19-cli-run (list "--profile" (namestring profile-file)

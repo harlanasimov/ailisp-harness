@@ -20,19 +20,15 @@
             :schema-domain :profile))
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
-         (registry (ailh-runtime:make-runtime-capability-registry))
          (sink (make-recording-diagnostics)))
     (context-set context +diagnostics-context-key+ sink)
-    (ailh-runtime:install-runtime-capability-registry context registry)
     (list :resolved resolved
           :tree tree
           :context context
-          :registry registry
           :sink sink
           :host (ailh-boot:make-bootstrap-host
                  :context context
-                 :profile-plugin-tree tree
-                 :plugin-directories nil))))
+                 :profile-plugin-tree tree))))
 
 (defun ap401-shutdown-host (host)
   (when host
@@ -143,7 +139,6 @@
       (unwind-protect
            (let* ((fixture (ap401-build-host directory profile))
                   (context (getf fixture :context))
-                  (registry (getf fixture :registry))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
                   (report
@@ -169,15 +164,11 @@
                (is (eq content (context-get
                                 context
                                 ailh-content:+content-store-context-key+)))
-               (is (eq content (ailh-runtime:runtime-capability-resolve
-                                registry :content-store)))
                (is (typep attachments 'ailh-content:attachment-store))
                (is (eq attachments
                        (context-get
                         context
                         ailh-content:+attachment-store-context-key+)))
-               (is (eq attachments (ailh-runtime:runtime-capability-resolve
-                                    registry :attachment-store)))
                (is (typep session-backend 'ailh-session:memory-session-backend))
                (is (eq session-backend
                        (context-get context
@@ -314,10 +305,7 @@
                (is (not (context-has-p
                          context
                          +persistence-service-context-key+)))
-               (is (null (ailh-runtime:runtime-capability-find
-                          registry :content-store)))
-               (is (null (ailh-runtime:runtime-capability-find
-                          registry :attachment-store)))))
+               ))
         (ap401-shutdown-host host)))))
 
 (test storage-profile-patch-selects-file-providers-and-persists-data
@@ -333,7 +321,6 @@
            (progn
              (let* ((fixture (ap401-build-host directory profile (list patch)))
                     (context (getf fixture :context))
-                    (registry (getf fixture :registry))
                     (host (setf host (getf fixture :host)))
                     (report
                       (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
@@ -417,10 +404,6 @@
                          (context-get context
                                       ailh-session:+session-service-context-key+)))
                  (is (eq persistence (context-persistence-service context)))
-                 (is (eq content (ailh-runtime:runtime-capability-resolve
-                                  registry :content-store)))
-                 (is (eq attachments (ailh-runtime:runtime-capability-resolve
-                                      registry :attachment-store)))
                  (is (eq :file
                          (getf (ailh-session:session-service-report
                                 session-service)
@@ -470,8 +453,7 @@
                       "ap401-persisted-record")))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services
-                kernel context (getf fixture :registry))))
+               (ap304-assert-clean-services kernel context)))
         (ap401-shutdown-host host)))))
 
 (test storage-disabled-backend-provider-fails-closed-with-cleanup
@@ -483,7 +465,6 @@
                    "(:plugins ((:id :provider/content-memory :disabled t)))"))
            (fixture (ap401-build-host directory profile (list patch)))
            (context (getf fixture :context))
-           (registry (getf fixture :registry))
            (host (getf fixture :host))
            (condition-seen nil))
       (unwind-protect
@@ -511,5 +492,5 @@
                (is (null (service-registry-find
                           (kernel-service-registry kernel)
                           :content-store-backend)))
-               (ap304-assert-clean-services kernel context registry)))
+               (ap304-assert-clean-services kernel context)))
         (ap401-shutdown-host host)))))

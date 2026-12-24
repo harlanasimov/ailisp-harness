@@ -52,7 +52,7 @@
  ;; OpenAI-compatible provider rows use :plugin :provider/openai-compatible
  ;; with :base-url, :endpoint, :model, and :credential-env "OPENAI_API_KEY".
  ;;
- ;; Legacy flat :providers/:mcp-servers/:context/:web/:plugin-directory fields
- ;; are still accepted through compatibility adapters and report deprecation
- ;; diagnostics; see docs/configuration.md#deprecations-and-migration-window.
+ ;; Composition capabilities are declared only through :plugin-bundles and
+ ;; :plugins rows; flat legacy fields are rejected by the profile schema. See
+ ;; docs/configuration.md and examples/profiles/plugin-tree.sexp.example.
  )

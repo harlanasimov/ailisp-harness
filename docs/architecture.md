@@ -379,7 +379,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, XDG Base Directory resolution, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, plugin-local config and minimal configuration protocol, events, diagnostics, effects, scopes, services, typed events, transactions, introspection, loader, conditions, error-policy restarts |
-| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, fail-fast boot diagnostics with stable codes, AP5-04 compatibility deprecation diagnostics/migration policy for legacy profile fields, plugin directories, and runtime-capability-plugin, AP6-01 `bootstrap-host-plugin-composition` effective composition snapshots, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
+| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, fail-fast boot diagnostics with stable codes, AP6-01 `bootstrap-host-plugin-composition` effective composition snapshots, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
@@ -706,7 +706,7 @@ cannot satisfy or pollute a system.
 | --- | --- | --- |
 | `ailh-platform` | `src/kernel/platform/` | Standalone platform system (`ailh-platform.asd`, no ASDF dependencies): injectable platform protocol, native SBCL runtime adapter, fake runtime adapter, clocks/deadlines, locks/atomics/threads, scheduler, cancellation, XDG Base Directory resolution (`xdg.lisp`), and host helper facade |
 | `ailh-kernel` | `src/kernel/` | Standalone minimal plugin kernel depending only on `ailh-platform`: lifecycle, effects/scopes, services, typed events, plugin-local config and minimal configuration protocol, transactions, introspection, loader |
-| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `service-protection`, `core-catalog`, `plugin-tree`, `host`, `deprecation`, `diagnostics`, `profile`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, built-in core plugin catalog/manifests/core bundles, protected service contracts/plugin trust validation, fail-fast boot diagnostics, compatibility deprecation diagnostics and migration policy (AP5-04), context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
+| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `service-protection`, `core-catalog`, `plugin-tree`, `host`, `diagnostics`, `profile`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, built-in core plugin catalog/manifests/core bundles, protected service contracts/plugin trust validation, fail-fast boot diagnostics, context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
 | `ailh-foundation` | `src/foundation/` | Shared contract bundle depending on `ailh-kernel` and `ailh-platform`: Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
 | `ailh-llm-providers` | `src/llm/providers/` | Standalone concrete-adapter system (`ailh-llm-providers.asd`) depending on `ailh-llm`/foundation/kernel/platform: DeepSeek/OpenAI-compatible HTTP/SSE adapters, credential resolution, provider config/factory, capabilities, diagnostics |
@@ -1555,9 +1555,9 @@ Repository assets outside the production systems are grouped by purpose
 (ADR-0143):
 
 - `examples/` contains user-facing, runnable or copyable examples grouped by
-  kind: `examples/profiles/` (secret-free `.sexp.example` profile templates,
-  all migrated in AP5-05 to `:plugin-bundles`/`:plugins` rows with zero
-  deprecation warnings, including the generic `profile.sexp.example` for XDG
+  kind: `examples/profiles/` (secret-free `.sexp.example` profile templates
+  using `:plugin-bundles`/`:plugins` rows, including the generic
+  `profile.sexp.example` for XDG
   default profile discovery, `plugin-tree.sexp.example` for plugin rows, and
   `equity-research.sexp.example` for LLM + web + market-data MCP research),
   `examples/skills/` (copyable `skill.sexp` skill directories such as
@@ -1625,11 +1625,11 @@ session, or workflow logic.
   resolver. It validates profile plists when a schema domain is available and
   signals `invalid-bootstrap-profile` with layer/key/source attribution.
 - `make-bootstrap-host` creates or adopts a context, kernel, and plugin catalog,
-  and holds the resolved profile, composition, plugin directories, lifecycle
-  state, current mode, and mode history. `bootstrap-load-plugins` discovers and
-  loads descriptors idempotently into the catalog/kernel; `bootstrap-start`
-  starts the kernel plugin tree; `bootstrap-shutdown` stops it in reverse
-  dependency order and is idempotent. Start/load failures mark the host
+  and holds the resolved profile, composition, lifecycle state, current mode,
+  and mode history. `bootstrap-discover-plugins` registers descriptors into the
+  catalog and `bootstrap-activate-plugin-tree` loads/starts active rows;
+  `bootstrap-start` starts the kernel plugin tree; `bootstrap-shutdown` stops
+  it in reverse dependency order and is idempotent. Start/load failures mark the host
   `:failed`; operations after shutdown signal `bootstrap-state-error`.
 - `bootstrap-plugin-tree` and `bootstrap-host-health` expose the catalog,
   plugin statuses, start order, and kernel health. Mode launchers registered
@@ -1726,9 +1726,10 @@ session, or workflow logic.
   (`:orchestration-scheduler`), `:core/subagent-manager`
   (`:subagent-manager`), and `:core/orchestration`
   (`:orchestration-runtime`, contributing missing product tools with owned
-  cleanup). Runtime orchestration assembly prefers the plugin skill catalog,
-  workflow registry, subagent manager, and orchestration runtime services with
-  compatibility fallback when `:core/orchestration` is disabled. The catalog
+  cleanup). Runtime orchestration assembly resolves the plugin skill catalog,
+  workflow registry, subagent manager, and orchestration runtime through their
+  service contracts; disabling `:core/orchestration` makes orchestration
+  unavailable in a profile-composed runtime. The catalog
   has 44 descriptors, `:core-base` has 29 rows, `:core-tools` has 11 rows,
   `:core-integrations` has 2 rows, and opt-in `:core-orchestration` has 10
   rows; service contracts total 55 (55 active, 0 reserved, 0 planned) with
@@ -1744,8 +1745,8 @@ session, or workflow logic.
   (`:capability-service`, `:capability-token`, `:audit-service`,
   `:security-audit`) and execution contracts (`:execution-usage-ledger` and five
   `:execution-backend-*` provider contracts); the protected catalog now contains
-  twenty-three contracts. Profile composition, `bootstrap-activate-plugin-tree`, and
-  legacy `bootstrap-load-plugins` validate protected contracts/row bindings
+  twenty-three contracts. Profile composition and
+  `bootstrap-activate-plugin-tree` validate protected contracts/row bindings
   before loading, pass `:trusted-p` to the loader, expose `:trusted-plugins`
   and service-binding `:protected-p`/`:required-permission` in tree/effective
   profile dumps, and signal `bootstrap-protected-service-error` on denial.
@@ -4575,28 +4576,26 @@ construction behind a versioned capability registry.
   issues (with lifecycle error text) for failed plugins, including after failed
   startup rollback.
 
-#### Runtime capability registration
+#### Service-driven runtime composition
 
-- `ailh-runtime` adds a thread-safe capability registry with versioned
-  contract validation, context-injected factories or values, find/register/
-  unregister/resolve/ids operations, and context installation helpers.
-  `runtime-capability-plugin` registers its capability when started,
-  unregisters when stopped, and reports health based on registration.
-- `register-default-runtime-capabilities` registers defaults for prompt
-  registry, content store, attachment store, security manager, execution
-  service, execution runtime, tool registry, tool executor, model gateway, and
-  agent manager without overriding existing providers; `:core/agent-manager`
-  bridges `:agent-manager` and runtime agent creation prefers the active
-  `:agent-loop` service/context binding, falling back to concrete `make-agent`
-  only when no loop service is installed.
-- `make-runtime` accepts a capability registry, agent manager, and persistence
-  service; resolves runtime subsystems through the registry (so plugins or
-  custom providers can replace defaults), passes effective security/execution
-  objects in the build context, installs providers/agent manager into context,
-  and reports capability ids and agent-manager state in effective configuration
-  and diagnostics. The standalone `ailh-runtime` system now depends on
-  `ailh-agent-lifecycle` (and, since R5-02, `ailh-product-adapter`).
-
+- `ailh-runtime` assembles a runtime object from the profile plugin tree and
+  kernel service contracts. When a profile composition supplies a service
+  registry that contains core plugin services, `make-runtime` resolves the
+  prompt registry, workspace instructions, context budgets/compaction/spill,
+  content and attachment stores, security/execution services, tool
+  registry/executor, model gateway, agent manager, skills/workflow/subagent
+  registries, orchestration runtime, and MCP/LSP managers from those
+  contracts, validating contract version and component type and failing closed
+  when a required service is missing. `load-headless-profile` validates the
+  required core service set after plugin activation.
+- Programmatic `make-runtime` calls without a plugin service registry keep
+  direct default constructors in `src/runtime/defaults.lisp` for embedding and
+  tests; this is not a compatibility adapter and does not run through profile
+  composition.
+- Runtime capability registries, `runtime-capability-plugin`, and
+  capability-bridge context hooks were removed for the internal prototype
+  (ADR-0184). Runtime reports and diagnostics derive readiness from resolved
+  services and managers; `runtime-close` closes managers idempotently.
 #### Boundaries and limitations
 
 - Agent instances/runs, registries, middleware chains, schedulers, and
@@ -4938,18 +4937,14 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   supporting `:id`, `:workspace-root`/`:workspace-directory`,
   `:session-directory`, `:plugin-bundles`/`:disabled-plugin-bundles`,
   `:plugins`, `:trusted-plugins`, `:start-plugins`, `:provider-id`, `:model`,
-  `:system-prompt`, `:max-turns`, and `:auth-token` (legacy `:providers`,
-  `:mcp-servers`, `:lsp-servers`, `:skill-directories`,
-  `:workflow-directories`, `:context`, `:web`, `:bundles`, and
-  `:plugin-directory` remain accepted through compatibility adapters with
-  warning-only deprecation diagnostics). Profiles assemble context, kernel,
-  control plane, file session backend in an explicit or profile
-  `:session-directory` (explicit nil selects memory) or the resolved state
-  `sessions/` directory by default, compose/activate the bootstrap-host plugin
-  tree (discovering external descriptors for explicit trees from profile plugin
-  directories plus the default per-user plugin store without legacy
-  auto-loading), register provider rows through safe config (no raw secrets),
-  and optionally start plugins. They never modify user Emacs/SBCL configuration.
+  `:system-prompt`, `:max-turns`, and `:auth-token`. Legacy flat composition
+  fields are rejected by the `:profile-runtime` schema. Profiles assemble
+  context, kernel, control plane, file session backend in an explicit or
+  profile `:session-directory` (explicit nil selects memory) or the resolved
+  state `sessions/` directory by default, compose/activate the bootstrap-host
+  plugin tree (discovering external descriptors for explicit trees from the
+  default per-user plugin store), register provider rows through safe config
+  (no raw secrets), and optionally start plugins. They never modify user Emacs/SBCL configuration.
 - `run-cli` parses options/commands and returns documented exit codes (`0` ok,
   `1` runtime error, `2` usage, `3` not found, `4` profile/config error) without
   quitting the process; `cli-main` runs process args and exits.
@@ -5456,39 +5451,28 @@ runtime, and capability modules never import it.
   and attachment stores, security/execution services, tool
   registry/executor, model gateway, agent manager, skills/workflow/subagent,
   orchestration runtime, and MCP/LSP managers through plugin service contracts
-  first, validating contract version and component type. The
-  `runtime-capability-registry` and context bindings remain a compatibility
-  bridge and fallback for legacy/standalone callers; direct construction
-  fallback is used only when a service is absent (explicit partial/empty trees
-  or callers without a service registry). AP5-04 marks
-  `runtime-capability-plugin`/`make-runtime-capability-plugin` deprecated:
-  construction signals the warning condition
-  `runtime-capability-plugin-deprecated`, and
-  `plugin-deprecation-diagnostics` exposes structured warning guidance that
-  bootstrap host diagnostics include for loaded legacy capability plugins. It derives MCP/LSP manager behavior
-  and skill/workflow/orchestration wiring from resolved services and starts
-  compatibility MCP/LSP managers only when no plugin manager is present.
-  Per-server manager errors are isolated and reported by `runtime-diagnostics`;
-  `runtime-close` closes managers idempotently.
+  first, validating contract version and component type. Direct default
+  constructors are used only for programmatic callers without a plugin service
+  registry. Capability registries, `runtime-capability-plugin`, and
+  deprecation diagnostics were removed for the internal prototype (ADR-0184).
+  Per-server manager errors are isolated and reported by
+  `runtime-diagnostics`; `runtime-close` closes managers idempotently.
 - **Production profile host composition (AP5-01):** `load-headless-profile`
-  builds the runtime configuration before assembly, installs the compatibility
-  capability bridge, translates runtime config into effective core plugin row
-  config (`compose-runtime-profile-plugin-tree`) — preserving explicit row
-  config overrides, selecting file storage providers when artifact/attachment
-  directories are configured, and adding runtime-enabled builtin/orchestration/
-  MCP/LSP rows for default non-explicit trees — then activates/starts the
-  bootstrap host plugin tree before creating the runtime with the kernel service
-  registry. Explicit profile trees remain authoritative (including explicit
-  empty trees and `:start-plugins` semantics); legacy plugin-directory loading
-  and direct `make-runtime` callers stay compatible. `bootstrap-adopt-plugin-tree`
-  records the translated tree on the host so diagnostics and health inspect the
-  same tree that activates.
-  AP5-05 also resolves the effective web policy from the active
-  `:builtin-tools` service (`runtime-web-config`), so profile-row `:web-config`
-  values drive readiness, diagnostics, effective-config output, and fallback
-  tool registration; explicit-tree profiles discover external plugin descriptors
-  from the per-user plugin store and profile `:plugin-directories` while
-  loading only active rows.
+  builds the runtime configuration before assembly, translates runtime config
+  into effective core plugin row config (`compose-runtime-profile-plugin-tree`)
+  — preserving explicit row config overrides and selecting file storage
+  providers when artifact/attachment directories are configured — then
+  activates/starts the bootstrap host plugin tree and validates required core
+  services before creating the runtime with the kernel service registry.
+  Explicit profile trees remain authoritative (including `:start-plugins`
+  semantics) and required service validation fails closed when the tree omits
+  core services. `bootstrap-adopt-plugin-tree` records the translated tree on
+  the host so diagnostics and health inspect the same tree that activates.
+  The effective web policy is resolved from the active `:builtin-tools` service
+  (`runtime-web-config`), so profile-row `:web-config` values drive readiness,
+  diagnostics, effective-config output, and tool registration; explicit-tree
+  profiles discover external plugin descriptors from the per-user plugin store
+  while loading only active rows.
   `runtime-diagnostics` includes a `:readiness` summary (per-MCP status,
   usable/ready flags, reason/message; web fetch/search status, credential env
   availability boolean, network policy and degradation reason) and adds
@@ -5539,9 +5523,8 @@ runtime, and capability modules never import it.
   context budgets/compaction/artifacts are configured in core plugin row
   `:config` (for example `:core/mcp` `:servers`, `:core/builtin-tools`
   `:web-config`, `:core/context-budgets` `:context-window`/`:output-reserve`/
-  `:pressure-threshold`/`:critical-threshold`); legacy `:mcp-servers`,
-  `:lsp-servers`, `:skill-directories`, and `:context` remain accepted through
-  compatibility adapters with deprecation warnings.
+  `:pressure-threshold`/`:critical-threshold`). Legacy flat profile fields are
+  rejected by the profile schema.
 
 Known M19 limits: a runtime shares one tool registry/executor and approval
 hook across its agents; MCP/LSP managers start per CLI process and are closed
@@ -5836,27 +5819,12 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   `--dump-config` expose `:plugin-tree`, and
   `bootstrap-activate-plugin-tree` loads active rows by plugin id (not row
   order) with row `:config` as factory initargs and delegates start ordering to
-  kernel service/dependency activation. Profiles with explicit plugin-tree keys
-  treat that tree as authoritative; older profiles without them keep legacy
-  plugin-directory discovery/loading and emit warning-only deprecation
-  diagnostics. AP5-05 adds profile-row support for `:core/builtin-tools`
-  `:web-config` and provider `:model-capabilities`, discovers external
-  descriptors for explicit trees from the default user plugin store plus
-  profile `:plugin-directories` without enabling legacy auto-loading, and
-  migrates all shipped profile examples to the new tree with zero deprecation
-  warnings. AP5-04 adds `src/boot/deprecation.lisp` with stable warning
-  codes (`:deprecation/profile-field`, `:deprecation/plugin-directory`,
-  `:deprecation/runtime-capability-plugin`), per-field replacement/migration
-  guidance, `bootstrap-deprecation-policy` (migration window AP5-04 through
-  AP6-06 and removal conditions; AP6-06 keeps the adapters because removal
-  still requires a versioned breaking change, ADR, compatibility-matrix update,
-  migration guide, and elapsed migration window), profile/host deprecation
-  accessors, and
-  `bootstrap-host-diagnostics` `:warnings`/`:deprecations`/`:warning-summary`/
-  `:deprecation-policy` fields. Warnings do not affect `:ok`, fail-fast, or
-  existing JSON/text diagnostics keys; `--dump-config`, `diagnostics summary`,
-  `health`, and `plugin doctor` surface the guidance without changing legacy
-  input semantics.
+  kernel service/dependency activation. Active rows are authoritative; legacy
+  flat profile keys and profile plugin-directory discovery were removed for the
+  internal prototype (ADR-0184). Profile rows support `:core/builtin-tools`
+  `:web-config` and provider `:model-capabilities`, and explicit-tree profiles
+  discover external descriptors from the default per-user plugin store while
+  loading only active rows.
 - **Host mode composition and service resolution:** every host mode
   (`:headless`, `:tui`, `:serve`, `:control`, `:socket`, `:acp`, `:sdk`, and
   Emacs/control clients using the control transports) launches through
@@ -5881,9 +5849,8 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
 - **Plugin store:** `plugin-store` uses a primary directory (default
   `$XDG_DATA_HOME/ailisp-harness/plugins/`, legacy
   `$HOME/.ailisp-harness/plugins/`, or fallback
-  `~/.local/share/ailisp-harness/plugins/`, profile `:plugin-directory`, or CLI
-  `--plugin-dir`) plus extra discovery directories (`:plugin-directories` and
-  other existing default locations such as the XDG/legacy counterpart).
+  `~/.local/share/ailisp-harness/plugins/`, or CLI `--plugin-dir`) plus extra
+  discovery directories from the XDG/legacy default locations.
   `plugin-install` copies a source directory containing `plugin.sexp`
   transactionally (temp directory + replacement, optional `:force`),
   `plugin-install-system` writes a safe manifest for an existing ASDF system,
@@ -6548,7 +6515,7 @@ size bounds.
   not rehydrated after restart; durable sessions remain on the session backend.
   Local auth is a per-request bearer token with no TLS or multi-user
   authorization, the socket transport is loopback-only, and ACP/Web Remote/SDK
-  compatibility adapters are deferred to protocol-client work.
+  protocol adapters are deferred to protocol-client work.
 - Emacs snapshot/events/approval buffers are plain read-only text refreshed by
   commands, with no live push watcher, structured widgets, or completion UI.
   Legacy commands use the optional default control plane; protocol commands use

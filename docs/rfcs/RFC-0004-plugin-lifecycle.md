@@ -61,10 +61,11 @@ substrate. The following boundaries apply:
 - Security/trust rules protect security, execution, approval, policy, and
   session-persistence contracts; replay/determinism rules require the
   effective plugin composition to be recorded and checked for durable sessions.
-- Existing CLI, profile, control/ACP, session/event, MCP/LSP, and plugin
-  compatibility surfaces remain preserved unless an explicit ADR and migration
-  path says otherwise; legacy composition inputs report deprecation diagnostics
-  and remain subject to the AP5-04 removal policy.
+- Existing CLI, control/ACP, session/event, MCP/LSP, and plugin surfaces remain
+  preserved unless an explicit ADR and migration path says otherwise. Profile
+  composition uses `:plugin-bundles`/`:plugins` rows and service contracts; the
+  internal prototype removed all compatibility adapters and deprecation
+  diagnostics (ADR-0184), and legacy flat profile fields are rejected.
 
 The layered ASDF boundaries in RFC-0001 remain valid implementation packaging;
 the plugin tree does not require each module to implement its own

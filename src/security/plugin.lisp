@@ -17,10 +17,6 @@
 (defparameter +security-audit-service-contract-version+ "1.0"
   "Contract version for the :AUDIT-SERVICE and :SECURITY-AUDIT services.")
 
-(defconstant +runtime-capability-bridge-context-key+
-  :ailh-plugin/capability-bridge
-  "Optional context hook installed by the host for capability plugin bridges.")
-
 (defclass security-audit-service ()
   ((records :initform '() :accessor %security-audit-service-records)
    (max-records :initarg :max-records :initform 1000
@@ -116,21 +112,6 @@ RECORD may be a SECURITY-AUDIT-RECORD or an already-normalized proper list."
      :description description)
     (context-set context key value)))
 
-(defun %security-plugin-register-runtime-capability
-    (plugin context id value contract-version)
-  (let ((bridge (context-get context +runtime-capability-bridge-context-key+ nil)))
-    (when bridge
-      (funcall (getf bridge :register)
-               id
-               :contract-version contract-version
-               :value value
-               :owner (plugin-id plugin))
-      (plugin-register-effect
-       (lambda ()
-         (when (getf bridge :unregister)
-           (funcall (getf bridge :unregister) id)))
-       :description (format nil "unregister ~S runtime capability bridge" id)))))
-
 (defclass security-core-plugin (plugin)
   ((manager :initarg :manager :initform nil
             :accessor security-plugin-manager)
@@ -144,10 +125,9 @@ RECORD may be a SECURITY-AUDIT-RECORD or an already-normalized proper list."
 capability-token, and audit services.
 
 The plugin creates or reuses a SECURITY-MANAGER, builds a bounded
-SECURITY-AUDIT-SERVICE and SECURITY-DECISION-PIPELINE, installs the manager in
-the compatibility context key, bridges the legacy runtime :SECURITY-MANAGER
-capability, and publishes all protected security contracts with scope-owned
-cleanup, health, and diagnostics."))
+SECURITY-AUDIT-SERVICE and SECURITY-DECISION-PIPELINE, installs the manager
+context binding, and publishes all protected security contracts with
+scope-owned cleanup, health, and diagnostics."))
 
 (defmethod plugin-config-spec ((plugin security-core-plugin))
   (declare (ignore plugin))
@@ -298,9 +278,6 @@ cleanup, health, and diagnostics."))
                             :value audit-service
                             :scope :singleton
                             :contract-version +security-audit-service-contract-version+)
-    (%security-plugin-register-runtime-capability
-     plugin context :security-manager manager
-     +security-manager-service-contract-version+)
     (diagnostics-emit context :info
                       (format nil "Security core plugin ~S started."
                               (plugin-id plugin))

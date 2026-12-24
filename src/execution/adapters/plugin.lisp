@@ -8,10 +8,6 @@
 (defparameter +execution-backend-provider-service-contract-version+ "1.0"
   "Contract version shared by execution backend provider services.")
 
-(defconstant +runtime-capability-bridge-context-key+
-  :ailh-plugin/capability-bridge
-  "Optional context hook installed by the host for capability plugin bridges.")
-
 (defun %execution-adapter-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -25,21 +21,6 @@
         (error 'execution-error
                :reason (format nil "Could not resolve required execution service ~S: ~A"
                                service-id condition))))))
-
-(defun %execution-adapter-plugin-bridge-capability
-    (plugin context id value contract-version)
-  (let ((bridge (context-get context +runtime-capability-bridge-context-key+ nil)))
-    (when bridge
-      (funcall (getf bridge :register)
-               id
-               :contract-version contract-version
-               :value value
-               :owner (plugin-id plugin))
-      (plugin-register-effect
-       (lambda ()
-         (when (getf bridge :unregister)
-           (funcall (getf bridge :unregister) id)))
-       :description (format nil "unregister ~S runtime capability bridge" id)))))
 
 ;;; Advanced execution core plugin
 
@@ -61,8 +42,8 @@ execution service over the injected :EXECUTION-SERVICE and :SECURITY-MANAGER.
 
 The plugin constructs the advanced terminal/browser/computer-worktree facade
 with backend auto-registration disabled so execution backend provider plugins
-remain the only path that registers backends; it bridges the legacy runtime
-:EXECUTION capability and closes adapter resources on stop."))
+remain the only path that registers backends; it publishes the service and
+closes adapter resources on stop."))
 
 (defmethod plugin-config-spec ((plugin execution-core-plugin))
   (declare (ignore plugin))
@@ -179,9 +160,6 @@ remain the only path that registers backends; it bridges the legacy runtime
       (setf (execution-core-plugin-execution plugin) execution
             (execution-core-plugin-execution-service plugin) service
             (execution-core-plugin-security-manager plugin) security-manager)
-      (%execution-adapter-plugin-bridge-capability
-       plugin context :execution execution
-       +execution-advanced-service-contract-version+)
       (plugin-provide-service :execution
                               :value execution
                               :scope :singleton

@@ -19,8 +19,7 @@
 ; accessed by your MCP server or local wrapper. Keep :ALLOW-TOOLS restricted to
 ; read-only market-data tools and :DENY-TOOLS for trading/order/write tools.
 ;
-; Composition: the MCP server is configured in the :core/mcp plugin row; no
-; deprecated flat :MCP-SERVERS field is used.
+; Composition: the MCP server is configured in the :core/mcp plugin row.
 (:id "market-mcp-health"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"

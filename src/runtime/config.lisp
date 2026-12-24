@@ -444,25 +444,36 @@ not explicitly configured, a known model context window is used automatically."
   "Parse runtime-related keys from a validated profile PLIST into a RUNTIME-CONFIGURATION."
   (unless (config-proper-plist-p plist)
     (%runtime-invalid "Profile must be a property list."))
-  (let ((registry (default-config-schema-registry)))
-    (if (member :profile (config-schema-domain-names registry) :test #'eq)
-        (validate-config-keys registry :profile plist
-                              :allow-control-p t
-                              :description "profile"
-                              :layer :profile
-                              :source source
-                              :error-function #'%runtime-schema-error)
-        (let ((runtime-keys (config-schema-domain-keys registry :runtime)))
-          (validate-config-keys
-           registry :runtime
-           (loop for (key value) on plist by #'cddr
-                 when (member key runtime-keys :test #'eq)
-                   append (list key value))
-           :allow-control-p t
-           :description "profile runtime"
-           :layer :profile
-           :source source
-           :error-function #'%runtime-schema-error))))
+  (let* ((registry (default-config-schema-registry))
+         (runtime-keys (config-schema-domain-keys registry :runtime))
+         (profile-keys
+           (when (member :profile (config-schema-domain-names registry))
+             (config-schema-domain-keys registry :profile)))
+         (runtime-plist '()))
+    (loop for (key nil) on plist by #'cddr
+          do (unless (keywordp key)
+               (%runtime-raise-invalid
+                (format nil
+                        "Profile runtime key ~S must be a keyword. [layer :PROFILE, key ~S, source ~A]"
+                        key key source)
+                :layer :profile :key key :source source))
+             (unless (or (member key runtime-keys :test #'eq)
+                         (member key profile-keys :test #'eq))
+               (%runtime-raise-invalid
+                (format nil
+                        "Unknown profile runtime key ~S. [layer :PROFILE, key ~S, source ~A]"
+                        key key source)
+                :layer :profile :key key :source source))
+             (when (member key runtime-keys :test #'eq)
+               (setf runtime-plist
+                     (append runtime-plist
+                             (list key (getf plist key))))))
+    (validate-config-keys registry :runtime runtime-plist
+                          :allow-control-p t
+                          :description "profile runtime"
+                          :layer :profile
+                          :source source
+                          :error-function #'%runtime-schema-error))
   (let ((*runtime-profile-source* source))
     (let* ((context-plist (%runtime-value plist :context '()))
          (context-args (%runtime-context-args-from-plist context-plist))
@@ -501,7 +512,7 @@ not explicitly configured, a known model context window is used automatically."
         (setf args (append args (list :bundles (getf plist :bundles)))))
       (when (config-plist-key-p plist :disabled-bundles)
         (setf args (append args (list :disabled-bundles (getf plist :disabled-bundles)))))
-      (dolist (key '(:attachment-directory :attachment-max-files
+      (dolist (key '(:artifact-directory :attachment-directory :attachment-max-files
                      :attachment-max-image-bytes :attachment-max-file-bytes
                      :attachment-max-total-bytes
                      :subagent-session-directory))

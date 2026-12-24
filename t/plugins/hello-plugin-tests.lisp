@@ -193,7 +193,7 @@
                         (merge-pathnames name plugin-target)))
       (m24-write-file
        profile
-       (format nil "(:id \"hello-profile\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles nil :start-plugins t :plugins ((:id :hello-row :plugin :hello :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"?\") :service-binding :hello/greeting)))~%"
+       (format nil "(:id \"hello-profile\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :start-plugins t :plugins ((:id :hello-row :plugin :hello :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"?\") :service-binding :hello/greeting)))~%"
                (namestring workspace) (namestring workspace)))
       (with-runtime-adapter (adapter)
         (unwind-protect

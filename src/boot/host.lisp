@@ -11,14 +11,10 @@
                       :reader bootstrap-host-effective-profile)
    (profile-plugin-tree :initarg :profile-plugin-tree :initform nil
                         :reader bootstrap-host-profile-plugin-tree)
-   (deprecations :initarg :deprecations :initform nil
-                 :reader %bootstrap-host-stored-deprecations)
    (profile-path :initarg :profile-path :initform nil
                  :reader bootstrap-host-profile-path)
    (composition :initarg :composition :initform nil
                 :reader bootstrap-host-composition)
-   (plugin-directories :initarg :plugin-directories :initform '()
-                       :accessor bootstrap-host-plugin-directories)
    (loaded-plugin-ids :initform '()
                       :accessor %bootstrap-host-loaded-plugin-ids)
    (state :initform :created :accessor bootstrap-host-state)

@@ -4,8 +4,8 @@ This directory contains user-facing, runnable or copyable examples and safe
 configuration templates, grouped by purpose:
 
 - `profiles/` — secret-free `.sexp.example` profile templates, all using the
-  current `:plugin-bundles` + `:plugins` rows composition model with zero
-  deprecation warnings. Start with the generic `profile.sexp.example` (copy it
+  `:plugin-bundles` + `:plugins` rows composition model. Start with the generic
+  `profile.sexp.example` (copy it
   to `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or
   `$HOME/.ailisp-harness/profile.sexp` for opt-in default profile discovery),
   use `plugin-tree.sexp.example` for a provider plugin-row example, use

@@ -11,8 +11,7 @@
              name (namestring workspace) (namestring workspace) bundles plugins))
     path))
 
-(defun ap405-build-host (directory profile &key provider-responses
-                                             (runtime-capability-registry t))
+(defun ap405-build-host (directory profile &key provider-responses)
   (let* ((resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
@@ -20,9 +19,6 @@
             :schema-domain :profile))
          (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
          (context (make-context))
-         (capability-registry
-           (and runtime-capability-registry
-                (ailh-runtime:make-runtime-capability-registry)))
          (sink (make-recording-diagnostics))
          (provider (and provider-responses
                         (make-fake-provider :id :fake
@@ -31,19 +27,14 @@
     (when provider
       (install-provider-registry
        context (make-provider-registry :providers (list provider))))
-    (when capability-registry
-      (ailh-runtime:install-runtime-capability-registry
-       context capability-registry))
     (list :resolved resolved
           :tree tree
           :context context
-          :registry capability-registry
           :sink sink
           :provider provider
           :host (ailh-boot:make-bootstrap-host
                  :context context
-                 :profile-plugin-tree tree
-                 :plugin-directories nil))))
+                 :profile-plugin-tree tree))))
 
 (defun ap405-shutdown-host (host)
   (when host
@@ -190,7 +181,6 @@
                      directory profile
                      :provider-responses (list "plugin done")))
                   (context (getf fixture :context))
-                  (capability-registry (getf fixture :registry))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
@@ -229,9 +219,6 @@
                        (context-get
                         context
                         ailh-agent-lifecycle:+agent-manager-context-key+)))
-               (is (eq manager
-                       (ailh-runtime:runtime-capability-resolve
-                        capability-registry :agent-manager)))
                (let ((health (ailh-boot:bootstrap-host-health host)))
                  (is (getf health :ok))
                  (dolist (entry (getf (getf health :kernel-health) :plugins))
@@ -306,8 +293,6 @@
                (is (not (context-has-p
                          context
                          ailh-agent-lifecycle:+agent-manager-context-key+)))
-               (is (null (ailh-runtime:runtime-capability-find
-                          capability-registry :agent-manager)))
                (is (not (null (ailh-kernel:service-registry-find
                                services :agent-loop))))
                (is (not (null (ailh-kernel:service-registry-find
@@ -325,8 +310,7 @@
                                   ailh-agent-lifecycle:+agent-registry-context-key+
                                   ailh-agent-lifecycle:+agent-manager-context-key+))
                  (is (not (context-has-p context key))))
-               (is (null (ailh-runtime:runtime-capability-find
-                          capability-registry :agent-manager)))))
+               ))
         (when runtime (ignore-errors (runtime-close runtime)))
         (ap405-shutdown-host host)))))
 
@@ -436,7 +420,6 @@
       (unwind-protect
            (let* ((fixture (ap405-build-host directory profile))
                   (context (getf fixture :context))
-                  (capability-registry (getf fixture :registry))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
                            host :start t)))
@@ -455,8 +438,6 @@
                (is (not (context-has-p
                          context
                          ailh-agent-lifecycle:+agent-manager-context-key+)))
-               (is (null (ailh-runtime:runtime-capability-find
-                          capability-registry :agent-manager)))
                (setf runtime
                      (make-runtime
                       :context context

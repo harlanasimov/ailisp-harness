@@ -88,15 +88,14 @@ ailisp-harness --plugin-dir "$plugin_dir" plugin why hello
 
 Reference it from a profile using the all-plugin composition model. Explicit
 plugin-tree profiles discover external manifests from the default per-user
-plugin store and from any profile `:plugin-directories` discovery directory,
-while only active `:plugins` rows are loaded:
+plugin store, while only active `:plugins` rows are loaded:
 
 ```lisp
 (:id "hello-profile"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
  :session-directory "/path/to/sessions/"
- :plugin-bundles nil
+ :plugin-bundles (:core-base)
  :start-plugins t
  :plugins
  ((:id :hello-row
@@ -109,8 +108,7 @@ For an external plugin that replaces a protected service (security, execution,
 approval, policy, capability, audit, session persistence, or execution backend
 providers), add its plugin id to `:trusted-plugins` and declare the required
 permissions in `plugin.sexp`; otherwise composition/activation fails closed.
-Prefer publishing a versioned kernel service contract over using the
-deprecated `runtime-capability-plugin` bridge.
+Publish a versioned kernel service contract from the plugin manifest.
 
 ## Copying as a new plugin
 

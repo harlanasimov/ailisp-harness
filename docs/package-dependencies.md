@@ -214,3 +214,18 @@ symbols. The graph now is 39 packages, 217 edges, and 0 cycles after ADR-0144 ad
 - [Architecture](architecture.md) and [module ownership and dependency boundaries](architecture.md#module-ownership-and-dependency-boundaries)
 - [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md)
 - [RFC-0000 Lisp engineering standard](rfcs/RFC-0000-lisp-engineering-standard.md)
+
+
+## Current status (post-AP6 internal prototype cleanup)
+
+ADR-0184 removed all internal-prototype compatibility adapters
+(`src/boot/deprecation.lisp`, `src/runtime/capabilities.lisp`,
+`src/application/providers.lisp`) and the runtime capability
+registry/plugin bridge, plus legacy flat profile field parsing, profile
+plugin-directory discovery, and deprecation surfaces. `ailh-application` no
+longer depends on `ailh-llm-providers`; its providers adapter module was
+removed. The package graph is 39 packages, 216 edges, and 0 cycles with no
+forbidden dependency edges; total exports are 5872 across 451 production source
+files and 125267 production lines. Direct programmatic runtime defaults live in
+`src/runtime/defaults.lisp` and are covered by the AP6-05 constructor
+allowlist.

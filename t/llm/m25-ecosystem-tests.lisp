@@ -47,6 +47,30 @@
         (terpri stream))))
   pathname)
 
+(defun m255-provider-row (provider-config)
+  (let* ((kind (getf provider-config :kind))
+         (provider-id (getf provider-config :id))
+         (plugin (ecase kind
+                   (:deepseek :provider/deepseek)
+                   (:openai-compatible :provider/openai-compatible)))
+         (config (loop for (key value) on provider-config by #'cddr
+                       unless (eq key :kind)
+                         append (list (if (eq key :id) :provider-id key)
+                                      value))))
+    (list :id (intern (format nil "PROVIDER/~A"
+                              (string-upcase (string provider-id)))
+                      :keyword)
+          :plugin plugin
+          :config config)))
+
+(defun m255-provider-profile (id providers &key provider-id model)
+  (list :id id
+        :plugin-bundles '(:core-base)
+        :start-plugins t
+        :provider-id provider-id
+        :model (or model (getf (first providers) :model))
+        :plugins (mapcar #'m255-provider-row providers)))
+
 (defun m255-write-text (path text)
   (ensure-directories-exist path)
   (with-open-file (stream path :direction :output
@@ -274,16 +298,17 @@
     (let ((profile (merge-pathnames "profile.sexp" directory)))
       (m255-write-profile
        profile
-       (list :id "m255-model-cli"
-             :providers (list (list :kind :openai-compatible
-                                    :id :cli-provider
-                                    :model "cli-model"
-                                    :credential-env "M255_MISSING_KEY"
-                                    :model-capabilities
-                                    (list (list :model "cli-model"
-                                                :context-window 32000
-                                                :supports-tools-p t
-                                                :supports-tool-choice-p t))))))
+       (m255-provider-profile
+        "m255-model-cli"
+        (list (list :kind :openai-compatible
+                    :id :cli-provider
+                    :model "cli-model"
+                    :credential-env "M255_MISSING_KEY"
+                    :model-capabilities
+                    (list (list :model "cli-model"
+                                :context-window 32000
+                                :supports-tools-p t
+                                :supports-tool-choice-p t))))))
       (multiple-value-bind (code output error)
           (m255-cli-run (list "--profile" (namestring profile) "model"))
         (declare (ignore error))
@@ -584,95 +609,71 @@
        profile
        (list :id "m255-routing"
              :session-directory (namestring session-directory)
-             :providers
-             (list (list :kind :openai-compatible
-                         :id :p1
-                         :model "m1"
-                         :credential-env "M255_MISSING_KEY"
-                         :model-capabilities
-                         (list (list :model "m1"
-                                     :context-window 64000
-                                     :supports-tools-p t)))
-                   (list :kind :openai-compatible
-                         :id :p2
-                         :model "m2"
-                         :credential-env "M255_MISSING_KEY"))
-             :model-routes
-             (list (list :id :auto
-                         :targets '((:provider-id :p1)
-                                    (:provider-id :p2 :model "m2-backup"))
-                         :fallback-on '(:timeout :transient)))
-             :provider-id :auto))
+             :plugin-bundles '(:core-base)
+             :start-plugins t
+             :plugins
+             (list
+              (list :id :provider/p1
+                    :plugin :provider/openai-compatible
+                    :config
+                    (list :provider-id :p1
+                          :model "m1"
+                          :credential-env "M255_MISSING_KEY"
+                          :model-capabilities
+                          (list (list :model "m1"
+                                      :context-window 64000
+                                      :supports-tools-p t)))))))
       (let ((loaded (load-headless-profile profile)))
         (unwind-protect
              (let* ((runtime (headless-profile-runtime loaded))
                     (context (headless-profile-context loaded))
-                    (provider (provider-registry-find
-                               (context-provider-registry context) :auto))
-                    (report (runtime-model-report runtime :provider-id :auto))
-                    (summary (getf report :summary))
-                    (catalog (getf report :provider-catalog)))
-               (is (eq :auto (headless-profile-provider-id loaded)))
-               (is (string= "m1" (headless-profile-model loaded)))
-               (is (typep provider 'routing-provider))
-               (is (string= "m1" (routing-provider-default-model provider)))
-               (is (eq :routing (getf summary :kind)))
-               (is (equal '(:timeout :transient) (getf summary :fallback-on)))
-               (is (eq :routing (getf catalog :kind)))
-               (is (= 2 (length (getf catalog :targets))))
-               (is (getf report :model-capability))
-               (is (getf (getf report :model-capability) :supports-tools-p)))
+                    (route-config
+                      (list :id :auto
+                            :targets '((:provider-id :p1)
+                                       (:provider-id :p2 :model "m2-backup"))
+                            :fallback-on '(:timeout :transient))))
+               (provider-registry-register
+                (context-provider-registry context)
+                (make-provider-from-config
+                 (list :kind :openai-compatible
+                       :id :p2
+                       :model "m2"
+                       :credential-env "M255_MISSING_KEY")))
+               (ailh-llm:install-model-routes-from-config context (list route-config))
+               (let* ((provider (provider-registry-find
+                                 (context-provider-registry context) :auto))
+                      (report (runtime-model-report runtime :provider-id :auto))
+                      (summary (getf report :summary))
+                      (catalog (getf report :provider-catalog)))
+                 (is (typep provider 'routing-provider))
+                 (is (string= "m1" (routing-provider-default-model provider)))
+                 (is (eq :routing (getf summary :kind)))
+                 (is (equal '(:timeout :transient) (getf summary :fallback-on)))
+                 (is (eq :routing (getf catalog :kind)))
+                 (is (= 2 (length (getf catalog :targets))))
+                 (is (getf report :model-capability))
+                 (is (getf (getf report :model-capability) :supports-tools-p))))
           (ignore-errors (runtime-close (headless-profile-runtime loaded)))))
-      ;; Unknown route target is a profile/config error.
+      ;; Unknown route targets and invalid route shapes fail closed.
       (m255-write-profile
        profile
-       (list :id "m255-routing-bad"
-             :providers (list (list :kind :openai-compatible
-                                    :id :p1
-                                    :model "m1"
-                                    :credential-env "M255_MISSING_KEY"))
-             :model-routes (list (list :id :auto
-                                       :targets '((:provider-id :missing))))))
-      (signals invalid-headless-profile
-        (load-headless-profile profile))
-      (m255-write-profile
-       profile
-       (list :id "m255-routing-bad-shape"
-             :providers (list (list :kind :openai-compatible
-                                    :id :p1
-                                    :model "m1"
-                                    :credential-env "M255_MISSING_KEY"))
-             :model-routes "not-a-list"))
-      (signals invalid-headless-profile
-        (load-headless-profile profile))
-      ;; CLI model command shows route summary for a routed profile.
-      (m255-write-profile
-       profile
-       (list :id "m255-routing-cli"
-             :providers (list (list :kind :openai-compatible
-                                    :id :p1
-                                    :model "m1"
-                                    :credential-env "M255_MISSING_KEY"
-                                    :model-capabilities
-                                    (list (list :model "m1"
-                                                :context-window 64000
-                                                :supports-tools-p t)))
-                              (list :kind :openai-compatible
-                                    :id :p2
-                                    :model "m2"
-                                    :credential-env "M255_MISSING_KEY"))
-             :model-routes (list (list :id :auto
-                                       :targets '((:provider-id :p1)
-                                                  (:provider-id :p2))
-                                       :fallback-on '(:timeout)))
-             :provider-id :auto))
-      (multiple-value-bind (code output error)
-          (m255-cli-run (list "--profile" (namestring profile) "model"))
-        (declare (ignore error))
-        (is (zerop code))
-        (is (search "Provider kind: ROUTING" output))
-        (is (search "Model route targets: P1 -> P2" output))
-        (is (search "Fallback on: TIMEOUT" output))))))
+       (m255-provider-profile
+        "m255-routing-bad"
+        (list (list :kind :openai-compatible
+                    :id :p1
+                    :model "m1"
+                    :credential-env "M255_MISSING_KEY"))))
+      (let ((loaded (load-headless-profile profile)))
+        (unwind-protect
+             (let ((context (headless-profile-context loaded)))
+               (signals invalid-model-route
+                 (ailh-llm:install-model-routes-from-config
+                  context
+                  (list (list :id :auto
+                              :targets '((:provider-id :missing))))))
+               (signals invalid-model-route
+                 (ailh-llm:install-model-routes-from-config context "not-a-list")))
+          (ignore-errors (runtime-close (headless-profile-runtime loaded))))))))
 
 ;;; Single-user remote control client and CLI
 

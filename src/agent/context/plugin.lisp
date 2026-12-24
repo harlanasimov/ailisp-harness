@@ -17,10 +17,6 @@
 (defparameter +context-artifacts-service-contract-version+ "1.0"
   "Contract version for the :CONTEXT-ARTIFACTS service.")
 
-(defconstant +runtime-capability-bridge-context-key+
-  :ailh-plugin/capability-bridge
-  "Optional context hook installed by the host for capability plugin bridges.")
-
 (defconstant +workspace-instructions-context-key+
   :ailh-context/workspace-instructions
   "Context key under which the workspace instruction plugin installs its loader.")
@@ -53,21 +49,6 @@
      :description description)
     (context-set context key value)))
 
-(defun %context-plugin-register-runtime-capability
-    (plugin context id value contract-version)
-  (let ((bridge (context-get context +runtime-capability-bridge-context-key+ nil)))
-    (when bridge
-      (funcall (getf bridge :register)
-               id
-               :contract-version contract-version
-               :value value
-               :owner (plugin-id plugin))
-      (plugin-register-effect
-       (lambda ()
-         (when (getf bridge :unregister)
-           (funcall (getf bridge :unregister) id)))
-       :description (format nil "unregister ~S runtime capability bridge" id)))))
-
 (defun %context-plugin-resolve-service (context service-id condition-maker)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -90,8 +71,8 @@
   (:documentation "Core plugin providing the scope-aware :PROMPT-REGISTRY service.
 
 The plugin reuses a registry already installed in the host context or creates
-one, attaches the kernel root scope for scoped :PROMPT contributions, publishes
-the service, and bridges the legacy runtime :PROMPT-REGISTRY capability."))
+one, attaches the kernel root scope for scoped :PROMPT contributions, and
+publishes the service through the kernel contract."))
 
 (defun make-prompt-registry-core-plugin
     (&key (id :core/prompt-registry) (version +ailisp-harness-version+)
@@ -146,9 +127,6 @@ the service, and bridges the legacy runtime :PROMPT-REGISTRY capability."))
                             :scope :singleton
                             :contract-version
                             +prompt-registry-service-contract-version+)
-    (%context-plugin-register-runtime-capability
-     plugin context :prompt-registry registry
-     +prompt-registry-service-contract-version+)
     (diagnostics-emit context :info
                       (format nil "Prompt registry core plugin ~S started."
                               (plugin-id plugin))

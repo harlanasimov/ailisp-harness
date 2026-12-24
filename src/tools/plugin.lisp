@@ -9,14 +9,10 @@
   "Contract version for the :TOOL-EXECUTOR service.")
 
 (defconstant +tool-registry-context-key+ :AILH-RUNTIME/TOOL-REGISTRY
-  "Compatibility context key for the active TOOL-REGISTRY.")
+  "Context key under which the tool registry core plugin installs its registry.")
 
 (defconstant +tool-executor-context-key+ :AILH-RUNTIME/TOOL-EXECUTOR
-  "Compatibility context key for the active TOOL-EXECUTOR.")
-
-(defconstant +runtime-capability-bridge-context-key+
-  :ailh-plugin/capability-bridge
-  "Optional context hook installed by the host for capability plugin bridges.")
+  "Context key under which the tool executor core plugin installs its executor.")
 
 (defun %tool-plugin-install-context-binding (context key value description)
   (let ((previous (context-get context key nil))
@@ -29,21 +25,6 @@
              (context-remove context key))))
      :description description)
     (context-set context key value)))
-
-(defun %tool-plugin-register-runtime-capability
-    (plugin context id value contract-version)
-  (let ((bridge (context-get context +runtime-capability-bridge-context-key+ nil)))
-    (when bridge
-      (funcall (getf bridge :register)
-               id
-               :contract-version contract-version
-               :value value
-               :owner (plugin-id plugin))
-      (plugin-register-effect
-       (lambda ()
-         (when (getf bridge :unregister)
-           (funcall (getf bridge :unregister) id)))
-       :description (format nil "unregister ~S runtime capability bridge" id)))))
 
 (defun %tool-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
@@ -70,8 +51,7 @@
 
 The plugin reuses a registry already installed in the host context or creates
 one, attaches the kernel root scope so :TOOL contributions apply and unwind,
-publishes the service, installs the compatibility context binding, and bridges
-the legacy runtime :TOOL-REGISTRY capability."))
+and publishes the service and context binding."))
 
 (defun make-tool-registry-core-plugin
     (&key (id :core/tool-registry) (version +ailisp-harness-version+)
@@ -128,9 +108,6 @@ the legacy runtime :TOOL-REGISTRY capability."))
                             :scope :singleton
                             :contract-version
                             +tool-registry-service-contract-version+)
-    (%tool-plugin-register-runtime-capability
-     plugin context :tool-registry registry
-     +tool-registry-service-contract-version+)
     (diagnostics-emit context :info
                       (format nil "Tool registry core plugin ~S started."
                               (plugin-id plugin))
@@ -187,8 +164,8 @@ the legacy runtime :TOOL-REGISTRY capability."))
 
 The plugin requires :TOOL-REGISTRY, :SECURITY-MANAGER, and
 :EXECUTION-SERVICE, configures approval policy and sandbox boundaries, reuses a
-host-installed executor when present, publishes the service, installs the
-compatibility context key, and bridges the runtime capability."))
+host-installed executor when present, and publishes the service and context
+binding."))
 
 (defmethod plugin-config-spec ((plugin tool-executor-core-plugin))
   (declare (ignore plugin))
@@ -332,9 +309,6 @@ compatibility context key, and bridges the runtime capability."))
                               :scope :singleton
                               :contract-version
                               +tool-executor-service-contract-version+)
-      (%tool-plugin-register-runtime-capability
-       plugin context :tool-executor executor
-       +tool-executor-service-contract-version+)
       (diagnostics-emit context :info
                         (format nil "Tool executor core plugin ~S started."
                                 (plugin-id plugin))

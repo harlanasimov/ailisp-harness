@@ -13,7 +13,6 @@
    (:file "service-protection")
    (:file "plugin-tree")
    (:file "host")
-   (:file "deprecation")
    (:file "diagnostics")
    (:file "composition")
    (:file "profile")

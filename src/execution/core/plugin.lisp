@@ -12,10 +12,6 @@
   :ailh-execution-core/usage-ledger
   "Context key under which the core usage-ledger plugin installs its ledger.")
 
-(defconstant +runtime-capability-bridge-context-key+
-  :ailh-plugin/capability-bridge
-  "Optional context hook installed by the host for capability plugin bridges.")
-
 (defun %execution-plugin-install-context (context key value description)
   (let ((previous (context-get context key nil))
         (previous-present-p (context-has-p context key)))
@@ -27,21 +23,6 @@
              (context-remove context key))))
      :description description)
     (context-set context key value)))
-
-(defun %execution-plugin-register-runtime-capability
-    (plugin context id value contract-version)
-  (let ((bridge (context-get context +runtime-capability-bridge-context-key+ nil)))
-    (when bridge
-      (funcall (getf bridge :register)
-               id
-               :contract-version contract-version
-               :value value
-               :owner (plugin-id plugin))
-      (plugin-register-effect
-       (lambda ()
-         (when (getf bridge :unregister)
-           (funcall (getf bridge :unregister) id)))
-       :description (format nil "unregister ~S runtime capability bridge" id)))))
 
 (defun %execution-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
@@ -192,9 +173,8 @@ the previous context binding on stop/rollback."))
   (:documentation "Protected core plugin providing the :EXECUTION-SERVICE service.
 
 The plugin requires protected :SECURITY-MANAGER and :EXECUTION-USAGE-LEDGER
-services, wires the resolved audit service when present, installs the service
-under the compatibility context key, and bridges the legacy runtime
-:EXECUTION-SERVICE capability."))
+services, wires the resolved audit service when present, and publishes the
+service through the kernel contract and context binding."))
 
 (defmethod plugin-config-spec ((plugin execution-service-core-plugin))
   (declare (ignore plugin))
@@ -303,9 +283,6 @@ under the compatibility context key, and bridges the legacy runtime
                               :scope :singleton
                               :contract-version
                               +execution-service-contract-version+)
-      (%execution-plugin-register-runtime-capability
-       plugin context :execution-service service
-       +execution-service-contract-version+)
       (diagnostics-emit context :info
                         (format nil "Execution service core plugin ~S started."
                                 (plugin-id plugin))

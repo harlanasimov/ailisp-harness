@@ -208,7 +208,7 @@
   '(("DEFAULT-SECURITY-MANAGER"
       "src/execution/adapters/execution.lisp"
       "src/execution/core/service.lisp"
-      "src/runtime/capabilities.lisp"
+      "src/runtime/defaults.lisp"
       "src/runtime/runtime.lisp"
       "src/security/model.lisp"
       "src/security/pipeline.lisp"
@@ -217,10 +217,10 @@
       "src/tools/pipeline.lisp")
     ("MAKE-ADVANCED-EXECUTION"
       "src/execution/adapters/plugin.lisp"
-      "src/runtime/capabilities.lisp")
+      "src/runtime/defaults.lisp")
     ("MAKE-AGENT-MANAGER"
       "src/agent/lifecycle/plugin.lisp"
-      "src/runtime/capabilities.lisp")
+      "src/runtime/defaults.lisp")
     ("MAKE-AGENT-REGISTRY"
       "src/agent/lifecycle/manager.lisp"
       "src/agent/lifecycle/plugin.lisp")
@@ -230,7 +230,7 @@
       "src/orchestration/subagent.lisp")
     ("MAKE-ATTACHMENT-STORE"
       "src/builtins/catalog.lisp"
-      "src/runtime/capabilities.lisp")
+      "src/runtime/defaults.lisp")
     ("MAKE-COMPACTION-POLICY"
       "src/agent/context-bridge/governor.lisp"
       "src/agent/context/compaction.lisp"
@@ -261,7 +261,7 @@
       "src/tools/boundaries.lisp")
     ("MAKE-FILE-CONTENT-STORE"
       "src/content/plugin.lisp"
-      "src/runtime/capabilities.lisp")
+      "src/runtime/defaults.lisp")
     ("MAKE-FILE-SESSION-BACKEND"
       "src/application/sessions.lisp"
       "src/runtime/runtime.lisp"
@@ -280,7 +280,7 @@
       "src/agent/context-bridge/governor.lisp"
       "src/builtins/catalog.lisp"
       "src/content/plugin.lisp"
-      "src/runtime/capabilities.lisp")
+      "src/runtime/defaults.lisp")
     ("MAKE-MEMORY-SESSION-BACKEND"
       "src/application/sessions.lisp"
       "src/control/host.lisp"
@@ -292,7 +292,7 @@
       "src/llm/gateway-api.lisp"
       "src/llm/plugin.lisp"
       "src/runtime/agent-scope.lisp"
-      "src/runtime/capabilities.lisp")
+      "src/runtime/defaults.lisp")
     ("MAKE-ORCHESTRATION-RUNTIME"
       "src/product-adapter/plugin.lisp"
       "src/runtime/runtime.lisp")
@@ -307,7 +307,7 @@
     ("MAKE-PROMPT-SECTION-REGISTRY"
       "src/agent/context/plugin.lisp"
       "src/runtime/agent-scope.lisp"
-      "src/runtime/capabilities.lisp")
+      "src/runtime/defaults.lisp")
     ("MAKE-PROVIDER-REGISTRY"
       "src/llm/plugin.lisp"
       "src/llm/providers/config.lisp"
@@ -338,7 +338,7 @@
       "src/control/host-agent.lisp"
       "src/orchestration/subagent.lisp"
       "src/product-adapter/job-task-tools.lisp"
-      "src/runtime/capabilities.lisp"
+      "src/runtime/defaults.lisp"
       "src/skills/skill-catalog.lisp"
       "src/tools/plugin.lisp")
     ("MAKE-TOOL-REGISTRY"
@@ -347,7 +347,7 @@
       "src/orchestration/subagent-local-provider.lisp"
       "src/orchestration/subagent.lisp"
       "src/runtime/agent-scope.lisp"
-      "src/runtime/capabilities.lisp"
+      "src/runtime/defaults.lisp"
       "src/tools/plugin.lisp")))
 
 (defun %ap6-walk-constructor-calls (form relative constructors acc)

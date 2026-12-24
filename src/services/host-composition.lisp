@@ -347,28 +347,13 @@ Explicit row configuration wins over runtime-derived defaults."
                                               (getf copy :config)))))
     copy))
 
-(defun %runtime-optional-plugin-ids (config)
-  (append
-   (when (runtime-config-bundle-enabled-p config :builtin-tools)
-     '(:core/builtin-tools))
-   (when (runtime-config-bundle-enabled-p config :orchestration)
-     '(:core/skills :core/workflow :core/orchestration-scheduler
-       :core/subagent-manager :core/orchestration))
-   (when (and (runtime-config-bundle-enabled-p config :mcp)
-              (runtime-config-mcp-servers config))
-     '(:core/mcp))
-   (when (and (runtime-config-bundle-enabled-p config :lsp)
-              (runtime-config-lsp-servers config))
-     '(:core/lsp))))
-
 (defun compose-runtime-profile-plugin-tree
-    (tree config &key context provider-id model (explicit-p nil))
-  "Translate runtime CONFIG into an activation tree for profile plugin TREE.
+    (tree config &key context provider-id model)
+  "Apply runtime-derived configuration defaults to profile plugin TREE.
 
-Existing rows keep explicit config overrides and receive runtime-derived
-configuration. When the profile did not explicitly configure a plugin tree,
-runtime-enabled built-in bundles contribute missing rows so production boot
-starts core service plugins instead of constructing them in MAKE-RUNTIME."
+Explicit row configuration takes precedence over runtime-derived defaults.
+Rows are not added or removed here; capability selection comes from the
+profile plugin tree."
   (let* ((effective-tree (if (listp tree)
                              (copy-tree tree)
                              (list :rows nil :trusted-plugins nil)))
@@ -376,27 +361,8 @@ starts core service plugins instead of constructing them in MAKE-RUNTIME."
                          (%runtime-transformed-plugin-row
                           row config context provider-id model))
                        (bootstrap-plugin-tree-rows effective-tree))))
-    (unless explicit-p
-      (dolist (plugin-id (%runtime-optional-plugin-ids config))
-        (unless (find plugin-id rows
-                      :key (lambda (row) (getf row :plugin))
-                      :test #'eq)
-          (setf rows
-                (append rows
-                        (list (list :id plugin-id
-                                    :plugin plugin-id
-                                    :config (%runtime-profile-plugin-config
-                                             plugin-id config context
-                                             provider-id model)
-                                    :disabled nil
-                                    :replace nil)))))))
     (setf (getf effective-tree :rows) rows)
     effective-tree))
-
-(defun install-host-runtime-capability-bridge (context)
-  "Install the compatibility runtime capability registry in CONTEXT."
-  (install-runtime-capability-registry context
-                                       (make-runtime-capability-registry)))
 
 (defun %normalize-host-mode-service-name (mode)
   (cond

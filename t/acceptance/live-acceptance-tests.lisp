@@ -237,7 +237,7 @@
                (la-run-script (list "--profile" (namestring profile-file)))
              (declare (ignore output))
              (is (= 1 code))
-             (is (search ":MCP-SERVERS" error-output)))
+             (is (search ":core/mcp" error-output)))
            (multiple-value-bind (code output error-output)
                (la-run-script (list "--profile" (namestring profile-file)
                                     "--skip-mcp-check"))

@@ -442,8 +442,7 @@
     (flet ((one-cycle ()
              (let ((host (make-bootstrap-host
                           :profile profile
-                          :profile-plugin-tree tree
-                          :plugin-directories nil)))
+                          :profile-plugin-tree tree)))
                (unwind-protect
                     (let* ((report (bootstrap-activate-plugin-tree host :start t))
                            (composition (bootstrap-host-plugin-composition host))
