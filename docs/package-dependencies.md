@@ -99,8 +99,7 @@ callers to canonical owner packages (`ailh-ir`, `ailh-content`,
 edges, and no cycles, with no temporary dependency exceptions. The stale-import
 and package-hygiene cleanup (ADR-0142) removed the unused whole-package edges
 `ailh-control -> ailh-orchestration` (control now uses `ailh-product-adapter`),
-`ailh-agent-lifecycle -> ailh-agent-protocol`, and `ailh-builtins ->
-ailh-telemetry`, producing the current graph of 37 packages, 208 edges, and no
+`ailh-agent-lifecycle -> ailh-agent-protocol`, and `ailh-builtins -> ailh-telemetry`, producing the current graph of 37 packages, 208 edges, and no
 cycles. The XDG Base Directory compliance change (ADR-0144) adds the `ailh-management -> ailh-platform` package edge for XDG default plugin-store resolution, producing the current graph of 37 packages, 209 edges, and no cycles.
 
 ```text
@@ -179,8 +178,7 @@ entry that no longer matches a current violation also fails. Seeded tests prove
 that each rule family rejects forbidden edges.
 
 Final closeout (R6-06 + ADR-0138): `*dependency-rule-exceptions*` is empty and
-no temporary exceptions remain. The prior `ailh-builtins ->
-ailh-execution-adapters` edge is replaced by the execution-core advanced
+no temporary exceptions remain. The prior `ailh-builtins -> ailh-execution-adapters` edge is replaced by the execution-core advanced
 adapter port, the prior `ailh-integrations -> ailh-llm-providers` edge is
 removed by shared `ailh-transport` HTTP/redaction ownership, and the
 compatibility cleanup adds no alias package or re-export exception.

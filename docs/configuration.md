@@ -139,8 +139,7 @@ Runtime defaults use the resolver for state/cache-backed storage:
   `:subagent-session-directory` is supplied;
 - attachment store: state `attachments/` unless `:attachment-directory` is
   supplied;
-- artifact/content store: cache `artifacts/` unless `:context
-  :artifact-directory` is supplied.
+- artifact/content store: cache `artifacts/` unless `:context :artifact-directory` is supplied.
 
 Explicit CLI/profile paths always win: `--profile`, `--session-dir`,
 `--plugin-dir`, `:session-directory`, `:plugin-directory`/

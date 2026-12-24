@@ -1471,9 +1471,7 @@ release/executable smoke checks.
   stream/socket `control-client`, `control-client-request`/`call` with
   response validation/correlation, typed `control-remote-error` (code/details/
   response) and transport errors, ping/capabilities/snapshot/follow helpers with
-  cursor tracking, loopback-only socket connect with timeout, CLI `serve socket
-  [--port N]`, and CLI `remote` (`ping|capabilities|snapshot|follow|approvals|
-  questions|request METHOD [--params-file FILE]`) mapping remote codes to exit
+  cursor tracking, loopback-only socket connect with timeout, CLI `serve socket [--port N]`, and CLI `remote` (`ping|capabilities|snapshot|follow|approvals|questions|request METHOD [--params-file FILE]`) mapping remote codes to exit
   codes. Single-user loopback/tunneled design, not multi-user/TLS deployment.
 - **OTLP traces/metrics (`src/observability/telemetry.lisp`):**
   deterministic `otlp-trace-payload` turn/step spans with trace/span IDs,
@@ -1736,16 +1734,14 @@ external authorization.
   `--dump-config-schema` (profile/runtime/bundle schema) while keeping
   `*read-eval* nil` and rejecting raw provider secrets.
 - Default pluggable runtime bundles: profile/runtime keys
-  `:bundles`/`:disabled-bundles` with definitions `(:builtin-tools
-  :workspace-instructions :orchestration :mcp :lsp)`. Disabled bundles gate
+  `:bundles`/`:disabled-bundles` with definitions `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`. Disabled bundles gate
   built-in tools, workspace instructions, orchestration/skills/workflows/
   subagents, and MCP/LSP managers, report enabled/disabled definitions via
   `runtime-bundle-report`, and appear in effective config/diagnostics.
 - Local plugin management store and CLI (`src/management/plugins.lisp`,
   default `~/.ailisp-harness/plugins/`, profile `:plugin-directory`/
   `:plugin-directories`, CLI `--plugin-dir`): `plugin list`, `plugin add PATH`
-  or `--system SYSTEM --id ID --factory FACTORY`, `plugin remove ID`, `plugin
-  why ID`, `plugin doctor [ID]`, `plugin reload ID`, `plugin restart ID`, and
+  or `--system SYSTEM --id ID --factory FACTORY`, `plugin remove ID`, `plugin why ID`, `plugin doctor [ID]`, `plugin reload ID`, `plugin restart ID`, and
   `--force`; transactional directory/manifest installs, safe ID/path checks,
   descriptor/duplicate discovery, ASDF/factory/dependency diagnostics, and
   kernel transactional replace/restart.
@@ -1789,8 +1785,7 @@ setup and has not run on a hosted runner yet.
   registers 28 model-facing orchestration tools by default through the standard
   tool registry/executor/permission/audit pipeline: `skill`; `todo_write`,
   `plan_enter`/`exit_plan_mode`, session goals; `task_create/update/query`;
-  `job_list/status/run/run_due`; `subagent_spawn/fork/list/status/wait/message/
-  cancel/interrupt`; and `workflow_list/status/run/resume`.
+  `job_list/status/run/run_due`; `subagent_spawn/fork/list/status/wait/message/cancel/interrupt`; and `workflow_list/status/run/resume`.
 - Layered skills and lazy loading: runtime builds ordered layers from user
   `~/.ailisp-harness/skills`, workspace, project, and profile `:skill-directories`;
   agent creation injects a durable skill-catalog instruction only when skills

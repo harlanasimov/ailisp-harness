@@ -1989,15 +1989,13 @@ All constructors validate their inputs and signal `invalid-llm-message`,
   v2 provider generic; its default method wraps `provider-stream` with
   `legacy-stream-v2-adapter`, which passes native v2 events through and
   upgrades legacy text/finish streams with block boundaries and usage events.
-- `collect-llm-stream` remains compatible and returns `(values text
-  finish-reason usage events)`; `collect-llm-stream-accumulator` drains a stream
+- `collect-llm-stream` remains compatible and returns `(values text finish-reason usage events)`; `collect-llm-stream-accumulator` drains a stream
   into an accumulator (without requiring a terminal finish).
 
 #### Provider protocol, registry, and cancellation
 
 - `llm-provider` has a non-nil symbol `provider-id` and subclasses implement
-  `provider-complete (provider request)` and `provider-stream (provider
-  request)`. `provider-stream-v2` defaults to the legacy adapter; providers may
+  `provider-complete (provider request)` and `provider-stream (provider request)`. `provider-stream-v2` defaults to the legacy adapter; providers may
   specialize it for native v2 streams. Provider primitives are single-attempt;
   they do not retry internally.
 - `provider-registry` maps provider ids to provider instances in registration
@@ -2506,8 +2504,7 @@ authorization fails:
 
 #### Process boundary
 
-`run-tool-process (execution-context program arguments &key directory
-environment timeout)`:
+`run-tool-process (execution-context program arguments &key directory environment timeout)`:
 
 - requires an active permission and an absolute `program` whose canonical
   `truename` is a regular file exactly matching a `process-executables` entry;
@@ -2767,8 +2764,7 @@ runtime and does not alter the agent loop or provider protocol.
   and snapshot import (`session-backend-import-session`). Memory and file
   backends implement the shared persistence backend adapter protocol.
 - `memory-session-backend` keeps per-session event generations and metadata in
-  memory and supports snapshot seeding via `make-memory-session-backend
-  :sessions`; it is the single in-memory storage layer for tests and embedded
+  memory and supports snapshot seeding via `make-memory-session-backend :sessions`; it is the single in-memory storage layer for tests and embedded
   runs without filesystem state.
 - `file-session-backend` is rooted at an absolute directory. New saves write the
   M9 `<id>/genN.sexp` plus `journal.sexp` format; legacy `<id>.sexp` version-1
@@ -2863,8 +2859,7 @@ runtime and does not alter the agent loop or provider protocol.
 
 - `+session-storage-format-version+` is 2. `encode-session-generation` and
   `decode-session-generation` serialize `session-generation` values as
-  `(:ailisp-harness-session :version 2 :id ... :metadata ... :generation ...
-  :events (...) [:checksum "..."])`; checksums use deterministic canonical
+  `(:ailisp-harness-session :version 2 :id ... :metadata ... :generation ... :events (...) [:checksum "..."])`; checksums use deterministic canonical
   printing and FNV-1a 64 over the payload.
 - `migrate-session-data` performs adjacent migrations: version 1 snapshots are
   decoded, converted with `session-log-from-snapshot` (interleaving messages
@@ -3571,8 +3566,7 @@ browser/computer, and worktree operation.
 - `execution-result` carries optional `resource-usage` plus start/completion
   timestamps and duration; `execution-result-usage` extracts normalized
   `:executions :turns :tool-calls :tokens` plus backend metrics
-  (`:cpu-time :wall-clock-time :memory-bytes :disk-bytes :output-bytes
-  :network-bytes :process-count :artifacts`) from the slot or result metadata.
+  (`:cpu-time :wall-clock-time :memory-bytes :disk-bytes :output-bytes :network-bytes :process-count :artifacts`) from the slot or result metadata.
   `function-execution-backend` measures wall-clock duration automatically
   and fills resourceless backends with `:wall-clock-time`; the local process
   handler reports `:wall-clock-time`, `:process-count`, and `:output-bytes`.
@@ -3966,11 +3960,8 @@ construction behind a versioned capability registry.
   `agent-definition-valid-p` provide portable round-trips and hash checks.
 - `agent-registry` registers definitions (ordered, locked), finds latest
   definitions by id, and discovers definitions filtered by capabilities or
-  supported task. `agent-instance` tracks state (`:created :initializing
-  :ready :running :waiting :pausing :paused :stopping :stopped :failed
-  :disposed`) with an explicit transition table, transition history, and data
-  round-trip. `agent-run` tracks status (`:queued :running :paused
-  :recovering :completed :failed :cancelled`), next/remaining turns, checkpoint
+  supported task. `agent-instance` tracks state (`:created :initializing :ready :running :waiting :pausing :paused :stopping :stopped :failed :disposed`) with an explicit transition table, transition history, and data
+  round-trip. `agent-run` tracks status (`:queued :running :paused :recovering :completed :failed :cancelled`), next/remaining turns, checkpoint
   id, pause flag, result, history, and data round-trip.
 - Middleware (`agent-middleware` and `run-agent-middleware-chain`) runs
   `(lambda (context next) ...)` functions in deterministic order by order/name/
@@ -3996,8 +3987,7 @@ construction behind a versioned capability registry.
 - Kernel plugin descriptors validate manifest schema and allowed keys, version
   strings, runtime min/max compatibility ranges, dependency version
   requirements, and service contracts (explicit id and string version).
-  `plugin-descriptor-compatibility-report`/`validate-plugin-descriptor-
-  compatibility` produce structured compatibility issues, and
+  `plugin-descriptor-compatibility-report`/`validate-plugin-descriptor-compatibility` produce structured compatibility issues, and
   `plugin-bundle-report`/`validate-plugin-bundle` check manifest/ASDF bundle
   consistency before `catalog-load-plugin` instantiates a plugin.
 - Generic lifecycle operations `plugin-resolve`, `plugin-install-resources`,
@@ -4613,8 +4603,7 @@ TUI path. New typed conditions are `mcp-authorization-error`,
 - **Safe edit application:** `lsp-edit.lisp` converts UTF-16 positions to
   character offsets (including surrogate pairs), rejects out-of-range/inverted/
   overlapping edits, applies edits deterministically, and checks result size.
-  Manager apply helpers authorize every target with `authorize-tool-path
-  :write` plus selected-server workspace-root containment, reject file
+  Manager apply helpers authorize every target with `authorize-tool-path :write` plus selected-server workspace-root containment, reject file
   create/rename/delete operations, validate open-document versions against the
   edit, read/apply/write through guarded boundaries, and resynchronize open
   server documents. Default server `workspace/applyEdit` responses return
@@ -4668,8 +4657,7 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
   failures through provider error handling, and never include secrets.
   `runtime-model-report` accepts `:refresh-models` and adds
   `:models`, `:model-list-source`, `:model-list-remote-p`, and
-  `:model-list-count`; CLI `models [PROVIDER-ID] [--refresh|--offline]
-  [--json]` auto-refreshes when a credential is available, falls back to the
+  `:model-list-count`; CLI `models [PROVIDER-ID] [--refresh|--offline] [--json]` auto-refreshes when a credential is available, falls back to the
   catalog with a `remote-error` diagnostic on automatic failure, propagates
   errors with explicit `--refresh`, and reports only catalog data with
   `--offline`.
@@ -4718,8 +4706,7 @@ changing the kernel, default TUI path, or M19–M25.4 behavior.
   Helpers provide ping/capabilities/snapshot/follow with last-cursor tracking.
 - CLI adds `serve socket [--port N]` (requires auth token like `serve control`,
   binds `127.0.0.1`, prints the listening line with actual port, runs until
-  stopped) and `remote` (`ping|capabilities|snapshot|follow|approvals|questions|
-  request METHOD [--params-file FILE]`) over loopback with token requirement and
+  stopped) and `remote` (`ping|capabilities|snapshot|follow|approvals|questions|request METHOD [--params-file FILE]`) over loopback with token requirement and
   remote-code-to-exit-code mapping. Control host capabilities advertise
   `:remote-control`, `:socket-client`, `:model-routing`, and
   `:provider-capability-catalog`. This is not multi-user/TLS deployment; remote
@@ -4774,9 +4761,7 @@ case-sensitivity option), `:errors`/`:inspect/error-codes` (the error-code
 reference), and `:diagnostics/report` (runtime info, protocol version, health
 `:ok`, capabilities, diagnostics summary, and error codes). Capabilities
 advertise `:session-projections`, `:session-search`, `:error-codes`, and
-`:diagnostics-report`. The CLI exposes these as `sessions projection SESSION-ID
-[--with-messages] [--with-trace]`, `sessions search SESSION-ID TEXT
-[--case-sensitive]`, `errors`, and `diagnostics report`.
+`:diagnostics-report`. The CLI exposes these as `sessions projection SESSION-ID [--with-messages] [--with-trace]`, `sessions search SESSION-ID TEXT [--case-sensitive]`, `errors`, and `diagnostics report`.
 
 #### OTLP/HTTP JSON log exporter
 
@@ -4910,8 +4895,7 @@ runtime, and capability modules never import it.
   old default empty tool executor path for assembled profiles.
 - `runtime-effective-config` returns sanitized configuration (environment entry
   names and HTTP header names only, never header/env values) plus live prompt
-  sections, registered tools, skills, and manager diagnostics. CLI `config
-  dump`, `schema dump`, and `diagnostics` append runtime effective config,
+  sections, registered tools, skills, and manager diagnostics. CLI `config dump`, `schema dump`, and `diagnostics` append runtime effective config,
   schema, and live diagnostics respectively.
 - Profile v2 supports `:workspace-root`, `:workspace-directory`,
   `:additional-roots`, `:sandbox-mode`, `:approval-policy`,
@@ -5058,8 +5042,7 @@ and terminal users without adding a second runtime:
 
 - **NDJSON renderer:** `cli-json-renderer` subclasses the event renderer and
   emits one versioned envelope per control event
-  (`{"schema":"ailisp-harness.run.event","version":1,"type":...,
-  "sequence":...,"run_id":...,"data":...}`). `cli-json-value` normalizes Lisp
+  (`{"schema":"ailisp-harness.run.event","version":1,"type":..., "sequence":...,"run_id":...,"data":...}`). `cli-json-value` normalizes Lisp
   plists/keywords/t as snake_case objects/strings/booleans; errors become
   `cli.error` envelopes and preserve exit codes. `run -` reads bounded stdin;
   `--session-id` aliases `--session`. Schema documented in
@@ -5071,17 +5054,14 @@ and terminal users without adding a second runtime:
   cut sequences. Control host adds `:session/update`, `:session/fork`,
   `:session/export`, `:session/replay`, `:agent/context`, and `:agent/compact`
   methods with additive capabilities; session summaries include title/lineage
-  and backend-derived activity time. CLI adds `sessions update/fork/export/
-  replay/pick`, `--title/--format/--cut-sequence/--output`, `chat
-  --pick-session`, `run`/`chat --continue`, and `--compact`.
+  and backend-derived activity time. CLI adds `sessions update/fork/export/replay/pick`, `--title/--format/--cut-sequence/--output`, `chat --pick-session`, `run`/`chat --continue`, and `--compact`.
 - **Context/model visibility:** `agent-context-report` reports estimated
   tokens, pressure, budget, usage anchors, compaction policy/count/last event;
   `runtime-model-report` reports redacted provider summary, credential
   availability, capability catalog/context limits, reasoning effort, and
   provider model-list metadata; `runtime-prompt-report` reports prompt
   digest/sections and workspace instruction-chain sources/content. CLI
-  `context`/`model` and slash `/context`/`/model` render these; `context
-  SESSION-ID` also estimates session message tokens/pressure using the runtime
+  `context`/`model` and slash `/context`/`/model` render these; `context SESSION-ID` also estimates session message tokens/pressure using the runtime
   budget registry. CLI `models` renders catalog/remote provider models with
   text or JSON output.
 - **Provider/model config:** profile/provider `:model-capabilities` accepts
@@ -5137,9 +5117,7 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   legacy `$HOME/.ailisp-harness/workflows`, and/or fallback
   `~/.config/ailisp-harness/workflows`), alongside workspace and
   `:workflow-directories`. `load-workflow-file` safely reads a single
-  `workflows/<id>/workflow.sexp` `(:id :description :steps :metadata
-  :max-turns)` plist with `:steps` entries using `:id :description :prompt
-  :skill-id :max-turns :metadata` under `*read-eval* nil` and keyword package.
+  `workflows/<id>/workflow.sexp` `(:id :description :steps :metadata :max-turns)` plist with `:steps` entries using `:id :description :prompt :skill-id :max-turns :metadata` under `*read-eval* nil` and keyword package.
   Later directories override earlier definitions. Execution stays sequential
   through `run-orchestration-workflow`/`resume-orchestration-workflow`, which
   require an explicit provider id and model and reuse the runtime agent factory;
@@ -5148,8 +5126,7 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
 - **Subagents/jobs:** managed subagents use the runtime's tool registry/executor
   plus the parent agent's provider/model, enforce `:subagent-max-active`/
   `:subagent-max-depth`, and use the resolved state `subagent-sessions/`
-  directory for a file session backend by default (`:subagent-session-directory
-  nil` selects memory). Jobs are registered as runtime templates
+  directory for a file session backend by default (`:subagent-session-directory nil` selects memory). Jobs are registered as runtime templates
   (`runtime-register-job`) and ticked via `job_run_due`; schedules remain
   in-memory and caller-driven.
 - **Control/CLI/TUI:** control host adds `:orchestration` to session
@@ -5209,8 +5186,7 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   secrets. Dumps expose layer provenance, effective plist, runtime config, and
   schema without environment/header values.
 - **Bundles:** runtime config adds `:bundles`/`:disabled-bundles` with default
-  definitions `(:builtin-tools :workspace-instructions :orchestration :mcp
-  :lsp)`. `make-runtime` consults `runtime-config-bundle-enabled-p` before
+  definitions `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`. `make-runtime` consults `runtime-config-bundle-enabled-p` before
   registering built-in tools, loading workspace instructions, building
   skills/workflows/subagents/orchestration tools, and creating MCP/LSP managers;
   `runtime-bundle-report` and diagnostics render enabled/disabled definitions.
@@ -5226,8 +5202,7 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   transactionally (temp directory + replacement, optional `:force`),
   `plugin-install-system` writes a safe manifest for an existing ASDF system,
   and `plugin-remove`/`plugin-why`/`plugin-doctor` validate IDs and report
-  descriptor/system/factory/dependency/loaded/registered status. CLI `plugin
-  list/add/remove/why/doctor/reload/restart` resolves the store, loads the
+  descriptor/system/factory/dependency/loaded/registered status. CLI `plugin list/add/remove/why/doctor/reload/restart` resolves the store, loads the
   profile kernel when needed, and uses `kernel-replace-plugin`/
   `kernel-register-plugin`/`kernel-start-plugin` for transactional lifecycle
   operations.

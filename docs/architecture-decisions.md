@@ -1046,8 +1046,7 @@ ambiguous.
 - Event payloads currently include full requests/responses and normalized tool
   arguments; redaction/size/spill policy is deferred to later context/tool work.
 
-## ADR-0035: Explicit turn/step state machine with hooks, controls, and
-agent-owned retries
+## ADR-0035: Explicit turn/step state machine with hooks, controls, and agent-owned retries
 
 **Status:** Accepted (M8)
 
@@ -2245,8 +2244,7 @@ compaction/spill/artifact settings). `make-runtime` builds and wires prompt
 registry, instruction loader, budget registry, policies, content store, skill
 registry, tool registry/executor with sandbox policy, and starts MCP/LSP
 managers with per-server error isolation. Runtime context keys expose the
-runtime, tool registry, and executor for plugin contributions. `runtime-create-
-agent` constructs agents with the runtime registry/executor, a per-model token
+runtime, tool registry, and executor for plugin contributions. `runtime-create-agent` constructs agents with the runtime registry/executor, a per-model token
 meter and `context-governor`, combined prompt sections, and synced workspace
 instructions. Control-host `:agent-factory` handling is extended so the host
 prepares durable session handles/logs/hooks and passes them to factories; CLI
@@ -2384,8 +2382,7 @@ governor, runtime assembly, and providers package:
   `--session-id` aliases `--session`. Envelope schema is documented in
   `docs/json-events.md`. Interactive approvals/questions remain fail-closed in
   JSON mode.
-- Add session metadata update and transcript export (`session-handle-update-
-  metadata`, `session-handle-export-data`, `session-handle-export-markdown`)
+- Add session metadata update and transcript export (`session-handle-update-metadata`, `session-handle-export-data`, `session-handle-export-markdown`)
   that rematerialize/export from the event log rather than mutating projections,
   preserving generation/lineage/cut-sequence provenance and encoded events.
   Extend control-host summaries/detail with title/lineage and add additive
@@ -2865,8 +2862,7 @@ M19–M25.4 behavior.
   tool counts and token sums; aggregation temporality cumulative) from session
   events. Trace/metric endpoints derive sibling `/v1/traces`/`/v1/metrics` paths
   from a `/v1/logs` endpoint or can be configured/validated explicitly. Exports
-  are one synchronous POST per signal; CLI `export otlp --signal logs|traces|
-  metrics` preserves the log default. No protobuf/gRPC, async retry queue,
+  are one synchronous POST per signal; CLI `export otlp --signal logs|traces|metrics` preserves the log default. No protobuf/gRPC, async retry queue,
   generic per-tool-call spans, or distributed context propagation is added.
 
 **Consequences:**
@@ -3465,8 +3461,7 @@ not replace them.
 - Add a runtime capability registry and `runtime-capability-plugin` in
   `ailh-runtime`. Capabilities are registered with versioned contracts
   and context-injected factories/values; capability plugins register on
-  start, unregister on stop, and report health. `register-default-runtime-
-  capabilities` provides defaults for prompt registry, content/attachment
+  start, unregister on stop, and report health. `register-default-runtime-capabilities` provides defaults for prompt registry, content/attachment
   stores, security manager, execution service/execution, tool registry/executor,
   model gateway, and agent manager. `make-runtime` builds/resolves these through
   the registry (accepting custom registry/manager/persistence service), updates
@@ -3560,8 +3555,7 @@ existing sequential workflow APIs and M23 product tool behavior compatible.
     cancellation, and reverse-order compensation on failure/cancel/budget/
     denial.
   - Durable events (`:workflow-version`) record run/activity/retry/waiting/
-    compensation/approval/signal events and support `project-workflow-version-
-    runs`; timer activities wait until `:now` reaches `:due-at`, signal
+    compensation/approval/signal events and support `project-workflow-version-runs`; timer activities wait until `:now` reaches `:due-at`, signal
     activities wait for `workflow-version-signal`, and approval activities wait
     for `workflow-version-decide` or an approval hook. Resuming rejects a
     workflow whose version/hash differs from the pinned run definition
@@ -3717,8 +3711,7 @@ resource limits.
 - Add revocation policies to capabilities (`:prevent-new` default,
   `:cancel-active`, `:terminate-active`) with `revoke-capability` accepting a
   per-call override and `register-capability-revocation-listener`/
-  `unregister-capability-revocation-listener` notifying `(capability policy
-  reason)` after state commits. `execution-service` installs a listener that
+  `unregister-capability-revocation-listener` notifying `(capability policy reason)` after state commits. `execution-service` installs a listener that
   calls new `execution-service-cancel-capability`, which invokes backend
   `cancel-execution`/`terminate-execution` hooks for matching active requests
   and isolates per-backend errors.
@@ -6409,8 +6402,7 @@ reintroduce cross-cutting changes into the old monoliths.
 **Status:** Accepted (R6-06)
 
 **Context:** After R6-01 through R6-05, the architecture still retained two
-explicit temporary dependency exceptions: `ailh-builtins ->
-ailh-execution-adapters` (builtins called the concrete advanced execution
+explicit temporary dependency exceptions: `ailh-builtins -> ailh-execution-adapters` (builtins called the concrete advanced execution
 facade directly) and `ailh-integrations -> ailh-llm-providers` (MCP/LSP
 integrations imported HTTP transport and secret redaction symbols through the
 provider package). R6-06 requires removing the temporary allowlist, passing the
@@ -6715,8 +6707,7 @@ list also contained duplicate `application-service-orchestration` and
   boundary (`%with-service-control-errors`) for the control-host follow/
   subscribe/poll/request/dispatch/result operations and public control client/
   server/connect/default-call operations, preserving code/reason/details/cause
-  and resync cursor/earliest or remote response fields. `application-service-
-  context-report` signals the service-owned unknown-session condition.
+  and resync cursor/earliest or remote response fields. `application-service-context-report` signals the service-owned unknown-session condition.
 - Add service-owned wrappers `service-read-profile-file`,
   `service-format-health-report`, and `service-format-plugin-report` in
   `src/services/profile.lisp` and `application-management.lisp`, delegating
@@ -6815,8 +6806,7 @@ and `ailh-services` (183 exports) had no reviewed growth ceiling.
 **Consequences:**
 
 - The package graph loses three edges (`ailh-control -> ailh-orchestration`,
-  `ailh-agent-lifecycle -> ailh-agent-protocol`, `ailh-builtins ->
-  ailh-telemetry`) and becomes 37 packages, 208 edges, 0 cycles, with 5362
+  `ailh-agent-lifecycle -> ailh-agent-protocol`, `ailh-builtins -> ailh-telemetry`) and becomes 37 packages, 208 edges, 0 cycles, with 5362
   export entries, 400 production source files, and 103930 production lines.
   `ailh-control.asd` drops to nine direct system dependencies and
   `ailh-agent-lifecycle.asd` to six.
@@ -7328,8 +7318,7 @@ only the core protocol belongs to this system.
   behavior unchanged.
 - Update every `:depends-on`, loader list, compile/coverage script,
   architecture/package-graph test, and active documentation reference to the
-  new system name. Remove the now-empty `("ailh-execution" .
-  "ailh-execution-core")` exception from the system-boundary test so every
+  new system name. Remove the now-empty `("ailh-execution" . "ailh-execution-core")` exception from the system-boundary test so every
   production system except the intentional `ailh-foundation` bundle owns a
   same-named package.
 - Historical ADRs, architecture history, and older release-note entries retain
@@ -7340,8 +7329,7 @@ only the core protocol belongs to this system.
 - ASDF system, package, source directory, and ownership naming now align for
   the execution core; the system-boundary test no longer needs a production
   exception for it.
-- This is a hard switch for external ASDF consumers: `(:depends-on
-  "ailh-execution")` must become `(:depends-on "ailh-execution-core")`. No
+- This is a hard switch for external ASDF consumers: `(:depends-on "ailh-execution")` must become `(:depends-on "ailh-execution-core")`. No
   package or runtime API changes; package edges, exports, source counts, and
   line counts remain 37 packages, 209 edges, 0 cycles, 5381 exports, 401
   production files, and 104588 production lines.

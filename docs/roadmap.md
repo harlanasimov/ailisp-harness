@@ -1138,8 +1138,7 @@ Delivered:
   empty default tool executor. MCP/LSP managers auto-start with per-server
   error isolation, diagnostics, tool filtering, and idempotent teardown.
 - CLI `config dump`/`schema dump`/`diagnostics` include effective runtime
-  config, runtime schema, and live runtime diagnostics; `headless-profile-
-  runtime` is exposed and CLI-owned runtimes are closed at command teardown.
+  config, runtime schema, and live runtime diagnostics; `headless-profile-runtime` is exposed and CLI-owned runtimes are closed at command teardown.
 - New FiveAM suite `:ailh-runtime-m19` (`t/runtime-m19-tests.lisp`,
   97 checks) covering config validation/schema/redaction, mock MCP tool loop,
   plugin-style tool registration through context keys, workspace instructions,
@@ -1446,8 +1445,7 @@ M23 delivered:
   job templates (`runtime-register-job`) are synced into per-session job
   managers; CLI/slash projections (`orchestration`, `/plan`, `/todos`,
   `/goal`, `/tasks`, `/jobs`) render the same durable state.
-- **M23.3 Bounded subagents:** `subagent_spawn/fork/list/status/wait/message/
-  cancel/interrupt` tools reuse the delegated agent/tool/sandbox pipeline,
+- **M23.3 Bounded subagents:** `subagent_spawn/fork/list/status/wait/message/cancel/interrupt` tools reuse the delegated agent/tool/sandbox pipeline,
   enforce runtime `:subagent-max-active`/`:subagent-max-depth`, support optional
   file-backed child session storage (`:subagent-session-directory`), append
   parent-visible `:subagent` events, and expose `/subagents` list/cancel/
@@ -1455,8 +1453,7 @@ M23 delivered:
 - **M23.4 Workflow productization:** safe `workflows/<id>/workflow.sexp`
   descriptors load from workspace/user/`:workflow-directories` (later
   directories override earlier) with sequential steps, skill injection,
-  structured outputs, and durable run/step events; `workflow_list/status/run/
-  resume` tools, `workflows list/run/resume/status` CLI, `/workflow`, and
+  structured outputs, and durable run/step events; `workflow_list/status/run/resume` tools, `workflows list/run/resume/status` CLI, `/workflow`, and
   control methods share `run-orchestration-workflow`/
   `resume-orchestration-workflow`; cancellation after a step and durable resume
   replay deterministically.
@@ -1530,8 +1527,7 @@ M24 delivered:
   `--force`/`--system`/`--id`/`--factory`, kernel transactional replace/restart,
   and clear diagnostics for missing ASDF systems/factories/dependencies.
 - **M24.3 Default bundles:** runtime config `:bundles`/`:disabled-bundles`
-  default to `(:builtin-tools :workspace-instructions :orchestration :mcp
-  :lsp)`, gate built-in tool registration, workspace instructions, skill/
+  default to `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`, gate built-in tool registration, workspace instructions, skill/
   workflow/subagent/orchestration runtime tools, and MCP/LSP managers, and
   report enabled/disabled definitions through `runtime-bundle-report` and
   diagnostics/effective config.
