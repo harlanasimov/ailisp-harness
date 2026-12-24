@@ -306,3 +306,86 @@
         (is (search "SIMPLE-ERROR" (getf step-data :condition-type)))
         (is (search "condition=" rendered))
         (is (search "boom" rendered))))))
+
+(test control-kernel-diagnostics-expose-service-graph-states-and-contributions
+  (let* ((kernel (make-kernel))
+         (tool (make-tool-definition :id :control-tool :description "control"))
+         (provider (make-service-activation-plugin
+                    :provider
+                    :provided-services '((:id :control/service :value :ok))))
+         (waiting (make-service-activation-plugin
+                   :waiting
+                   :required-service-injections '(:missing/service)))
+         (contributor (make-kernel-v2-plugin
+                       :contributor
+                       :on-start
+                       (lambda (plugin context)
+                         (declare (ignore plugin context))
+                         (plugin-contribute :tool :control-tool tool))))
+         (plane (make-control-plane))
+         (host (make-control-host :plane plane :auth-token "secret")))
+    (control-kernel-register plane :main kernel)
+    (kernel-register-plugin kernel provider)
+    (kernel-register-plugin kernel waiting)
+    (kernel-register-plugin kernel contributor)
+    (kernel-start kernel)
+    (let* ((data (kernel-data plane :main))
+           (states (kernel-plugin-states-data plane :main))
+           (graph (kernel-service-graph-data plane :main))
+           (contributions (kernel-scoped-contributions-data plane :main))
+           (diagnostics
+             (ailh-control:control-host-diagnostics host :kernel-id :main))
+           (issues (getf diagnostics :issues))
+           (health (getf diagnostics :health))
+           (waiting-issue
+             (find-if (lambda (issue)
+                        (and (eq :waiting (getf issue :plugin-id))
+                             (eq :waiting-for-services (getf issue :issue))))
+                      issues))
+           (waiting-state (find :waiting states
+                                :key (lambda (entry) (getf entry :id))))
+           (contributor-scope (find :contributor contributions
+                                    :key (lambda (entry)
+                                           (getf entry :plugin-id)))))
+      (is (equal states (getf data :plugin-states)))
+      (is (eq :waiting (getf waiting-state :status)))
+      (is (getf waiting-state :waiting-p))
+      (is (find :missing/service (getf graph :services)
+                :key (lambda (entry) (getf entry :id))))
+      (is (equal graph (getf data :service-graph)))
+      (is (equal contributions (getf data :scoped-contributions)))
+      (is (find :control-tool
+                (getf contributor-scope :contributions)
+                :key (lambda (entry) (getf entry :id))))
+      (is (not (getf health :ok)))
+      (is (member :waiting (getf health :waiting-plugins)))
+      (is (getf diagnostics :service-graph))
+      (is (getf diagnostics :scoped-contributions))
+      (is (not (null issues)))
+      (is (not (null waiting-issue)))
+      (is (not (null (getf waiting-issue :waiting-reasons))))
+      (is (not (null (getf waiting-issue :service-providers))))
+      (is (search "services (2)" (render-kernel plane :main)))
+      (is (search "waiting reasons:" (render-plugins plane :main)))
+      (let* ((graph-result
+               (control-host-result
+                (control-host-request host :inspect/kernel-service-graph)))
+             (state-result
+               (control-host-result
+                (control-host-request host :inspect/kernel-plugin-states)))
+             (contribution-result
+               (control-host-result
+                (control-host-request host :inspect/kernel-contributions))))
+        (is (equal graph graph-result))
+        (is (equal states state-result))
+        (is (equal contributions contribution-result)))
+      (let* ((report
+               (control-host-result
+                (control-host-request host :diagnostics/report)))
+             (kernel-diagnostics (getf report :diagnostics)))
+        (is (not (getf report :ok)))
+        (is (getf report :health))
+        (is (getf kernel-diagnostics :service-graph))
+        (is (member :waiting
+                    (getf (getf kernel-diagnostics :health)
+                          :waiting-plugins)))))))

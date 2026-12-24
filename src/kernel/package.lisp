@@ -137,6 +137,9 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-snapshot-plugins
    #:kernel-snapshot-start-order
    #:kernel-snapshot-context-keys
+   #:kernel-snapshot-plugin-states
+   #:kernel-snapshot-service-graph
+   #:kernel-snapshot-scoped-contributions
    #:describe-plugin
    #:describe-kernel
    ;; Plugin descriptors, catalog, and loader

@@ -228,7 +228,7 @@ activation and scoped contributions resolve through consumers.
 | AP1-03 | Integrate dynamic lifecycle operations (`start`, `stop`, `unload`, `replace`, `upgrade`) with service dependencies and consumer notification; expose waiting/provider reasons in snapshot and health output. | P0 | M | AP1-02 | Dynamic replacement either rebinds consumers or fails explicitly; health/doctor explains waiting or degradation; existing lifecycle tests pass. | Done |
 | AP1-04 | Add child context/scope support with parent lookup, local service override, and deterministic scope disposal; preserve current root context behavior. | P0 | L | AP1-02 | Child-scope overrides affect only that scope and unwind to parent state; concurrent access and failure cleanup are tested. | Done |
 | AP1-05 | Wire `plugin-contribute` namespaces (`:tool`, `:prompt`, `:provider`, `:skill`) into scoped registry resolution with explicit precedence, conflict, replace, and disposal semantics. | P0 | M | AP1-04 | Contributions are visible in the owning scope, invisible elsewhere, and removed on stop/unload; M19/M24/M34 behavior remains compatible. | Done |
-| AP1-06 | Extend kernel introspection/control diagnostics with effective service graph, plugin states, waiting reasons, scoped contributions, and degraded health details. | P1 | S | AP1-03, AP1-05 | CLI/control can read structured data and explain actionable failures. | Planned |
+| AP1-06 | Extend kernel introspection/control diagnostics with effective service graph, plugin states, waiting reasons, scoped contributions, and degraded health details. | P1 | S | AP1-03, AP1-05 | CLI/control can read structured data and explain actionable failures. | Done |
 
 Delivered AP1-01:
 
@@ -333,6 +333,35 @@ Delivered AP1-05:
 - Tests cover visibility/isolation, target-scope cleanup on stop/unload,
   duplicate/`:replace`, validation failures, and no leaked contributions after
   failed starts. Existing M19/M24/M34 behavior remains compatible.
+
+Delivered AP1-06:
+
+- `kernel-snapshot` now carries `kernel-snapshot-plugin-states`,
+  `kernel-snapshot-service-graph`, and `kernel-snapshot-scoped-contributions`.
+  Plugin states include status, waiting/degraded flags and reasons, provider
+  diagnostics, dependencies, and service contracts. The service graph lists
+  effective services (availability, availability reason, provider/status,
+  contract versions, dependencies, scope), provider/dependency/consumer edges,
+  and missing required/optional consumer diagnostics. Scoped contributions
+  summarize scope paths, plugin ownership, and namespace/id/owner entries.
+- `kernel-health-check` adds actionable `:issues` entries for waiting,
+  degraded, unhealthy, and degraded-health plugins with reasons and provider
+  details. `describe-kernel` renders services, missing required services, and
+  contribution scope counts.
+- Control inspection exposes `:plugin-states`, `:service-graph`, and
+  `:scoped-contributions` in `kernel-data`, adds
+  `kernel-plugin-states-data`/`kernel-service-graph-data`/
+  `kernel-scoped-contributions-data`, and adds query methods
+  `:inspect/kernel-plugin-states`, `:inspect/kernel-service-graph`, and
+  `:inspect/kernel-contributions`. `control-host-diagnostics` and
+  `:diagnostics/report` include structured health, service graph, plugin
+  states, scoped contributions, and merged actionable issues; `render-kernel`
+  and `render-plugins` show services and waiting/degraded/provider details.
+- Management health summaries and CLI `health`/`diagnostics summary` expose the
+  new fields and render service/contribution/health details.
+- Fixes a stale shared-list sort bug in `%active-plugins-in-stop-order` that
+  could replace a plugin reference when waiting plugins coexisted with
+  contributions during reconciliation.
 
 Exit gate AP1:
 

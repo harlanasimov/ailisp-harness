@@ -905,6 +905,14 @@ namespace before registration and invalid values signal
 created with `:scope` resolve scoped contributions over local definitions and
 fall back to local definitions after the attached scope is disposed.
 
+`make-kernel-snapshot` and control/CLI diagnostics expose plugin states
+(`:plugin-states`), the effective service graph (`:service-graph`, including
+provider/dependency/consumer edges and missing required/optional services), and
+scoped contribution summaries (`:scoped-contributions`). Kernel health issues
+detail waiting/degraded/unhealthy plugins with reasons and provider
+diagnostics; `describe-kernel`, `render-kernel`, `render-plugins`, `health`, and
+`diagnostics summary` render those details.
+
 ```lisp
 (let* ((catalog (ailh-kernel:make-plugin-catalog
                  :descriptors
@@ -1193,7 +1201,7 @@ Requests and responses use a list of properties that can be safely serialized. I
 
 - `:agent/create/list/get/remove/prompt/steer/followup/cancel`
 - `:approval/list/decide`, `:question/ask/list/answer`
-- `:inspect/kernel`, `:inspect/plugins`, `:inspect/kernel-config`, `:inspect/kernel-config-schema`, `:inspect/kernel-services`, `:inspect/kernel-transactions`, `:inspect/store-sessions`, `:inspect/store-session`, `:inspect/agents`, `:inspect/agent-trace`
+- `:inspect/kernel`, `:inspect/plugins`, `:inspect/kernel-config`, `:inspect/kernel-config-schema`, `:inspect/kernel-services`, `:inspect/kernel-plugin-states`, `:inspect/kernel-service-graph`, `:inspect/kernel-contributions`, `:inspect/kernel-transactions`, `:inspect/store-sessions`, `:inspect/store-session`, `:inspect/agents`, `:inspect/agent-trace`
 
 Protocol features: local bearer token, event ring buffer and cursor reconnection (if it falls behind, `resync-required` will be returned and the snapshot needs to be taken again), asynchronous operation, approval/question and answer waiting, stdio and TCP transmission that only binds `127.0.0.1`. Can be used directly in Lisp:
 

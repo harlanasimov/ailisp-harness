@@ -10,6 +10,10 @@
                 #:kernel-snapshot-plugins
                 #:kernel-snapshot-start-order
                 #:kernel-snapshot-context-keys
+                #:kernel-snapshot-plugin-states
+                #:kernel-snapshot-service-graph
+                #:kernel-snapshot-scoped-contributions
+                #:kernel-health-check
                 #:plugin-info-id
                 #:plugin-info-name
                 #:plugin-info-version
@@ -263,6 +267,9 @@
    ;; Kernel and plugin inspection
    #:kernel-data
    #:plugins-data
+   #:kernel-plugin-states-data
+   #:kernel-service-graph-data
+   #:kernel-scoped-contributions-data
    #:render-kernel
    #:render-plugins
    ;; Configuration, services, and transaction inspection

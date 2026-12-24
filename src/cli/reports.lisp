@@ -289,9 +289,16 @@
 (defun cli-format-diagnostics-summary (data)
   "Format diagnostics DATA (raw diagnostics or report) as readable readiness text."
   (let* ((runtime (or (getf data :runtime-assembly) (getf data :runtime)))
+         (control-data (or (getf data :diagnostics) data))
          (readiness (and runtime (getf runtime :readiness)))
          (mcp (and readiness (getf readiness :mcp)))
          (web (and readiness (getf readiness :web)))
+         (kernel-health (and (listp control-data)
+                             (getf control-data :health)))
+         (service-graph (and (listp control-data)
+                             (getf control-data :service-graph)))
+         (plugin-states (and (listp control-data)
+                             (getf control-data :plugin-states)))
          (issues (append (copy-list (getf data :issues))
                          (copy-list (getf (getf data :diagnostics) :issues))
                          (copy-list (and runtime (getf runtime :issues))))))
@@ -330,6 +337,38 @@
                       ((getf search :credential-available-p) "available")
                       (t "missing"))
                     (getf search :message)))))
+      (when plugin-states
+        (format stream "Plugin states (~D):~%" (length plugin-states))
+        (dolist (state plugin-states)
+          (format stream "  ~A [~A] waiting=~A degraded=~A~%"
+                  (%cli-diagnostic-id-string (getf state :id))
+                  (getf state :status)
+                  (if (getf state :waiting-p) "yes" "no")
+                  (if (getf state :degraded-p) "yes" "no"))))
+      (when kernel-health
+        (format stream "Kernel health: ~A waiting=~D degraded=~D~%"
+                (if (getf kernel-health :ok) "ok" "degraded")
+                (length (getf kernel-health :waiting-plugins))
+                (length (getf kernel-health :degraded-plugins)))
+        (dolist (issue (getf kernel-health :issues))
+          (format stream "  health issue [~A] ~A~%"
+                  (getf issue :issue)
+                  (or (getf issue :message)
+                      (getf issue :plugin-id)))))
+      (when service-graph
+        (let ((services (getf service-graph :services))
+              (missing-required (getf service-graph :missing-required))
+              (missing-optional (getf service-graph :missing-optional)))
+          (format stream "Service graph: ~D service(s), ~D edge(s), ~D missing required, ~D missing optional~%"
+                  (length services)
+                  (length (getf service-graph :edges))
+                  (length missing-required)
+                  (length missing-optional))
+          (dolist (service services)
+            (unless (getf service :available-p)
+              (format stream "  service ~A unavailable: ~A provider=~A~%"
+                      (getf service :id) (getf service :reason)
+                      (getf service :provider-id))))))
       (if (null issues)
           (format stream "Issues: none~%")
           (progn

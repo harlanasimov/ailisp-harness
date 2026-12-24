@@ -166,7 +166,8 @@ Calls PLUGIN-HEALTH for active plugins and isolates errors as :UNHEALTHY
 entries. Waiting plugins are reported :DEGRADED without invoking
 PLUGIN-HEALTH; plugins with missing optional services are reported :DEGRADED
 instead of :HEALTHY. Each entry includes waiting/degraded reasons and service
-provider diagnostics."
+provider diagnostics, and :ISSUES contains actionable problem plists derived
+from waiting, degraded, and unhealthy entries."
   (check-type kernel kernel)
   (let* ((plugins (if plugin-id
                       (list (%require-plugin kernel plugin-id))
@@ -217,6 +218,7 @@ provider diagnostics."
                          (and (not (eq (getf entry :status) :waiting))
                               (eq (getf entry :health) :degraded)))
                   collect (getf entry :id))
+          :issues (%kernel-health-issues entries)
           :plugins entries)))
 
 (defun kernel-upgrade-plugin (kernel plugin-id new-plugin &key from-version)

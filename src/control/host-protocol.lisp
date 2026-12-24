@@ -235,6 +235,15 @@
      (kernel-config-schema-data (control-host-plane host) (%param params :kernel-id nil)))
     (:inspect/kernel-services
      (kernel-services-data (control-host-plane host) (%param params :kernel-id nil)))
+    (:inspect/kernel-plugin-states
+     (kernel-plugin-states-data (control-host-plane host)
+                                (%param params :kernel-id nil)))
+    (:inspect/kernel-service-graph
+     (kernel-service-graph-data (control-host-plane host)
+                                (%param params :kernel-id nil)))
+    (:inspect/kernel-contributions
+     (kernel-scoped-contributions-data (control-host-plane host)
+                                       (%param params :kernel-id nil)))
     (:inspect/kernel-transactions
      (kernel-transactions-data (control-host-plane host) (%param params :kernel-id nil)))
     (:inspect/store-sessions

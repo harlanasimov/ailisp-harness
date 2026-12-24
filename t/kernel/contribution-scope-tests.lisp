@@ -169,3 +169,78 @@
     (is (null (provider-registry-find
                (make-provider-registry :scope (kernel-root-scope kernel))
                :bad)))))
+
+(test kernel-snapshot-exposes-service-graph-plugin-states-and-contributions
+  (let* ((kernel (make-kernel))
+         (tool (make-tool-definition :id :graph-tool :description "graph"))
+         (skill (make-skill :id :graph-skill :instructions "graph"))
+         (provider (make-service-activation-plugin
+                    :provider
+                    :provided-services
+                    '((:id :demo/service :value :demo
+                      :contract-version "1.2"))))
+         (consumer (make-service-activation-plugin
+                    :consumer
+                    :required-service-injections
+                    '((:id :demo/service :contract-version "1.0"))
+                    :optional-service-injections '(:optional/service)))
+         (waiting (make-service-activation-plugin
+                   :waiting
+                   :required-service-injections '(:missing/service)))
+         (contributor (make-kernel-v2-plugin
+                       :contributor
+                       :on-start
+                       (lambda (plugin context)
+                         (declare (ignore plugin context))
+                         (plugin-contribute :tool :graph-tool tool)
+                         (plugin-contribute
+                          :skill :graph-skill skill
+                          :scope (kernel-root-scope (current-kernel)))))))
+    (kernel-register-plugin kernel provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-register-plugin kernel waiting)
+    (kernel-register-plugin kernel contributor)
+    (kernel-start kernel)
+    (let* ((snapshot (make-kernel-snapshot kernel))
+           (graph (kernel-snapshot-service-graph snapshot))
+           (states (kernel-snapshot-plugin-states snapshot))
+           (contributions (kernel-snapshot-scoped-contributions snapshot))
+           (demo-service (find :demo/service (getf graph :services)
+                               :key (lambda (entry) (getf entry :id))))
+           (missing-service (find :missing/service (getf graph :services)
+                                  :key (lambda (entry) (getf entry :id))))
+           (consumer-state (find :consumer states
+                                 :key (lambda (entry) (getf entry :id))))
+           (waiting-state (find :waiting states
+                                :key (lambda (entry) (getf entry :id))))
+           (root-scope (find ":KERNEL" contributions
+                             :key (lambda (entry) (getf entry :name))
+                             :test #'string=))
+           (plugin-scope (find :contributor contributions
+                               :key (lambda (entry) (getf entry :plugin-id)))))
+      (is (getf demo-service :available-p))
+      (is (string= "1.2" (getf demo-service :contract-version)))
+      (is (eq :provider (getf demo-service :provider-id)))
+      (is (eq :provider-missing (getf missing-service :reason)))
+      (is (find-if (lambda (edge)
+                     (and (eq :demo/service (getf edge :from))
+                          (eq :consumer (getf edge :to))
+                          (eq :requires (getf edge :kind))))
+                   (getf graph :edges)))
+      (is (not (null (getf graph :missing-required))))
+      (is (eq :consumer (getf (first (getf graph :missing-optional))
+                              :plugin-id)))
+      (is (eq :waiting (getf waiting-state :status)))
+      (is (getf waiting-state :waiting-p))
+      (is (not (null (getf waiting-state :waiting-reasons))))
+      (is (eq :degraded (getf consumer-state :status)))
+      (is (getf consumer-state :degraded-p))
+      (is (not (null (getf consumer-state :degraded-reasons))))
+      (is (find :skill (getf root-scope :contributions)
+                :key (lambda (entry) (getf entry :namespace))))
+      (is (find :graph-skill (getf root-scope :contributions)
+                :key (lambda (entry) (getf entry :id))))
+      (is (find :tool (getf plugin-scope :contributions)
+                :key (lambda (entry) (getf entry :namespace))))
+      (is (find :graph-tool (getf plugin-scope :contributions)
+                :key (lambda (entry) (getf entry :id)))))))

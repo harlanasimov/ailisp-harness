@@ -133,7 +133,11 @@
       (multiple-value-bind (code output error)
           (cli-run (append '("diagnostics") profile-args))
         (is (zerop code) "diagnostics failed: ~A" error)
-        (is (search "ISSUES" output)))
+        (is (search "ISSUES" output))
+        (is (search "SERVICE-GRAPH" output))
+        (is (search "PLUGIN-STATES" output))
+        (is (search "SCOPED-CONTRIBUTIONS" output))
+        (is (search "HEALTH" output)))
       (let* ((ping-line
                (ailh-control:encode-control-message
                 (ailh-control:make-control-request
@@ -431,6 +435,8 @@
                    (cli-run '("diagnostics" "summary") :profile profile)
                  (is (zerop code) "diagnostics summary failed: ~A" error)
                  (is (search "Diagnostics: degraded" output))
+                 (is (search "Kernel health:" output))
+                 (is (search "Service graph:" output))
                  (is (search "MCP server bad is not ready" output))
                  (is (search "Web search backend :TAVILY is not ready" output))
                  (is (search "AILH_TEST_MISSING_SEARCH_KEY" output)))

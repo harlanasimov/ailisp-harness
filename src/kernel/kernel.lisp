@@ -584,9 +584,10 @@ validate a newly started plugin without rejecting unrelated registered plugins."
 
 (defun %active-plugins-in-stop-order (kernel)
   (let ((order (%kernel-start-order kernel)))
-    (sort (remove-if-not (lambda (plugin)
-                           (%plugin-active-status-p (plugin-status plugin)))
-                         (%kernel-plugins kernel))
+    (sort (copy-list
+           (remove-if-not (lambda (plugin)
+                            (%plugin-active-status-p (plugin-status plugin)))
+                          (%kernel-plugins kernel)))
           #'>
           :key (lambda (plugin)
                  (or (position plugin order :test #'eq) -1)))))

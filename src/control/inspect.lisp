@@ -132,11 +132,29 @@ NIL. Selecting an unknown kernel signals UNKNOWN-CONTROL-ENTRY."
               :start-order (copy-list (kernel-snapshot-start-order snapshot))
               :context-keys (copy-list (kernel-snapshot-context-keys snapshot))
               :plugins (mapcar #'%plugin-info-data
-                               (kernel-snapshot-plugins snapshot)))))))
+                               (kernel-snapshot-plugins snapshot))
+              :plugin-states
+              (copy-tree (kernel-snapshot-plugin-states snapshot))
+              :service-graph
+              (copy-tree (kernel-snapshot-service-graph snapshot))
+              :scoped-contributions
+              (copy-tree (kernel-snapshot-scoped-contributions snapshot)))))))
 
 (defun plugins-data (&optional plane kernel-id)
   "Return the plugin inspection plists for a registered kernel."
   (copy-list (getf (kernel-data plane kernel-id) :plugins)))
+
+(defun kernel-plugin-states-data (&optional plane kernel-id)
+  "Return structured plugin state summaries for a registered kernel."
+  (copy-tree (getf (kernel-data plane kernel-id) :plugin-states)))
+
+(defun kernel-service-graph-data (&optional plane kernel-id)
+  "Return the effective service graph for a registered kernel."
+  (copy-tree (getf (kernel-data plane kernel-id) :service-graph)))
+
+(defun kernel-scoped-contributions-data (&optional plane kernel-id)
+  "Return scoped contribution summaries for a registered kernel."
+  (copy-tree (getf (kernel-data plane kernel-id) :scoped-contributions)))
 
 ;;; Configuration, service, and transaction data (M14)
 
@@ -338,7 +356,19 @@ When AGENT-ID is NIL the first registered agent is selected."
                       (getf plugin :version)
                       (getf plugin :status)
                       (getf plugin :dependencies)
-                      (getf plugin :optional-dependencies))))))))
+                      (getf plugin :optional-dependencies)))))
+      (let* ((graph (getf data :service-graph))
+             (services (getf graph :services))
+             (contributions (getf data :scoped-contributions)))
+        (format stream "  services (~D):~%" (length services))
+        (dolist (service services)
+          (format stream "    ~S available=~S provider=~S reason=~S~%"
+                  (getf service :id)
+                  (getf service :available-p)
+                  (getf service :provider-id)
+                  (getf service :reason)))
+        (format stream "  scoped contribution scopes: ~D~%"
+                (length contributions))))))
 
 (defun render-plugins (&optional plane kernel-id)
   "Render detailed plugin inspection text for a registered kernel."
@@ -360,7 +390,16 @@ When AGENT-ID is NIL the first registered agent is selected."
                     (getf plugin :dependencies)
                     (getf plugin :optional-dependencies)
                     (getf plugin :version-requirements)
-                    (getf plugin :config)))))))
+                    (getf plugin :config))
+            (when (getf plugin :waiting-reasons)
+              (format stream "  waiting reasons: ~S~%"
+                      (getf plugin :waiting-reasons)))
+            (when (getf plugin :degraded-reasons)
+              (format stream "  degraded reasons: ~S~%"
+                      (getf plugin :degraded-reasons)))
+            (when (getf plugin :service-providers)
+              (format stream "  service providers: ~S~%"
+                      (getf plugin :service-providers))))))))
 
 (defun %control-render-config-schema-entry-p (entry)
   (and (listp entry) (getf entry :key)))

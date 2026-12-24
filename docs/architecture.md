@@ -1731,16 +1731,27 @@ Introspection returns detached data structures:
   as `:provider-missing`, `:provider-not-active`, `:service-not-registered`, or
   `:contract-version-incompatible`).
 - `make-kernel-snapshot` → `kernel-snapshot` with state, ordered plugin infos
-  (populated with kernel service diagnostics), start-order ids, and sorted
-  context keys.
+  (populated with kernel service diagnostics), start-order ids, sorted context
+  keys, `kernel-snapshot-plugin-states`, `kernel-snapshot-service-graph`, and
+  `kernel-snapshot-scoped-contributions`. Plugin states carry status,
+  waiting/degraded flags and reasons, provider diagnostics, dependencies, and
+  declared service contracts. The service graph has `:services` (effective
+  definitions/declarations with availability, reason, provider/status, contract
+  versions, dependencies, scope), `:edges` (`:provides`, `:declares`,
+  `:depends-on`, `:requires`, `:optionally-requires`), `:missing-required`, and
+  `:missing-optional` consumer diagnostics. Scoped contribution summaries list
+  scope name/path, plugin ownership, disposal state, and local
+  namespace/id/owner entries without leaking contributed values.
 - `describe-plugin` and `describe-kernel` write human-readable summaries to a
   stream and return their argument; `describe-kernel` also renders waiting and
-  degraded reasons when present.
+  degraded reasons, services, missing required services, and contribution
+  scopes.
 - `kernel-health-check` reports waiting plugins as `:degraded` without invoking
   `plugin-health`, degrades active plugins with missing optional services, and
   returns per-entry `:waiting-reasons`, `:degraded-reasons`, and
-  `:service-providers` plus top-level `:waiting-plugins` and `:degraded-plugins`
-  ids.
+  `:service-providers` plus top-level `:waiting-plugins`, `:degraded-plugins`,
+  and actionable `:issues` (`:waiting-for-services`, `:degraded-services`,
+  `:unhealthy`, `:degraded-health`) with reasons and provider details.
 
 Snapshots copy metadata so later kernel mutations do not affect captured
 snapshots. These functions are the intended foundation for the future Emacs
@@ -4952,7 +4963,7 @@ case-sensitivity option), `:errors`/`:inspect/error-codes` (the error-code
 reference), and `:diagnostics/report` (runtime info, protocol version, health
 `:ok`, capabilities, diagnostics summary, and error codes). Capabilities
 advertise `:session-projections`, `:session-search`, `:error-codes`, and
-`:diagnostics-report`. The CLI exposes these as `sessions projection SESSION-ID [--with-messages] [--with-trace]`, `sessions search SESSION-ID TEXT [--case-sensitive]`, `errors`, and `diagnostics report`.
+`:diagnostics-report`. The CLI exposes these as `sessions projection SESSION-ID [--with-messages] [--with-trace]`, `sessions search SESSION-ID TEXT [--case-sensitive]`, `errors`, and `diagnostics report`. Kernel diagnostics additionally expose `:plugin-states`, `:service-graph`, `:scoped-contributions`, and `:health` through `kernel-data`, `control-host-diagnostics`, `:diagnostics/report`, and the additive query methods `:inspect/kernel-plugin-states`, `:inspect/kernel-service-graph`, and `:inspect/kernel-contributions`.
 
 #### OTLP/HTTP JSON log exporter
 

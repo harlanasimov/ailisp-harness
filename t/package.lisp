@@ -137,6 +137,7 @@
                 #:make-control-plane #:*control-plane* #:default-control-plane #:install-control-plane #:control-kernel-register #:control-kernel-find
                 #:control-kernel-remove #:control-kernel-ids #:control-agent-register #:control-agent-find #:control-agent-remove #:control-agent-ids
                 #:control-store-register #:control-store-find #:control-store-remove #:control-store-ids #:kernel-data #:plugins-data
+                #:kernel-plugin-states-data #:kernel-service-graph-data #:kernel-scoped-contributions-data
                 #:render-kernel #:render-plugins #:kernel-config-data #:kernel-config-schema-data #:kernel-services-data #:kernel-transactions-data
                 #:render-kernel-config #:render-kernel-config-schema #:render-kernel-services #:render-kernel-transactions #:sessions-data #:session-data
                 #:render-sessions #:render-session #:agents-data #:agent-trace-data #:render-agents #:render-agent-trace
@@ -274,6 +275,7 @@
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
                 #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-config
                 #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-keys
+                #:kernel-snapshot-plugin-states #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions
                 #:describe-plugin #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory
                 #:plugin-descriptor-description #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-runtime-min-version #:plugin-descriptor-runtime-max-version #:plugin-descriptor-manifest-version
                 #:plugin-descriptor-depends-on #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-required-service-injections #:plugin-descriptor-optional-service-injections #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility

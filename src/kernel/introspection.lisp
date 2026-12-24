@@ -69,6 +69,221 @@ diagnostics derived from KERNEL's service registry and registered plugins."
                  :config (plugin-config plugin)
                  :class-name (class-name (class-of plugin))))
 
+(defun %introspection-unique-ids (ids)
+  (let ((result '()))
+    (dolist (id ids (nreverse result))
+      (when (and id (symbolp id) (not (member id result :test #'eq)))
+        (push id result)))))
+
+(defun %introspection-service-ids (kernel)
+  (let ((ids (service-registry-ids (kernel-service-registry kernel)
+                                   :include-inherited t)))
+    (dolist (plugin (%kernel-plugins kernel))
+      (dolist (contract (plugin-service-contracts plugin))
+        (when (and (listp contract) (evenp (length contract)))
+          (setf ids (append ids (list (getf contract :id))))))
+      (dolist (entry (append (plugin-required-service-injections plugin)
+                             (plugin-optional-service-injections plugin)))
+        (setf ids (append ids (list (getf entry :id))))))
+    (%introspection-unique-ids ids)))
+
+(defun %introspection-service-entry (kernel id provider-map)
+  (let* ((definition (service-registry-find (kernel-service-registry kernel) id))
+         (providers (gethash id provider-map))
+         (declared-by (mapcar (lambda (entry) (plugin-id (car entry)))
+                              providers)))
+    (if definition
+        (let* ((owner (service-definition-owner definition))
+               (provider (and owner (kernel-find-plugin kernel owner)))
+               (declared (and owner
+                              (find owner providers
+                                    :key (lambda (entry) (plugin-id (car entry)))
+                                    :test #'eq))))
+          (list :id id
+                :available-p t
+                :reason :available
+                :contract-version (service-definition-contract-version definition)
+                :declared-contract-version (and declared (cdr declared))
+                :scope (service-definition-scope definition)
+                :owner owner
+                :provider-id owner
+                :provider-status (and provider (plugin-status provider))
+                :provider-ids declared-by
+                :dependencies (copy-list
+                               (service-definition-dependencies definition))
+                :inject (copy-list (service-definition-inject definition))
+                :value-supplied-p
+                (service-definition-value-supplied-p definition)))
+        (let* ((provider-entry (and (= 1 (length providers)) (first providers)))
+               (provider (and provider-entry (car provider-entry)))
+               (reason (cond
+                         ((> (length providers) 1) :provider-conflict)
+                         ((null providers) :provider-missing)
+                         ((not (%started-p provider)) :provider-not-active)
+                         (t :service-not-registered))))
+          (list :id id
+                :available-p nil
+                :reason reason
+                :contract-version nil
+                :declared-contract-version
+                (and provider-entry (cdr provider-entry))
+                :scope nil
+                :owner nil
+                :provider-id (and provider (plugin-id provider))
+                :provider-status (and provider (plugin-status provider))
+                :provider-ids declared-by
+                :dependencies nil
+                :inject nil
+                :value-supplied-p nil)))))
+
+(defun %introspection-consumer-edges (kernel)
+  (let ((edges '())
+        (missing-required '())
+        (missing-optional '())
+        (provider-map (%service-provider-map kernel)))
+    (labels ((record (plugin required-p entry)
+               (let* ((service-id (getf entry :id))
+                      (diagnostic (%service-injection-provider-diagnostic
+                                   kernel entry provider-map))
+                      (available-p (getf diagnostic :available-p))
+                      (edge (list :from service-id
+                                  :to (plugin-id plugin)
+                                  :from-kind :service
+                                  :to-kind :plugin
+                                  :kind (if required-p
+                                            :requires
+                                            :optionally-requires)
+                                  :required-p required-p
+                                  :available-p available-p
+                                  :consumer-status (plugin-status plugin)
+                                  :required-contract-version
+                                  (getf diagnostic :required-contract-version)
+                                  :provider-id (getf diagnostic :provider-id)
+                                  :provider-status
+                                  (getf diagnostic :provider-status)
+                                  :reason (getf diagnostic :reason))))
+                 (push edge edges)
+                 (unless available-p
+                   (let ((missing (append (list :plugin-id (plugin-id plugin)
+                                                :required-p required-p)
+                                          diagnostic)))
+                     (if required-p
+                         (push missing missing-required)
+                         (push missing missing-optional)))))))
+      (dolist (plugin (%kernel-plugins kernel))
+        (dolist (entry (plugin-required-service-injections plugin))
+          (record plugin t entry))
+        (dolist (entry (plugin-optional-service-injections plugin))
+          (record plugin nil entry))))
+    (values (nreverse edges)
+            (nreverse missing-required)
+            (nreverse missing-optional))))
+
+(defun %introspection-service-graph-edges (kernel ids provider-map)
+  (let ((edges '()))
+    (dolist (id ids)
+      (let* ((definition (service-registry-find (kernel-service-registry kernel)
+                                                 id))
+             (owner (and definition (service-definition-owner definition))))
+        (when definition
+          (dolist (dependency (service-definition-dependencies definition))
+            (push (list :from dependency
+                        :to id
+                        :from-kind :service
+                        :to-kind :service
+                        :kind :depends-on)
+                  edges))
+          (when owner
+            (push (list :from owner
+                        :to id
+                        :from-kind :plugin
+                        :to-kind :service
+                        :kind :provides)
+                  edges)))
+        (dolist (entry (gethash id provider-map))
+          (push (list :from (plugin-id (car entry))
+                      :to id
+                      :from-kind :plugin
+                      :to-kind :service
+                      :kind :declares
+                      :contract-version (cdr entry))
+                edges))))
+    (multiple-value-bind (consumer-edges missing-required missing-optional)
+        (%introspection-consumer-edges kernel)
+      (values (append (nreverse edges) consumer-edges)
+              missing-required
+              missing-optional))))
+
+(defun %kernel-service-graph (kernel)
+  (let* ((provider-map (%service-provider-map kernel))
+         (ids (%introspection-service-ids kernel))
+         (services (mapcar (lambda (id)
+                             (%introspection-service-entry
+                              kernel id provider-map))
+                           ids)))
+    (multiple-value-bind (edges missing-required missing-optional)
+        (%introspection-service-graph-edges kernel ids provider-map)
+      (list :services services
+            :edges edges
+            :missing-required missing-required
+            :missing-optional missing-optional))))
+
+(defun %kernel-plugin-states (kernel)
+  (mapcar
+   (lambda (plugin)
+     (let ((status (plugin-status plugin))
+           (waiting-reasons (%plugin-waiting-reasons kernel plugin))
+           (degraded-reasons (%plugin-degraded-reasons kernel plugin)))
+       (list :id (plugin-id plugin)
+             :status status
+             :waiting-p (eq status :waiting)
+             :degraded-p (or (eq status :degraded)
+                             (not (null degraded-reasons)))
+             :waiting-reasons waiting-reasons
+             :degraded-reasons degraded-reasons
+             :service-providers
+             (%plugin-service-provider-diagnostics kernel plugin)
+             :dependencies (copy-list (plugin-depends-on plugin))
+             :optional-dependencies
+             (copy-list (plugin-optional-dependencies plugin))
+             :service-contracts
+             (copy-tree (plugin-service-contracts plugin)))))
+   (%kernel-plugins kernel)))
+
+(defun %scope-contribution-metadata (scope)
+  (with-lock ((%scope-lock scope))
+    (if (%scope-disposed-p scope)
+        '()
+        (loop for key in (%scope-contribution-order scope)
+              for entry = (gethash key (%scope-contributions scope))
+              when entry
+                collect (list :namespace (scope-entry-namespace entry)
+                              :id (scope-entry-id entry)
+                              :owner (scope-entry-owner entry))))))
+
+(defun %scope-contribution-summaries (scope plugin-scope-map path)
+  (let* ((name (prin1-to-string (scope-name scope)))
+         (scope-path (append path (list name)))
+         (summary (list :name name
+                        :path scope-path
+                        :plugin-id (gethash scope plugin-scope-map)
+                        :disposed-p (scope-disposed-p scope)
+                        :contributions (%scope-contribution-metadata scope))))
+    (cons summary
+          (loop for child in (scope-children scope)
+                append (%scope-contribution-summaries
+                        child plugin-scope-map scope-path)))))
+
+(defun %kernel-scoped-contributions (kernel)
+  (let ((plugin-scope-map (make-hash-table :test #'eq)))
+    (dolist (plugin (%kernel-plugins kernel))
+      (let ((scope (gethash (plugin-id plugin) (%kernel-plugin-scopes kernel))))
+        (when scope
+          (setf (gethash scope plugin-scope-map) (plugin-id plugin)))))
+    (%scope-contribution-summaries (kernel-root-scope kernel)
+                                   plugin-scope-map
+                                   nil)))
+
 (defclass kernel-snapshot ()
   ((state :initarg :state
           :reader kernel-snapshot-state)
@@ -77,14 +292,21 @@ diagnostics derived from KERNEL's service registry and registered plugins."
    (start-order :initarg :start-order
                 :reader kernel-snapshot-start-order)
    (context-keys :initarg :context-keys
-                 :reader kernel-snapshot-context-keys))
-  (:documentation "Read-only snapshot of a kernel's state and plugins."))
+                 :reader kernel-snapshot-context-keys)
+   (plugin-states :initarg :plugin-states
+                  :reader kernel-snapshot-plugin-states)
+   (service-graph :initarg :service-graph
+                  :reader kernel-snapshot-service-graph)
+   (scoped-contributions :initarg :scoped-contributions
+                         :reader kernel-snapshot-scoped-contributions))
+  (:documentation "Read-only snapshot of a kernel's state, plugins, services, and scoped contributions."))
 
 (defun make-kernel-snapshot (kernel)
   "Return a detached KERNEL-SNAPSHOT of KERNEL.
 
 The snapshot holds copied metadata, plugin infos in registration order,
-started plugin ids in start order, and sorted context keys."
+started plugin ids in start order, sorted context keys, plugin state summaries,
+the effective service graph, and scoped contribution summaries."
   (check-type kernel kernel)
   (make-instance 'kernel-snapshot
                  :state (kernel-state kernel)
@@ -94,7 +316,10 @@ started plugin ids in start order, and sorted context keys."
                  :start-order (mapcar #'plugin-id (%kernel-start-order kernel))
                  :context-keys (sort (copy-list (context-keys (kernel-context kernel)))
                                      #'string<
-                                     :key #'symbol-name)))
+                                     :key #'symbol-name)
+                 :plugin-states (%kernel-plugin-states kernel)
+                 :service-graph (%kernel-service-graph kernel)
+                 :scoped-contributions (%kernel-scoped-contributions kernel)))
 
 (defun describe-plugin (plugin &optional (stream *standard-output*))
   "Write a human-readable description of PLUGIN to STREAM and return PLUGIN."
@@ -138,4 +363,28 @@ started plugin ids in start order, and sorted context keys."
       (when (plugin-info-degraded-reasons info)
         (format stream "      degraded reasons: ~S~%"
                 (plugin-info-degraded-reasons info))))
+    (let ((graph (kernel-snapshot-service-graph snapshot))
+          (contributions (kernel-snapshot-scoped-contributions snapshot)))
+      (format stream "  services (~D):~%" (length (getf graph :services)))
+      (dolist (service (getf graph :services))
+        (format stream "    ~S available=~S provider=~S reason=~S dependencies=~{~S~^, ~}~%"
+                (getf service :id)
+                (getf service :available-p)
+                (getf service :provider-id)
+                (getf service :reason)
+                (getf service :dependencies)))
+      (when (getf graph :missing-required)
+        (format stream "  missing required services: ~S~%"
+                (getf graph :missing-required)))
+      (format stream "  scoped contribution scopes: ~D~%"
+              (length contributions))
+      (dolist (scope contributions)
+        (when (getf scope :contributions)
+          (format stream "    ~A: ~S~%"
+                  (getf scope :name)
+                  (mapcar (lambda (entry)
+                            (list (getf entry :namespace)
+                                  (getf entry :id)
+                                  (getf entry :owner)))
+                          (getf scope :contributions))))))
     kernel))

@@ -18,6 +18,10 @@
                 #:make-kernel-snapshot
                 #:kernel-snapshot-state
                 #:kernel-snapshot-plugins
+                #:kernel-snapshot-plugin-states
+                #:kernel-snapshot-service-graph
+                #:kernel-snapshot-scoped-contributions
+                #:kernel-health-check
                 #:make-plugin-info
                 #:plugin-info-id
                 #:plugin-info-name

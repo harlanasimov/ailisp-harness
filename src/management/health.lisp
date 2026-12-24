@@ -33,6 +33,13 @@
      (list :available-p t
            :state (getf control-diagnostics :state)
            :plugins (copy-tree (getf control-diagnostics :plugins))
+           :plugin-states
+           (copy-tree (getf control-diagnostics :plugin-states))
+           :service-graph
+           (copy-tree (getf control-diagnostics :service-graph))
+           :scoped-contributions
+           (copy-tree (getf control-diagnostics :scoped-contributions))
+           :health (copy-tree (getf control-diagnostics :health))
            :issues (copy-tree (getf control-diagnostics :issues))
            :config (copy-tree (getf control-diagnostics :config))))
     (kernel
@@ -57,6 +64,17 @@
                                      (copy-tree
                                       (plugin-info-service-providers info))))
                              (kernel-snapshot-plugins snapshot)))
+            (health (handler-case
+                        (kernel-health-check kernel)
+                      (error (condition)
+                        (list :ok nil
+                              :waiting-plugins '()
+                              :degraded-plugins '()
+                              :issues
+                              (list (list :plugin-id nil
+                                          :issue :health-check-error
+                                          :message (princ-to-string condition)))
+                              :plugins '()))))
             (issues '()))
        (when (eq (kernel-snapshot-state snapshot) :running)
          (dolist (plugin plugins)
@@ -69,11 +87,19 @@
                      :waiting-reasons (getf plugin :waiting-reasons)
                      :degraded-reasons (getf plugin :degraded-reasons)))
                    issues))))
-       (list :available-p t
-             :state (kernel-snapshot-state snapshot)
-             :plugins plugins
-             :issues (nreverse issues)
-             :config nil)))
+       (append (list :available-p t
+                     :state (kernel-snapshot-state snapshot)
+                     :plugins plugins
+                     :plugin-states
+                     (copy-tree (kernel-snapshot-plugin-states snapshot))
+                     :service-graph
+                     (copy-tree (kernel-snapshot-service-graph snapshot))
+                     :scoped-contributions
+                     (copy-tree
+                      (kernel-snapshot-scoped-contributions snapshot))
+                     :health health
+                     :issues (nreverse issues)
+                     :config nil))))
     (t (list :available-p nil :state nil :plugins '() :issues '() :config nil))))
 
 (defun %composition-health-summary (composition)
@@ -198,7 +224,38 @@
         (dolist (plugin (getf kernel :plugins))
           (format stream "  ~A [~A] version=~A~%"
                   (getf plugin :id) (getf plugin :status)
-                  (getf plugin :version))))
+                  (getf plugin :version))
+          (dolist (reason (getf plugin :waiting-reasons))
+            (format stream "    waiting: ~A~%" (getf reason :kind))
+            (when (getf reason :service-id)
+              (format stream "      service=~A reason=~A~%"
+                      (getf reason :service-id) (getf reason :reason))))
+          (dolist (reason (getf plugin :degraded-reasons))
+            (format stream "    degraded: ~A~%" (getf reason :kind))
+            (when (getf reason :service-id)
+              (format stream "      service=~A reason=~A~%"
+                      (getf reason :service-id) (getf reason :reason)))))
+        (let* ((graph (getf kernel :service-graph))
+               (services (getf graph :services))
+               (missing-required (getf graph :missing-required))
+               (missing-optional (getf graph :missing-optional)))
+          (when graph
+            (format stream "Kernel services: ~D registered, ~D missing required, ~D missing optional~%"
+                    (length services)
+                    (length missing-required)
+                    (length missing-optional))
+            (dolist (service services)
+              (unless (getf service :available-p)
+                (format stream "  service ~A unavailable: ~A provider=~A~%"
+                        (getf service :id) (getf service :reason)
+                        (getf service :provider-id)))))
+            (when (getf kernel :scoped-contributions)
+              (format stream "Scoped contribution scopes: ~D~%"
+                      (length (getf kernel :scoped-contributions))))
+            (dolist (issue (getf (getf kernel :health) :issues))
+              (format stream "  health issue [~A] ~A~%"
+                      (getf issue :issue)
+                      (or (getf issue :message) (getf issue :plugin-id))))))
       (when plugins
         (format stream "Plugin store: ~D plugin~:P installed~%"
                 (length (getf plugins :plugins))))

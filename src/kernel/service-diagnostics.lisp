@@ -122,6 +122,73 @@
                 reasons))))
     (nreverse reasons)))
 
+(defun %kernel-health-issues (entries)
+  "Return actionable issue plists derived from HEALTH-CHECK ENTRIES."
+  (let ((issues '()))
+    (dolist (entry entries (nreverse issues))
+      (let ((plugin-id (getf entry :id))
+            (status (getf entry :status))
+            (health (getf entry :health)))
+        (cond
+          ((eq status :waiting)
+           (push (list :plugin-id plugin-id
+                       :issue :waiting-for-services
+                       :status status
+                       :health health
+                       :message
+                       (format nil
+                               "Plugin ~S is waiting for required services or dependencies."
+                               plugin-id)
+                       :waiting-reasons
+                       (copy-tree (getf entry :waiting-reasons))
+                       :service-providers
+                       (copy-tree (getf entry :service-providers)))
+                 issues))
+          ((eq status :degraded)
+           (push (list :plugin-id plugin-id
+                       :issue :degraded-services
+                       :status status
+                       :health health
+                       :message
+                       (format nil
+                               "Plugin ~S is degraded due to missing optional services."
+                               plugin-id)
+                       :degraded-reasons
+                       (copy-tree (getf entry :degraded-reasons))
+                       :service-providers
+                       (copy-tree (getf entry :service-providers)))
+                 issues))
+          ((eq health :unhealthy)
+           (push (list :plugin-id plugin-id
+                       :issue :unhealthy
+                       :status status
+                       :health health
+                       :message
+                       (format nil "Plugin ~S health check failed~@[: ~A~]."
+                               plugin-id (getf entry :error))
+                       :error (getf entry :error)
+                       :waiting-reasons
+                       (copy-tree (getf entry :waiting-reasons))
+                       :degraded-reasons
+                       (copy-tree (getf entry :degraded-reasons))
+                       :service-providers
+                       (copy-tree (getf entry :service-providers)))
+                 issues))
+          ((eq health :degraded)
+           (push (list :plugin-id plugin-id
+                       :issue :degraded-health
+                       :status status
+                       :health health
+                       :message (format nil "Plugin ~S reported degraded health."
+                                        plugin-id)
+                       :waiting-reasons
+                       (copy-tree (getf entry :waiting-reasons))
+                       :degraded-reasons
+                       (copy-tree (getf entry :degraded-reasons))
+                       :service-providers
+                       (copy-tree (getf entry :service-providers)))
+                 issues)))))))
+
 (defun %plugin-service-rebind-failures (kernel consumers)
   "Return missing service ids and affected consumer ids for CONSUMERS."
   (let ((service-ids '())

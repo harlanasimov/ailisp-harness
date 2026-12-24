@@ -23,6 +23,8 @@
     :approval/list :question/list
     :inspect/kernel :inspect/plugins :inspect/kernel-config
     :inspect/kernel-config-schema :inspect/kernel-services
+    :inspect/kernel-plugin-states :inspect/kernel-service-graph
+    :inspect/kernel-contributions
     :inspect/kernel-transactions :inspect/store-sessions
     :inspect/store-session :inspect/agents :inspect/agent-trace
     :orchestration/get :orchestration/subagents)

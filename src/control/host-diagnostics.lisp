@@ -12,6 +12,7 @@
           :ok (and (null issues) (null config-error))
           :capabilities (control-host-capabilities host)
           :diagnostics diagnostics
+          :health (getf diagnostics :health)
           :error-codes (control-error-code-reference))))
 
 ;;; Method dispatch and in-process bridge

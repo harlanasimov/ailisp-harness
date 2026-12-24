@@ -406,7 +406,14 @@ and `invalid-plugin-contribution` with readers), `src/kernel/plugin-helpers.lisp
 and namespace validation methods in the tool/prompt/provider/skill modules:
 37 packages, 209 edges, 0 cycles, 5432 exports, 410 production source files,
 and 109339 production lines; package edges and boundary violations are
-unchanged.
+unchanged. AP1-06 adds three kernel snapshot reader exports
+(`kernel-snapshot-plugin-states`, `kernel-snapshot-service-graph`,
+`kernel-snapshot-scoped-contributions`) and three control inspection exports
+(`kernel-plugin-states-data`, `kernel-service-graph-data`,
+`kernel-scoped-contributions-data`) plus the service graph/health/diagnostics
+implementation: 37 packages, 209 edges, 0 cycles, 5438 exports, 410 production
+source files, and 109874 production lines; package edges and boundary
+violations are unchanged.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin
