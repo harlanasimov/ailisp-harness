@@ -9,9 +9,27 @@
                 #:validate-config-keys)
   (:import-from #:ailh-kernel
                 #:harness-error
+                #:+ailisp-harness-version+
+                #:plugin-id
                 #:context
                 #:context-get
                 #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve
                 #:diagnostics-emit
                 #:+diagnostics-context-key+
                 #:diagnostics-write
@@ -398,6 +416,14 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-adapter-features
    #:provider-capability-catalog
    #:provider-list-models
+   ;; Core model gateway plugin and service contract
+   #:+model-gateway-service-contract-version+
+   #:+provider-registry-service-contract-version+
+   #:+runtime-capability-bridge-context-key+
+   #:model-gateway-core-plugin
+   #:make-model-gateway-core-plugin
+   #:model-gateway-plugin-gateway
+   #:model-gateway-plugin-provider-registry
    ;; Model routing and fallback
    #:invalid-model-route
    #:model-route-target

@@ -7967,3 +7967,75 @@ capability consumers from depending on concrete provider packages.
   production metrics remain 38 packages, 214 edges, 0 cycles, 5606 exports,
   421 source files, 114338 lines; service contract and boundary violations
   remain 0.
+
+## ADR-0164: Pilot core plugins and reusable core plugin template
+
+**Status:** Accepted (AP3-02)
+
+**Context:** AP3-01 finalized the canonical service contract inventory, but the
+`:observability-hooks`, `:skill-registry`, and `:provider-registry` contracts
+still had no built-in core plugin providers. The default `:core-base` bundle
+used transitional `ailh-runtime` capability factories for all core rows, so
+there was no reusable example of a domain-owned core plugin with shared config
+specs, scope effects, health, diagnostics, or profile disable/replace semantics.
+
+**Decision:**
+
+1. Implement pilot built-in core plugins in their domain systems:
+   `:core/observability` (`ailh-observability`), `:core/skills`
+   (`ailh-skills`), `:core/model-gateway` (`ailh-llm`, providing both
+   `:model-gateway` and `:provider-registry`), and provider plugins
+   `:provider/deepseek` and `:provider/openai-compatible`
+   (`ailh-llm-providers`) with required `:provider-registry` service injection.
+   The skills factory/class remain internal symbols to preserve the module's
+   existing strict export budget.
+2. Standardize the core plugin template: kernel lifecycle generic imports in
+   the domain package, declarative `make-config-spec` validation, a built-in
+   catalog descriptor/service contract, `plugin-provide-service` publication,
+   `plugin-register-effect` cleanup/restoration for context bindings and
+   provider registrations, `plugin-health`, and structured start/stop
+   diagnostics with service or provider identity. Document it in
+   [Core Plugin Template](core-plugin-template.md).
+3. Keep `:core-base` unchanged at its original ten rows and add opt-in bundles
+   `:core-observability`, `:core-skills`, and `:core-providers` (which includes
+   the model gateway plus both provider plugins). Profiles can select these
+   bundles, disable rows, or replace rows with `:replace t`; replacement of a
+   row does not require consumer changes.
+4. Preserve legacy behavior through explicit compatibility seams:
+   `:core/model-gateway` installs/restores context bindings and bridges the
+   legacy runtime `:model-gateway` capability through an optional
+   `:ailh-plugin/capability-bridge` context hook installed by
+   `install-runtime-capability-registry`, avoiding a reverse dependency from
+   `ailh-llm` to `ailh-runtime`. Provider plugins construct providers from
+   shared config specs and credential environment references only (never raw
+   secrets), register into the resolved `:provider-registry` service, and
+   remove or restore previous providers on stop/rollback.
+5. Add `t/plugins/pilot-core-plugin-tests.lisp` covering catalog/config
+   validation, service/context/health/diagnostics publication, shutdown cleanup,
+   profile disabled rows, and external row replacement, and update service
+   contract statuses/docs, bootstrap/M24 expectations, architecture guides, and
+   baseline metrics.
+
+**Consequences:**
+
+- Three pilot capabilities are now provided by built-in core plugins and can be
+  selected, disabled, or replaced through the normal profile plugin tree while
+  existing profiles that use `:core-base` keep their original ten rows and
+  behavior.
+- Domain packages gain small, explicit plugin classes/factories and shared
+  config specs; consumers continue to resolve services without importing
+  concrete provider systems. New core plugins should follow
+  [Core Plugin Template](core-plugin-template.md).
+- The model gateway service is published through both the kernel service
+  registry and the legacy context/runtime capability compatibility bridge until
+  the AP4/AP5 cutover removes transitional runtime composition. Provider
+  plugins are discoverable in built-in diagnostics and expose only
+  credential-reference configuration.
+- Documentation and compatibility surfaces are updated additively: existing
+  service IDs, contract versions, context keys, CLI/profile behavior, and
+  plugin manifest schema remain valid; the new bundles, descriptors, and config
+  keys are additive.
+- Production metrics become 38 packages, 214 edges, 0 cycles, 5636 exports,
+  425 production source files, and 115417 production lines; service contracts
+  remain 28 with 18 active, 8 reserved, and 2 planned; boundary and service
+  contract violations remain 0.

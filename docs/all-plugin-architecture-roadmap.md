@@ -632,9 +632,33 @@ core plugins and reuse one template across capabilities.
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | AP3-01 | Audit and finalize service contracts: interface/system ownership, service IDs, contract versions, event names, required/optional dependencies, and consumer dependencies that avoid concrete implementation packages. | P1 | M | AP1, AP2 | A contract inventory exists; consumers depend only on protocol/interface systems; architecture guards verify no implementation edge. | Done |
-| AP3-02 | Implement pilot core plugins for observability, skills, and the LLM gateway, plus at least one provider plugin; use shared config specs, plugin scope/effects, health, and diagnostics. | P1 | L | AP3-01 | At least three capabilities are provided by built-in core plugins, can be disabled/replaced via profile, and preserve existing behavior. | Planned |
+| AP3-02 | Implement pilot core plugins for observability, skills, and the LLM gateway, plus at least one provider plugin; use shared config specs, plugin scope/effects, health, and diagnostics. | P1 | L | AP3-01 | At least three capabilities are provided by built-in core plugins, can be disabled/replaced via profile, and preserve existing behavior. | Done |
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Planned |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Planned |
+
+Delivered AP3-02:
+
+- Added built-in pilot core plugins/descriptors for `:core/observability`
+  (`ailh-observability`), `:core/skills` (`ailh-skills`), and
+  `:core/model-gateway` (`ailh-llm`) plus `:provider/deepseek` and
+  `:provider/openai-compatible` (`ailh-llm-providers`). Each uses a plugin
+  class, declarative `make-config-spec` validation, a core catalog manifest
+  and service contract, kernel service provisioning, plugin-scope effects for
+  context/service cleanup, health reporting, and structured diagnostics.
+- Added opt-in core bundles `:core-observability`, `:core-skills`, and
+  `:core-providers`; the default `:core-base` bundle keeps its existing ten
+  rows. The model gateway plugin bridges the legacy runtime `:model-gateway`
+  capability through an optional `ailh-runtime` context hook while publishing
+  `:model-gateway` and `:provider-registry` kernel services. Provider plugins
+  resolve `:provider-registry` by required service injection, construct
+  providers from credential environment references only, and restore prior
+  providers on rollback/stop.
+- Added the reusable [Core Plugin Template](core-plugin-template.md),
+  [ADR-0164](architecture-decisions.md#adr-0164-pilot-core-plugins-and-reusable-core-plugin-template),
+  `t/plugins/pilot-core-plugin-tests.lisp`, profile disable/replace coverage,
+  and updated service contracts, configuration, compatibility, architecture,
+  system inventory, developer guide, and baseline documentation. Existing
+  M0–M35, bootstrap, profile, provider, and CLI behavior remains compatible.
 
 Delivered AP3-01:
 

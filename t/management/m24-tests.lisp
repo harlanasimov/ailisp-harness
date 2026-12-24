@@ -573,13 +573,13 @@
         (is (eq :core/model-gateway (getf why :id)))
         (is (eq :built-in (getf why :source-type)))
         (is (getf why :built-in-p))
-        (is (equal '(:core-base :core-model) (getf why :bundles)))
+        (is (equal '(:core-base :core-model :core-providers) (getf why :bundles)))
         (is (member (getf why :factory-status) '(:fbound :function) :test #'eq))
         (is (null (getf why :issues)))
         (is (getf doctor :ok))
         (is (member :core/model-gateway
                     (getf doctor :builtin-plugin-ids)))
-        (is (= 10 (length (getf doctor :plugins)))))
+        (is (= 14 (length (getf doctor :plugins)))))
       ;; Protected built-in contracts expose permissions without authorization issues.
       (let ((why (plugin-why store :core/security-manager
                              :builtin-catalog catalog)))

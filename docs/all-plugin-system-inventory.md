@@ -75,8 +75,8 @@ listed in the table.
 | `ailh-agent-lifecycle` | `ailh-agent-lifecycle` | `core plugin` | Agent-manager/lifecycle core plugin | AP4-05 | Agent definitions/instances/runs, registry, middleware, scheduler, manager, checkpoint/recovery. Provides runtime capability `:agent-manager`. |
 | `ailh-context` | `ailh-context` | `core plugin` | Context/system-prompt core plugin | AP4-03, AP3-01 | Pure prompt sections/registry, workspace instructions, token budgets, compaction, overflow, artifact bridge. Provides `:prompt-registry`. |
 | `ailh-context-bridge` | `ailh-context-bridge` | `core plugin` | Context-governor/agent bridge plugin | AP4-03, AP4-05 | Session-log specializations and governor; default compaction/spill/content-store constructors at `src/agent/context-bridge/governor.lisp:7,10,13,20-22`. |
-| `ailh-llm` | `ailh-llm` | `core plugin` | Model-gateway core plugin plus provider protocol library | AP3-01, AP3-02 | Provider-neutral content/stream/gateway/routing; direct default gateway constructions at `src/llm/gateway-api.lisp:218,223,230,239,248` and routing fallback at `src/llm/routing.lisp:418`. |
-| `ailh-llm-providers` | `ailh-llm-providers` | `protocol/provider` | Provider plugins (DeepSeek/OpenAI/credential provider) | AP3-02, AP3-04 | Concrete HTTP/SSE adapters, provider config/factory, credential resolution; direct provider/registry construction at `src/llm/providers/config.lisp:272,274`. |
+| `ailh-llm` | `ailh-llm` | `core plugin` | Model-gateway core plugin plus provider protocol library | AP3-01, AP3-02 | AP3-02 adds the `:core/model-gateway` built-in plugin providing `:model-gateway`/`:provider-registry` services and a legacy runtime capability bridge; provider-neutral content/stream/gateway/routing remains. Direct default gateway constructions at `src/llm/gateway-api.lisp:218,223,230,239,248` and routing fallback at `src/llm/routing.lisp:418` remain for later AP4 cutover. |
+| `ailh-llm-providers` | `ailh-llm-providers` | `protocol/provider` | Provider plugins (DeepSeek/OpenAI/credential provider) | AP3-02, AP3-04 | AP3-02 adds built-in `:provider/deepseek` and `:provider/openai-compatible` plugins with credential-env-only config specs, required `:provider-registry` injection, scope effects, health, and diagnostics; concrete HTTP/SSE adapters and direct provider/registry construction at `src/llm/providers/config.lisp:272,274` remain. |
 | `ailh-tools` | `ailh-tools` | `core plugin` | Tool runtime/guarded pipeline core plugin | AP3-01, AP4-04, AP4-02 | Tool protocol/registry/executor, permissions, approval hooks, sandbox policy/backends, filesystem/process boundaries. Provides `:tool-registry` and `:tool-executor`. |
 | `ailh-builtins` | `ailh-builtins` | `core plugin` | Built-in tool bundle plugin | AP4-04 | First-party tool definitions/handlers and catalog registration; fallback content/attachment/transport constructors at `src/builtins/catalog.lisp:162,164,166`. |
 | `ailh-security` | `ailh-security` | `core plugin` (protected) | Protected security/policy/approval/capability plugin | AP2-05, AP3-01, AP4-02, AP6-03 | Security manager, policy decisions, capability lifecycle, approval pipeline/audit. Provides `:security-manager`; default manager constructors at `src/security/model.lisp:594,598,618`. |
@@ -86,10 +86,10 @@ listed in the table.
 | `ailh-persistence` | `ailh-persistence` | `core plugin` | Persistence service/backend plugin | AP4-01 | Repositories, event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, leases, recovery; context key `:ailh-persistence/service`. |
 | `ailh-session` | `ailh-session` | `core plugin` | Session service/backend plugin | AP4-01 | Session snapshots, durable backends/handles, projections, replay/query/export, persistence bridge. Session-backend protocol remains a stable contract; backend providers become plugins/providers. |
 | `ailh-orchestration` | `ailh-orchestration` | `core plugin` | Orchestration/task/subagent plugin | AP4-06 | Durable task DAG, planning/jobs, subagents, coordination and durable records; direct default tool/provider/backend constructions in `src/orchestration/subagent*.lisp`. |
-| `ailh-skills` | `ailh-skills` | `core plugin` | Skills plugin (AP3 pilot) | AP3-02, AP4-06 | Skill definitions/registries, selection, rendering, safe `skill.sexp` loading, layered catalogs, lazy loader binding. Context key `:ailh-orchestration/skill-registry`. |
+| `ailh-skills` | `ailh-skills` | `core plugin` | Skills plugin (AP3 pilot) | AP3-02, AP4-06 | AP3-02 adds the built-in `:core/skills` plugin and `:skill-registry` service with configurable skill directories/priority and scope cleanup while preserving the 56-export budget; skill definitions/registries, selection, rendering, safe `skill.sexp` loading, layered catalogs, lazy loader binding remain. Context key `:ailh-orchestration/skill-registry`. |
 | `ailh-workflow` | `ailh-workflow` | `core plugin` | Workflow plugin | AP4-06 | Durable sequential/versioned DAG workflows, templates, approvals, cancellation, timers/signals, retries/compensation, projections/codecs. |
 | `ailh-integrations` | `ailh-integrations` | `optional plugin` | MCP/LSP integration plugin or optional bundle | AP4-04, AP5-05 | MCP stdio/HTTP clients and manager, LSP manager, guarded integration tools. Managers are currently constructed by runtime/report; optional bundle behavior remains. |
-| `ailh-observability` | `ailh-observability` | `core plugin` | Observability plugin (AP3 pilot) | AP3-02, AP3-04 | Session-event telemetry bridge, OTLP exporter, provenance/cost hooks, future evaluation seams. Hooks/exporters become plugin service/effects. |
+| `ailh-observability` | `ailh-observability` | `core plugin` | Observability plugin (AP3 pilot) | AP3-02, AP3-04 | AP3-02 adds the built-in `:core/observability` plugin providing `:observability-hooks`, configurable provenance/cost flags and OTLP endpoint, scope cleanup, health, and diagnostics; session-event telemetry bridge, OTLP exporter, provenance/cost hooks, and future evaluation seams remain. |
 | `ailh-product-adapter` | `ailh-product-adapter` | `core plugin` | Orchestration product/runtime plugin (or application-plugin split) | AP4-06, AP5-02 | Product orchestration runtime, tools, durable projections; direct constructors at `src/product-adapter/runtime.lisp:37,50,54` and `src/product-adapter/job-task-tools.lisp:161-163`. |
 | `ailh-runtime` | `ailh-runtime` | `host` (transitional composition root) | Bootstrap/assembly host plus core plugins; `runtime-capability-plugin` becomes compatibility bridge | AP2-01, AP2-02, AP2-03, AP5-01 | Largest direct-construction surface: `capabilities.lisp`, `runtime.lisp`, `config.lisp`, `runtime-report.lisp`. AP2-02 exports transitional core capability plugin factories (`make-core-*`) referenced by built-in catalog descriptors; split into host assembly and plugin-provided services in AP5-01. |
 | `ailh-management` | `ailh-management` | `host` (bootstrap/composition support) | Host profile/bundle/plugin-store library; application plugin parts split in AP5-02 | AP2-01, AP2-02, AP2-03, AP5-02 | Layered profile/bundle/patch composition, local plugin store, health, reload; no capability component constructors. |
@@ -314,6 +314,12 @@ adapter):
   [`service-contracts.sexp`](service-contracts.sexp), validated by the
   all-plugin boundary guard (28 contracts, 0 implementation-boundary
   violations).
+- [x] AP3-02 pilot core plugins delivered (`:core/observability`, `:core/skills`,
+  `:core/model-gateway`, `:provider/deepseek`, `:provider/openai-compatible`)
+  with shared config specs, service contracts activated (`:observability-hooks`,
+  `:skill-registry`, `:provider-registry`), scope effects, health,
+  diagnostics, opt-in bundles, and profile disable/replace tests; see
+  [Core Plugin Template](core-plugin-template.md).
 
 ## 6. Decisions carried into later tasks
 
@@ -327,9 +333,10 @@ The following decisions are intentionally left to their owning migration tasks:
 - **Control placement** (`AP5-02`, `AP5-03`): split control service core,
   control-plane host, and external protocol adapters; protect control host
   access and auth boundaries.
-- **Provider boundaries** (`AP3-02`, `AP4-02`): keep protocol/interface
-  libraries non-plugin while packaging DeepSeek/OpenAI and execution backend
-  implementations as provider plugins.
+- **Provider boundaries** (`AP3-02`, `AP4-02`): AP3-02 delivers DeepSeek and
+  OpenAI-compatible built-in provider plugins; keep protocol/interface libraries
+  non-plugin while later AP4 work packages execution backend implementations as
+  provider plugins and removes remaining direct constructor paths.
 - **Agent codec registration** (`AP4-01`, `AP4-05`): keep codec libraries
   non-plugin while owning event descriptor registration by session/agent core
   plugins.

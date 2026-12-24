@@ -74,20 +74,42 @@ Dependencies are service IDs.
 | `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | `:ailh-runtime/tool-registry` | — / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills` (`C`) |
 | `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:ailh-runtime/tool-executor` | `:tool-registry`, `:security-manager`, `:execution-service` / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills` (`C`) |
 | `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | `:ailh-llm/model-gateway` | — / `:provider-registry` | No | `ailh-agent`, `ailh-agent-codec`, `ailh-agent-lifecycle`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-runtime`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`); composition: `ailh-services` |
-| `:provider-registry` | `1.0` planned | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | `:ailh-llm/provider-registry` | — / — | No | `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | `:ailh-llm/provider-registry` | — / — | No | `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime`, `ailh-services` (`C`) |
 | `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:ailh-runtime/agent-manager` | `:model-gateway` / `:persistence-service` | No | `ailh-runtime` (`C`) |
 | `:context-controller` | `1.0` planned | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | — | — / — | No | `ailh-agent` (`C`); composition: `ailh-runtime` |
 | `:session-persistence` | `1.0` reserved | `ailh-session` / `ailh-session` | `:core/session` / — | — | — / `:persistence-service` | Yes (`:session-persistence`) | `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-services`, `ailh-skills`, `ailh-workflow` (`C`) |
 | `:session-backend` | `1.0` reserved | `ailh-session` / `ailh-session` | `:core/session` / — | — | — / — | Yes (`:session-persistence`) | `ailh-control`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-services` (`C`) |
 | `:persistence-service` | `1.0` reserved | `ailh-persistence` / `ailh-persistence` | `:core/persistence` / — | `:ailh-persistence/service` | — / — | Yes (`:session-persistence`) | `ailh-agent-lifecycle`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-workflow` (`C`) |
-| `:observability-hooks` | `1.0` planned | `ailh-observability` / `ailh-observability` | `:core/observability` / — | — | — / `:session-persistence` | No | `ailh-services` (`C`) |
-| `:skill-registry` | `1.0` planned | `ailh-skills` / `ailh-skills` | `:core/skills` / — | `:ailh-orchestration/skill-registry` | — / — | No | `ailh-product-adapter`, `ailh-runtime`, `ailh-workflow` (`C`) |
+| `:observability-hooks` | `1.0` active | `ailh-observability` / `ailh-observability` | `:core/observability` / — | `:ailh-observability/service` | — / `:session-persistence` | No | `ailh-services` (`C`) |
+| `:skill-registry` | `1.0` active | `ailh-skills` / `ailh-skills` | `:core/skills` / — | `:ailh-orchestration/skill-registry` | — / — | No | `ailh-product-adapter`, `ailh-runtime`, `ailh-workflow` (`C`) |
 | `:orchestration-runtime` | `1.0` planned | `ailh-product-adapter` / `ailh-product-adapter` | `:core/orchestration` / — | `:ailh-orchestration/runtime` | `:tool-registry`, `:session-persistence` / — | No | `ailh-control`, `ailh-runtime` (`C`) |
 | `:host/control-plane` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
 | `:host/session-backend` | `1.0` active | `ailh-services` / `ailh-session` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
 | `:host/runtime` | `1.0` active | `ailh-runtime` / `ailh-runtime` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
 | `:host/control-host-factory` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | `:host/control-plane`, `:host/session-backend`, `:host/runtime` / — | No | `ailh-services` (`C`) |
 | `:hello/greeting` | `1.0` active | `ailh-plugin-hello` / `ailh-plugin-hello` | `:hello` / — | — | — / — | No | reference only (`C`, `:hello/greet`) |
+
+## 2.1 AP3-02 pilot core plugins
+
+AP3-02 activates the first three core service contracts through built-in core
+plugins registered in `ailh-boot`'s core catalog and documented in
+[Core Plugin Template](core-plugin-template.md):
+
+| Core plugin | Built-in bundle | Services / context keys | Config spec keys |
+| --- | --- | --- | --- |
+| `:core/observability` (`ailh-observability`) | `:core-observability` | `:observability-hooks`, `:ailh-observability/service` | `:service-name`, `:provenance-enabled`, `:cost-enabled`, `:otlp-endpoint` |
+| `:core/skills` (`ailh-skills`) | `:core-skills` | `:skill-registry`, `:ailh-orchestration/skill-registry` | `:skill-directories`, `:layer-name`, `:priority` |
+| `:core/model-gateway` (`ailh-llm`) | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry`, context keys `:ailh-llm/model-gateway` and `:ailh-llm/provider-registry`, legacy runtime `:model-gateway` bridge | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
+| `:provider/deepseek`, `:provider/openai-compatible` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection) | provider id/base URL/endpoint/model/timeouts/credential env/default max tokens/replace-provider and API-specific keys |
+
+`:core-base` keeps its existing ten default rows, so existing profiles and
+`:plugin-bundles` defaults remain compatible. The pilot bundles are opt-in and
+can also be selected with explicit profile plugin rows. Plugin scopes dispose
+context bindings and provider registrations on stop/rollback; health and
+structured diagnostics report the started service/provider identity. The
+runtime capability registry bridge in `ailh-runtime` preserves legacy
+`:model-gateway` capability resolution without making `ailh-llm` depend on
+`ailh-runtime`.
 
 ## 3. Consumer and implementation boundary rules
 

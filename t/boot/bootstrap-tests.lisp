@@ -164,7 +164,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 10 (length descriptors)))
+    (is (= 14 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -178,10 +178,15 @@
                  :core/tool-registry
                  :core/tool-executor
                  :core/model-gateway
-                 :core/agent-manager)
+                 :core/agent-manager
+                 :core/observability
+                 :core/skills
+                 :provider/deepseek
+                 :provider/openai-compatible)
                (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
     (is (equal '(:core-base :core-context :core-tools
-                 :core-execution :core-model)
+                 :core-execution :core-model
+                 :core-observability :core-skills :core-providers)
                (ailh-boot:core-plugin-catalog-bundle-ids catalog)))
     (is (equal '(:core-base)
                (getf (ailh-boot:core-plugin-bundle-assembly catalog
@@ -192,14 +197,23 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 10 (length (getf report :plugins))))
-    (is (equal '(:core-base :core-model)
+    (is (= 14 (length (getf report :plugins))))
+    (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
     (is (getf assembly :ok))
-    (is (equal (ailh-boot:core-plugin-catalog-plugin-ids catalog)
+    (is (equal '(:core/prompt-registry
+                 :core/content-store
+                 :core/attachment-store
+                 :core/security-manager
+                 :core/execution-service
+                 :core/execution
+                 :core/tool-registry
+                 :core/tool-executor
+                 :core/model-gateway
+                 :core/agent-manager)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 10))
+    (is (<= (length (getf assembly :descriptors)) 14))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 
@@ -316,8 +330,16 @@
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host :bundles '(:core-base))))
              (is (= 10 (length loaded)))
-             (is (equal (ailh-boot:core-plugin-catalog-plugin-ids
-                         (ailh-boot:default-core-plugin-catalog))
+             (is (equal '(:core/prompt-registry
+                          :core/content-store
+                          :core/attachment-store
+                          :core/security-manager
+                          :core/execution-service
+                          :core/execution
+                          :core/tool-registry
+                          :core/tool-executor
+                          :core/model-gateway
+                          :core/agent-manager)
                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)))
              (let ((tree (ailh-boot:bootstrap-plugin-tree host)))
                (is (find :core/model-gateway (getf tree :catalog)

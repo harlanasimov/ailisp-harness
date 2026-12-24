@@ -17,5 +17,6 @@
    (:file "deepseek")
    (:file "openai-compatible")
    (:file "config")
+   (:file "plugin")
   )
 )

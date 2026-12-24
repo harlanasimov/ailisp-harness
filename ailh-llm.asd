@@ -26,6 +26,7 @@
    (:file "gateway")
    (:file "gateway-stream")
    (:file "gateway-api")
+   (:file "plugin")
    (:file "fake")
    (:file "client")
    (:file "recorded")

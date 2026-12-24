@@ -43,17 +43,18 @@ Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01
 introduction (ADR-0157), the built-in core plugin catalog (ADR-0158), the
 profile plugin tree (ADR-0159), host mode composition (ADR-0160), the
 protected service contracts (ADR-0161), fail-fast boot diagnostics
-(ADR-0162), and the finalized canonical service contract inventory
-(ADR-0163) from the current production tree:
+(ADR-0162), the finalized canonical service contract inventory
+(ADR-0163), and the pilot core plugins/template (ADR-0164) from the current
+production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
 | Package dependency edges | 214 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5606 |
-| Production Lisp source files | 421 |
-| Production Lisp source | 114338 |
+| Total exported symbols | 5636 |
+| Production Lisp source files | 425 |
+| Production Lisp source | 115417 |
 
 ## 3. Per-package export counts
 
@@ -63,7 +64,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | Package | Exports |
 | --- | --- |
 | `ailh-orchestration` | 474 |
-| `ailh-llm` | 421 |
+| `ailh-llm` | 428 |
 | `ailh-kernel` | 420 |
 | `ailh-persistence` | 382 |
 | `ailh-execution-core` | 365 |
@@ -78,21 +79,21 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-runtime` | 154 |
 | `ailh-transport` | 151 |
 | `ailh-session` | 144 |
+| `ailh-boot` | 137 |
 | `ailh-execution-adapters` | 130 |
 | `ailh-context` | 125 |
-| `ailh-boot` | 137 |
 | `ailh-content` | 114 |
+| `ailh-observability` | 105 |
 | `ailh-workflow` | 102 |
 | `ailh-telemetry` | 91 |
 | `ailh-config` | 89 |
-| `ailh-observability` | 89 |
 | `ailh-agent-protocol` | 67 |
 | `ailh-cli` | 64 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
 | `ailh-management` | 61 |
+| `ailh-llm-providers` | 56 |
 | `ailh-skills` | 56 |
-| `ailh-llm-providers` | 49 |
 | `ailh-protocols` | 45 |
 | `ailh-builtins` | 44 |
 | `ailh-json` | 39 |
@@ -380,7 +381,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP3-01; originally captured at AP0-03):
+Latest baseline (refreshed at AP3-02; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -396,12 +397,12 @@ Latest baseline (refreshed at AP3-01; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Service contracts | 28 (15 active, 8 reserved, 5 planned) |
+| Service contracts | 28 (18 active, 8 reserved, 2 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5606 |
-| Production Lisp source files | 421 |
-| Production Lisp source lines | 114338 |
+| Total exported symbols | 5636 |
+| Production Lisp source files | 425 |
+| Production Lisp source lines | 115417 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -481,6 +482,16 @@ composition exceptions, with cross-check tests in
 exports, or package edges change: 38 packages, 214 edges, 0 cycles, 5606
 exports, 421 production source files, and 114338 production lines remain;
 boundary and service-contract violations remain 0.
+
+AP3-02 adds the pilot core plugin implementations (`src/observability/plugin.lisp`,
+`src/skills/plugin.lisp`, `src/llm/plugin.lisp`,
+`src/llm/providers/plugin.lisp`), the runtime capability bridge context hook,
+core catalog descriptors/bundles, and cross-domain tests. Production package
+graph remains 38 packages, 214 edges, 0 cycles; exports grow to 5636 across 425
+production source files and 115417 production lines (`ailh-observability` 89 to
+105, `ailh-llm` 421 to 428, `ailh-llm-providers` 49 to 56; `ailh-skills`
+remains 56), service contracts remain 28 with 18 active, 8 reserved, and 2
+planned, and boundary/service-contract violations remain 0.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

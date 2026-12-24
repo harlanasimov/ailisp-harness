@@ -279,6 +279,10 @@
   :in :ailh
   :description "Reference HELLO plugin tests.")
 
+(def-suite :ailh-core-plugins
+  :in :ailh
+  :description "Pilot core plugins for observability, skills, model gateway, and providers.")
+
 (def-suite :ailh-property
   :in :ailh
   :description "Deterministic property-style invariants for JSON, session serialization, and version comparison.")

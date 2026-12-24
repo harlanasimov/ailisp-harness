@@ -294,7 +294,7 @@
    :notes "Provider-neutral model gateway; concrete provider adapters are provider implementation packages and host services wire them during composition.")
   (:id :provider-registry
    :contract-version "1.0"
-   :status :planned
+   :status :active
    :kind :core-service
    :category nil
    :owner-system "ailh-llm"
@@ -311,7 +311,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Provider registration/selection contract target; provider plugins consume ailh-llm only.")
+   :notes "Provider registration/selection contract served by the built-in :core/model-gateway plugin; concrete provider plugins consume ailh-llm only.")
   (:id :agent-manager
    :contract-version "1.0"
    :status :active
@@ -415,14 +415,14 @@
    :notes "Protected persistence service contract; concrete backends must pass persistence conformance tests.")
   (:id :observability-hooks
    :contract-version "1.0"
-   :status :planned
+   :status :active
    :kind :core-service
    :category nil
    :owner-system "ailh-observability"
    :interface-system "ailh-observability"
    :implementation-systems ()
    :provider-plugin :core/observability
-   :context-key nil
+   :context-key :ailh-observability/service
    :required-services ()
    :optional-services (:session-persistence)
    :consumer-systems ("ailh-services")
@@ -431,10 +431,10 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Observability provenance/cost hooks and OTLP exporter service target.")
+   :notes "Observability provenance/cost hooks and OTLP exporter service served by the built-in :core/observability plugin.")
   (:id :skill-registry
    :contract-version "1.0"
-   :status :planned
+   :status :active
    :kind :core-service
    :category nil
    :owner-system "ailh-skills"
@@ -451,7 +451,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Skill registry/loader contract target; historical context key is preserved.")
+   :notes "Skill registry/loader contract served by the built-in :core/skills plugin; historical context key is preserved.")
   (:id :orchestration-runtime
    :contract-version "1.0"
    :status :planned

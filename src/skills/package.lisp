@@ -2,9 +2,26 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
+                #:+ailisp-harness-version+
+                #:plugin-id
                 #:context
                 #:context-get
                 #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-plugin-scope
                 #:scope
                 #:scope-find
                 #:scope-effective-entries

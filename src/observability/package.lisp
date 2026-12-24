@@ -2,7 +2,25 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
-                #:+ailisp-harness-version+)
+                #:+ailisp-harness-version+
+                #:context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit)
   (:import-from #:ailh-platform
                 #:platform-universal-time)
   (:import-from #:ailh-session
@@ -137,4 +155,21 @@
    #:make-function-cost-hook
    #:normalize-cost-hooks
    #:collect-cost-records
-   #:aggregate-cost-records))
+   #:aggregate-cost-records
+   ;; Core plugin and service contract
+   #:+observability-service-context-key+
+   #:+observability-service-contract-version+
+   #:observability-service
+   #:make-observability-service
+   #:observability-service-name
+   #:observability-service-provenance-enabled-p
+   #:observability-service-cost-enabled-p
+   #:observability-service-otlp-configured-p
+   #:observability-service-report
+   #:observability-service-collect-provenance
+   #:observability-service-collect-cost
+   #:install-observability-service
+   #:context-observability-service
+   #:observability-plugin
+   #:make-observability-core-plugin
+   #:observability-plugin-service))

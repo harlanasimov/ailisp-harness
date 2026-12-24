@@ -12,5 +12,6 @@
    (:file "support")
    (:file "skill")
    (:file "skill-catalog")
+   (:file "plugin")
   )
 )

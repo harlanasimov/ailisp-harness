@@ -310,7 +310,12 @@ AP3-01 finalized service IDs, interface ownership, provider/implementation
 systems, events, dependencies, and consumer rules are in the
 [All-Plugin Service Contract Inventory](service-contract-inventory.md) /
 [`service-contracts.sexp`](service-contracts.sexp), enforced by the
-all-plugin boundary guard. The R0-05 metrics baseline (per-package exports,
+all-plugin boundary guard. AP3-02 activates the pilot
+`:observability-hooks`, `:skill-registry`, and `:provider-registry` contracts
+through the built-in `:core/observability`, `:core/skills`,
+`:core/model-gateway`, `:provider/deepseek`, and
+`:provider/openai-compatible` plugins described by the reusable
+[Core Plugin Template](core-plugin-template.md). The R0-05 metrics baseline (per-package exports,
 file hotspots, package graph and forbidden-edge baseline) is recorded in
 [Architecture Baseline Metrics](architecture-baseline.md).
 
@@ -1565,7 +1570,8 @@ session, or workflow logic.
   provides compiled-in manifests/descriptors with source type `:built-in`
   (distinct from external `plugin.sexp` descriptors), core bundles
   (`:core-base`, `:core-context`, `:core-tools`, `:core-execution`,
-  `:core-model`), dependency-ordered bundle assembly
+  `:core-model`, `:core-observability`, `:core-skills`, `:core-providers`),
+  dependency-ordered bundle assembly
   (`core-plugin-bundle-assembly`/`assemble-core-plugin-bundles`), duplicate
   detection, and `core-plugin-catalog-report` compatibility/conflict
   diagnostics. `bootstrap-host-core-catalog` exposes it and
@@ -1574,6 +1580,12 @@ session, or workflow logic.
   Built-in plugins are discoverable without user plugin directories through
   management/services `plugin list/why/doctor`, which preserve existing output
   fields and add source-type, bundle, conflict, and compatibility diagnostics.
+  AP3-02 pilot built-ins provide `:observability-hooks` (`ailh-observability`),
+  `:skill-registry` (`ailh-skills`), `:model-gateway` + `:provider-registry`
+  (`ailh-llm`), and the DeepSeek/OpenAI-compatible provider plugins
+  (`ailh-llm-providers`); `:core-base` stays at its original ten rows, while
+  `:core-observability`, `:core-skills`, and `:core-providers` are opt-in
+  bundles (ADR-0164).
 - Protected service contracts and trust metadata (ADR-0161) live in
   `src/boot/service-protection.lisp` for security, execution, approval,
   policy, and session persistence. Built-in core descriptors declare their

@@ -83,7 +83,13 @@ not use these keys keep the legacy `:plugin-directory`/
 - `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
-  applied.
+  applied. Built-in bundles are `:core-base` (default ten core rows),
+  `:core-context`, `:core-tools`, `:core-execution`, `:core-model`, and the
+  extractable AP3-02 pilot bundles `:core-observability` (`:core/observability`),
+  `:core-skills` (`:core/skills`), and `:core-providers`
+  (`:core/model-gateway`, `:provider/deepseek`,
+  `:provider/openai-compatible`). Selecting `:core-providers` together with
+  `:core-base` merges duplicate model-gateway rows by plugin id.
 - `:trusted-plugins` is an optional list of external plugin ids explicitly
   trusted to provide or replace protected services (security, execution,
   approval, policy, session persistence). It is additive, has no implicit
@@ -110,6 +116,15 @@ not use these keys keep the legacy `:plugin-directory`/
   service/dependency resolution; when explicit plugin-tree keys are present the
   tree is authoritative over plugin-directory auto-loading. Row `:config` is
   passed as factory initargs; factories that do not accept them fail closed.
+  Pilot core plugins validate row `:config` through shared kernel config specs:
+  `:core/observability` accepts `:service-name`, `:provenance-enabled`,
+  `:cost-enabled`, and `:otlp-endpoint`; `:core/skills` accepts
+  `:skill-directories`, `:layer-name`, and `:priority`; `:core/model-gateway`
+  accepts `:name`, token/timeout limits, and boolean middleware toggles;
+  `:provider/deepseek` and `:provider/openai-compatible` accept provider
+  connection/model/credential-environment keys (never raw secrets). A disabled
+  row does not load or provide its service; a `:replace t` row can substitute
+  an external descriptor such as a replacement `:observability-hooks` provider.
 
 ## Boot diagnostics and fail-fast output
 

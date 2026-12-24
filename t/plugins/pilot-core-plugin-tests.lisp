@@ -1,0 +1,256 @@
+(in-package #:ailh-tests)
+
+(in-suite :ailh-core-plugins)
+
+(test pilot-core-plugin-catalog-config-specs-and-validation
+  (let* ((catalog (ailh-boot:default-core-plugin-catalog))
+         (descriptor-ids (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
+    (is (= 14 (length descriptor-ids)))
+    (dolist (id '(:core/observability :core/skills
+                  :provider/deepseek :provider/openai-compatible))
+      (is (member id descriptor-ids :test #'eq)))
+    (dolist (bundle '(:core-observability :core-skills :core-providers))
+      (is (member bundle (ailh-boot:core-plugin-catalog-bundle-ids catalog)
+                  :test #'eq)))
+    (let ((observability-descriptor
+            (ailh-boot:core-plugin-catalog-find-descriptor
+             catalog :core/observability))
+          (skills-descriptor
+            (ailh-boot:core-plugin-catalog-find-descriptor catalog :core/skills))
+          (model-descriptor
+            (ailh-boot:core-plugin-catalog-find-descriptor catalog :core/model-gateway))
+          (provider-descriptor
+            (ailh-boot:core-plugin-catalog-find-descriptor catalog :provider/deepseek)))
+      (is (equal "ailh-observability"
+                 (ailh-kernel:plugin-descriptor-system observability-descriptor)))
+      (is (equal "ailh-skills"
+                 (ailh-kernel:plugin-descriptor-system skills-descriptor)))
+      (is (equal "ailh-llm"
+                 (ailh-kernel:plugin-descriptor-system model-descriptor)))
+      (is (equal "ailh-llm-providers"
+                 (ailh-kernel:plugin-descriptor-system provider-descriptor)))
+      (is (equal '(:model-gateway :provider-registry)
+                 (mapcar (lambda (contract) (getf contract :id))
+                         (ailh-kernel:plugin-descriptor-service-contracts
+                          model-descriptor))))
+      (is (equal '((:id :provider-registry :contract-version "1.0"))
+                 (ailh-kernel:plugin-descriptor-required-service-injections
+                  provider-descriptor)))))
+  (let ((observability (ailh-observability:make-observability-core-plugin)))
+    (is (typep observability 'ailh-observability:observability-plugin))
+    (is (equal '(:service-name "ailisp-harness"
+                 :provenance-enabled t
+                 :cost-enabled t
+                 :otlp-endpoint nil)
+               (plugin-config observability)))
+    (signals invalid-plugin-config-value
+      (ailh-observability:make-observability-core-plugin :service-name 42))
+    (signals invalid-plugin-config-value
+      (ailh-observability:make-observability-core-plugin
+       :provenance-enabled :maybe)))
+  (let ((gateway-plugin (ailh-llm:make-model-gateway-core-plugin)))
+    (is (typep gateway-plugin 'ailh-llm:model-gateway-core-plugin))
+    (is (equal '(:name "model-gateway"
+                 :max-prompt-tokens nil
+                 :max-total-tokens nil
+                 :default-timeout nil
+                 :request-validation t
+                 :budget-middleware t
+                 :telemetry-middleware t)
+               (plugin-config gateway-plugin)))
+    (signals invalid-plugin-config-value
+      (ailh-llm:make-model-gateway-core-plugin :max-prompt-tokens "many")))
+  (let ((provider-plugin
+          (ailh-llm-providers:make-deepseek-provider-plugin)))
+    (is (typep provider-plugin 'ailh-llm-providers:deepseek-provider-plugin))
+    (is (eq :deepseek (plugin-config-value provider-plugin :provider-id)))
+    (is (string= "DEEPSEEK_API_KEY"
+                 (plugin-config-value provider-plugin :credential-env)))
+    (is (not (search "sk-" (princ-to-string (plugin-config provider-plugin)))))
+    (signals invalid-plugin-config-value
+      (ailh-llm-providers:make-deepseek-provider-plugin :timeout "later")))
+  (let ((catalog (make-plugin-catalog))
+        (core-catalog (ailh-boot:default-core-plugin-catalog)))
+    (catalog-register-descriptor
+     catalog
+     (ailh-boot:core-plugin-catalog-find-descriptor core-catalog :core/skills))
+    (signals invalid-plugin-config-value
+      (catalog-load-plugin catalog :core/skills :initargs '(:priority "high")))
+    (let ((plugin (catalog-load-plugin catalog :core/skills)))
+      (is (equal '(:skill-directories nil :layer-name :plugin :priority 100)
+                 (plugin-config plugin))))))
+
+(test pilot-core-plugins-publish-services-effects-health-and-diagnostics
+  (let* ((context (make-context))
+         (sink (make-recording-diagnostics))
+         (registry (ailh-runtime:make-runtime-capability-registry))
+         (host nil))
+    (context-set context +diagnostics-context-key+ sink)
+    (ailh-runtime:install-runtime-capability-registry context registry)
+    (unwind-protect
+         (progn
+           (setf host (ailh-boot:make-bootstrap-host :context context))
+           (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
+                          host
+                          :bundles '(:core-base :core-observability
+                                     :core-skills :core-providers))))
+             (is (= 14 (length loaded)))
+             (is (member :core/observability
+                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
+                         :test #'eq))
+             (is (member :core/skills
+                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
+                         :test #'eq))
+             (is (member :provider/deepseek
+                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
+                         :test #'eq))
+             (is (member :provider/openai-compatible
+                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
+                         :test #'eq)))
+           (ailh-boot:bootstrap-start host)
+           (is (eq :started (ailh-boot:bootstrap-host-state host)))
+           (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
+                  (services (kernel-service-registry kernel))
+                  (observability
+                    (service-registry-resolve services :observability-hooks))
+                  (skills (service-registry-resolve services :skill-registry))
+                  (gateway (service-registry-resolve services :model-gateway))
+                  (providers
+                    (service-registry-resolve services :provider-registry)))
+             (is (typep observability
+                        'ailh-observability:observability-service))
+             (is (string= "ailisp-harness"
+                          (ailh-observability:observability-service-name
+                           observability)))
+             (is (typep skills 'ailh-skills:skill-registry))
+             (is (eq skills (ailh-skills:context-skill-registry context)))
+             (is (typep gateway 'ailh-llm:model-gateway))
+             (is (eq gateway
+                     (context-get context ailh-llm:+model-gateway-context-key+)))
+             (is (eq gateway (context-model-gateway context)))
+             (is (= 3 (length (ailh-llm:model-gateway-middleware gateway))))
+             (is (typep providers 'ailh-llm:provider-registry))
+             (is (eq providers
+                     (context-get context
+                                  ailh-llm:+provider-registry-context-key+)))
+             (is (equal '(:deepseek :openai-compatible)
+                        (sort (provider-registry-ids providers)
+                              #'string< :key #'symbol-name)))
+             (is (member :model-gateway
+                         (ailh-runtime:runtime-capability-ids registry)
+                         :test #'eq)))
+           (let ((health (ailh-boot:bootstrap-host-health host)))
+             (is (getf health :ok))
+             (dolist (plugin-health
+                      (getf (getf health :kernel-health) :plugins))
+               (is (eq :healthy (getf plugin-health :health)))))
+           (let ((entries (recording-diagnostics-entries sink)))
+             (flet ((has-data-p (key value)
+                      (some (lambda (entry)
+                              (eq (getf (getf entry :data) key) value))
+                            entries)))
+               (is (has-data-p :service-id :observability-hooks))
+               (is (has-data-p :service-id :skill-registry))
+               (is (has-data-p :plugin-id :core/model-gateway))
+               (is (has-data-p :provider-id :deepseek))
+               (is (has-data-p :provider-id :openai-compatible))))
+           (let ((kernel (ailh-boot:bootstrap-host-kernel host)))
+             (ailh-boot:bootstrap-shutdown host)
+             (let ((services (kernel-service-registry kernel)))
+               (dolist (id '(:observability-hooks :skill-registry
+                             :model-gateway :provider-registry))
+                 (is (null (service-registry-find services id)))))
+             (is (not (context-has-p context
+                                     ailh-observability:+observability-service-context-key+)))
+             (is (not (context-has-p context
+                                     ailh-skills::+skill-registry-context-key+)))
+             (is (not (context-has-p context ailh-llm:+model-gateway-context-key+)))
+             (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
+             (is (null (ailh-runtime:runtime-capability-find
+                        registry :model-gateway)))))
+      (when host
+        (ignore-errors (ailh-boot:bootstrap-shutdown host))))))
+
+(test pilot-core-plugins-profile-disable-and-replace
+  (m24-with-temp-dir (directory)
+    (let* ((skills-directory
+             (namestring
+              (asdf:system-relative-pathname "ailh" "examples/skills/")))
+           (profile (merge-pathnames "pilot-profile.sexp" directory))
+           (patch (merge-pathnames "pilot-patch.sexp" directory))
+           (plugin-root (merge-pathnames "plugins/" directory))
+           (external-dir (merge-pathnames "custom/" plugin-root))
+           (external-manifest (merge-pathnames "plugin.sexp" external-dir))
+           (host nil))
+      (m24-write-file
+       external-manifest
+       (format nil "(:id :custom/observability :system \"ailh-observability\" :factory \"AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN\" :description \"Replacement observability core plugin.\" :version \"1.0.0\" :runtime-min-version ~S :manifest-version 1 :service-contracts ((:id :observability-hooks :version \"1.0\")))~%"
+               ailh-kernel:+ailisp-harness-version+))
+      (m24-write-file
+       profile
+       (format nil "(:id \"pilot-profile\" :plugin-bundles (:core-base :core-skills :core-providers) :plugins ((:id :custom/observability-row :plugin :core/observability :service-binding :observability-hooks) (:id :provider/openai-compatible :plugin :provider/openai-compatible :disabled t) (:id :core/skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :pilot :priority 7))))~%"
+               skills-directory))
+      (m24-write-file
+       patch
+       "(:plugins ((:id :custom/observability-row :plugin :custom/observability :replace t :service-binding :observability-hooks :config (:id :custom/observability :service-name \"replacement-observability\"))))")
+      (unwind-protect
+           (let* ((resolved (ailh-boot:compose-bootstrap-profile
+                             :profile-path profile
+                             :patches (list patch)
+                             :base-directory directory
+                             :schema-domain :profile))
+                  (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+                  (context (make-context))
+                  (registry (ailh-runtime:make-runtime-capability-registry))
+                  (sink (make-recording-diagnostics)))
+             (context-set context +diagnostics-context-key+ sink)
+             (ailh-runtime:install-runtime-capability-registry context registry)
+             (setf host (ailh-boot:make-bootstrap-host
+                         :context context
+                         :profile-plugin-tree tree
+                         :plugin-directories (list plugin-root)))
+             (let ((report (ailh-boot:bootstrap-activate-plugin-tree
+                            host :start t)))
+               (is (getf report :ok))
+               (is (member :custom/observability
+                           (getf report :loaded-plugin-ids) :test #'eq))
+               (is (member :core/skills
+                           (getf report :loaded-plugin-ids) :test #'eq))
+               (is (member :provider/deepseek
+                           (getf report :loaded-plugin-ids) :test #'eq))
+               (is (not (member :core/observability
+                                (getf report :loaded-plugin-ids) :test #'eq)))
+               (is (not (member :provider/openai-compatible
+                                (getf report :loaded-plugin-ids) :test #'eq))))
+             (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
+                    (services (kernel-service-registry kernel))
+                    (observability
+                      (service-registry-resolve services :observability-hooks))
+                    (providers
+                      (service-registry-resolve services :provider-registry))
+                    (skills (service-registry-resolve services :skill-registry)))
+               (is (typep observability
+                          'ailh-observability:observability-service))
+               (is (string= "replacement-observability"
+                            (ailh-observability:observability-service-name
+                             observability)))
+               (is (null (kernel-find-plugin kernel :core/observability)))
+               (is (eq :started
+                       (plugin-status
+                        (kernel-find-plugin kernel :custom/observability))))
+               (is (null (kernel-find-plugin kernel
+                                             :provider/openai-compatible)))
+               (is (equal '(:deepseek)
+                          (provider-registry-ids providers)))
+               (is (eq skills (ailh-skills:context-skill-registry context)))
+               (is (not (null (ailh-skills:skill-registry-find
+                               skills :equity-research)))))
+             (let ((health (ailh-boot:bootstrap-host-health host)))
+               (is (getf health :ok)))
+             (let ((kernel (ailh-boot:bootstrap-host-kernel host)))
+               (ailh-boot:bootstrap-shutdown host)
+               (is (null (service-registry-find
+                          (kernel-service-registry kernel)
+                          :observability-hooks)))))
+        (when host
+          (ignore-errors (ailh-boot:bootstrap-shutdown host)))))))

@@ -158,7 +158,8 @@
    (:module "plugins"
     :pathname "plugins"
     :serial t
-    :components ((:file "hello-plugin-tests")))
+    :components ((:file "hello-plugin-tests")
+                 (:file "pilot-core-plugin-tests")))
    (:module "acceptance"
     :pathname "acceptance"
     :serial t

@@ -7,7 +7,22 @@
                 #:context-set
                 #:+diagnostics-context-key+
                 #:diagnostics-sink
-                #:diagnostics-write)
+                #:diagnostics-write
+                #:diagnostics-emit
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-json
                 #:json-error
                 #:json-error-message
@@ -157,8 +172,11 @@
                 #:provider-complete
                 #:provider-stream
                 #:+provider-registry-context-key+
+                #:provider-registry
                 #:make-provider-registry
                 #:provider-registry-register
+                #:provider-registry-find
+                #:provider-registry-remove
                 #:install-provider-registry
                 #:provider-adapter-error
                 #:provider-adapter-error-reason
@@ -230,4 +248,12 @@
    #:make-openai-compatible-provider
    ;; Config/factory
    #:make-provider-from-config
-   #:install-provider-from-config))
+   #:install-provider-from-config
+   ;; Core provider plugins
+   #:provider-adapter-plugin
+   #:provider-adapter-plugin-provider
+   #:provider-adapter-plugin-registry
+   #:deepseek-provider-plugin
+   #:make-deepseek-provider-plugin
+   #:openai-compatible-provider-plugin
+   #:make-openai-compatible-provider-plugin))

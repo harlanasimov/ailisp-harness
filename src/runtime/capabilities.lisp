@@ -4,6 +4,9 @@
   :ailh-runtime/capability-registry)
 (defparameter +runtime-agent-manager-context-key+
   :ailh-runtime/agent-manager)
+(defparameter +runtime-capability-bridge-context-key+
+  :ailh-plugin/capability-bridge
+  "Context key for the optional capability-plugin compatibility bridge hooks.")
 
 (defun %capability-contract-version-valid-p (version)
   (and (stringp version)
@@ -147,10 +150,23 @@ least that version."))
         (funcall (runtime-capability-factory definition) context))))
 
 (defun install-runtime-capability-registry (context registry)
-  "Install REGISTRY into CONTEXT and return REGISTRY."
+  "Install REGISTRY into CONTEXT and return REGISTRY.
+
+Also installs callback hooks under :AILH-RUNTIME/CAPABILITY-BRIDGE so domain
+core plugins can publish compatibility capability values without depending on
+this host package."
   (check-type context context)
   (check-type registry runtime-capability-registry)
-  (context-set context +runtime-capability-registry-context-key+ registry))
+  (context-set context +runtime-capability-registry-context-key+ registry)
+  (context-set context +runtime-capability-bridge-context-key+
+               (list :register
+                     (lambda (id &rest options)
+                       (apply #'runtime-capability-register registry id
+                              :replace t options))
+                     :unregister
+                     (lambda (id)
+                       (runtime-capability-unregister registry id))))
+  registry)
 
 (defun context-runtime-capability-registry (context)
   "Return the RUNTIME-CAPABILITY-REGISTRY installed in CONTEXT, or NIL."

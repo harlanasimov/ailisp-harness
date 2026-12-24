@@ -38,6 +38,20 @@
    (list :id :core-model
          :description "Model gateway core plugin."
          :plugin-ids '(:core/model-gateway)
+         :default-enabled-p nil)
+   (list :id :core-observability
+         :description "Observability hooks core plugin."
+         :plugin-ids '(:core/observability)
+         :default-enabled-p nil)
+   (list :id :core-skills
+         :description "Skills registry core plugin."
+         :plugin-ids '(:core/skills)
+         :default-enabled-p nil)
+   (list :id :core-providers
+         :description "Model gateway and built-in LLM provider plugins."
+         :plugin-ids '(:core/model-gateway
+                       :provider/deepseek
+                       :provider/openai-compatible)
          :default-enabled-p nil)))
 
 (defun builtin-core-plugin-manifests ()
@@ -46,11 +60,13 @@
 These manifests are compiled into the bootstrap host so built-in plugins are
 discoverable without user plugin directories. External manifests cannot claim
 the :BUILT-IN source type."
-  (flet ((manifest (id factory description &key depends-on
-                                             service-contracts permissions)
+  (flet ((manifest (id factory description &key system depends-on
+                                             service-contracts permissions
+                                             required-service-injections
+                                             optional-service-injections)
            (append
             (list :id id
-                  :system "ailh-runtime"
+                  :system (or system "ailh-runtime")
                   :factory factory
                   :description description
                   :version "1.0.0"
@@ -62,7 +78,13 @@ the :BUILT-IN source type."
             (when service-contracts
               (list :service-contracts (copy-tree service-contracts)))
             (when permissions
-              (list :permissions (copy-list permissions))))))
+              (list :permissions (copy-list permissions)))
+            (when required-service-injections
+              (list :required-service-injections
+                    (copy-tree required-service-injections)))
+            (when optional-service-injections
+              (list :optional-service-injections
+                    (copy-tree optional-service-injections))))))
     (list
      (manifest :core/prompt-registry
                "AILH-RUNTIME:MAKE-CORE-PROMPT-REGISTRY-PLUGIN"
@@ -103,14 +125,40 @@ the :BUILT-IN source type."
                              :core/execution-service)
                :service-contracts '((:id :tool-executor :version "1.0")))
      (manifest :core/model-gateway
-               "AILH-RUNTIME:MAKE-CORE-MODEL-GATEWAY-PLUGIN"
-               "Built-in core model gateway capability plugin."
-               :service-contracts '((:id :model-gateway :version "1.0")))
+               "AILH-LLM:MAKE-MODEL-GATEWAY-CORE-PLUGIN"
+               "Built-in core model gateway and provider registry plugin."
+               :system "ailh-llm"
+               :service-contracts '((:id :model-gateway :version "1.0")
+                                    (:id :provider-registry :version "1.0")))
      (manifest :core/agent-manager
                "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"
                "Built-in core agent manager capability plugin."
                :depends-on '(:core/model-gateway)
-               :service-contracts '((:id :agent-manager :version "1.0"))))))
+               :service-contracts '((:id :agent-manager :version "1.0")))
+     (manifest :core/observability
+               "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"
+               "Built-in observability hooks core plugin."
+               :system "ailh-observability"
+               :service-contracts '((:id :observability-hooks :version "1.0")))
+     (manifest :core/skills
+               "AILH-SKILLS::MAKE-SKILLS-CORE-PLUGIN"
+               "Built-in skills registry core plugin."
+               :system "ailh-skills"
+               :service-contracts '((:id :skill-registry :version "1.0")))
+     (manifest :provider/deepseek
+               "AILH-LLM-PROVIDERS:MAKE-DEEPSEEK-PROVIDER-PLUGIN"
+               "Built-in DeepSeek provider plugin."
+               :system "ailh-llm-providers"
+               :depends-on '(:core/model-gateway)
+               :required-service-injections
+               '((:id :provider-registry :contract-version "1.0")))
+     (manifest :provider/openai-compatible
+               "AILH-LLM-PROVIDERS:MAKE-OPENAI-COMPATIBLE-PROVIDER-PLUGIN"
+               "Built-in OpenAI-compatible provider plugin."
+               :system "ailh-llm-providers"
+               :depends-on '(:core/model-gateway)
+               :required-service-injections
+               '((:id :provider-registry :contract-version "1.0"))))))
 
 (defun %builtin-descriptor-from-manifest (manifest)
   (unless (and (listp manifest) (evenp (length manifest)) manifest)
