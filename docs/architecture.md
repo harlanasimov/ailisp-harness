@@ -13,7 +13,8 @@ the [Roadmap](roadmap.md), [Refactoring Roadmap](refactoring-roadmap.md),
 [All-Plugin System and Contract Inventory](all-plugin-system-inventory.md), and
 [All-Plugin Architecture Compatibility Matrix](all-plugin-compatibility-matrix.md).
 The current code audit against RFC-0001–RFC-0006 is in
-[RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md).
+[RFC-0001–RFC-0006 core status](rfc-0001-0006-core-status.md). The AP6-03
+security review and threat model is in [Security review](security-review.md).
 
 ## Development entry points
 
@@ -21,6 +22,7 @@ The current code audit against RFC-0001–RFC-0006 is in
 | --- | --- |
 | Understand current layers, responsibilities, and dependency direction | [Current architecture at a glance](#current-architecture-at-a-glance), [Module ownership and dependency boundaries](#module-ownership-and-dependency-boundaries) |
 | Review All-Plugin target boundaries and migration plan | [All-Plugin Architecture target (ADR-0155)](#all-plugin-architecture-target-adr-0155), [All-Plugin Architecture Roadmap](all-plugin-architecture-roadmap.md) |
+| Review security boundaries, trust model, and redaction/parsing rules | [Security review and threat model](security-review.md) |
 | Find where a subsystem lives | [Package map](#package-map), [Source layout and ASDF systems](#source-layout-and-asdf-systems), [Subsystem reference](#subsystem-reference) |
 | Add a module, contract, or extension seam | [Current contracts and conformance](#current-contracts-and-conformance), [New-module structure and template](#new-module-structure-and-template) |
 | Check errors, limits, and non-goals | [Error model](#error-model), [Boundaries and non-goals](#boundaries-and-non-goals) |
@@ -68,7 +70,14 @@ AP2-03 adds layered profile plugin rows and the effective plugin tree
 host-service resolution with owned-host shutdown cleanup (ADR-0160). Protected
 security/execution/approval/policy/session-persistence contracts and durable
 session composition recording are mandatory target constraints; compatibility
-surfaces remain preserved unless an ADR and migration path change them.
+surfaces remain preserved unless an ADR and migration path change them. AP6-03
+completes the security review and threat model in
+[Security review](security-review.md): protected-service enforcement covers
+scope/direct registry paths, manifest parsing is byte/depth/cycle bounded,
+profile/config dumps redact schema secrets and literal header/environment
+values while runtime values stay usable, profile overrides fail closed on
+unauthorized row/trust changes, and plugin tool contributions remain behind the
+guarded pipeline.
 
 ### Product positioning and current core scope
 
@@ -6623,7 +6632,14 @@ size bounds.
   watched reload), ASDF/factory checks depend on the current image, reload
   cannot undo arbitrary plugin side effects, only `:context`/`:web`/`:time-context`
   deep-merge, MCP/LSP reload restarts managers without prompt-section retirement, and the CI
-  workflow depends on network Quicklisp setup.
+  workflow depends on network Quicklisp setup. Manifest parsing is bounded
+  (1 MiB file, 32 nesting depth, cycle/shared-structure rejection) and external
+  manifests cannot declare built-in/trusted source types; protected-service
+  checks apply to scope/direct registry registration. Profile and config dumps
+  redact schema-marked secrets and literal MCP/LSP header/environment values at
+  dump/inspect boundaries, but profiles remain trusted operator input and
+  in-process plugin code remains trusted ASDF code (see
+  [Security review](security-review.md)).
 - M23 orchestration product surfaces are additive: orchestration tools are
   registered by default and filterable with `:enabled-tools`/`:disabled-tools`;
   the M23 single-factory workflow runner is sequential and its `workflow.sexp`
@@ -6652,9 +6668,11 @@ size bounds.
   MCP/LSP servers start per CLI invocation and are isolated into diagnostics on
   failure; `:enabled-tools`/`:disabled-tools` filter tools installed at runtime
   creation/agent creation, while lazy MCP loading should use per-server allow/
-  deny filters. Effective config dumps redact environment/HTTP header values,
-  but profiles can still contain literal non-secret environment/header values
-  and plugin loading remains trusted ASDF code.
+  deny filters. Effective config and profile/composition/inspect dumps redact
+  schema-marked secret fields and literal environment/HTTP header values;
+  runtime execution still receives the real configured values, profiles remain
+  trusted operator input, and plugin loading remains trusted ASDF code (see
+  [Security review](security-review.md)).
 - M20 built-in tools are workspace-oriented: symlinks are skipped by `glob`/
   `grep`; the regex matcher supports a small subset; shell is one-shot
   `/bin/sh -c` with no PTY/job control and does not constrain commands spawned

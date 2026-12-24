@@ -1,5 +1,40 @@
 # Release Notes
 
+## Unreleased — Security review, manifest bounds, protected-service hardening, and dump redaction (AP6-03)
+
+### Added
+
+- Added [Security review and threat model](security-review.md) covering
+  protected services, external plugin trust, manifest parsing safety, secret
+  redaction, profile overrides, and tool/execution boundaries, with an evidence
+  matrix and residual-risk checklist.
+- Added `t/plugins/security-review-tests.lisp` (suite `:ailh-security-review`)
+  with adversarial/misconfigured plugin cases for manifest parsing, protected
+  service bypass attempts, profile trust/overrides, secret redaction, and
+  guarded plugin tool execution.
+
+### Security
+
+- Plugin manifest parsing (`load-plugin-descriptor`) now bounds input (1 MiB
+  default file size, 32 nesting depth, 16384 nodes, 1 MiB string/symbol
+  length), rejects cyclic/shared structures, and preserves `*read-eval* nil`
+  and strict single-form/known-key validation.
+- Protected service contracts are enforced on every kernel service-registry
+  registration, including scope overlays and direct registry calls outside a
+  plugin lifecycle; caller-supplied `:owner` cannot bypass trusted plugin
+  identity.
+- Profile, composition, application-service dump, and host/control inspect
+  surfaces redact schema-marked secrets (such as `:auth-token`) and literal
+  MCP/LSP `:headers`/`:environment` values to `"[REDACTED]"`; runtime/effective
+  configuration accessors retain actual values for provider/MCP/LSP startup.
+- Added ADR-0180.
+
+### Verification
+
+- Focused suite `:ailh-security-review` passes with the existing loader,
+  bootstrap, security/execution plugin, tools, services, control, CLI, and
+  architecture suites. `./scripts/check.sh` passes with zero compiler warnings.
+
 ## Unreleased — Lifecycle fault injection and causal failure health (AP6-02)
 
 ### Fixed

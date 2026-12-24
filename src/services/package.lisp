@@ -44,7 +44,8 @@
                 #:bootstrap-launch-mode
                 #:default-core-plugin-catalog
                 #:core-plugin-catalog-descriptors
-                #:core-plugin-catalog-plugin-ids)
+                #:core-plugin-catalog-plugin-ids
+                #:bootstrap-redact-profile-values)
   (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-universal-time

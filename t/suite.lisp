@@ -31,6 +31,10 @@
   :in :ailh
   :description "Lifecycle fault-injection tests for startup, stop/replace, services, resources, rollback, and health.")
 
+(def-suite :ailh-security-review
+  :in :ailh
+  :description "AP6-03 security review: manifest parsing, protected services, trust, redaction, overrides, and tool boundaries.")
+
 (def-suite :ailh-kernel-v2
   :in :ailh-kernel
   :description "Plugin kernel 2.0 scopes, effects, services, typed events, layered config, and transactions tests.")

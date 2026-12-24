@@ -64,6 +64,7 @@ provided by the composition root."
                           :service-registry service-registry
                           :event-registry (make-event-registry)
                           :config config)))
+    (setf (%service-registry-kernel service-registry) kernel)
     (%service-registry-add-listener
      (kernel-service-registry kernel)
      (lambda (change)

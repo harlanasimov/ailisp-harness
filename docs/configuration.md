@@ -186,6 +186,11 @@ only active `:plugins` rows are loaded.
   contract's required `:permissions` in its manifest. An unauthorized external
   plugin fails closed during profile composition, activation, or legacy load
   with `bootstrap-protected-service-error` or `protected-service-violation`.
+  Later layers replace the list (clearing it in a patch removes trust);
+  protected service provisioning also fails closed for out-of-lifecycle scope
+  overlays and direct service-registry calls because protection is enforced on
+  every kernel-registry registration path. See
+  [Security review](security-review.md).
 - Rows merge by `:id` across profile/extends/patch layers. Changing an
   existing row's `:plugin` requires `:replace t` on that layer (or an earlier
   row replacement), otherwise composition fails closed with layer/key/source
@@ -197,7 +202,10 @@ only active `:plugins` rows are loaded.
   `--dump-config` include `:plugin-tree` (`:rows`, `:active-row-ids`,
   `:plugin-ids`, `:service-bindings`, `:plugin-bundles`,
   `:disabled-plugin-bundles`, `:trusted-plugins`, `:issues`), and effective
-  `:plugins` contains sanitized canonical rows. Service-binding entries include
+  `:plugins` contains sanitized canonical rows. Dump/inspect surfaces redact
+  schema-marked secrets (for example `:auth-token`) and literal
+  `:headers`/`:environment` values to `"[REDACTED]"`, while runtime/effective
+  accessors retain actual values. Service-binding entries include
   `:protected-p` and `:required-permission` for protected contracts. Activation loads active rows by plugin id rather
   than row order and delegates start order/waiting/degraded handling to kernel
   service/dependency resolution; when explicit plugin-tree keys are present the
@@ -330,9 +338,16 @@ Validation failures identify **layer, key, and source**:
 - Profile files are read with `read-safe-config-sexp-file`:
   `*read-eval*` is disabled, trailing data is rejected, input size is bounded,
   and values are checked with `config-safe-value-p` (cycle/depth/length
-  bounded). Unsupported objects and unsafe reader forms fail closed.
+  bounded). Unsupported objects and unsafe reader forms fail closed. Plugin
+  manifest parsing applies comparable safety bounds (1 MiB file, 32 nesting
+  depth, node/string limits, cycle/shared-structure rejection) and rejects
+  unknown/duplicate keys and external source-type spoofing; see
+  [Security review](security-review.md).
 - Credentials must not be written to a profile as raw secrets; use environment
-  variable references or a credential provider. Relative paths resolve from the
+  variable references or a credential provider. Dump/inspect output redacts
+  schema-marked secret fields and literal MCP/LSP header/environment values,
+  but profiles and patches remain trusted operator files: protect their
+  permissions and avoid literal credentials. Relative paths resolve from the
   directory containing the referenced profile or patch; explicit CLI patches
   typically resolve from the current directory.
 - Runtime profile validation cross-checks explicit legacy `:web`/search

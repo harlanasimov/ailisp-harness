@@ -56,17 +56,18 @@ application service facade/adapter split (ADR-0174), the bootstrap-host
 entrypoints and public inspect/diagnostics change (ADR-0175), the
 compatibility deprecation diagnostics/migration policy change (ADR-0176), the
 all-plugin examples/documentation migration (ADR-0177), session plugin
-composition recording (ADR-0178), and lifecycle fault-injection hardening
-(ADR-0179) from the current production tree:
+composition recording (ADR-0178), lifecycle fault-injection hardening
+(ADR-0179), and the security review/manifest bounds/protected-service/dump
+redaction change (ADR-0180) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 39 |
 | Package dependency edges | 217 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5930 |
+| Total exported symbols | 5931 |
 | Production Lisp source files | 453 |
-| Production Lisp source | 126147 |
+| Production Lisp source | 126371 |
 
 ## 3. Per-package export counts
 
@@ -82,18 +83,18 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-execution-core` | 372 |
 | `ailh-agent` | 282 |
 | `ailh-tools` | 227 |
-| `ailh-control` | 229 |
+| `ailh-control` | 230 |
 | `ailh-services` | 190 |
 | `ailh-integrations` | 187 |
 | `ailh-platform` | 180 |
-| `ailh-runtime` | 180 |
+| `ailh-runtime` | 181 |
 | `ailh-security` | 175 |
 | `ailh-agent-lifecycle` | 172 |
-| `ailh-session` | 167 |
+| `ailh-session` | 184 |
 | `ailh-context` | 155 |
 | `ailh-transport` | 151 |
 | `ailh-execution-adapters` | 149 |
-| `ailh-boot` | 146 |
+| `ailh-boot` | 149 |
 | `ailh-content` | 130 |
 | `ailh-workflow` | 106 |
 | `ailh-observability` | 105 |
@@ -104,7 +105,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
 | `ailh-management` | 62 |
-| `ailh-builtins` | 59 |
+| `ailh-builtins` | 60 |
 | `ailh-skills` | 58 |
 | `ailh-llm-providers` | 56 |
 | `ailh-protocols` | 47 |
@@ -413,9 +414,9 @@ Latest baseline (refreshed at AP6-02; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5930 |
+| Total exported symbols | 5931 |
 | Production Lisp source files | 453 |
-| Production Lisp source lines | 126147 |
+| Production Lisp source lines | 126371 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -774,6 +775,21 @@ surfaces propagate even for a stopped kernel. The graph remains 39 packages,
 217 edges, and 0 cycles with 5930 exports across 453 production source files and
 126147 production lines; service contracts remain 55 (55 active, 0 reserved, 0
 planned) with 23 protected contracts and 0 boundary/service-contract violations.
+
+AP6-03 completes the security review/threat model in `docs/security-review.md`
+and adds `t/plugins/security-review-tests.lisp` (suite `:ailh-security-review`).
+Manifest parsing is bounded (1 MiB default file, 32 depth, 16384 nodes, 1 MiB
+string/symbol length, cycle/shared-structure rejection); protected service
+contracts are enforced on scope overlays and direct service-registry
+registration via kernel ownership; and profile/composition/application-service/
+host-control dump surfaces redact schema-marked secrets and literal MCP/LSP
+header/environment values while runtime/effective accessors retain real values.
+`ailh-boot` grows from 148 to 149 exports (`bootstrap-redact-profile-values`);
+no package edges or service contracts change. The graph remains 39 packages,
+217 edges, and 0 cycles with 5931 exports across 453 production source files
+and 126371 production lines; service contracts remain 55 (55 active, 0
+reserved, 0 planned) with 23 protected contracts and 0 boundary/service-
+contract violations.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

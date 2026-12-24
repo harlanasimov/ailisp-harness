@@ -224,23 +224,26 @@ used by application/profile diagnostics."
   (copy-tree (%profile-deprecations composition)))
 
 (defun profile-composition-dump (composition)
-  "Return a safe deterministic dump of COMPOSITION layers and effective values."
+  "Return a safe deterministic dump of COMPOSITION layers and effective values.
+
+Secret values are redacted; profile composition accessors retain real values."
   (check-type composition profile-composition)
-  (list :profile (and (profile-composition-path composition)
-                      (namestring (profile-composition-path composition)))
-        :base-directory
-        (namestring (profile-composition-base-directory composition))
-        :composition (profile-composition-name composition)
-        :patches (copy-list (profile-composition-patch-paths composition))
-        :layers (mapcar (lambda (layer)
-                          (list :name (profile-layer-name layer)
-                                :priority (profile-layer-priority layer)
-                                :source (profile-layer-source layer)
-                                :values (profile-layer-values layer)))
-                        (profile-composition-layers composition))
-        :plugin-tree (profile-composition-plugin-tree composition)
-        :effective (profile-composition-effective composition)
-        :deprecations (profile-composition-deprecations composition)))
+  (bootstrap-redact-profile-values
+   (list :profile (and (profile-composition-path composition)
+                       (namestring (profile-composition-path composition)))
+         :base-directory
+         (namestring (profile-composition-base-directory composition))
+         :composition (profile-composition-name composition)
+         :patches (copy-list (profile-composition-patch-paths composition))
+         :layers (mapcar (lambda (layer)
+                           (list :name (profile-layer-name layer)
+                                 :priority (profile-layer-priority layer)
+                                 :source (profile-layer-source layer)
+                                 :values (profile-layer-values layer)))
+                         (profile-composition-layers composition))
+         :plugin-tree (profile-composition-plugin-tree composition)
+         :effective (profile-composition-effective composition)
+         :deprecations (profile-composition-deprecations composition))))
 
 (defun default-profile-config-dump (&key (composition :headless))
   "Return the shipped default profile composition dump."

@@ -438,6 +438,7 @@ ailisp-harness/
 | [Changelog](CHANGELOG.md) | Notable project changes and release history |
 | [User guide](docs/user-guide.md) | CLI, profile reference, Lisp API, workflows, limits |
 | [Architecture](docs/architecture.md) | Current layers, module responsibilities, boundaries, contracts, package map, and subsystem reference |
+| [Security review and threat model](docs/security-review.md) | AP6-03 assets, trust boundaries, protected services, plugin trust, manifest safety, redaction, profile overrides, and tool/execution boundaries |
 | [Architecture history](docs/architecture-history.md) | Historical M0–M35 milestone notes and R1–R6 refactoring/cleanup logs |
 | [RFC-0001–RFC-0006 core status](docs/rfc-0001-0006-core-status.md) | Current code audit: implemented core, partial and deferred RFC areas |
 | [Persistence backends](docs/persistence-backends.md) | Optional SQLite/PostgreSQL storage plan |

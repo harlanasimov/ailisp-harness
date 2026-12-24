@@ -708,6 +708,20 @@ shutdown or startup rollback encounters a stop failure, and causal
 must appear `:unhealthy` with `:error` and a `:plugin-failed` issue even when
 the kernel stopped after failed startup.
 
+Security review note (AP6-03): the threat model and control matrix live in
+[Security review](security-review.md). Focused adversarial tests are in
+`t/plugins/security-review-tests.lisp` (suite `:ailh-security-review`):
+manifest reader-eval/cycle/depth/oversize/source-type spoof rejection,
+protected-service enforcement on scope and direct registry registration,
+profile trust/row-override failures, secret redaction across bootstrap/
+composition/application-service/CLI dump and inspect surfaces, and a
+plugin-contributed tool forced through the guarded handler/permission/approval
+pipeline. Changes touching protected contracts, manifest/profile parsing,
+diagnostics/dumps, plugin lifecycle identity, or tool/execution policy must
+update that suite (plus the relevant existing security, tool-pipeline,
+execution-conformance, or bootstrap suites) and keep runtime values separate
+from redacted output dumps.
+
 ## 5. Common modification entrances
 
 Before modifying, determine which layer it should fall on:

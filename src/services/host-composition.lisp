@@ -108,21 +108,22 @@ memory addresses so repeated inspect calls remain equal and serializable."
          (effective-runtime (and runtime
                                  (copy-tree (runtime-effective-config runtime))))
          (plugin-composition (bootstrap-host-plugin-composition host)))
-    (list :plugin-tree (%inspect-safe-value plugin-tree)
-          :plugin-composition (%inspect-safe-value plugin-composition)
-          :service-providers
-          (%inspect-safe-value (%host-service-provider-rows plugin-states))
-          :waiting-reasons
-          (%inspect-safe-value (%host-waiting-reason-rows plugin-states))
-          :effective-config
-          (%inspect-safe-value
-           (list :profile effective-profile
-                 :runtime effective-runtime
-                 :plugin-tree plugin-tree))
-          :health (%inspect-safe-value (bootstrap-host-health host))
-          :diagnostics
-          (%inspect-safe-value
-           (bootstrap-host-diagnostics host :stage :inspect)))))
+    (bootstrap-redact-profile-values
+     (list :plugin-tree (%inspect-safe-value plugin-tree)
+           :plugin-composition (%inspect-safe-value plugin-composition)
+           :service-providers
+           (%inspect-safe-value (%host-service-provider-rows plugin-states))
+           :waiting-reasons
+           (%inspect-safe-value (%host-waiting-reason-rows plugin-states))
+           :effective-config
+           (%inspect-safe-value
+            (list :profile effective-profile
+                  :runtime effective-runtime
+                  :plugin-tree plugin-tree))
+           :health (%inspect-safe-value (bootstrap-host-health host))
+           :diagnostics
+           (%inspect-safe-value
+            (bootstrap-host-diagnostics host :stage :inspect))))))
 
 (defun compose-host-control-host (host auth-token)
   "Compose a control host from HOST's resolved host services."

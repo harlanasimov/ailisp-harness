@@ -61,8 +61,9 @@ Compatibility never overrides safety:
 - Protected service contracts (security, execution, approval, policy, session
   persistence) cannot be replaced by an untrusted external plugin without
   explicit policy authorization (AP2-05 implemented kernel/profile/plugin-tree
-  enforcement and `:trusted-plugins` authorization; AP6-03 extends security
-  verification).
+  enforcement and `:trusted-plugins` authorization; AP6-03 completes the
+  security review/threat model, enforces protection on scope/direct registry
+  paths, bounds manifest parsing, and redacts secrets in profile/config dumps).
 - Secret redaction and credential-reference rules remain unchanged.
 
 ## 2. CLI and headless surfaces

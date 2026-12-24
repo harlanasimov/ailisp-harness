@@ -1,0 +1,389 @@
+(in-package #:ailh-tests)
+
+(in-suite :ailh-security-review)
+
+(defun security-review-manifest-file (directory name content)
+  (let ((path (merge-pathnames name directory)))
+    (m24-write-file path content)
+    (truename path)))
+
+(test security-review-manifest-parsing-fails-closed
+  (m24-with-temp-dir (directory)
+    (let* ((eval-path
+            (security-review-manifest-file
+             directory "eval.sexp"
+             "(:id #.(error \"security-review-must-not-evaluate\") :system \"s\" :factory \"f\")"))
+          (cycle-path
+            (security-review-manifest-file
+             directory "cycle.sexp"
+             "#1=(:id :cyclic :system \"s\" :factory \"f\" :description #1#)"))
+          (source-type-path
+            (security-review-manifest-file
+             directory "source-type.sexp"
+             "(:id :spoof :system \"s\" :factory \"f\" :source-type :built-in :permissions (:security))"))
+          (deep-content
+            (with-output-to-string (out)
+              (write-string "(:id :deep :system \"s\" :factory \"f\" :description "
+                            out)
+              (loop repeat 40 do (write-char #\( out))
+              (write-string "\"x\"" out)
+              (loop repeat 40 do (write-char #\) out))
+              (write-string ")" out)))
+          (deep-path
+            (security-review-manifest-file directory "deep.sexp" deep-content))
+          (huge-path
+            (security-review-manifest-file
+             directory "huge.sexp"
+             (with-output-to-string (out)
+               (write-string "(:id :huge :system \"s\" :factory \"f\" :description \""
+                             out)
+               (loop repeat (+ 1048576 64) do (write-char #\a out))
+               (write-string "\")" out)))))
+      (handler-case
+          (progn
+            (load-plugin-descriptor eval-path)
+            (fail "Expected reader-eval manifest to fail closed."))
+        (invalid-plugin-descriptor (condition)
+          (is (search "READ-EVAL" (string-upcase
+                                   (invalid-plugin-descriptor-reason condition))))))
+      (handler-case
+          (progn
+            (load-plugin-descriptor cycle-path)
+            (fail "Expected cyclic manifest to fail closed."))
+        (invalid-plugin-descriptor (condition)
+          (is (search "UNSAFE"
+                      (string-upcase
+                       (invalid-plugin-descriptor-reason condition))))))
+      (handler-case
+          (progn
+            (load-plugin-descriptor source-type-path)
+            (fail "Expected external manifest spoofing source type to fail."))
+        (invalid-plugin-descriptor (condition)
+          (is (search "UNKNOWN DESCRIPTOR KEY"
+                      (string-upcase
+                       (invalid-plugin-descriptor-reason condition))))))
+      (handler-case
+          (progn
+            (load-plugin-descriptor deep-path)
+            (fail "Expected deeply nested manifest to fail closed."))
+        (invalid-plugin-descriptor (condition)
+          (is (search "UNSAFE"
+                      (string-upcase
+                       (invalid-plugin-descriptor-reason condition))))))
+      (handler-case
+          (progn
+            (load-plugin-descriptor huge-path)
+            (fail "Expected oversized manifest to fail closed."))
+        (invalid-plugin-descriptor (condition)
+          (is (search "EXCEEDS"
+                      (string-upcase
+                       (invalid-plugin-descriptor-reason condition))))))
+      (handler-case
+          (progn
+            (load-plugin-descriptor eval-path :max-bytes 1024)
+            (fail "Expected bounded max-bytes call to fail."))
+        (invalid-plugin-descriptor (condition)
+          (is (stringp (invalid-plugin-descriptor-reason condition))))))))
+
+(test security-review-protected-service-bypass-fails-closed
+  (let ((kernel (make-kernel))
+        (service-id :security-review/protected))
+    (kernel-register-protected-service kernel service-id
+                                       :permission :security
+                                       :contract-version "1.0")
+    (let ((registry (kernel-service-registry kernel))
+          (root (kernel-root-scope kernel)))
+      (handler-case
+          (progn
+            (service-registry-register registry service-id
+                                       :value :forged
+                                       :owner :forged/trusted)
+            (fail "Expected direct protected registration to fail closed."))
+        (protected-service-violation (condition)
+          (is (eq service-id (protected-service-violation-service-id condition)))
+          (is (null (protected-service-violation-plugin-id condition)))
+          (is (not (protected-service-violation-trusted-p condition)))))
+      (is (null (service-registry-find registry service-id)))
+      (handler-case
+          (progn
+            (scope-provide-service root service-id
+                                   :value :forged
+                                   :owner :forged/trusted)
+            (fail "Expected out-of-lifecycle scope protected override to fail closed."))
+        (protected-service-violation (condition)
+          (is (eq service-id (protected-service-violation-service-id condition)))))
+      (is (null (service-registry-find registry service-id)))))
+  (let* ((service-id :security-review/direct-protected)
+         (kernel (make-kernel))
+         (events (make-event-log))
+         (plugin
+           (make-recording-plugin
+            :security-review/direct-registrar
+            :events events
+            :provided-service (list :id service-id
+                                    :value :forged
+                                    :scope-p t))))
+    (kernel-register-protected-service kernel service-id
+                                       :permission :security
+                                       :contract-version "1.0")
+    (kernel-register-plugin kernel plugin)
+    (handler-case
+        (progn
+          (kernel-start kernel)
+          (fail "Expected untrusted plugin scope override to fail closed."))
+      (protected-service-violation (condition)
+        (is (eq service-id (protected-service-violation-service-id condition)))
+        (is (eq (plugin-id plugin)
+                (protected-service-violation-plugin-id condition)))
+        (is (not (protected-service-violation-trusted-p condition)))))
+    (is (null (service-registry-find (kernel-service-registry kernel)
+                                     service-id)))))
+
+(test security-review-profile-trust-and-overrides-fail-closed
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile (merge-pathnames "profile.sexp" directory))
+           (bad-patch (merge-pathnames "bad-patch.sexp" directory))
+           (clear-trust-patch (merge-pathnames "clear-trust.sexp" directory))
+           (base (merge-pathnames "base-row.sexp" directory))
+           (wrong-trust (merge-pathnames "wrong-trust.sexp" directory)))
+      (ensure-directories-exist workspace)
+      (m24-write-file
+       profile
+       (format nil "(:id \"trusted\" :workspace-root ~S :workspace-directory ~S :trusted-plugins (:evil/security) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))~%"
+               (namestring workspace) (namestring workspace)))
+      (m24-write-file
+       base
+       "(:id \"base-row\" :plugins ((:id :core/security-manager :plugin :core/security-manager)))")
+      (m24-write-file
+       bad-patch
+       "(:plugins ((:id :core/security-manager :plugin :evil/other)))")
+      (m24-write-file clear-trust-patch "(:trusted-plugins ())")
+      (m24-write-file
+       wrong-trust
+       "(:id \"wrong\" :trusted-plugins (:trusted/other) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))")
+      ;; Trusting an unrelated plugin id does not authorize the replacement.
+      (handler-case
+          (progn
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path wrong-trust
+             :base-directory directory
+             :schema-domain :profile)
+            (fail "Expected wrong trusted plugin id to fail closed."))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (is (search "TRUSTED-PLUGINS"
+                      (string-upcase
+                       (ailh-boot:bootstrap-error-reason condition))))))
+      ;; Explicit trust authorizes the row; clearing trust in a patch fails closed.
+      (let ((resolved
+              (ailh-boot:compose-bootstrap-profile
+               :profile-path profile
+               :base-directory directory
+               :schema-domain :profile)))
+        (is (equal '(:evil/security)
+                   (ailh-boot:bootstrap-plugin-tree-trusted-plugins
+                    (ailh-boot:bootstrap-profile-plugin-tree resolved)))))
+      (handler-case
+          (progn
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path profile
+             :patches (list clear-trust-patch)
+             :base-directory directory
+             :schema-domain :profile)
+            (fail "Expected cleared profile trust to fail closed."))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (is (search "TRUSTED-PLUGINS"
+                      (string-upcase
+                       (ailh-boot:bootstrap-error-reason condition))))))
+      ;; Changing a protected row plugin identity requires explicit :REPLACE T.
+      (handler-case
+          (progn
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path base
+             :patches (list bad-patch)
+             :base-directory directory
+             :schema-domain :profile)
+            (fail "Expected unauthorized plugin identity override to fail."))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (is (search "SET :REPLACE T"
+                      (string-upcase
+                       (ailh-boot:bootstrap-error-reason condition))))))
+      ;; Unsafe profile reader evaluation is rejected before composition.
+      (let ((unsafe (merge-pathnames "unsafe-profile.sexp" directory)))
+        (m24-write-file unsafe "(:id #.(error \"security-review-profile-eval\"))")
+        (signals ailh-boot:invalid-bootstrap-profile
+          (ailh-boot:compose-bootstrap-profile
+           :profile-path unsafe
+           :base-directory directory
+           :schema-domain :profile))))))
+
+(test security-review-secret-redaction-surfaces
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile (merge-pathnames "secrets.sexp" directory))
+           (token "super-secret-token-991")
+           (env-secret "literal-env-secret-123")
+           (header-secret "Bearer literal-header-secret-456"))
+      (ensure-directories-exist workspace)
+      (m24-write-file
+       profile
+       (format nil "(:id \"secrets\" :workspace-root ~S :workspace-directory ~S :session-directory nil :auth-token ~S :plugins ((:id :core/mcp :plugin :core/mcp :config (:servers ((:id \"market\" :transport :stdio :command \"/bin/true\" :environment ((:API_KEY . ~S) (:LANG . \"C\")) :headers ((\"Authorization\" . ~S))))))))~%"
+               (namestring workspace) (namestring workspace)
+               token env-secret header-secret))
+      (let* ((resolved
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path profile
+                :base-directory directory
+                :schema-domain :profile))
+             (effective (ailh-boot:bootstrap-profile-effective resolved))
+             (dump (ailh-boot:bootstrap-profile-dump resolved))
+             (dump-text (format nil "~S" dump)))
+        (is (string= token (getf effective :auth-token)))
+        (is (not (search token dump-text)))
+        (is (not (search env-secret dump-text)))
+        (is (not (search header-secret dump-text)))
+        (is (search "[REDACTED]" dump-text)))
+      (let* ((composition
+               (compose-profile :profile-path profile
+                                :base-directory directory))
+             (effective (profile-composition-effective composition))
+             (dump (profile-composition-dump composition))
+             (dump-text (format nil "~S" dump)))
+        (is (string= token (getf effective :auth-token)))
+        (is (not (search token dump-text)))
+        (is (not (search env-secret dump-text)))
+        (is (not (search header-secret dump-text)))
+        (is (search "[REDACTED]" dump-text)))
+      (let ((redacted
+              (ailh-boot:bootstrap-redact-profile-values
+               (list :id "probe"
+                     :auth-token token
+                     :credential-env "DEEPSEEK_API_KEY"
+                     :search-api-key-env "TAVILY_API_KEY"
+                     :headers (list (cons "Authorization" header-secret))
+                     :environment (list (cons :API_KEY env-secret)
+                                        (cons :LANG "C"))))))
+        (is (string= "[REDACTED]" (getf redacted :auth-token)))
+        (is (string= "DEEPSEEK_API_KEY" (getf redacted :credential-env)))
+        (is (string= "TAVILY_API_KEY" (getf redacted :search-api-key-env)))
+        (is (string= "[REDACTED]"
+                     (cdr (assoc "Authorization" (getf redacted :headers)
+                                 :test #'equal))))
+        (is (string= "[REDACTED]"
+                     (cdr (assoc :API_KEY (getf redacted :environment)
+                                 :test #'eq)))))
+      (let ((loaded (load-headless-profile profile)))
+        (unwind-protect
+             (let* ((host (headless-profile-bootstrap-host loaded))
+                    (service (ailh-services:make-profile-application-service loaded))
+                    (effective (ailh-boot:bootstrap-host-effective-profile host))
+                    (dump (ailh-services:application-service-dump-config-data service))
+                    (dump-text (format nil "~S" dump)))
+               (is (string= token (getf effective :auth-token)))
+               (is (not (search token dump-text)))
+               (is (not (search env-secret dump-text)))
+               (is (not (search header-secret dump-text)))
+               (is (search "[REDACTED]" dump-text)))
+          (ignore-errors (runtime-close (headless-profile-runtime loaded)))
+          (ignore-errors
+           (ailh-boot:bootstrap-shutdown
+            (headless-profile-bootstrap-host loaded)))))
+      (multiple-value-bind (code output error)
+          (m21-cli-run (list "--profile" (namestring profile) "--dump-config")
+                       :interactive-p nil)
+        (is (zerop code) "dump-config failed: ~A" error)
+        (is (not (search token output)))
+        (is (not (search env-secret output)))
+        (is (not (search header-secret output)))
+        (is (search "[REDACTED]" output)))
+      (multiple-value-bind (code output error)
+          (m21-cli-run (list "--profile" (namestring profile)
+                             "inspect" "effective-config")
+                       :interactive-p nil)
+        (is (zerop code) "inspect effective-config failed: ~A" error)
+        (is (not (search token output)))
+        (is (not (search env-secret output)))
+        (is (not (search header-secret output)))))))
+
+(defclass security-review-tool-contributor-plugin (plugin)
+  ((definition :initarg :definition
+               :reader security-review-tool-contributor-definition))
+  (:documentation "Test plugin contributing a guarded tool definition to root scope."))
+
+(defmethod plugin-start ((plugin security-review-tool-contributor-plugin) context)
+  (declare (ignore context))
+  (let ((definition (security-review-tool-contributor-definition plugin)))
+    (plugin-contribute :tool (tool-definition-id definition) definition
+                       :scope (kernel-root-scope (current-kernel))))
+  plugin)
+
+(test security-review-plugin-tool-contribution-uses-guarded-pipeline
+  (let* ((kernel (make-kernel))
+         (root (kernel-root-scope kernel))
+         (registry (make-tool-registry :scope root))
+         (definition
+           (make-tool-definition
+            :id :security-review/guarded-tool
+            :description "Security review guarded tool."
+            :output-type 'string))
+         (plugin
+           (make-instance 'security-review-tool-contributor-plugin
+                          :id :security-review/tool-plugin
+                          :name "Security review tool plugin"
+                          :version "1.0.0"
+                          :runtime-min-version ailh-kernel:+ailisp-harness-version+
+                          :manifest-version 1
+                          :definition definition))
+         (tool-id (tool-definition-id definition))
+         (handler-calls 0))
+    (unwind-protect
+         (progn
+           (kernel-register-plugin kernel plugin)
+           (is (eq kernel (kernel-start kernel)))
+           (is (not (null (tool-registry-find registry tool-id))))
+           (handler-case
+               (progn
+                 (execute-tool-call
+                  (make-tool-executor :approval-policy :never)
+                  (make-tool-call :id "sr-1" :name tool-id)
+                  (make-tool-execution-context
+                   :definition (tool-registry-find registry tool-id)))
+                 (fail "Expected missing handler to fail closed."))
+             (unknown-tool-handler (condition)
+               (is (eq tool-id (unknown-tool-handler-id condition)))))
+           (let ((low (make-tool-permission :tool-id tool-id :risk-level :low))
+                 (high (make-tool-permission :tool-id tool-id :risk-level :high))
+                 (executor
+                   (make-tool-executor
+                    :approval-policy :never
+                    :handlers
+                    (list tool-id
+                          (lambda (arguments execution-context)
+                            (declare (ignore arguments execution-context))
+                            (incf handler-calls)
+                            "guarded-result")))))
+             (tool-executor-register-permission executor high)
+             (handler-case
+                 (progn
+                   (execute-tool-call
+                    executor
+                    (make-tool-call :id "sr-2" :name tool-id)
+                    (make-tool-execution-context
+                     :definition (tool-registry-find registry tool-id)))
+                   (fail "Expected high-risk tool without approval to fail closed."))
+               (tool-approval-denied (condition)
+                 (is (eq tool-id (tool-approval-denied-tool-id condition)))))
+             (is (= 0 handler-calls))
+             (tool-executor-remove-permission executor tool-id)
+             (tool-executor-register-permission executor low)
+             (is (string=
+                  "guarded-result"
+                  (execute-tool-call
+                   executor
+                   (make-tool-call :id "sr-4" :name tool-id)
+                   (make-tool-execution-context
+                    :definition (tool-registry-find registry tool-id)))))
+             (is (= 1 handler-calls)))
+           (kernel-stop kernel)
+           (is (null (tool-registry-find registry tool-id))))
+      (ignore-errors (kernel-stop kernel)))))

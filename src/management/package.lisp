@@ -92,7 +92,8 @@
                 #:core-plugin-descriptor-bundle-ids
                 #:plugin-descriptor-protected-services
                 #:plugin-permission-satisfies-p
-                #:bootstrap-profile-deprecations)
+                #:bootstrap-profile-deprecations
+                #:bootstrap-redact-profile-values)
   (:import-from #:ailh-runtime
                 #:+runtime-default-bundles+
                 #:runtime-bundle-definitions

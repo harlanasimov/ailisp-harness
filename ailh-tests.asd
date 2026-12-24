@@ -170,7 +170,8 @@
                  (:file "agent-core-plugin-tests")
                  (:file "orchestration-core-plugin-tests")
                  (:file "agent-scope-isolation-tests")
-                 (:file "runtime-host-composition-tests")))
+                 (:file "runtime-host-composition-tests")
+                 (:file "security-review-tests")))
    (:module "acceptance"
     :pathname "acceptance"
     :serial t

@@ -98,6 +98,7 @@
                 #:config-safe-value-p
                 #:config-schema-domain-keys
                 #:config-schema-domain-names
+                #:config-schema-domain-plists
                 #:config-schema-version
                 #:default-config-schema-registry
                 #:invalid-configuration
@@ -219,6 +220,7 @@
    #:resolve-bootstrap-profile-directory
    #:compose-bootstrap-profile
    #:bootstrap-profile-dump
+   #:bootstrap-redact-profile-values
    #:bootstrap-profile-plugin-directories
    #:bootstrap-profile-plugin-tree
    #:bootstrap-profile-plugin-tree-explicit-p

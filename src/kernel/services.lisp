@@ -1,5 +1,19 @@
 (in-package #:ailh-kernel)
 
+(declaim (ftype (function (t t t t) t)
+                %enforce-protected-service-provision))
+
+;;; Active plugin scope bindings (bound dynamically by the kernel lifecycle)
+
+(defvar *current-kernel* nil
+  "Kernel currently invoking a plugin lifecycle or helper.")
+
+(defvar *current-plugin-id* nil
+  "Plugin id currently executing a lifecycle method.")
+
+(defvar *current-plugin-scope* nil
+  "Plugin scope bound while a plugin lifecycle method is running.")
+
 (defclass service-definition ()
   ((id :initarg :id
        :reader service-definition-id)
@@ -95,6 +109,9 @@ child registries with local overrides never share cached parent values."))
               :accessor %service-registry-listeners)
    (listener-errors :initform '()
                     :accessor %service-registry-listener-errors)
+   (kernel :initarg :kernel
+           :initform nil
+           :accessor %service-registry-kernel)
    (lock :initform (make-lock :name "service-registry")
          :reader %service-registry-lock))
   (:documentation "Registry of named services with explicit dependency injection.
@@ -111,7 +128,9 @@ DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
   (when definitions
     (error 'invalid-service-definition
            :reason "Use SERVICE-REGISTRY-REGISTER to add service definitions."))
-  (let ((registry (make-instance 'service-registry :parent parent)))
+  (let ((registry (make-instance 'service-registry
+                                 :parent parent
+                                 :kernel (and parent (%service-registry-kernel parent)))))
     (when parent
       (with-lock ((%service-registry-lock parent))
         (setf (%service-registry-children parent)
@@ -296,6 +315,10 @@ id). A local definition shadows a parent registry definition while registered."
     (error 'invalid-service-definition
            :reason (format nil "Service contract version must be a dotted numeric string, got ~S."
                            contract-version)))
+  (let ((kernel (%service-registry-kernel registry)))
+    (when kernel
+      (%enforce-protected-service-provision kernel id contract-version
+                                            *current-plugin-id*)))
   (when (%service-registry-local-definition registry id)
     (error 'duplicate-service :service-id id))
   (unless (member scope '(:singleton :transient) :test #'eq)

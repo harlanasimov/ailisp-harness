@@ -636,6 +636,42 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP6-03:
+
+- Added [Security review and threat model](security-review.md) covering assets,
+  trust boundaries, untrusted inputs, the six AP6-03 surfaces (protected
+  services, external plugin trust, manifest parsing safety, secret redaction,
+  profile overrides, tool/execution boundaries), evidence/test matrix, residual
+  risks, and change checklist.
+- Added `t/plugins/security-review-tests.lisp` (suite `:ailh-security-review`,
+  58 checks) with adversarial/misconfigured plugin cases: manifest `#.`
+  reader-eval rejection, cyclic/deep/oversize manifests, external source-type
+  spoof rejection, direct/out-of-lifecycle protected service registration and
+  scope override fail-closed checks, wrong/cleared profile trust and
+  unauthorized row identity replacement, secret redaction across bootstrap/
+  composition/application-service/CLI dump and inspect surfaces while real
+  effective values stay intact, and plugin tool contribution through
+  handler/permission/approval guarded pipeline.
+- Hardened manifest parsing in `load-plugin-descriptor`: 1 MiB default file
+  limit (optional `:max-bytes`), 32 depth, 16384 nodes, 1 MiB string/symbol
+  length bounds, cycle/shared-structure rejection, UTF-8 with standard
+  readtable and `*read-eval* nil`.
+- Hardened protected service provisioning by propagating the owning kernel
+  through service registries (including scope overlays) and enforcing
+  protected contracts in `service-registry-register` using the kernel
+  lifecycle plugin identity, closing out-of-lifecycle scope and direct registry
+  bypasses including spoofed `:owner` metadata.
+- Added schema/heuristic secret redaction (`bootstrap-redact-profile-values`)
+  at bootstrap/composition/application dump and host/control environment
+  inspect boundaries; schema-marked secret fields and literal
+  `:headers`/`:environment` values become `"[REDACTED]"` while runtime/
+  effective accessors retain real values.
+- Added ADR-0180 and updated architecture/developer/user/configuration/
+  compatibility/inventory/baseline/package/release documentation. Production
+  metrics are 39 packages, 217 edges, 0 cycles, 5931 exports (`ailh-boot` 149),
+  453 source files, and 126371 lines; service contracts remain 55 active with
+  23 protected.
+
 Delivered AP6-02:
 
 - Added `t/kernel/lifecycle-fault-injection-tests.lisp` (suite
@@ -1279,7 +1315,7 @@ Goal: make the all-plugin architecture production-ready and enforceable.
 | --- | --- | --- | --- | --- | --- | --- |
 | AP6-01 | Record effective plugin composition in session metadata and control/replay surfaces: plugin IDs, versions, service providers, and contract versions; validate or migrate on replay/fork/export/import. | P0 | M | AP5 | A session can explain its plugin composition; incompatible replay fails clearly or uses a defined migration; schema compatibility is documented. | Done |
 | AP6-02 | Add lifecycle fault-injection tests for startup failure, stop/replace failure, service disappearance, leaked threads/processes/scopes, rollback, and degraded health. | P0 | M | AP5 | Every failure path cleans resources or reaches a safe stopped state; health/doctor reports the actual cause; no leaks. | Done |
-| AP6-03 | Complete the security review and threat model: protected services, external plugin trust, manifest parsing safety, secret redaction, profile overrides, and tool/execution boundaries. | P0 | M | AP4, AP5 | Security review exists; malicious or misconfigured plugin tests fail closed; no untrusted bypass of protected contracts. | Planned |
+| AP6-03 | Complete the security review and threat model: protected services, external plugin trust, manifest parsing safety, secret redaction, profile overrides, and tool/execution boundaries. | P0 | M | AP4, AP5 | Security review exists; malicious or misconfigured plugin tests fail closed; no untrusted bypass of protected contracts. | Done |
 | AP6-04 | Establish performance baselines and caching strategy for startup, plugin-tree resolution, scoped service lookup, and agent hot paths; ensure no significant regression. | P1 | S | AP5 | `./scripts/bench.sh` baseline exists; service-resolution caching is tested for replacement/disposal; benchmark gate passes. | Planned |
 | AP6-05 | Consolidate architecture compliance tests: dependency guards, host allowlist, no-direct-constructor checks, plugin/service contract compliance, and tree boot matrix. | P0 | S | AP5 | Violations fail automatically in `./scripts/check.sh`; all core plugins have contract tests. | Planned |
 | AP6-06 | Remove dead legacy paths and TODOs; update roadmap, release notes, changelog, architecture, RFC status, and developer/user documentation; run the full quality gate. | P1 | M | AP6-01, AP6-02, AP6-03, AP6-04, AP6-05 | Zero compiler warnings; FiveAM, Emacs, CLI, docs, coverage, benchmark, and release checks pass; no stale architecture claims remain. | Planned |

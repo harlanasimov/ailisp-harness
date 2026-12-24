@@ -9198,3 +9198,68 @@ healthy or omitted them after a stopped kernel, hiding the actual cause.
 - Metrics remain 39 packages, 217 edges, 0 cycles, 5930 exports, 453 production
   source files, and 126147 production lines; service contracts remain 55 (55
   active, 23 protected) with zero boundary/service-contract violations.
+
+## ADR-0180: Security review, bounded manifest parsing, registry-wide protected-service enforcement, and secret-redacted dumps
+
+**Status:** Accepted (AP6-03)
+
+**Context:** AP1–AP5 established protected service contracts, profile/plugin
+trust validation, centralized guarded tool execution, and execution-provider
+fail-closed behavior, but the AP6-03 security review found concrete gaps:
+manifest parsing had no file-size/depth/node/cycle bounds; `scope-provide-
+service` only enforced protected contracts when `*current-kernel*` was bound,
+so out-of-lifecycle scope overrides and direct `service-registry-register`
+calls could bypass protection; and profile/composition/application/control
+inspect dumps exposed raw schema-marked secrets (for example `:auth-token`) and
+literal MCP/LSP header/environment values.
+
+**Decision:**
+
+1. Add `docs/security-review.md` as the canonical AP6-03 threat model covering
+   assets, trusted/untrusted inputs, boundaries, mitigations, verification
+   matrix, residual risks (notably in-process Lisp plugin code is trusted code),
+   and a change checklist.
+2. Bound `load-plugin-descriptor` with a default 1 MiB file limit (optional
+   `:max-bytes`), 32 nesting depth, 16384 node limit, 1 MiB string/symbol-name
+   limit, and cyclic/shared-structure rejection while preserving `*read-eval*
+   nil`, standard readtable, UTF-8, single form/trailing-data rejection, and
+   allowlisted/duplicate-checked descriptor keys.
+3. Propagate the owning kernel onto service registries (including scope
+   overlays) and enforce protected service contracts in
+   `service-registry-register` using the kernel lifecycle `*current-plugin-id*`
+   binding. Out-of-lifecycle scope overrides and direct registry calls for
+   protected contracts fail closed with `protected-service-violation`, and
+   caller-supplied `:owner` metadata cannot spoof a trusted plugin identity.
+4. Add capability-free `bootstrap-redact-profile-values` in `ailh-boot`
+   (export budget +1, boot 148 to 149) and apply it at output boundaries:
+   `bootstrap-profile-dump`, `profile-composition-dump`,
+   `application-service-dump-config-data`, and `%host-environment-inspect-data`.
+   Redact schema `:secret-p` fields, secret-like keys (preserving credential
+   env/name/ref/path references), and literal `:headers`/`:environment`
+   collection values to `"[REDACTED]"` while leaving runtime/effective
+   accessors unchanged for real provider/MCP/LSP startup.
+5. Add `t/plugins/security-review-tests.lisp` (suite `:ailh-security-review`)
+   covering adversarial manifests, protected-service direct/scope bypasses,
+   profile trust/override failures, secret redaction across dump/inspect/CLI
+   surfaces with real effective values preserved, and plugin-contributed tool
+   execution through handler/permission/approval guarded pipeline. Update
+   architecture/developer/user/configuration/compatibility/inventory/roadmap/
+   release/baseline/package documentation; no session/storage/event schema or
+   service-contract changes.
+
+**Consequences:**
+
+- Manifest/profile input is bounded and non-evaluating; cyclic or oversized
+  hostile manifests fail closed before descriptor validation.
+- Untrusted or misconfigured plugins cannot bypass protected contracts through
+  scope overlays, direct registry registration, or lifecycle timing using
+  supported APIs; spoofed owner metadata is ineffective.
+- Dump/inspect/CLI/control surfaces no longer leak known secret fields or
+  literal MCP/LSP header/environment values, while runtime configuration
+  behavior is unchanged. Operators must still protect trusted profile/patch
+  files and remember that in-process plugin code and arbitrary custom config
+  secret keys outside schema/known patterns require their own controls.
+- Metrics become 39 packages, 217 edges, 0 cycles, 5931 exports (`ailh-boot`
+  149), 453 production source files, and 126371 production lines; service
+  contracts remain 55 (55 active, 23 protected) with zero boundary/service-
+  contract violations.

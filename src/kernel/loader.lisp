@@ -2,6 +2,54 @@
 
 (defparameter +supported-plugin-manifest-version+ 1)
 
+(defparameter +plugin-manifest-max-bytes+ (* 1024 1024)
+  "Maximum manifest file size in bytes accepted by LOAD-PLUGIN-DESCRIPTOR.")
+
+(defparameter +plugin-manifest-max-depth+ 32
+  "Maximum manifest S-expression nesting depth.")
+
+(defparameter +plugin-manifest-max-nodes+ 16384
+  "Maximum number of cons/number/symbol/string nodes in a manifest.")
+
+(defparameter +plugin-manifest-max-string-length+ (* 1024 1024)
+  "Maximum string or symbol-name length in a manifest.")
+
+(defun %plugin-manifest-safe-value-p (value)
+  (let ((seen (make-hash-table :test #'eq))
+        (node-count 0))
+    (labels
+        ((count-node ()
+           (incf node-count)
+           (<= node-count +plugin-manifest-max-nodes+))
+         (walk-list (list depth)
+           (loop for current = list then (cdr current)
+                 do (cond
+                      ((null current) (return t))
+                      ((not (consp current)) (return (walk current depth)))
+                      ((>= depth +plugin-manifest-max-depth+) (return nil))
+                      ((gethash current seen) (return nil))
+                      (t
+                       (setf (gethash current seen) t)
+                       (unless (count-node) (return nil))
+                       (unless (walk (car current) (1+ depth)) (return nil))))))
+         (walk (node depth)
+           (cond
+             ((>= depth +plugin-manifest-max-depth+) nil)
+             ((or (null node) (eq node t)) t)
+             ((symbolp node)
+              (and (count-node)
+                   (<= (length (symbol-name node))
+                       +plugin-manifest-max-string-length+)))
+             ((stringp node)
+              (and (count-node)
+                   (<= (length node)
+                       +plugin-manifest-max-string-length+)))
+             ((numberp node) (and (realp node) (count-node)))
+             ((pathnamep node) (count-node))
+             ((consp node) (and (count-node) (walk-list node depth)))
+             (t nil))))
+      (walk value 0))))
+
 (defparameter +plugin-source-type-built-in+ :built-in
   "Source type for descriptors supplied by the built-in core plugin catalog.")
 
@@ -404,32 +452,48 @@ an implicit manifest and validate compatibility without a plugin.sexp path."
                          "Plugin bundle manifest is missing.")))
     descriptor))
 
-(defun load-plugin-descriptor (pathname)
+(defun load-plugin-descriptor (pathname &key (max-bytes +plugin-manifest-max-bytes+))
   "Read and validate a plugin descriptor from PATHNAME.
 
 The file must contain exactly one property list using known manifest keys
 (:ID, :SYSTEM, :FACTORY, :DESCRIPTION, :VERSION, :RUNTIME-MIN-VERSION,
 :RUNTIME-MAX-VERSION, :MANIFEST-VERSION, :DEPENDS-ON,
 :OPTIONAL-DEPENDENCIES, :VERSION-REQUIREMENTS, :SERVICE-CONTRACTS,
-:REQUIRED-SERVICE-INJECTIONS, :OPTIONAL-SERVICE-INJECTIONS). Reading uses
-*READ-EVAL* NIL and standard IO syntax; no code is evaluated."
+:PERMISSIONS, :REQUIRED-SERVICE-INJECTIONS,
+:OPTIONAL-SERVICE-INJECTIONS). Reading uses *READ-EVAL* NIL and standard IO
+syntax; no code is evaluated. MAX-BYTES bounds the manifest file size
+(default one MiB), and nested/cyclic/shared/oversized values are rejected
+before descriptor validation."
   (let* ((source (merge-pathnames pathname))
          (form
            (handler-case
-               (with-open-file (stream source :direction :input)
-                 (with-standard-io-syntax
-                   (let ((*read-eval* nil))
-                     (let ((first (read stream nil :eof)))
-                       (when (eq first :eof)
-                         (error 'invalid-plugin-descriptor
-                                :source source
-                                :reason "Descriptor file is empty."))
-                       (let ((trailing (read stream nil :eof)))
-                         (unless (eq trailing :eof)
+               (progn
+                 (unless (and (integerp max-bytes) (plusp max-bytes))
+                   (error 'invalid-plugin-descriptor
+                          :source source
+                          :reason "Manifest :MAX-BYTES must be a positive integer."))
+                 (with-open-file (stream source :direction :input
+                                                :external-format :utf-8)
+                   (let ((length (file-length stream)))
+                     (when (and (integerp length) (> length max-bytes))
+                       (error 'invalid-plugin-descriptor
+                              :source source
+                              :reason (format nil "Descriptor file exceeds ~D byte manifest limit."
+                                              max-bytes))))
+                   (with-standard-io-syntax
+                     (let ((*read-eval* nil)
+                           (*readtable* (copy-readtable nil)))
+                       (let ((first (read stream nil :eof)))
+                         (when (eq first :eof)
                            (error 'invalid-plugin-descriptor
                                   :source source
-                                  :reason "Descriptor file must contain exactly one form.")))
-                       first))))
+                                  :reason "Descriptor file is empty."))
+                         (let ((trailing (read stream nil :eof)))
+                           (unless (eq trailing :eof)
+                             (error 'invalid-plugin-descriptor
+                                    :source source
+                                    :reason "Descriptor file must contain exactly one form.")))
+                         first)))))
              (invalid-plugin-descriptor (condition)
                (error condition))
              (error (condition)
@@ -438,6 +502,8 @@ The file must contain exactly one property list using known manifest keys
                       :reason (format nil "Could not read descriptor: ~A" condition))))))
     (flet ((invalid (reason)
              (error 'invalid-plugin-descriptor :source source :reason reason)))
+      (unless (%plugin-manifest-safe-value-p form)
+        (invalid "Descriptor contains an unsafe, cyclic, overly deep, or oversized value."))
       (unless (and (listp form) (evenp (length form)))
         (invalid "Descriptor must be a property list."))
       (let ((allowed '(:id :system :factory :description :version
