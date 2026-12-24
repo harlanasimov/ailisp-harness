@@ -62,6 +62,9 @@ echo "CLI smoke checks passed."
 
 ./scripts/check-docs.sh
 
+./scripts/check-all-plugin-boundaries.sh
+echo "All-Plugin boundary check passed."
+
 ./scripts/bench.sh >/dev/null
 echo "Benchmark/stability gate passed."
 

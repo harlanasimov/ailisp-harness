@@ -1,0 +1,150 @@
+(in-package #:ailh-tests)
+
+(in-suite :ailh-architecture)
+
+(defun %all-plugin-boundary-script ()
+  (namestring
+   (merge-pathnames "scripts/check-all-plugin-boundaries.sh"
+                    (asdf:system-source-directory "ailh"))))
+
+(defun %run-all-plugin-boundary-check (arguments)
+  (sb-ext:with-timeout 30
+    (multiple-value-bind (output error-output code)
+        (uiop:run-program (cons (%all-plugin-boundary-script) arguments)
+                          :output :string
+                          :error-output :string
+                          :ignore-error-status t)
+      (values code output error-output))))
+
+(defmacro %all-plugin-boundary-with-temp-dir ((directory) &body body)
+  (let ((raw (gensym "RAW"))
+        (base (gensym "BASE")))
+    `(let* ((,base (uiop:temporary-directory))
+            (,raw (merge-pathnames
+                   (format nil "ailisp-harness-all-plugin-boundary-~D-~D/"
+                           (get-universal-time) (random 1000000))
+                   (uiop:ensure-directory-pathname ,base))))
+       (ensure-directories-exist ,raw)
+       (unwind-protect
+            (let ((,directory (uiop:ensure-directory-pathname (truename ,raw))))
+              ,@body)
+         (when (probe-file ,raw)
+           (uiop:delete-directory-tree
+            (uiop:ensure-directory-pathname (truename ,raw))
+            :validate t :if-does-not-exist :ignore))))))
+
+(defun %all-plugin-boundary-write-file (directory relative content)
+  (let ((pathname (merge-pathnames relative directory)))
+    (ensure-directories-exist pathname)
+    (with-open-file (stream pathname
+                            :direction :output
+                            :if-exists :supersede
+                            :if-does-not-exist :create
+                            :external-format :utf-8)
+      (write-string content stream))
+    pathname))
+
+(defun %all-plugin-boundary-write-package (directory relative name &rest options)
+  (%all-plugin-boundary-write-file
+   directory relative
+   (format nil "(defpackage #:~A~%  (:use #:cl)~%~{  ~A~%~})~%"
+           name options)))
+
+(test all-plugin-boundary-guard-passes-repository
+  (multiple-value-bind (code output error-output)
+      (%run-all-plugin-boundary-check nil)
+    (is (= 0 code))
+    (is (search "All-Plugin boundary check: 37 production packages, 1 plugin packages, 1 plugin manifests" output))
+    (is (search "Roles: protocol=10 host/application=7 core=18 protocol/provider=2 plugin=1" output))
+    (is (search "Package cycles: none" output))
+    (is (search "Plugin manifest cycles: none" output))
+    (is (search "Violations: none" output))
+    (is (string= "" error-output))))
+
+(test all-plugin-boundary-guard-rejects-plugin-host-import
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-package directory "src/ailh-kernel/package.lisp"
+                                        "ailh-kernel"
+                                        "(:import-from #:ailh-platform #:x)")
+    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
+                                        "ailh-runtime"
+                                        "(:import-from #:ailh-kernel #:x)")
+    (%all-plugin-boundary-write-package directory "examples/plugins/demo/package.lisp"
+                                        "demo-plugin"
+                                        "(:import-from #:ailh-runtime #:x)")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "plugin-host-boundary" output))
+      (is (search "demo-plugin -> ailh-runtime" output))
+      (is (search "Violations: 1" output))
+      (is (string= "" error-output)))))
+
+(test all-plugin-boundary-guard-rejects-protocol-capability-import
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-package directory "src/ailh-tools/package.lisp"
+                                        "ailh-tools"
+                                        "(:import-from #:ailh-platform #:x)")
+    (%all-plugin-boundary-write-package directory "src/ailh-kernel/package.lisp"
+                                        "ailh-kernel"
+                                        "(:import-from #:ailh-tools #:x)")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "protocol-boundary" output))
+      (is (search "ailh-kernel -> ailh-tools" output))
+      (is (search "Violations: 1" output))
+      (is (string= "" error-output)))))
+
+(test all-plugin-boundary-guard-rejects-package-cycle
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform"
+                                        "(:import-from #:ailh-kernel #:x)")
+    (%all-plugin-boundary-write-package directory "src/ailh-kernel/package.lisp"
+                                        "ailh-kernel"
+                                        "(:import-from #:ailh-platform #:x)")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "Package cycles: 1" output))
+      (is (search "ailh-kernel -> ailh-platform -> ailh-kernel" output))
+      (is (string= "" error-output)))))
+
+(test all-plugin-boundary-guard-rejects-plugin-manifest-cycle
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-file
+     directory "examples/plugins/a/plugin.sexp"
+     "(:id :a :depends-on (:b) :system \"a\" :factory \"A\" :version \"1.0.0\" :manifest-version 1)\n")
+    (%all-plugin-boundary-write-file
+     directory "examples/plugins/b/plugin.sexp"
+     "(:id :b :depends-on (:a) :system \"b\" :factory \"B\" :version \"1.0.0\" :manifest-version 1)\n")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "Plugin manifest cycles: 1" output))
+      (is (search "a -> b -> a" output))
+      (is (string= "" error-output)))))
+
+(test all-plugin-boundary-guard-usage
+  (multiple-value-bind (code output error-output)
+      (%run-all-plugin-boundary-check '("--help"))
+    (is (= 0 code))
+    (is (search "Usage: scripts/check-all-plugin-boundaries.sh" output))
+    (is (string= "" error-output)))
+  (multiple-value-bind (code output error-output)
+      (%run-all-plugin-boundary-check '("--bogus"))
+    (declare (ignore output))
+    (is (= 2 code))
+    (is (search "unknown argument" error-output)))
+  (multiple-value-bind (code output error-output)
+      (%run-all-plugin-boundary-check '("one" "two"))
+    (declare (ignore output))
+    (is (= 2 code))
+    (is (search "at most one PROJECT_ROOT" error-output))))

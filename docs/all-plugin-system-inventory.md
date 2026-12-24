@@ -281,7 +281,11 @@ adapter):
   libraries and bootstrap/entry/UI mode hosts.
 - [x] Known test-only/umbrella exceptions recorded (`ailh-tests`,
   `ailh-product`, `ailh`).
-- [ ] AP0-03 automated dependency/constructor guards (next task).
+- [x] AP0-03 package/plugin boundary and cycle guard added
+  (`scripts/check-all-plugin-boundaries.sh`); direct construction sites remain
+  mapped here for AP3–AP5 removal.
+- [x] AP0-03 baseline recorded in
+  [Architecture Baseline Metrics](architecture-baseline.md#7-all-plugin-architecture-baseline-ap0-03).
 - [ ] AP0-04 compatibility matrix freeze (next task).
 
 ## 6. Decisions carried into later tasks

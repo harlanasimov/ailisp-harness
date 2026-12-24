@@ -177,6 +177,7 @@
     :components ((:file "architecture-tests")
                  (:file "system-boundary-tests")
                  (:file "package-graph-tests")
+                 (:file "all-plugin-boundary-tests")
                  (:file "architecture-metrics-tests")
                  (:file "compliance-tests")
                  (:file "orchestration-export-budget-tests")

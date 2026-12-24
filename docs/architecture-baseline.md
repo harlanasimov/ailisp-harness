@@ -9,6 +9,8 @@ permanent cap.
 Related documents:
 
 - [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md)
+- [All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md)
+- [All-Plugin System and Contract Inventory](all-plugin-system-inventory.md)
 - [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
 - [Package Dependency Graph](package-dependencies.md)
 - [Cross-Domain Contract and Duplication Inventory](contract-inventory.md)
@@ -345,3 +347,60 @@ During the R0–R6 refactoring series:
 The rule and its milestone gates are also recorded in the
 [Refactoring Roadmap](refactoring-roadmap.md) and
 [Developer Guide](developer-guide.md).
+
+## 7. All-Plugin Architecture baseline (AP0-03)
+
+AP0-03 adds a reproducible All-Plugin boundary guard:
+
+```sh
+./scripts/check-all-plugin-boundaries.sh
+```
+
+The guard scans production `src/**/package.lisp`, example plugin
+`examples/plugins/**/package.lisp`, and `examples/plugins/**/plugin.sexp`. It
+fails when:
+
+- a production package is missing a role classification;
+- a protocol package imports a non-protocol package;
+- a capability/provider package imports a host/application package or a
+  concrete provider package it must not depend on;
+- a host/application package imports a plugin package;
+- a plugin package imports a host/application or concrete capability/provider
+  package, or another plugin package;
+- the production/example package graph or plugin-manifest dependency graph
+  contains a cycle.
+
+Baseline captured at AP0-03:
+
+| Metric | Baseline |
+| --- | --- |
+| Production packages | 37 |
+| Production package edges | 209 |
+| Production package cycles | 0 |
+| Protocol packages | 10 |
+| Host/application packages | 7 |
+| Core capability packages | 18 |
+| Protocol/provider packages | 2 |
+| Plugin packages | 1 |
+| Plugin manifests | 1 |
+| Plugin package cycles | 0 |
+| Plugin manifest cycles | 0 |
+| Forbidden boundary violations | 0 |
+| Total exported symbols | 5392 |
+| Production Lisp source files | 406 |
+| Production Lisp source lines | 107537 |
+
+The guard currently uses the transitional host/application boundary for
+`ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin
+packages must not import them while AP4/AP5 move them into their target core
+plugin roles. The role map is updated together with any intentional system
+split or target-role change. Direct construction sites remain mapped in the
+[All-Plugin System and Contract Inventory](all-plugin-system-inventory.md);
+AP0-03 records the boundary baseline and runtime guard, while construction-site
+removal proceeds under AP3–AP5.
+
+The guard is part of `t/architecture/all-plugin-boundary-tests.lisp` (including
+seeded forbidden-import and cycle fixtures) and `./scripts/check.sh`. After a
+migration task, rerun both `./scripts/check-all-plugin-boundaries.sh` and
+`./scripts/architecture-metrics.sh` and record intentional baseline changes in
+the roadmap/task report.
