@@ -18,6 +18,7 @@ The current code audit against RFC-0001–RFC-0006 is in
 | Need | Start here |
 | --- | --- |
 | Understand current layers, responsibilities, and dependency direction | [Current architecture at a glance](#current-architecture-at-a-glance), [Module ownership and dependency boundaries](#module-ownership-and-dependency-boundaries) |
+| Review All-Plugin target boundaries and migration plan | [All-Plugin Architecture target (ADR-0155)](#all-plugin-architecture-target-adr-0155), [All-Plugin Architecture Roadmap](all-plugin-architecture-roadmap.md) |
 | Find where a subsystem lives | [Package map](#package-map), [Source layout and ASDF systems](#source-layout-and-asdf-systems), [Subsystem reference](#subsystem-reference) |
 | Add a module, contract, or extension seam | [Current contracts and conformance](#current-contracts-and-conformance), [New-module structure and template](#new-module-structure-and-template) |
 | Check errors, limits, and non-goals | [Error model](#error-model), [Boundaries and non-goals](#boundaries-and-non-goals) |
@@ -36,6 +37,29 @@ It aims to be a production-oriented agent runtime with:
 - explicit dependency injection through a context object;
 - no global mutable runtime state in core modules;
 - clear separation between agent logic, LLM providers, tools, and sessions.
+
+### All-Plugin Architecture target (ADR-0155)
+
+[ADR-0155](architecture-decisions.md) adopts an All-Plugin Architecture as the
+target runtime composition model, tracked by the
+[All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md).
+The current layered view below is the transitional implementation; the target
+boundaries are:
+
+| Role | Plugin? | Responsibility |
+| --- | --- | --- |
+| Bootstrap host | No | Resolve profiles/bundles/patches, create kernel/context/catalog, boot and shut down the plugin tree, and launch CLI/TUI/control/ACP/Emacs modes without capability logic. |
+| Kernel, platform, foundation, and protocol/service-definition libraries | No | Provide the plugin runtime, OS/runtime adaptation, shared contracts, CLOS generic functions, conditions, and versioned service interfaces. |
+| Built-in core plugins | Yes | Package product capabilities such as security, execution, model gateway, tools, session/persistence, context, agent, workflow, observability, and control behind service contracts, scopes, effects, config, health, and replacement semantics. |
+| Extension plugins | Yes | Provide optional capabilities or alternate provider implementations through the same kernel plugin lifecycle. |
+
+A plugin is a runtime composition and lifecycle unit, not every ASDF system,
+function, or macro. During AP0–AP6, existing layered modules remain valid
+implementation libraries behind plugin wrappers; new code must not add direct
+capability construction in `runtime`, `services`, or consumers. Protected
+security/execution/approval/policy/session-persistence contracts and durable
+session composition recording are mandatory target constraints; compatibility
+surfaces remain preserved unless an ADR and migration path change them.
 
 ### Product positioning and current core scope
 
@@ -110,6 +134,12 @@ clause of every RFC is complete.
 │            cancellation · process/filesystem · runtime adapters      │
 └──────────────────────────────────────────────────────────────────────┘
 ```
+
+The layered view above describes the current transitional implementation. Under
+ADR-0155/AP0–AP6, replaceable product capabilities move behind built-in core
+plugins and a bootstrap host while these module and protocol boundaries remain
+the implementation substrate during migration; see the
+[All-Plugin Architecture target (ADR-0155)](#all-plugin-architecture-target-adr-0155).
 
 The kernel is the foundation: it must remain independent of any specific
 capability. Dependency direction is strictly one-way and exact: `ailh-platform`

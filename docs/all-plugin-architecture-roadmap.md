@@ -156,10 +156,20 @@ enforceable guardrails before moving code.
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| AP0-01 | Publish an ADR for All-Plugin Architecture: define bootstrap host, protocol library, built-in core plugin, and extension plugin; state why kernel/platform/foundation are not plugins; record security, replay, and compatibility constraints. | P0 | S | — | ADR is accepted; architecture and RFC-0004 wording are reconciled; no runtime code changes. | Planned |
+| AP0-01 | Publish an ADR for All-Plugin Architecture: define bootstrap host, protocol library, built-in core plugin, and extension plugin; state why kernel/platform/foundation are not plugins; record security, replay, and compatibility constraints. | P0 | S | — | ADR is accepted; architecture and RFC-0004 wording are reconciled; no runtime code changes. | Done |
 | AP0-02 | Inventory every ASDF system, package, service contract, and direct construction site; classify each system as host, protocol, core plugin, protocol/provider, or optional plugin. | P0 | M | AP0-01 | A system-to-target matrix exists; every direct constructor of a replaceable core component has a migration task ID; no core system is omitted. | Planned |
 | AP0-03 | Add architecture dependency guards for host/protocol/capability/plugin boundaries; fail on forbidden imports and cycles; record baseline metrics. | P0 | M | AP0-02 | Seeded violations fail; architecture tests run in the quality gate; baseline is recorded; existing tests stay green. | Planned |
 | AP0-04 | Freeze the compatibility matrix for CLI, profiles, control/ACP, session/event schemas, MCP/LSP, plugin manifests, and examples; classify each surface as preserved, adapted, or versioned breaking change. | P0 | S | AP0-01 | Matrix is linked from developer documentation and referenced by every migration task. | Planned |
+
+Delivered AP0-01:
+
+- [ADR-0155: Adopt All-Plugin Architecture target boundaries](architecture-decisions.md#adr-0155-adopt-all-plugin-architecture-target-boundaries)
+  records the four target roles, non-plugin kernel/platform/foundation/protocol
+  boundaries, bootstrap-host separation, protected service contracts, replay
+  composition constraints, and compatibility rules.
+- [Architecture](architecture.md) and [RFC-0004](rfcs/RFC-0004-plugin-lifecycle.md)
+  now distinguish the current transitional layered implementation from the
+  target All-Plugin plugin tree and link the AP0–AP6 plan.
 
 Exit gate AP0:
 

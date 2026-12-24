@@ -3,7 +3,10 @@
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Modular Monolith, Plugin-oriented Runtime
+- **Architecture:** Modular Monolith (current), All-Plugin Runtime (target)
+- **Implementation status:** Core plugin runtime implemented; core subsystem
+  pluginization is tracked by [All-Plugin Architecture Roadmap (AP0–AP6)](../all-plugin-architecture-roadmap.md)
+  and [ADR-0155](../architecture-decisions.md)
 - **Persistence:** PostgreSQL
 - **Primary Object Model:** CLOS
 - **Package Management:** ASDF + AILisp Harness Plugin Registry
@@ -33,6 +36,39 @@ The plugin system is responsible for:
 12. Dependency constraints and conflict handling between plugins.
 
 The goal of this RFC is to establish a unified Plugin Runtime so that all core subsystems can be extended through the same mechanism without implementing lifecycle management separately for each type of plugin.
+
+### Implementation status and non-plugin boundaries
+
+ADR-0155 adopts this RFC's unified Plugin Runtime as the target architecture
+and records the staged migration plan AP0–AP6. The following boundaries apply
+while RFC-0001's layered modular monolith remains the current transitional
+implementation:
+
+- The **bootstrap host** creates the kernel/context/catalog, resolves
+  profiles/bundles/patches, boots the plugin tree, and launches UI/protocol
+  modes; it is intentionally not a plugin.
+- **Kernel, platform, foundation, and protocol/service-definition libraries**
+  are shared infrastructure rather than plugins. A protocol library may define
+  a service contract while provider plugins implement it.
+- **Built-in core plugins** package product capabilities (for example
+  security, execution, model gateway, tools, session/persistence, context,
+  agent, workflow, observability, and control) and expose them through kernel
+  services, scopes, effects, config, health, and replacement semantics.
+- **Extension plugins** provide optional capabilities or alternate provider
+  implementations through the same kernel plugin lifecycle.
+- A plugin is a runtime composition and lifecycle unit, not every ASDF system,
+  function, or macro. Core modules may retain their existing internal
+  implementations while adding plugin wrappers and service contracts.
+- Security/trust rules protect security, execution, approval, policy, and
+  session-persistence contracts; replay/determinism rules require the
+  effective plugin composition to be recorded and checked for durable sessions.
+- Existing CLI, profile, control/ACP, session/event, MCP/LSP, and plugin
+  compatibility surfaces remain preserved during migration unless an explicit
+  ADR and migration path says otherwise.
+
+The layered ASDF boundaries in RFC-0001 remain valid during this transition;
+the target plugin tree does not require each module to implement its own
+plugin manager.
 
 ## 2. Design Principles
 
@@ -193,6 +229,8 @@ This RFC defines how these subsystems are installed and run as plugins; it does 
 The plugin system consists of the following components:
 
 ```text
+                 Bootstrap Host (non-plugin)
+                             |
                     AILisp Harness Runtime
                              |
                      Plugin Manager
@@ -224,6 +262,12 @@ The plugin system consists of the following components:
 ```
 
 ### 5.2 Architectural Layers
+
+The target composition places a non-plugin bootstrap host above this plugin
+manager; the host creates the kernel and plugin runtime, resolves the profile
+plugin tree, and launches application modes. Core plugins and extension plugins
+are mounted beside one another in that tree rather than being wired by a
+privileged composition root.
 
 **Layer 1: Plugin Packaging**
 

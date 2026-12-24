@@ -7379,3 +7379,110 @@ recently used sessions from lexical backend ordering.
   package, dependency, or export changes occur; metrics become 37 packages,
   209 edges, 0 cycles, 5381 exports, 401 production source files, and 104656
   production lines.
+
+## ADR-0155: Adopt All-Plugin Architecture target boundaries
+
+**Status:** Accepted (AP0-01; target architecture, staged migration)
+
+**Context:** RFC-0004 describes a unified Plugin Runtime for all core
+subsystems, including Agent Runtime, Tool Runtime, Model Gateway, Memory, and
+Execution, while the current implementation follows RFC-0001 and ADR-0001/
+ADR-0002's layered modular monolith with optional plugins. In the current code,
+only the runtime capability adapter implements the kernel `plugin` protocol in
+production; `runtime` and `services` act as a fixed composition root and load
+plugins after `make-runtime` has already resolved default capabilities.
+`agent`, `tools`, `session`, `persistence`, `security`, `execution`, and
+`workflow` are ordinary ASDF modules whose services are assembled directly.
+This leaves the architecture target ambiguous: it is unclear which parts are
+intended to become plugins, which parts must remain non-plugin infrastructure,
+and what security, replay, and compatibility constraints apply during the
+transition.
+
+**Decision:**
+
+1. Adopt All-Plugin Architecture as the target runtime composition model:
+   except for the bootstrap host, kernel/platform/foundation code, and
+   protocol/service-definition libraries, every product capability is provided
+   by a plugin in a kernel-managed plugin tree. The plan and gates are tracked
+   by [All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md).
+2. Define four explicit roles:
+   - **Bootstrap host** — creates the kernel/context/catalog, resolves
+     profiles, bundles, and patches, boots and shuts down the plugin tree, and
+     launches CLI/TUI/control/ACP/Emacs modes. The host contains no capability
+     business logic and is intentionally not a plugin.
+   - **Kernel, platform, foundation, and protocol/service-definition
+     libraries** — provide the plugin runtime, OS/runtime adaptation, shared
+     contracts, CLOS generic functions, conditions, and versioned interfaces.
+     These remain ordinary ASDF systems and are not plugins.
+   - **Built-in core plugins** — package product capabilities such as
+     security, execution, model gateway, tools, session/persistence, context,
+     agent, workflow, observability, and control. They provide services and
+     scoped contributions through kernel lifecycle, effects, config, health,
+     and replacement semantics.
+   - **Extension plugins** — providers, MCP/LSP integrations, skills, and
+     third-party plugins that extend or replace capability contracts through
+     the same kernel plugin lifecycle.
+3. A plugin is a runtime composition and lifecycle unit, not every ASDF
+   system, function, or macro. A protocol/interface library may remain
+   non-plugin while one or more provider plugins implement its service
+   contract. A module may be wrapped by a core plugin without rewriting its
+   internal algorithms.
+4. Consumers resolve capabilities through kernel services and scoped context,
+   not by importing or constructing concrete implementations. Core plugins
+   register resources through reversible effects/scopes, validate
+   configuration, expose health, and clean up on stop/unload. Per-agent
+   context/scope resolution must support local overrides and deterministic
+   disposal.
+5. Security constraints are mandatory for the target architecture:
+   - Security, execution, approval, policy, and session-persistence service
+     contracts are protected/trusted contracts.
+   - Untrusted or external plugins must not silently provide or replace a
+     protected contract; replacement requires explicit profile/policy
+     authorization and fails closed otherwise.
+   - Plugin manifests declare permissions and contracts; plugin loading keeps
+     safe parsing (`*read-eval*` disabled where data is read as S-expression),
+     size bounds, secret redaction, and trust-boundary checks.
+   - No plugin, including a built-in core plugin, may bypass the centralized
+     guarded tool pipeline, approval hooks, sandbox policy, capability-token
+     validation, or audit requirements.
+6. Replay and determinism constraints are mandatory:
+   - Durable session/control metadata must identify the effective plugin
+     composition (plugin IDs, versions, service providers, and contract
+     versions) that produced a session.
+   - Replay, fork, export, and import must validate compatibility with the
+     recorded composition or apply a documented migration; incompatible
+     compositions fail clearly instead of silently changing behavior.
+   - Durable event and schema ownership stays with the domain contract, and
+     model-visible inputs remain logged/reconstructable; plugin lifecycle side
+     effects do not become hidden model-visible state.
+7. Compatibility during migration:
+   - CLI flags, profile formats and layered precedence, control/ACP JSON-RPC
+     schemas, session/event formats, MCP/LSP contracts, plugin manifests, and
+     example plugins remain compatibility surfaces.
+   - Keep S-expression configuration and ASDF; do not introduce Node.js/YAML/
+     pnpm as runtime requirements. Code-level hot module replacement is not an
+     initial AP0–AP6 goal; first deliver composition-time plugin trees with
+     explicit reload/restart.
+   - The existing R0–R6 module boundaries and dependency guards remain valid
+     while core modules are wrapped by plugins. New work must not add new
+     direct capability construction in `runtime`, `services`, or consumers;
+     use service/context contracts or an explicitly documented compatibility
+     adapter.
+   - Breaking a compatibility surface requires an ADR, schema/version
+     migration, and documented rationale.
+
+**Consequences:**
+
+- RFC-0004's unified Plugin Runtime and RFC-0001/ADR-0002's layered modular
+  monolith are reconciled: the layered view is the current transitional
+  implementation, while the All-Plugin plugin tree is the target; a plugin is
+  the runtime composition unit rather than every ASDF library.
+- Existing core modules remain valid implementation libraries behind future
+  plugin wrappers; migration proceeds through AP0–AP6 rather than a big-bang
+  rewrite.
+- Protected-service policy and plugin-composition recording become acceptance
+  requirements for later AP2/AP5/AP6 tasks.
+- This ADR adds no runtime code and causes no package, dependency, export,
+  source-count, or behavior changes. AP0-01 is complete when the ADR and the
+  architecture/RFC-0004 wording are reconciled; implementation begins with
+  AP0-02.
