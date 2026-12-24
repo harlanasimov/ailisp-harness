@@ -1,5 +1,86 @@
 # Release Notes
 
+## Unreleased — PDF page ranges and extraction provenance
+
+### Added
+
+- Added `web_fetch` PDF page selection (`:pdf-pages` with 1-based selectors
+  such as `"1-5,8,10-12"`), page limits (`:max-pdf-pages` override and
+  `:web :max-pdf-pages` policy default 20, range 1-100), and `[page N]` page
+  markers in extracted PDF text plus wrapper fields `pages:`,
+  `pages-truncated:`, and `missing-pages:`. Page selections over the limit,
+  malformed selectors, and reversed ranges fail with clear
+  `builtin-tool-error` diagnostics; the raw response artifact is still
+  preserved for inspection.
+- Added `extractor:` provenance metadata to `web_fetch` output:
+  `builtin` (native PDF content-stream extraction), `pdftotext` (compressed
+  PDF fallback), `builtin-html` (HTML-to-Markdown), `raw` (plain text), or
+  `none` (binary/failed extraction).
+- Compressed-PDF fallback now runs `pdftotext` in bounded page ranges with a
+  shared timeout and extracts page numbers from form-feed page boundaries;
+  native uncompressed extraction exposes per-stream pages for selection and
+  labeling.
+- Added `total-pages:` and `unread-pages:` wrapper fields: total page counts are
+  parsed from the PDF page tree/page objects, with an optional bounded `pdfinfo`
+  fallback (`AILISP_HARNESS_PDFINFO`, `PATH`, or standard paths) when native
+  parsing cannot determine the count; page-limit notes now include the total
+  and unread page count when known so agents can tell whether pages remain.
+
+### Verification
+
+- Builtins tests cover default PDF page limits and truncation notes, explicit
+  page selectors (single, discontiguous, missing pages), invalid/over-limit
+  selector rejection, `:max-pdf-pages` override handling, uncompressed and
+  `pdftotext` multi-page extraction with `[page N]` markers, `total-pages:`/
+  `unread-pages:` values and limit-note details, and `extractor:` fields for
+  HTML, native PDF, `pdftotext`, text, and binary responses.
+- `./scripts/check.sh` passes with zero compiler warnings, 19745 FiveAM
+  checks (19743 pass, 2 opt-in live-provider skips, 0 failures), 7 Emacs ERT
+  tests, coverage gate (66.9%), and reproducible release checks.
+
+## Unreleased — Web fetch extraction and PDF support
+
+### Added
+
+- `web_fetch` now extracts readable content from HTML/XHTML into Markdown
+  (title, publication date/time, headings, paragraphs, lists, links, emphasis,
+  blockquotes, and preformatted blocks) while suppressing scripts, styles,
+  navigation, footers, forms, and other boilerplate. It prefers the first
+  substantial `<article>`, then `<main>`, then `<body>`.
+- `web_fetch` extracts PDF text from uncompressed content streams natively and
+  falls back to an optional `pdftotext` binary (resolved from
+  `AILISP_HARNESS_PDFTOTEXT`, `PATH`, or standard Homebrew/Linux locations) for
+  compressed PDFs such as SEC filings and earnings reports; process execution is
+  timeout/cancellation/bounded-output supervised.
+- Every successful `web_fetch` stores the raw response as a `:web-content`
+  artifact in the runtime content store. Textual responses are stored as text;
+  PDF and other binary responses are stored as base64 with `:encoding "base64"`
+  and the original media type/status/byte-length metadata. The untrusted wrapper
+  now reports `title`, `published_at`, `artifact`, artifact media type/encoding/
+  bytes, `content-format`, and non-fatal extraction notices; `read_artifact` can
+  retrieve the preserved original.
+- Added a binary-safe curl transport path for `web_fetch` so PDF downloads are
+  not decoded as text lines; requests still honor domain policy, redirects,
+  timeout, cancellation, and response byte bounds.
+
+### Changed
+
+- Raised the default `:web :max-bytes` from 65536 to 1048576 so typical HTML and
+  PDF documents are downloaded intact before extraction; the equity-research
+  profile template now uses `:max-bytes 2097152`.
+
+### Verification
+
+- Builtins tests cover HTML Markdown extraction and boilerplate removal at the
+  metadata level, raw artifact preservation/retrieval, native uncompressed PDF
+  extraction and base64 artifact round-trip, compressed PDF `pdftotext`
+  fallback when available, invalid/binary response fallback with preserved
+  artifacts, and binary PDF download through the curl transport against a local
+  mock server.
+- `./scripts/check.sh` passes with zero compiler warnings, 19685 FiveAM checks
+  (19683 pass, 2 opt-in live-provider skips, 0 failures), 7 Emacs ERT tests,
+  coverage gate (66.8%), and reproducible release checks.
+
 ## Unreleased — Search/fetch and MCP readiness diagnostics
 
 ### Added

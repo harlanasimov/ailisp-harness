@@ -9,6 +9,32 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added `web_fetch` content extraction and raw-response artifacts:
+  HTML/XHTML responses are converted to bounded Markdown with `title`,
+  `published_at`, headings, lists, links, quotes, and preformatted blocks while
+  dropping scripts/styles/navigation/footer noise; PDF responses extract text
+  from uncompressed content streams natively and fall back to the optional
+  `pdftotext` executable (`AILISP_HARNESS_PDFTOTEXT` overrides discovery) for
+  compressed PDFs. Raw responses are always stored in the runtime content store
+  (`:web-content`; textual bodies as identity text, PDF/binary bodies as base64
+  with encoding metadata) and the untrusted wrapper includes artifact locator,
+  media type, encoding, byte count, `content-format`, and extraction errors.
+  Binary-safe curl transport downloads PDFs without text-line corruption, and
+  the default `:max-bytes` increased from 65536 to 1048576 (the equity-research
+  template uses 2 MiB).
+- Added PDF page selection and limits to `web_fetch`: `:pdf-pages` accepts
+  1-based selectors such as `"1-5,8,10-12"`, `:max-pdf-pages` and the new
+  `:web :max-pdf-pages` policy (default 20, range 1-100) bound extraction, and
+  extracted PDF text is labeled with `[page N]` markers (`pages:`,
+  `pages-truncated:`, `missing-pages:` wrapper fields) for citations. The
+  wrapper now also reports `extractor:` (`builtin`, `pdftotext`, `builtin-html`,
+  `raw`, or `none`) so callers can distinguish native extraction, `pdftotext`
+  fallback, HTML conversion, and raw/binary responses.
+- Added PDF total/unread page reporting to `web_fetch` output: total pages are
+  derived from the PDF page tree/page objects and optionally from `pdfinfo`
+  (`AILISP_HARNESS_PDFINFO`, `PATH`, or standard paths), with bounded execution;
+  wrapper fields `total-pages:` and `unread-pages:` (when known) and page-limit
+  notes now show whether unread pages remain.
 - Added `:readiness` diagnostics to `runtime-diagnostics` and `runtime-health-report`:
   per-MCP-server status/ready/usable/reason/message entries plus web fetch and
   search readiness (backend, credential-env availability as a boolean, network

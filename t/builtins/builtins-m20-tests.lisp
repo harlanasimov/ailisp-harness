@@ -390,6 +390,7 @@
                                      :denied-domains '("bad.test")
                                      :max-redirects 2
                                      :max-bytes 1024
+                                     :max-pdf-pages 7
                                      :timeout 5
                                      :search-backend :tavily
                                      :search-endpoint "https://api.example.test/search"
@@ -408,6 +409,7 @@
         (is (equal '("bad.test") (web-config-denied-domains web)))
         (is (= 2 (web-config-max-redirects web)))
         (is (= 1024 (web-config-max-bytes web)))
+        (is (= 7 (web-config-max-pdf-pages web)))
         (is (= 5 (web-config-timeout web)))
         (is (eq :tavily (web-config-search-backend web)))
         (is (string= "https://api.example.test/search"
@@ -553,6 +555,7 @@
              (let ((ok (m20-call runtime (runtime-context runtime) :web_fetch
                                  '(:url "https://example.test/ok"))))
                (is (search "UNTRUSTED EXTERNAL WEB CONTENT" ok))
+               (is (search "extractor: raw" ok))
                (is (search "small-body" ok))
                (is (search "[END UNTRUSTED" ok)))
              (let ((big (m20-call runtime (runtime-context runtime) :web_fetch
@@ -637,6 +640,329 @@
         (when runtime (runtime-close runtime))
         (when runtime-no-network (runtime-close runtime-no-network))
         (when runtime-disabled (runtime-close runtime-disabled))))))
+
+(defun m20-web-artifact-locator (text)
+  (let* ((marker "artifact: ")
+         (start (search marker text)))
+    (when start
+      (let* ((begin (+ start (length marker)))
+             (end (position #\Newline text :start begin)))
+        (string-trim '(#\Space #\Tab #\Return)
+                     (subseq text begin (or end (length text))))))))
+
+(defparameter *m20-compressed-pdf-base64*
+  (concatenate 'string
+               "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoK"
+               "PDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUg"
+               "L1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8"
+               "IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQg"
+               "L1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGgg"
+               "ODUgL0ZpbHRlciAvRmxhdGVEZWNvZGUgPj4Kc3RyZWFtCniccwpR0HczVDA0UghJUzA3AiIDhZAUBQ3n/NyCotTi"
+               "4tQUhaDUgvyiEiBVlppXmqpgYqSpEJKl4BrC5RSioBGcmpyfl6KQjFCek5mXClUBAN++HC4KZW5kc3RyZWFtCmVu"
+               "ZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAw"
+               "MDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMDMxMSAwMDAwMCBu"
+               "IAp0cmFpbGVyCjw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjQ2NwolJUVPRgo=")
+  "Compressed sample PDF used to exercise the optional pdftotext fallback.")
+
+(defun m20-compressed-pdf-bytes ()
+  (base64-decode-string *m20-compressed-pdf-base64*))
+
+(defparameter *m20-compressed-two-page-pdf-base64*
+  (concatenate 'string
+               "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoK"
+               "PDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUiA0IDAgUl0gL0NvdW50IDIgPj4KZW5kb2JqCjMgMCBvYmoK"
+               "PDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvUmVzb3VyY2Vz"
+               "IDw8IC9Gb250IDw8IC9GMSA1IDAgUiA+PiA+PiAvQ29udGVudHMgNiAwIFIgPj4KZW5kb2JqCjQgMCBvYmoK"
+               "PDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvUmVzb3VyY2Vz"
+               "IDw8IC9Gb250IDw8IC9GMSA1IDAgUiA+PiA+PiAvQ29udGVudHMgNyAwIFIgPj4KZW5kb2JqCjUgMCBvYmoK"
+               "PDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago2"
+               "IDAgb2JqCjw8IC9MZW5ndGggNjQgL0ZpbHRlciAvRmxhdGVEZWNvZGUgPj4Kc3RyZWFtCniccwpR0HczVDA0"
+               "UghJUzA3AiIDhZAUBQ3n/NyCotTi4tQUBbfMouIShYDE9FQFx5yCjERNhZAsBdcQAMdqELwKZW5kc3RyZWFt"
+               "CmVuZG9iago3IDAgb2JqCjw8IC9MZW5ndGggNjQgL0ZpbHRlciAvRmxhdGVEZWNvZGUgPj4Kc3RyZWFtCnic"
+               "cwpR0HczVDA0UghJUzA3AiIDhZAUBQ3n/NyCotTi4tQUheDU5Py8FIWAxPRUBafUkkRNhZAsBdcQAMavEK"
+               "YKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgOAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAw"
+               "MDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTIxIDAwMDAwIG4gCjAwMDAwMDAyNDcgMDAw"
+               "MDAgbiAKMDAwMDAwMDM3MyAwMDAwMCBuIAowMDAwMDAwNDQzIDAwMDAwIG4gCjAwMDAwMDA1NzggMDAw"
+               "MDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA4IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgo3MTMKJSVFT0YK")
+  "Two-page compressed sample PDF for pdftotext page-range tests.")
+
+(defun m20-compressed-two-page-pdf-bytes ()
+  (base64-decode-string *m20-compressed-two-page-pdf-base64*))
+
+(defun m20-multipage-pdf-bytes ()
+  (let* ((page-texts '("Page one alpha content"
+                       "Page two beta content"
+                       "Page three gamma content"
+                       "Page four delta content"))
+         (pdf (with-output-to-string (output)
+                (write-string "%PDF-1.4" output)
+                (terpri output)
+                (write-string "<< /Title (Multipage Sample Report) >>" output)
+                (terpri output)
+                (write-string "<< /Type /Pages /Count 4 >>" output)
+                (terpri output)
+                (dolist (page-text page-texts)
+                  (let ((stream (format nil "BT /F1 12 Tf 72 720 Td (~A) Tj ET" page-text)))
+                    (write-string "<< /Length 100 >>" output)
+                    (terpri output)
+                    (write-string "stream" output)
+                    (terpri output)
+                    (write-string stream output)
+                    (terpri output)
+                    (write-string "endstream" output)
+                    (terpri output)))
+                (write-string "%%EOF" output))))
+    (map '(vector (unsigned-byte 8)) #'char-code pdf)))
+
+(defun m20-pdftotext-available-p ()
+  (flet ((present-p (path)
+           (and (stringp path)
+                (plusp (length path))
+                (probe-file path))))
+    (or (present-p (uiop:getenv "AILISP_HARNESS_PDFTOTEXT"))
+        (loop for directory in (uiop:split-string (or (uiop:getenv "PATH") "")
+                                                   :separator '(#\:))
+              for candidate = (and (plusp (length directory))
+                                   (merge-pathnames
+                                    "pdftotext"
+                                    (uiop:ensure-directory-pathname directory)))
+              when (and candidate (present-p (namestring candidate)))
+                return candidate)
+        (some #'present-p '("/opt/homebrew/bin/pdftotext"
+                            "/usr/local/bin/pdftotext"
+                            "/usr/bin/pdftotext")))))
+
+(defun m20-sample-pdf-bytes ()
+  (let* ((stream (format nil "BT /F1 12 Tf 72 720 Td (Sample PDF Report line one) Tj ET~%BT (Second line) Tj ET"))
+         (pdf (concatenate 'string
+                           "%PDF-1.4" (string #\Newline)
+                           "<< /Title (Sample PDF Report) >>" (string #\Newline)
+                           "<< /Length 100 >>" (string #\Newline)
+                           "stream" (string #\Newline)
+                           stream
+                           (string #\Newline)
+                           "endstream" (string #\Newline)
+                           "%%EOF")))
+    (map '(vector (unsigned-byte 8)) #'char-code pdf)))
+
+(test m20-web-fetch-extracts-html-pdf-and-preserves-artifacts
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (html (concatenate 'string
+                              "<html><head><title>Research Page &amp; Co</title>"
+                              "<meta property=\"article:published_time\" content=\"2026-12-01T10:00:00Z\">"
+                              "<script>window.bad = 1 < 2;</script>"
+                              "<style>.hidden { display: none; }</style></head>"
+                              "<body><nav>NAVIGATION SHOULD BE DROPPED</nav>"
+                              "<article><h1>Quarterly Update</h1>"
+                              "<p>Revenue grew with <strong>strong demand</strong> and "
+                              "<a href=\"https://example.test/report\">details</a> &amp; notes.</p>"
+                              "<p>This second paragraph is long enough for article extraction to keep it.</p>"
+                              "<ul><li>First point</li><li>Second point</li></ul>"
+                              "<pre><code>(+ 1 2)</code></pre></article>"
+                              "<footer>FOOTER SHOULD BE DROPPED</footer></body></html>"))
+           (pdf-bytes (m20-sample-pdf-bytes))
+           (multipage-pdf-bytes (m20-multipage-pdf-bytes))
+           (invalid-pdf-bytes (map '(vector (unsigned-byte 8)) #'char-code "not a pdf"))
+           (transport
+             (make-function-web-transport
+              (lambda (request)
+                (let ((url (web-request-url request)))
+                  (cond
+                    ((search "/html" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "text/html; charset=utf-8"))
+                           :body html :url url))
+                    ((search "/pdf" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "application/pdf"))
+                           :body-bytes pdf-bytes :url url))
+                    ((search "/compressed-pdf" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "application/pdf"))
+                           :body-bytes (m20-compressed-pdf-bytes) :url url))
+                    ((search "/compressed-pages-pdf" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "application/pdf"))
+                           :body-bytes (m20-compressed-two-page-pdf-bytes) :url url))
+                    ((search "/multipage-pdf" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "application/pdf"))
+                           :body-bytes multipage-pdf-bytes :url url))
+                    ((search "/bad-pdf" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "application/pdf"))
+                           :body-bytes invalid-pdf-bytes :url url))
+                    ((search "/binary" url)
+                     (list :status 200
+                           :headers '(("Content-Type" . "application/octet-stream"))
+                           :body-bytes invalid-pdf-bytes :url url))
+                    (t (list :status 404 :body "missing" :url url)))))))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (unwind-protect
+           (progn
+             (setf runtime
+                   (m20-make-runtime
+                    (make-context) workspace
+                    :web '(:enabled t
+                           :search-backend :none
+                           :allowed-domains ("example.test")
+                           :max-bytes 65536
+                           :max-pdf-pages 3
+                           :timeout 2)
+                    :allow-network-p t
+                    :web-transport transport))
+             (let* ((html-output
+                      (m20-call runtime (runtime-context runtime) :web_fetch
+                                '(:url "https://example.test/html")))
+                    (locator (m20-web-artifact-locator html-output))
+                    (stored (content-store-get (runtime-content-store runtime) locator))
+                    (read-back (m20-call runtime (runtime-context runtime)
+                                         :read_artifact
+                                         (list :locator locator :max-bytes 8192))))
+               (is (search "title: Research Page & Co" html-output))
+               (is (search "published_at: 2026-12-01T10:00:00Z" html-output))
+               (is (search "content-format: markdown" html-output))
+               (is (search "extractor: builtin-html" html-output))
+               (is (search "# Quarterly Update" html-output))
+               (is (search "**strong demand**" html-output))
+               (is (search "[details](https://example.test/report)" html-output))
+               (is (search "& notes." html-output))
+               (is (search "First point" html-output))
+               (is (search "(+ 1 2)" html-output))
+               (is (not (search "NAVIGATION SHOULD BE DROPPED" html-output)))
+               (is (not (search "FOOTER SHOULD BE DROPPED" html-output)))
+               (is (not (search "window.bad" html-output)))
+               (is (not (search ".hidden" html-output)))
+               (is (search "[END UNTRUSTED EXTERNAL WEB CONTENT]" html-output))
+               (is (search "<article>" stored))
+               (is (search "NAVIGATION SHOULD BE DROPPED" stored))
+               (is (search "<article>" read-back)))
+             (let* ((pdf-output
+                      (m20-call runtime (runtime-context runtime) :web_fetch
+                                '(:url "https://example.test/pdf")))
+                    (locator (m20-web-artifact-locator pdf-output))
+                    (stored (content-store-get (runtime-content-store runtime) locator)))
+               (is (search "title: Sample PDF Report" pdf-output))
+               (is (search "content-format: pdf-text" pdf-output))
+               (is (search "extractor: builtin" pdf-output))
+               (is (search "pages: 1" pdf-output))
+               (is (search "total-pages: 1" pdf-output))
+               (is (search "unread-pages: 0" pdf-output))
+               (is (search "[page 1]" pdf-output))
+               (is (search "Sample PDF Report line one" pdf-output))
+               (is (search "Second line" pdf-output))
+               (is (search "artifact-encoding: base64" pdf-output))
+               (is (equalp pdf-bytes (base64-decode-string stored))))
+             (let* ((bad-output
+                      (m20-call runtime (runtime-context runtime) :web_fetch
+                                '(:url "https://example.test/bad-pdf")))
+                    (locator (m20-web-artifact-locator bad-output))
+                    (stored (content-store-get (runtime-content-store runtime) locator)))
+               (is (search "content-format: pdf-text" bad-output))
+               (is (search "note: " bad-output))
+               (is (search "[END UNTRUSTED EXTERNAL WEB CONTENT]" bad-output))
+               (is (equalp invalid-pdf-bytes (base64-decode-string stored))))
+             (let ((output
+                     (m20-call runtime (runtime-context runtime) :web_fetch
+                               '(:url "https://example.test/multipage-pdf"))))
+               (is (search "extractor: builtin" output))
+               (is (search "pages: 1-3" output))
+               (is (search "pages-truncated: true" output))
+               (is (search "total-pages: 4" output))
+               (is (search "unread-pages: 1" output))
+               (is (search "Page one alpha content" output))
+               (is (search "Page three gamma content" output))
+               (is (not (search "Page four delta content" output)))
+               (is (search "[page 1]" output))
+               (is (search "[page 3]" output))
+               (is (search "PDF page limit 3 reached (document has 4 pages, 1 unread)" output)))
+             (let ((output
+                     (m20-call runtime (runtime-context runtime) :web_fetch
+                               '(:url "https://example.test/multipage-pdf"
+                                 :pdf-pages "2,4"))))
+               (is (search "extractor: builtin" output))
+               (is (search "pages: 2,4" output))
+               (is (search "total-pages: 4" output))
+               (is (search "unread-pages: 2" output))
+               (is (not (search "pages-truncated: true" output)))
+               (is (search "[page 2]" output))
+               (is (search "Page two beta content" output))
+               (is (search "[page 4]" output))
+               (is (search "Page four delta content" output))
+               (is (not (search "Page one alpha content" output)))
+               (is (not (search "Page three gamma content" output))))
+             (let ((output
+                     (m20-call runtime (runtime-context runtime) :web_fetch
+                               '(:url "https://example.test/multipage-pdf"
+                                 :pdf-pages "1,4,9"))))
+               (is (search "pages: 1,4" output))
+               (is (search "missing-pages: 9" output))
+               (is (search "total-pages: 4" output))
+               (is (search "unread-pages: 2" output))
+               (is (search "Requested PDF pages not found: 9" output))
+               (is (search "Page one alpha content" output))
+               (is (search "Page four delta content" output))
+               (is (not (search "Page two beta content" output))))
+             (signals builtin-tool-error
+               (m20-call runtime (runtime-context runtime) :web_fetch
+                         '(:url "https://example.test/multipage-pdf"
+                           :pdf-pages "1-4")))
+             (signals builtin-tool-error
+               (m20-call runtime (runtime-context runtime) :web_fetch
+                         '(:url "https://example.test/multipage-pdf"
+                           :pdf-pages "3-1")))
+             (signals builtin-tool-error
+               (m20-call runtime (runtime-context runtime) :web_fetch
+                         '(:url "https://example.test/multipage-pdf"
+                           :max-pdf-pages 0)))
+             (let ((output
+                     (m20-call runtime (runtime-context runtime) :web_fetch
+                               '(:url "https://example.test/multipage-pdf"
+                                 :max-pdf-pages 1))))
+               (is (search "pages: 1" output))
+               (is (search "pages-truncated: true" output))
+               (is (search "total-pages: 4" output))
+               (is (search "unread-pages: 3" output))
+               (is (search "Page one alpha content" output))
+               (is (not (search "Page two beta content" output))))
+             (when (m20-pdftotext-available-p)
+               (let* ((output
+                        (m20-call runtime (runtime-context runtime) :web_fetch
+                                  '(:url "https://example.test/compressed-pdf")))
+                      (locator (m20-web-artifact-locator output))
+                      (stored (content-store-get (runtime-content-store runtime)
+                                                 locator)))
+                 (is (search "content-format: pdf-text" output))
+                 (is (search "extractor: pdftotext" output))
+                 (is (search "total-pages: 1" output))
+                 (is (search "unread-pages: 0" output))
+                 (is (search "Compressed Report Revenue 42" output))
+                 (is (search "Second compressed line" output))
+                 (is (equalp (m20-compressed-pdf-bytes)
+                             (base64-decode-string stored))))
+               (let ((output
+                       (m20-call runtime (runtime-context runtime) :web_fetch
+                                 '(:url "https://example.test/compressed-pages-pdf"
+                                   :pdf-pages "2"))))
+                 (is (search "extractor: pdftotext" output))
+                 (is (search "pages: 2" output))
+                 (is (search "total-pages: 2" output))
+                 (is (search "unread-pages: 1" output))
+                 (is (search "[page 2]" output))
+                 (is (search "Compressed Second Page Beta" output))
+                 (is (not (search "Compressed First Page Alpha" output)))))
+             (let* ((binary-output
+                      (m20-call runtime (runtime-context runtime) :web_fetch
+                                '(:url "https://example.test/binary")))
+                    (locator (m20-web-artifact-locator binary-output))
+                    (stored (content-store-get (runtime-content-store runtime) locator)))
+               (is (search "content-format: binary" binary-output))
+               (is (search "extractor: none" binary-output))
+               (is (search "no text extraction" binary-output))
+               (is (equalp invalid-pdf-bytes (base64-decode-string stored)))))
+        (when runtime (runtime-close runtime))))))
 
 (test m20-web-search-tavily-brave-filters-and-metadata
   (session-with-temp-dir (directory)
@@ -797,6 +1123,11 @@
                                    :status 200
                                    :headers '(("Content-Type" . "text/plain"))
                                    :body "curl-body-ok"))
+             ((string= path "/pdf")
+              (mock-write-response stream
+                                   :status 200
+                                   :headers '(("Content-Type" . "application/pdf"))
+                                   :body (map 'string #'code-char (m20-sample-pdf-bytes))))
              (t
               (mock-write-response stream :status 404 :body "missing"))))))
     (session-with-temp-dir (directory)
@@ -820,7 +1151,17 @@
                        (m20-call runtime (runtime-context runtime) :web_fetch
                                  (list :url (mock-server-url server "/redirect")))))
                  (is (search "curl-body-ok" output))
-                 (is (search (mock-server-url server "/ok") output))))
+                 (is (search (mock-server-url server "/ok") output)))
+               (let* ((output
+                        (m20-call runtime (runtime-context runtime) :web_fetch
+                                  (list :url (mock-server-url server "/pdf"))))
+                      (locator (m20-web-artifact-locator output))
+                      (stored (content-store-get (runtime-content-store runtime)
+                                                 locator)))
+                 (is (search "content-format: pdf-text" output))
+                 (is (search "Sample PDF Report line one" output))
+                 (is (equalp (m20-sample-pdf-bytes)
+                             (base64-decode-string stored)))))
           (when runtime (runtime-close runtime)))))))
 
 ;;; M20.4 ask_user_question control host roundtrip and cancellation

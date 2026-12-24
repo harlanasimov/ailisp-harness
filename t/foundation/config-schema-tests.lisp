@@ -129,7 +129,8 @@
     (let ((web-defaults (config-effective-values registry :web nil)))
       (is (eq t (getf web-defaults :enabled)))
       (is (= 3 (getf web-defaults :max-redirects)))
-      (is (= 65536 (getf web-defaults :max-bytes)))
+      (is (= 1048576 (getf web-defaults :max-bytes)))
+      (is (= 20 (getf web-defaults :max-pdf-pages)))
       (is (eq :none (getf web-defaults :search-backend))))
     (let ((time-defaults (config-effective-values registry :time-context nil)))
       (is (eq t (getf time-defaults :enabled)))
@@ -199,7 +200,8 @@
     (let ((effective-web (config-effective-values registry :web
                                                   '(:enabled nil))))
       (is (null (getf effective-web :enabled)))
-      (is (= 65536 (getf effective-web :max-bytes))))))
+      (is (= 1048576 (getf effective-web :max-bytes)))
+      (is (= 20 (getf effective-web :max-pdf-pages))))))
 
 (test r505-config-layer-resolution-merge-and-error-attribution
   (let ((registry (make-config-schema-registry)))

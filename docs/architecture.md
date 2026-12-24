@@ -4962,10 +4962,23 @@ unpopulated unless a caller explicitly registers tools.
   web without a backend unless `:search-backend :none` is declared for
   web_fetch-only use; external search/news MCP servers are the supported
   alternative. `web-transport` is injectable (`function` transport for tests)
-  with a curl fallback; requests validate HTTP(S) URLs, reject
+  with a binary-safe curl fallback; requests validate HTTP(S) URLs, reject
   credentials/unsupported schemes, enforce sandbox network access and domain
   policy per hop, follow bounded redirects, cap response bytes, and wrap output
-  in untrusted-external-content markers. `web_search` supports
+  in untrusted-external-content markers. `web_fetch` stores every raw response
+  as a `:web-content` artifact (textual bodies as identity text; PDF/binary
+  bodies as base64 with encoding metadata), extracts HTML/XHTML into bounded
+  Markdown (title/date/body, dropping scripts/styles/navigation/footer noise)
+  and extracts PDF text from uncompressed streams natively or via the optional
+  bounded `pdftotext` fallback for compressed PDFs. PDF extraction supports
+  1-based `:pdf-pages` selectors, bounded page limits (`:max-pdf-pages` /
+  `:web :max-pdf-pages`, default 20, max 100), and `[page N]` labels with
+  `pages:`/`pages-truncated:`/`missing-pages:` wrapper fields, plus
+  `total-pages:`/`unread-pages:` derived from the PDF page tree/page objects
+  with an optional bounded `pdfinfo` fallback when native parsing cannot
+  determine the count; output reports `content-format`, `extractor`
+  (`builtin`/`pdftotext`/`builtin-html`/`raw`/`none`), artifact locator,
+  metadata, and non-fatal extraction notices alongside the extracted body. `web_search` supports
   topic/time-range/days/start-end dates and include/exclude domain filters,
   retains `published_date` and `score` metadata, and marks results untrusted.
   No credentials are hardcoded.
@@ -4985,11 +4998,17 @@ unpopulated unless a caller explicitly registers tools.
 
 Known M20 limits: `grep` regex is a small subset, `glob`/`grep` skip symlinks,
 shell execution is one-shot without PTY/job control or per-child executable
-allowlisting inside the shell, curl/web responses are downloaded then bounded,
-Tavily and Brave are built in as search backends (injected search functions
-receive query/limit only), and approval/question hooks are shared by agents in
-one runtime. Interactive approval presentation is supplied
-by M21.
+allowlisting inside the shell, curl/web responses are downloaded then bounded
+(HTML extraction drops scripts/styles/navigation/footer and does not execute
+JavaScript; PDF page selection is bounded by `:max-pdf-pages`, compressed PDF
+fallback requires an installed `pdftotext`, native uncompressed page numbering
+follows content-stream order, total-page fallback requires an installed
+`pdfinfo` (unknown counts are omitted), and encrypted/scanned PDFs without a text layer
+remain unreadable and should be handled as artifact-only), Tavily and Brave are
+built in as search backends
+(injected search functions receive query/limit only), and approval/question
+hooks are shared by agents in one runtime. Interactive approval presentation is
+supplied by M21.
 
 ### Interactive CLI/TUI, live events, and human commands
 

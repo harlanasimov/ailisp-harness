@@ -188,7 +188,8 @@ tool pipeline, permissions, approval, and sandbox policy."
                            (make-advanced-handlers workspace-provider
                                                    effective-execution)
                            (make-web-handlers web-config effective-transport
-                                              web-search-function)
+                                              web-search-function
+                                              effective-content-store)
                            (make-interaction-handlers effective-content-store))))
     (unless (typep effective-transport 'web-transport)
       (%builtin-error "Web transport must satisfy WEB-TRANSPORT, got ~S."

@@ -59,8 +59,12 @@ documented partial and deferred areas; see
   tasks/plans, background jobs, durable sequential workflows, and versioned DAG
   workflows with branching, parallel waves, retries, approvals, timers,
   signals, and compensation.
-- **Guarded tools and execution:** built-in filesystem/search/shell/web tools,
-  permissions, approvals, fail-closed sandbox policy, MCP/LSP integrations,
+- **Guarded tools and execution:** built-in filesystem/search/shell/web tools
+  (HTML-to-Markdown and optional `pdftotext`-backed PDF text extraction with
+  page ranges, `[page N]` citations, total/unread page counts, extractor
+  provenance, and preserved raw-response artifacts), permissions, approvals,
+  fail-closed
+  sandbox policy, MCP/LSP integrations,
   optional multimodal attachments, persistent terminal/PTY, sandboxed
   `run_code`, browser/computer-use adapter protocols, git worktrees, and a
   unified execution backend protocol with an explicit fail-closed Security
@@ -341,7 +345,9 @@ export TAVILY_API_KEY="..."
 ```
 
 The agent loads the `equity-research` skill, queries read-only market-data
-tools, uses web search/fetch for news and primary sources, and must cite sources
+tools, uses web search/fetch for news and primary sources (HTML pages are
+converted to Markdown and PDF filings extracted to text, with raw responses kept
+as artifacts), and must cite sources
 and dates while separating facts, inferences, and risks. The skill ends every
 report with a research-only/not-investment-advice disclaimer. Validate the MCP
 entry first with `./scripts/check-market-mcp.sh --profile "$config_dir/profile.sexp"`;
@@ -363,8 +369,8 @@ keys in the profile or wrapper file.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-19632 FiveAM checks (19630 pass, 2 opt-in live-provider skips), 7 Emacs ERT
-tests, coverage gate (66.8%), and reproducible release checks. The suite
+19745 FiveAM checks (19743 pass, 2 opt-in live-provider skips), 7 Emacs ERT
+tests, coverage gate (66.9%), and reproducible release checks. The suite
 includes focused acceptance, live-acceptance, market-MCP health, docs
 consistency, repository compliance, property, portability, stress, and
 M32–M35 checks. Test reports are written to `build/reports/` and coverage

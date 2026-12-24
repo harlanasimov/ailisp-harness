@@ -10,6 +10,11 @@ This guide summarizes acceptance scope, common entry points, and validation gate
 - The equity-research profile template and bundled skill are validated offline by
   the acceptance suite (template/runtime configuration, skill loading, and XDG
   skill discovery); no network or market-data calls are made.
+- Built-in web acceptance runs against local mocks/loopback only and covers
+  HTML-to-Markdown extraction, native uncompressed and optional `pdftotext`
+  compressed PDF text extraction, PDF page selection/limits with `[page N]`
+  labels, total/unread page reporting, and `extractor:` metadata, raw-response
+  artifact preservation/retrieval, and binary-safe curl downloads.
 
 Common entry points:
 

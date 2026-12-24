@@ -37,7 +37,12 @@
                 #:content-store
                 #:make-memory-content-store
                 #:content-store-get
+                #:content-store-put
                 #:artifact-not-found
+                #:artifact-locator
+                #:artifact-media-type
+                #:artifact-metadata
+                #:base64-encode-bytes
                 #:attachment-store
                 #:make-attachment-store
                 #:attachment-store-ingest-file
@@ -127,6 +132,7 @@
    #:web-config-denied-domains
    #:web-config-max-redirects
    #:web-config-max-bytes
+   #:web-config-max-pdf-pages
    #:web-config-timeout
    #:web-config-search-backend
    #:web-config-search-endpoint
@@ -148,6 +154,7 @@
    #:web-response-status
    #:web-response-headers
    #:web-response-body
+   #:web-response-body-bytes
    #:web-response-url
    #:web-response-truncated-p
    #:web-response-header

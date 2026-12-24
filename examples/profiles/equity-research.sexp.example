@@ -77,7 +77,11 @@
  :web
  (:enabled t
   :max-redirects 3
-  :max-bytes 131072
+  ; 2 MiB download cap so HTML research pages and PDF filings are not cut off
+  ; before HTML-to-Markdown/PDF extraction; raw responses are stored as artifacts.
+  :max-bytes 2097152
+  ; PDF extraction defaults to 20 pages; override per call with :pdf-pages.
+  :max-pdf-pages 20
   :timeout 20
   ; Built-in search supports :tavily or :brave. A read-only search/news MCP
   ; server can be added under :mcp-servers instead (restrict :allow-tools and

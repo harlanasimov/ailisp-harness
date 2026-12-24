@@ -381,6 +381,7 @@
          (maybe :denied-domains :denied-domains)
          (maybe :max-redirects :max-redirects)
          (maybe :max-bytes :max-bytes)
+         (maybe :max-pdf-pages :max-pdf-pages)
          (maybe :timeout :timeout)
          (maybe :search-backend :search-backend)
          (maybe :search-endpoint :search-endpoint)

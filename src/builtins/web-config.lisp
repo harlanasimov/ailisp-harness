@@ -11,8 +11,10 @@
            :default '() :description "Denied web domains.")
         (config-field-spec :max-redirects :integer :minimum 0 :maximum 10 :default 3
            :description "Maximum redirects followed by web_fetch.")
-        (config-field-spec :max-bytes :integer :minimum 1 :maximum 10485760 :default 65536
+        (config-field-spec :max-bytes :integer :minimum 1 :maximum 10485760 :default 1048576
            :description "Response byte bound for web_fetch.")
+        (config-field-spec :max-pdf-pages :integer :minimum 1 :maximum 100 :default 20
+           :description "Maximum PDF pages extracted by web_fetch.")
         (config-field-spec :timeout :real :minimum 0 :minimum-exclusive-p t :maximum 300
            :default 15 :description "Web request timeout in seconds.")
         (config-field-spec :search-backend :enum :choices '(:none :tavily :brave) :normalizer :keyword
@@ -31,6 +33,7 @@
    (denied-domains :initarg :denied-domains :reader %web-config-denied-domains)
    (max-redirects :initarg :max-redirects :reader web-config-max-redirects)
    (max-bytes :initarg :max-bytes :reader web-config-max-bytes)
+   (max-pdf-pages :initarg :max-pdf-pages :reader web-config-max-pdf-pages)
    (timeout :initarg :timeout :reader web-config-timeout)
    (search-backend :initarg :search-backend :reader web-config-search-backend)
    (search-endpoint :initarg :search-endpoint :reader web-config-search-endpoint)
@@ -62,6 +65,7 @@
                              (denied-domains (%web-schema-default :denied-domains))
                              (max-redirects (%web-schema-default :max-redirects))
                              (max-bytes (%web-schema-default :max-bytes))
+                             (max-pdf-pages (%web-schema-default :max-pdf-pages))
                              (timeout (%web-schema-default :timeout))
                              (search-backend (%web-schema-default :search-backend))
                              (search-endpoint (%web-schema-default :search-endpoint))
@@ -77,6 +81,7 @@
                   :denied-domains denied-domains
                   :max-redirects max-redirects
                   :max-bytes max-bytes
+                  :max-pdf-pages max-pdf-pages
                   :timeout timeout
                   :search-backend search-backend
                   :search-endpoint search-endpoint
@@ -96,6 +101,7 @@
                    :denied-domains (getf normalized :denied-domains)
                    :max-redirects (getf normalized :max-redirects)
                    :max-bytes (getf normalized :max-bytes)
+                   :max-pdf-pages (getf normalized :max-pdf-pages)
                    :timeout (getf normalized :timeout)
                    :search-backend backend
                    :search-endpoint endpoint
@@ -110,6 +116,7 @@
         :denied-domains (web-config-denied-domains config)
         :max-redirects (web-config-max-redirects config)
         :max-bytes (web-config-max-bytes config)
+        :max-pdf-pages (web-config-max-pdf-pages config)
         :timeout (web-config-timeout config)
         :search-backend (web-config-search-backend config)
         :search-endpoint (web-config-search-endpoint config)
