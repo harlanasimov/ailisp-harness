@@ -7,7 +7,7 @@
 - **Created:** 2026-12-22
 - **Target Implementation:** Common Lisp / SBCL / CLOS
 - **Primary Database:** PostgreSQL
-- **Architecture:** Modular Monolith
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007, RFC-0008
 
 ---
@@ -77,6 +77,16 @@ This RFC is not responsible for:
 ---
 
 ## 3. Architecture
+
+Persistence and recovery capabilities are provided through the built-in
+`:core/session` and `:core/persistence` core plugins and the protected
+session-persistence/persistence contracts, with concrete backends as provider
+plugins (`:provider/session-*`, `:provider/persistence-*`). The bootstrap host
+resolves profile `:plugin-bundles`/`:plugins` rows, boots the service-driven
+plugin tree, and records the effective plugin composition in session metadata;
+replay, fork, export, and import validate or migrate that recorded composition
+(RFC-0004). The diagram and packages below are logical service
+domains and implementation substrate, not fixed composition-root wiring.
 
 ### 3.1 High-level Architecture
 
@@ -1288,7 +1298,11 @@ Snapshot content includes the normalized structure of the Definition and referen
 
 Arbitrary compiled SBCL Machine Code should not be treated as a cross-version-stable Definition format.
 
-Runtime loading should reconstruct based on the Snapshot and a compatible Plugin/Runtime implementation.
+Runtime loading should reconstruct based on the Snapshot and a compatible
+Plugin/Runtime implementation. Durable session metadata must record the
+effective plugin composition (plugin IDs, versions, service providers, and
+contract versions); replay/fork/export/import validate or migrate that
+composition before reconstructing runtime state.
 
 ### 10.5 Policy and Security Snapshot
 
@@ -1326,7 +1340,11 @@ Agent Snapshot
 
 Dependencies must be verifiable.
 
-If a Plugin Version or Runtime Interface referenced by a Snapshot is unavailable, the Run must enter a Compatibility Error or Manual Intervention state, and must not silently load an incompatible version.
+If a Plugin Version, service provider, contract version, or Runtime Interface
+referenced by a Snapshot or recorded plugin composition is unavailable or
+incompatible, the Run must enter a Compatibility Error or Manual Intervention
+state, and must not silently load an incompatible version or substitute a
+different provider without an explicit migration.
 
 ---
 
@@ -1785,32 +1803,31 @@ Load Lisp Image
      |
 Load ASDF Systems
      |
-Initialize Configuration
+Bootstrap Host: resolve profile/bundles/patches,
+create kernel/context/catalog
      |
-Connect PostgreSQL
+Boot/start plugin tree (core plugins register persistence, event,
+security, scheduler, agent, workflow, observability services)
      |
-Verify Schema Version
+Connect PostgreSQL via persistence service
+     |
+Verify Schema Version / Compatibility
      |
 Acquire Runtime Lease
      |
-Initialize Plugins
-     |
-Initialize Persistence Services
-     |
-Initialize Event Infrastructure
-     |
 Run Recovery Manager
      |
-Restore Scheduler
-     |
-Start Event Consumers
+Restore Scheduler / Start Event Consumers
      |
 Mark Runtime READY
      |
 Accept New Tasks
 ```
 
-The Plugin lifecycle follows RFC-0004.
+The bootstrap host owns profile/plugin-tree boot and shutdown; the plugin
+lifecycle follows RFC-0004. Persistence, event, scheduler, and recovery
+capabilities are services supplied by selected plugins rather than fixed
+initialization steps.
 
 The Recovery Manager should complete the critical state scan before accepting new tasks.
 
@@ -1828,7 +1845,7 @@ Normal shutdown:
 6. Persist the final state.
 7. Stop Event Consumers.
 8. Flush the Outbox.
-9. Stop Plugins.
+9. Shut down the plugin tree through the bootstrap host.
 10. Release the Runtime Lease.
 11. Close database connections.
 12. Exit the Lisp Image.
@@ -2214,7 +2231,11 @@ Plugins must declare:
 - Recovery Compatibility.
 - Shutdown Behavior.
 
-Uninstalling a Plugin must not delete historical data still referenced by Agent Runs or Definition Snapshots.
+Durable session metadata records effective plugin composition (plugin IDs,
+versions, service providers, and contract versions) so replay, fork, export,
+and import can validate or migrate the composition. Uninstalling a Plugin must
+not delete historical data still referenced by Agent Runs or Definition
+Snapshots.
 
 ### 22.3 RFC-0005
 
@@ -2242,7 +2263,9 @@ When Live Programming activates a new version, it does not change the Definition
 
 ## 23. ASDF System Layout
 
-Recommended:
+These systems are implementation substrate; runtime persistence and session
+capabilities are exposed through `:core/session` and `:core/persistence` core
+plugins, with durable backends supplied by provider plugins. Recommended:
 
 ```text
 ailisp-harness-persistence/
@@ -2646,14 +2669,14 @@ This RFC establishes the following architectural decisions:
 14. Unknown external execution outcomes must enter Reconciliation.
 15. CLOS objects can be reconstructed, but in-memory Lisp Image state must not be treated as persistent fact.
 16. The Artifact Store and PostgreSQL are associated through stable References and Hashes.
-17. The initial architecture remains a modular monolith and does not introduce unnecessary distributed infrastructure.
+17. The initial architecture remains a single-machine runtime composed through the bootstrap host and a service-driven All-Plugin tree and does not introduce unnecessary distributed infrastructure.
 
 Final architecture:
 
 ```text
                  Common Lisp / SBCL
                          |
-                 AILisp Harness Runtime
+        Bootstrap Host + Service-Driven Plugin Tree
                          |
           +--------------+--------------+
           |              |              |

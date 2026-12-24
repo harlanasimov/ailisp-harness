@@ -7,7 +7,7 @@
 - **Target Language**: Common Lisp
 - **Primary Runtime**: SBCL
 - **Object Model**: CLOS
-- **Architecture**: Modular Monolith
+- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
 - **Dependencies**: RFC-0001 to RFC-0014
 
@@ -280,6 +280,15 @@ A Planner produces a Plan and does not directly hold Workflow Execution permissi
 ---
 
 # 5. Overall Architecture
+
+Under the All-Plugin Architecture (RFC-0004), workflow management,
+planning, orchestration, durable execution, approvals, and status observation
+are service-provider domains composed as built-in core plugins (for example
+`:core/workflow`, `:core/orchestration-scheduler`, `:core/subagent-manager`,
+`:core/orchestration`, and `:core/skills`). The diagram below is a logical
+domain view, not fixed runtime module wiring; activities resolve agent, tool,
+execution, memory, security, and persistence service contracts through the
+kernel, and profile `:plugin-bundles`/`:plugins` rows select the active tree.
 
 ## 5.1 Architecture Overview
 
@@ -2676,6 +2685,11 @@ State updates SHOULD use Version Checks to prevent concurrent overwrites.
 
 ## 23.1 Package Structure
 
+These packages and ASDF systems are implementation substrate; the workflow
+capability is exposed through a built-in core plugin and versioned service
+contract, with durable persistence and external execution supplied by selected
+provider plugins.
+
 Recommended:
 
 ```text
@@ -3236,7 +3250,9 @@ Tests MUST verify that after a restart the Workflow can recover from persisted s
 
 ## 27.1 Deployment Model
 
-The Workflow Engine initially runs inside the AILisp Harness Runtime.
+The Workflow Engine initially runs as a built-in core plugin service inside the
+AILisp Harness Runtime composed by the bootstrap host from the profile plugin
+tree.
 
 The persisted state of a Workflow Instance is independent of the Image.
 
@@ -3502,9 +3518,10 @@ RFC-0015 finalizes:
 13. **Immutable History**: Plan Revisions MUST NOT modify historical execution facts.
 14. **Security by Construction**: Workflows MUST NOT bypass RFC-0006.
 15. **Recovery First**: Durable Execution MUST be designed from the perspective of failure recovery, not only the normal execution path.
-16. **Modular Monolith First**: Implement a single-node PostgreSQL Durable Workflow Engine first, then gradually extend to multiple Workers.
+16. **Single-Image Plugin Tree First**: Implement a single-node PostgreSQL durable Workflow Engine as built-in core plugin services first, then gradually extend to multiple Workers; no independent distributed workflow platform is required initially.
 17. **Workbench Integration**: Workflow planning, execution, approval, and recovery are unified into the RFC-0013 Workbench.
 18. **Testing Integration**: All critical execution paths MUST be verifiable through RFC-0014 simulation and fault injection.
+19. **All-Plugin Composition**: Workflow, scheduler, approval, and orchestration capabilities compose through the bootstrap host, kernel service contracts, and profile plugin rows; provider/persistence plugins are replaceable extension plugins.
 
 ---
 

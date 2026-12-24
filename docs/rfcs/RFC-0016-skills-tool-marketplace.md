@@ -7,7 +7,7 @@
 - **Target Language**: Common Lisp
 - **Primary Runtime**: SBCL
 - **Object Model**: CLOS
-- **Architecture**: Modular Monolith
+- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
 - **Dependencies**: RFC-0001 – RFC-0015
 
@@ -405,6 +405,17 @@ The Marketplace is not responsible for:
 
 # 5. Architecture
 
+Under the All-Plugin Architecture (RFC-0004), skill registry, tool
+registry/executor, built-in tools, and MCP/LSP integrations are built-in core
+plugin services (`:core/skills`, `:core/tool-registry`, `:core/tool-executor`,
+`:core/builtin-tools`, `:core/mcp`, `:core/lsp`). The Marketplace, remote
+providers, and installed skill/tool packages are extension plugins or
+distribution packages composing through the same kernel lifecycle. In this
+RFC, "Capability Registry" refers to capability/catalog metadata managed by
+skill/tool contracts and authorization capabilities owned by
+`:core/security-manager` (RFC-0006/RFC-0017); it is not a general runtime
+capability registry.
+
 ## 5.1 Architecture Overview
 
 ```text
@@ -469,10 +480,12 @@ The Marketplace is not responsible for:
 
 The initial implementation should adopt a Local-first architecture:
 
-- Skill Registry resides in the local Runtime.
-- Tool Registry resides in the local Runtime.
-- Capability Registry resides in the local Runtime.
-- Marketplace uses an optional remote service.
+- Skill Registry is provided by the local `:core/skills` core plugin service.
+- Tool Registry and Tool Executor are provided by the local
+  `:core/tool-registry` and `:core/tool-executor` core plugin services.
+- Authorization capability/catalog handling is provided through
+  `:core/security-manager` service contracts and core plugin scopes.
+- Marketplace uses an optional remote service or extension plugin.
 - Installed Skills do not depend on the Marketplace being online to be used.
 - Local capabilities may be withheld from publication to the Marketplace.
 
@@ -3467,7 +3480,8 @@ RFC-0016 finalizes the following architectural decisions:
 17. **Version-bound Execution**: Agent Runs and Workflows must bind explicit Skill, Tool Contract, and Bundle versions.
 18. **Quality Evidence**: Capability quality provides traceable evidence through RFC-0011 and RFC-0014.
 19. **Workbench Integration**: Capability discovery, composition, installation, debugging, and auditing all enter RFC-0013 uniformly.
-20. **Modular Monolith First**: The initial implementation is an internal module of AILisp Harness; the Marketplace and remote Providers are deployed independently on demand.
+20. **Built-in Core Plugin First**: The initial implementation is provided as built-in skills/tools core plugins in the service-driven All-Plugin tree; the Marketplace and remote Providers are extension plugins deployed independently on demand.
+21. **All-Plugin Composition**: Skills, tools, providers, MCP/LSP integrations, and Marketplace components compose through the bootstrap host, kernel plugin lifecycle, and versioned service contracts; profiles select active rows and missing required services fail closed.
 
 ---
 

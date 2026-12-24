@@ -1,12 +1,11 @@
 # RFC-0006: Execution Backend and Security Isolation
 
 - **Status:** Draft
-- **Implementation status:** Core implemented with documented partial/deferred areas (see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md))
 - **Version:** 0.1.0
 - **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Capability-based Security + Isolated Execution Backends
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition; capability-based Security + isolated Execution Backends
 - **Object Model:** CLOS
-- **Initial Deployment:** Single-machine Modular Monolith
+- **Initial Deployment:** Single-machine bootstrap host + service-driven All-Plugin tree
 - **Persistence:** PostgreSQL
 - **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005
 
@@ -274,8 +273,17 @@ In particular, multiple untrusted Agents must not be placed in the same Lisp Ima
 
 ## 5.1 Architecture Overview
 
+In the All-Plugin Architecture (RFC-0004), Security Manager, Policy
+Engine, capability/approval services, Execution Service, and the usage ledger
+are provided by built-in core plugins and protected service contracts, while
+concrete execution backends are provider plugins. The diagram is a logical
+view of those service-provider domains, not a fixed in-runtime module
+construction path. Agents and tools resolve `:security-manager`,
+`:execution-service`, and `:execution` service contracts through the kernel;
+profile `:plugin-bundles`/`:plugins` rows select the active plugins.
+
 ```text
-                  AILisp Harness Runtime
+                  AILisp Harness Runtime (bootstrap host + plugin tree)
                            |
              +-------------+-------------+
              |             |             |
@@ -1980,9 +1988,17 @@ For example, `request-user-approval` must go through an independent approval pro
 
 # 24. Plugin Integration
 
-Execution Backends should be installed and managed through the RFC-0004 Plugin System.
+Execution and security capabilities are installed and managed through the
+RFC-0004 kernel plugin lifecycle as part of the All-Plugin Architecture
+(RFC-0004). The built-in core catalog provides `:core/security-manager`
+(publishing the protected security, policy, capability, approval, and audit
+service contracts), `:core/execution-usage-ledger`,
+`:core/execution-service`, and `:core/execution`. Concrete backends are
+provider extension plugins such as `:provider/execution-local-process`,
+`:provider/execution-terminal`, `:provider/execution-browser`,
+`:provider/execution-computer`, and `:provider/execution-worktree`.
 
-Recommended Plugin Types:
+Recommended extension plugin types:
 
 ```text
 :execution-backend
@@ -1994,6 +2010,10 @@ Recommended Plugin Types:
 :secret-provider
 :security-policy-provider
 ```
+
+Protected execution and security contracts require the declared contract
+permission; external plugins must also be explicitly authorized through profile
+`:trusted-plugins` and fail closed when unauthorized or incompatible.
 
 Plugin Lifecycle:
 
@@ -2167,6 +2187,13 @@ A declarative Profile configuration is recommended.
 This DSL is used only for defining configuration; it must not execute Host operations during macro expansion.
 
 Actual deployment must verify that the image exists, the Digest matches, and the underlying runtime supports the declared isolation properties.
+
+This execution-profile DSL is a domain configuration object, not a runtime
+profile. Runtime activation composes security and execution capabilities
+through profile `:plugin-bundles`/`:plugins` rows such as
+`:core/security-manager`, `:core/execution-service`, `:core/execution`, and the
+selected `:provider/execution-*` backends; backend row `:config` supplies
+deployment-specific limits and isolation settings.
 
 ---
 
@@ -2573,8 +2600,9 @@ RFC-0004: Plugin Lifecycle   RFC-0002: Model Gateway
 | Resources | OS-enforced Limits |
 | Recovery | Idempotency + Reconciliation |
 | Audit | Structured Execution Audit |
-| Extensibility | RFC-0004 Plugin System |
-| Initial Deployment | Single-machine Modular Monolith |
+| Runtime Composition | All-Plugin Architecture: bootstrap host + service-driven plugin tree |
+| Extensibility | RFC-0004 kernel plugin system with core/protected and provider/extension plugins |
+| Initial Deployment | Single-machine bootstrap host + service-driven All-Plugin tree |
 | Future Deployment | Distributed Execution Fabric |
 
 ---
@@ -2589,7 +2617,9 @@ AILisp Harness must uphold the following security boundaries:
 4. Security Policy is a mandatory constraint independent of the LLM.
 5. Execution Backends are isolated execution boundaries.
 6. The Lisp Image runs only trusted Runtime and Plugin code.
-7. Untrusted code must run in an independent execution environment.
+7. Untrusted code must run in an independent execution environment; execution
+   backends are provider plugins behind the protected execution service, not
+   ad hoc code paths in agents or tools.
 8. Secrets may only be injected briefly when necessary.
 9. Multiple Agents do not share permissions or private data by default.
 10. All executions must be auditable, cancellable, and recoverable.

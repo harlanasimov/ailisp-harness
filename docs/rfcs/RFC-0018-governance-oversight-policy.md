@@ -11,6 +11,7 @@
 | Created | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
 | Dependent Specifications | RFC-0001 – RFC-0017 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 | Core Modules | Governance, Human Oversight, Policy Lifecycle, Risk Management, Approval, Compliance |
 
 ---
@@ -272,6 +273,15 @@ Policies must be verifiable through simulation, testing, and regression validati
 ---
 
 # 5. Governance Architecture
+
+Under the All-Plugin Architecture (RFC-0004), governance, risk, oversight,
+approval, policy lifecycle, behavior-boundary, and emergency-control
+capabilities are designed as service-provider domains composed as built-in core
+plugins and protected service contracts. Approval, policy, and audit contracts are
+protected by the kernel/host trust model; governance consumers resolve service
+contracts through the kernel and scoped contexts rather than constructing
+concrete implementations. The bootstrap host, kernel, platform, foundation,
+protocol libraries, and ACP/SDK/control modes remain non-plugin infrastructure.
 
 ## 5.1 Core Components
 
@@ -2520,6 +2530,11 @@ At a minimum, verify:
 
 # 25. ASDF Module Structure
 
+These modules are implementation substrate wrapped by built-in governance core
+plugins and exposed through versioned kernel service contracts; runtime
+composition uses profile plugin rows and the bootstrap host rather than direct
+module wiring.
+
 It is recommended to add:
 
 ```text
@@ -2617,6 +2632,7 @@ Dependency Principles:
 - The Governance Manager does not directly execute Tools.
 - Human Oversight does not directly operate databases or modify Capabilities.
 - The Policy Engine does not depend on the Marketplace.
+- Governance, approval, and policy components publish and consume versioned kernel service contracts; protected contracts require declared permissions and explicit profile trust authorization.
 - Production releases are executed through a controlled Deployment Service.
 
 ---
@@ -2853,9 +2869,13 @@ Long-running Agents cannot rely only on the security check performed at startup.
 
 The Governance DSL only declares rules; it does not directly execute policy publication or permission changes.
 
-## AD-012: Modular Monolith First
+## AD-012: Single-Process All-Plugin Runtime First
 
-The first version uses SBCL, CLOS, and PostgreSQL to implement a modular monolith, avoiding the premature introduction of standalone policy services, approval microservices, or complex event infrastructure.
+The first version uses SBCL, CLOS, and PostgreSQL to implement a single-process
+layered Modular Monolith composed at runtime through the bootstrap host and
+service-driven All-Plugin tree, avoiding the premature introduction of
+standalone policy services, approval microservices, or complex event
+infrastructure.
 
 ---
 
@@ -2894,9 +2914,11 @@ Once RFC-0018 is complete, the entire Agent Harness will form a three-layer secu
                              |
                              v
 +------------------------------------------------------+
-|                    Agent Runtime                     |
+|         Bootstrap Host + Service-Driven Plugin Tree  |
 |                                                      |
-| Agent | Team | Workflow | Skill | Tool | Memory       |
+| Built-in core plugins: Agent | Team | Workflow |     |
+| Skill | Tool | Memory | Execution | Security          |
+| Extension plugins: Providers | Integrations           |
 |                                                      |
 +----------------------------+-------------------------+
                              |

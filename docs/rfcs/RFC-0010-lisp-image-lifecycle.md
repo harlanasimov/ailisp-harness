@@ -6,7 +6,7 @@
 - **Version:** 0.1.0
 - **Created:** 2026-12-22
 - **Target Implementation:** Common Lisp / SBCL / CLOS
-- **Architecture:** Modular Monolith
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Dependencies:** RFC-0001 through RFC-0009
 
 ---
@@ -162,6 +162,14 @@ Do not rely on implicit cleanup when the Lisp Image exits.
 
 ## 4. Core Architecture
 
+Under the All-Plugin Architecture (RFC-0004), the Lisp Image hosts the
+capability-free bootstrap host and kernel, which resolve a profile plugin tree.
+Agent, workflow, scheduler, observability, persistence, and resource-management
+capabilities are provided by built-in core plugins behind kernel service
+contracts; web/admin/REPL interfaces are host-launched modes. No component in
+the runtime-management layer directly constructs replaceable capabilities;
+capabilities are resolved through kernel service contracts.
+
 ### 4.1 Architecture Layers
 
 ```text
@@ -179,10 +187,17 @@ Do not rely on implicit cleanup when the Lisp Image exits.
 +---------------------------------------------------+
                         |
 +---------------------------------------------------+
-|               Runtime Management                  |
+|      Bootstrap Host + Kernel + Service Contracts  |
 |                                                   |
-| Runtime Context | Plugin Manager | Resource Scope |
-| Scheduler | Agent Runtime | Workflow Runtime      |
+| Profile/bundle/patch composition | Plugin Manager |
+| Runtime Context | Service Registry | Scopes       |
++---------------------------------------------------+
+                        |
++---------------------------------------------------+
+|          Built-in Core Plugin Tree + Extensions   |
+|                                                   |
+| Agent | Workflow | Scheduler | Resources          |
+| Persistence | Observability | Control | Providers |
 +---------------------------------------------------+
                         |
 +---------------------------------------------------+
@@ -201,21 +216,21 @@ Do not rely on implicit cleanup when the Lisp Image exits.
 
 ### 4.2 Major Components
 
-| Component | Responsibility |
-|---|---|
-| Image Manager | Lisp Image Lifecycle |
-| Runtime Manager | Runtime Context Lifecycle |
-| Development Manager | REPL and Development Sessions |
-| Code Loader | ASDF System and Source Loading |
-| Compiler Service | Compilation and FASL Management |
-| Package Manager | Package and Symbol Management |
-| Live Update Manager | Runtime Hot Update |
-| Class Migration Manager | CLOS Class Evolution |
-| Plugin Manager | Plugin Lifecycle |
-| Resource Manager | Thread and Resource Cleanup |
-| State Migration Manager | Runtime State Migration |
-| Compatibility Manager | Version Compatibility |
-| Audit Manager | Change History and Provenance |
+| Component | Responsibility | All-Plugin Role |
+|---|---|---|
+| Image Manager | Lisp Image Lifecycle | Host/image runtime component |
+| Runtime Manager | Runtime Context Lifecycle | Host composition and kernel lifecycle |
+| Development Manager | REPL and Development Sessions | Host-launched mode |
+| Code Loader | ASDF System and Source Loading | Non-plugin infrastructure (ASDF) |
+| Compiler Service | Compilation and FASL Management | Non-plugin infrastructure |
+| Package Manager | Package and Symbol Management | Non-plugin infrastructure |
+| Live Update Manager | Runtime Hot Update | Coordinates plugin-tree replacement and image updates |
+| Class Migration Manager | CLOS Class Evolution | Non-plugin implementation support |
+| Plugin Manager | Plugin Lifecycle | Kernel plugin runtime, host-owned |
+| Resource Manager | Thread and Resource Cleanup | Kernel scopes/effects plus core plugin services |
+| State Migration Manager | Runtime State Migration | Persistence/recovery core plugin service |
+| Compatibility Manager | Version Compatibility | Kernel/plugin contract validation |
+| Audit Manager | Change History and Provenance | Observability/security core plugin service |
 
 ---
 
@@ -316,23 +331,21 @@ SBCL Process Starts
        |
 Load Bootstrap Image
        |
-Initialize ASDF
+Initialize ASDF / kernel / platform / foundation
        |
-Load Core Packages
+Resolve layered profile/bundles/patches
        |
-Initialize Configuration
+Create kernel/context/plugin catalog
        |
-Connect PostgreSQL
+Boot/start plugin tree (core plugins provide persistence,
+security, scheduler, agent, workflow, resource, observability,
+control, and recovery services)
+       |
+Resolve host services
+       |
+Connect PostgreSQL via persistence service
        |
 Verify Schema Compatibility
-       |
-Initialize Persistence
-       |
-Initialize Resource Manager
-       |
-Initialize Plugin Manager
-       |
-Initialize Runtime Manager
        |
 Run RFC-0009 Recovery
        |
@@ -341,7 +354,9 @@ Start Scheduler and Event Consumers
 Mark Image READY
 ```
 
-Bootstrap must remain as deterministic as possible.
+Bootstrap must remain as deterministic as possible. Profile resolution and
+plugin-tree activation are owned by the bootstrap host; capabilities are
+resolved through kernel service contracts.
 
 External business operations must not be executed automatically while loading base Packages.
 
@@ -1293,7 +1308,9 @@ When a thread cannot exit normally, an explicit fault-handling procedure should 
 
 ### 14.1 Plugin Lifecycle Integration
 
-Plugin lifecycle follows RFC-0004.
+Plugin lifecycle follows RFC-0004; hot update applies to plugin rows in the
+effective profile-composed plugin tree through bootstrap-host/kernel
+transactional replacement, not global registry mutation.
 
 This RFC specifies its hot update flow:
 
@@ -1345,8 +1362,10 @@ If the new Plugin fails to initialize:
 
 1. Stop the new instance.
 2. Clean up the new instance's resources.
-3. Retain the old instance.
-4. Restore the old Plugin Registry Binding.
+3. Retain the old instance and its kernel-owned scoped effects/service
+   bindings.
+4. Revert the active profile plugin-row composition through bootstrap host and
+   kernel transactional replacement.
 5. Record the failure event.
 
 If the old instance can no longer be recovered, Manual Intervention should be entered.
@@ -1987,10 +2006,10 @@ Update flow:
 1. Build the new Image.
 2. Start the Green Image in an isolated environment.
 3. Check Schema Compatibility.
-4. Load Plugins.
+4. Boot the Bootstrap Host and profile-composed plugin tree.
 5. Perform Health Checks.
 6. Perform Recovery Compatibility Checks.
-7. Verify Runtime capabilities.
+7. Verify resolved plugin composition, services, and capability contracts.
 8. Stop Blue from accepting new tasks.
 9. Complete or migrate tasks at the safety boundary.
 10. Switch the task entry point.
@@ -2057,9 +2076,9 @@ This RFC establishes the following architectural decisions:
 3. An Image can run for a long time but cannot serve as the persistent source of truth.
 4. PostgreSQL and RFC-0009 are the authoritative source of runtime state.
 5. The REPL is a first-class development and management interface.
-6. ASDF is the primary System Loader.
+6. ASDF is the primary System Loader for implementation substrate; runtime composition is the bootstrap host plus the service-driven All-Plugin tree.
 7. Package Namespace is used for module organization and does not constitute a security boundary.
-8. CLOS and Generic Functions are the primary extension mechanisms.
+8. CLOS and Generic Functions define service contracts and extension protocols inside core/extension plugins; runtime extension uses the kernel plugin lifecycle.
 9. MOP is initially an optional capability.
 10. Definition Live Updates follow RFC-0008.
 11. Definition Snapshots and Runtime Recovery follow RFC-0009.
@@ -2077,18 +2096,18 @@ The final architecture is:
 ```text
                  Lisp Image
                       |
-          +-----------+-----------+
-          |           |           |
-        REPL      Runtime      Code Loader
-          |       Manager          |
-          |           |            |
-          |       Runtime A    ASDF Systems
-          |       Runtime B    Plugins
-          |           |        CLOS Methods
-          |           |        Definitions
-          +-----------+------------+
+          Bootstrap Host + Kernel / Service Contracts
                       |
-                Live Update
+        +-------------+-------------+
+        |                           |
+   Core Plugin Tree            Extension Plugins
+   (agent, workflow,           (providers, storage,
+    scheduler, resources,       integrations, MCP/LSP,
+    observability, control)     custom capabilities)
+        |                           |
+        +-------------+-------------+
+                      |
+              Live Update / Code Loader (ASDF)
                       |
              Compatibility Check
                       |

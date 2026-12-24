@@ -11,6 +11,7 @@
 | Created Date | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
 | Dependencies | RFC-0001 - RFC-0016 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 | Core Modules | Identity, Authorization, Trust, Tenant, Delegation, Governance |
 
 ---
@@ -355,6 +356,16 @@ Every identity verification, authorization decision, permission delegation, cros
 ---
 
 # 5. Architecture
+
+Under the All-Plugin Architecture (RFC-0004), identity,
+authorization, trust, tenant, delegation, and governance capabilities are
+provided by built-in core plugins and protected service contracts, principally
+`:core/security-manager` (security, policy, approval, capability, and audit
+contracts) plus the identity and trust service contracts defined by this RFC. External identity providers
+and federation adapters are extension plugins. Kernel, platform, foundation,
+protocol libraries, and the bootstrap host are non-plugin infrastructure;
+consumers resolve security service contracts through scoped kernel lookups and
+MUST NOT construct concrete implementations directly.
 
 ## 5.1 Identity and Trust Plane
 
@@ -1916,6 +1927,10 @@ Protocol support must be implemented through Adapters; the Agent Runtime must no
 
 ## 17.1 Package Organization
 
+These packages are implementation substrate for the security/identity core
+plugins and service contracts; runtime composition uses profile plugin rows and
+the bootstrap host rather than direct package-level wiring.
+
 It is recommended to use the following Packages:
 
 ```lisp
@@ -2196,7 +2211,8 @@ The DSL is responsible only for definitions and static validation; it does not d
 
 ## 19.1 RFC-0001 Architecture
 
-Add the Identity and Trust Plane.
+Add the Identity and Trust Plane as service contracts provided by built-in
+core plugins in the All-Plugin tree (RFC-0004).
 
 Runtime Context must carry a verified Principal Context and Tenant Context.
 
@@ -2855,7 +2871,10 @@ Key test metrics:
 
 # 26. ASDF Module Structure
 
-It is recommended to add:
+These modules are implementation substrate wrapped by built-in identity/security
+core plugins and exposed through versioned kernel service contracts; external
+identity providers and federation adapters are extension plugins. It is
+recommended to add:
 
 ```text
 ailisp-harness/
@@ -2956,10 +2975,11 @@ Dependency principles:
 - Authorization does not depend on Tool implementations.
 - Capability does not depend on Marketplace.
 - Trust does not depend on specific Agent types.
-- Tenant is an infrastructure-layer module.
-- Agent Runtime uses security capabilities through the Security Manager.
+- Tenant is provided by the built-in identity/security core plugin through a kernel service contract.
+- Agent Runtime uses security capabilities through the Security Manager service contract; it does not construct security implementations directly.
 - Execution Backend does not directly depend on Policy Administration.
 - Marketplace does not have identity or permission issuance capabilities.
+- External identity providers and federation adapters are extension plugins behind versioned service contracts; authorization is enforced through those service contracts.
 
 ---
 
@@ -3101,7 +3121,7 @@ The first implementation of RFC-0017 must pass at least the following acceptance
 | 45 | Support security state recovery after Runtime restart |
 | 46 | Support Policy Simulation |
 | 47 | Support Delegation Graph visualization |
-| 48 | Support modular monolith deployment |
+| 48 | Support single-process deployment with All-Plugin Runtime composition |
 | 49 | Authorization failures do not automatically degrade to execution without permission checks |
 | 50 | Policies that fail security tests must not enter production active state |
 
@@ -3214,9 +3234,13 @@ External identities do not automatically become internal trusted identities.
 
 Common Lisp Packages, CLOS objects, dynamic variables, and Runtime Contexts cannot serve as security isolation boundaries.
 
-## AD-012: Start with a Modular Monolith
+## AD-012: Start with a Single-Process All-Plugin Runtime
 
-The first version uses SBCL + CLOS + PostgreSQL to implement a modular monolith, without introducing independent IAM microservices, specialized graph databases, or complex distributed policy systems.
+The first version uses SBCL + CLOS + PostgreSQL to implement a single-process
+layered Modular Monolith composed at runtime through the bootstrap host and
+service-driven All-Plugin tree, without introducing independent IAM
+microservices, specialized graph databases, or complex distributed policy
+systems.
 
 ---
 
@@ -3246,19 +3270,17 @@ Once RFC-0017 is complete, the security architecture of the Agent Harness will f
 +------------------------------------------------------+
 |                    Agent Harness                     |
 |                                                      |
-|  Runtime                                               |
+|  Bootstrap Host + Kernel / Service Contracts         |
 |    |                                                 |
-|    +---- Agent A                                     |
-|    |       |                                         |
-|    |       +---- Skill                               |
-|    |       +---- Tool                                |
-|    |       +---- Workflow                            |
-|    |       +---- Memory                              |
-|    |       +---- Agent B                             |
-|    |                                                 |
-|    +---- Agent C                                     |
-|    +---- Plugin                                      |
-|    +---- Marketplace                                 |
+|    +---- Service-Driven Plugin Tree                  |
+|            |                                         |
+|            +---- Built-in Core Plugins               |
+|            |       Agent / Skill / Tool / Workflow   |
+|            |       Memory / Execution / Security      |
+|            |                                         |
+|            +---- Extension Plugins                   |
+|                    Providers / Integrations /        |
+|                    Marketplace / External Tools      |
 +----------------------------+-------------------------+
                              |
                              v

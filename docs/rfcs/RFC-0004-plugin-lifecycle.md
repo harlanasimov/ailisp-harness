@@ -3,8 +3,7 @@
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition (AP0–AP6 delivered)
-- **Implementation status:** Core plugin runtime and built-in core plugin composition implemented; see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md), [All-Plugin Architecture Roadmap (AP0–AP6)](../all-plugin-architecture-roadmap.md), and [ADR-0155](../architecture-decisions.md)
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence:** PostgreSQL
 - **Primary Object Model:** CLOS
 - **Package Management:** ASDF + AILisp Harness Plugin Registry
@@ -16,7 +15,11 @@
 
 This RFC defines the unified Plugin Packaging and Lifecycle specification for AILisp Harness.
 
-AILisp Harness adopts a plugin-based architecture, providing capabilities such as Model Gateway, Agent Runtime, Tool Runtime, Memory, Execution Backend, Observability, MCP, and ACP as installable, configurable, composable plugins.
+AILisp Harness adopts the All-Plugin Architecture, providing capabilities such
+as Model Gateway, Agent Runtime, Tool Runtime, Memory, Execution Backend,
+Observability, and MCP/LSP integrations as installable, configurable,
+composable built-in core plugins or extension plugins. ACP/SDK/control protocol
+modes and the bootstrap host remain non-plugin host/protocol infrastructure.
 
 The plugin system is responsible for:
 
@@ -35,13 +38,12 @@ The plugin system is responsible for:
 
 The goal of this RFC is to establish a unified Plugin Runtime so that all core subsystems can be extended through the same mechanism without implementing lifecycle management separately for each type of plugin.
 
-### Implementation status and non-plugin boundaries
+### Non-plugin boundaries
 
-ADR-0155 adopts this RFC's unified Plugin Runtime. The All-Plugin migration
-AP0–AP6 is complete: replaceable product capabilities are composed as built-in
-and provider core plugins through the bootstrap host and service-driven plugin
-tree, while RFC-0001's layered ASDF modules remain the implementation
-substrate. The following boundaries apply:
+Replaceable product capabilities are composed as built-in and provider core
+plugins through the bootstrap host and service-driven plugin tree, while
+RFC-0001's layered ASDF modules remain the implementation substrate. The
+following boundaries apply:
 
 - The **bootstrap host** creates the kernel/context/catalog, resolves
   profiles/bundles/patches, boots the plugin tree, and launches UI/protocol
@@ -61,11 +63,10 @@ substrate. The following boundaries apply:
 - Security/trust rules protect security, execution, approval, policy, and
   session-persistence contracts; replay/determinism rules require the
   effective plugin composition to be recorded and checked for durable sessions.
-- Existing CLI, control/ACP, session/event, MCP/LSP, and plugin surfaces remain
-  preserved unless an explicit ADR and migration path says otherwise. Profile
-  composition uses `:plugin-bundles`/`:plugins` rows and service contracts; the
-  internal prototype removed all compatibility adapters and deprecation
-  diagnostics (ADR-0184), and legacy flat profile fields are rejected.
+- CLI, control/ACP, session/event, MCP/LSP, and plugin surfaces follow their
+  respective specification contracts. Profile composition uses
+  `:plugin-bundles`/`:plugins` rows and service contracts only; flat profile
+  fields are outside this specification.
 
 The layered ASDF boundaries in RFC-0001 remain valid implementation packaging;
 the plugin tree does not require each module to implement its own
@@ -215,7 +216,7 @@ This RFC defines how these subsystems are installed and run as plugins; it does 
 | Plugin Scope | The resource lifecycle scope owned by a plugin |
 | Plugin Provider | A plugin that implements a service interface |
 | Extension Point | A stable interface through which plugins can extend the system |
-| Service Contract | A service interface provided by a plugin to the Runtime |
+| Service Contract | A versioned interface defined by a protocol/service-definition library and published by a plugin through the kernel service registry |
 | Plugin Bundle | A distributable plugin package |
 | Plugin Capability | A capability declared as provided by a plugin |
 | Plugin Dependency | A dependency of a plugin on another plugin or service |
@@ -232,7 +233,7 @@ The plugin system consists of the following components:
 ```text
                  Bootstrap Host (non-plugin)
                              |
-                    AILisp Harness Runtime
+                  Runtime Kernel / Context
                              |
                      Plugin Manager
                              |
@@ -257,9 +258,9 @@ The plugin system consists of the following components:
     Core Plugins        Provider Plugins     Extension Plugins
         |                    |                    |
     Agent Runtime        OpenAI Adapter        MCP Server
-    Tool Runtime         Anthropic Adapter     ACP Adapter
+    Tool Runtime         Anthropic Adapter     LSP Adapter
     Memory Runtime       Local Model Adapter   Custom Tools
-    Execution Runtime    PostgreSQL Backend    Observability
+    Execution Runtime    PostgreSQL Backend    Observability Exporter
 ```
 
 ### 5.2 Architectural Layers
@@ -276,7 +277,9 @@ Responsible for plugin description, versioning, dependencies, configuration Sche
 
 **Layer 2: Plugin Discovery**
 
-Responsible for discovering local, built-in, and external plugins.
+Responsible for resolving built-in core descriptors and per-user plugin-store
+descriptors referenced by active profile plugin rows. Profile plugin-directory
+discovery fields are not part of the profile schema.
 
 **Layer 3: Plugin Resolution**
 
@@ -300,107 +303,74 @@ Responsible for Plugin Scopes, Effects, and resource release.
 
 The Plugin Manifest is the foundation for plugin distribution and dependency resolution.
 
-A JSON Manifest is recommended, with the filename:
-
-`plugin.json`
+The manifest is a safe S-expression descriptor named `plugin.sexp`. The reader
+binds `*read-eval*` NIL, enforces size, depth, cycle, and string bounds,
+validates allowed keys, and evaluates no code during parsing. Compiled-in
+built-in core descriptors use the same descriptor shape with source type
+`:built-in`; external `plugin.sexp` descriptors default to `:external` and
+cannot declare that built-in source type.
 
 Example:
 
-```json
-{
-  "schema_version": "1.0",
-  "id": "com.ailisp-harness.model.openai",
-  "name": "OpenAI Model Provider",
-  "version": "1.0.0",
-  "description": "OpenAI-compatible model provider plugin",
-  "authors": ["AILisp Harness Community"],
-  "license": "MIT",
-  "homepage": "https://example.org",
-  "runtime": {
-    "name": "ailisp-harness",
-    "version": ">=0.1.0"
-  },
-  "implementation": {
-    "language": "common-lisp",
-    "asdf_system": "ailisp-harness-plugin-openai",
-    "entry_package": "ailisp-harness.plugin.openai",
-    "entry_class": "openai-provider-plugin"
-  },
-  "dependencies": {
-    "plugins": [
-      {
-        "id": "com.ailisp-harness.models",
-        "version": ">=0.1.0 <1.0.0"
-      }
-    ],
-    "services": [
-      {
-        "interface": "model-gateway",
-        "version": "1.0"
-      }
-    ]
-  },
-  "provides": [
-    {
-      "service": "model-provider",
-      "name": "openai",
-      "version": "1.0"
-    }
-  ],
-  "configuration": {
-    "schema": "config.schema.json",
-    "required": ["api_key"],
-    "secret_fields": ["api_key"]
-  },
-  "lifecycle": {
-    "auto_start": false,
-    "restart_policy": "on-failure"
-  },
-  "security": {
-    "capabilities": [
-      "network.outbound"
-    ]
-  }
-}
+```lisp
+(:id :provider/example
+ :system "ailh-provider-example"
+ :factory "AILH-PROVIDER-EXAMPLE:MAKE-EXAMPLE-PROVIDER-PLUGIN"
+ :description "Example model provider plugin"
+ :version "1.0.0"
+ :runtime-min-version "0.3.1"
+ :manifest-version 1
+ :service-contracts ((:id :example/model-provider :version "1.0"))
+ :required-service-injections
+ ((:id :model-gateway :contract-version "1.0"))
+ :optional-service-injections ((:id :observability-hooks))
+ :permissions (:network.outbound))
 ```
 
-The Manifest above is a normative example. Implementations may extend the fields incrementally, but must not change the semantics of fields that have already been published.
+Plugin descriptors use this single manifest contract; no format compatibility
+adapter layer is part of the specification.
 
-## 6.1 Required Fields
+## 6.1 Descriptor Fields
 
-Every Plugin Manifest must provide:
+Every plugin descriptor must provide `:id`, `:system`, and `:factory`.
+Supported fields are:
 
 | Field | Description |
 |---|---|
-| `schema_version` | Manifest Schema version |
-| `id` | Globally unique plugin ID |
-| `name` | Display name |
-| `version` | Plugin version |
-| `runtime` | Compatible Harness Runtime version |
-| `implementation` | Implementation entry point |
-| `dependencies` | Plugin and service dependencies |
-| `provides` | Services provided |
-| `configuration` | Configuration description |
+| `:id` | Stable unique plugin or descriptor ID (required keyword symbol) |
+| `:system` | ASDF system that loads the implementation (required) |
+| `:factory` | Factory designator/string that creates the plugin instance (required) |
+| `:description` | Human-readable description |
+| `:version` | Plugin version (defaults to the Harness version when omitted) |
+| `:runtime-min-version` | Minimum compatible Harness version (optional `:runtime-max-version`) |
+| `:manifest-version` | Descriptor schema version (defaults to `1`) |
+| `:service-contracts` | Services provided with contract versions |
+
+Optional dependency and permission fields include `:depends-on`,
+`:optional-dependencies`, `:version-requirements`,
+`:required-service-injections`, `:optional-service-injections`, and
+`:permissions`. Service injections use a service id symbol or
+`(:id SERVICE-ID :contract-version STRING)`; duplicates, conflicts, malformed
+keys, and self-injection are rejected. Service contracts are versioned
+independently of the plugin version.
 
 ## 6.2 Plugin ID
 
-A plugin ID must be stable and globally unique.
-
-The reverse-domain-name form is recommended:
+A plugin ID must be stable and unique within a catalog. Current built-in IDs use
+keyword namespaces such as:
 
 ```text
-com.ailisp-harness.models
-com.ailisp-harness.agents
-com.ailisp-harness.tools
-com.ailisp-harness.memory
-com.ailisp-harness.execution
-com.ailisp-harness.model.openai
-com.ailisp-harness.model.anthropic
-com.ailisp-harness.model.ollama
-com.ailisp-harness.memory.postgresql
-com.ailisp-harness.execution.local
-com.ailisp-harness.execution.docker
+:core/security-manager
+:core/model-gateway
+:core/tool-registry
+:core/agent-loop
+:core/orchestration
+:provider/deepseek
+:provider/openai-compatible
+:provider/execution-local-process
 ```
+
+External example plugins may use a simple keyword id such as `:hello`.
 
 A plugin ID should not contain a version number.
 
@@ -430,9 +400,9 @@ Recommended plugin directory structure:
 
 ```text
 plugins/
-  model-openai/
-    plugin.json
-    config.schema.json
+  model-provider-example/
+    plugin.sexp
+    model-provider-example.asd
     README.md
     LICENSE
     src/
@@ -448,8 +418,8 @@ Plugins that require external resources may also include:
 
 ```text
   execution-docker/
-    plugin.json
-    config.schema.json
+    plugin.sexp
+    execution-docker.asd
     src/
     resources/
     migrations/
@@ -463,11 +433,11 @@ Common Lisp plugins use an ASDF System as their code-loading unit.
 For example:
 
 ```lisp
-(asdf:defsystem "ailisp-harness-plugin-openai"
-  :description "OpenAI Model Provider Plugin"
+(asdf:defsystem "ailh-provider-example"
+  :description "Example Model Provider Plugin"
   :version "1.0.0"
-  :depends-on ("ailisp-harness-models"
-               "ailisp-harness-plugin-api")
+  :depends-on ("ailh-kernel"
+               "ailh-llm")
   :serial t
   :components
   ((:file "src/package")
@@ -928,37 +898,40 @@ A plugin can continue running without this dependency, but the related functiona
 
 ## 10.2 Dependency Graph
 
-Plugin dependencies form a directed graph:
+Plugin dependencies form a directed graph whose roots are non-plugin
+infrastructure and service contracts, not runtime-core/plugin-api plugins:
 
 ```text
-runtime-core
+Bootstrap Host + kernel/platform/foundation/protocol libraries (non-plugin)
+    |  (provide kernel service contracts and plugin lifecycle)
     |
-    +---- plugin-api
-    |
-    +---- models-core
+    +---- models-core (:core/model-gateway)
     |        |
-    |        +---- model-openai
-    |        +---- model-anthropic
-    |        +---- model-ollama
+    |        +---- :provider/deepseek
+    |        +---- :provider/openai-compatible
     |
-    +---- agents-core
+    +---- agents-core (:core/agent-registry, :core/agent-loop, :core/agent-manager)
     |        |
-    |        +---- agent-planner
+    |        +---- agent extension plugins
     |
-    +---- tools-core
+    +---- tools-core (:core/tool-registry, :core/tool-executor, :core/builtin-tools)
     |        |
-    |        +---- tools-mcp
-    |        +---- tools-filesystem
+    |        +---- :core/mcp
+    |        +---- custom tool plugins
     |
-    +---- memory-core
+    +---- memory-core (built-in core plugin, RFC-0007)
     |        |
-    |        +---- memory-postgresql
+    |        +---- memory provider plugins
     |
-    +---- execution-core
+    +---- execution-core (:core/security-manager, :core/execution-service, :core/execution)
              |
-             +---- execution-local
-             +---- execution-docker
+             +---- :provider/execution-local-process
+             +---- :provider/execution-terminal
+             +---- :provider/execution-browser
 ```
+
+Runtimes, kernel primitives, and protocol libraries are not plugin nodes; they
+supply the service contracts and lifecycle that plugins depend on.
 
 ## 10.3 Resolution Algorithm
 
@@ -1418,7 +1391,7 @@ Initially supported:
 
 Stop the old version first, then start the new version.
 
-Suitable for a standalone Modular Monolith.
+Suitable for a single-process Modular Monolith implementation with All-Plugin Runtime composition.
 
 Supported in the future:
 
@@ -1549,9 +1522,9 @@ An installation request may use:
 
 ```lisp
 (install-plugin manager
-                "com.ailisp-harness.model.openai"
+                :provider/deepseek
                 :configuration
-                '(:api-key-secret "secret://openai/api-key"
+                '(:credential-env "DEEPSEEK_API_KEY"
                   :timeout 30))
 ```
 
@@ -1564,27 +1537,27 @@ Only Secret References are passed in configuration, never plaintext credentials.
 Common Lisp macros provide declarative plugin definitions.
 
 ```lisp
-(define-plugin openai-provider
-  (:id "com.ailisp-harness.model.openai")
+(define-plugin deepseek-provider
+  (:id :provider/deepseek)
   (:version "1.0.0")
-  (:name "OpenAI Model Provider")
+  (:name "DeepSeek Model Provider")
 
   (:depends-on
-    ("com.ailisp-harness.models" ">=0.1.0"))
+    (:service :model-gateway :contract-version "1.0"))
 
   (:provides
     (:model-provider :version "1.0"))
 
-  (:capabilities
+  (:permissions
     (:network-outbound))
 
   (:configuration
-    (:api-key :secret :required t)
+    (:credential-env :string :required t)
     (:base-url :string)
     (:timeout :integer :default 30))
 
   (:implementation
-    openai-provider-plugin))
+    deepseek-provider-plugin))
 ```
 
 The macro should expand into:
@@ -1672,62 +1645,68 @@ It then issues model requests through the Gateway Protocol defined by RFC-0002.
 
 # 20. Built-in Plugin Catalog
 
-It is recommended that Phase 1 provide the following plugins.
+The bootstrap host (`ailh-boot`), kernel (`ailh-kernel`), platform, foundation,
+Event Bus, protocol/service-definition libraries, and ACP/SDK/control protocol
+modes are non-plugin infrastructure and are not listed as capability plugins.
 
-| Plugin ID | Category | Responsibility |
-|---|---|---|
-| `com.ailisp-harness.runtime` | Core | Runtime infrastructure |
-| `com.ailisp-harness.models` | Core | Model Gateway |
-| `com.ailisp-harness.agents` | Core | Agent Runtime |
-| `com.ailisp-harness.tools` | Core | Tool Runtime |
-| `com.ailisp-harness.memory` | Core | Memory Service |
-| `com.ailisp-harness.execution` | Core | Execution Runtime |
-| `com.ailisp-harness.events` | Core | Event Bus |
-| `com.ailisp-harness.persistence` | Core | Persistence |
-| `com.ailisp-harness.security` | Core | Security |
-| `com.ailisp-harness.model.openai` | Provider | OpenAI |
-| `com.ailisp-harness.model.anthropic` | Provider | Anthropic |
-| `com.ailisp-harness.model.ollama` | Provider | Ollama |
-| `com.ailisp-harness.memory.postgresql` | Backend | PostgreSQL |
-| `com.ailisp-harness.execution.local` | Backend | Local Execution |
-| `com.ailisp-harness.execution.docker` | Backend | Docker Execution |
-| `com.ailisp-harness.tools.mcp` | Integration | MCP |
-| `com.ailisp-harness.protocol.acp` | Integration | ACP |
-| `com.ailisp-harness.observability.otel` | Observability | OpenTelemetry |
+The built-in core catalog supplies descriptors and core bundles selected by
+profile rows (`:plugin-bundles`, `:plugins`, `:disabled-plugin-bundles`).
+Representative built-in rows:
+
+| Domain | Built-in core / provider plugin rows |
+|---|---|
+| Context | `:core/prompt-registry`, `:core/workspace-instructions`, `:core/context-budgets`, `:core/context-compaction`, `:core/context-artifacts`, `:core/context` |
+| Storage and persistence | `:core/content-store`, `:core/attachment-store`, `:core/session`, `:core/persistence`; providers `:provider/content-memory`, `:provider/content-file`, `:provider/attachment-memory`, `:provider/attachment-file`, `:provider/session-memory`, `:provider/session-file`, `:provider/persistence-memory`, `:provider/persistence-file` |
+| Security and execution | `:core/security-manager`, `:core/execution-usage-ledger`, `:core/execution-service`, `:core/execution`; providers `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` |
+| Tools and integrations | `:core/tool-registry`, `:core/tool-executor`, `:core/builtin-tools`, `:core/mcp`, `:core/lsp` |
+| Model | `:core/model-gateway`; providers `:provider/deepseek`, `:provider/openai-compatible` |
+| Agent | `:core/agent-registry`, `:core/agent-loop`, `:core/agent-manager` |
+| Observability, skills, workflow, orchestration | `:core/observability`, `:core/skills`, `:core/workflow`, `:core/orchestration-scheduler`, `:core/subagent-manager`, `:core/orchestration` |
+
+Built-in core bundles include `:core-base`, `:core-context`, `:core-storage`,
+`:core-tools`, `:core-integrations`, `:core-execution`, `:core-model`,
+`:core-observability`, `:core-skills`, `:core-orchestration`, and
+`:core-providers`. Profiles merge bundle rows with explicit `:plugins` rows by
+row ID; active rows are authoritative and missing required services fail closed.
+The complete catalog and contract versions are implementation-defined within
+these domains.
 
 ### 20.1 Core Plugin vs Provider Plugin
 
-A clear distinction must be made between:
-
 **Core Plugin**
 
-Provides system-level abstract services and runtime capabilities.
+Packages a built-in product capability and publishes its service through
+versioned kernel service contracts defined by protocol/service-definition
+libraries.
 
-**Provider Plugin**
+**Provider / Extension Plugin**
 
-Implements a Service Contract defined by a Core Plugin.
+Implements or extends a service contract through the same kernel plugin
+lifecycle and scoped contributions.
 
 For example:
 
 ```text
-models-core
+:core/model-gateway
     |
-    +---- OpenAI Provider
-    +---- Anthropic Provider
-    +---- Ollama Provider
+    +---- :provider/deepseek
+    +---- :provider/openai-compatible
 
-memory-core
+:core/security-manager + :core/execution-service
     |
-    +---- PostgreSQL Backend
-    +---- In-memory Backend
+    +---- :provider/execution-local-process
+    +---- :provider/execution-terminal
+    +---- :provider/execution-browser
 
-execution-core
+:core/session / :core/persistence
     |
-    +---- Local Backend
-    +---- Docker Backend
+    +---- :provider/session-memory / :provider/session-file
+    +---- :provider/persistence-memory / :provider/persistence-file
 ```
 
-Provider plugins cannot replace the protocols defined by Core Plugins.
+Provider plugins MUST NOT redefine contract interfaces and MUST NOT silently
+replace protected contracts; replacement requires explicit profile/policy/trust
+authorization and compatibility validation.
 
 ---
 
@@ -2024,67 +2003,45 @@ Before retrying irreversible side effects, it must first be determined whether r
 
 # 26. ASDF System Organization
 
-Recommended initial system structure:
+The unified plugin runtime is not a separate plugin stack: kernel plugin
+primitives live in `ailh-kernel` and host composition lives in `ailh-boot`.
+System roles are:
 
 ```text
-ailisp-harness-plugin-api
-ailisp-harness-plugin-manifest
-ailisp-harness-plugin-registry
-ailisp-harness-plugin-resolver
-ailisp-harness-plugin-manager
-ailisp-harness-plugin-lifecycle
-ailisp-harness-plugin-scope
-ailisp-harness-plugin-services
-ailisp-harness-plugin-security
-ailisp-harness-plugin-persistence
-ailisp-harness-plugin-dsl
-ailisp-harness-plugin-tests
-```
-
-Recommended Packages:
-
-```text
-ailisp-harness.plugin.protocol
-ailisp-harness.plugin.manifest
-ailisp-harness.plugin.registry
-ailisp-harness.plugin.resolver
-ailisp-harness.plugin.manager
-ailisp-harness.plugin.lifecycle
-ailisp-harness.plugin.scope
-ailisp-harness.plugin.services
-ailisp-harness.plugin.security
-ailisp-harness.plugin.persistence
-ailisp-harness.plugin.dsl
-ailisp-harness.plugin.conditions
+ailh-kernel       plugin descriptors, lifecycle, services, scopes, effects,
+                  events, introspection, and kernel protocols
+ailh-platform     OS/runtime adaptation
+ailh-foundation   safe config parsing, schema, shared primitives
+ailh-boot         layered profile/bundle/patch composition, built-in core
+                  catalog, plugin tree, protected services, host modes
+ailh-* capability built-in core plugin implementation substrate publishing
+                  :core/* service contracts
+provider/extension systems (for example ailh-llm-providers and
+                  examples/plugins/hello) ship plugin.sexp descriptors and
+                  implement service contracts
+ailh-tests        plugin lifecycle, architecture/compliance, contract, and
+                  profile plugin-tree boot tests
 ```
 
 Dependency direction:
 
 ```text
-plugin-api
-   |
-   +---- manifest
-   |
-   +---- registry
-   |
-   +---- resolver
-   |
-   +---- scope
-   |
-   +---- services
-   |
-   +---- lifecycle
-             |
-             v
-         manager
-             |
-             v
-         persistence
+kernel / platform / foundation (non-plugin)
+    |
+    +---- protocol/service-definition libraries
+    |        |
+    |        +---- built-in core plugin modules (:core/*)
+    |                 |
+    |                 +---- extension/provider plugins (:provider/*, MCP/LSP)
+    |
+    +---- bootstrap host (ailh-boot) -> profile plugin tree -> modes
 ```
 
-Concrete ASDF dependencies must avoid circular dependencies.
+Concrete ASDF dependencies must avoid circular dependencies. The dependency
+architecture is enforced by the project boundary guards.
 
-The Plugin API must not depend in reverse on Model Gateway, Agent Runtime, or any concrete Provider.
+The plugin runtime and host MUST NOT depend in reverse on Model Gateway, Agent
+Runtime, or any concrete Provider implementation.
 
 ---
 
@@ -2213,20 +2170,27 @@ A plugin can be installed, initialized, started, stopped, and destroyed.
 
 ## Phase 2: Core Subsystem Plugins
 
-Goal: Unify existing core modules under the plugin architecture.
+Goal: Unify core modules under the plugin architecture. Core modules remain
+layered ASDF substrate wrapped by `:core/*` plugins; profiles select them
+through `:plugin-bundles`/`:plugins` rows, and the bootstrap host boots the
+tree. Memory core plugins are specified by RFC-0007.
 
 Implement:
 
-- Model Gateway Plugin.
-- Agent Runtime Plugin.
-- Tool Runtime Plugin.
-- Memory Plugin.
-- Execution Backend Plugin.
-- Persistence Plugin.
+- Model Gateway Plugin (`:core/model-gateway`).
+- Agent Runtime Plugins (`:core/agent-registry`, `:core/agent-loop`,
+  `:core/agent-manager`).
+- Tool Runtime Plugins (`:core/tool-registry`, `:core/tool-executor`).
+- Memory Plugin (RFC-0007).
+- Execution Backend Plugins (`:core/security-manager`,
+  `:core/execution-service`, `:core/execution`, `:provider/execution-*`).
+- Persistence Plugins (`:core/session`, `:core/persistence`,
+  `:provider/persistence-*`, `:provider/content-*`, `:provider/attachment-*`).
 
 Acceptance:
 
-The system can start all core services through the Plugin Manager.
+The system can start all core services through the bootstrap host and
+service-driven plugin tree.
 
 ## Phase 3: Provider Ecosystem
 
@@ -2275,7 +2239,7 @@ This RFC finalizes the following architecture decisions:
 |---|---|
 | Plugin Runtime | CLOS |
 | Code Loading | ASDF |
-| Plugin Metadata | JSON Manifest |
+| Plugin Metadata | Safe S-expression `plugin.sexp` descriptor; built-in core descriptors use the same shape |
 | Plugin Lifecycle | Explicit Lifecycle |
 | Dependency Management | Dedicated Dependency Resolver |
 | Dependency Ordering | Topological Sort |
@@ -2287,7 +2251,7 @@ This RFC finalizes the following architecture decisions:
 | Persistence | PostgreSQL |
 | Event Delivery | RFC-0001 Event Bus |
 | Security | Capability-based Authorization |
-| Initial Deployment | Modular Monolith |
+| Initial Deployment | In-process Modular Monolith implementation with All-Plugin Runtime composition |
 | External Isolation | Process / Container Backend |
 | Plugin Upgrade | Stop-and-Replace |
 | Plugin Distribution | Local + Git |

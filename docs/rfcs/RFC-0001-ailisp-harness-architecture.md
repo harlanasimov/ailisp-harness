@@ -3,11 +3,11 @@
 **Title:** AILisp Harness — Architecture and Runtime Specification  
 **RFC:** 0001  
 **Version:** 0.1.0  
-**Status:** Accepted — Core implemented (see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md))
+**Status:** Accepted
 **Date:** 2026-12-22  
 **Language:** Common Lisp  
 **Primary Implementation:** SBCL  
-**Architecture:** Lisp-native Modular Monolith  
+**Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 **Category:** Software Architecture / Agent Runtime  
 **Target:** Long-term Personal Agent Computing Environment
 
@@ -119,7 +119,8 @@ The system SHOULD expose declarative Lisp DSLs for defining:
 
 ### G9. Ecosystem Interoperability
 
-The platform SHOULD support MCP, ACP, external Skills, and compatible plugin package formats.
+The platform SHOULD support MCP, ACP, external Skills, and the versioned
+plugin descriptor/service-contract model.
 
 ### G10. Incremental Evolution
 
@@ -160,21 +161,29 @@ The Runtime Kernel MUST be independent of concrete Agent applications.
 
 Agent applications are consumers of Runtime services, not part of the Kernel.
 
-## 3.3 Modular Monolith First
+## 3.3 Layered Modular Monolith with All-Plugin Composition
 
-The initial architecture MUST be a Modular Monolith.
+The implementation substrate MUST remain an in-process Modular Monolith.
+
+Replaceable product capabilities MUST be composed at runtime as built-in core
+plugins or extension plugins through the bootstrap host and kernel service
+contracts (RFC-0004). Except for the minimal bootstrap host,
+kernel/platform/foundation code, and protocol/service-definition libraries,
+every product capability is provided by a plugin in a service-driven plugin
+tree.
 
 Internal components communicate through:
 
-- CLOS objects.
-- Generic Functions.
-- Runtime Context.
+- Versioned service contracts and kernel service lookups.
+- Scoped runtime context.
+- CLOS objects and Generic Functions.
 - Event Bus.
 - Explicit interfaces.
 
 External process communication uses defined protocols.
 
-Modules SHOULD NOT be split into network services without a concrete operational requirement.
+Modules SHOULD NOT be split into network services without a concrete operational
+requirement.
 
 ## 3.4 Explicit Lifecycle
 
@@ -210,6 +219,11 @@ Breaking changes MUST be documented.
 
 Experimental interfaces MUST be clearly marked.
 
+Runtime composition uses profile plugin rows/bundles and kernel service
+contracts directly. Flat profile composition fields, profile plugin-directory
+discovery, and a runtime-capability registry bridge are not part of this
+architecture.
+
 ---
 
 # 4. High-Level Architecture
@@ -218,39 +232,33 @@ Experimental interfaces MUST be clearly marked.
 
 ```text
 +------------------------------------------------------------+
-|                     User Interfaces                        |
+|              Bootstrap Host (non-plugin)                   |
 |                                                            |
-|       REPL | CLI | TUI | Web UI | HTTP API | ACP           |
+| Profile/bundle/patch composition | Kernel/context/catalog  |
+| Plugin-tree boot/shutdown | Mode launch | Host diagnostics |
 +------------------------------------------------------------+
                             |
 +------------------------------------------------------------+
-|                  Agent Applications                        |
+|     Kernel, Platform, Foundation & Protocol Libraries      |
+|                       (non-plugin)                         |
 |                                                            |
-| Research | Coding | Personal Assistant | Quant | Knowledge |
+| Runtime Context | Service Container | Events | Effects      |
+| Plugin Lifecycle | Service Contracts | Shared Primitives    |
 +------------------------------------------------------------+
                             |
 +------------------------------------------------------------+
-|                 Multi-Agent Orchestrator                   |
+|      Service-Driven Plugin Tree (profile-composed)         |
 |                                                            |
-| Scheduler | Delegation | Message Bus | Budget Manager      |
+| Built-in Core Plugins: security, execution, model gateway, |
+| tools/skills, context, agent, orchestration, workflow,     |
+| session/persistence, observability, control                |
+|                                                            |
+| Extension Plugins: providers, MCP/LSP, memory, custom tools |
 +------------------------------------------------------------+
                             |
 +------------------------------------------------------------+
-|                    Agent Runtime                           |
-|                                                            |
-| Agent Loop | Context | Memory | Skills | Tools | Hooks     |
-+------------------------------------------------------------+
-                            |
-+------------------------------------------------------------+
-|                 Plugin & Service Runtime                   |
-|                                                            |
-| Plugin Manager | DI | Events | Effects | Lifecycle         |
-+------------------------------------------------------------+
-                            |
-+------------------------------------------------------------+
-|                 Integration & Execution                    |
-|                                                            |
-| Model Gateway | MCP | ACP | Shell | Browser | Workers      |
+|            Host-Launched Interfaces and Modes              |
+|       REPL | CLI | TUI | Web UI | HTTP API | ACP | SDK      |
 +------------------------------------------------------------+
                             |
 +------------------------------------------------------------+
@@ -258,16 +266,20 @@ Experimental interfaces MUST be clearly marked.
 |                                                            |
 | SBCL | CLOS | MOP | Conditions | Threads | ASDF | REPL      |
 +------------------------------------------------------------+
-
-Cross-cutting Infrastructure:
-
-Security | Persistence | Observability | Configuration
-Resource Governance | Audit | Serialization
 ```
+
+Profiles select the effective plugin tree through `:plugin-bundles`,
+`:disabled-plugin-bundles`, `:trusted-plugins`, and `:plugins` rows. Security,
+persistence, session, observability, memory, execution, and orchestration are
+plugin-provided service domains rather than non-plugin cross-cutting
+infrastructure.
 
 ## 4.2 Architectural Layers
 
-### Layer 1: Lisp Runtime
+These layers describe responsibility boundaries; they do not imply that
+replaceable capabilities are hardwired into the runtime.
+
+### Layer 1: Lisp Runtime (non-plugin)
 
 Responsibilities:
 
@@ -278,60 +290,46 @@ Responsibilities:
 - Conditions and Restarts.
 - Interactive development.
 
-### Layer 2: Runtime Kernel
+### Layer 2: Bootstrap Host, Runtime Kernel, and Protocol Libraries (non-plugin)
 
 Responsibilities:
 
+- Layered profile/bundle/patch composition and plugin-tree boot/shutdown.
 - Runtime Context.
-- Service Container.
+- Service Container and service-driven plugin lifecycle.
 - Event Bus.
-- Plugin Lifecycle.
 - Effect Management.
-- Dependency Resolution.
-- Runtime Introspection.
+- Dependency Resolution and Runtime Introspection.
+- Protocol/service-definition libraries that define versioned contracts.
 
-### Layer 3: Agent Infrastructure
-
-Responsibilities:
-
-- Model Gateway.
-- Tool Registry.
-- Skills.
-- Agent Loop.
-- Context Engineering.
-- Agent State.
-
-### Layer 4: Orchestration
+### Layer 3: Built-in Core Plugins
 
 Responsibilities:
 
-- Task Scheduling.
-- Agent Delegation.
-- Message Passing.
-- Parallel Execution.
-- Budget Management.
+- Model Gateway and provider registry.
+- Tool Registry, guarded execution pipeline, and built-in tools.
+- Context assembly, prompt sections, budgets, compaction, and artifacts.
+- Agent Loop, agent registry/manager, lifecycle, pause/resume, and recovery.
+- Orchestration, workflow, skills, scheduler, and subagent coordination.
+- Security, approval, policy, execution service, and execution backends.
+- Session/persistence, observability, and host-control services.
 
-### Layer 5: Execution Fabric
-
-Responsibilities:
-
-- Local Execution.
-- Process Execution.
-- Container Execution.
-- Browser Execution.
-- Remote Execution.
-- GPU Workers.
-
-### Layer 6: Applications
+### Layer 4: Extension Plugins
 
 Responsibilities:
 
-- Personal Assistant.
-- Coding Agent.
-- Research Agent.
-- Quant Agent.
-- Knowledge Agent.
-- Custom Agent Applications.
+- Concrete model provider implementations.
+- MCP/LSP and other external integrations.
+- Alternate storage, memory, execution, or tool providers.
+- Skills, workflows, and custom capability plugins.
+
+### Layer 5: Host-Launched Modes and Applications
+
+Responsibilities:
+
+- REPL, CLI, TUI, Web UI, HTTP API, ACP/SDK protocol modes.
+- Research, coding, quant, knowledge, and custom applications consuming
+  versioned service contracts through the bootstrap host.
 
 ---
 
@@ -339,7 +337,12 @@ Responsibilities:
 
 The Runtime Kernel is the most important foundational component.
 
-It MUST be usable independently of the LLM and Agent subsystems.
+It MUST be usable independently of the LLM and Agent subsystems. The kernel is
+capability-free: it knows plugin lifecycle, services, contexts, events, scopes,
+effects, and introspection, but MUST NOT know agents, model providers, tools,
+sessions, workflows, or application concerns. Capabilities are supplied by
+plugins in the service-driven plugin tree; plugin activation follows service
+availability rather than hardwired module construction.
 
 ## 5.1 Kernel Modules
 
@@ -585,6 +588,15 @@ Requirements:
 
 # 6. Plugin Architecture
 
+The bootstrap host owns composition: it resolves layered profiles, bundles, and
+patches into an effective plugin tree, creates the kernel/context/catalog, and
+activates plugins in service-dependency order. Built-in core plugins and
+extension plugins use the same kernel lifecycle and publish or consume
+versioned service contracts; the host, kernel, platform, foundation, and
+protocol libraries are not plugins. Profiles select plugins only through
+`:plugin-bundles` and `:plugins` rows; flat capability fields are not part of
+the profile schema.
+
 ## 6.1 Plugin Definition
 
 A Plugin is a runtime-managed extension package.
@@ -719,7 +731,7 @@ Recommended package structure:
 
 ```text
 example-plugin/
-├── plugin.json
+├── plugin.sexp
 ├── example-plugin.asd
 ├── src/
 │   ├── package.lisp
@@ -737,30 +749,23 @@ example-plugin/
 
 ### Manifest
 
-```json
-{
-  "name": "example-plugin",
-  "version": "0.1.0",
-  "description": "Example AILisp Harness plugin",
-  "runtime": {
-    "type": "common-lisp",
-    "system": "example-plugin"
-  },
-  "dependencies": [
-    {
-      "name": "ailisp-harness-core",
-      "version": ">=0.1.0"
-    }
-  ],
-  "capabilities": [
-    "tools",
-    "skills"
-  ],
-  "permissions": [
-    "filesystem.read"
-  ],
-  "entrypoint": "EXAMPLE-PLUGIN:MAKE-PLUGIN"
-}
+The implementation uses `plugin.sexp` descriptors read safely with
+`*read-eval*` NIL, bounded input, and no code evaluation during parsing.
+Compiled-in core catalog descriptors use the same descriptor shape with source
+type `:built-in`, while external descriptors default to `:external`.
+
+```lisp
+(:id :example
+ :system "example-plugin"
+ :factory "EXAMPLE-PLUGIN:MAKE-PLUGIN"
+ :description "Example AILisp Harness plugin"
+ :version "0.1.0"
+ :runtime-min-version "0.3.1"
+ :manifest-version 1
+ :service-contracts ((:id :example/service :version "1.0"))
+ :required-service-injections
+ ((:id :model-gateway :contract-version "1.0"))
+ :permissions (:filesystem.read))
 ```
 
 ### Plugin Compatibility
@@ -768,10 +773,11 @@ example-plugin/
 Plugin compatibility MUST be evaluated across three independent dimensions:
 
 1. Manifest compatibility.
-2. Capability compatibility.
+2. Service/contract compatibility.
 3. Runtime compatibility.
 
-External plugin formats MAY be imported without guaranteeing that their original execution environment can be reproduced.
+External plugins MUST use the same descriptor contract and kernel plugin
+lifecycle.
 
 ## 6.5 Plugin Isolation
 
@@ -1994,48 +2000,59 @@ The Runtime MUST support layered configuration.
 Recommended precedence:
 
 ```text
-Built-in Defaults
+Schema Defaults and Shipped Composition
       |
       v
-System Configuration
+:extends Parent Profile Chain
       |
       v
-User Configuration
+Current Profile
       |
       v
-Profile Configuration
+Profile-local :patches
       |
       v
-Environment Overrides
-      |
-      v
-Explicit Runtime Overrides
+Explicit CLI --patch Overlays
 ```
 
-Profiles represent reusable runtime configurations.
+Profiles are reusable runtime compositions resolved by the bootstrap host. A
+profile MUST express plugin composition through `:plugin-bundles`,
+`:disabled-plugin-bundles`, `:trusted-plugins`, and `:plugins` rows. Each
+plugin row carries `:id`, `:plugin`, `:config`, `:disabled`, `:replace`, and an
+optional `:service-binding`. Runtime selection and safety keys such as
+`:provider-id`, `:model`, workspace paths, network/approval policy, and turn
+limits remain profile settings; capability-specific settings live in plugin-row
+`:config` or runtime-derived defaults for existing rows.
 
 Example:
 
-```text
-profiles/
-├── default/
-├── coding/
-├── research/
-├── quant/
-└── personal/
+```lisp
+(:id "research"
+ :workspace-root "/path/to/workspace"
+ :allow-network-p t
+ :plugin-bundles (:core-base :core-tools :core-model)
+ :plugins
+ ((:id :core/model-gateway
+   :plugin :core/model-gateway
+   :config (:default-policy :balanced))
+  (:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config (:provider-id :deepseek
+            :model "deepseek-chat"
+            :credential-env "DEEPSEEK_API_KEY"))
+  (:id :core/mcp
+   :plugin :core/mcp
+   :config (:start-p t :servers (...))))
+ :provider-id :deepseek
+ :model "deepseek-chat"
+ :max-turns 24)
 ```
 
-A Profile MAY define:
-
-- Enabled plugins.
-- Available models.
-- Default model policies.
-- Agent definitions.
-- Skills.
-- Tool permissions.
-- Execution backends.
-- Memory configuration.
-- Resource budgets.
+Agent definitions, skills, tool permissions, execution backends, memory
+configuration, and resource budgets are supplied by those plugin rows/config or
+runtime-derived defaults. Flat profile keys are not part of the profile schema;
+profiles compose capabilities only through plugin rows/bundles and service
+contracts.
 
 Profiles MUST NOT override hard security restrictions.
 
@@ -2043,123 +2060,120 @@ Profiles MUST NOT override hard security restrictions.
 
 # 18. ASDF System Architecture
 
-ASDF is the primary system construction mechanism.
+ASDF is the primary system construction and code-loading mechanism. ASDF
+systems, packages, and protocol libraries are the implementation substrate;
+runtime composition is the bootstrap host plus the service-driven plugin tree
+(RFC-0004). The system roles below define the required dependency direction;
+the concrete system list is implementation-defined.
 
-The project MUST be organized into independently loadable systems.
+The project MUST be organized into independently loadable systems with one-way
+dependencies.
 
-## 18.1 Proposed System Hierarchy
+## 18.1 System Roles
 
 ```text
-ailisp-harness.asd
+Non-plugin infrastructure:
+  ailh-kernel            Runtime Kernel primitives
+  ailh-platform          OS/runtime adaptation
+  ailh-foundation        Shared config, serialization, transport primitives
+  ailh-boot              Capability-free bootstrap host
+  protocol libraries     Versioned service contracts, generic functions,
+                         event names, value objects, and conditions
 
-ailisp-harness-core.asd
-ailisp-harness-plugin.asd
-ailisp-harness-events.asd
-ailisp-harness-runtime.asd
+Built-in core plugin systems:
+  capability modules     Implementation modules wrapped by built-in core
+                         plugins; each plugin publishes or consumes kernel
+                         service contracts (for example :core/security-manager,
+                         :core/execution-service, :core/model-gateway,
+                         :core/tool-registry, :core/agent-loop, :core/workflow,
+                         :core/orchestration, :core/observability)
 
-ailisp-harness-models.asd
-ailisp-harness-agents.asd
-ailisp-harness-tools.asd
-ailisp-harness-skills.asd
-ailisp-harness-orchestration.asd
+Extension plugin systems:
+  provider/integration   Model providers (:provider/*), MCP/LSP integrations,
+                         storage/execution providers, external plugins with
+                         plugin.sexp descriptors
 
-ailisp-harness-mcp.asd
-ailisp-harness-acp.asd
-ailisp-harness-execution.asd
-
-ailisp-harness-memory.asd
-ailisp-harness-persistence.asd
-ailisp-harness-security.asd
-ailisp-harness-observability.asd
-
-ailisp-harness-dsl.asd
-ailisp-harness-cli.asd
-ailisp-harness-api.asd
-
-ailisp-harness-tests.asd
+Test systems:
+  ailh-tests             Focused tests, architecture guards, profile/plugin-tree
+                         boot matrices, and integration suites
 ```
+
+The exact system list and package ownership are recorded in the architecture
+inventory and verified by dependency guards.
 
 ## 18.2 Dependency Rules
 
 The dependency graph MUST follow these principles:
 
-1. Core MUST NOT depend on Agent Runtime.
-2. Core MUST NOT depend on concrete model providers.
-3. Plugin System MAY depend on Core.
-4. Agent Runtime MAY depend on Core and Plugin Interfaces.
-5. Model Providers MUST depend on Model Interfaces.
-6. Tool Implementations MUST depend on Tool Interfaces.
-7. Orchestration MUST depend on Agent Interfaces.
-8. Execution Backends MUST depend on Execution Interfaces.
-9. UI MUST depend on public APIs, not internal implementation details.
-10. Tests MAY depend on all relevant implementation systems.
+1. Kernel, platform, and foundation MUST NOT depend on capabilities, runtime
+   composition, services, management, control, CLI, or product packages.
+2. The bootstrap host depends only on kernel/platform/foundation primitives and
+   MUST NOT contain capability-specific business logic.
+3. Protocol/service-definition libraries MUST NOT depend on concrete provider
+   or capability implementations.
+4. Built-in core plugins depend on kernel/platform/foundation and protocol
+   contracts; they MUST NOT construct replaceable core implementations directly.
+5. Extension/provider plugins depend on service contracts, not concrete core
+   plugin classes, and are selected through profile plugin rows.
+6. Consumers resolve services through the kernel service registry and scoped
+   contexts; missing required services fail closed in profile-composed runtimes.
+7. UI and control entrypoints depend on public application/service APIs and the
+   bootstrap host, not internal implementation details.
+8. Tests MAY depend on all relevant implementation systems and MUST boot
+   through the bootstrap host/profile plugin tree or explicit test fixtures.
 
-Circular dependencies between ASDF systems MUST be prohibited.
+Circular dependencies between ASDF systems MUST be prohibited. The dependency
+rules are enforced by the project architecture guards.
 
-## 18.3 Core System Example
+## 18.3 Bootstrap Host System Example
 
 ```lisp
-(asdf:defsystem "ailisp-harness-core"
-  :description "AILisp Harness Runtime Kernel"
+(asdf:defsystem "ailh-boot"
+  :description "Capability-free AILisp Harness Bootstrap Host"
 
-  :version "0.1.0"
+  :version "0.3.1"
 
   :depends-on
-  ("bordeaux-threads")
+  ("ailh-kernel"
+   "ailh-platform"
+   "ailh-foundation")
 
-  :serial nil
+  :serial t
 
   :components
-  ((:file "src/kernel/package")
-   (:file "src/kernel/conditions")
-   (:file "src/kernel/context")
-   (:file "src/kernel/services")
-   (:file "src/kernel/dependencies")
-   (:file "src/kernel/effects")
-   (:file "src/kernel/events")
-   (:file "src/kernel/lifecycle")
-   (:file "src/kernel/introspection")))
+  ((:file "src/boot/package")
+   (:file "src/boot/conditions")
+   (:file "src/boot/service-protection")
+   (:file "src/boot/core-catalog")
+   (:file "src/boot/plugin-tree")
+   (:file "src/boot/host")
+   (:file "src/boot/diagnostics")
+   (:file "src/boot/profile")
+   (:file "src/boot/bootstrap")))
 ```
 
-The actual dependency graph MUST be reflected in component dependencies or verified by the project build process.
-
-`:serial nil` is preferred for explicit component ordering.
+The actual dependency graph MUST be reflected in component dependencies and
+verified by the project build process.
 
 ## 18.4 Package Organization
 
-Recommended package hierarchy:
+Packages follow the `ailh-*` repository naming convention and align with the
+non-plugin, protocol, core-plugin, extension-plugin, and test roles above:
 
 ```text
-LH.CORE
-LH.CORE.CONTEXT
-LH.CORE.SERVICES
-LH.CORE.EVENTS
-LH.CORE.EFFECTS
-
-LH.PLUGINS
-LH.MODELS
-LH.AGENTS
-LH.TOOLS
-LH.SKILLS
-LH.ORCHESTRATION
-
-LH.EXECUTION
-LH.MEMORY
-LH.PERSISTENCE
-LH.SECURITY
-
-LH.DSL
-LH.CLI
-LH.API
-
-LH.TESTS
+ailh-kernel, ailh-platform, ailh-config   Non-plugin infrastructure
+ailh-boot                                 Bootstrap host
+ailh-agent-protocol, protocol packages    Service contracts and protocols
+ailh-* capability module packages         Core plugin implementation substrate
+ailh-llm-providers, ailh-plugin-hello     Extension/provider plugins
+ailh-tests                                Test systems
 ```
 
 Package naming MUST be consistent.
 
 Internal symbols SHOULD NOT be exported.
 
-Public APIs MUST be exported deliberately.
+Public APIs and service contracts MUST be exported deliberately.
 
 ## 18.5 Dependency Management
 
@@ -2640,7 +2654,7 @@ The following decisions are binding for v0.1 unless superseded by a later RFC.
 |---|---|---|
 | ADR-001 | SBCL is the primary implementation | Accepted |
 | ADR-002 | CLOS is the native Runtime object model | Accepted |
-| ADR-003 | Initial deployment is a Modular Monolith | Accepted |
+| ADR-003 | Initial deployment is an in-process Modular Monolith; runtime composition is All-Plugin | Accepted |
 | ADR-004 | Runtime Context is the resource ownership boundary | Accepted |
 | ADR-005 | Plugins use explicit lifecycle protocols | Accepted |
 | ADR-006 | Effects are registered and explicitly disposed | Accepted |
@@ -2706,19 +2720,20 @@ AILisp Harness is not intended to be merely another LLM Agent Framework implemen
 
 It is intended to become a Lisp-native Agent Computing Environment.
 
-The Runtime Kernel provides a programmable foundation.
+The Bootstrap Host and Runtime Kernel provide a capability-free, programmable
+foundation.
 
-The Plugin System provides extensibility.
+The service-driven plugin tree provides extensibility and composition.
 
-The Agent Runtime provides autonomous execution.
+Built-in core plugins provide autonomous Agent execution, multi-agent
+orchestration, model access, guarded tool execution, security, persistence, and
+observability.
 
-The Orchestrator provides multi-agent coordination.
+Extension plugins provide concrete providers, integrations, and external
+computational resources.
 
-The Execution Fabric provides access to external computational resources.
-
-The Memory Runtime provides long-term knowledge and experience.
-
-The DSL System provides a native language for describing and composing the entire environment.
+The Memory and DSL systems provide long-term knowledge and a native language
+for describing and composing the entire environment.
 
 Common Lisp is not simply the implementation language. It is the primary extension language, object system, configuration language, and interactive programming environment of the platform.
 
@@ -2733,5 +2748,5 @@ The long-term objective is to create a system in which humans and AI Agents can 
 **End of RFC-0001**
 
 **Version:** 0.1.0  
-**Status:** Accepted — Core implemented
+**Status:** Accepted
 **Next Milestone:** RFC-0002 — Model Gateway and Provider Protocol

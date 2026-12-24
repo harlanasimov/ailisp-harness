@@ -1,7 +1,7 @@
 # RFC-0002: Model Gateway and Provider Protocol
 
 - **Status:** Draft
-- **Implementation status:** Core implemented with documented partial/deferred areas (see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md))
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Version:** 0.1
 - **Date:** 2026-12-22
 - **Depends on:** RFC-0001 — AILisp Harness Architecture
@@ -90,6 +90,14 @@ The Model Gateway MUST NOT execute tool calls itself. It only normalizes tool-ca
 ---
 
 ## 4. Architectural Overview
+
+In the All-Plugin Architecture (RFC-0004), the model gateway and
+router are provided by the built-in `:core/model-gateway` core plugin, which
+publishes the `:model-gateway` and `:provider-registry` kernel services.
+Concrete provider adapters are extension plugins (for example
+`:provider/deepseek` and `:provider/openai-compatible`) selected through profile
+`:plugin-bundles`/`:plugins` rows. The components below are service-provider
+domains rather than hardwired modules in the runtime.
 
 ### 4.1 High-Level Architecture
 
@@ -244,7 +252,11 @@ ailisp-harness-models/
     └── integration-tests.lisp
 ```
 
-The exact directory layout MAY evolve, but the package boundaries and dependency rules defined by this RFC MUST be preserved.
+The exact directory layout MAY evolve, but the package boundaries and dependency rules defined by this RFC MUST be preserved. This tree is
+implementation substrate: the gateway and routing packages are wrapped by the
+`:core/model-gateway` core plugin, while provider implementations ship as
+provider plugins selected through profile rows and resolving only the
+`:model-gateway`/`:provider-registry` service contracts.
 
 ---
 
@@ -2315,58 +2327,40 @@ The Gateway MUST distinguish actual provider-reported cost from estimated cost.
 
 ## 19.1 Configuration Example
 
-The following is a conceptual configuration format:
+Model gateway and provider capabilities are configured through All-Plugin
+profile `:plugin-bundles`/`:plugins` rows. Provider connection values live in
+plugin-row `:config`; credentials are referenced through environment or secret
+references, never embedded as literals. The following conceptual S-expression
+illustrates the mapping:
 
-```yaml
-model-gateway:
-  default-policy: balanced
-
-  providers:
-    openai:
-      enabled: true
-      adapter: openai
-      base-url: https://api.openai.com/v1
-      credential-ref: OPENAI_API_KEY
-
-    anthropic:
-      enabled: true
-      adapter: anthropic
-      credential-ref: ANTHROPIC_API_KEY
-
-    local:
-      enabled: true
-      adapter: openai-compatible
-      base-url: http://127.0.0.1:8080/v1
-      credential-ref: LOCAL_MODEL_KEY
-
-  models:
-    fast:
-      provider: openai
-      model-id: configured-fast-model
-
-    reasoning:
-      provider: anthropic
-      model-id: configured-reasoning-model
-
-    local:
-      provider: local
-      model-id: configured-local-model
-
-  policies:
-    balanced:
-      strategy: priority
-      candidates:
-        - fast
-        - reasoning
-
-    local-first:
-      strategy: priority
-      candidates:
-        - local
-      fallback: []
+```lisp
+(:plugin-bundles (:core-base :core-model :core-providers)
+ :plugins
+ ((:id :core/model-gateway
+   :plugin :core/model-gateway
+   :config (:default-policy :balanced
+            :middleware (:logging t :tracing t :cost t)))
+  (:id :provider/openai-compatible
+   :plugin :provider/openai-compatible
+   :config (:provider-id :openai
+            :base-url "https://api.openai.com/v1"
+            :credential-env "OPENAI_API_KEY"))
+  (:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config (:provider-id :deepseek
+            :model "deepseek-chat"
+            :credential-env "DEEPSEEK_API_KEY")))
+ :provider-id :deepseek
+ :model "deepseek-chat")
 ```
 
-This example is illustrative. Real model IDs and pricing MUST come from deployment configuration or provider discovery, not from assumptions embedded in the implementation.
+`:core/model-gateway` publishes the `:model-gateway` and `:provider-registry`
+services; provider plugins register their adapters through that contract.
+Routing policies, model aliases, and fallback chains are resolved by the
+gateway from effective plugin-row/runtime configuration and provider
+capabilities. This example is illustrative. Real model IDs and pricing MUST
+come from deployment configuration or provider discovery, not from assumptions
+embedded in the implementation.
 
 ## 19.2 Configuration Validation
 
@@ -2798,13 +2792,20 @@ Reason:
 
 ### ADR-002: Provider Adapter Isolation
 
-Decision: Every provider MUST be implemented through Provider Adapter.
+Decision: Every provider MUST be implemented through a Provider Adapter
+provided by a provider plugin.
 
 Reason:
 
 - Avoid provider lock-in.
 - Keep Agent Runtime stable.
 - Make protocol conversion independently testable.
+- Allow providers to be installed, disabled, replaced, and rolled back through
+  the same kernel plugin lifecycle and service contract.
+
+Provider plugins implement the model-provider contract defined by the
+protocol/service-definition libraries; they MUST NOT replace the Model Gateway
+contract or depend on concrete Agent Runtime classes.
 
 ### ADR-003: Normalized Streaming Events
 
@@ -2892,6 +2893,8 @@ Its long-term stability depends on five rules:
 4. Tool calls are model outputs, not tool executions.
 5. Model Router selects models according to explicit capabilities, policies, and constraints.
 
-The Gateway MUST remain a relatively small, well-defined infrastructure subsystem.
+The Gateway MUST remain a relatively small, well-defined infrastructure subsystem
+provided by the built-in `:core/model-gateway` core plugin; concrete provider
+adapters are replaceable provider plugins composed through profile rows.
 
 It SHOULD provide a stable foundation for future Agent Runtime, Multi-Agent Orchestration, multimodal interaction, local inference, and distributed execution without becoming a monolithic AI framework.

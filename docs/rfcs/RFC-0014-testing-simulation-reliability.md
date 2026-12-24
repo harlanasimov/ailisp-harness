@@ -7,7 +7,7 @@
 - **Target Language**: Common Lisp
 - **Primary Runtime**: SBCL
 - **Object Model**: CLOS
-- **Architecture**: Modular Monolith
+- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
 - **Dependencies**: RFC-0001 ~ RFC-0013
 
@@ -182,6 +182,14 @@ Test-only Capabilities must not automatically inherit production Capabilities.
 
 # 4. Testing Architecture
 
+Under the All-Plugin Architecture (RFC-0004), tests boot a
+profile-composed plugin tree through the capability-free bootstrap host and
+exercise capabilities through kernel service contracts. The System Under Test
+is a set of built-in core plugin services, with extension/provider plugins
+supplying external backends and simulators; there is no global plugin registry
+or fixed composition root. Testing tooling itself is composed as a built-in
+core plugin service or test harness, not as a peer runtime layer.
+
 ## 4.1 Architecture Overview
 
 ```text
@@ -207,10 +215,12 @@ Test-only Capabilities must not automatically inherit production Capabilities.
 |  Memory Simulator   Environment       Fault Controller      |
 |  Multi-Agent Simulator                 Virtual Clock        |
 +------------------------------------------------------------+
-|                   System Under Test                        |
+|        System Under Test (service-contract view)           |
 |                                                            |
-|  Agent Runtime   Model Gateway   Memory   Tool Runtime      |
-|  Execution       Persistence     Plugin   Scheduler         |
+|  Bootstrap Host + Kernel/Context/Service Contracts         |
+|  Built-in Core Plugin Tree: agent, model gateway, memory,  |
+|  tools, execution, session/persistence, scheduler,         |
+|  observability, security; extension/provider plugins       |
 +------------------------------------------------------------+
 |                   Infrastructure Layer                     |
 |                                                            |
@@ -219,6 +229,10 @@ Test-only Capabilities must not automatically inherit production Capabilities.
 ```
 
 ## 4.2 Core Modules
+
+These modules are testing capability domains; tests MUST boot the profile
+plugin tree under test through the bootstrap host (or an isolated per-test
+kernel/runtime fixture) and resolve services through kernel contracts.
 
 | Module | Responsibility |
 |---|---|
@@ -2098,7 +2112,7 @@ Priority cannot change the mandatory nature of Security Tests.
 Parallel test execution must take into account:
 
 - Shared Database.
-- Shared Plugin Registry.
+- Per-Runtime kernel plugin tree/service registry resolved from a profile.
 - Shared Runtime.
 - Shared Model Provider Quota.
 - Shared Worker Pool.
@@ -2106,7 +2120,10 @@ Parallel test execution must take into account:
 - Random Seed.
 - Virtual Clock.
 
-Tests that have global mutable state must be executed serially or use an isolated Runtime.
+There is no global plugin registry. Parallel tests that share a Runtime's kernel
+tree/service registry must serialize or use isolated Runtime instances with
+separate kernel/context/plugin trees. Tests that have global mutable state must
+be executed serially or use an isolated Runtime.
 
 ---
 
@@ -2380,6 +2397,10 @@ Historical test results must not be destroyed by ordinary cleanup operations whi
 # 23. Common Lisp Implementation
 
 ## 23.1 Package Structure
+
+These packages and ASDF systems are implementation substrate for the testing
+capability; runtime capabilities under test are resolved through the bootstrap
+host, kernel service contracts, and profile plugin tree.
 
 Recommended:
 
@@ -2903,7 +2924,8 @@ This RFC finalizes the following architectural decisions:
 15. **RFC-0011 Integration**: Evaluation and Metrics are not rebuilt.
 16. **RFC-0013 Integration**: all testing activities can be managed and debugged in a unified Workbench.
 17. **Security Isolation**: the testing system cannot become an entry point for bypassing production security boundaries.
-18. **Modular Monolith First**: no independent distributed testing platform is introduced in the initial phase.
+18. **Single-Image Plugin Tree First**: no independent distributed testing platform is introduced in the initial phase; testing capabilities compose as built-in core plugin services on the bootstrap host/profile plugin tree.
+19. **All-Plugin Boot Matrix**: contract, integration, and simulation tests cover profile plugin-tree boot, service resolution, missing-service fail-closed behavior, and plugin cleanup through the bootstrap host.
 
 ---
 

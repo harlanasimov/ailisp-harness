@@ -8,7 +8,7 @@
 - **Primary Implementation:** SBCL
 - **Object System:** CLOS
 - **Persistence:** PostgreSQL
-- **Architecture:** Modular Monolith
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006
 
 ---
@@ -107,6 +107,14 @@ The capabilities above are supported by the infrastructure provided by RFC-0002,
 ---
 
 ## 3. Architecture Overview
+
+Under the All-Plugin Architecture (RFC-0004), the Memory System
+belongs to the replaceable capability tree as a built-in memory core
+plugin, with storage, vector, embedding, reranking, and knowledge-graph
+providers as extension plugins behind versioned kernel service contracts. The
+diagram below is a logical decomposition of those service domains, not a fixed
+module wiring plan; consumers resolve memory, model, security, and persistence
+services through the kernel and scoped contexts.
 
 ### 3.1 Logical Architecture
 
@@ -2333,27 +2341,15 @@ Plugin types:
 
 ### 17.3 Dependency Resolution
 
-The Memory System's core dependencies:
+The Memory core plugin depends on versioned kernel service contracts for the
+model gateway, security/authorization, persistence, event/context, and
+scheduler services. Concrete providers are supplied by profile
+`:plugin-bundles`/`:plugins` rows; the memory plugin does not construct or
+import concrete model, persistence, or execution modules.
 
-```text
-ailisp-harness-core
-    |
-    +-- runtime
-    |
-    +-- events
-    |
-    +-- persistence
-    |
-    +-- security
-    |
-    +-- models
-    |
-    +-- memory
-```
-
-Embedding Provider, Vector Store, and Reranker are optional plugins.
-
-Memory Core must not require a specific external vector database or model service.
+Embedding Provider, Vector Store, Reranker, Memory Storage, and Knowledge Graph
+providers are optional extension plugins. Memory Core must not require a
+specific external vector database or model service.
 
 ### 17.4 Plugin Lifecycle
 
@@ -2633,7 +2629,11 @@ org.ailisp-harness.memory.events
 org.ailisp-harness.memory.dsl
 ```
 
-The Core Package should not depend on a specific Vector Store, Embedding Provider, or Graph Database.
+The Core Package should not depend on a specific Vector Store, Embedding
+Provider, or Graph Database. These packages are implementation substrate:
+memory capabilities are exposed through a built-in core plugin and service
+contract, while vector, embedding, storage, and graph providers are extension
+plugins selected through profile plugin rows.
 
 ### 21.2 CLOS Generic Functions
 
@@ -2814,6 +2814,12 @@ Example configuration:
 ```
 
 This configuration is only an initial default. Specific retention periods and storage policies must be configured according to the actual business and data classification policies.
+
+In the All-Plugin model, this domain configuration is supplied through the
+memory core plugin row's `:config` (and provider plugin rows for storage,
+embedding, vector, or graph backends), not through flat profile
+fields. The memory plugin is activated only when selected by profile
+`:plugin-bundles`/`:plugins`; missing required services fail closed.
 
 ---
 
@@ -3161,7 +3167,7 @@ RFC-0007 establishes the following final principles:
 14. Memory Content can never override System Policy.
 15. The Memory System connects to Agent Context through the RFC-0003 Context Manager.
 16. The Memory System must support idempotent writes, asynchronous indexing, and reliable deletion.
-17. The initial architecture uses a modular monolith and does not prematurely introduce unnecessary distributed infrastructure.
+17. The initial architecture remains a single-machine runtime composed through the bootstrap host and a service-driven All-Plugin tree and does not prematurely introduce unnecessary distributed infrastructure.
 
 **Final architectural positioning: The Memory System is AILisp Harness's long-term knowledge infrastructure. It transforms an Agent's conversations, experiences, facts, workflows, entities, and relationships into knowledge assets that are retrievable, verifiable, revisable, shareable, and permission-controlled.**
 

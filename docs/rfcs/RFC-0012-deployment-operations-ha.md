@@ -4,7 +4,7 @@
 - **Version**: 0.1.0
 - **Created**: 2026-12-22
 - **Target Implementation**: Common Lisp / SBCL / CLOS
-- **Architecture**: Modular Monolith + Isolated Execution Workers
+- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition + Isolated Execution Workers
 - **Primary Database**: PostgreSQL
 - **Deployment Model**: Single Node → Multi-Node → High Availability
 - **Dependencies**: RFC-0001 to RFC-0011
@@ -121,7 +121,9 @@ Phase 4: High Availability
 Phase 5: Multi-Region / Disaster Recovery
 ```
 
-The initial deployment SHOULD remain a modular monolith.
+The initial deployment SHOULD remain a single SBCL Image running the
+capability-free bootstrap host and a profile-composed All-Plugin tree
+(RFC-0004).
 
 Independent services should be split out only when actual throughput, fault isolation, or resource isolation requirements are clear.
 
@@ -144,13 +146,14 @@ Independent services should be split out only when actual throughput, fault isol
               |  +---------------------+  |
               |  |    SBCL Lisp Image  |  |
               |  |                     |  |
-              |  | Runtime Manager     |  |
-              |  | Agent Runtime       |  |
-              |  | Model Gateway       |  |
-              |  | Plugin Manager      |  |
-              |  | Scheduler           |  |
-              |  | Memory Services     |  |
-              |  | Observability       |  |
+              |  | Bootstrap Host      |  |
+              |  | Kernel / Contracts  |  |
+              |  | Built-in Core       |  |
+              |  | Plugin Tree         |  |
+              |  | (agent, workflow,   |  |
+              |  |  model, scheduler,  |  |
+              |  |  security, memory,  |  |
+              |  |  observability)     |  |
               |  +---------------------+  |
               +---------------------------+
                             |
@@ -185,12 +188,10 @@ Independent services should be split out only when actual throughput, fault isol
 |---|---|---|
 | API Gateway | External API Entry | Optional Independent Process |
 | Lisp Image | Main Application Runtime | SBCL Process |
-| Runtime Manager | Runtime Lifecycle | Lisp Image |
-| Scheduler | Task Dispatch | Runtime Component |
-| Agent Runtime | Agent Execution | Runtime Component |
-| Model Gateway | Model Provider Access | Runtime Component |
-| Plugin Manager | Plugin Lifecycle | Runtime Component |
-| Execution Worker | External Execution | Independent Process/Container |
+| Bootstrap Host / Kernel | Profile/bundle/patch composition, plugin lifecycle, service contracts | Lisp Image (non-plugin) |
+| Core Plugin Services | Agent, workflow, scheduler, model gateway, memory, security, observability | Lisp Image plugin tree |
+| SQLite/PostgreSQL Providers | Persistent state backends | Lisp Image plugin / Database Service |
+| Execution Worker | External Execution | Provider plugin / Independent Process/Container |
 | PostgreSQL | Persistent State | Database Service |
 | Artifact Storage | Large Objects and Artifacts | Filesystem/Object Storage |
 | Telemetry Collector | Telemetry Routing | Optional Independent Process |
@@ -202,15 +203,10 @@ The system SHOULD explicitly separate the two planes.
 
 **Control Plane:**
 
-- Lisp Image.
-- Runtime Manager.
-- Agent Runtime.
-- Scheduler.
-- Security Manager.
-- Plugin Manager.
-- Model Gateway.
-- Memory Coordinator.
-- Observability Coordinator.
+- Lisp Image and capability-free bootstrap host/kernel.
+- Built-in core plugin services: agent runtime, scheduler, security manager,
+  model gateway, memory coordinator, observability, and control.
+- Profile plugin-tree composition and kernel plugin lifecycle.
 
 **Execution Plane:**
 
@@ -259,9 +255,9 @@ Initially recommended architecture:
 |  +-------------------------------+  |
 |  |          SBCL Image           |  |
 |  |                               |  |
-|  |  API / Runtime / Agent        |  |
-|  |  Scheduler / Plugins          |  |
-|  |  Model / Memory / Telemetry   |  |
+|  |  API / Bootstrap Host         |  |
+|  |  Kernel / Service Contracts   |  |
+|  |  Core Plugin Tree / Providers |  |
 |  +-------------------------------+  |
 |                                     |
 |  +-------------------------------+  |
@@ -435,35 +431,26 @@ Publish Artifact
 
 ### 5.3 Build Manifest
 
-It is recommended to use a machine-readable Manifest:
+It is recommended to use a machine-readable S-expression Manifest:
 
-```yaml
-image:
-  name: ailisp-harness
-  version: 0.1.0
-  build_id: build-20261222-001
-  source_revision: git-commit-hash
-  sbcl_version: "2.x"
-
-platform:
-  os: linux
-  architecture: x86_64
-
-systems:
-  - ailisp-harness-core
-  - ailisp-harness-runtime
-  - ailisp-harness-agents
-  - ailisp-harness-observability
-
-database:
-  schema_min: 1
-  schema_max: 5
-
-plugins:
-  manifest_version: 1
+```lisp
+(:image
+ (:name "ailisp-harness"
+  :version "0.3.1"
+  :build-id "build-20261222-001"
+  :source-revision "git-commit-hash"
+  :sbcl-version "2.x")
+ :platform (:os :linux :architecture :x86_64)
+ :asdf-systems (ailh-boot ailh-kernel ailh-platform ailh-foundation ...)
+ :core-plugin-bundles (:core-base :core-model :core-tools ...)
+ :extension-plugin-manifest-version 1
+ :database (:schema-min 1 :schema-max 5))
 ```
 
-The above is only an example structure; specific versions and fields are subject to the actual build environment.
+ASDF systems are implementation substrate; runtime composition is selected by
+the deployment profile's `:plugin-bundles`/`:plugins` rows. The above is only
+an example structure; specific versions and fields are subject to the actual
+build environment.
 
 ### 5.4 Image Artifact
 
@@ -579,19 +566,21 @@ Load Application Image
 Validate Build Manifest
       |
       v
-Load Configuration
+Resolve Layered Profile/Bundles/Patches
       |
       v
-Connect Database
+Create Kernel/Context/Plugin Catalog
+      |
+      v
+Boot/Start Plugin Tree
+(core plugins provide persistence, security, scheduler, agent,
+workflow, observability, control services)
+      |
+      v
+Connect Database via Persistence Service
       |
       v
 Validate Schema
-      |
-      v
-Initialize Core Services
-      |
-      v
-Load Plugins
       |
       v
 Run Recovery Manager
@@ -606,7 +595,9 @@ Start Scheduler and Consumers
 READY
 ```
 
-The startup order MUST avoid accepting new production tasks before Recovery and Lease validation have completed.
+The bootstrap host owns profile/plugin-tree boot and shutdown; capabilities are
+services supplied by selected plugins. The startup order MUST avoid accepting
+new production tasks before Recovery and Lease validation have completed.
 
 ### 6.4 Process Supervision
 
@@ -1608,7 +1599,12 @@ Configuration must have a clear precedence and Schema.
 
 ### 15.3 Configuration Version
 
-Every Runtime MUST record its current Configuration Version.
+Every Runtime MUST record its current Configuration Version and effective
+plugin composition (plugin IDs, versions, service providers, and contract
+versions). Configuration is layered through profiles using `:plugin-bundles`/
+`:plugins` rows and runtime selection/safety keys; flat composition fields are
+not part of the profile schema, and profiles compose capabilities only through
+plugin rows/bundles and service contracts.
 
 Configuration updates should:
 
@@ -2391,7 +2387,8 @@ lh security policy inspect
 lh security worker inspect
 ```
 
-The CLI must call the unified Management API and must not bypass the Runtime Manager or Security Manager on the command line.
+The CLI must call the unified Management API and must not bypass the bootstrap
+host/kernel service contracts or the Security Manager on the command line.
 
 ### 23.3 REPL Integration
 
@@ -2703,6 +2700,7 @@ A release must include:
 - Compatibility Validation.
 - Database Migration.
 - Runtime Activation.
+
 - Health Verification.
 - Quality Evaluation.
 - Rollback Strategy.
@@ -2770,6 +2768,15 @@ Disaster Recovery
 ```
 
 Do not introduce full microservices, a complex service mesh, or distributed messaging infrastructure prematurely during the single-node phase.
+
+### 27.10 Runtime Composition Is All-Plugin
+
+Every deployed Runtime boots through the capability-free bootstrap host, which
+resolves the profile plugin tree and starts built-in core plugins and extension
+plugins through kernel service contracts. Bootstrap host, kernel, platform,
+foundation, protocol libraries, and ACP/SDK/control mode adapters are
+non-plugin infrastructure; deployment paths resolve capabilities through service
+contracts rather than constructing replaceable implementations directly.
 
 ---
 

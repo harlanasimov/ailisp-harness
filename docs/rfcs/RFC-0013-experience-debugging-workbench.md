@@ -7,7 +7,7 @@
 - **Target Language**: Common Lisp
 - **Primary Runtime**: SBCL
 - **Object Model**: CLOS
-- **Architecture**: Modular Monolith
+- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
 - **Dependencies**: RFC-0001 ~ RFC-0012
 
@@ -211,6 +211,15 @@ The UI should not be the only way to implement extensibility.
 
 # 4. Architecture
 
+Under the All-Plugin Architecture (RFC-0004), Workbench services are designed
+as a built-in core plugin exposing versioned kernel service contracts, with the
+REPL/CLI/Web UI as host-launched modes. The Workbench resolves
+capabilities through kernel service contracts and scoped context lookups and
+inspects the plugin tree, service providers, health, waiting reasons, and
+effective configuration through bootstrap-host diagnostics. It MUST NOT access
+concrete core plugin classes or internal state directly; Workbench extensions
+follow the standard kernel plugin lifecycle and scoped contributions.
+
 ## 4.1 Architecture Overview
 
 The Workbench is divided into seven logical layers.
@@ -233,11 +242,16 @@ The Workbench is divided into seven logical layers.
 |  Definition Service    Evaluation Service                 |
 |  Session Service       Workspace Service                  |
 +-----------------------------------------------------------+
-|                   Integration / Adapter Layer             |
+|              Bootstrap Host + Kernel Service Contracts    |
 |                                                           |
-|  Agent Runtime    Model Gateway     Tool Runtime           |
-|  Memory           Execution         Persistence            |
-|  Observability    Plugin Manager    Runtime Manager        |
+|  Service contracts and scoped lookups: agent, model       |
+|  gateway, tools, memory, execution, session/persistence,  |
+|  observability, security, plugin tree/health diagnostics  |
++-----------------------------------------------------------+
+|                   Built-in Core Plugin Tree               |
+|                                                           |
+|  Agent | Workflow | Tools | Model | Memory | Execution    |
+|  Persistence | Observability | Security | Control         |
 +-----------------------------------------------------------+
 |                    Core Infrastructure                    |
 |                                                           |
@@ -286,10 +300,10 @@ Workbench
 Workbench Service
     |
     v
-Agent Runtime API
+Kernel service contract / scoped lookup (for example agent-service)
     |
     v
-Agent Runtime
+Built-in agent core plugin implementation
 ```
 
 Forbidden:
@@ -2292,17 +2306,11 @@ The extension mechanism should be consistent with the Plugin Packaging and Lifec
 ## 19.4 Extension Generic Functions
 
 ```lisp
-(defgeneric initialize-workbench-extension
-    (extension workbench-context))
+(defgeneric contribute-workbench-extension
+    (extension owner-plugin workbench-context))
 
-(defgeneric start-workbench-extension
-    (extension workbench-context))
-
-(defgeneric stop-workbench-extension
-    (extension workbench-context))
-
-(defgeneric dispose-workbench-extension
-    (extension workbench-context))
+(defgeneric withdraw-workbench-extension
+    (extension))
 
 (defgeneric render-workbench-view
     (extension view-context))
@@ -2316,10 +2324,13 @@ An Extension MUST:
 - Declare its own dependencies.
 - Declare required permissions.
 - Declare environment compatibility.
-- Manage its own resources.
-- Follow the Plugin Lifecycle.
+- Register as a scoped contribution owned by its owner plugin's kernel scope;
+  it MUST NOT manage an independent lifecycle or resources outside the plugin
+  runtime.
+- Follow the RFC-0004 Plugin Lifecycle.
 - Support health checks.
-- Support uninstallation and failure cleanup.
+- Support uninstallation and failure cleanup through plugin scope/effect
+  disposal.
 
 ## 19.5 UI Independence
 
@@ -2695,6 +2706,11 @@ Forbidden by default:
 
 ## 25.1 Package Structure
 
+These packages and ASDF systems are implementation substrate for the built-in
+Workbench core plugin and UI modes. Runtime capabilities are resolved through
+kernel service contracts and scoped lookups; UI modes are launched by the
+bootstrap host, and extensions use the standard plugin lifecycle.
+
 Suggested:
 
 ```text
@@ -2759,48 +2775,49 @@ ailisp-harness-workbench-tests
 ```text
 workbench-core
     |
-    +-- CLOS
-    +-- Conditions
-    +-- Session
-    +-- Security Protocol
-    +-- Event Protocol
+    +-- CLOS / Conditions
+    +-- session-service contract
+    +-- security protocol / service contract
+    +-- event protocol
 
 workbench-inspector
     |
-    +-- Agent Runtime
-    +-- Persistence
-    +-- Observability
+    +-- agent-service contract (scoped lookup)
+    +-- session/persistence service contracts
+    +-- observability-service contract
 
 workbench-debugger
     |
-    +-- Agent Runtime
-    +-- Lisp Image Manager
-    +-- Debug Adapter
+    +-- agent-service contract
+    +-- image-service contract
+    +-- debug-adapter protocol
 
 workbench-replay
     |
-    +-- Persistence
-    +-- Model Gateway
-    +-- Execution Protocol
+    +-- persistence-service contract
+    +-- model-gateway service contract
+    +-- execution protocol / execution-service contract
 
 workbench-definition
     |
-    +-- Definition Registry
-    +-- ASDF
-    +-- Compiler
+    +-- definition-registry service contract
+    +-- code-loader-service contract
+    +-- compiler-service contract
 
 workbench-evaluation
     |
-    +-- Evaluation Engine
-    +-- Model Gateway
-    +-- Agent Runtime
+    +-- evaluation-service contract
+    +-- model-gateway service contract
+    +-- agent-service contract
 
 workbench-web
     |
     +-- Workbench API
 ```
 
-Workbench Core MUST NOT depend on a Web UI.
+Capabilities are resolved through kernel service contracts and scoped lookups;
+missing required services fail closed. Workbench Core MUST NOT depend on a Web
+UI or on concrete capability implementation classes.
 
 ## 25.4 Optional Libraries
 
@@ -3140,8 +3157,9 @@ This RFC finalizes the following architectural decisions:
 12. **Runtime Console**: Fully follows the Runtime, Worker, and Deployment Lifecycle of RFC-0010 and RFC-0012.
 13. **Data Ownership**: The Workbench does not own the authoritative business state of other subsystems.
 14. **Security by Default**: Production is read-only by default, and all administrative operations must be authorized and audited.
-15. **Lisp-Native Extensibility**: Extend using CLOS, Generic Functions, ASDF, Macros, and Conditions/Restarts.
+15. **Lisp-Native Extensibility**: Extend through the kernel plugin lifecycle, service contracts/scoped contributions, and CLOS/Generic Function/Macro/Condition/Restart protocols; ASDF loads code only.
 16. **UI Independence**: The core Workbench does not depend on a Web UI.
+17. **All-Plugin Integration**: Workbench services are provided by a built-in core plugin and resolve capabilities through kernel service contracts and bootstrap-host diagnostics; UI modes are host-launched and extensions use the standard plugin lifecycle.
 
 ---
 

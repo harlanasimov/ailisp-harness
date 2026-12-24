@@ -9,7 +9,7 @@
 - **Object System:** CLOS
 - **Macro System:** Common Lisp Macros
 - **Module System:** ASDF
-- **Architecture:** Modular Monolith
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Dependencies:** RFC-0001 through RFC-0007
 
 ---
@@ -31,7 +31,7 @@ The system must support:
 7. Execution Profile DSL.
 8. Model Provider Configuration DSL.
 9. Multi-Agent Coordination DSL.
-10. Runtime Configuration DSL.
+10. Profile and Plugin-Tree Composition DSL.
 11. Macro expansion, compilation, registration, and runtime lifecycle management.
 12. REPL-driven interactive development.
 13. CLOS, MOP, and Generic Function extension mechanisms.
@@ -130,6 +130,13 @@ The DSL is an interface that improves expressiveness and development efficiency;
 ---
 
 ## 3. Architectural Foundation
+
+DSL definitions are compile-time syntax and definition objects over the
+All-Plugin Architecture (RFC-0004): they describe agents, tools,
+workflows, policies, plugins, and profiles, but runtime capabilities are still
+composed as built-in core plugins or extension plugins in the service-driven
+plugin tree booted by the bootstrap host. Definitions reference versioned
+service contracts rather than hardwiring concrete capability modules.
 
 ### 3.1 Lisp-Native Architecture
 
@@ -267,17 +274,21 @@ Use CLOS inheritance and Method Combination only when object behavior actually n
 
 ### 4.4 Explicit Dependencies
 
-Dependencies in the DSL must be declared explicitly.
+Dependencies in the DSL must be declared explicitly against service contracts,
+not concrete plugin IDs.
 
 ```lisp
 (define-agent analyst
   (:requires
-    (:plugin market-data)
-    (:plugin memory-postgres)
+    (:service market-data)
+    (:service memory-storage)
     (:model default-model)))
 ```
 
-The Registry and Plugin System are responsible for resolving dependencies.
+The bootstrap host and kernel service catalog resolve plugin/service
+availability at boot. Plugin composition is selected by profile
+`:plugin-bundles`/`:plugins` rows; agent definitions reference capability
+contracts, not concrete plugin composition.
 
 The DSL must not perform network requests or start external services during macro expansion.
 
@@ -674,8 +685,8 @@ Example:
     :max-runtime-seconds 900)
 
   (:requires
-    (:plugin memory-postgres)
-    (:plugin default-model-provider)))
+    (:service memory-storage)
+    (:service model-gateway)))
 ```
 
 ### 7.2 Agent Definition Semantics
@@ -1363,52 +1374,45 @@ Shared memory must be authorized through RFC-0007 Scopes and RFC-0006 Capabiliti
 
 ---
 
-## 16. Runtime DSL
+## 16. Profile and Runtime Composition DSL
 
-### 16.1 define-runtime
+### 16.1 define-runtime-profile
 
-Runtime DSL is used to declare Runtime configurations.
+The runtime composition DSL declares layered profiles that select plugin
+bundles and plugin rows. It does not wire concrete capability modules.
 
 ```lisp
-(define-runtime development-runtime
+(define-runtime-profile development-runtime
   (:environment :development)
 
+  (:plugin-bundles
+    (:core-base :core-model :core-orchestration))
+
   (:plugins
-    default-model-provider
-    postgres-memory
-    local-execution-backend)
-
-  (:agents
-    research-agent
-    coding-agent)
-
-  (:policies
-    default-security-policy
-    default-memory-policy)
-
-  (:scheduler
-    :workers 4)
-
-  (:observability
-    :logging t
-    :metrics t
-    :tracing t))
+    ((:id :core/agent-loop
+      :plugin :core/agent-loop
+      :config (:default-max-turns 20))
+     (:id :provider/deepseek
+      :plugin :provider/deepseek
+      :config (:provider-id :deepseek
+               :model "deepseek-chat"
+               :credential-env "DEEPSEEK_API_KEY")))))
 ```
+
+Agent definitions, policies, scheduler settings, and observability options are
+supplied through the selected plugin rows' `:config` or runtime-derived defaults
+rather than flat profile fields.
 
 ### 16.2 Runtime Semantics
 
-A Runtime Definition cannot directly replace the RFC-0001 Runtime Context.
+A Profile/Runtime Definition cannot directly replace the RFC-0001 Runtime
+Context; it is a declarative profile composition.
 
-It is only a declarative configuration for the Runtime Context.
-
-Actual creation and lifecycle management still use:
-
-```lisp
-(make-runtime-context ...)
-(start-runtime ...)
-(stop-runtime ...)
-(dispose-runtime ...)
-```
+The bootstrap host resolves layered profiles/bundles/patches, creates the
+kernel/context/catalog, boots and starts the plugin tree, resolves host
+services, and shuts the tree down. Capabilities are resolved through kernel
+service contracts and scoped lookups; there is no fixed `make-runtime-context`
+assembly path.
 
 ### 16.3 Environment Profiles
 
@@ -2240,6 +2244,12 @@ This avoids prematurely binding to a particular MOP implementation.
 
 ## 27. ASDF System Organization
 
+These systems are implementation substrate for DSL parsing, expansion,
+validation, compilation, and definition registration. Runtime capabilities
+described by expanded definitions are still provided by built-in core plugins
+or extension plugins through the All-Plugin tree; DSL systems MUST NOT become a
+second composition root that constructs concrete capabilities directly.
+
 Recommended system decomposition:
 
 ```text
@@ -2414,17 +2424,18 @@ Implementation:
 
 Goal: Unify model and external execution configuration.
 
-### Phase 5: Multi-Agent and Runtime DSL
+### Phase 5: Multi-Agent and Profile/Runtime Composition DSL
 
 Implementation:
 
 - `define-team`
-- `define-runtime`
+- `define-runtime-profile`
 - Coordination Strategy.
-- Runtime Configuration.
+- Profile/plugin-tree composition.
 - Cross-Definition Validation.
 
-Goal: Declare a complete multi-Agent Runtime.
+Goal: Declare a complete multi-Agent runtime composition through layered
+profiles selecting plugin bundles and plugin rows.
 
 ### Phase 6: Live Programming
 

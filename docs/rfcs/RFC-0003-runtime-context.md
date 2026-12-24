@@ -1,7 +1,7 @@
 # RFC-0003: Agent Runtime and Context Management
 
 - **Status:** Draft
-- **Implementation status:** Core implemented with documented partial/deferred areas (see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md))
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Version:** 0.1
 - **Date:** 2026-12-22
 - **Depends on:** RFC-0001 — AILisp Harness Architecture
@@ -44,7 +44,10 @@ It MUST NOT depend on provider-specific APIs or directly implement model communi
 
 The Agent Runtime MUST also delegate external capability execution to Tool Runtime and MUST NOT directly execute arbitrary external commands.
 
-The initial implementation SHOULD be a single-process modular runtime built on SBCL, CLOS, and Bordeaux-Threads.
+The initial implementation SHOULD be a single-process Modular Monolith
+implementation built on SBCL, CLOS, and Bordeaux-Threads, with replaceable
+agent, context, model, tool, security, and persistence capabilities composed as
+built-in core plugins in the All-Plugin service-driven plugin tree (RFC-0004).
 
 The architecture MUST preserve the possibility of moving Agent execution to external workers in future versions.
 
@@ -183,6 +186,15 @@ Every model invocation, tool execution, handoff, and context update MUST be obse
 ---
 
 # 5. High-Level Architecture
+
+In the All-Plugin Architecture (RFC-0004), the components in this
+diagram are service-provider domains composed as built-in core plugins rather
+than hardwired runtime modules: `:core/agent-registry`, `:core/agent-loop`,
+`:core/agent-manager`, `:core/context`, `:core/prompt-registry`,
+`:core/context-budgets`, `:core/context-compaction`, and supporting model,
+tool, security, and persistence services. Each agent instance receives its own
+child scope/context with preset overrides; profile `:plugin-bundles`/`:plugins`
+rows select the effective tree and missing required services fail closed.
 
 ```text
                        Application
@@ -333,9 +345,17 @@ ailisp-harness-agents/
     └── integration-tests.lisp
 ```
 
-Package boundaries MUST be reflected in ASDF systems or explicit package dependencies.
+Package boundaries MUST be reflected in ASDF systems or explicit package
+dependencies.
 
 Circular dependencies MUST be avoided.
+
+This tree is the implementation substrate for the Agent Runtime core plugins.
+At runtime, the modules participate as service contracts and scoped context
+contributions (`:agent-registry`, `:agent-loop`, `:agent-manager`,
+`:context-controller`, `:prompt-registry`, `:context-budgets`,
+`:context-compaction`, `:context-spill`, and `:context-artifacts`), not as
+directly constructed objects owned by consumers.
 
 ---
 
@@ -3183,6 +3203,10 @@ Its long-term stability depends on seven rules:
 6. Agent Handoff transfers explicit tasks, context, and capabilities.
 7. Recovery resumes from durable safe boundaries, not from assumptions about in-memory state.
 
-The Agent Runtime MUST remain independent of provider protocols, tool implementations, and persistence technologies.
+The Agent Runtime MUST remain independent of provider protocols, tool
+implementations, and persistence technologies. It is composed from built-in
+core plugins and versioned service contracts through the bootstrap host and
+profile plugin tree; concrete providers and backends remain replaceable
+extension plugins.
 
 It SHOULD provide the stable execution foundation for interactive Agents, autonomous workflows, delegated Agents, and future distributed Agent Workers.

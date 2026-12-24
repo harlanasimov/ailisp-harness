@@ -1,10 +1,9 @@
 # RFC-0005: Multi-Agent Orchestration and Coordination
 
 - **Status:** Draft
-- **Implementation status:** Core implemented with documented partial/deferred areas (see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md))
 - **Version:** 0.1.0
 - **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Shared Runtime, Multi-Agent, Task-oriented Orchestration
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition; shared Runtime, multi-Agent, task-oriented Orchestration
 - **Object Model:** CLOS
 - **Persistence:** PostgreSQL
 - **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004
@@ -247,6 +246,15 @@ The following must be distinguished:
 ---
 
 # 5. Architecture Overview
+
+In the All-Plugin Architecture (RFC-0004), the Multi-Agent Runtime
+components below are service-provider domains composed as built-in core plugins
+in the bootstrap-host plugin tree, not hardwired modules. `:core/agent-registry`,
+`:core/agent-loop`, `:core/agent-manager`, `:core/skills`, `:core/workflow`,
+`:core/orchestration-scheduler`, `:core/subagent-manager`, and
+`:core/orchestration` publish kernel service contracts consumed through scoped
+lookups. Consumers MUST depend on those service contracts, not concrete
+implementation classes.
 
 ## 5.1 Main Components
 
@@ -2408,6 +2416,10 @@ The completed implementation of RFC-0005 must satisfy:
 
 # 30. Implementation Roadmap
 
+Core orchestration, workflow, scheduler, skills, and subagent capabilities are
+provided as built-in core plugins; the phases below retain their original scope,
+including distributed collaboration.
+
 It is recommended to implement in five phases.
 
 ## Phase 1: Basic Multi-Agent Runtime
@@ -2510,7 +2522,8 @@ Cross-process and remote Agent collaboration is supported.
 | Security | Capability Delegation |
 | Persistence | PostgreSQL |
 | Event System | RFC-0001 Event Bus |
-| Initial Deployment | In-process Modular Monolith |
+| Runtime Composition | All-Plugin Architecture: bootstrap host + service-driven plugin tree |
+| Initial Deployment | In-process bootstrap host + service-driven All-Plugin tree |
 | Future Deployment | Distributed Agent Workers |
 
 ---
@@ -2556,10 +2569,16 @@ The Multi-Agent system of AILisp Harness should follow this division of responsi
 - The Orchestrator is responsible for the collaboration flow.
 - The Message Router is responsible for communication between Agents.
 - The Supervisor is responsible for failure detection and recovery.
-- The Runtime is responsible for shared infrastructure.
+- The Runtime and bootstrap host provide shared infrastructure and plugin-tree
+  composition; agent, workflow, scheduler, subagent, skill, and security
+  capabilities are core plugins behind versioned service contracts.
 - The Security Manager is responsible for capability authorization.
 - Persistence is responsible for recoverable execution state.
 
 **The most important architectural constraint: Agents are execution entities, Tasks are collaboration units, Messages are communication mechanisms, and the Orchestrator is the control plane. The four must remain independent.**
 
-The system should first implement a single-machine, multi-threaded, shared-Runtime Modular Monolith, and then gradually evolve toward cross-process and distributed Multi-Agent, rather than introducing complex microservice and distributed messaging architectures from the start.
+The system should first implement a single-machine, multi-threaded runtime
+composed by the bootstrap host from a service-driven All-Plugin tree, and then
+gradually evolve toward cross-process and distributed Multi-Agent collaboration,
+rather than introducing complex microservice and distributed messaging
+architectures from the start.

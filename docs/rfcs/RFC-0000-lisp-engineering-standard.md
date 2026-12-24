@@ -90,6 +90,13 @@ Each module SHOULD have:
 - Independent tests.
 - Minimal coupling with other modules.
 
+In AILisp Harness, ASDF systems and Common Lisp packages are the
+implementation substrate. Replaceable product capabilities are composed at
+runtime as built-in core plugins or extension plugins through the bootstrap
+host and service-driven plugin tree (RFC-0004). Package boundaries do not
+replace versioned service contracts, and ASDF loading does not manage plugin
+lifecycle.
+
 ### 2.3 Separation of Concerns
 
 The following concerns MUST remain logically separated:

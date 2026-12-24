@@ -49,8 +49,10 @@ Primary sources: RFC-0001, RFC-0004, RFC-0008, RFC-0010.
 | **SBCL** | Primary target Common Lisp implementation. | RFC-0001 |
 | **Lisp-native** | Using Common Lisp capabilities (CLOS, generic functions, macros, conditions/restarts, MOP, REPL) as first-class architectural building blocks. | RFC-0001 |
 | **Runtime** | The managed execution environment that owns configuration, services, components, resources, and lifecycle. | RFC-0001 |
-| **Runtime Kernel** | The minimal core providing runtime context, service container, DI, events, effects, introspection, lifecycle, and loading; independent of concrete agents and LLMs. | RFC-0001 |
+| **Runtime Kernel** | The minimal, capability-free core providing runtime context, service container, DI, events, effects, introspection, lifecycle, and loading; it does not know agents, model providers, tools, sessions, or workflows. | RFC-0001 |
 | **Kernel** | Shorthand for Runtime Kernel. | RFC-0001, RFC-0014 |
+| **Bootstrap Host** | Capability-free non-plugin host (`ailh-boot`) that creates the kernel/context/plugin catalog, resolves profiles/bundles/patches, boots and shuts down the plugin tree, and launches UI/protocol modes. | RFC-0001, RFC-0004 |
+| **All-Plugin Architecture** | Runtime composition model in which every replaceable product capability is provided by a built-in core plugin or extension plugin in a service-driven plugin tree, while only the bootstrap host, kernel/platform/foundation, and protocol libraries remain non-plugin. | RFC-0001, RFC-0004 |
 | **Runtime Context** | The root container and dependency-injection boundary for runtime-managed resources and services. | RFC-0001 |
 | **Context** | An explicit container for execution data or dependencies; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. | RFC-0001, RFC-0002, RFC-0003 |
 | **Service Container** | Runtime component that registers, resolves, and manages named services. | RFC-0001 |
@@ -67,15 +69,20 @@ Primary sources: RFC-0001, RFC-0004, RFC-0008, RFC-0010.
 | **REPL** | Interactive read-eval-print loop; a first-class development and inspection interface. | RFC-0010, RFC-0013 |
 | **ASDF** | Common Lisp system definition and build facility; loads code but does not manage runtime lifecycle. | RFC-0001, RFC-0004, RFC-0010 |
 | **Lisp Image** | A materialized Lisp runtime image; it is reproducible deployment state, not durable business state. | RFC-0010, RFC-0012 |
-| **Modular Monolith** | A single-process deployment with explicit internal module boundaries; the initial architectural style. | RFC-0001, RFC-0012 |
-| **Execution Fabric** | The layer providing execution services, backends, workers, tools, and isolated execution environments. | RFC-0001 |
-| **Plugin** | A runtime-managed extension component with manifest, explicit lifecycle, owned resources, and optional services; Plugin Manager is responsible for its lifecycle. | RFC-0004 |
+| **Modular Monolith** | A single-process deployment with explicit internal module boundaries; the layered ASDF implementation substrate beneath All-Plugin Runtime composition. | RFC-0001, RFC-0004, RFC-0012 |
+| **Execution Fabric** | The service-contract layer providing execution services, backends, workers, tools, and isolated execution environments through core and extension plugins. | RFC-0001, RFC-0004 |
+| **Plugin** | A runtime-managed composition component (built-in core plugin or extension plugin) with manifest, explicit lifecycle, owned resources, optional services, and scoped contributions; Plugin Manager is responsible for its lifecycle. | RFC-0001, RFC-0004 |
+| **Built-in Core Plugin / Core Plugin** | A built-in plugin that packages a product capability and publishes or consumes versioned kernel service contracts; it can be disabled or replaced through profile plugin rows and bundles. | RFC-0001, RFC-0004 |
+| **Extension Plugin** | A plugin that provides an optional capability or an alternate provider implementation through the same kernel plugin lifecycle, including provider and integration plugins. | RFC-0004 |
+| **Service-Driven Plugin Tree** | The effective active plugins resolved from profile plugin bundles/rows and activated by the bootstrap host and kernel in service-dependency order. | RFC-0001, RFC-0004 |
+| **Plugin Row** | A profile or patch entry declaring a plugin with `:id`, `:plugin`, `:config`, `:disabled`, `:replace`, and optional `:service-binding`; rows merge by `:id`. | RFC-0004 |
 | **Plugin Definition / Plugin Instance** | Static CLOS definition of a plugin versus the object actually running in a specific runtime. | RFC-0004 |
 | **Plugin Scope** | The resource ownership and cleanup scope belonging to a plugin instance. | RFC-0004 |
-| **Plugin Manager / Plugin Resolver** | Component managing plugin lifecycle vs component resolving dependencies and version constraints. | RFC-0004 |
-| **Plugin Manifest** | Metadata, version, dependency, configuration, and lifecycle declaration for a plugin package. | RFC-0004 |
-| **Plugin Bundle** | A distributable package containing a plugin and its related resources. | RFC-0004 |
-| **Extension Point / Service Contract** | Stable interface through which a plugin extends the system vs the service interface it promises to the runtime. | RFC-0004 |
+| **Plugin Manager / Plugin Resolver** | Kernel/host component managing plugin lifecycle vs component resolving dependencies and version constraints. | RFC-0004 |
+| **Plugin Manifest** | Metadata, version, dependency, configuration, and lifecycle declaration for a plugin package; the implementation stores descriptor manifests in safe S-expression `plugin.sexp` files or compiled-in core catalog descriptors. | RFC-0004 |
+| **Plugin Bundle** | A distributable package containing a plugin and its related resources; a **Core Plugin Bundle** is a named built-in selection of core plugin rows (`:core-base`, `:core-tools`, and so on) selected through `:plugin-bundles`. | RFC-0001, RFC-0004 |
+| **Protocol / Service-Definition Library** | Non-plugin shared infrastructure that defines generic functions, versioned service contracts, event names, value objects, conditions, and interfaces. | RFC-0001, RFC-0004 |
+| **Extension Point / Service Contract** | Stable interface through which a plugin extends the system vs the versioned interface defined by a protocol/service-definition library and published by a plugin through the kernel service registry. | RFC-0001, RFC-0004 |
 | **Definition** | A declarative, inspectable, versioned object produced by the DSL and registered in the runtime. | RFC-0008 |
 | **Definition Registry** | Registry of named definitions and their versions. | RFC-0008 |
 | **DSL** | Declarative Lisp-native language for agents, tools, workflows, tests, or other definitions. | RFC-0008 |

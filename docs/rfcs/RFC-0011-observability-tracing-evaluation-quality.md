@@ -4,7 +4,7 @@
 - **Version**: 0.1.0
 - **Created**: 2026-12-22
 - **Target Implementation**: Common Lisp / SBCL / CLOS
-- **Architecture**: Modular Monolith
+- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
 - **Dependencies**: RFC-0001 to RFC-0010
 - **Related RFCs**: RFC-0002 Model Gateway, RFC-0003 Agent Runtime, RFC-0005 Multi-Agent Orchestration, RFC-0006 Execution Backend and Security Isolation, RFC-0007 Memory Architecture, RFC-0008 Agent DSL, RFC-0009 Persistence and Runtime Recovery, RFC-0010 Lisp Image Lifecycle
@@ -28,7 +28,13 @@ The system must be able to answer the following questions:
 9. After an update to a model, Prompt, Agent Definition, or Tool, did quality regress?
 10. How can execution evidence be preserved and replayed without leaking Secrets, sensitive data, or cross-Agent information?
 
-This RFC designs Observability as infrastructure spanning Runtime, Agent, Model, Tool, Memory, Execution, Persistence, and Plugin, rather than as an isolated logging module.
+This RFC designs Observability as the built-in `:core/observability` core
+plugin that instruments core plugin services (agent, model gateway, tools,
+memory, execution, session/persistence, security, control) and extension
+plugins through kernel service contracts and scoped contribution hooks, rather
+than as an isolated logging module or fixed cross-cutting infrastructure
+(RFC-0004). Exporters, evaluators, metric providers, and trace
+backends are replaceable extension plugins behind versioned contracts.
 
 The core objective is to establish a complete quality feedback loop:
 
@@ -118,16 +124,27 @@ This RFC is not responsible for:
 
 ## 3. Architecture Overview
 
+The All-Plugin Architecture (RFC-0004) composes observability and
+instrumented capabilities through the bootstrap host and service-driven plugin
+tree. The bootstrap host creates the kernel/context/catalog; core plugins
+publish service contracts and scoped instrumentation hooks; extension plugins
+contribute observers, exporters, evaluators, and metric providers through the
+same lifecycle. The diagram below is a service-domain view, not a fixed module
+layout.
+
 ### 3.1 Observability Architecture
 
 ```text
-                   AILisp Harness
+        Bootstrap Host + Kernel / Service Contracts
                          |
-             +-----------+-----------+
-             |           |           |
-          Runtime      Agent       Plugins
-             |           |           |
-             +-----------+-----------+
+       +-----------------+------------------+
+       |                                    |
+   Built-in Core Plugins               Extension Plugins
+   (agent, model gateway, tools,       (exporters, evaluators,
+    memory, execution, session,         metric providers,
+    security, observability, control)   telemetry backends)
+       |                                    |
+       +-----------------+------------------+
                          |
                  Instrumentation API
                          |
@@ -171,7 +188,7 @@ This RFC is not responsible for:
 | Evaluation Layer | Offline, online, and human evaluation |
 | Quality Layer | Quality metrics, scoring, and regression detection |
 | Visualization Layer | Trace Explorer, Run Inspector, Quality Dashboard |
-| Extension Layer | Observer, Exporter, Evaluator, Metric Provider |
+| Extension Plugins | Observer, Exporter, Evaluator, Metric Provider contributions through scoped plugin service contracts |
 
 ### 3.3 Core Data Flow
 
@@ -2984,7 +3001,9 @@ After RFC-0011 is implemented, it must satisfy at least the following acceptance
 
 The Agent Runtime MUST call the Observability API during the Run, Turn, and Step lifecycle.
 
-A particular Trace Backend should not be hardcoded in the Agent Loop.
+The built-in `:core/observability` plugin publishes the observability hooks
+service; trace backends and exporters are extension plugins. A particular Trace
+Backend MUST NOT be hardcoded in the Agent Loop or in core plugin services.
 
 ### 24.2 Integration with RFC-0006
 
@@ -3031,8 +3050,8 @@ RFC-0011 establishes the following architectural principles:
 7. **Repeatable Evaluation**: Datasets, Evaluators, Definitions, and Models are all versioned.
 8. **Detectable Regression**: Detect quality changes caused by updates through Golden Tests, Offline Evaluation, and Statistical Regression.
 9. **Security First**: Trace, Prompt, Context, and Evaluation data are all governed by permissions, redaction, and retention policies.
-10. **Replaceable Backend**: The internal Observability API is decoupled from concrete Telemetry Backends.
-11. **Modular Start**: Initially use an in-process SBCL Collector, PostgreSQL, and an optional OTLP Exporter, without prematurely introducing a complex distributed telemetry platform.
+10. **Replaceable Backend**: Observability is provided by the built-in `:core/observability` core plugin through versioned service contracts; telemetry backends and exporters are extension plugins and are never hardcoded.
+11. **All-Plugin Composition First**: Observability and instrumented capabilities compose through the bootstrap host, kernel service contracts, and profile plugin tree; the initial in-process SBCL Collector, PostgreSQL storage, and optional OTLP Exporter do not require a distributed telemetry platform.
 12. **Separation of Runtime and Evaluation**: The Agent Runtime is responsible for execution, the Evaluation Engine for quality measurement, and the Regression Engine for version comparison.
 
 Final Objective:
