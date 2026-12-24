@@ -23,9 +23,7 @@
 
 (defun compose-host-session-backend (directory)
   "Create a file session backend for DIRECTORY, or a memory backend when NIL."
-  (if directory
-      (make-file-session-backend :directory directory)
-      (make-memory-session-backend)))
+  (application-make-session-backend directory))
 
 (defun compose-host-runtime (context &key config id scope
                                        service-registry

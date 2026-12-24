@@ -84,7 +84,7 @@ Missing-session service and lower-layer conditions map to :NOT-FOUND; other
 service harness conditions map to :ERROR; unknown conditions map to :UNEXPECTED."
   (cond
     ((or (typep condition 'service-unknown-session)
-         (typep condition 'unknown-session))
+         (application-unknown-session-p condition))
      :not-found)
     ((typep condition 'harness-error) :error)
     (t :unexpected)))

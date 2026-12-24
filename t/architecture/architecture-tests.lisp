@@ -1361,13 +1361,17 @@
   (let ((services-deps (%direct-system-dependencies "ailh-services"))
         (protocols-deps (%direct-system-dependencies "ailh-protocols"))
         (control-deps (%direct-system-dependencies "ailh-control")))
-    (dolist (required '("ailh-control" "ailh-runtime" "ailh-management"
-                        "ailh-observability" "ailh-product-adapter"))
+    (dolist (required '("ailh-application" "ailh-control" "ailh-runtime"
+                        "ailh-management"))
       (is (member required services-deps :test #'string=)
           "ailh-services must depend on ~A" required))
-    (dolist (forbidden '("ailh-protocols" "ailh-cli" "ailh-product"))
+    (dolist (forbidden '("ailh-protocols" "ailh-cli" "ailh-product"
+                         "ailh-llm" "ailh-llm-providers" "ailh-session"
+                         "ailh-context" "ailh-content" "ailh-observability"
+                         "ailh-orchestration" "ailh-product-adapter"
+                         "ailh-persistence"))
       (is (not (member forbidden services-deps :test #'string=))
-          "ailh-services must not depend on ~A" forbidden))
+          "ailh-services must not depend on concrete capability ~A" forbidden))
     (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-services"))
       (is (member required protocols-deps :test #'string=)
           "ailh-protocols must depend on ~A" required))
@@ -1445,7 +1449,7 @@
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
                       "ailh-product-adapter" "ailh-runtime" "ailh-management"
-                      "ailh-control" "ailh-services" "ailh-protocols" "ailh-cli"
+                      "ailh-control" "ailh-application" "ailh-services" "ailh-protocols" "ailh-cli"
                       "ailh-product" "ailh-plugin-hello" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (dolist (name registered)
@@ -2542,3 +2546,52 @@
     (is (search "%service-bootstrap-host-diagnostics" services-management))
     (is (search "bootstrap-diagnostics" services-management))
     (is (search "bootstrap-host-diagnostics" services-diagnostics))))
+
+(test ap5-application-services-capability-adapter-split
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (services-deps (%direct-system-dependencies "ailh-services"))
+         (application-deps (%direct-system-dependencies "ailh-application"))
+         (services-package (%m29-read-file "src/services/package.lisp"))
+         (application-package (%m29-read-file "src/application/package.lisp"))
+         (services-sources (%r501-files-under "src/services/"))
+         (application-sources (%r501-files-under "src/application/"))
+         (concrete-packages
+           '("ailh-content" "ailh-context" "ailh-llm" "ailh-llm-providers"
+             "ailh-observability" "ailh-orchestration" "ailh-persistence"
+             "ailh-product-adapter" "ailh-session")))
+    (is (member "ailh-application" services-deps :test #'string=))
+    (is (not (member "ailh-application" application-deps :test #'string=)))
+    (dolist (package concrete-packages)
+      (is (member package application-deps :test #'string=)
+          "ailh-application must own concrete capability adapter edge ~A" package)
+      (is (not (member package services-deps :test #'string=))
+          "ailh-services must not depend on concrete capability ~A" package)
+      (is (not (search (format nil "#:~A" package) services-package))
+          "ailh-services package must not import concrete capability ~A" package)
+      (is (search (format nil "#:~A" package) application-package)
+          "ailh-application package must import concrete capability ~A" package))
+    (is (probe-file (merge-pathnames "ailh-application.asd" root)))
+    (is (not (null application-sources)))
+    (dolist (pathname services-sources)
+      (let ((source (uiop:read-file-string pathname)))
+        (dolist (package concrete-packages)
+          (is (not (search (format nil "#:~A" package) source))
+              "~A must not import concrete capability ~A"
+              (file-namestring pathname) package)
+          (is (not (search (format nil "~A:" package) source))
+              "~A must not reference concrete capability ~A"
+              (file-namestring pathname) package))))
+    (dolist (adapter '("application-make-session-backend"
+                       "application-context-session-metrics"
+                       "application-export-session-otlp"
+                       "application-install-profile-providers"
+                       "application-ingest-file-attachment"
+                       "application-run-orchestration-job"
+                       "application-run-recovery"))
+      (is (search adapter services-package)
+          "ailh-services package must import adapter ~A" adapter)
+      (is (some (lambda (pathname)
+                  (search (format nil "(defun ~A" adapter)
+                          (uiop:read-file-string pathname)))
+                application-sources)
+          "ailh-application must own adapter ~A" adapter))))

@@ -117,7 +117,8 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
                                                    (kernel-root-scope
                                                     resolved-kernel))))))
       (check-type resolved-plane control-plane)
-      (check-type resolved-session-backend session-backend)
+      (check-type resolved-session-backend
+                  (satisfies application-session-backend-p))
       (check-type effective-runtime runtime)
       (when (and resolved-kernel (null (control-kernel-ids resolved-plane)))
         (control-kernel-register resolved-plane :main resolved-kernel))
@@ -239,20 +240,11 @@ falls back to memory when no user state directory is available."
              :reason "Profile :PROVIDERS must be a list of provider config plists."))
     (handler-case
         (progn
-          (dolist (config providers)
-            (install-provider-from-config context config))
-          (install-model-routes-from-config context model-routes)
+          (application-install-profile-providers context providers model-routes)
           (when first-provider
             (setf provider-id (or provider-id (getf first-provider :id))))
           (when (null model)
-            (let* ((route-provider
-                     (and provider-id
-                          (handler-case
-                              (let ((registry (context-provider-registry context)))
-                                (provider-registry-find registry provider-id))
-                            (provider-registry-missing () nil)))))
-              (when (typep route-provider 'routing-provider)
-                (setf model (routing-provider-default-model route-provider)))))
+            (setf model (application-provider-default-model context provider-id)))
           (when (null model)
             (setf model (and first-provider (getf first-provider :model))))
           (setf runtime-config-object

@@ -50,18 +50,19 @@ contribution resolution (ADR-0165), storage core plugins/provider backends
 context/system-prompt core plugins (ADR-0168), tools/built-ins/MCP-LSP core
 plugins (ADR-0169), agent registry/loop/lifecycle core plugins (ADR-0170), and
 workflow/orchestration/skills/scheduler/subagent core plugins (ADR-0171), and
-per-agent scope/context isolation, presets, and disposal (ADR-0172), and the
-host runtime composition/service-resolution cutover (ADR-0173) from
+per-agent scope/context isolation, presets, and disposal (ADR-0172), the
+host runtime composition/service-resolution cutover (ADR-0173), and the
+application service facade/adapter split (ADR-0174) from
 the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
-| Production packages | 38 |
-| Package dependency edges | 216 |
+| Production packages | 39 |
+| Package dependency edges | 217 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5865 |
-| Production Lisp source files | 443 |
-| Production Lisp source | 124253 |
+| Total exported symbols | 5888 |
+| Production Lisp source files | 450 |
+| Production Lisp source | 124452 |
 
 ## 3. Per-package export counts
 
@@ -107,6 +108,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-product-adapter` | 38 |
 | `ailh-ir` | 32 |
 | `ailh-agent-codec` | 25 |
+| `ailh-application` | 23 |
 | `ailh-context-bridge` | 9 |
 
 The largest export surfaces are the primary refactoring targets:
@@ -321,7 +323,7 @@ and files at the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **38 packages, 216 edges, and 0 cycles**. R0-03
+The package dependency graph has **39 packages, 217 edges, and 0 cycles**. R0-03
 forbidden-dependency rules have **0 unlisted violations** and **0 temporary
 exceptions** after the R6-06 closeout and ADR-0138 compatibility cleanup:
 
@@ -388,15 +390,15 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP5-01; originally captured at AP0-03):
+Latest baseline (refreshed at AP5-02; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
-| Production packages | 38 |
-| Production package edges | 216 |
+| Production packages | 39 |
+| Production package edges | 217 |
 | Production package cycles | 0 |
 | Protocol packages | 10 |
-| Host/application packages | 8 |
+| Host/application packages | 9 |
 | Core capability packages | 18 |
 | Protocol/provider packages | 2 |
 | Plugin packages | 1 |
@@ -407,9 +409,9 @@ Latest baseline (refreshed at AP5-01; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5865 |
-| Production Lisp source files | 443 |
-| Production Lisp source lines | 124253 |
+| Total exported symbols | 5888 |
+| Production Lisp source files | 450 |
+| Production Lisp source lines | 124452 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -659,6 +661,21 @@ edges, and 0 cycles with 5865 exports across 443 production source files and
 124253 production lines; service contracts remain 55 (55 active, 0 reserved, 0
 planned) with 23 protected contracts and 0 boundary/service-contract
 violations.
+
+AP5-02 splits concrete capability/provider adapter responsibilities out of
+`ailh-services` into the new host/application `ailh-application` package
+(`src/application/`: providers, sessions, attachments, orchestration, recovery).
+`ailh-services` remains the 190-export host-facing facade and keeps service
+conditions/error translation, but drops all direct imports/edges to
+content/context/llm/llm-providers/observability/orchestration/persistence/
+product-adapter/session; `ailh-application` owns those nine adapter edges and
+raises internal `application-error` conditions translated at the service
+boundary. The graph grows to 39 packages and 217 edges (0 cycles) with 5888
+exports across 450 production source files and 124452 production lines;
+service contracts remain 55 (55 active, 0 reserved, 0 planned) with 23
+protected contracts and 0 boundary/service-contract violations. New focused
+tests cover host control-host-factory resolution, adapter session/recovery/
+attachment error compatibility, and the adapter split architecture guard.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

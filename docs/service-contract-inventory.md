@@ -61,15 +61,15 @@ Dependencies are service IDs.
 
 | Service ID | Version / status | Owner / interface system | Provider plugin / implementation systems | Context key | Required / optional services | Protected | Consumers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `:prompt-registry` | `1.0` active | `ailh-context` / `ailh-context` | `:core/prompt-registry` / — | `:prompt-registry` | — / — | No | `ailh-context-bridge`, `ailh-integrations`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:prompt-registry` | `1.0` active | `ailh-context` / `ailh-context` | `:core/prompt-registry` / — | `:prompt-registry` | — / — | No | `ailh-application`, `ailh-context-bridge`, `ailh-integrations`, `ailh-runtime` (`C`) |
 | `:workspace-instructions` | `1.0` active | `ailh-context` / `ailh-context` | `:core/workspace-instructions` / — | `:ailh-context/workspace-instructions` | — / — | No | `ailh-runtime` (`C`) |
 | `:context-budgets` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-budgets` / — | `:ailh-context/context-budgets` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
 | `:context-compaction` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-compaction` / — | `:ailh-context/context-compaction` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
 | `:context-spill` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-compaction` / — | `:ailh-context/context-spill` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
 | `:context-artifacts` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-artifacts` / — | `:ailh-context/context-artifacts` | `:content-store`, `:context-spill` / — | No | — |
-| `:content-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/content-store` / — | `:ailh-content/content-store` | `:content-store-backend` / — | No | `ailh-builtins`, `ailh-context`, `ailh-context-bridge`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:content-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/content-store` / — | `:ailh-content/content-store` | `:content-store-backend` / — | No | `ailh-application`, `ailh-builtins`, `ailh-context`, `ailh-context-bridge`, `ailh-runtime` (`C`) |
 | `:content-store-backend` | `1.0` active | `ailh-content` / `ailh-content` | `:provider/content-memory`, `:provider/content-file` / — | — | — / — | No | provider-only replacement contract |
-| `:attachment-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/attachment-store` / — | `:ailh-content/attachment-store` | `:attachment-store-backend` / — | No | `ailh-builtins`, `ailh-context`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:attachment-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/attachment-store` / — | `:ailh-content/attachment-store` | `:attachment-store-backend` / — | No | `ailh-application`, `ailh-builtins`, `ailh-context`, `ailh-runtime` (`C`) |
 | `:attachment-store-backend` | `1.0` active | `ailh-content` / `ailh-content` | `:provider/attachment-memory`, `:provider/attachment-file` / — | — | — / — | No | provider-only replacement contract |
 | `:security-manager` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:ailh-security/manager` | — / — | Yes (`:security`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
 | `:security-policy` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | — / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
@@ -95,24 +95,24 @@ Dependencies are service IDs.
 | `:mcp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/mcp` / — | `:ailh-integrations/mcp-manager` | `:tool-registry`, `:tool-executor` / `:prompt-registry` | No | `ailh-runtime` (`C`) |
 | `:lsp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/lsp` / — | `:ailh-integrations/lsp-manager` | `:tool-registry`, `:tool-executor` / — | No | `ailh-runtime` (`C`) |
 | `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | `:ailh-llm/model-gateway` | — / `:provider-registry` | No | `ailh-agent`, `ailh-agent-codec`, `ailh-agent-lifecycle`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-runtime`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`); composition: `ailh-services` |
-| `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | `:ailh-llm/provider-registry` | — / — | No | `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | `:ailh-llm/provider-registry` | — / — | No | `ailh-application`, `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime` (`C`) |
 | `:agent-registry` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-registry` / — | `:ailh-agent-lifecycle/agent-registry` | — / — | No | `ailh-runtime` (`C`) |
 | `:agent-loop` | `1.0` active | `ailh-agent` / `ailh-agent` | `:core/agent-loop` / — | `:ailh-agent/agent-loop` | — / — | No | `ailh-agent-lifecycle`, `ailh-runtime` (`C`) |
 | `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:ailh-runtime/agent-manager` | `:agent-registry`, `:agent-loop`, `:model-gateway` / `:persistence-service` | No | `ailh-runtime` (`C`) |
 | `:context-controller` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | `:ailh-context/context-controller` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` / — | No | `ailh-agent` (`C`); composition: `ailh-runtime` |
-| `:session-persistence` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/service` | `:session-backend-provider` / `:persistence-service` | Yes (`:session-persistence`) | `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-services`, `ailh-skills`, `ailh-workflow` (`C`) |
-| `:session-backend` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/backend` | `:session-backend-provider` / — | Yes (`:session-persistence`) | `ailh-control`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:session-persistence` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/service` | `:session-backend-provider` / `:persistence-service` | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills`, `ailh-workflow` (`C`) |
+| `:session-backend` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/backend` | `:session-backend-provider` / — | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime` (`C`) |
 | `:session-backend-provider` | `1.0` active | `ailh-session` / `ailh-session` | `:provider/session-memory`, `:provider/session-file` / — | — | — / — | Yes (`:session-persistence`) | provider-only protected replacement contract |
-| `:persistence-service` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:core/persistence` / — | `:ailh-persistence/service` | `:persistence-backend-provider` / — | Yes (`:session-persistence`) | `ailh-agent-lifecycle`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-workflow` (`C`) |
+| `:persistence-service` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:core/persistence` / — | `:ailh-persistence/service` | `:persistence-backend-provider` / — | Yes (`:session-persistence`) | `ailh-agent-lifecycle`, `ailh-application`, `ailh-orchestration`, `ailh-session`, `ailh-workflow` (`C`) |
 | `:persistence-backend-provider` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:provider/persistence-memory`, `:provider/persistence-file` / — | — | — / — | Yes (`:session-persistence`) | provider-only protected replacement contract |
-| `:observability-hooks` | `1.0` active | `ailh-observability` / `ailh-observability` | `:core/observability` / — | `:ailh-observability/service` | — / `:session-persistence` | No | `ailh-services` (`C`) |
+| `:observability-hooks` | `1.0` active | `ailh-observability` / `ailh-observability` | `:core/observability` / — | `:ailh-observability/service` | — / `:session-persistence` | No | `ailh-application` (`C`) |
 | `:skill-registry` | `1.0` active | `ailh-skills` / `ailh-skills` | `:core/skills` / — | `:ailh-orchestration/skill-registry` | — / — | No | `ailh-product-adapter`, `ailh-runtime`, `ailh-workflow` (`C`) |
 | `:workflow-registry` | `1.0` active | `ailh-workflow` / `ailh-workflow` | `:core/workflow` / — | `:ailh-workflow/registry` | — / — | No | `ailh-product-adapter`, `ailh-runtime` (`C`) |
 | `:orchestration-scheduler` | `1.0` active | `ailh-orchestration` / `ailh-orchestration` | `:core/orchestration-scheduler` / — | `:ailh-orchestration/scheduler` | — / — | No | — |
 | `:subagent-manager` | `1.0` active | `ailh-orchestration` / `ailh-orchestration` | `:core/subagent-manager` / — | `:ailh-orchestration/subagent-manager` | — / `:session-persistence` | No | `ailh-product-adapter`, `ailh-runtime` (`C`) |
 | `:orchestration-runtime` | `1.0` active | `ailh-product-adapter` / `ailh-product-adapter` | `:core/orchestration` / — | `:ailh-orchestration/runtime` | `:tool-registry`, `:tool-executor`, `:skill-registry`, `:workflow-registry`, `:subagent-manager` / `:session-persistence` | No | `ailh-control`, `ailh-runtime` (`C`) |
 | `:host/control-plane` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
-| `:host/session-backend` | `1.0` active | `ailh-services` / `ailh-session` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
+| `:host/session-backend` | `1.0` active | `ailh-services` / `ailh-session` | host-provided / — | — | — / — | No | — (composition: `ailh-services`) |
 | `:host/runtime` | `1.0` active | `ailh-runtime` / `ailh-runtime` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
 | `:host/control-host-factory` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | `:host/control-plane`, `:host/session-backend`, `:host/runtime` / — | No | `ailh-services` (`C`) |
 | `:hello/greeting` | `1.0` active | `ailh-plugin-hello` / `ailh-plugin-hello` | `:hello` / — | — | — / — | No | reference only (`C`, `:hello/greet`) |
@@ -240,8 +240,10 @@ until AP5-01.
    (`ailh-runtime`, `ailh-services`) that wire concrete providers during
    composition are recorded in `:composition-systems`, must have host role,
    and are not listed as capability consumers. They must be removed as part of
-   AP5-01/AP5-04. A declared consumer that is also an implementation is
-   rejected.
+   AP5-01/AP5-04. AP5-02 routes concrete capability/provider consumption
+   through `ailh-application` as a normal consumer, leaving only remaining
+   composition exceptions for AP5-01/AP5-04 cutover. A declared consumer that is
+   also an implementation is rejected.
 5. **Service dependency graph is acyclic.** Required/optional service IDs must
    exist, cannot reference themselves or duplicate/conflict between
    required/optional lists, and the dependency graph must contain no cycles.

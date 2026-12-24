@@ -24,8 +24,8 @@
    :context-key :prompt-registry
    :required-services ()
    :optional-services ()
-   :consumer-systems ("ailh-context-bridge" "ailh-integrations"
-                      "ailh-runtime" "ailh-services")
+   :consumer-systems ("ailh-application" "ailh-context-bridge"
+                      "ailh-integrations" "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -139,8 +139,8 @@
    :context-key :ailh-content/content-store
    :required-services (:content-store-backend)
    :optional-services ()
-   :consumer-systems ("ailh-builtins" "ailh-context" "ailh-context-bridge"
-                      "ailh-runtime" "ailh-services")
+   :consumer-systems ("ailh-application" "ailh-builtins" "ailh-context"
+                      "ailh-context-bridge" "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -179,8 +179,8 @@
    :context-key :ailh-content/attachment-store
    :required-services (:attachment-store-backend)
    :optional-services ()
-   :consumer-systems ("ailh-builtins" "ailh-context" "ailh-runtime"
-                      "ailh-services")
+   :consumer-systems ("ailh-application" "ailh-builtins" "ailh-context"
+                      "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -686,8 +686,8 @@
    :context-key :ailh-llm/provider-registry
    :required-services ()
    :optional-services ()
-   :consumer-systems ("ailh-llm-providers" "ailh-orchestration"
-                      "ailh-runtime" "ailh-services")
+   :consumer-systems ("ailh-application" "ailh-llm-providers"
+                      "ailh-orchestration" "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -783,9 +783,9 @@
    :context-key :ailh-session/service
    :required-services (:session-backend-provider)
    :optional-services (:persistence-service)
-   :consumer-systems ("ailh-control" "ailh-observability"
-                      "ailh-orchestration" "ailh-product-adapter"
-                      "ailh-runtime" "ailh-services" "ailh-skills"
+   :consumer-systems ("ailh-application" "ailh-control"
+                      "ailh-observability" "ailh-orchestration"
+                      "ailh-product-adapter" "ailh-runtime" "ailh-skills"
                       "ailh-workflow")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
@@ -805,9 +805,9 @@
    :context-key :ailh-session/backend
    :required-services (:session-backend-provider)
    :optional-services ()
-   :consumer-systems ("ailh-control" "ailh-orchestration"
-                      "ailh-product-adapter" "ailh-runtime"
-                      "ailh-services")
+   :consumer-systems ("ailh-application" "ailh-control"
+                      "ailh-orchestration" "ailh-product-adapter"
+                      "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -846,8 +846,8 @@
    :context-key :ailh-persistence/service
    :required-services (:persistence-backend-provider)
    :optional-services ()
-   :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration"
-                      "ailh-services" "ailh-session" "ailh-workflow")
+   :consumer-systems ("ailh-agent-lifecycle" "ailh-application"
+                      "ailh-orchestration" "ailh-session" "ailh-workflow")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -887,7 +887,7 @@
    :context-key :ailh-observability/service
    :required-services ()
    :optional-services (:session-persistence)
-   :consumer-systems ("ailh-services")
+   :consumer-systems ("ailh-application")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -1022,8 +1022,8 @@
    :context-key nil
    :required-services ()
    :optional-services ()
-   :consumer-systems ("ailh-services")
-   :composition-systems ()
+   :consumer-systems ()
+   :composition-systems ("ailh-services")
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
    :protected nil

@@ -8814,3 +8814,64 @@ component construction from production boot, and restricting
   124253 production lines; service contracts remain 55 (55 active, 0 reserved,
   0 planned) with 23 protected contracts and 0 boundary/service-contract
   violations.
+
+## ADR-0174: Split application service facade from concrete capability adapters
+
+**Status:** Accepted (AP5-02)
+
+**Context:** AP5-01 moved production runtime/profile composition onto the
+bootstrap host and plugin service contracts, but `ailh-services` still imported
+nine concrete capability/provider packages directly (`ailh-llm`,
+`ailh-llm-providers`, `ailh-session`, `ailh-context`, `ailh-content`,
+`ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, and
+`ailh-persistence`). That mixed host-facing presentation/condition/translation
+responsibilities with concrete capability wiring and blocked replacement of
+providers/services behind the application facade.
+
+**Decision:**
+
+1. Keep `ailh-services` as the host-facing public application facade with its
+   frozen 190-symbol export surface, service-owned conditions, UI error
+   classification, control error translation, profile/control/runtime
+   coordination, and human-command/control-client/console helpers. CLI and
+   protocol consumers continue to use this facade and resolve host control/
+   runtime/session services through `bootstrap-host` contracts.
+2. Add the host/application `ailh-application` package/system under
+   `src/application/` for concrete capability/provider adapter operations:
+   profile provider/routing installation (`providers.lisp`), session backend
+   factories, handle/projection metrics and OTLP session export (`sessions.lisp`),
+   multimodal attachment ingestion (`attachments.lisp`), orchestration plan/
+   todo/goal/job adapters (`orchestration.lisp`), and persistence recovery setup
+   (`recovery.lisp`). It depends only on the nine capability/provider systems,
+   never on services/control/runtime/CLI/product, and signals internal
+   `application-error` conditions for failures that need service translation.
+3. Move only concrete capability wiring out of `ailh-services`; public
+   functions remain in `src/services/` as thin wrappers (`host-composition`,
+   `profile`, `application-profile`, `attachments`, `application-diagnostics`,
+   `application-orchestration`, `application-recovery`) preserving signatures,
+   return values, and public condition classes (for example media attachment
+   rejection still surfaces `invalid-cli-arguments` with the same reason text).
+   `ailh-services` now depends on `ailh-application` plus its host/protocol
+   dependency set and has no concrete capability/provider package imports.
+4. Update package-role guards and service-contract consumer inventories: add
+   `ailh-application` to host/application roles and dependency layers, update
+   capability forbidden targets and package/edge metrics, and attribute
+   core-capability contract consumption to `ailh-application` where the direct
+   interface dependency now lives. Host services resolved through the bootstrap
+   host remain owned/consumed by `ailh-services`.
+5. Add `t/services/services-extraction-tests.lisp` coverage for host
+   `:host/control-host-factory` resolution and adapter error compatibility, and
+   `t/architecture/architecture-tests.lisp` coverage
+   (`ap5-application-services-capability-adapter-split`) enforcing package
+   boundaries, adapter calls, and absence of concrete imports in services.
+
+**Consequences:**
+
+- `ailh-services` public behavior, exports, and error contracts remain
+  compatible while concrete capability/provider coupling is isolated in
+  `ailh-application`; future provider/service replacement can evolve adapter
+  wiring without widening the host-facing facade.
+- Production metrics become 39 packages, 217 edges, 0 cycles, 5888 exports,
+  450 production source files, and 124452 production lines; host/application
+  role count becomes 9 and service contracts remain 55 (55 active, 23
+  protected) with zero boundary/service-contract violations.

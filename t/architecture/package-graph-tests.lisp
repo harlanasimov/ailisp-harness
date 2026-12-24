@@ -79,14 +79,16 @@
                  "ailh-llm-providers" "ailh-observability"
                  "ailh-orchestration" "ailh-persistence" "ailh-security"
                  "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
-    (:application "ailh-boot" "ailh-control" "ailh-management" "ailh-product-adapter"
+    (:application "ailh-application" "ailh-boot" "ailh-control"
+                  "ailh-management" "ailh-product-adapter"
                   "ailh-protocols" "ailh-runtime" "ailh-services")
     (:ui "ailh-cli")
     (:product "ailh-product")))
 
 (defparameter *capability-forbidden-targets*
-  '("ailh-boot" "ailh-control" "ailh-runtime" "ailh-services" "ailh-protocols"
-    "ailh-management" "ailh-cli" "ailh-product"))
+  '("ailh-application" "ailh-boot" "ailh-control" "ailh-runtime"
+    "ailh-services" "ailh-protocols" "ailh-management" "ailh-cli"
+    "ailh-product"))
 
 (defparameter *concrete-adapter-packages*
   '("ailh-llm-providers" "ailh-execution-adapters"))

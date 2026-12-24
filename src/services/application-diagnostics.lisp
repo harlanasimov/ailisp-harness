@@ -132,37 +132,23 @@ endpoint."
           (error 'service-unknown-session :session-id session-id))
         (let* ((projection (application-service-session-projection
                             service session-id))
-               (backend (application-service-session-backend service))
-               (handle (open-session-handle backend session-id :mode :read))
-               (estimated nil)
-               (pressure nil))
-          (unwind-protect
-               (let* ((full (project-session-handle handle
-                                                     :include-messages t
-                                                     :include-trace nil))
-                      (messages (getf full :messages))
-                      (meter (make-token-meter-for-model
-                              (application-service-runtime-budget-registry service)
-                              (or model "default")))
-                      (request (make-completion-request
-                                :model (or model "default")
-                                :messages messages)))
-                 (setf estimated (estimate-request-tokens meter request)
-                       pressure (context-budget-pressure
-                                 (token-meter-budget meter) estimated)))
-            (session-handle-close handle))
-          (setf session-report
-                (list :id session-id
-                      :title (getf summary :title)
-                      :lineage (getf summary :lineage)
-                      :metadata (getf summary :metadata)
-                      :event-count (getf projection :event-count)
-                      :message-count (getf projection :message-count)
-                      :trace-length (getf projection :trace-length)
-                      :token-usage (getf projection :token-usage)
-                      :compaction-state (getf projection :compaction-state)
-                      :estimated-tokens estimated
-                      :pressure pressure)))))
+               (backend (application-service-session-backend service)))
+          (multiple-value-bind (estimated pressure)
+              (application-context-session-metrics
+               backend session-id model
+               (application-service-runtime-budget-registry service))
+            (setf session-report
+                  (list :id session-id
+                        :title (getf summary :title)
+                        :lineage (getf summary :lineage)
+                        :metadata (getf summary :metadata)
+                        :event-count (getf projection :event-count)
+                        :message-count (getf projection :message-count)
+                        :trace-length (getf projection :trace-length)
+                        :token-usage (getf projection :token-usage)
+                        :compaction-state (getf projection :compaction-state)
+                        :estimated-tokens estimated
+                        :pressure pressure))))))
     (list :model model-report
           :prompt prompt-report
           :session session-report)))
@@ -170,18 +156,13 @@ endpoint."
 (defun application-service-export-otlp
     (service session-id &key endpoint headers (signal :logs) (max-records 100))
   "Export collected telemetry through SERVICE's OTLP bridge."
-  (let* ((backend (application-service-session-backend service))
-         (handle (open-session-handle backend session-id :mode :read)))
-    (unwind-protect
-         (let ((exporter (make-otlp-exporter
-                          :endpoint endpoint
-                          :headers headers
-                          :max-records-per-request max-records)))
-           (ecase signal
-             (:logs (otlp-export-session-handle exporter handle))
-             (:traces (otlp-export-session-handle-traces exporter handle))
-             (:metrics (otlp-export-session-handle-metrics exporter handle))))
-      (session-handle-close handle))))
+  (application-export-session-otlp
+   (application-service-session-backend service)
+   session-id
+   :endpoint endpoint
+   :headers headers
+   :signal signal
+   :max-records max-records))
 
 (defun application-service-reload (service target)
   "Reload runtime capabilities through SERVICE."

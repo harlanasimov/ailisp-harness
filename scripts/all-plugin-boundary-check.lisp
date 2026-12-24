@@ -33,6 +33,7 @@
     "ailh-product-adapter"
     "ailh-protocols"
     "ailh-runtime"
+    "ailh-application"
     "ailh-services")
   "Current host/application composition packages; capability, protocol, and
 plugin packages must not import these. Some entries are transitional target

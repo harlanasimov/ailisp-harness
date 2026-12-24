@@ -636,6 +636,31 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP5-02:
+
+- Split concrete capability/provider adapter responsibilities out of
+  `ailh-services` into the host/application `ailh-application` system/package
+  (`src/application/`: `providers`, `sessions`, `attachments`, `orchestration`,
+  `recovery`). `ailh-services` keeps its 190-symbol host-facing public facade,
+  service-owned conditions/error classification, and control-error translation,
+  and now depends on `ailh-application` instead of `ailh-llm`,
+  `ailh-llm-providers`, `ailh-session`, `ailh-context`, `ailh-content`,
+  `ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, and
+  `ailh-persistence`.
+- Application adapters preserve public behavior and errors through wrapper
+  translation (`application-error` to `invalid-cli-arguments`, unchanged
+  session metrics/OTLP/recovery/provider/routing outputs); direct
+  `:host/control-host-factory` resolution and host-service routing remain
+  unchanged for CLI/control callers.
+- Updated host/application role and layer guards, service-contract consumer
+  attribution, package/system boundary checks, and docs. Added
+  `t/services/services-extraction-tests.lisp` host/adapter/error compatibility
+  tests and
+  `t/architecture/architecture-tests.lisp` `ap5-application-services-capability-adapter-split`.
+  Production metrics become 39 packages, 217 edges, 0 cycles, 5888 exports,
+  450 source files, and 124452 lines (`ailh-application` 23 exports); service
+  contracts remain 55 (55 active, 23 protected).
+
 Delivered AP5-01:
 
 - Kept `ailh-runtime` as a host assembly coordinator rather than adding a core
@@ -1102,7 +1127,7 @@ bootstrap host plus plugin tree the default runtime path.
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | AP5-01 | Decide whether runtime is a host assembly coordinator or a core runtime plugin; remove hardwired `make-runtime` construction of replaceable core components from production paths; keep `runtime-capability-registry` only as a compatibility bridge. | P0 | L | AP4 | Production boot no longer directly constructs all core services; consumers resolve services through contracts; legacy profile behavior stays compatible. | Done |
-| AP5-02 | Split `ailh-services` responsibilities into host-facing application services and/or application plugins; preserve public service APIs while removing dependencies on concrete capability classes. | P1 | L | AP5-01 | CLI/control calls use host/service resolution; architecture guards show no forbidden edges; public behavior and errors remain compatible. | Planned |
+| AP5-02 | Split `ailh-services` responsibilities into host-facing application services and/or application plugins; preserve public service APIs while removing dependencies on concrete capability classes. | P1 | L | AP5-01 | CLI/control calls use host/service resolution; architecture guards show no forbidden edges; public behavior and errors remain compatible. | Done |
 | AP5-03 | Route control, ACP, Emacs, and CLI entrypoints through the bootstrap host; expose plugin tree, service providers, waiting reasons, effective config, and health through public inspect/diagnostics. | P1 | L | AP5-02 | `run`, `chat`, `serve`, control, and Emacs workflows pass; existing wire schemas remain compatible; `--dump-config` shows the effective tree. | Planned |
 | AP5-04 | Add compatibility adapters and deprecation diagnostics for old profile fields, `plugin-directory`, and `runtime-capability-plugin`; define removal conditions and a migration window. | P1 | M | AP5-03 | Existing examples boot and report migration guidance; new examples use plugin rows/tree; docs define the deprecation path. | Planned |
 | AP5-05 | Migrate examples and user/developer docs to the new composition model, including equity-research, market-mcp, live-acceptance-deepseek, and hello plugin examples. | P1 | M | AP5-04 | Profile examples and plugin docs use the new tree; docs check passes; developers can add core and extension plugins from the guide. | Planned |

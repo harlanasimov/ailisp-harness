@@ -251,17 +251,6 @@ Binary, NUL-containing, invalid-UTF-8, and oversized files are rejected."
 
 ;;; Multimodal image/file attachments
 
-(defun %service-multimodal-attachment-record (attachment canonical source roots)
-  "Build a safe attachment record from parsed multimodal input."
-  (list :name (or (attachment-name attachment) (file-namestring canonical))
-        :path (enough-namestring canonical (first roots))
-        :bytes (attachment-size attachment)
-        :source source
-        :kind (attachment-kind attachment)
-        :attachment-id (attachment-id attachment)
-        :locator (attachment-locator attachment)
-        :media-type (attachment-media-type attachment)))
-
 (defun service-ingest-media-attachments (store image-paths file-paths config)
   "Ingest bounded IMAGE-PATHS and FILE-PATHS into attachment STORE.
 
@@ -279,29 +268,17 @@ enforced by the attachment store. Duplicate paths/content are deduplicated."
                (unless (gethash path-key seen-paths)
                  (setf (gethash path-key seen-paths) t)
                  (handler-case
-                     (let* ((attachment
-                              (attachment-store-ingest-file
-                               store canonical
-                               :kind kind
-                               :name (file-namestring canonical)))
-                            (id (attachment-id attachment)))
-                       (unless (gethash id seen-ids)
-                         (setf (gethash id seen-ids) t)
-                         (push (if (eq kind :image)
-                                   (attachment-to-image-block attachment :include-data t)
-                                   (attachment-to-file-block attachment :include-data t))
-                               blocks)
-                         (push (%service-multimodal-attachment-record
-                                attachment canonical source roots)
-                               records)))
-                   (attachment-error (condition)
+                     (multiple-value-bind (block record)
+                         (application-ingest-file-attachment
+                          store canonical kind source roots raw-path)
+                       (let ((id (getf record :attachment-id)))
+                         (unless (gethash id seen-ids)
+                           (setf (gethash id seen-ids) t)
+                           (push block blocks)
+                           (push record records))))
+                   (application-error (condition)
                      (error 'invalid-cli-arguments
-                            :reason (format nil "Attachment ~A rejected: ~A"
-                                            raw-path condition)))
-                   (error (condition)
-                     (error 'invalid-cli-arguments
-                            :reason (format nil "Could not read attachment ~A: ~A"
-                                            raw-path condition))))))))
+                            :reason (application-error-reason condition))))))))
       (dolist (path image-paths)
         (ingest path :image :image-flag))
       (dolist (path file-paths)

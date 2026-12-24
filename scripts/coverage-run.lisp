@@ -37,6 +37,7 @@
                       "ailh-runtime"
                       "ailh-management"
                       "ailh-control"
+                      "ailh-application"
                       "ailh-services"
                       "ailh-protocols"
                       "ailh-cli"
