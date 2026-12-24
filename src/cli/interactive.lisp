@@ -76,7 +76,7 @@
 (defmethod cli-ui-write-line ((renderer cli-event-renderer) text &key kind)
   (when (or (cli-renderer-status-p renderer)
             (member kind '(:approval :question :error :cancel :cancelled
-                           :orchestration)
+                           :warning :orchestration)
                     :test #'eq))
     (%ui-write-line (cli-renderer-error-output renderer) text)))
 

@@ -4888,6 +4888,13 @@ runtime, and capability modules never import it.
   registry/executor with sandbox policy and approval policy, and starts MCP/LSP
   managers. Per-server manager errors are isolated and reported by
   `runtime-diagnostics`; `runtime-close` closes managers idempotently.
+  `runtime-diagnostics` includes a `:readiness` summary (per-MCP status,
+  usable/ready flags, reason/message; web fetch/search status, credential env
+  availability boolean, network policy and degradation reason) and adds
+  non-ready MCP servers or configured-but-unready search backends to `:issues`
+  without exposing credential values. CLI `run`/`chat` print `[diagnostic]`
+  warnings from those issues before starting, and `diagnostics summary` /
+  `health` provide readable readiness views.
   MCP server instructions are registered into the shared prompt registry.
 - Runtime context keys expose the runtime, tool registry, and tool executor
   (`context-runtime`, `context-runtime-tool-registry`,
@@ -4970,9 +4977,11 @@ unpopulated unless a caller explicitly registers tools.
   store, making M10 spill artifacts available to agents.
 - **Observability** — built-ins reuse permission/sandbox/approval/side-effect
   audit events, side-effect intent checkpoints, executor metrics, and context
-  governor spill. `runtime-diagnostics` includes sanitized `:web` policy and
-  registered tools; Profile v2 dumps include `:web` without environment/header
-  values.
+  governor spill. `runtime-diagnostics` includes sanitized `:web` policy,
+  registered tools, and `:readiness`/`:issues` diagnostics for MCP servers and
+  web fetch/search degradation (credential env availability is reported as a
+  boolean, never a value); Profile v2 dumps include `:web` without
+  environment/header values.
 
 Known M20 limits: `grep` regex is a small subset, `glob`/`grep` skip symlinks,
 shell execution is one-shot without PTY/job control or per-child executable

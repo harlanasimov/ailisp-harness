@@ -51,7 +51,7 @@ Usage:
   ailisp-harness [--profile FILE] plugin restart ID
   ailisp-harness [--profile FILE] [--plugin-dir DIR] health [--json]
   ailisp-harness [--profile FILE] reload [all|skills|mcp|lsp]
-  ailisp-harness [--profile FILE] diagnostics [report]
+  ailisp-harness [--profile FILE] diagnostics [report|summary]
   ailisp-harness errors
   ailisp-harness [--profile FILE] run [--session ID|--session-id ID|--continue] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
   ailisp-harness [--profile FILE] chat [--session ID|--session-id ID|--pick-session|--continue] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
@@ -251,15 +251,20 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
          (multiple-value-bind (profile service)
              (%cli-resolve-profile-and-service context options)
            (declare (ignore profile))
-           (let* ((report-p (and (second positional)
-                                 (string= (second positional) "report")))
-                  (result (%cli-request service
-                                        (if report-p :diagnostics/report :diagnostics)
-                                        nil
-                                        :error-exit +exit-config+)))
-             (%print-data output
-                          (application-service-append-runtime-diagnostics
-                           service result :report-p report-p))))
+           (let* ((subcommand (second positional))
+                  (report-p (and subcommand (string= subcommand "report")))
+                  (summary-p (and subcommand (string= subcommand "summary"))))
+             (when (and subcommand (not (or report-p summary-p)))
+               (%usage-error "diagnostics supports the report or summary subcommand."))
+             (let* ((result (%cli-request service
+                                          (if report-p :diagnostics/report :diagnostics)
+                                          nil
+                                          :error-exit +exit-config+))
+                    (full (application-service-append-runtime-diagnostics
+                           service result :report-p report-p)))
+               (if summary-p
+                   (%print-text output (cli-format-diagnostics-summary full))
+                   (%print-data output full)))))
          +exit-ok+)
         ((string= command "errors")
          (%print-data output (application-service-error-code-reference))

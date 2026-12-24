@@ -363,7 +363,7 @@ keys in the profile or wrapper file.
 ```
 
 Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-19586 FiveAM checks (19584 pass, 2 opt-in live-provider skips), 7 Emacs ERT
+19632 FiveAM checks (19630 pass, 2 opt-in live-provider skips), 7 Emacs ERT
 tests, coverage gate (66.8%), and reproducible release checks. The suite
 includes focused acceptance, live-acceptance, market-MCP health, docs
 consistency, repository compliance, property, portability, stress, and

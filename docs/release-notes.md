@@ -1,5 +1,33 @@
 # Release Notes
 
+## Unreleased — Search/fetch and MCP readiness diagnostics
+
+### Added
+
+- Extended `runtime-diagnostics` with `:readiness` for MCP servers (`:id`,
+  `:status`, `:ready-p`, `:lazy-p`, `:usable-p`, `:degraded-p`, `:reason`,
+  `:message`) and web tools (`:fetch` / `:search` status, backend, network
+  policy, credential env name and availability boolean, degradation reason) and
+  added degraded MCP/web-search entries to `:issues`. Existing MCP single-server
+  failure isolation is preserved; credential values are never exposed.
+- Added CLI `diagnostics summary` readable output, included web readiness in
+  `health` text output, and made `run`/`chat` print `[diagnostic]` warnings
+  before starting when MCP servers or a configured search backend are not ready
+  (for example missing secret env vars or network policy disabled), directing
+  users to `diagnostics summary`. Default intentionally-unconfigured web search
+  (`:search-backend :none`) and disabled web tools remain quiet and do not mark
+  health degraded.
+
+### Verification
+
+- Runtime tests cover missing/present search credential readiness, secret
+  redaction, injected search function readiness, default unconfigured/network
+  status without false degradation, and MCP readiness fields. CLI tests cover
+  `diagnostics summary` output and startup warnings on a degraded runtime.
+- `./scripts/check.sh` passes with zero compiler warnings, 19632 FiveAM checks
+  (19630 pass, 2 opt-in live-provider skips, 0 failures), 7 Emacs ERT tests,
+  coverage gate (66.8%), and reproducible release checks.
+
 ## Unreleased — Web search backends, filters, and profile validation
 
 ### Added

@@ -347,6 +347,21 @@
              (is (find "bad" (getf diagnostics :issues)
                        :key (lambda (issue) (getf issue :id))
                        :test #'string=))
+             (let* ((readiness (getf diagnostics :readiness))
+                    (mcp-readiness (getf readiness :mcp))
+                    (good-ready (find "good" mcp-readiness
+                                      :key (lambda (entry) (getf entry :id))
+                                      :test #'string=))
+                    (bad-ready (find "bad" mcp-readiness
+                                     :key (lambda (entry) (getf entry :id))
+                                     :test #'string=)))
+               (is (not (getf readiness :ok)))
+               (is (eq :ready (getf good-ready :status)))
+               (is (getf good-ready :usable-p))
+               (is (eq :error (getf bad-ready :status)))
+               (is (eq :startup-error (getf bad-ready :reason)))
+               (is (search "mcp server bad"
+                           (string-downcase (or (getf bad-ready :message) "")))))
              (is (member :MCP__GOOD__ECHO tools))
              (is (not (member :MCP__GOOD__ADD tools)))
              (is (eq :ready (getf lsp :status)))

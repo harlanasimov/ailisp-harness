@@ -166,6 +166,19 @@
           (format stream "  ~A [~A] ready=~A~@[ error=~A~]~%"
                   (getf entry :id) (getf entry :status)
                   (getf entry :ready-p) (getf entry :last-error))))
+      (let* ((readiness (getf diagnostics :readiness))
+             (web (and readiness (getf readiness :web))))
+        (when web
+          (let ((fetch (getf web :fetch))
+                (search (getf web :search)))
+            (format stream "Web readiness: fetch=~A~@[ (~A)~] search=~A~@[ backend=~A~]~@[ reason=~A~]~%"
+                    (getf fetch :status) (getf fetch :reason)
+                    (getf search :status) (getf search :backend)
+                    (getf search :reason))
+            (when (getf fetch :message)
+              (format stream "  web_fetch: ~A~%" (getf fetch :message)))
+            (when (and (getf search :degraded-p) (getf search :message))
+              (format stream "  web_search: ~A~%" (getf search :message))))))
       (when (getf kernel :available-p)
         (format stream "Kernel: ~A plugins=~D~%"
                 (getf kernel :state) (length (getf kernel :plugins)))

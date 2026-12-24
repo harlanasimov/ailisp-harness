@@ -212,25 +212,171 @@ session creation/checkpointing remains host-owned."
     :agent-manager (and (runtime-agent-manager runtime)
                         (agent-manager-report (runtime-agent-manager runtime))))))
 
+(defun %runtime-environment-credential-available-p (env-name)
+  (and (stringp env-name)
+       (plusp (length env-name))
+       (handler-case
+           (let ((value (environment-variable env-name)))
+             (and (stringp value) (plusp (length value))))
+         (error () nil))))
+
+(defun %runtime-web-backend-name (backend)
+  (if backend (symbol-name backend) "NONE"))
+
+(defun %runtime-web-readiness (runtime)
+  "Return sanitized readiness information for web fetch and search."
+  (let* ((config (runtime-config runtime))
+         (web (runtime-config-web config))
+         (enabled-p (web-config-enabled-p web))
+         (backend (web-config-search-backend web))
+         (endpoint (web-config-search-endpoint web))
+         (env-name (web-config-search-api-key-env web))
+         (network-allowed-p
+           (or (eq (runtime-config-sandbox-mode config) :danger-full-access)
+               (runtime-config-allow-network-p config)))
+         (tool-names (mapcar #'%runtime-name-string
+                             (tool-registry-ids (runtime-tool-registry runtime))))
+         (fetch-tool-available-p (not (null (member "WEB_FETCH" tool-names :test #'string=))))
+         (search-tool-available-p (not (null (member "WEB_SEARCH" tool-names :test #'string=))))
+         (injected-p (not (null (runtime-web-search-function-p runtime))))
+         (credential-available-p
+           (and (member backend '(:tavily :brave) :test #'eq)
+                (%runtime-environment-credential-available-p env-name)))
+         (fetch
+           (cond
+             ((not enabled-p)
+              (list :status :disabled :ready-p nil :degraded-p nil
+                    :reason :web-disabled
+                    :message "Web tools are disabled by :WEB :ENABLED NIL."))
+             ((not fetch-tool-available-p)
+              (list :status :disabled :ready-p nil :degraded-p nil
+                    :reason :tool-disabled
+                    :message "web_fetch is disabled by :ENABLED-TOOLS/:DISABLED-TOOLS."))
+             ((not network-allowed-p)
+              (list :status :network-disabled :ready-p nil :degraded-p nil
+                    :reason :network-disabled
+                    :message "Network access is disabled (:ALLOW-NETWORK-P NIL or sandbox mode); web_fetch calls will be denied by sandbox policy."))
+             (t
+              (list :status :ready :ready-p t :degraded-p nil :reason nil
+                    :message "web_fetch is ready."))))
+         (search
+           (append
+            (list :backend backend
+                  :credential-env env-name
+                  :credential-available-p credential-available-p
+                  :injected-function-p injected-p
+                  :network-allowed-p network-allowed-p)
+            (cond
+              ((not enabled-p)
+               (list :status :disabled :ready-p nil :degraded-p nil
+                     :reason :web-disabled
+                     :message "Web tools are disabled by :WEB :ENABLED NIL."))
+              ((not search-tool-available-p)
+               (list :status :disabled :ready-p nil :degraded-p nil
+                     :reason :tool-disabled
+                     :message "web_search is disabled by :ENABLED-TOOLS/:DISABLED-TOOLS."))
+              (injected-p
+               (if network-allowed-p
+                   (list :status :ready :ready-p t :degraded-p nil
+                         :reason :injected-function
+                         :message "web_search uses an injected search function.")
+                   (list :status :degraded :ready-p nil :degraded-p t
+                         :reason :network-disabled
+                         :message "web_search has an injected search function but network access is disabled; calls will be denied by sandbox policy.")))
+              ((eq backend :none)
+               (list :status :unconfigured :ready-p nil :degraded-p nil
+                     :reason :backend-none
+                     :message "Web search backend is :NONE; configure :TAVILY or :BRAVE with :SEARCH-ENDPOINT and :SEARCH-API-KEY-ENV, inject :WEB-SEARCH-FUNCTION, or add a search MCP server."))
+              ((or (null endpoint) (null env-name))
+               (list :status :degraded :ready-p nil :degraded-p t
+                     :reason :backend-incomplete
+                     :message (format nil "Web search backend ~A is configured but :SEARCH-ENDPOINT or :SEARCH-API-KEY-ENV is missing."
+                                      (%runtime-web-backend-name backend))))
+              ((not network-allowed-p)
+               (list :status :degraded :ready-p nil :degraded-p t
+                     :reason :network-disabled
+                     :message (format nil "Web search backend ~A is configured but network access is disabled (:ALLOW-NETWORK-P NIL or sandbox mode)."
+                                      (%runtime-web-backend-name backend))))
+              ((not credential-available-p)
+               (list :status :degraded :ready-p nil :degraded-p t
+                     :reason :credential-missing
+                     :message (format nil "Web search backend ~A is not ready: credential environment variable ~A is not set."
+                                      (%runtime-web-backend-name backend) env-name)))
+              (t
+               (list :status :ready :ready-p t :degraded-p nil :reason nil
+                     :message (format nil "Web search backend ~A is ready."
+                                      (%runtime-web-backend-name backend))))))))
+    (list :enabled-p enabled-p
+          :network-allowed-p network-allowed-p
+          :web-fetch-tool-available-p fetch-tool-available-p
+          :web-search-tool-available-p search-tool-available-p
+          :fetch fetch
+          :search search)))
+
+(defun %runtime-mcp-readiness (mcp)
+  (mapcar
+   (lambda (entry)
+     (let* ((status (getf entry :status))
+            (ready-p (not (null (getf entry :ready-p))))
+            (lazy-p (eq status :lazy))
+            (usable-p (or ready-p lazy-p))
+            (degraded-p (not usable-p))
+            (reason (cond
+                      (ready-p nil)
+                      (lazy-p :lazy-loading)
+                      ((eq status :error) :startup-error)
+                      (t :not-ready)))
+            (message (cond
+                       (ready-p nil)
+                       (lazy-p "Tools load on demand.")
+                       ((eq status :error)
+                        (or (getf entry :last-error)
+                            "MCP server failed to start."))
+                       (t
+                        (format nil "MCP server status is ~(~A~)." status)))))
+       (list :id (getf entry :id)
+             :status status
+             :ready-p ready-p
+             :lazy-p lazy-p
+             :usable-p usable-p
+             :degraded-p degraded-p
+             :reason reason
+             :message message)))
+   mcp))
+
 (defun runtime-diagnostics (runtime)
   "Return deterministic, safe diagnostics for RUNTIME and its managers."
   (check-type runtime runtime)
   (let* ((mcp (%runtime-sanitize-mcp-diagnostics (runtime-mcp-manager runtime)))
          (lsp (%runtime-sanitize-lsp-diagnostics (runtime-lsp-manager runtime)))
+         (mcp-readiness (%runtime-mcp-readiness mcp))
+         (web-readiness (%runtime-web-readiness runtime))
+         (web-search (getf web-readiness :search))
          (issues
            (append
             (loop for entry in mcp
-                  when (eq (getf entry :status) :error)
+                  for status = (getf entry :status)
+                  unless (member status '(:ready :lazy :stopped) :test #'eq)
                     collect (list :kind :mcp
                                   :id (getf entry :id)
-                                  :issue :startup-error
-                                  :message (getf entry :last-error)))
+                                  :issue (if (eq status :error)
+                                             :startup-error
+                                             :not-ready)
+                                  :status status
+                                  :message (or (getf entry :last-error)
+                                               (format nil "MCP server status is ~(~A~)."
+                                                       status))))
             (loop for entry in lsp
                   when (eq (getf entry :status) :error)
                     collect (list :kind :lsp
                                   :id (getf entry :id)
                                   :issue :startup-error
-                                  :message (getf entry :last-error))))))
+                                  :message (getf entry :last-error)))
+            (when (getf web-search :degraded-p)
+              (list (list :kind :web-search
+                          :id (getf web-search :backend)
+                          :issue (getf web-search :reason)
+                          :message (getf web-search :message)))))))
     (list :ok (null issues)
           :closed-p (%runtime-closed-p runtime)
           :workspace-root (namestring (runtime-config-workspace-root
@@ -254,6 +400,9 @@ session creation/checkpointing remains host-owned."
           :bundles (runtime-bundle-report runtime)
           :orchestration (runtime-orchestration-report runtime)
           :web (web-config-effective-plist (runtime-config-web (runtime-config runtime)))
+          :readiness (list :ok (null issues)
+                           :mcp mcp-readiness
+                           :web web-readiness)
           :attachments (attachment-store-summary (runtime-attachment-store runtime))
           :execution (advanced-execution-report (runtime-execution runtime))
           :execution-service

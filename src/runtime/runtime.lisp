@@ -26,6 +26,8 @@
                       :reader runtime-execution-service)
    (tool-registry :initarg :tool-registry :reader runtime-tool-registry)
    (tool-executor :initarg :tool-executor :reader runtime-tool-executor)
+   (web-search-function-p :initarg :web-search-function-p :initform nil
+                          :reader runtime-web-search-function-p)
    (mcp-manager :initarg :mcp-manager :initform nil :reader runtime-mcp-manager)
    (mcp-sampling-handler :initarg :mcp-sampling-handler :initform nil
                          :reader runtime-mcp-sampling-handler)
@@ -545,6 +547,7 @@
                                  :execution-service effective-execution-service
                                  :tool-registry tool-registry
                                  :tool-executor tool-executor
+                                 :web-search-function-p (not (null web-search-function))
                                  :mcp-manager mcp-manager
                                  :mcp-sampling-handler effective-mcp-sampling-handler
                                  :lsp-manager lsp-manager

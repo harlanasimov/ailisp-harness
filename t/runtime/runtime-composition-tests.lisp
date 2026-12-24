@@ -505,3 +505,104 @@
           (when runtime
             (ailh-kernel:with-cleanup-errors-ignored
               (runtime-close runtime))))))))
+
+(test runtime-web-readiness-diagnostics
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (home (merge-pathnames "home/" directory))
+           (base-env (list (cons "HOME" (namestring home))
+                           (cons "XDG_CONFIG_HOME" (namestring (merge-pathnames "config/" home)))
+                           (cons "XDG_DATA_HOME" (namestring (merge-pathnames "data/" home)))
+                           (cons "XDG_STATE_HOME" (namestring (merge-pathnames "state/" home)))
+                           (cons "XDG_CACHE_HOME" (namestring (merge-pathnames "cache/" home)))))
+           (adapter-missing (make-fake-runtime-adapter :environment base-env))
+           (adapter-ready
+             (make-fake-runtime-adapter
+              :environment (append base-env
+                                   (list (cons "AILH_TEST_WEB_KEY" "super-secret"))))))
+      (ensure-directories-exist workspace)
+      (ensure-directories-exist home)
+      (flet ((config (&key (allow-network-p t)
+                           (web '(:enabled t
+                                  :search-backend :tavily
+                                  :search-endpoint "https://api.tavily.com/search"
+                                  :search-api-key-env "AILH_TEST_WEB_KEY")))
+               (runtime-config-from-profile-plist
+                (list :id "web-readiness"
+                      :workspace-root (namestring workspace)
+                      :workspace-directory (namestring workspace)
+                      :allow-network-p allow-network-p
+                      :web web
+                      :attachment-directory nil
+                      :context '(:artifact-directory nil))
+                :base-directory directory :id "web-readiness")))
+        (flet ((diagnostics-for (runtime-config &optional search-function)
+                 (let ((runtime (make-runtime
+                                 :context (make-context)
+                                 :config runtime-config
+                                 :start-managers nil
+                                 :web-search-function search-function)))
+                   (unwind-protect (runtime-diagnostics runtime)
+                     (runtime-close runtime)))))
+          (with-runtime-adapter (adapter-missing)
+            (let* ((diagnostics (diagnostics-for (config)))
+                   (readiness (getf diagnostics :readiness))
+                   (web (getf readiness :web))
+                   (fetch (getf web :fetch))
+                   (search (getf web :search))
+                   (issue (find :web-search (getf diagnostics :issues)
+                                :key (lambda (entry) (getf entry :kind)))))
+              (is (not (getf diagnostics :ok)))
+              (is (not (getf readiness :ok)))
+              (is (getf fetch :ready-p))
+              (is (eq :degraded (getf search :status)))
+              (is (not (getf search :ready-p)))
+              (is (getf search :degraded-p))
+              (is (eq :credential-missing (getf search :reason)))
+              (is (eq :tavily (getf search :backend)))
+              (is (string= "AILH_TEST_WEB_KEY" (getf search :credential-env)))
+              (is (not (getf search :credential-available-p)))
+              (is (getf search :network-allowed-p))
+              (is (not (null issue)))
+              (is (eq :credential-missing (getf issue :issue)))
+              (is (search "AILH_TEST_WEB_KEY" (getf issue :message)))))
+          (with-runtime-adapter (adapter-missing)
+            (let* ((diagnostics (diagnostics-for
+                                 (config :allow-network-p nil :web nil)))
+                   (readiness (getf diagnostics :readiness))
+                   (web (getf readiness :web)))
+              (is (getf diagnostics :ok))
+              (is (null (getf diagnostics :issues)))
+              (is (getf readiness :ok))
+              (is (eq :network-disabled (getf (getf web :fetch) :status)))
+              (is (eq :unconfigured (getf (getf web :search) :status)))
+              (is (not (getf (getf web :search) :degraded-p)))))
+          (with-runtime-adapter (adapter-ready)
+            (let* ((diagnostics (diagnostics-for (config)))
+                   (readiness (getf diagnostics :readiness))
+                   (web (getf readiness :web))
+                   (search (getf web :search))
+                   (printed
+                     (with-standard-io-syntax
+                       (let ((*print-readably* t)
+                             (*package* (find-package '#:keyword)))
+                         (prin1-to-string diagnostics)))))
+              (is (getf diagnostics :ok))
+              (is (null (getf diagnostics :issues)))
+              (is (eq :ready (getf search :status)))
+              (is (getf search :ready-p))
+              (is (getf search :credential-available-p))
+              (is (not (search "super-secret" printed)))))
+          (with-runtime-adapter (adapter-missing)
+            (let* ((diagnostics
+                     (diagnostics-for
+                      (config :web '(:enabled t :search-backend :none))
+                      (lambda (query limit)
+                        (declare (ignore query limit))
+                        nil)))
+                   (web (getf (getf diagnostics :readiness) :web))
+                   (search (getf web :search)))
+              (is (getf diagnostics :ok))
+              (is (eq :ready (getf search :status)))
+              (is (getf search :ready-p))
+              (is (eq :injected-function (getf search :reason))))))))))

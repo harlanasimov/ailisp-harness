@@ -372,3 +372,74 @@
                            "sessions" "list"))
           (is (zerop code) "memory-override list failed: ~A" error)
           (is (string= "" output)))))))
+
+(test cli-diagnostics-summary-and-run-startup-warnings
+  (cli-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (home (merge-pathnames "home/" directory))
+           (runtime nil)
+           (adapter
+             (make-fake-runtime-adapter
+              :environment
+              (list (cons "HOME" (namestring home))
+                    (cons "XDG_CONFIG_HOME" (namestring (merge-pathnames "config/" home)))
+                    (cons "XDG_DATA_HOME" (namestring (merge-pathnames "data/" home)))
+                    (cons "XDG_STATE_HOME" (namestring (merge-pathnames "state/" home)))
+                    (cons "XDG_CACHE_HOME" (namestring (merge-pathnames "cache/" home)))))))
+      (ensure-directories-exist workspace)
+      (ensure-directories-exist home)
+      (with-runtime-adapter (adapter)
+        (unwind-protect
+             (let* ((context (make-context))
+                    (provider (make-fake-provider :id :fake :responses '("ok")))
+                    (config nil)
+                    (profile nil))
+               (install-provider-registry
+                context (make-provider-registry :providers (list provider)))
+               (setf config
+                     (runtime-config-from-profile-plist
+                      (list :id "diagnostic-cli"
+                            :workspace-root (namestring workspace)
+                            :workspace-directory (namestring workspace)
+                            :allow-network-p t
+                            :web '(:enabled t
+                                   :search-backend :tavily
+                                   :search-endpoint "https://api.tavily.com/search"
+                                   :search-api-key-env "AILH_TEST_MISSING_SEARCH_KEY")
+                            :mcp-servers
+                            (list (list :id "bad"
+                                        :transport :stdio
+                                        :command "/bin/sh"
+                                        :arguments '("-c" "exit 1")
+                                        :timeout 1))
+                            :attachment-directory nil
+                            :context '(:artifact-directory nil))
+                      :base-directory directory
+                      :id "diagnostic-cli"))
+               (setf runtime (make-runtime :context context :config config))
+               (setf profile
+                     (make-headless-profile
+                      :id "diagnostic-cli"
+                      :context context
+                      :kernel (make-kernel :context context)
+                      :session-backend (make-memory-session-backend)
+                      :runtime runtime
+                      :provider-id :fake
+                      :model "fake-model"
+                      :max-turns 2))
+               (multiple-value-bind (code output error)
+                   (cli-run '("diagnostics" "summary") :profile profile)
+                 (is (zerop code) "diagnostics summary failed: ~A" error)
+                 (is (search "Diagnostics: degraded" output))
+                 (is (search "MCP server bad is not ready" output))
+                 (is (search "Web search backend :TAVILY is not ready" output))
+                 (is (search "AILH_TEST_MISSING_SEARCH_KEY" output)))
+               (multiple-value-bind (code output error)
+                   (cli-run '("run" "--no-stream" "hello") :profile profile)
+                 (is (zerop code) "run failed: ~A" error)
+                 (is (string= "ok" (string-trim '(#\Newline) output)))
+                 (is (search "[diagnostic] MCP server bad is not ready" error))
+                 (is (search "[diagnostic] Web search backend :TAVILY is not ready" error))
+                 (is (search "diagnostics summary" error))))
+          (when runtime
+            (ignore-errors (runtime-close runtime))))))))

@@ -16,6 +16,7 @@
                 #:make-lock
                 #:with-lock
                 #:platform-universal-time
+                #:environment-variable
                 #:user-config-directories
                 #:user-state-directory
                 #:user-cache-directory)
@@ -252,6 +253,8 @@
                 #:make-web-config
                 #:web-config-enabled-p
                 #:web-config-search-backend
+                #:web-config-search-endpoint
+                #:web-config-search-api-key-env
                 #:web-config-effective-plist
                 #:builtin-tool-error
                 #:register-builtin-tools)

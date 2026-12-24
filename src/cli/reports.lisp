@@ -258,3 +258,82 @@
               (format stream "~%")))))
     (when (getf result :remote-error)
       (format stream "Remote query error: ~A~%" (getf result :remote-error)))))
+
+(defun %cli-diagnostic-id-string (id)
+  (cond
+    ((keywordp id) (format nil ":~A" (symbol-name id)))
+    ((symbolp id) (symbol-name id))
+    (t (or id "unknown"))))
+
+(defun cli-format-diagnostic-issue (issue)
+  "Format one runtime/CLI diagnostic ISSUE as a readable line."
+  (let ((kind (getf issue :kind))
+        (id (%cli-diagnostic-id-string
+             (or (getf issue :id) (getf issue :plugin-id))))
+        (issue-type (getf issue :issue))
+        (message (getf issue :message)))
+    (case kind
+      (:mcp
+       (format nil "MCP server ~A is not ready (~A)~@[: ~A~]"
+               id issue-type message))
+      (:lsp
+       (format nil "LSP server ~A is not ready (~A)~@[: ~A~]"
+               id issue-type message))
+      (:web-search
+       (format nil "Web search backend ~A is not ready (~A)~@[: ~A~]"
+               id issue-type message))
+      (t
+       (format nil "~A ~A issue (~A)~@[: ~A~]"
+               (or kind "runtime") id issue-type message)))))
+
+(defun cli-format-diagnostics-summary (data)
+  "Format diagnostics DATA (raw diagnostics or report) as readable readiness text."
+  (let* ((runtime (or (getf data :runtime-assembly) (getf data :runtime)))
+         (readiness (and runtime (getf runtime :readiness)))
+         (mcp (and readiness (getf readiness :mcp)))
+         (web (and readiness (getf readiness :web)))
+         (issues (append (copy-list (getf data :issues))
+                         (copy-list (getf (getf data :diagnostics) :issues))
+                         (copy-list (and runtime (getf runtime :issues))))))
+    (with-output-to-string (stream)
+      (format stream "Diagnostics: ~A~%" (if (null issues) "ok" "degraded"))
+      (when readiness
+        (format stream "Readiness: ~A~%"
+                (if (getf readiness :ok) "ok" "degraded"))
+        (if (null mcp)
+            (format stream "MCP servers: none~%")
+            (progn
+              (format stream "MCP servers (~D):~%" (length mcp))
+              (dolist (entry mcp)
+                (format stream "  ~A [~A] ready=~A usable=~A~@[ reason=~A~]~@[ - ~A~]~%"
+                        (%cli-diagnostic-id-string (getf entry :id))
+                        (getf entry :status)
+                        (if (getf entry :ready-p) "yes" "no")
+                        (if (getf entry :usable-p) "yes" "no")
+                        (getf entry :reason)
+                        (getf entry :message)))))
+        (when web
+          (let ((fetch (getf web :fetch))
+                (search (getf web :search)))
+            (format stream "Web fetch: ~A~@[ (~A)~]~@[ - ~A~]~%"
+                    (getf fetch :status)
+                    (getf fetch :reason)
+                    (getf fetch :message))
+            (format stream "Web search: ~A~@[ backend=~A~]~@[ reason=~A~]~@[ env=~A~]~@[ credential=~A~]~@[ - ~A~]~%"
+                    (getf search :status)
+                    (and (getf search :backend)
+                         (%cli-diagnostic-id-string (getf search :backend)))
+                    (getf search :reason)
+                    (getf search :credential-env)
+                    (cond
+                      ((null (getf search :credential-env)) "not-required")
+                      ((getf search :credential-available-p) "available")
+                      (t "missing"))
+                    (getf search :message)))))
+      (if (null issues)
+          (format stream "Issues: none~%")
+          (progn
+            (format stream "Issues (~D):~%" (length issues))
+            (dolist (issue issues)
+              (format stream "  - ~A~%"
+                      (cli-format-diagnostic-issue issue))))))))

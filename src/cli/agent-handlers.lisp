@@ -25,6 +25,21 @@
       (%cli-continue-session-id service)
       (getf options :session)))
 
+(defun %cli-present-runtime-diagnostics (service renderer)
+  "Show degraded-component diagnostics before a run/chat begins."
+  (let* ((diagnostics (application-service-runtime-diagnostics service))
+         (issues (getf diagnostics :issues)))
+    (when issues
+      (dolist (issue issues)
+        (cli-ui-write-line
+         renderer
+         (format nil "[diagnostic] ~A" (cli-format-diagnostic-issue issue))
+         :kind :warning))
+      (cli-ui-write-line
+       renderer
+       "[diagnostic] Degraded components may cause tool failures; run `diagnostics summary` for details."
+       :kind :warning))))
+
 (defun %run-prompt (context service profile session-id prompt &key attachments content-blocks)
   (let* ((options (cli-context-options context))
          (provider-id (or (%symbol-from-option (getf options :provider-id))
@@ -55,6 +70,7 @@
                                       :session-id effective-session-id
                                       :renderer renderer
                                       :cancel-state cancel-state)))
+      (%cli-present-runtime-diagnostics service renderer)
       (application-service-create-agent
        service
        :id (cli-session-agent-id session)
@@ -270,7 +286,8 @@
                                       (and effective (getf effective :approval-policy))))
         (cli-tui-enter renderer))
       (when (getf options :compact)
-        (%cli-compact-with-events service agent-id renderer "CLI --compact option.")))
+        (%cli-compact-with-events service agent-id renderer "CLI --compact option."))
+      (%cli-present-runtime-diagnostics service renderer))
     (unwind-protect
          (call-with-cli-sigint-handler
           (lambda ()

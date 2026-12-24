@@ -9,6 +9,17 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Added `:readiness` diagnostics to `runtime-diagnostics` and `runtime-health-report`:
+  per-MCP-server status/ready/usable/reason/message entries plus web fetch and
+  search readiness (backend, credential-env availability as a boolean, network
+  policy, degradation reason, and missing-credential/network issues without
+  exposing secret values).
+- Added CLI `diagnostics summary`, enhanced `health` output with web readiness,
+  and added startup `[diagnostic]` warnings in `run`/`chat` for non-ready MCP
+  servers and configured-but-degraded search backends (pointing to
+  `diagnostics summary`) so degradation is visible before the model encounters
+  tool errors.
+
 - Added `:brave` as a built-in web search backend alongside `:tavily`, with
   backend-specific request mapping and a documented read-only search MCP
   alternative.
