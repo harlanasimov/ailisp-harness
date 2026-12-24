@@ -10,6 +10,7 @@ dependencies.
 Related documents:
 
 - [All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md)
+- [All-Plugin Service Contract Inventory](service-contract-inventory.md) / [`service-contracts.sexp`](service-contracts.sexp)
 - [ADR-0155: Adopt All-Plugin Architecture target boundaries](architecture-decisions.md#adr-0155-adopt-all-plugin-architecture-target-boundaries)
 - [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
 - [Package Dependency Graph](package-dependencies.md)
@@ -106,6 +107,16 @@ Coverage check: 37/37 ASDF files and 42/42 packages are mapped; 32/32
 production module systems have a target role and at least one migration task.
 
 ## 3. Service contract inventory
+
+The AP3-01 finalized canonical service contract inventory (IDs, contract
+versions, interface/system ownership, implementation systems, provider plugins,
+context keys, required/optional dependencies, consumer systems, protected
+metadata, and event names) is in
+[Service Contract Inventory](service-contract-inventory.md), with the
+machine-readable source of truth in
+[`docs/service-contracts.sexp`](service-contracts.sexp). The guard
+`./scripts/check-all-plugin-boundaries.sh` validates the inventory against the
+package graph. Sections 3.1 and 3.2 below remain the AP0-02 discovery baseline.
 
 ### 3.1 Current runtime capability contracts
 
@@ -298,6 +309,11 @@ adapter):
   [All-Plugin Architecture Compatibility Matrix](all-plugin-compatibility-matrix.md);
   every migration task references the applicable surfaces and classification
   rules.
+- [x] AP3-01 finalized canonical service contract inventory recorded in
+  [Service Contract Inventory](service-contract-inventory.md) /
+  [`service-contracts.sexp`](service-contracts.sexp), validated by the
+  all-plugin boundary guard (28 contracts, 0 implementation-boundary
+  violations).
 
 ## 6. Decisions carried into later tasks
 

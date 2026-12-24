@@ -50,6 +50,33 @@
    (format nil "(defpackage #:~A~%  (:use #:cl)~%~{  ~A~%~})~%"
            name options)))
 
+(defun %all-plugin-boundary-contract-form
+    (id &key owner interface implementations consumers required)
+  (list :id id
+        :contract-version "1.0"
+        :status :active
+        :kind :core-service
+        :category nil
+        :owner-system owner
+        :interface-system interface
+        :implementation-systems implementations
+        :provider-plugin nil
+        :context-key nil
+        :required-services required
+        :optional-services nil
+        :consumer-systems consumers
+        :composition-systems nil
+        :events '(:kernel/service-available)
+        :protected nil
+        :permissions nil
+        :notes nil))
+
+(defun %all-plugin-boundary-write-contracts (directory contracts)
+  (%all-plugin-boundary-write-file
+   directory "docs/service-contracts.sexp"
+   (format nil "(:schema :ailh-service-contract-inventory-v1~% :schema-version 1~% :contracts ~S)~%"
+           contracts)))
+
 (test all-plugin-boundary-guard-passes-repository
   (multiple-value-bind (code output error-output)
       (%run-all-plugin-boundary-check nil)
@@ -58,8 +85,86 @@
     (is (search "Roles: protocol=10 host/application=8 core=18 protocol/provider=2 plugin=1" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
+    (is (search "Service contracts: 28 (active=15, reserved=8, planned=5)" output))
+    (is (search "Service contract dependency cycles: none" output))
     (is (search "Violations: none" output))
     (is (string= "" error-output))))
+
+(test all-plugin-boundary-guard-rejects-service-contract-implementation-edge
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-package directory "src/ailh-llm/package.lisp"
+                                        "ailh-llm"
+                                        "(:import-from #:ailh-platform #:x)")
+    (%all-plugin-boundary-write-package directory "src/ailh-llm-providers/package.lisp"
+                                        "ailh-llm-providers"
+                                        "(:import-from #:ailh-llm #:x)")
+    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
+                                        "ailh-runtime"
+                                        "(:import-from #:ailh-llm #:x)"
+                                        "(:import-from #:ailh-llm-providers #:x)")
+    (%all-plugin-boundary-write-contracts
+     directory
+     (list (%all-plugin-boundary-contract-form
+            :model-gateway
+            :owner "ailh-llm"
+            :interface "ailh-llm"
+            :implementations '("ailh-llm-providers")
+            :consumers '("ailh-runtime"))))
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "service-contract-consumer-implementation-boundary" output))
+      (is (search "ailh-runtime -> ailh-llm-providers" output))
+      (is (search "[contract model-gateway]" output))
+      (is (string= "" error-output)))))
+
+(test all-plugin-boundary-guard-rejects-service-contract-interface-edge
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-package directory "src/ailh-llm/package.lisp"
+                                        "ailh-llm")
+    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
+                                        "ailh-runtime"
+                                        "(:import-from #:ailh-platform #:x)")
+    (%all-plugin-boundary-write-contracts
+     directory
+     (list (%all-plugin-boundary-contract-form
+            :model-gateway
+            :owner "ailh-llm"
+            :interface "ailh-llm"
+            :consumers '("ailh-runtime"))))
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "service-contract-consumer-interface-boundary" output))
+      (is (search "ailh-runtime -> ailh-llm" output))
+      (is (string= "" error-output)))))
+
+(test all-plugin-boundary-guard-rejects-service-contract-cycle
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-contracts
+     directory
+     (list (%all-plugin-boundary-contract-form
+            :a
+            :owner "ailh-platform"
+            :interface "ailh-platform"
+            :required '(:b))
+           (%all-plugin-boundary-contract-form
+            :b
+            :owner "ailh-platform"
+            :interface "ailh-platform"
+            :required '(:a))))
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "Service contract dependency cycles: 1" output))
+      (is (search "a -> b -> a" output))
+      (is (string= "" error-output)))))
 
 (test all-plugin-boundary-guard-rejects-plugin-host-import
   (%all-plugin-boundary-with-temp-dir (directory)

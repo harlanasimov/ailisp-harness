@@ -631,10 +631,42 @@ core plugins and reuse one template across capabilities.
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| AP3-01 | Audit and finalize service contracts: interface/system ownership, service IDs, contract versions, event names, required/optional dependencies, and consumer dependencies that avoid concrete implementation packages. | P1 | M | AP1, AP2 | A contract inventory exists; consumers depend only on protocol/interface systems; architecture guards verify no implementation edge. | Planned |
+| AP3-01 | Audit and finalize service contracts: interface/system ownership, service IDs, contract versions, event names, required/optional dependencies, and consumer dependencies that avoid concrete implementation packages. | P1 | M | AP1, AP2 | A contract inventory exists; consumers depend only on protocol/interface systems; architecture guards verify no implementation edge. | Done |
 | AP3-02 | Implement pilot core plugins for observability, skills, and the LLM gateway, plus at least one provider plugin; use shared config specs, plugin scope/effects, health, and diagnostics. | P1 | L | AP3-01 | At least three capabilities are provided by built-in core plugins, can be disabled/replaced via profile, and preserve existing behavior. | Planned |
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Planned |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Planned |
+
+Delivered AP3-01:
+
+- Added the canonical service contract inventory in
+  [Service Contract Inventory](service-contract-inventory.md) and the
+  machine-readable [`docs/service-contracts.sexp`](service-contracts.sexp)
+  covering 28 contracts: 10 runtime capabilities, 8 reserved protected-only
+  contracts, 4 host services, 5 planned pilot/domain contracts, and the
+  `:hello/greeting` reference plugin. Each entry records ID, dotted contract
+  version, status, kind, category/protection/permissions, owner and interface
+  systems, provider plugin, implementation systems, context key, required/
+  optional service dependencies, consumer and host-composition systems, and
+  typed/lifecycle event names.
+- Extended `scripts/all-plugin-boundary-check.lisp` to read and validate the
+  inventory against the production package graph. The guard fails on invalid/
+  duplicate/missing contract fields, unknown systems/dependencies, service
+  dependency cycles/conflicts, protected metadata mismatches, consumer systems
+  missing an interface dependency, consumer edges to concrete implementation
+  systems, protocol/core edges to implementation systems, and non-host
+  composition exceptions. Existing package/manifest guards remain unchanged on
+  fixtures without an inventory.
+- Added `t/architecture/service-contract-tests.lisp` to cross-check the
+  inventory against default runtime capabilities, built-in core descriptors,
+  the 11 protected service contracts, host mode required services, and the
+  reference hello plugin, and added seeded boundary-guard fixtures for
+  implementation-edge, interface-edge, and dependency-cycle rejection.
+- Added [ADR-0163](architecture-decisions.md#adr-0163-finalize-canonical-service-contracts-and-implementation-boundaries)
+  and updated the system inventory, compatibility matrix, contract inventory,
+  architecture, developer guide, and baseline metrics. Production packages,
+  exports, source files, and package edges are unchanged (38 packages, 214
+  edges, 0 cycles, 5606 exports, 421 source files, 114338 lines); boundary and
+  service-contract violations remain 0.
 
 Exit gate AP3:
 

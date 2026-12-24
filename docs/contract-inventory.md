@@ -17,7 +17,10 @@ exceptions) are in [Package Dependency Graph](package-dependencies.md). The R4-0
 export mapping, approved facades, and per-package export budgets are in the
 [Orchestration Export Split Plan](orchestration-split-plan.md). Future M36–M40
 RFC owner modules, protocols, and dependency boundaries are mapped in the
-[Future RFC Module Map](future-module-map.md).
+[Future RFC Module Map](future-module-map.md). The AP3-01 finalized canonical
+service contracts, ownership, dependency, and consumer rules are in
+[Service Contract Inventory](service-contract-inventory.md) /
+[`service-contracts.sexp`](service-contracts.sexp).
 
 **Ownership terminology used below:**
 

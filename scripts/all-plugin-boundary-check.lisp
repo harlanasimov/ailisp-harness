@@ -170,6 +170,351 @@ core plugins until AP4/AP5 splits them.")
                 (list :path pathname :id id :depends-on dependencies)))
             files)))
 
+(defparameter *contract-statuses* '(:active :reserved :planned))
+
+(defparameter *contract-kinds* '(:core-service :host-service :reference-service))
+
+(defparameter *contract-keys*
+  '(:id :contract-version :status :kind :category :owner-system
+    :interface-system :implementation-systems :provider-plugin :context-key
+    :required-services :optional-services :consumer-systems
+    :composition-systems :events :protected :permissions :notes))
+
+(defun %contract-violation (rule contract from to &key from-role to-role detail)
+  (list :rule rule
+        :contract contract
+        :from from
+        :to to
+        :from-role from-role
+        :to-role to-role
+        :detail detail))
+
+(defun %valid-dotted-version-p (version)
+  (and (stringp version)
+       (plusp (length version))
+       (every (lambda (character)
+                (or (digit-char-p character) (char= character #\.)))
+              version)))
+
+(defun %string-list-p (value)
+  (and (listp value)
+       (every (lambda (item)
+                (and (stringp item) (plusp (length item))))
+              value)))
+
+(defun %symbol-list-p (value)
+  (and (listp value)
+       (every (lambda (item) (and item (symbolp item))) value)))
+
+(defun %read-service-contract-inventory (pathname)
+  (with-open-file (stream pathname
+                          :direction :input
+                          :external-format :utf-8)
+    (let ((*read-eval* nil)
+          (*read-suppress* nil))
+      (let ((form (read stream nil :eof)))
+        (unless (and (listp form) (evenp (length form)) form)
+          (error "Service contract inventory ~A must be a non-empty property list."
+                 pathname))
+        (unless (eq (read stream nil :eof) :eof)
+          (error "Service contract inventory ~A must contain exactly one form."
+                 pathname))
+        form))))
+
+(defun %graph-dependencies (graph name)
+  (or (cdr (assoc name graph :test #'string=)) '()))
+
+(defun %contract-system-role (roles name)
+  (gethash name roles))
+
+(defun %validate-service-contract-inventory (root entries graph)
+  (let ((pathname (merge-pathnames "docs/service-contracts.sexp" root)))
+    (unless (probe-file pathname)
+      (return-from %validate-service-contract-inventory
+        (list :present nil :total 0 :status-counts nil
+              :violations '() :cycles '())))
+    (let* ((data (%read-service-contract-inventory pathname))
+           (violations '())
+           (by-id (make-hash-table :test #'eq))
+           (seen-order '())
+           (roles (make-hash-table :test #'equal))
+           (raw-contracts (getf data :contracts)))
+      (dolist (entry entries)
+        (setf (gethash (getf entry :name) roles) (getf entry :role)))
+      (unless (eq (getf data :schema) :ailh-service-contract-inventory-v1)
+        (push (%contract-violation :invalid-service-contract-schema nil "schema"
+                                   nil :detail (getf data :schema))
+              violations))
+      (unless (listp raw-contracts)
+        (push (%contract-violation :invalid-service-contract-schema nil
+                                   "contracts" nil
+                                   :detail "missing :CONTRACTS list")
+              violations)
+        (setf raw-contracts '()))
+      (dolist (contract raw-contracts)
+        (unless (and (listp contract) (evenp (length contract)))
+          (push (%contract-violation :invalid-service-contract
+                                     (and (consp contract)
+                                          (getf contract :id))
+                                     "contract" nil
+                                     :detail "contract must be an even-length plist")
+                violations))
+        (when (and (listp contract) (evenp (length contract)))
+          (let* ((id (getf contract :id))
+                 (version (getf contract :contract-version))
+                 (status (getf contract :status))
+                 (kind (getf contract :kind))
+                 (category (getf contract :category))
+                 (owner (getf contract :owner-system))
+                 (interface (getf contract :interface-system))
+                 (implementations (getf contract :implementation-systems))
+                 (provider-plugin (getf contract :provider-plugin))
+                 (context-key (getf contract :context-key))
+                 (required (getf contract :required-services))
+                 (optional (getf contract :optional-services))
+                 (consumers (getf contract :consumer-systems))
+                 (composition (getf contract :composition-systems))
+                 (events (getf contract :events))
+                 (protected (getf contract :protected))
+                 (permissions (getf contract :permissions))
+                 (notes (getf contract :notes))
+                 (keys (loop for (key nil) on contract by #'cddr collect key)))
+            (dolist (required-key *contract-keys*)
+              (unless (member required-key keys :test #'eq)
+                (push (%contract-violation :missing-service-contract-field
+                                           id nil nil
+                                           :detail required-key)
+                      violations)))
+            (dolist (key keys)
+              (unless (member key *contract-keys* :test #'eq)
+                (push (%contract-violation :unknown-service-contract-field
+                                           id nil nil
+                                           :detail key)
+                      violations)))
+            (if (and id (symbolp id))
+                (if (nth-value 1 (gethash id by-id))
+                    (push (%contract-violation :duplicate-service-contract
+                                               id id nil)
+                          violations)
+                    (progn
+                      (setf (gethash id by-id) contract)
+                      (setf seen-order (append seen-order (list id)))))
+                (push (%contract-violation :invalid-service-contract
+                                           nil "id" id
+                                           :detail "contract :ID must be a non-nil symbol")
+                      violations))
+            (unless (and (stringp version) (%valid-dotted-version-p version))
+              (push (%contract-violation :invalid-service-contract-version
+                                         id "contract-version" version)
+                    violations))
+            (unless (member status *contract-statuses* :test #'eq)
+              (push (%contract-violation :invalid-service-contract-status
+                                         id "status" status)
+                    violations))
+            (unless (member kind *contract-kinds* :test #'eq)
+              (push (%contract-violation :invalid-service-contract-kind
+                                         id "kind" kind)
+                    violations))
+            (unless (or (null category) (symbolp category))
+              (push (%contract-violation :invalid-service-contract-category
+                                         id "category" category)
+                    violations))
+            (dolist (spec (list (list :owner-system owner)
+                                (list :interface-system interface)))
+              (let ((field (first spec))
+                    (value (second spec)))
+                (unless (and (stringp value) (gethash value roles))
+                  (push (%contract-violation
+                         (if (eq field :owner-system)
+                             :invalid-service-contract-owner
+                             :invalid-service-contract-interface)
+                         id field value)
+                        violations))))
+            (dolist (spec (list (list :implementation-systems implementations)
+                                (list :consumer-systems consumers)
+                                (list :composition-systems composition)))
+              (let ((field (first spec))
+                    (value (second spec)))
+                (unless (%string-list-p value)
+                  (push (%contract-violation :invalid-service-contract-field
+                                             id field value
+                                             :detail "expected a list of system name strings")
+                        violations))
+                (when (%string-list-p value)
+                  (dolist (system value)
+                    (unless (gethash system roles)
+                      (push (%contract-violation
+                             (if (eq field :implementation-systems)
+                                 :invalid-service-contract-implementation
+                                 (if (eq field :consumer-systems)
+                                     :invalid-service-contract-consumer
+                                     :invalid-service-contract-composition))
+                             id field system)
+                            violations)))
+                  (unless (= (length value)
+                             (length (remove-duplicates value :test #'string=)))
+                    (push (%contract-violation :duplicate-service-contract-system
+                                               id field value)
+                          violations)))))
+            (when (and (%string-list-p implementations)
+                       (or (member owner implementations :test #'string=)
+                           (member interface implementations :test #'string=)))
+              (push (%contract-violation :service-contract-implementation-owner
+                                         id interface implementations)
+                    violations))
+            (unless (or (null provider-plugin) (symbolp provider-plugin))
+              (push (%contract-violation :invalid-service-contract-provider
+                                         id "provider-plugin" provider-plugin)
+                    violations))
+            (unless (or (null context-key) (symbolp context-key))
+              (push (%contract-violation :invalid-service-contract-context-key
+                                         id "context-key" context-key)
+                    violations))
+            (dolist (spec (list (list :required-services required)
+                                (list :optional-services optional)))
+              (let ((field (first spec))
+                    (value (second spec)))
+                (unless (%symbol-list-p value)
+                  (push (%contract-violation :invalid-service-contract-dependency
+                                             id field value)
+                        violations))))
+            (unless (and (listp events) events (%symbol-list-p events))
+              (push (%contract-violation :invalid-service-contract-events
+                                         id "events" events)
+                    violations))
+            (unless (member protected '(t nil) :test #'eq)
+              (push (%contract-violation :invalid-service-contract-protection
+                                         id "protected" protected)
+                    violations))
+            (unless (%symbol-list-p permissions)
+              (push (%contract-violation :invalid-service-contract-permissions
+                                         id "permissions" permissions)
+                    violations))
+            (when (eq protected t)
+              (unless (and category (symbolp category))
+                (push (%contract-violation :protected-contract-missing-category
+                                           id "category" category)
+                      violations))
+              (unless permissions
+                (push (%contract-violation :protected-contract-missing-permission
+                                           id "permissions" permissions)
+                      violations)))
+            (when (eq protected nil)
+              (when permissions
+                (push (%contract-violation :unprotected-contract-permissions
+                                           id "permissions" permissions)
+                      violations)))
+            (unless (or (null notes) (stringp notes))
+              (push (%contract-violation :invalid-service-contract-notes
+                                         id "notes" notes)
+                    violations)))))
+      (let ((contract-graph '())
+            (cycles '()))
+        (dolist (id seen-order)
+          (let* ((contract (gethash id by-id))
+                 (owner (getf contract :owner-system))
+                 (interface (getf contract :interface-system))
+                 (implementations (getf contract :implementation-systems))
+                 (consumers (getf contract :consumer-systems))
+                 (composition (getf contract :composition-systems))
+                 (required (getf contract :required-services))
+                 (optional (getf contract :optional-services)))
+            (flet ((validate-dependencies (field dependencies)
+                     (when (%symbol-list-p dependencies)
+                       (dolist (dependency dependencies)
+                         (cond
+                           ((eq dependency id)
+                            (push (%contract-violation
+                                   :service-contract-self-dependency
+                                   id field dependency)
+                                  violations))
+                           ((not (nth-value 1 (gethash dependency by-id)))
+                            (push (%contract-violation
+                                   :unknown-service-contract-dependency
+                                   id field dependency)
+                                  violations)))))
+                       (unless (= (length dependencies)
+                                  (length (remove-duplicates
+                                           dependencies :test #'eq)))
+                         (push (%contract-violation
+                                :duplicate-service-contract-dependency
+                                id field dependencies)
+                               violations))))
+              (validate-dependencies :required-services required)
+              (validate-dependencies :optional-services optional)
+              (when (and (%symbol-list-p required) (%symbol-list-p optional))
+                (dolist (dependency required)
+                  (when (member dependency optional :test #'eq)
+                    (push (%contract-violation
+                           :service-contract-dependency-conflict
+                           id dependency "required+optional")
+                          violations)))
+                (setf contract-graph
+                      (append contract-graph
+                              (list (cons (%label id)
+                                          (mapcar #'%label
+                                                  (append required optional)))))))
+              (when (and (%string-list-p implementations)
+                         (%string-list-p consumers))
+                (dolist (implementation implementations)
+                  (when (member implementation consumers :test #'string=)
+                    (push (%contract-violation
+                           :service-contract-consumer-is-implementation
+                           id implementation implementation)
+                          violations))
+                  (dolist (edge graph)
+                    (let ((from (car edge))
+                          (to (cdr edge)))
+                      (when (and (member implementation to :test #'string=)
+                                 (not (string= from implementation))
+                                 (member (%contract-system-role roles from)
+                                         '(:protocol :core)))
+                        (push (%contract-violation
+                               :service-contract-implementation-boundary
+                               id from implementation
+                               :from-role (%contract-system-role roles from)
+                               :to-role (%contract-system-role roles implementation))
+                              violations))))))
+              (when (and (%string-list-p implementations)
+                         (%string-list-p consumers)
+                         (stringp interface))
+                (dolist (consumer consumers)
+                  (let ((dependencies (%graph-dependencies graph consumer)))
+                    (unless (member interface dependencies :test #'string=)
+                      (push (%contract-violation
+                             :service-contract-consumer-interface-boundary
+                             id consumer interface
+                             :from-role (%contract-system-role roles consumer)
+                             :to-role (%contract-system-role roles interface))
+                            violations))
+                    (dolist (implementation implementations)
+                      (when (member implementation dependencies :test #'string=)
+                        (push (%contract-violation
+                               :service-contract-consumer-implementation-boundary
+                               id consumer implementation
+                               :from-role (%contract-system-role roles consumer)
+                               :to-role (%contract-system-role roles implementation))
+                              violations))))))
+              (when (%string-list-p composition)
+                (dolist (system composition)
+                  (unless (eq (%contract-system-role roles system) :host)
+                    (push (%contract-violation
+                           :service-contract-composition-not-host
+                           id system
+                           :from-role (%contract-system-role roles system))
+                          violations)))))))
+        (setf cycles (%cycles contract-graph))
+        (let ((statuses (mapcar (lambda (id)
+                                  (getf (gethash id by-id) :status))
+                                seen-order)))
+          (list :present t
+                :total (length seen-order)
+                :status-counts (list :active (count :active statuses)
+                                     :reserved (count :reserved statuses)
+                                     :planned (count :planned statuses))
+                :violations (nreverse violations)
+                :cycles cycles))))))
+
 (defun %package-entries (pathnames)
   (let ((entries '())
         (seen (make-hash-table :test #'equal)))
@@ -314,11 +659,13 @@ core plugins until AP4/AP5 splits them.")
                      (cons (getf manifest :id) (getf manifest :depends-on)))
                    manifests)))
 
-(defun %format-report (entries graph cycles manifest-cycles violations manifests)
+(defun %format-report (entries graph cycles manifest-cycles violations manifests
+                       contract-report)
   (let* ((production-count
            (count :production entries :key (lambda (entry) (getf entry :kind)) :test #'eq))
          (plugin-count
-           (count :plugin entries :key (lambda (entry) (getf entry :kind)) :test #'eq)))
+           (count :plugin entries :key (lambda (entry) (getf entry :kind)) :test #'eq))
+         (contract-cycles (getf contract-report :cycles)))
     (with-output-to-string (stream)
       (format stream "All-Plugin boundary check: ~D production packages, ~D plugin packages, ~D plugin manifests~%"
               production-count plugin-count (length manifests))
@@ -335,16 +682,36 @@ core plugins until AP4/AP5 splits them.")
             (dolist (cycle manifest-cycles)
               (format stream "  ~{~A~^ -> ~}~%" cycle)))
           (format stream "Plugin manifest cycles: none~%"))
+      (when (getf contract-report :present)
+        (let ((counts (getf contract-report :status-counts)))
+          (format stream "Service contracts: ~D (active=~D, reserved=~D, planned=~D)~%"
+                  (getf contract-report :total)
+                  (getf counts :active)
+                  (getf counts :reserved)
+                  (getf counts :planned)))
+        (if contract-cycles
+            (progn
+              (format stream "Service contract dependency cycles: ~D~%"
+                      (length contract-cycles))
+              (dolist (cycle contract-cycles)
+                (format stream "  ~{~A~^ -> ~}~%" cycle)))
+            (format stream "Service contract dependency cycles: none~%")))
       (if violations
           (progn
             (format stream "Violations: ~D~%" (length violations))
             (dolist (violation violations)
-              (format stream "  - [~A] ~A -> ~A (roles ~A -> ~A)~%"
+              (format stream "  - [~A] ~A -> ~A (roles ~A -> ~A)"
                       (%label (getf violation :rule))
-                      (getf violation :from)
-                      (or (getf violation :to) "<none>")
+                      (%label (getf violation :from))
+                      (%label (or (getf violation :to) "<none>"))
                       (%label (getf violation :from-role))
-                      (%label (getf violation :to-role)))))
+                      (%label (getf violation :to-role)))
+              (when (getf violation :contract)
+                (format stream " [contract ~A]"
+                        (%label (getf violation :contract))))
+              (when (getf violation :detail)
+                (format stream " (~A)" (getf violation :detail)))
+              (terpri stream)))
           (format stream "Violations: none~%")))))
 
 (defun %script-root ()
@@ -357,7 +724,8 @@ core plugins until AP4/AP5 splits them.")
 (defun %print-usage (&optional (stream *standard-output*))
   (format stream "Usage: scripts/check-all-plugin-boundaries.sh [PROJECT_ROOT]~%~
 Checks All-Plugin host/protocol/capability/provider/plugin package boundaries,~%~
-forbidden imports, package cycles, and plugin-manifest dependency cycles.~%"))
+forbidden imports, package cycles, plugin-manifest dependency cycles, and~%~
+service contract inventory ownership/implementation boundaries.~%"))
 
 (defun main (arguments)
   (cond
@@ -412,13 +780,27 @@ forbidden imports, package cycles, and plugin-manifest dependency cycles.~%"))
               (cycles (%cycles graph))
               (manifests (%plugin-manifests root))
               (manifest-cycles (%manifest-cycles manifests))
-              (violations (%violations entries graph)))
+              (contract-report (%validate-service-contract-inventory
+                                root entries graph))
+              (violations
+                (sort (remove-duplicates
+                       (append (%violations entries graph)
+                               (getf contract-report :violations))
+                       :test #'equal)
+                      #'string<
+                      :key (lambda (violation)
+                             (format nil "~A/~A/~A/~A"
+                                     (getf violation :rule)
+                                     (%label (getf violation :from))
+                                     (%label (or (getf violation :to) ""))
+                                     (or (getf violation :contract) "")))))
+              (contract-cycles (getf contract-report :cycles)))
          (when duplicates
            (error "Duplicate package definitions across production/plugins: ~S"
                   (remove-duplicates duplicates :test #'string=)))
          (write-string (%format-report entries graph cycles manifest-cycles
-                                        violations manifests))
-         (if (or cycles manifest-cycles violations)
+                                        violations manifests contract-report))
+         (if (or cycles manifest-cycles contract-cycles violations)
              1
              0))))))
 

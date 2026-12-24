@@ -1,0 +1,141 @@
+# All-Plugin Service Contract Inventory (AP3-01)
+
+This document is the AP3-01 finalized service contract inventory for the
+[All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md).
+It audits service IDs, contract versions, interface/system ownership,
+provider/implementation systems, event names, required/optional service
+dependencies, and consumer dependencies.
+
+The machine-readable source of truth is
+[`docs/service-contracts.sexp`](service-contracts.sexp). It is validated by
+`scripts/all-plugin-boundary-check.lisp` (run through
+`./scripts/check-all-plugin-boundaries.sh`) and by
+`t/architecture/service-contract-tests.lisp`, which cross-checks it against
+runtime capabilities, built-in core descriptors, protected contracts, host mode
+service resolution, and the reference `:hello/greeting` plugin.
+
+Related documents:
+
+- [All-Plugin Architecture Roadmap](all-plugin-architecture-roadmap.md)
+- [All-Plugin System and Contract Inventory](all-plugin-system-inventory.md)
+- [All-Plugin Architecture Compatibility Matrix](all-plugin-compatibility-matrix.md)
+- [Cross-Domain Contract and Duplication Inventory](contract-inventory.md)
+- [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
+- [RFC-0004: Plugin Packaging and Lifecycle](rfcs/RFC-0004-plugin-lifecycle.md)
+
+## 1. Contract model
+
+Every contract entry in `docs/service-contracts.sexp` has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `:id` | Unique keyword service identifier used in kernel services, manifests, and runtime capabilities. |
+| `:contract-version` | Dotted numeric service contract version (`"1.0"`; compatibility follows `service-contract-version-compatible-p`). Kernel plugin descriptors/manifests spell this entry as `:version` inside `:service-contracts`; protected and host contracts use `:contract-version`. |
+| `:status` | `:active` (currently registered/resolved), `:reserved` (protected contract registered for future provider cutover), or `:planned` (target contract for AP3/AP4/AP5). |
+| `:kind` | `:core-service`, `:host-service`, or `:reference-service`. |
+| `:category` / `:protected` / `:permissions` | Protected-service metadata copied from `src/boot/service-protection.lisp`; non-protected contracts have `:protected nil` and empty permissions. |
+| `:owner-system` | System that owns the contract definition/registration and service ID. |
+| `:interface-system` | Protocol/interface system consumers may depend on. |
+| `:implementation-systems` | Additional concrete provider/adapter systems that consumers must not import; empty when the implementation and interface are not split yet. |
+| `:provider-plugin` | Providing built-in core plugin, reference plugin, or `nil` for host-provided services. |
+| `:context-key` | Compatibility context key, or `nil` when only kernel service/runtime accessors apply. |
+| `:required-services` / `:optional-services` | Service contract IDs required or optional for this service. |
+| `:consumer-systems` | Systems that consume the interface contract; they must depend on `:interface-system` and must not depend on any `:implementation-systems`. |
+| `:composition-systems` | Host/application systems allowed to wire concrete providers during transitional composition; they must be host-role systems. |
+| `:events` | Typed event names observed/emitted for the contract lifecycle. |
+| `:notes` | Compatibility and ownership notes. |
+
+Canonical service lifecycle typed events are
+`:kernel/service-available`, `:kernel/service-unavailable`, and
+`:kernel/service-rebound`. Kernel lifecycle observer event types are
+`:registered`, `:initialized`, `:waiting`, `:started`, `:degraded`,
+`:stopped`, `:failed`, and `:unregistered`. The reference plugin additionally
+emits `:hello/greet`; see its `plugin.sexp` and README.
+
+## 2. Finalized service contracts
+
+`C` = common service events (`:kernel/service-available`,
+`:kernel/service-unavailable`, `:kernel/service-rebound`).
+Dependencies are service IDs.
+
+| Service ID | Version / status | Owner / interface system | Provider plugin / implementation systems | Context key | Required / optional services | Protected | Consumers |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `:prompt-registry` | `1.0` active | `ailh-context` / `ailh-context` | `:core/prompt-registry` / — | `:prompt-registry` | — / — | No | `ailh-context-bridge`, `ailh-integrations`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:content-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/content-store` / — | — | — / — | No | `ailh-builtins`, `ailh-context`, `ailh-context-bridge`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:attachment-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/attachment-store` / — | — | — / — | No | `ailh-builtins`, `ailh-context`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:security-manager` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:ailh-security/manager` | — / — | Yes (`:security`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
+| `:security-policy` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | — / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
+| `:policy-service` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:security-policy` / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-tools` (`C`) |
+| `:policy` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:policy-service` / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-tools` (`C`) |
+| `:approval-service` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:security-manager` / — | Yes (`:approval`) | `ailh-execution-core`, `ailh-tools` (`C`) |
+| `:approval` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:approval-service` / — | Yes (`:approval`) | `ailh-execution-core`, `ailh-tools` (`C`) |
+| `:execution-service` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | `:ailh-execution-core/service` | `:security-manager` / — | Yes (`:execution`) | `ailh-builtins`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools` (`C`) |
+| `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | — | `:execution-service`, `:security-manager` / — | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`); composition: `ailh-runtime` |
+| `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | `:ailh-runtime/tool-registry` | — / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills` (`C`) |
+| `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:ailh-runtime/tool-executor` | `:tool-registry`, `:security-manager`, `:execution-service` / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills` (`C`) |
+| `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | `:ailh-llm/model-gateway` | — / `:provider-registry` | No | `ailh-agent`, `ailh-agent-codec`, `ailh-agent-lifecycle`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-runtime`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`); composition: `ailh-services` |
+| `:provider-registry` | `1.0` planned | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | `:ailh-llm/provider-registry` | — / — | No | `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:ailh-runtime/agent-manager` | `:model-gateway` / `:persistence-service` | No | `ailh-runtime` (`C`) |
+| `:context-controller` | `1.0` planned | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | — | — / — | No | `ailh-agent` (`C`); composition: `ailh-runtime` |
+| `:session-persistence` | `1.0` reserved | `ailh-session` / `ailh-session` | `:core/session` / — | — | — / `:persistence-service` | Yes (`:session-persistence`) | `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-services`, `ailh-skills`, `ailh-workflow` (`C`) |
+| `:session-backend` | `1.0` reserved | `ailh-session` / `ailh-session` | `:core/session` / — | — | — / — | Yes (`:session-persistence`) | `ailh-control`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-services` (`C`) |
+| `:persistence-service` | `1.0` reserved | `ailh-persistence` / `ailh-persistence` | `:core/persistence` / — | `:ailh-persistence/service` | — / — | Yes (`:session-persistence`) | `ailh-agent-lifecycle`, `ailh-orchestration`, `ailh-services`, `ailh-session`, `ailh-workflow` (`C`) |
+| `:observability-hooks` | `1.0` planned | `ailh-observability` / `ailh-observability` | `:core/observability` / — | — | — / `:session-persistence` | No | `ailh-services` (`C`) |
+| `:skill-registry` | `1.0` planned | `ailh-skills` / `ailh-skills` | `:core/skills` / — | `:ailh-orchestration/skill-registry` | — / — | No | `ailh-product-adapter`, `ailh-runtime`, `ailh-workflow` (`C`) |
+| `:orchestration-runtime` | `1.0` planned | `ailh-product-adapter` / `ailh-product-adapter` | `:core/orchestration` / — | `:ailh-orchestration/runtime` | `:tool-registry`, `:session-persistence` / — | No | `ailh-control`, `ailh-runtime` (`C`) |
+| `:host/control-plane` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
+| `:host/session-backend` | `1.0` active | `ailh-services` / `ailh-session` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
+| `:host/runtime` | `1.0` active | `ailh-runtime` / `ailh-runtime` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
+| `:host/control-host-factory` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | `:host/control-plane`, `:host/session-backend`, `:host/runtime` / — | No | `ailh-services` (`C`) |
+| `:hello/greeting` | `1.0` active | `ailh-plugin-hello` / `ailh-plugin-hello` | `:hello` / — | — | — / — | No | reference only (`C`, `:hello/greet`) |
+
+## 3. Consumer and implementation boundary rules
+
+1. **Interface ownership is explicit.** Every contract names one
+   `:owner-system` and one `:interface-system`; both must exist as loaded
+   packages/ASDF systems. Contract owners should move implementation details
+   behind the interface while preserving existing service IDs, versions, and
+   context keys.
+2. **Consumers depend only on interfaces.** A system listed in
+   `:consumer-systems` must directly depend on `:interface-system`. It must not
+   directly depend on any `:implementation-systems` entry.
+3. **No capability may import concrete implementations.** For every contract,
+   production protocol-role and core-role packages may not import any
+   `:implementation-systems` package (`ailh-execution-adapters` for `:execution`,
+   `ailh-llm-providers` for `:model-gateway`, `ailh-context-bridge` for
+   `:context-controller`).
+4. **Host composition exceptions are explicit.** Transitional host packages
+   (`ailh-runtime`, `ailh-services`) that wire concrete providers during
+   composition are recorded in `:composition-systems`, must have host role,
+   and are not listed as capability consumers. They must be removed as part of
+   AP5-01/AP5-04. A declared consumer that is also an implementation is
+   rejected.
+5. **Service dependency graph is acyclic.** Required/optional service IDs must
+   exist, cannot reference themselves or duplicate/conflict between
+   required/optional lists, and the dependency graph must contain no cycles.
+6. **Protected contracts stay protected.** Every contract in
+   `+protected-service-contracts+` must exist with matching ID, version,
+   category, and required permission; protected inventory entries must declare
+   `:protected t` and a permission. External replacement still requires
+   explicit profile `:trusted-plugins` authorization (AP2-05).
+
+## 4. Architecture guard behavior
+
+`./scripts/check-all-plugin-boundaries.sh` now reads
+`docs/service-contracts.sexp` (when present) and fails closed on:
+
+- duplicate/missing/unknown contract fields, invalid IDs/versions/status/kind,
+  invalid owner/interface/implementation/consumer/composition system names;
+- service dependency self-references, unknown dependency IDs, required/optional
+  conflicts, duplicate dependencies, and service dependency cycles;
+- protected metadata inconsistencies;
+- consumer systems that do not depend on the interface system;
+- any consumer or protocol/core package edge to a declared concrete
+  implementation system;
+- non-host composition systems;
+- existing package/manifest boundary violations and cycles.
+
+The report prints the contract count/status summary and contract dependency
+cycle status; seeded fixtures in
+`t/architecture/all-plugin-boundary-tests.lisp` cover implementation-edge,
+interface-edge, and cycle rejection.

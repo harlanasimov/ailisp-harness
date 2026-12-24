@@ -7905,3 +7905,65 @@ failure.
   `ailh-boot` exports grow from 121 to 137, `ailh-kernel` remains 420,
   `ailh-services` remains 190; total exports are 5606 across 421 source files
   and 114338 production lines.
+
+## ADR-0163: Finalize canonical service contracts and implementation boundaries
+
+**Status:** Accepted (AP3-01)
+
+**Context:** AP0-02 inventoried runtime capabilities and provisional
+service/context contracts, while AP1 and AP2 added service-driven plugin
+activation, scoped contributions, host services, protected contracts, and
+fail-fast bootstrap diagnostics. Service IDs, contract versions, event names,
+provider/implementation systems, and consumer dependencies were spread across
+runtime capabilities, core descriptors, host composition, protected contracts,
+and reference plugins, with no single canonical inventory or guard preventing
+capability consumers from depending on concrete provider packages.
+
+**Decision:**
+
+1. Publish `docs/service-contracts.sexp` as the machine-readable canonical
+   service contract inventory and `docs/service-contract-inventory.md` as its
+   audited human-readable contract. The initial inventory covers 28 contracts:
+   10 runtime capabilities, 8 reserved protected-only contracts, 4 host
+   services, 5 planned pilot/domain contracts, and the `:hello/greeting`
+   reference service. Every entry records ID, contract version, status, kind,
+   category/protection/permissions, owner/interface systems, provider plugin,
+   implementation systems, context key, required/optional service
+   dependencies, consumer/composition systems, and event names.
+2. Define interface ownership rules: each contract has one owner and one
+   interface system; declared consumers must directly depend on the interface
+   and must not depend on concrete implementation systems. Protocol-role and
+   core-role packages must not import implementation systems. Transitional
+   host composition packages (`ailh-runtime`, `ailh-services`) are recorded
+   explicitly as composition systems and must be host-role systems; they are
+   removed with the AP5 runtime/services split.
+3. Extend `scripts/all-plugin-boundary-check.lisp` to validate the inventory
+   against the production package graph. It fails closed on invalid, duplicate,
+   missing, or unknown fields; unknown systems or dependencies; self/duplicate/
+   required-optional conflicting dependencies; service dependency cycles;
+   protected metadata mismatches; missing consumer-interface edges; consumer or
+   protocol/core edges to implementation systems; and non-host composition
+   systems. Existing package, plugin-manifest, and cycle checks remain.
+4. Add `t/architecture/service-contract-tests.lisp` to cross-check the
+   inventory against default runtime capabilities, built-in core descriptors,
+   protected service contracts, host mode service resolution, and the
+   reference hello plugin, plus seeded boundary-guard fixtures.
+
+**Consequences:**
+
+- Service IDs, contract versions, events, required/optional dependencies, and
+  interface ownership have one canonical source validated by the architecture
+  guard and quality gate. `ailh-execution-adapters`, `ailh-llm-providers`, and
+  `ailh-context-bridge` are declared implementation systems whose imports are
+  forbidden for capability consumers and protocol/core packages.
+- Existing service IDs, contract versions, context keys, runtime/host behavior,
+  and protected-service trust semantics are preserved; the inventory and guard
+  are additive. Planned/reserved contracts document target ownership without
+  pretending the provider cutover is complete.
+- Inventory maintenance becomes part of AP3/AP4/AP5 changes: adding or
+  changing a service contract, provider plugin, implementation system, or
+  consumer edge requires updating both docs/sexp and guard fixtures.
+- No production source, packages, exports, or package edges change:
+  production metrics remain 38 packages, 214 edges, 0 cycles, 5606 exports,
+  421 source files, 114338 lines; service contract and boundary violations
+  remain 0.

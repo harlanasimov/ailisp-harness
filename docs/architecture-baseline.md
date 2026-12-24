@@ -11,6 +11,7 @@ Related documents:
 - [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md)
 - [All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md)
 - [All-Plugin System and Contract Inventory](all-plugin-system-inventory.md)
+- [All-Plugin Service Contract Inventory](service-contract-inventory.md)
 - [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
 - [Package Dependency Graph](package-dependencies.md)
 - [Cross-Domain Contract and Duplication Inventory](contract-inventory.md)
@@ -41,8 +42,9 @@ repository:
 Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), the version/commit metadata change (ADR-0146), the XDG/legacy user-directory compatibility change (ADR-0148), the state/cache user-directory defaults change (ADR-0149), the provider model listing CLI change (ADR-0150), the agent-lifecycle source grouping change (ADR-0151), the execution-core source grouping change (ADR-0152), the execution-core system rename (ADR-0153), and the persistent CLI chat continuation change (ADR-0154), the bootstrap host
 introduction (ADR-0157), the built-in core plugin catalog (ADR-0158), the
 profile plugin tree (ADR-0159), host mode composition (ADR-0160), the
-protected service contracts (ADR-0161), and fail-fast boot diagnostics
-(ADR-0162) from the current production tree:
+protected service contracts (ADR-0161), fail-fast boot diagnostics
+(ADR-0162), and the finalized canonical service contract inventory
+(ADR-0163) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
@@ -372,9 +374,13 @@ fails when:
 - a plugin package imports a host/application or concrete capability/provider
   package, or another plugin package;
 - the production/example package graph or plugin-manifest dependency graph
-  contains a cycle.
+  contains a cycle;
+- the service contract inventory (`docs/service-contracts.sexp`) has invalid or
+  duplicate contract fields, unknown systems/dependencies, service dependency
+  cycles, missing consumer-interface edges, implementation-system edges, or
+  non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP2-06; originally captured at AP0-03):
+Latest baseline (refreshed at AP3-01; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -390,6 +396,9 @@ Latest baseline (refreshed at AP2-06; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
+| Service contracts | 28 (15 active, 8 reserved, 5 planned) |
+| Service contract dependency cycles | 0 |
+| Service contract boundary violations | 0 |
 | Total exported symbols | 5606 |
 | Production Lisp source files | 421 |
 | Production Lisp source lines | 114338 |
@@ -463,6 +472,16 @@ condition readers, and bootstrap host health/doctor/config-dump integration
 420/190): 38 packages, 214 edges, 0 cycles, 5606 exports, 421 production
 source files, and 114338 production lines; boundary violations remain 0.
 
+AP3-01 adds the canonical machine-readable service contract inventory
+(`docs/service-contracts.sexp`, 28 contracts) and extends the All-Plugin
+boundary guard to validate contract ownership, service dependency cycles,
+consumer-interface edges, implementation-system boundaries, and host
+composition exceptions, with cross-check tests in
+`t/architecture/service-contract-tests.lisp`. No production source, packages,
+exports, or package edges change: 38 packages, 214 edges, 0 cycles, 5606
+exports, 421 production source files, and 114338 production lines remain;
+boundary and service-contract violations remain 0.
+
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin
 packages must not import them while AP4/AP5 move them into their target core
@@ -473,7 +492,9 @@ AP0-03 records the boundary baseline and runtime guard, while construction-site
 removal proceeds under AP3–AP5.
 
 The guard is part of `t/architecture/all-plugin-boundary-tests.lisp` (including
-seeded forbidden-import and cycle fixtures) and `./scripts/check.sh`. After a
+seeded forbidden-import and cycle fixtures plus AP3-01 service-contract
+implementation-edge/interface-edge/cycle fixtures),
+`t/architecture/service-contract-tests.lisp`, and `./scripts/check.sh`. After a
 migration task, rerun both `./scripts/check-all-plugin-boundaries.sh` and
 `./scripts/architecture-metrics.sh` and record intentional baseline changes in
 the roadmap/task report.

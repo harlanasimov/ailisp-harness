@@ -1,0 +1,568 @@
+;;; Canonical All-Plugin service contract inventory (AP3-01).
+;;; Read by scripts/all-plugin-boundary-check.lisp and validated by
+;;; t/architecture/architecture-tests.lisp. Keep in sync with
+;;; docs/service-contract-inventory.md and runtime/core-catalog/protected
+;;; contract declarations.
+
+(:schema :ailh-service-contract-inventory-v1
+ :schema-version 1
+ :common-events (:kernel/service-available
+                 :kernel/service-unavailable
+                 :kernel/service-rebound)
+ :lifecycle-event-types (:registered :initialized :waiting :started
+                        :degraded :stopped :failed :unregistered)
+ :contracts
+ ((:id :prompt-registry
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-context"
+   :interface-system "ailh-context"
+   :implementation-systems ()
+   :provider-plugin :core/prompt-registry
+   :context-key :prompt-registry
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-context-bridge" "ailh-integrations"
+                      "ailh-runtime" "ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Prompt section registry; runtime context key :prompt-registry.")
+  (:id :content-store
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-content"
+   :interface-system "ailh-content"
+   :implementation-systems ()
+   :provider-plugin :core/content-store
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-builtins" "ailh-context" "ailh-context-bridge"
+                      "ailh-runtime" "ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Content/artifact store; resolved through runtime capabilities and runtime accessors.")
+  (:id :attachment-store
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-content"
+   :interface-system "ailh-content"
+   :implementation-systems ()
+   :provider-plugin :core/attachment-store
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-builtins" "ailh-context" "ailh-runtime"
+                      "ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Attachment store; attachment limits are provided by runtime config.")
+  (:id :security-manager
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :security
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key :ailh-security/manager
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-orchestration"
+                      "ailh-runtime" "ailh-tools" "ailh-workflow")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:security)
+   :notes "Protected security manager contract owned by ailh-security.")
+  (:id :security-policy
+   :contract-version "1.0"
+   :status :reserved
+   :kind :core-service
+   :category :policy
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-orchestration"
+                      "ailh-runtime" "ailh-tools" "ailh-workflow")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:policy)
+   :notes "Protected security policy contract; exposed by the security core plugin.")
+  (:id :policy-service
+   :contract-version "1.0"
+   :status :reserved
+   :kind :core-service
+   :category :policy
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services (:security-policy)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:policy)
+   :notes "Protected policy evaluation service contract.")
+  (:id :policy
+   :contract-version "1.0"
+   :status :reserved
+   :kind :core-service
+   :category :policy
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services (:policy-service)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:policy)
+   :notes "Protected policy contract evaluated by the security manager.")
+  (:id :approval-service
+   :contract-version "1.0"
+   :status :reserved
+   :kind :core-service
+   :category :approval
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services (:security-manager)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:approval)
+   :notes "Protected approval coordination service contract.")
+  (:id :approval
+   :contract-version "1.0"
+   :status :reserved
+   :kind :core-service
+   :category :approval
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services (:approval-service)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:approval)
+   :notes "Protected approval gate contract.")
+  (:id :execution-service
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core"
+   :implementation-systems ()
+   :provider-plugin :core/execution-service
+   :context-key :ailh-execution-core/service
+   :required-services (:security-manager)
+   :optional-services ()
+   :consumer-systems ("ailh-builtins" "ailh-orchestration" "ailh-runtime"
+                      "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected execution service contract; backend adapters live in the execution protocol.")
+  (:id :execution
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core"
+   :implementation-systems ("ailh-execution-adapters")
+   :provider-plugin :core/execution
+   :context-key nil
+   :required-services (:execution-service :security-manager)
+   :optional-services ()
+   :consumer-systems ("ailh-builtins" "ailh-tools")
+   :composition-systems ("ailh-runtime")
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected advanced execution contract; concrete adapters are provider implementation packages and only host composition may import them.")
+  (:id :tool-registry
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-tools"
+   :interface-system "ailh-tools"
+   :implementation-systems ()
+   :provider-plugin :core/tool-registry
+   :context-key :ailh-runtime/tool-registry
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
+                      "ailh-execution-adapters" "ailh-integrations"
+                      "ailh-orchestration" "ailh-product-adapter"
+                      "ailh-runtime" "ailh-skills")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Tool definition registry; resolved through the tool plugin or compatibility runtime key.")
+  (:id :tool-executor
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-tools"
+   :interface-system "ailh-tools"
+   :implementation-systems ()
+   :provider-plugin :core/tool-executor
+   :context-key :ailh-runtime/tool-executor
+   :required-services (:tool-registry :security-manager :execution-service)
+   :optional-services ()
+   :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
+                      "ailh-integrations" "ailh-orchestration"
+                      "ailh-product-adapter" "ailh-runtime" "ailh-skills")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Centralized guarded tool execution pipeline.")
+  (:id :model-gateway
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-llm"
+   :interface-system "ailh-llm"
+   :implementation-systems ("ailh-llm-providers")
+   :provider-plugin :core/model-gateway
+   :context-key :ailh-llm/model-gateway
+   :required-services ()
+   :optional-services (:provider-registry)
+   :consumer-systems ("ailh-agent" "ailh-agent-codec" "ailh-agent-lifecycle"
+                      "ailh-content" "ailh-context" "ailh-context-bridge"
+                      "ailh-control" "ailh-orchestration" "ailh-runtime"
+                      "ailh-session" "ailh-skills" "ailh-workflow")
+   :composition-systems ("ailh-services")
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Provider-neutral model gateway; concrete provider adapters are provider implementation packages and host services wire them during composition.")
+  (:id :provider-registry
+   :contract-version "1.0"
+   :status :planned
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-llm"
+   :interface-system "ailh-llm"
+   :implementation-systems ()
+   :provider-plugin :core/model-gateway
+   :context-key :ailh-llm/provider-registry
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-llm-providers" "ailh-orchestration"
+                      "ailh-runtime" "ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Provider registration/selection contract target; provider plugins consume ailh-llm only.")
+  (:id :agent-manager
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-agent-lifecycle"
+   :interface-system "ailh-agent-lifecycle"
+   :implementation-systems ()
+   :provider-plugin :core/agent-manager
+   :context-key :ailh-runtime/agent-manager
+   :required-services (:model-gateway)
+   :optional-services (:persistence-service)
+   :consumer-systems ("ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Managed agent definition/instance/run manager contract.")
+  (:id :context-controller
+   :contract-version "1.0"
+   :status :planned
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-agent-protocol"
+   :interface-system "ailh-agent-protocol"
+   :implementation-systems ("ailh-context-bridge")
+   :provider-plugin :core/context
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-agent")
+   :composition-systems ("ailh-runtime")
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Context controller protocol is in ailh-agent-protocol; context-bridge is the concrete governor implementation.")
+  (:id :session-persistence
+   :contract-version "1.0"
+   :status :reserved
+   :kind :core-service
+   :category :session-persistence
+   :owner-system "ailh-session"
+   :interface-system "ailh-session"
+   :implementation-systems ()
+   :provider-plugin :core/session
+   :context-key nil
+   :required-services ()
+   :optional-services (:persistence-service)
+   :consumer-systems ("ailh-control" "ailh-observability"
+                      "ailh-orchestration" "ailh-product-adapter"
+                      "ailh-runtime" "ailh-services" "ailh-skills"
+                      "ailh-workflow")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:session-persistence)
+   :notes "Protected durable session persistence contract.")
+  (:id :session-backend
+   :contract-version "1.0"
+   :status :reserved
+   :kind :core-service
+   :category :session-persistence
+   :owner-system "ailh-session"
+   :interface-system "ailh-session"
+   :implementation-systems ()
+   :provider-plugin :core/session
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-control" "ailh-orchestration"
+                      "ailh-product-adapter" "ailh-runtime"
+                      "ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:session-persistence)
+   :notes "Protected session backend/handle protocol contract.")
+  (:id :persistence-service
+   :contract-version "1.0"
+   :status :reserved
+   :kind :core-service
+   :category :session-persistence
+   :owner-system "ailh-persistence"
+   :interface-system "ailh-persistence"
+   :implementation-systems ()
+   :provider-plugin :core/persistence
+   :context-key :ailh-persistence/service
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration"
+                      "ailh-services" "ailh-session" "ailh-workflow")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:session-persistence)
+   :notes "Protected persistence service contract; concrete backends must pass persistence conformance tests.")
+  (:id :observability-hooks
+   :contract-version "1.0"
+   :status :planned
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-observability"
+   :interface-system "ailh-observability"
+   :implementation-systems ()
+   :provider-plugin :core/observability
+   :context-key nil
+   :required-services ()
+   :optional-services (:session-persistence)
+   :consumer-systems ("ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Observability provenance/cost hooks and OTLP exporter service target.")
+  (:id :skill-registry
+   :contract-version "1.0"
+   :status :planned
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-skills"
+   :interface-system "ailh-skills"
+   :implementation-systems ()
+   :provider-plugin :core/skills
+   :context-key :ailh-orchestration/skill-registry
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-product-adapter" "ailh-runtime"
+                      "ailh-workflow")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Skill registry/loader contract target; historical context key is preserved.")
+  (:id :orchestration-runtime
+   :contract-version "1.0"
+   :status :planned
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-product-adapter"
+   :interface-system "ailh-product-adapter"
+   :implementation-systems ()
+   :provider-plugin :core/orchestration
+   :context-key :ailh-orchestration/runtime
+   :required-services (:tool-registry :session-persistence)
+   :optional-services ()
+   :consumer-systems ("ailh-control" "ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Orchestration product runtime (workflows, jobs, subagents) contract target.")
+  (:id :host/control-plane
+   :contract-version "1.0"
+   :status :active
+   :kind :host-service
+   :category nil
+   :owner-system "ailh-services"
+   :interface-system "ailh-control"
+   :implementation-systems ()
+   :provider-plugin nil
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Host-provided control plane for serve/control/socket/ACP/SDK modes.")
+  (:id :host/session-backend
+   :contract-version "1.0"
+   :status :active
+   :kind :host-service
+   :category nil
+   :owner-system "ailh-services"
+   :interface-system "ailh-session"
+   :implementation-systems ()
+   :provider-plugin nil
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Host-provided file or memory session backend resolved for every host mode.")
+  (:id :host/runtime
+   :contract-version "1.0"
+   :status :active
+   :kind :host-service
+   :category nil
+   :owner-system "ailh-runtime"
+   :interface-system "ailh-runtime"
+   :implementation-systems ()
+   :provider-plugin nil
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Host-provided runtime composed for profile and mode launches.")
+  (:id :host/control-host-factory
+   :contract-version "1.0"
+   :status :active
+   :kind :host-service
+   :category nil
+   :owner-system "ailh-services"
+   :interface-system "ailh-control"
+   :implementation-systems ()
+   :provider-plugin nil
+   :context-key nil
+   :required-services (:host/control-plane :host/session-backend :host/runtime)
+   :optional-services ()
+   :consumer-systems ("ailh-services")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Deferred control-host factory service used by protocol modes.")
+  (:id :hello/greeting
+   :contract-version "1.0"
+   :status :active
+   :kind :reference-service
+   :category nil
+   :owner-system "ailh-plugin-hello"
+   :interface-system "ailh-plugin-hello"
+   :implementation-systems ()
+   :provider-plugin :hello
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:hello/greet :kernel/service-available
+            :kernel/service-unavailable :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Reference external plugin service contract; preserved by the hello example and compatibility tests.")))

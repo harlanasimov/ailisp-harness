@@ -306,8 +306,12 @@ the exception registry (now empty) in the same document. The R0-04
 cross-domain contract ownership, producer/consumer map, and duplication
 register are in
 [Cross-Domain Contract and Duplication Inventory](contract-inventory.md). The
-R0-05 metrics baseline (per-package exports, file hotspots, package graph and
-forbidden-edge baseline) is recorded in
+AP3-01 finalized service IDs, interface ownership, provider/implementation
+systems, events, dependencies, and consumer rules are in the
+[All-Plugin Service Contract Inventory](service-contract-inventory.md) /
+[`service-contracts.sexp`](service-contracts.sexp), enforced by the
+all-plugin boundary guard. The R0-05 metrics baseline (per-package exports,
+file hotspots, package graph and forbidden-edge baseline) is recorded in
 [Architecture Baseline Metrics](architecture-baseline.md).
 
 ### ASDF system extraction rule
