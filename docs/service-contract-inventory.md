@@ -107,14 +107,17 @@ Dependencies are service IDs.
 | `:persistence-backend-provider` | `1.0` active | `ailh-persistence` / `ailh-persistence` | `:provider/persistence-memory`, `:provider/persistence-file` / — | — | — / — | Yes (`:session-persistence`) | provider-only protected replacement contract |
 | `:observability-hooks` | `1.0` active | `ailh-observability` / `ailh-observability` | `:core/observability` / — | `:ailh-observability/service` | — / `:session-persistence` | No | `ailh-services` (`C`) |
 | `:skill-registry` | `1.0` active | `ailh-skills` / `ailh-skills` | `:core/skills` / — | `:ailh-orchestration/skill-registry` | — / — | No | `ailh-product-adapter`, `ailh-runtime`, `ailh-workflow` (`C`) |
-| `:orchestration-runtime` | `1.0` planned | `ailh-product-adapter` / `ailh-product-adapter` | `:core/orchestration` / — | `:ailh-orchestration/runtime` | `:tool-registry`, `:session-persistence` / — | No | `ailh-control`, `ailh-runtime` (`C`) |
+| `:workflow-registry` | `1.0` active | `ailh-workflow` / `ailh-workflow` | `:core/workflow` / — | `:ailh-workflow/registry` | — / — | No | `ailh-product-adapter`, `ailh-runtime` (`C`) |
+| `:orchestration-scheduler` | `1.0` active | `ailh-orchestration` / `ailh-orchestration` | `:core/orchestration-scheduler` / — | `:ailh-orchestration/scheduler` | — / — | No | — |
+| `:subagent-manager` | `1.0` active | `ailh-orchestration` / `ailh-orchestration` | `:core/subagent-manager` / — | `:ailh-orchestration/subagent-manager` | — / `:session-persistence` | No | `ailh-product-adapter`, `ailh-runtime` (`C`) |
+| `:orchestration-runtime` | `1.0` active | `ailh-product-adapter` / `ailh-product-adapter` | `:core/orchestration` / — | `:ailh-orchestration/runtime` | `:tool-registry`, `:tool-executor`, `:skill-registry`, `:workflow-registry`, `:subagent-manager` / `:session-persistence` | No | `ailh-control`, `ailh-runtime` (`C`) |
 | `:host/control-plane` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
 | `:host/session-backend` | `1.0` active | `ailh-services` / `ailh-session` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
 | `:host/runtime` | `1.0` active | `ailh-runtime` / `ailh-runtime` | host-provided / — | — | — / — | No | `ailh-services` (`C`) |
 | `:host/control-host-factory` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | `:host/control-plane`, `:host/session-backend`, `:host/runtime` / — | No | `ailh-services` (`C`) |
 | `:hello/greeting` | `1.0` active | `ailh-plugin-hello` / `ailh-plugin-hello` | `:hello` / — | — | — / — | No | reference only (`C`, `:hello/greet`) |
 
-## 2.1 AP3-02, AP4-01, AP4-02, AP4-03, AP4-04, and AP4-05 core plugins
+## 2.1 AP3-02 and AP4-01 through AP4-06 core plugins
 
 AP3-02 activates the pilot observability, skills, and model gateway/provider
 contracts. AP4-01 activates session/persistence/content/attachment core
@@ -129,14 +132,22 @@ integration manager services; the tool plugins preserve scoped `:TOOL`
 contributions and runtime bundle gating. AP4-05 activates the agent loop and
 agent registry services plus the agent-manager lifecycle plugin covering
 definitions/instances/runs, pause/resume, checkpoints, and recovery while
-keeping `ailh-agent-protocol` stable. All are built-in core plugins
-registered in `ailh-boot`'s core catalog and documented in
+keeping `ailh-agent-protocol` stable. AP4-06 activates workflow registry,
+orchestration scheduler, managed subagent manager, and orchestration runtime
+services; the skills plugin also exposes its layered catalog at
+`:ailh-skills/catalog`, and the orchestration runtime consumes the workflow,
+skill, subagent, tool registry, and tool executor services. All are built-in
+core plugins registered in `ailh-boot`'s core catalog and documented in
 [Core Plugin Template](core-plugin-template.md):
 
 | Core plugin | Built-in bundle | Services / context keys | Config spec keys |
 | --- | --- | --- | --- |
 | `:core/observability` (`ailh-observability`) | `:core-observability` | `:observability-hooks`, `:ailh-observability/service` | `:service-name`, `:provenance-enabled`, `:cost-enabled`, `:otlp-endpoint` |
-| `:core/skills` (`ailh-skills`) | `:core-skills` | `:skill-registry`, `:ailh-orchestration/skill-registry` | `:skill-directories`, `:layer-name`, `:priority` |
+| `:core/skills` (`ailh-skills`) | `:core-skills`, `:core-orchestration` | `:skill-registry`, context keys `:ailh-orchestration/skill-registry` and `:ailh-skills/catalog` | `:skill-directories`, `:layer-name`, `:priority` |
+| `:core/workflow` (`ailh-workflow`) | `:core-orchestration` | `:workflow-registry`, context `:ailh-workflow/registry` | `:workflow-directories` |
+| `:core/orchestration-scheduler` (`ailh-orchestration`) | `:core-orchestration` | `:orchestration-scheduler`, context `:ailh-orchestration/scheduler` | `:max-concurrent`, `:policy` |
+| `:core/subagent-manager` (`ailh-orchestration`) | `:core-orchestration` | `:subagent-manager`, context `:ailh-orchestration/subagent-manager` | `:max-active-subagents`, `:max-depth` (optional `:session-persistence`) |
+| `:core/orchestration` (`ailh-product-adapter`) | `:core-orchestration` | `:orchestration-runtime`, context `:ailh-orchestration/runtime` | `:register-tools-p` (requires `:tool-registry`, `:tool-executor`, `:skill-registry`, `:workflow-registry`, `:subagent-manager`; optional `:session-persistence`) |
 | `:core/prompt-registry` (`ailh-context`) | `:core-base`, `:core-context` | `:prompt-registry`, context `:prompt-registry`, runtime `:prompt-registry` bridge, kernel root-scope attachment for `:prompt` contributions | — |
 | `:core/workspace-instructions` (`ailh-context`) | `:core-base`, `:core-context` | `:workspace-instructions`, context `:ailh-context/workspace-instructions` | `:root`, `:directory`, `:filenames`, `:max-file-bytes`, `:max-total-bytes`, `:role` |
 | `:core/context-budgets` (`ailh-context`) | `:core-base`, `:core-context` | `:context-budgets`, context `:ailh-context/context-budgets` | `:context-window`, `:output-reserve`, `:pressure-threshold`, `:critical-threshold` |
@@ -180,10 +191,15 @@ at twenty-seven rows, expands `:core-tools` to eleven rows with
 `:core/builtin-tools`, and adds the opt-in `:core-integrations` bundle
 (`:core/mcp`, `:core/lsp`). AP4-05 expands `:core-base` to twenty-nine rows
 with `:core/agent-registry` and `:core/agent-loop`, moving the existing
-`:core/agent-manager` descriptor to the real lifecycle plugin; the catalog has
-40 descriptors. The opt-in
+`:core/agent-manager` descriptor to the real lifecycle plugin; AP4-06 keeps
+`:core-base` at twenty-nine rows and grows the catalog to 44 descriptors with
+the workflow, scheduler, subagent-manager, and orchestration runtime plugins.
+The opt-in
 `:core-storage` bundle assembles the storage subset, while `:core-observability`,
-`:core-skills`, and `:core-providers` remain opt-in. :core-tools and
+`:core-skills`, `:core-orchestration`, and `:core-providers` remain opt-in.
+`:core-orchestration` includes the security/execution/tool dependencies plus
+the skills, workflow, scheduler, subagent-manager, and orchestration runtime
+rows. :core-tools and
 `:core-execution` include the ledger, execution service, backend providers, and
 `:core/execution` so they start without missing required services. Existing
 profiles without explicit plugin rows receive the expanded default rows;
@@ -192,16 +208,18 @@ profiles can disable or replace rows (`:provider/content-memory` →
 `:replace t`. Twenty-three contracts are protected (security, policy, approval,
 capability, audit, execution, execution-service, execution-usage-ledger,
 execution backend providers, and session/persistence); the context services are
-replaceable core services. The service-contract inventory now contains 52
-contracts (51 active, 0 reserved, 1 planned). Plugin scopes dispose context
+replaceable core services. The service-contract inventory now contains 55
+contracts (55 active, 0 reserved, 0 planned). Plugin scopes dispose context
 bindings, backend registrations, and service publications on stop/rollback;
 health and structured diagnostics report the started service/provider identity.
 Runtime capability bridges preserve legacy `:model-gateway`, `:content-store`,
 `:attachment-store`, `:security-manager`, `:execution-service`, `:execution`,
 `:prompt-registry`, `:tool-registry`, `:tool-executor`, and `:agent-manager`
 resolution without reverse dependencies; runtime workspace/budget/compaction/
-spill, agent loop/manager resolution, and matching MCP/LSP manager resolution
-prefer plugin services and retain direct construction fallback until AP5-01.
+spill, agent loop/manager resolution, matching MCP/LSP manager resolution, and
+skill catalog/workflow registry/subagent manager/orchestration runtime
+resolution prefer plugin services and retain direct construction fallback
+until AP5-01.
 
 ## 3. Consumer and implementation boundary rules
 

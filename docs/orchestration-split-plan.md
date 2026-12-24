@@ -39,9 +39,12 @@ audit was performed against the production tree at R3-06 and records:
   orchestration core, 80 retained subagent, 102 workflow, 56 skills, 35
   product adapter); R4-02 amends these to **667 exports** (386 core, 88
   subagent, 102 workflow, 56 skills, 35 product adapter) after promoting 11
-  read accessors required by the external product adapter; see section 1.1.
-  The `ailh-orchestration` target package budget after R4-05 is **474 exports**
-  (386 core + 88 retained subagent).
+  read accessors required by the external product adapter; AP4-06 later
+  expands the approved facade set to **684 exports** (386 core + 92 retained
+  subagent/plugin, 106 workflow, 58 skills, 38 product adapter + plugin); see
+  section 1.1. The `ailh-orchestration` target package budget after AP4-06 is
+  **482 exports** (386 core + 88 retained subagent + 8 scheduler/subagent
+  manager plugin exports).
 
 The audit is intentionally about ownership and facade size, not about hiding
 useful record accessors. The approved facade includes public value types,
@@ -69,9 +72,9 @@ application-layer package and module:
   and are internal there; orchestration additionally exposes the 11 reviewed
   accessors listed in section 3 so the product adapter can inspect task, job,
   and managed-subagent records without internal package access.
-- Current `ailh-orchestration` exports are **474** after R4-05 (mapping 684
-  minus the moved 35-symbol product group, six internal product tool builders,
-  the 105-symbol workflow group now owned by `ailh-workflow`, the 62-symbol
+- Current `ailh-orchestration` exports are **482** after AP4-06 (mapping 701
+  minus the moved 38-symbol product group, six internal product tool builders,
+  the 109-symbol workflow group now owned by `ailh-workflow`, the 64-symbol
   skill group now owned by `ailh-skills`, and the two remaining excluded
   internal helpers `handoff-request-transition` and
   `coordination-run-extension-events`).
@@ -82,12 +85,12 @@ application-layer package and module:
 | --- | ---: | ---: | --- | --- |
 | `protocol` | 133 | 132 | `budget.lisp`, `message.lisp`, `handoff.lisp`, `agent-result.lisp`, `result-conflicts.lisp`, `result-aggregation.lisp`, `shared-artifact.lisp`, `blackboard.lisp`, `blackboard-projection.lisp`, `persistence-codecs.lisp`, protocol/shared conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/` responsibility-split modules; R4-05 complete) |
 | `task/registry` | 126 | 120 | `task.lisp`, `task-projection.lisp`, `task-store.lisp`, `planning.lisp`, `agent-registry.lisp`, task/planning/job/descriptor conditions in `conditions.lisp` | `ailh-orchestration` core (`src/orchestration/`; R4-05 complete) |
-| `coordination` | 135 | 134 | `coordinator.lisp`, `scheduler.lisp`, `supervisor.lisp`, `group-member.lisp`, `group.lisp`, `group-registry.lisp`, `group-projection.lisp`, `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`, `coordination-strategy-dispatch.lisp`, `coordination-strategies.lisp`, `coordination-strategies-review.lisp`, `coordination-strategies-blackboard.lisp`, `coordination-strategies-dynamic.lisp`, `coordination-run.lisp`, `selection.lisp`, `budget-feedback.lisp`, coordination/group/selection conditions | `ailh-orchestration` core (`src/orchestration/`; R4-05 complete) |
-| `workflow` | 105 | 102 | Moved to `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) | `ailh-workflow` package in `ailh-workflow.asd` (R4-03 complete) |
-| `skills` | 62 | 56 | Moved to `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) | `ailh-skills` package in `ailh-skills.asd` (R4-04 complete) |
-| `subagent` | 88 | 88 | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions | `ailh-orchestration` subagent modules in `src/orchestration/` (R4-05 complete), retained under orchestration package budget until a future extraction |
-| `product-adapter` | 35 | 35 | Moved to `src/product-adapter/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) | standalone application-layer `ailh-product-adapter` ASDF system (R4-02 extracted; R5-02 promoted to standalone system for runtime dependency) |
-| **Total** | **684** | **667** | | |
+| `coordination` | 139 | 138 | `coordinator.lisp`, `scheduler.lisp`, `supervisor.lisp`, `group-member.lisp`, `group.lisp`, `group-registry.lisp`, `group-projection.lisp`, `coordination-strategy.lisp`, `coordination-strategy-selection.lisp`, `coordination-strategy-dispatch.lisp`, `coordination-strategies.lisp`, `coordination-strategies-review.lisp`, `coordination-strategies-blackboard.lisp`, `coordination-strategies-dynamic.lisp`, `coordination-run.lisp`, `selection.lisp`, `budget-feedback.lisp`, coordination/group/selection conditions | `ailh-orchestration` core (`src/orchestration/`; R4-05 complete) |
+| `workflow` | 109 | 106 | Moved to `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) | `ailh-workflow` package in `ailh-workflow.asd` (R4-03 complete) |
+| `skills` | 64 | 58 | Moved to `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) | `ailh-skills` package in `ailh-skills.asd` (R4-04 complete) |
+| `subagent` | 92 | 92 | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions | `ailh-orchestration` subagent modules in `src/orchestration/` (R4-05 complete), retained under orchestration package budget until a future extraction |
+| `product-adapter` | 38 | 38 | Moved to `src/product-adapter/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) | standalone application-layer `ailh-product-adapter` ASDF system (R4-02 extracted; R5-02 promoted to standalone system for runtime dependency) |
+| **Total** | **701** | **684** | | |
 
 Approved package/module budgets and the R4-02..R4-05 target state:
 
@@ -95,37 +98,37 @@ Approved package/module budgets and the R4-02..R4-05 target state:
 
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
-| `ailh-orchestration` | 474 | 474 |
-| `ailh-product-adapter` | 35 | 35 |
-| `ailh-workflow` | 102 | 102 |
-| `ailh-skills` | 56 | 56 |
+| `ailh-orchestration` | 482 | 482 |
+| `ailh-product-adapter` | 38 | 38 |
+| `ailh-workflow` | 106 | 106 |
+| `ailh-skills` | 58 | 58 |
 
 <!-- r401-package-budgets:end -->
 
 The `ailh-orchestration` target budget is the sum of the approved protocol
-(132), task/registry (120), coordination (134), and retained subagent (88)
-facades. The core-only orchestration facade without subagent is 386 exports;
-a future subagent extraction can move the 88-symbol facade without changing
-the core budget. The `ailh-product-adapter` package owns the 35-symbol product
-adapter facade after R4-02; six model-tool builders are internal to it. The
-`ailh-workflow` package owns the approved 102-symbol workflow facade after
-R4-03; three internal durable-event/payload helpers remain internal.
+(132), task/registry (120), coordination (138), and retained subagent (92)
+facades. The core-only orchestration facade without subagent is 390 exports;
+a future subagent extraction can move the 92-symbol facade without changing
+the core budget. The `ailh-product-adapter` package owns the 38-symbol product
+adapter facade after AP4-06; six model-tool builders are internal to it. The
+`ailh-workflow` package owns the approved 106-symbol workflow facade after AP4-06; three internal durable-event/payload helpers remain internal.
 
-## 3. Export ownership mapping (all 684 symbols after R4-02 additions)
+## 3. Export ownership mapping (all 701 symbols after AP4-06 additions)
 
 This mapping is exhaustive and disjoint. It records the original R4-01 audit
-of 673 orchestration symbols plus the 11 accessors promoted for the R4-02
-product adapter (task/registry: `task-title`, `job-kind`,
-`job-manager-jobs`; subagent: `managed-subagent-name`,
-`managed-subagent-provider-id`, `managed-subagent-task`,
-`managed-subagent-forked-p`, `managed-subagent-scope`,
-`managed-subagent-agent`, `subagent-manager-max-active-subagents`,
-`subagent-manager-max-depth`). The current `ailh-orchestration` external set
-is this mapping minus the moved product-adapter group, the six internal
-product tool builders, the workflow group now owned by `ailh-workflow`, the
-skills group now owned by `ailh-skills`, and the two excluded internal helpers
-`handoff-request-transition` and `coordination-run-extension-events`; those
-474 symbols are checked by the architecture export-budget test.
+of 673 orchestration symbols, the 11 accessors promoted for the R4-02 product
+adapter (task/registry: `task-title`, `job-kind`, `job-manager-jobs`;
+subagent: `managed-subagent-name`, `managed-subagent-provider-id`,
+`managed-subagent-task`, `managed-subagent-forked-p`,
+`managed-subagent-scope`, `managed-subagent-agent`,
+`subagent-manager-max-active-subagents`, `subagent-manager-max-depth`), and
+the 17 plugin facade symbols added by AP4-06. The current `ailh-orchestration`
+external set is this mapping minus the moved product-adapter group, the six
+internal product tool builders, the workflow group now owned by
+`ailh-workflow`, the skills group now owned by `ailh-skills`, and the two
+excluded internal helpers `handoff-request-transition` and
+`coordination-run-extension-events`; those 482 symbols are checked by the
+architecture export-budget test.
 
 <!-- r401-mapping:start -->
 
@@ -159,8 +162,8 @@ invalid-handoff invalid-handoff-transition invalid-orchestration-message
 make-agent-result make-blackboard make-delegation-context make-message-router
 make-orchestration-budget make-orchestration-message message-router
 message-router-history message-router-publish message-router-subscribe
-message-router-subscriptions message-router-unsubscribe
-message-subscription-id orchestration-budget orchestration-budget-exceeded
+message-router-subscriptions message-router-unsubscribe message-subscription-id
+orchestration-budget orchestration-budget-exceeded
 orchestration-budget-exceeded-limit orchestration-budget-exceeded-requested
 orchestration-budget-exceeded-resource orchestration-budget-exceeded-used
 orchestration-error orchestration-message orchestration-message-id
@@ -203,10 +206,10 @@ make-task-result make-task-store make-task-tool-executor make-todo-item
 plan-mode-p plan-mode-state planning-tool-definitions planning-tool-handlers
 project-tasks project-todos register-agent-descriptor session-goal
 set-session-goal task-assigned-agent-id task-blocked-by task-budget
-task-created-at task-deadline task-dependency-cycle task-description
-task-error task-id task-input task-metadata task-owner task-parent-task-id
-task-projection task-record task-record-from-plist task-record-to-plist
-task-result task-result-artifacts task-result-content task-result-from-plist
+task-created-at task-deadline task-dependency-cycle task-description task-error
+task-id task-input task-metadata task-owner task-parent-task-id task-projection
+task-record task-record-from-plist task-record-to-plist task-result
+task-result-artifacts task-result-content task-result-from-plist
 task-result-metadata task-result-of task-result-status task-result-task-id
 task-revision task-revision-conflict task-state task-status task-store
 task-store-assign task-store-block task-store-cancel task-store-complete
@@ -220,12 +223,13 @@ unregister-agent-descriptor valid-task-transition-p write-todos
 
 ### coordination
 
-Current unique exports: 135
+Current unique exports: 139
 
 ```text
-add-agent-to-group agent-group agent-group-active-p agent-group-coordinator
-agent-group-disposed-p agent-group-id agent-group-member
-agent-group-member-allowed-capabilities
++orchestration-scheduler-context-key+
++orchestration-scheduler-service-contract-version+ add-agent-to-group
+agent-group agent-group-active-p agent-group-coordinator agent-group-disposed-p
+agent-group-id agent-group-member agent-group-member-allowed-capabilities
 agent-group-member-communication-policy agent-group-member-from-plist
 agent-group-member-ids agent-group-member-metadata agent-group-member-role
 agent-group-member-task-assignment-policy agent-group-member-to-plist
@@ -259,9 +263,10 @@ make-blackboard-coordination-strategy make-coordination-budget-feedback
 make-coordination-strategy make-debate-review-coordination-strategy
 make-dynamic-coordination-strategy make-hierarchical-coordination-strategy
 make-orchestration-coordinator make-orchestration-scheduler
-make-parallel-coordination-strategy make-sequential-coordination-strategy
-make-supervisor make-supervisor-worker-coordination-strategy
-orchestration-coordinator orchestration-scheduler plan-coordination
+make-orchestration-scheduler-core-plugin make-parallel-coordination-strategy
+make-sequential-coordination-strategy make-supervisor
+make-supervisor-worker-coordination-strategy orchestration-coordinator
+orchestration-scheduler orchestration-scheduler-core-plugin plan-coordination
 project-agent-group project-agent-groups project-coordination-run
 project-coordination-runs project-supervisor-state project-supervisors
 register-agent-group remove-agent-from-group restore-agent-group
@@ -279,26 +284,28 @@ unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
 
 ### workflow
 
-Current unique exports: 105
+Current unique exports: 109
 
 ```text
++workflow-registry-context-key+ +workflow-registry-service-contract-version+
 duplicate-workflow duplicate-workflow-id duplicate-workflow-step
 duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
 invalid-workflow-activity invalid-workflow-execution invalid-workflow-step
 invalid-workflow-template make-workflow make-workflow-activity
-make-workflow-registry make-workflow-step make-workflow-version
-make-workflow-version-registry project-workflow-run project-workflow-runs
-project-workflow-version-run project-workflow-version-runs
-render-workflow-prompt resume-workflow resume-workflow-version run-workflow
-run-workflow-version workflow workflow-activity workflow-activity-cycle
-workflow-activity-result-activity-id workflow-activity-result-attempts
-workflow-activity-result-output workflow-activity-result-status
-workflow-approval-denied workflow-approval-denied-reason workflow-cancelled
-workflow-description workflow-error workflow-extension-events
-workflow-find-step workflow-id workflow-max-turns workflow-metadata
-workflow-registry workflow-registry-find workflow-registry-ids
-workflow-registry-register workflow-registry-remove
-workflow-registry-workflows workflow-run-result workflow-run-result-condition
+make-workflow-registry make-workflow-registry-core-plugin make-workflow-step
+make-workflow-version make-workflow-version-registry project-workflow-run
+project-workflow-runs project-workflow-version-run
+project-workflow-version-runs render-workflow-prompt resume-workflow
+resume-workflow-version run-workflow run-workflow-version workflow
+workflow-activity workflow-activity-cycle workflow-activity-result-activity-id
+workflow-activity-result-attempts workflow-activity-result-output
+workflow-activity-result-status workflow-approval-denied
+workflow-approval-denied-reason workflow-cancelled workflow-description
+workflow-error workflow-extension-events workflow-find-step workflow-id
+workflow-max-turns workflow-metadata workflow-registry
+workflow-registry-core-plugin workflow-registry-find workflow-registry-ids
+workflow-registry-register workflow-registry-remove workflow-registry-workflows
+workflow-run-result workflow-run-result-condition
 workflow-run-result-final-output workflow-run-result-run-id
 workflow-run-result-step-results workflow-run-result-stop-reason
 workflow-run-result-structured-outputs workflow-run-result-workflow-id
@@ -315,8 +322,7 @@ workflow-version-extension-events workflow-version-find
 workflow-version-from-data workflow-version-mismatch workflow-version-pin
 workflow-version-register workflow-version-registry
 workflow-version-registry-ids workflow-version-registry-remove
-workflow-version-registry-versions
-workflow-version-run-result-activity-results
+workflow-version-registry-versions workflow-version-run-result-activity-results
 workflow-version-run-result-compensation-results
 workflow-version-run-result-definition-hash
 workflow-version-run-result-final-output workflow-version-run-result-outputs
@@ -330,13 +336,13 @@ workflow-version-signal-payload workflow-version-valid-p
 
 ### skills
 
-Current unique exports: 62
+Current unique exports: 64
 
 ```text
-+skill-registry-context-key+ context-skill-registry discover-skill-files
-duplicate-skill duplicate-skill-id inject-skill-catalog install-skill-loader
-install-skill-registry invalid-skill invalid-skill-descriptor
-invalid-skill-layer invalid-skill-selection
++skill-catalog-context-key+ +skill-registry-context-key+ context-skill-catalog
+context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
+inject-skill-catalog install-skill-loader install-skill-registry invalid-skill
+invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
 invalidate-skill-catalog-visibility load-skill-file load-skill-registry
 make-skill make-skill-catalog make-skill-layer make-skill-loader-executor
 make-skill-registry render-skill-catalog render-skill-prompt resolve-skill
@@ -355,14 +361,15 @@ skill-registry-skills unknown-skill unknown-skill-id
 
 ### subagent
 
-Current unique exports: 88
+Current unique exports: 92
 
 ```text
++subagent-manager-context-key+ +subagent-manager-service-contract-version+
 duplicate-managed-subagent invalid-subagent invalid-subagent-execution
 local-subagent-provider make-isolated-subagent-context make-subagent
-make-subagent-manager managed-subagent managed-subagent-agent
-managed-subagent-depth managed-subagent-forked-from managed-subagent-forked-p
-managed-subagent-interrupted-p managed-subagent-name
+make-subagent-manager make-subagent-manager-core-plugin managed-subagent
+managed-subagent-agent managed-subagent-depth managed-subagent-forked-from
+managed-subagent-forked-p managed-subagent-interrupted-p managed-subagent-name
 managed-subagent-parent-name managed-subagent-provider-id
 managed-subagent-result managed-subagent-scope managed-subagent-session-handle
 managed-subagent-session-id managed-subagent-status managed-subagent-task
@@ -371,43 +378,45 @@ subagent-budget-exceeded-kind subagent-budget-exceeded-limit
 subagent-budget-exceeded-tool-id subagent-budget-exceeded-used subagent-cancel
 subagent-capacity-exceeded subagent-depth-exceeded subagent-error subagent-id
 subagent-interrupt subagent-lineage subagent-manager
-subagent-manager-active-count subagent-manager-backend subagent-manager-find
-subagent-manager-fork subagent-manager-list
-subagent-manager-max-active-subagents subagent-manager-max-depth
-subagent-manager-names subagent-manager-providers subagent-manager-session-ids
-subagent-manager-spawn subagent-max-tokens subagent-max-tool-calls
-subagent-max-turns subagent-model subagent-provider subagent-provider-id
-subagent-provider-ids subagent-provider-open-session
+subagent-manager-active-count subagent-manager-backend
+subagent-manager-core-plugin subagent-manager-find subagent-manager-fork
+subagent-manager-list subagent-manager-max-active-subagents
+subagent-manager-max-depth subagent-manager-names subagent-manager-providers
+subagent-manager-session-ids subagent-manager-spawn subagent-max-tokens
+subagent-max-tool-calls subagent-max-turns subagent-model subagent-provider
+subagent-provider-id subagent-provider-ids subagent-provider-open-session
 subagent-provider-registry subagent-provider-run subagent-retry-policy
 subagent-run-result subagent-run-result-agent
 subagent-run-result-agent-run-result subagent-run-result-budget-exceeded-p
 subagent-run-result-condition subagent-run-result-context
-subagent-run-result-depth subagent-run-result-forked-p
-subagent-run-result-name subagent-run-result-output
-subagent-run-result-session-id subagent-run-result-status
-subagent-run-result-stop-reason subagent-run-result-subagent-id
-subagent-run-result-task subagent-run-result-tool-call-count
-subagent-run-result-turns subagent-scope subagent-send-message subagent-status
-subagent-system-prompt subagent-temperature subagent-timeout
-subagent-tool-executor subagent-tool-registry subagent-wait
-unknown-managed-subagent unknown-subagent-provider
+subagent-run-result-depth subagent-run-result-forked-p subagent-run-result-name
+subagent-run-result-output subagent-run-result-session-id
+subagent-run-result-status subagent-run-result-stop-reason
+subagent-run-result-subagent-id subagent-run-result-task
+subagent-run-result-tool-call-count subagent-run-result-turns subagent-scope
+subagent-send-message subagent-status subagent-system-prompt
+subagent-temperature subagent-timeout subagent-tool-executor
+subagent-tool-registry subagent-wait unknown-managed-subagent
+unknown-subagent-provider
 ```
 
 ### product-adapter
 
-Current unique exports: 35
+Current unique exports: 38
 
 ```text
-+orchestration-runtime-context-key+ context-orchestration-runtime
++orchestration-runtime-context-key+
++orchestration-runtime-service-contract-version+ context-orchestration-runtime
 install-orchestration-runtime load-workflow-file load-workflow-registry
-make-orchestration-runtime orchestration-cancel-subagent
-orchestration-inject-skill-catalog orchestration-interrupt-subagent
-orchestration-register-job orchestration-register-tools
-orchestration-register-workflow orchestration-reload-skill-catalog
-orchestration-run-due-jobs orchestration-runtime orchestration-runtime-report
-orchestration-runtime-skill-catalog orchestration-runtime-subagent-list
-orchestration-runtime-subagent-manager orchestration-runtime-tool-executor
-orchestration-runtime-tool-registry
+make-orchestration-runtime make-orchestration-runtime-core-plugin
+orchestration-cancel-subagent orchestration-inject-skill-catalog
+orchestration-interrupt-subagent orchestration-register-job
+orchestration-register-tools orchestration-register-workflow
+orchestration-reload-skill-catalog orchestration-run-due-jobs
+orchestration-runtime orchestration-runtime-core-plugin
+orchestration-runtime-report orchestration-runtime-skill-catalog
+orchestration-runtime-subagent-list orchestration-runtime-subagent-manager
+orchestration-runtime-tool-executor orchestration-runtime-tool-registry
 orchestration-runtime-workflow-agent-factory
 orchestration-runtime-workflow-registry orchestration-session-job-manager
 orchestration-session-state-for orchestration-skill-text
@@ -427,7 +436,7 @@ classes/readers; exclude implementation transition helpers, model tool
 wiring owned by the product adapter, and internal diagnostic/payload helpers.
 
 The following exact export lists are the approved facades for R4-02 through
-R4-05 (all implemented). The R4-02 implementation promoted 11 existing/subagent/task/job
+R4-05 plus the AP4-06 plugin additions (all implemented). The R4-02 implementation promoted 11 existing/subagent/task/job
 accessors to keep the product adapter on public contracts. The architecture
 export-budget check parses these lists and budgets, verifies they are subsets
 of the mapping, and fails on drift.
@@ -534,8 +543,8 @@ task-description task-error task-id task-input task-metadata task-owner
 task-parent-task-id task-projection task-record task-record-from-plist
 task-record-to-plist task-result task-result-artifacts task-result-content
 task-result-from-plist task-result-metadata task-result-of task-result-status
-task-result-task-id task-revision task-revision-conflict task-state
-task-status task-store task-store-assign task-store-block task-store-cancel
+task-result-task-id task-revision task-revision-conflict task-state task-status
+task-store task-store-assign task-store-block task-store-cancel
 task-store-complete task-store-create task-store-fail task-store-find
 task-store-pause task-store-query task-store-queue task-store-requeue
 task-store-resume task-store-start task-store-tasks task-store-transition
@@ -546,12 +555,13 @@ unregister-agent-descriptor valid-task-transition-p write-todos
 
 ### coordination
 
-Target facade budget: 134
+Target facade budget: 138
 
 ```text
-add-agent-to-group agent-group agent-group-active-p agent-group-coordinator
-agent-group-disposed-p agent-group-id agent-group-member
-agent-group-member-allowed-capabilities
++orchestration-scheduler-context-key+
++orchestration-scheduler-service-contract-version+ add-agent-to-group
+agent-group agent-group-active-p agent-group-coordinator agent-group-disposed-p
+agent-group-id agent-group-member agent-group-member-allowed-capabilities
 agent-group-member-communication-policy agent-group-member-from-plist
 agent-group-member-ids agent-group-member-metadata agent-group-member-role
 agent-group-member-task-assignment-policy agent-group-member-to-plist
@@ -584,9 +594,10 @@ make-blackboard-coordination-strategy make-coordination-budget-feedback
 make-coordination-strategy make-debate-review-coordination-strategy
 make-dynamic-coordination-strategy make-hierarchical-coordination-strategy
 make-orchestration-coordinator make-orchestration-scheduler
-make-parallel-coordination-strategy make-sequential-coordination-strategy
-make-supervisor make-supervisor-worker-coordination-strategy
-orchestration-coordinator orchestration-scheduler plan-coordination
+make-orchestration-scheduler-core-plugin make-parallel-coordination-strategy
+make-sequential-coordination-strategy make-supervisor
+make-supervisor-worker-coordination-strategy orchestration-coordinator
+orchestration-scheduler orchestration-scheduler-core-plugin plan-coordination
 project-agent-group project-agent-groups project-coordination-run
 project-coordination-runs project-supervisor-state project-supervisors
 register-agent-group remove-agent-from-group restore-agent-group
@@ -604,42 +615,44 @@ unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
 
 ### workflow
 
-Target facade budget: 102
+Target facade budget: 106
 
 ```text
++workflow-registry-context-key+ +workflow-registry-service-contract-version+
 duplicate-workflow duplicate-workflow-id duplicate-workflow-step
 duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
 invalid-workflow-activity invalid-workflow-execution invalid-workflow-step
 invalid-workflow-template make-workflow make-workflow-activity
-make-workflow-registry make-workflow-step make-workflow-version
-make-workflow-version-registry project-workflow-run project-workflow-runs
-project-workflow-version-run project-workflow-version-runs
-render-workflow-prompt resume-workflow resume-workflow-version run-workflow
-run-workflow-version workflow workflow-activity workflow-activity-cycle
-workflow-activity-result-activity-id workflow-activity-result-attempts
-workflow-activity-result-output workflow-activity-result-status
-workflow-approval-denied workflow-approval-denied-reason workflow-cancelled
-workflow-description workflow-error workflow-find-step workflow-id
-workflow-max-turns workflow-metadata workflow-registry workflow-registry-find
-workflow-registry-ids workflow-registry-register workflow-registry-remove
-workflow-registry-workflows workflow-run-result workflow-run-result-condition
-workflow-run-result-final-output workflow-run-result-run-id
-workflow-run-result-step-results workflow-run-result-stop-reason
-workflow-run-result-structured-outputs workflow-run-result-workflow-id
-workflow-step workflow-step-count workflow-step-description workflow-step-id
-workflow-step-max-turns workflow-step-metadata workflow-step-prompt
-workflow-step-result workflow-step-result-agent-run-result
-workflow-step-result-condition workflow-step-result-index
-workflow-step-result-output workflow-step-result-prompt
-workflow-step-result-status workflow-step-result-step-id
-workflow-step-result-structured-output workflow-step-skill-id workflow-steps
-workflow-version workflow-version-activity workflow-version-approval-decision
+make-workflow-registry make-workflow-registry-core-plugin make-workflow-step
+make-workflow-version make-workflow-version-registry project-workflow-run
+project-workflow-runs project-workflow-version-run
+project-workflow-version-runs render-workflow-prompt resume-workflow
+resume-workflow-version run-workflow run-workflow-version workflow
+workflow-activity workflow-activity-cycle workflow-activity-result-activity-id
+workflow-activity-result-attempts workflow-activity-result-output
+workflow-activity-result-status workflow-approval-denied
+workflow-approval-denied-reason workflow-cancelled workflow-description
+workflow-error workflow-find-step workflow-id workflow-max-turns
+workflow-metadata workflow-registry workflow-registry-core-plugin
+workflow-registry-find workflow-registry-ids workflow-registry-register
+workflow-registry-remove workflow-registry-workflows workflow-run-result
+workflow-run-result-condition workflow-run-result-final-output
+workflow-run-result-run-id workflow-run-result-step-results
+workflow-run-result-stop-reason workflow-run-result-structured-outputs
+workflow-run-result-workflow-id workflow-step workflow-step-count
+workflow-step-description workflow-step-id workflow-step-max-turns
+workflow-step-metadata workflow-step-prompt workflow-step-result
+workflow-step-result-agent-run-result workflow-step-result-condition
+workflow-step-result-index workflow-step-result-output
+workflow-step-result-prompt workflow-step-result-status
+workflow-step-result-step-id workflow-step-result-structured-output
+workflow-step-skill-id workflow-steps workflow-version
+workflow-version-activity workflow-version-approval-decision
 workflow-version-content-hash workflow-version-data workflow-version-decide
 workflow-version-find workflow-version-from-data workflow-version-mismatch
 workflow-version-pin workflow-version-register workflow-version-registry
 workflow-version-registry-ids workflow-version-registry-remove
-workflow-version-registry-versions
-workflow-version-run-result-activity-results
+workflow-version-registry-versions workflow-version-run-result-activity-results
 workflow-version-run-result-compensation-results
 workflow-version-run-result-definition-hash
 workflow-version-run-result-final-output workflow-version-run-result-outputs
@@ -653,11 +666,12 @@ workflow-version-valid-p
 
 ### skills
 
-Target facade budget: 56
+Target facade budget: 58
 
 ```text
-context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
-inject-skill-catalog install-skill-loader install-skill-registry invalid-skill
++skill-catalog-context-key+ context-skill-catalog context-skill-registry
+discover-skill-files duplicate-skill duplicate-skill-id inject-skill-catalog
+install-skill-loader install-skill-registry invalid-skill
 invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
 load-skill-file load-skill-registry make-skill make-skill-catalog
 make-skill-layer make-skill-loader-executor make-skill-registry
@@ -675,14 +689,15 @@ skill-registry-scope skill-registry-skills unknown-skill unknown-skill-id
 
 ### subagent
 
-Target facade budget: 88
+Target facade budget: 92
 
 ```text
++subagent-manager-context-key+ +subagent-manager-service-contract-version+
 duplicate-managed-subagent invalid-subagent invalid-subagent-execution
 local-subagent-provider make-isolated-subagent-context make-subagent
-make-subagent-manager managed-subagent managed-subagent-agent
-managed-subagent-depth managed-subagent-forked-from managed-subagent-forked-p
-managed-subagent-interrupted-p managed-subagent-name
+make-subagent-manager make-subagent-manager-core-plugin managed-subagent
+managed-subagent-agent managed-subagent-depth managed-subagent-forked-from
+managed-subagent-forked-p managed-subagent-interrupted-p managed-subagent-name
 managed-subagent-parent-name managed-subagent-provider-id
 managed-subagent-result managed-subagent-scope managed-subagent-session-handle
 managed-subagent-session-id managed-subagent-status managed-subagent-task
@@ -691,43 +706,45 @@ subagent-budget-exceeded-kind subagent-budget-exceeded-limit
 subagent-budget-exceeded-tool-id subagent-budget-exceeded-used subagent-cancel
 subagent-capacity-exceeded subagent-depth-exceeded subagent-error subagent-id
 subagent-interrupt subagent-lineage subagent-manager
-subagent-manager-active-count subagent-manager-backend subagent-manager-find
-subagent-manager-fork subagent-manager-list
-subagent-manager-max-active-subagents subagent-manager-max-depth
-subagent-manager-names subagent-manager-providers subagent-manager-session-ids
-subagent-manager-spawn subagent-max-tokens subagent-max-tool-calls
-subagent-max-turns subagent-model subagent-provider subagent-provider-id
-subagent-provider-ids subagent-provider-open-session
+subagent-manager-active-count subagent-manager-backend
+subagent-manager-core-plugin subagent-manager-find subagent-manager-fork
+subagent-manager-list subagent-manager-max-active-subagents
+subagent-manager-max-depth subagent-manager-names subagent-manager-providers
+subagent-manager-session-ids subagent-manager-spawn subagent-max-tokens
+subagent-max-tool-calls subagent-max-turns subagent-model subagent-provider
+subagent-provider-id subagent-provider-ids subagent-provider-open-session
 subagent-provider-registry subagent-provider-run subagent-retry-policy
 subagent-run-result subagent-run-result-agent
 subagent-run-result-agent-run-result subagent-run-result-budget-exceeded-p
 subagent-run-result-condition subagent-run-result-context
-subagent-run-result-depth subagent-run-result-forked-p
-subagent-run-result-name subagent-run-result-output
-subagent-run-result-session-id subagent-run-result-status
-subagent-run-result-stop-reason subagent-run-result-subagent-id
-subagent-run-result-task subagent-run-result-tool-call-count
-subagent-run-result-turns subagent-scope subagent-send-message subagent-status
-subagent-system-prompt subagent-temperature subagent-timeout
-subagent-tool-executor subagent-tool-registry subagent-wait
-unknown-managed-subagent unknown-subagent-provider
+subagent-run-result-depth subagent-run-result-forked-p subagent-run-result-name
+subagent-run-result-output subagent-run-result-session-id
+subagent-run-result-status subagent-run-result-stop-reason
+subagent-run-result-subagent-id subagent-run-result-task
+subagent-run-result-tool-call-count subagent-run-result-turns subagent-scope
+subagent-send-message subagent-status subagent-system-prompt
+subagent-temperature subagent-timeout subagent-tool-executor
+subagent-tool-registry subagent-wait unknown-managed-subagent
+unknown-subagent-provider
 ```
 
 ### product-adapter
 
-Target facade budget: 35
+Target facade budget: 38
 
 ```text
-+orchestration-runtime-context-key+ context-orchestration-runtime
++orchestration-runtime-context-key+
++orchestration-runtime-service-contract-version+ context-orchestration-runtime
 install-orchestration-runtime load-workflow-file load-workflow-registry
-make-orchestration-runtime orchestration-cancel-subagent
-orchestration-inject-skill-catalog orchestration-interrupt-subagent
-orchestration-register-job orchestration-register-tools
-orchestration-register-workflow orchestration-reload-skill-catalog
-orchestration-run-due-jobs orchestration-runtime orchestration-runtime-report
-orchestration-runtime-skill-catalog orchestration-runtime-subagent-list
-orchestration-runtime-subagent-manager orchestration-runtime-tool-executor
-orchestration-runtime-tool-registry
+make-orchestration-runtime make-orchestration-runtime-core-plugin
+orchestration-cancel-subagent orchestration-inject-skill-catalog
+orchestration-interrupt-subagent orchestration-register-job
+orchestration-register-tools orchestration-register-workflow
+orchestration-reload-skill-catalog orchestration-run-due-jobs
+orchestration-runtime orchestration-runtime-core-plugin
+orchestration-runtime-report orchestration-runtime-skill-catalog
+orchestration-runtime-subagent-list orchestration-runtime-subagent-manager
+orchestration-runtime-tool-executor orchestration-runtime-tool-registry
 orchestration-runtime-workflow-agent-factory
 orchestration-runtime-workflow-registry orchestration-session-job-manager
 orchestration-session-state-for orchestration-skill-text

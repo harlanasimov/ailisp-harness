@@ -87,7 +87,14 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
                  registry)
          (context-remove context +skill-registry-context-key+)))
      :description "remove skill registry from kernel context")
+    (plugin-register-effect
+     (lambda ()
+       (when (eq (context-get context +skill-catalog-context-key+ nil)
+                 catalog)
+         (context-remove context +skill-catalog-context-key+)))
+     :description "remove skill catalog from kernel context")
     (install-skill-registry context registry)
+    (context-set context +skill-catalog-context-key+ catalog)
     (plugin-provide-service :skill-registry
                             :value registry
                             :scope :singleton
@@ -108,6 +115,9 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
       (when (eq (context-get context +skill-registry-context-key+ nil)
                 registry)
         (context-remove context +skill-registry-context-key+))
+      (when (eq (context-get context +skill-catalog-context-key+ nil)
+                (skills-plugin-catalog plugin))
+        (context-remove context +skill-catalog-context-key+))
       (diagnostics-emit context :info
                         (format nil "Skills core plugin ~S stopped." (plugin-id plugin))
                         :data (list :plugin-id (plugin-id plugin)

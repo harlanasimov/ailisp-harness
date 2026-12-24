@@ -420,6 +420,9 @@ Skills are registered sorted by skill id for deterministic order."
 
 The historical keyword value is retained for context compatibility.")
 
+(defconstant +skill-catalog-context-key+ :ailh-skills/catalog
+  "Context key under which a layered SKILL-CATALOG is stored by the core plugin.")
+
 (defun context-skill-registry (context)
   "Return the skill registry installed in CONTEXT.
 
@@ -427,6 +430,12 @@ Signal SKILL-REGISTRY-MISSING when none is installed."
   (check-type context context)
   (or (context-get context +skill-registry-context-key+ nil)
       (error 'skill-registry-missing)))
+
+(defun context-skill-catalog (context)
+  "Return the skill catalog installed in CONTEXT, or NIL when absent."
+  (check-type context context)
+  (let ((catalog (context-get context +skill-catalog-context-key+ nil)))
+    (and (typep catalog 'skill-catalog) catalog)))
 
 (defun install-skill-registry (context registry)
   "Install REGISTRY in CONTEXT and return REGISTRY."

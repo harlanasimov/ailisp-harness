@@ -8578,3 +8578,93 @@ existing lifecycle/recovery semantics and compatibility keys.
   277, `ailh-agent-lifecycle` 158 to 169); service contracts become 52 (51
   active, 0 reserved, 1 planned) with 23 protected contracts and 0
   boundary/service-contract violations.
+
+## ADR-0171: Wrap workflow, orchestration, skills, scheduler, and subagent/coordination services as core plugins
+
+**Status:** Accepted (AP4-06)
+
+**Context:** Workflow definitions/runs, orchestration runtime/product tools,
+skills, task scheduling, and managed subagents still relied on runtime/product
+direct construction after AP4-05. Durable workflow/task/orchestration events
+and projections are compatibility surfaces, and M15/M23/M35 behavior must be
+preserved while optional orchestration capabilities become plugin-tree
+disableable.
+
+**Decision:**
+
+1. Extend the existing `:core/skills` plugin in `ailh-skills`
+   (`src/skills/plugin.lisp`) to install both the skill registry
+   (`:ailh-orchestration/skill-registry`, preserved compatibility key) and the
+   layered skill catalog (`:ailh-skills/catalog`) in context with scope-owned
+   cleanup. Export `+skill-catalog-context-key+` and `context-skill-catalog`.
+2. Add `:core/workflow` in `ailh-workflow` (`src/workflow/plugin.lisp`):
+   publish `:workflow-registry` (context `:ailh-workflow/registry`), validate
+   `:workflow-directories` through a shared config spec, safely load
+   `workflow.sexp` descriptors under `*read-eval* nil` with bounded size and
+   trailing-data rejection, and reuse supplied/context registries. The plugin
+   builds definitions and projections through existing workflow classes so
+   durable workflow event schemas remain unchanged.
+3. Add scheduler and managed-subagent core plugins in `ailh-orchestration`
+   (`src/orchestration/plugin.lisp`):
+   - `:core/orchestration-scheduler` publishes `:orchestration-scheduler`
+     (context `:ailh-orchestration/scheduler`) with validated
+     `:max-concurrent`/`:policy` config and reuses supplied/context schedulers.
+   - `:core/subagent-manager` publishes `:subagent-manager` (context
+     `:ailh-orchestration/subagent-manager`) with validated
+     `:max-active-subagents`/`:max-depth`, optional `:session-persistence`
+     service backend reuse, provider registration, active-child quiescing on
+     stop, and scope-owned cleanup.
+4. Add `:core/orchestration` in `ailh-product-adapter`
+   (`src/product-adapter/plugin.lisp`): require `:tool-registry`,
+   `:tool-executor`, `:skill-registry`, `:workflow-registry`, and
+   `:subagent-manager` (optional `:session-persistence`), assemble or reuse an
+   `orchestration-runtime`, publish `:orchestration-runtime` (context
+   `:ailh-orchestration/runtime`), and contribute missing orchestration product
+   tools/definitions/handlers/permissions with owned-entry cleanup. Config
+   `:register-tools-p` controls tool contribution. Runtime product tools and
+   durable projections continue to use existing `project-*`/codec functions.
+5. Runtime consumption (`src/runtime/runtime.lisp`) prefers the plugin skill
+   catalog, workflow registry, subagent manager, and orchestration runtime when
+   present, reconciling runtime report components to the plugin objects; when
+   `:core/orchestration` is disabled but the component plugins are active, the
+   runtime assembles its compatibility fallback orchestration runtime from
+   those plugin services. Direct runtime construction remains until AP5-01.
+6. Extend the built-in catalog to 44 descriptors and add the opt-in
+   `:core-orchestration` bundle containing security/execution/tool dependencies
+   plus `:core/skills`, `:core/workflow`, `:core/orchestration-scheduler`,
+   `:core/subagent-manager`, and `:core/orchestration`. Add active service
+   contracts `:workflow-registry`, `:orchestration-scheduler`, and
+   `:subagent-manager`; activate `:orchestration-runtime` with its required
+   services; the inventory grows to 55 contracts (55 active, 0 reserved, 0
+   planned) with 23 protected contracts unchanged.
+7. Add `t/plugins/orchestration-core-plugin-tests.lisp` (suite
+   `:ailh-orchestration-plugins`) covering catalog/config validation, services
+   and context bindings, workflow/skill directory loading, scheduler/task and
+   workflow durable projections, runtime service reuse and fallback,
+   plugin-synchronized orchestration tool registration/removal, optional
+   plugin/bundle disable, stop/restart, and clean shutdown. Update export
+   budgets (`ailh-orchestration` 474 to 482, `ailh-workflow` 102 to 106,
+   `ailh-skills` 56 to 58, `ailh-product-adapter` 35 to 38), bootstrap/plugin
+   tests, and documentation.
+
+**Consequences:**
+
+- Workflow, scheduler, managed-subagent, skills catalog, and orchestration
+  runtime capabilities are provided through built-in core plugin services with
+  config specs, health, diagnostics, context bindings, and scope cleanup.
+  Durable workflow/task/orchestration event schemas, projections, codecs, and
+  M15/M23/M35 behavior remain unchanged.
+- The `:core-orchestration` bundle is opt-in, and its independent component
+  plugins (scheduler, workflow, subagent manager, skills, orchestration
+  runtime) can be disabled or replaced via profile rows. Disabling
+  `:core/orchestration` while component plugins remain active still allows
+  runtime compatibility fallback to consume plugin services.
+- Runtime orchestration/component direct construction and product tool
+  registration remain compatibility fallbacks until AP5-01 removes fixed
+  composition roots.
+- Production metrics become 38 packages, 216 edges, 0 cycles, 5833 exports,
+  442 production source files, and 123082 production lines
+  (`ailh-orchestration` 474 to 482, `ailh-workflow` 102 to 106,
+  `ailh-skills` 56 to 58, `ailh-product-adapter` 35 to 38); service contracts
+  become 55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and
+  0 boundary/service-contract violations.

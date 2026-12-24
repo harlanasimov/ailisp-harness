@@ -56,7 +56,8 @@
                 #:make-tool-parameter)
   (:documentation "Skill definitions, registries, selection, layered catalogs, lazy loading, and tool binding.")
   (:export
-   #:context-skill-registry #:discover-skill-files #:duplicate-skill #:duplicate-skill-id
+   #:+skill-catalog-context-key+ #:context-skill-catalog #:context-skill-registry
+   #:discover-skill-files #:duplicate-skill #:duplicate-skill-id
    #:inject-skill-catalog #:install-skill-loader #:install-skill-registry #:invalid-skill
    #:invalid-skill-descriptor #:invalid-skill-layer #:invalid-skill-selection #:load-skill-file
    #:load-skill-registry #:make-skill #:make-skill-catalog #:make-skill-layer

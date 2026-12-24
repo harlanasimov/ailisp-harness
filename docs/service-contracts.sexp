@@ -914,9 +914,66 @@
    :protected nil
    :permissions ()
    :notes "Skill registry/loader contract served by the built-in :core/skills plugin; historical context key is preserved.")
+  (:id :workflow-registry
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-workflow"
+   :interface-system "ailh-workflow"
+   :implementation-systems ()
+   :provider-plugin :core/workflow
+   :context-key :ailh-workflow/registry
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-product-adapter" "ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Workflow registry and durable workflow engine definition service served by the built-in :core/workflow plugin.")
+  (:id :orchestration-scheduler
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-orchestration"
+   :interface-system "ailh-orchestration"
+   :implementation-systems ()
+   :provider-plugin :core/orchestration-scheduler
+   :context-key :ailh-orchestration/scheduler
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Deterministic task-graph scheduler service served by the built-in :core/orchestration-scheduler plugin.")
+  (:id :subagent-manager
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-orchestration"
+   :interface-system "ailh-orchestration"
+   :implementation-systems ()
+   :provider-plugin :core/subagent-manager
+   :context-key :ailh-orchestration/subagent-manager
+   :required-services ()
+   :optional-services (:session-persistence)
+   :consumer-systems ("ailh-product-adapter" "ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Managed subagent runtime and coordination provider service served by the built-in :core/subagent-manager plugin with optional session-service backend.")
   (:id :orchestration-runtime
    :contract-version "1.0"
-   :status :planned
+   :status :active
    :kind :core-service
    :category nil
    :owner-system "ailh-product-adapter"
@@ -924,15 +981,16 @@
    :implementation-systems ()
    :provider-plugin :core/orchestration
    :context-key :ailh-orchestration/runtime
-   :required-services (:tool-registry :session-persistence)
-   :optional-services ()
+   :required-services (:tool-registry :tool-executor :skill-registry
+                      :workflow-registry :subagent-manager)
+   :optional-services (:session-persistence)
    :consumer-systems ("ailh-control" "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Orchestration product runtime (workflows, jobs, subagents) contract target.")
+   :notes "Orchestration product runtime (workflows, jobs, subagents, product tools) served by the built-in :core/orchestration plugin.")
   (:id :host/control-plane
    :contract-version "1.0"
    :status :active

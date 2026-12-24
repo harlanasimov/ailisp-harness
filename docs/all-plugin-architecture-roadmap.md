@@ -636,6 +636,53 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP4-06:
+
+- Extended `:core/skills` in `ailh-skills` (`src/skills/plugin.lisp`) to install
+  the layered skill catalog context binding (`:ailh-skills/catalog`) alongside
+  the preserved `:ailh-orchestration/skill-registry` registry binding, with
+  scope-owned cleanup and `context-skill-catalog`.
+- Added `:core/workflow` in `ailh-workflow` (`src/workflow/plugin.lisp`):
+  publishes `:workflow-registry` (context `:ailh-workflow/registry`), validates
+  `:workflow-directories`, safely loads `workflow.sexp` descriptors with
+  `*read-eval* nil`, bounded size, and trailing-data rejection, and reuses
+  supplied/context registries so existing durable workflow events and
+  projections remain unchanged.
+- Added `:core/orchestration-scheduler` and `:core/subagent-manager` in
+  `ailh-orchestration` (`src/orchestration/plugin.lisp`): the scheduler
+  publishes `:orchestration-scheduler` with `:max-concurrent`/`:policy`
+  config; the subagent manager publishes `:subagent-manager` with
+  `:max-active-subagents`/`:max-depth`, optional `:session-persistence` backend
+  reuse, provider registry reporting, and active-child quiescing on stop.
+- Added `:core/orchestration` in `ailh-product-adapter`
+  (`src/product-adapter/plugin.lisp`): requires `:tool-registry`,
+  `:tool-executor`, `:skill-registry`, `:workflow-registry`, and
+  `:subagent-manager` (optional `:session-persistence`), publishes
+  `:orchestration-runtime` (context `:ailh-orchestration/runtime`), contributes
+  missing 28 orchestration product tools/definitions/handlers/permissions with
+  owned-entry cleanup, and honors `:register-tools-p`.
+- Runtime assembly (`src/runtime/runtime.lisp`) prefers the plugin skill
+  catalog, workflow registry, subagent manager, and orchestration runtime when
+  present; disabling `:core/orchestration` while component plugins remain
+  active still lets runtime compatibility fallback construct the orchestration
+  runtime from those plugin services. Direct fallback/reload remains until
+  AP5-01.
+- The catalog grows to 44 descriptors and adds the opt-in
+  `:core-orchestration` bundle (10 rows). Service contracts grow to 55
+  (55 active, 0 reserved, 0 planned) with 23 protected contracts unchanged by
+  adding `:workflow-registry`, `:orchestration-scheduler`, and
+  `:subagent-manager` and activating `:orchestration-runtime` with required
+  tool/skill/workflow/subagent services. Added
+  `t/plugins/orchestration-core-plugin-tests.lisp` (suite
+  `:ailh-orchestration-plugins`) covering catalog/config validation, plugin
+  services/context/health/diagnostics, workflow/skill directory loading,
+  scheduler/task and workflow durable projections, runtime reuse/fallback,
+  optional plugin/bundle disable, tool cleanup on stop, restart, and shutdown.
+  Existing M15/M23/M35 suites pass unchanged. Production metrics become 38
+  packages, 216 edges, 0 cycles, 5833 exports, 442 source files, and 123082
+  production lines (`ailh-orchestration` 474 to 482, `ailh-workflow` 102 to
+  106, `ailh-skills` 56 to 58, `ailh-product-adapter` 35 to 38).
+
 Delivered AP4-05:
 
 - Added the core agent loop service in `ailh-agent` (`src/agent/plugin.lisp`):
@@ -969,7 +1016,7 @@ Recommended migration waves:
 | AP4-03 | Wrap context and system-prompt assembly as core plugins: prompt section registry, workspace instructions, token budgets, compaction, and artifacts with scoped contributions. | P1 | M | AP4-01, AP2 | Existing context tests pass; agent-scoped prompt contributions apply and unwind; effective prompt diagnostics remain compatible. | Done |
 | AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Done |
 | AP4-05 | Wrap agent registry, agent loop, agent lifecycle, pause/resume, checkpoints, and recovery as core plugins while keeping `agent-protocol` stable for consumers. | P1 | L | AP4-01, AP4-02, AP4-03, AP4-04 | Agent lifecycle tests pass; a mock/alternate agent loop can be mounted; consumers do not construct concrete agent classes directly. | Done |
-| AP4-06 | Wrap workflow, orchestration, skills, scheduler, and subagent/coordination services as core plugins while preserving durable events and projections. | P1 | L | AP4-05 | Existing M15/M23/M35 tests pass; optional orchestration capabilities can be disabled; durable event schemas remain compatible. | Planned |
+| AP4-06 | Wrap workflow, orchestration, skills, scheduler, and subagent/coordination services as core plugins while preserving durable events and projections. | P1 | L | AP4-05 | Existing M15/M23/M35 tests pass; optional orchestration capabilities can be disabled; durable event schemas remain compatible. | Done |
 | AP4-07 | Implement per-agent context/scope and isolation: child scope/context per agent, preset overrides, scoped tools/prompts/skills/providers, and cleanup on agent disposal. | P0 | M | AP4-05, AP1-04 | One agent's contributions cannot leak into another; preset overrides and disposal are tested with concurrent agents. | Planned |
 
 Exit gate AP4:

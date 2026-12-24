@@ -480,3 +480,7 @@ Return true when all tests pass."
 (def-suite :ailh-agent-plugins
   :in :ailh
   :description "AP4-05 agent registry, loop, and lifecycle core plugin tests.")
+
+(def-suite :ailh-orchestration-plugins
+  :in :ailh
+  :description "AP4-06 workflow, orchestration, scheduler, and subagent core plugin tests.")

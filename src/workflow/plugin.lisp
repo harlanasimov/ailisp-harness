@@ -1,0 +1,319 @@
+(in-package #:ailh-workflow)
+
+;;; Workflow registry core plugin
+
+(defparameter +workflow-registry-service-contract-version+ "1.0"
+  "Contract version for the :WORKFLOW-REGISTRY service.")
+
+(defconstant +workflow-registry-context-key+ :ailh-workflow/registry
+  "Context key under which the core workflow plugin installs its registry.")
+
+(defparameter +workflow-plugin-max-descriptor-bytes+ (* 1024 1024)
+  "Maximum size in bytes accepted for one workflow.sexp descriptor.")
+
+(defun %workflow-plugin-invalid (reason)
+  (error 'invalid-workflow :reason reason))
+
+(defun %workflow-plugin-proper-list-p (value)
+  (and (%proper-list-p value) (evenp (length value))))
+
+(defun %workflow-plugin-descriptor-keys
+    (plist allowed description)
+  (unless (%workflow-plugin-proper-list-p plist)
+    (%workflow-plugin-invalid
+     (format nil "~A must be an even-length property list, got ~S."
+             description plist)))
+  (loop for (key nil) on plist by #'cddr
+        do (unless (keywordp key)
+             (%workflow-plugin-invalid
+              (format nil "~A key ~S must be a keyword." description key)))
+           (unless (member key allowed :test #'eq)
+             (%workflow-plugin-invalid
+              (format nil "Unknown ~A key ~S." description key))))
+  plist)
+
+(defun %workflow-plugin-descriptor-symbol (value description)
+  (cond
+    ((keywordp value) value)
+    ((symbolp value)
+     (intern (string-upcase (symbol-name value)) :keyword))
+    ((stringp value)
+     (let ((trimmed (string-left-trim ":" value)))
+       (unless (plusp (length trimmed))
+         (%workflow-plugin-invalid
+          (format nil "~A must be a non-empty symbol or string, got ~S."
+                  description value)))
+       (intern (string-upcase trimmed) :keyword)))
+    (t
+     (%workflow-plugin-invalid
+      (format nil "~A must be a symbol or string, got ~S." description value)))))
+
+(defun %workflow-plugin-description (value description)
+  (unless (stringp value)
+    (%workflow-plugin-invalid
+     (format nil "~A must be a string, got ~S." description value)))
+  value)
+
+(defun %workflow-plugin-step-from-descriptor (step)
+  (%workflow-plugin-descriptor-keys
+   step '(:id :description :prompt :skill-id :max-turns :metadata)
+   "Workflow step descriptor")
+  (let ((prompt (getf step :prompt)))
+    (unless (and (stringp prompt) (plusp (length prompt)))
+      (%workflow-plugin-invalid
+       "Workflow step :PROMPT must be a non-empty string."))
+    (make-workflow-step
+     :id (let ((id (getf step :id)))
+           (unless id
+             (%workflow-plugin-invalid "Workflow step :ID is required."))
+           (%workflow-plugin-descriptor-symbol id "Workflow step :ID"))
+     :description (%workflow-plugin-description
+                   (getf step :description "") "Workflow step description")
+     :prompt prompt
+     :skill-id (let ((skill-id (getf step :skill-id)))
+                 (and skill-id
+                      (%workflow-plugin-descriptor-symbol
+                       skill-id "Workflow step :SKILL-ID")))
+     :max-turns (getf step :max-turns)
+     :metadata (let ((metadata (getf step :metadata)))
+                 (unless (or (null metadata)
+                             (%workflow-plugin-proper-list-p metadata))
+                   (%workflow-plugin-invalid
+                    "Workflow step :METADATA must be a property list."))
+                 metadata))))
+
+(defun %workflow-plugin-from-descriptor (descriptor)
+  (%workflow-plugin-descriptor-keys
+   descriptor '(:id :description :steps :metadata :max-turns)
+   "Workflow descriptor")
+  (let ((steps (getf descriptor :steps)))
+    (unless (and (%proper-list-p steps) steps)
+      (%workflow-plugin-invalid
+       "Workflow :STEPS must be a non-empty list of step descriptors."))
+    (make-workflow
+     :id (let ((id (getf descriptor :id)))
+           (unless id
+             (%workflow-plugin-invalid "Workflow :ID is required."))
+           (%workflow-plugin-descriptor-symbol id "Workflow :ID"))
+     :description (%workflow-plugin-description
+                   (getf descriptor :description "") "Workflow :DESCRIPTION")
+     :steps (mapcar #'%workflow-plugin-step-from-descriptor steps)
+     :metadata (let ((metadata (getf descriptor :metadata)))
+                 (unless (or (null metadata)
+                             (%workflow-plugin-proper-list-p metadata))
+                   (%workflow-plugin-invalid
+                    "Workflow :METADATA must be a property list."))
+                 metadata)
+     :max-turns (getf descriptor :max-turns))))
+
+(defun %workflow-plugin-read-descriptor (pathname)
+  (handler-case
+      (with-open-file (stream pathname
+                              :direction :input
+                              :external-format :utf-8)
+        (let ((file-length (file-length stream)))
+          (when (> file-length +workflow-plugin-max-descriptor-bytes+)
+            (%workflow-plugin-invalid
+             (format nil "Workflow descriptor ~A exceeds ~D bytes."
+                     (namestring pathname)
+                     +workflow-plugin-max-descriptor-bytes+)))
+          (with-standard-io-syntax
+            (let ((*read-eval* nil)
+                  (*package* (find-package '#:keyword))
+                  (*readtable* (copy-readtable nil))
+                  (eof (gensym "EOF")))
+              (let ((form (read stream nil eof)))
+                (when (eq form eof)
+                  (%workflow-plugin-invalid
+                   (format nil "Workflow descriptor ~A is empty."
+                           (namestring pathname))))
+                (unless (eq (read stream nil eof) eof)
+                  (%workflow-plugin-invalid
+                   (format nil "Workflow descriptor ~A has trailing data."
+                           (namestring pathname))))
+                (%workflow-plugin-from-descriptor form))))))
+    (invalid-workflow (condition)
+      (error condition))
+    (error (condition)
+      (%workflow-plugin-invalid
+       (format nil "Could not read workflow descriptor ~A: ~A"
+               (namestring pathname) condition)))))
+
+(defun %workflow-plugin-discover-files (directory)
+  (unless (or (stringp directory) (pathnamep directory))
+    (%workflow-plugin-invalid
+     (format nil "Workflow directory must be a string or pathname, got ~S."
+             directory)))
+  (handler-case
+      (let ((root (uiop:ensure-directory-pathname directory)))
+        (if (probe-file root)
+            (sort (loop for subdirectory in (uiop:subdirectories root)
+                        for manifest = (merge-pathnames "workflow.sexp"
+                                                        subdirectory)
+                        when (probe-file manifest)
+                          collect manifest)
+                  #'string< :key #'namestring)
+            '()))
+    (invalid-workflow (condition)
+      (error condition))
+    (error (condition)
+      (%workflow-plugin-invalid
+       (format nil "Could not scan workflow directory ~A: ~A"
+               directory condition)))))
+
+(defun %workflow-plugin-load-registry (directories registry)
+  (check-type registry workflow-registry)
+  (let ((normalized '()))
+    (dolist (directory directories)
+      (unless (or (stringp directory) (pathnamep directory))
+        (%workflow-plugin-invalid
+         (format nil "Workflow directory must be a string or pathname, got ~S."
+                 directory)))
+      (unless (member directory normalized :test #'equal)
+        (setf normalized (append normalized (list directory)))))
+    (dolist (directory normalized registry)
+      (dolist (file (%workflow-plugin-discover-files directory))
+        (let ((workflow (%workflow-plugin-read-descriptor file)))
+          (ailh-kernel:with-cleanup-errors-ignored
+             (workflow-registry-remove registry (workflow-id workflow)))
+          (workflow-registry-register registry workflow))))))
+
+(defun %workflow-plugin-install-context-binding (context registry)
+  (let ((previous (context-get context +workflow-registry-context-key+ nil))
+        (previous-present-p
+          (context-has-p context +workflow-registry-context-key+)))
+    (plugin-register-effect
+     (lambda ()
+       (if previous-present-p
+           (context-set context +workflow-registry-context-key+ previous)
+           (when (eq (context-get context +workflow-registry-context-key+ nil)
+                     registry)
+             (context-remove context +workflow-registry-context-key+))))
+     :description "restore workflow registry context binding")
+    (context-set context +workflow-registry-context-key+ registry)))
+
+(defclass workflow-registry-core-plugin (plugin)
+  ((registry :initarg :registry :initform nil
+             :accessor workflow-registry-plugin-registry)
+   (created-p :initform nil
+              :accessor %workflow-registry-plugin-created-p))
+  (:documentation "Core plugin providing the :WORKFLOW-REGISTRY service.
+
+The plugin reuses a supplied or context-installed WORKFLOW-REGISTRY, safely
+loads configured workflow descriptor directories, publishes the service,
+installs the context binding with scope-owned cleanup, and reports descriptor
+counts in diagnostics."))
+
+(defmethod plugin-config-spec ((plugin workflow-registry-core-plugin))
+  (declare (ignore plugin))
+  (list (make-config-spec :workflow-directories
+                          :type '(or null list)
+                          :default nil)))
+
+(defun make-workflow-registry-core-plugin
+    (&key (id :core/workflow) (version +ailisp-harness-version+)
+          registry
+          (workflow-directories nil workflow-directories-supplied-p))
+  "Create the built-in core workflow registry plugin."
+  (when (and registry (not (typep registry 'workflow-registry)))
+    (%workflow-plugin-invalid
+     (format nil "Workflow registry plugin requires a WORKFLOW-REGISTRY, got ~S."
+             registry)))
+  (make-instance 'workflow-registry-core-plugin
+                 :id id
+                 :name "Core workflow registry plugin"
+                 :version version
+                 :runtime-min-version +ailisp-harness-version+
+                 :manifest-version 1
+                 :registry registry
+                 :config
+                 (when workflow-directories-supplied-p
+                   (list :workflow-directories
+                         (copy-tree workflow-directories)))
+                 :service-contracts
+                 (list (list :id :workflow-registry
+                             :version
+                             +workflow-registry-service-contract-version+))))
+
+(defmethod plugin-initialize ((plugin workflow-registry-core-plugin) context)
+  (declare (ignore plugin context))
+  nil)
+
+(defmethod plugin-start ((plugin workflow-registry-core-plugin) context)
+  (let* ((supplied (workflow-registry-plugin-registry plugin))
+         (existing (context-get context +workflow-registry-context-key+ nil))
+         (directories (or (plugin-config-value plugin :workflow-directories)
+                          '()))
+         (registry
+           (or supplied
+               (cond
+                 ((null existing) (make-workflow-registry))
+                 ((typep existing 'workflow-registry) existing)
+                 (t
+                  (%workflow-plugin-invalid
+                   (format nil "Context workflow registry must be a WORKFLOW-REGISTRY, got ~S."
+                           existing)))))))
+    (unless (typep registry 'workflow-registry)
+      (%workflow-plugin-invalid
+       (format nil "Workflow registry plugin requires a WORKFLOW-REGISTRY, got ~S."
+               registry)))
+    (%workflow-plugin-load-registry directories registry)
+    (setf (workflow-registry-plugin-registry plugin) registry
+          (%workflow-registry-plugin-created-p plugin) (null existing))
+    (%workflow-plugin-install-context-binding context registry)
+    (plugin-provide-service :workflow-registry
+                            :value registry
+                            :scope :singleton
+                            :contract-version
+                            +workflow-registry-service-contract-version+)
+    (diagnostics-emit context :info
+                      (format nil "Workflow registry core plugin ~S started."
+                              (plugin-id plugin))
+                      :data (list :plugin-id (plugin-id plugin)
+                                  :service-id :workflow-registry
+                                  :workflow-count
+                                  (length (workflow-registry-ids registry))
+                                  :workflow-ids
+                                  (mapcar (lambda (id)
+                                            (intern (string-upcase
+                                                     (symbol-name id))
+                                                    :keyword))
+                                          (workflow-registry-ids registry))
+                                  :directories
+                                  (mapcar (lambda (directory)
+                                            (if (stringp directory)
+                                                directory
+                                                (namestring directory)))
+                                          directories)))
+    plugin))
+
+(defmethod plugin-stop ((plugin workflow-registry-core-plugin) context)
+  (let ((registry (workflow-registry-plugin-registry plugin)))
+    (when registry
+      (when (eq (context-get context +workflow-registry-context-key+ nil)
+                registry)
+        (context-remove context +workflow-registry-context-key+))
+      (diagnostics-emit context :info
+                        (format nil "Workflow registry core plugin ~S stopped."
+                                (plugin-id plugin))
+                        :data (list :plugin-id (plugin-id plugin)
+                                    :service-id :workflow-registry)))
+    (setf (workflow-registry-plugin-registry plugin) nil
+          (%workflow-registry-plugin-created-p plugin) nil)
+    plugin))
+
+(defmethod plugin-dispose ((plugin workflow-registry-core-plugin) context)
+  (declare (ignore context))
+  (setf (workflow-registry-plugin-registry plugin) nil
+        (%workflow-registry-plugin-created-p plugin) nil)
+  plugin)
+
+(defmethod plugin-health ((plugin workflow-registry-core-plugin) context)
+  (let ((registry (workflow-registry-plugin-registry plugin)))
+    (if (and registry
+             (typep registry 'workflow-registry)
+             (context-has-p context +workflow-registry-context-key+)
+             (eq (context-get context +workflow-registry-context-key+ nil)
+                 registry))
+        :healthy
+        :degraded)))

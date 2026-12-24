@@ -17,5 +17,6 @@
    (:file "workflow-version-events")
    (:file "workflow-version-activity")
    (:file "workflow-version-run")
+   (:file "plugin")
   )
 )

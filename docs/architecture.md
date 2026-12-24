@@ -197,9 +197,9 @@ ADR-0101; historical extraction stages are documented in
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Five standalone ASDF systems since ADR-0140: protocol depends only on kernel and stays stable; `agent` implements protocol and AP4-05 adds `:core/agent-loop`; codec depends on agent; context depends on protocol/content/foundation/kernel/LLM/platform; context-bridge depends on agent/protocol/content/context/kernel/LLM |
 | L2 Capability domain | `agent-lifecycle` | `src/agent/lifecycle/` (`ailh-agent-lifecycle`) | Co-located under `src/agent/` as a separate L2 system: definition/instance/run lifecycle and scheduling; AP4-05 adds `:core/agent-registry` and `:core/agent-manager` services with pause/resume, checkpoint, and recovery coverage |
-| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 474-export facade (386 core + 88 retained subagent) and responsibility-split source modules; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
-| L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
-| L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 56-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, and skill definition adapter; imports kernel/foundation, LLM, tools, agent, and session protocols only |
+| L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 482-export facade (386 core + 88 retained subagent + AP4-06 scheduler/subagent plugin facades) and responsibility-split source modules; AP4-06 adds `:core/orchestration-scheduler`/`:core/subagent-manager` plugins; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
+| L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 106-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, persistence codecs, and AP4-06 `:core/workflow` registry plugin; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
+| L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 58-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, skill definition adapter, and AP3-02/AP4-06 `:core/skills` plugin with registry/catalog contexts; imports kernel/foundation, LLM, tools, agent, and session protocols only |
 | L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations; AP4-04 adds `:core/mcp`/`:core/lsp` plugins and manager cleanup |
 | L2 Capability domain | `observability` | `src/observability/` (`ailh-observability`) | Extracted in R5-01: event/span/metric bridge, OTLP exporters, provenance/cost hooks, and future evaluation/quality seams; generic telemetry context remains in foundation |
 | L2 Capability domain | future `memory` (M36 / RFC-0007) | Future `src/memory/` (`ailh-memory`) | Add only through M36 after boundary gates; owner/protocol/dependency mapping in [Future RFC Module Map](future-module-map.md) |
@@ -372,10 +372,10 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
 | `ailh-persistence` | Persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery manager, and domain adapter protocol |
 | `ailh-session` | Session snapshots, durable memory/file backends and handles, registered projections, replay/inspection/query/export, and session persistence bridge; public session error boundary over descriptor-backed event serialization/upcasting (attachments live in `ailh-content`) |
-| `ailh-orchestration` | Durable task DAG, planning/jobs, isolated and managed/fork subagents, coordination, and durable orchestration records |
-| `ailh-skills` | Skill definitions/registries, deterministic selection, prompt rendering, safe `skill.sexp` loading, layered catalogs, lazy loader tool binding, context helpers, and skill definition descriptor adapter |
-| `ailh-workflow` | Durable sequential and versioned DAG workflows: definitions/registries, prompt templates, approvals, cancellation, timers/signals, retries/compensation, durable events/projections, and workflow persistence codecs |
-| `ailh-product-adapter` | Standalone application-layer orchestration product adapter (`ailh-product-adapter.asd`, `src/product-adapter/`): runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 and extracted from `ailh-control.asd` in R5-02; source moved out of `src/control/` in R5-04 |
+| `ailh-orchestration` | Durable task DAG, planning/jobs, isolated and managed/fork subagents, coordination, durable orchestration records, and AP4-06 `:core/orchestration-scheduler`/`:core/subagent-manager` plugins |
+| `ailh-skills` | Skill definitions/registries, deterministic selection, prompt rendering, safe `skill.sexp` loading, layered catalogs, lazy loader tool binding, context helpers, skill definition descriptor adapter, and `:core/skills` registry/catalog plugin |
+| `ailh-workflow` | Durable sequential and versioned DAG workflows: definitions/registries, prompt templates, approvals, cancellation, timers/signals, retries/compensation, durable events/projections, workflow persistence codecs, and AP4-06 `:core/workflow` registry plugin |
+| `ailh-product-adapter` | Standalone application-layer orchestration product adapter (`ailh-product-adapter.asd`, `src/product-adapter/`): runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, durable product projections, and AP4-06 `:core/orchestration` runtime/tool plugin moved out of orchestration in R4-02 and extracted from `ailh-control.asd` in R5-02; source moved out of `src/control/` in R5-04 |
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; AP4-03 adds the `:core/prompt-registry`, `:core/workspace-instructions`, `:core/context-budgets`, `:core/context-compaction`, and `:core/context-artifacts` core plugins (`plugin.lisp`) with config specs, services, context bindings, health, and cleanup; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller; AP4-03 adds the `:core/context` plugin (`plugin.lisp`) publishing `:context-controller` over budget/policy/content services |
 | `ailh-builtins` | Built-in tool definitions/handlers, advanced execution through the `ailh-execution-core` adapter port, web config/policy over shared HTTP transport, catalog registration and permissions; AP4-04 adds `:core/builtin-tools` (`plugin.lisp`) publishing `:builtin-tools` and scoped definitions |
@@ -694,10 +694,10 @@ cannot satisfy or pollute a system.
 | `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, split recovery state/scanners/handlers, session adapter protocol, and domain-owned codec/snapshot registry |
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent/lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery; AP4-05 plugins (`plugin.lisp`) publish `:core/agent-registry` (`:agent-registry`) and `:core/agent-manager` (`:agent-manager`, context `:ailh-runtime/agent-manager`, runtime bridge) with injected registry/loop/model-gateway and optional persistence |
-| `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, and retained subagents (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
+| `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, retained subagents, and AP4-06 `plugin.lisp` scheduler/subagent-manager core plugins (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools; AP4-04 plugins (`plugin.lisp`) publish `:mcp-manager` (root-scoped MCP tools/instructions) and `:lsp-manager` with failed-server isolation and manager-close cleanup |
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
-| `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
+| `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`, AP4-06 `plugin` orchestration runtime/tool plugin); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `time-context`, `config`, `capabilities`, `runtime`, `agent-scope`, `runtime-report`): Profile v2 runtime config/schema, current date/time prompt context, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, scoped agent contribution overlays, effective config, and reports |
 | `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, `default-profile-path`/`default-profile-paths` under XDG config or legacy `$HOME/.ailisp-harness/`, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy `$HOME/.ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
 | `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
@@ -1133,7 +1133,7 @@ Load order inside `ailh-context-bridge` is serial:
 
 Load order inside `ailh-orchestration` is serial:
 
-1. `package.lisp` — exports the approved 474-symbol orchestration facade.
+1. `package.lisp` — exports the approved 482-symbol orchestration facade.
 2. `conditions.lisp` — task/planning/subagent/runtime condition hierarchy.
 3. `util.lisp` — list/metadata/file validation, safe-data/digest helpers, and
    durable extension-event append/projection helpers for logs and handles.
@@ -1183,10 +1183,13 @@ Load order inside `ailh-orchestration` is serial:
     `subagent-local-provider.lisp`, `subagent-handles.lisp` — provider registry,
     local spawn/fork providers, async managed-subagent handles, manager limits,
     durable sessions, messaging/interrupt/wait/cancel.
+23. `plugin.lisp` — AP4-06 `:core/orchestration-scheduler` and
+    `:core/subagent-manager` plugins publishing scheduler and managed-subagent
+    services with config specs, context bindings, health, and cleanup.
 
 Load order inside `ailh-skills` is serial:
 
-1. `package.lisp` — exports the approved 56-symbol skills facade.
+1. `package.lisp` — exports the approved 58-symbol skills facade.
 2. `conditions.lisp` — skill model/registry/selection/catalog conditions
    (derived from `harness-error`).
 3. `support.lisp` — skill-local validation, UTF-8 reading, and durable
@@ -1197,10 +1200,13 @@ Load order inside `ailh-skills` is serial:
 5. `skill-catalog.lisp` — layered discovery, provenance, revisioned catalog
    rendering, durable superseding injection, visibility invalidation, and lazy
    `:skill` tool/executor binding.
+6. `plugin.lisp` — AP3-02/AP4-06 `:core/skills` plugin publishing
+   `:skill-registry` and installing the `:ailh-skills/catalog` context binding
+   with scope-owned cleanup, health, and diagnostics.
 
 Load order inside `ailh-workflow` is serial:
 
-1. `package.lisp` — exports the approved 102-symbol workflow facade.
+1. `package.lisp` — exports the approved 106-symbol workflow facade.
 2. `conditions.lisp` — workflow definition/version/approval/cancellation
    conditions (subclasses of `orchestration-error`) and the local event-target
    condition.
@@ -1223,6 +1229,9 @@ Load order inside `ailh-workflow` is serial:
    timeouts, handlers/agents/waits, budget charging, and output parsing.
 10. `workflow-version-run.lisp` — DAG/branch/parallel orchestration,
     compensation, waiting/resume, and version-hash enforcement.
+11. `plugin.lisp` — AP4-06 `:core/workflow` plugin publishing
+    `:workflow-registry` with safe workflow descriptor directory loading,
+    context binding, health, and cleanup.
 
 The M23 product runtime, durable orchestration projections, and model-tool
 wiring moved out of orchestration in R4-02; product/runtime glue now lives in
@@ -1234,7 +1243,7 @@ cycle.
 
 Load order inside `ailh-product-adapter` is serial:
 
-1. `package.lisp` — exports the approved 35-symbol product adapter facade.
+1. `package.lisp` — exports the approved 38-symbol product adapter facade.
 2. `support.lisp` — shared target/task/projection helpers and local condition
    for product orchestration targets.
 3. `runtime.lisp` — orchestration runtime/session state, workflow descriptor
@@ -1245,6 +1254,9 @@ Load order inside `ailh-product-adapter` is serial:
    (subagent cancel/interrupt/wait/message, skill text, workflow registration).
 6. `projection.lisp` — durable orchestration/task/job/workflow/handoff/
    supervisor projections.
+7. `plugin.lisp` — AP4-06 `:core/orchestration` plugin publishing
+   `:orchestration-runtime`, contributing missing orchestration product tools
+   with rollback effects, and installing the context binding.
 
 With `ailh-product-adapter`, `ailh-runtime`, and `ailh-management` loaded as
 standalone systems, load order inside `ailh-control` is serial:
@@ -1591,8 +1603,9 @@ session, or workflow logic.
   (distinct from external `plugin.sexp` descriptors), core bundles
   (`:core-base`, `:core-context`, `:core-storage`, `:core-tools`,
   `:core-integrations`, `:core-execution`, `:core-model`, `:core-observability`,
-  `:core-skills`, `:core-providers`; `:core-base` has twenty-nine rows,
-  `:core-context` has ten rows, and `:core-tools` has eleven rows after AP4-04,
+  `:core-skills`, `:core-orchestration`, `:core-providers`; `:core-base` has
+  twenty-nine rows, `:core-context` has ten rows, `:core-tools` has eleven rows
+  after AP4-04, and opt-in `:core-orchestration` has ten rows after AP4-06,
   including AP4-05 agent registry/loop/lifecycle rows),
   dependency-ordered bundle assembly
   (`core-plugin-bundle-assembly`/`assemble-core-plugin-bundles`), duplicate
@@ -1669,10 +1682,19 @@ session, or workflow logic.
   `:agent-registry`, `:agent-loop`, and `:model-gateway`, optionally resolves
   persistence, publishes `:agent-manager`, keeps the
   `:ailh-runtime/agent-manager` compatibility key/runtime bridge, and covers
-  lifecycle runs, pause/resume, checkpoints, and recovery. The catalog has 40
-  descriptors, `:core-base` has 29 rows, `:core-tools` has 11 rows, and the
-  opt-in `:core-integrations` bundle has 2 rows; service contracts total 52
-  (51 active, 0 reserved, 1 planned) with protected contracts unchanged at 23.
+  lifecycle runs, pause/resume, checkpoints, and recovery. AP4-06 (ADR-0171)
+  adds `:core/skills` catalog context binding, `:core/workflow`
+  (`:workflow-registry`), `:core/orchestration-scheduler`
+  (`:orchestration-scheduler`), `:core/subagent-manager`
+  (`:subagent-manager`), and `:core/orchestration`
+  (`:orchestration-runtime`, contributing missing product tools with owned
+  cleanup). Runtime orchestration assembly prefers the plugin skill catalog,
+  workflow registry, subagent manager, and orchestration runtime services with
+  compatibility fallback when `:core/orchestration` is disabled. The catalog
+  has 44 descriptors, `:core-base` has 29 rows, `:core-tools` has 11 rows,
+  `:core-integrations` has 2 rows, and opt-in `:core-orchestration` has 10
+  rows; service contracts total 55 (55 active, 0 reserved, 0 planned) with
+  protected contracts unchanged at 23.
 - Protected service contracts and trust metadata (ADR-0161) live in
   `src/boot/service-protection.lisp` for security, execution, approval,
   policy, and session persistence. Built-in core descriptors declare their

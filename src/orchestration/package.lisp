@@ -1,14 +1,35 @@
 (defpackage #:ailh-orchestration
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:+ailisp-harness-version+
                 #:harness-error
                 #:context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p
                 #:make-context
                 #:compare-versions
                 #:scope
                 #:scope-child
                 #:scope-disposed-p
-                #:scope-dispose)
+                #:scope-dispose
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-definition-registry
                 #:definition-descriptor-of
                 #:make-definition-descriptor)
@@ -69,6 +90,9 @@
                 #:agent-cancelled
                 #:tool-execution-cancelled)
   (:import-from #:ailh-session
+                #:session-backend
+                #:session-service
+                #:session-service-backend
                 #:session-handle
                 #:make-session-checkpoint-function
                 #:session-handle-log
@@ -253,4 +277,13 @@
    #:invalid-blackboard #:unknown-blackboard-artifact #:blackboard-version-conflict #:blackboard-access-denied
    #:invalid-agent-result #:aggregation-conflict #:invalid-coordination #:agent-selection-denied
    #:agent-selection-denied-reason #:agent-selection-denied-agent-id #:agent-selection-denied-task-id #:agent-selection-denied-decision
-   #:agent-selection-denied-denied-agent-ids #:invalid-agent-group #:duplicate-agent-group #:invalid-agent-group-transition))
+   #:agent-selection-denied-denied-agent-ids #:invalid-agent-group #:duplicate-agent-group #:invalid-agent-group-transition
+   ;; Scheduler and subagent manager core plugins
+   #:+orchestration-scheduler-service-contract-version+
+   #:+subagent-manager-service-contract-version+
+   #:+orchestration-scheduler-context-key+
+   #:+subagent-manager-context-key+
+   #:orchestration-scheduler-core-plugin
+   #:make-orchestration-scheduler-core-plugin
+   #:subagent-manager-core-plugin
+   #:make-subagent-manager-core-plugin))

@@ -102,6 +102,19 @@
          :description "Skills registry core plugin."
          :plugin-ids '(:core/skills)
          :default-enabled-p nil)
+   (list :id :core-orchestration
+         :description "Skills, workflow, scheduler, subagent manager, and orchestration runtime core plugins with tool pipeline dependencies."
+         :plugin-ids '(:core/security-manager
+                       :core/execution-usage-ledger
+                       :core/execution-service
+                       :core/tool-registry
+                       :core/tool-executor
+                       :core/skills
+                       :core/workflow
+                       :core/orchestration-scheduler
+                       :core/subagent-manager
+                       :core/orchestration)
+         :default-enabled-p nil)
    (list :id :core-providers
          :description "Model gateway and built-in LLM provider plugins."
          :plugin-ids '(:core/model-gateway
@@ -427,6 +440,42 @@ the :BUILT-IN source type."
                "Built-in skills registry core plugin."
                :system "ailh-skills"
                :service-contracts '((:id :skill-registry :version "1.0")))
+     (manifest :core/workflow
+               "AILH-WORKFLOW:MAKE-WORKFLOW-REGISTRY-CORE-PLUGIN"
+               "Built-in core workflow registry plugin."
+               :system "ailh-workflow"
+               :service-contracts '((:id :workflow-registry :version "1.0")))
+     (manifest :core/orchestration-scheduler
+               "AILH-ORCHESTRATION:MAKE-ORCHESTRATION-SCHEDULER-CORE-PLUGIN"
+               "Built-in core orchestration scheduler plugin."
+               :system "ailh-orchestration"
+               :service-contracts
+               '((:id :orchestration-scheduler :version "1.0")))
+     (manifest :core/subagent-manager
+               "AILH-ORCHESTRATION:MAKE-SUBAGENT-MANAGER-CORE-PLUGIN"
+               "Built-in core subagent manager plugin."
+               :system "ailh-orchestration"
+               :service-contracts '((:id :subagent-manager :version "1.0"))
+               :permissions '(:session-persistence)
+               :optional-service-injections
+               '((:id :session-persistence :contract-version "1.0")))
+     (manifest :core/orchestration
+               "AILH-PRODUCT-ADAPTER:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN"
+               "Built-in core orchestration runtime and product tools plugin."
+               :system "ailh-product-adapter"
+               :depends-on '(:core/tool-registry :core/tool-executor
+                             :core/skills :core/workflow
+                             :core/subagent-manager)
+               :required-service-injections
+               '((:id :tool-registry :contract-version "1.0")
+                 (:id :tool-executor :contract-version "1.0")
+                 (:id :skill-registry :contract-version "1.0")
+                 (:id :workflow-registry :contract-version "1.0")
+                 (:id :subagent-manager :contract-version "1.0"))
+               :optional-service-injections
+               '((:id :session-persistence :contract-version "1.0"))
+               :service-contracts
+               '((:id :orchestration-runtime :version "1.0")))
      (manifest :provider/deepseek
                "AILH-LLM-PROVIDERS:MAKE-DEEPSEEK-PROVIDER-PLUGIN"
                "Built-in DeepSeek provider plugin."

@@ -164,7 +164,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 40 (length descriptors)))
+    (is (= 44 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -207,12 +207,17 @@
                  :core/agent-manager
                  :core/observability
                  :core/skills
+                 :core/workflow
+                 :core/orchestration-scheduler
+                 :core/subagent-manager
+                 :core/orchestration
                  :provider/deepseek
                  :provider/openai-compatible)
                (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
     (is (equal '(:core-base :core-context :core-storage :core-tools
                  :core-integrations :core-execution :core-model
-                 :core-observability :core-skills :core-providers)
+                 :core-observability :core-skills :core-orchestration
+                 :core-providers)
                (ailh-boot:core-plugin-catalog-bundle-ids catalog)))
     (is (equal '(:core-base)
                (getf (ailh-boot:core-plugin-bundle-assembly catalog
@@ -223,7 +228,7 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 40 (length (getf report :plugins))))
+    (is (= 44 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
@@ -258,7 +263,7 @@
                  :core/agent-loop
                  :core/agent-manager)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 40))
+    (is (<= (length (getf assembly :descriptors)) 44))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 

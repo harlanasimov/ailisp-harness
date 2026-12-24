@@ -49,6 +49,7 @@
                 #:validate-config-keys
                 #:validate-config-plist)
   (:import-from #:ailh-tools
+                #:tool-registry-find
                 #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-definitions
@@ -213,12 +214,14 @@
   (:import-from #:ailh-context-bridge
                 #:make-context-governor)
   (:import-from #:ailh-orchestration
+                #:+subagent-manager-context-key+
                 #:subagent-manager
                 #:make-subagent-manager
                 #:subagent-manager-list
                 #:managed-subagent-status
                 #:subagent-cancel)
   (:import-from #:ailh-skills
+                #:context-skill-catalog
                 #:install-skill-registry
                 #:make-skill-catalog
                 #:make-skill-layer
@@ -230,10 +233,14 @@
                 #:skill-registry
                 #:skill-registry-ids)
   (:import-from #:ailh-workflow
+                #:+workflow-registry-context-key+
                 #:workflow-registry)
   (:import-from #:ailh-product-adapter
+                #:context-orchestration-runtime
                 #:load-workflow-registry
                 #:orchestration-runtime
+                #:orchestration-runtime-skill-catalog
+                #:orchestration-tool-ids
                 #:make-orchestration-runtime
                 #:orchestration-runtime-workflow-registry
                 #:orchestration-runtime-subagent-manager

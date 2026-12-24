@@ -18,7 +18,7 @@ Related documents:
 | Capability | System / package | Plugin class / factory | Core descriptor | Bundle(s) | Services | Context keys | Config spec keys |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Observability | `ailh-observability` | `observability-plugin` / `make-observability-core-plugin` | `:core/observability` | `:core-observability` | `:observability-hooks` | `:ailh-observability/service` | `:service-name`, `:provenance-enabled`, `:cost-enabled`, `:otlp-endpoint` |
-| Skills | `ailh-skills` | internal `skills-plugin` / internal `make-skills-core-plugin` (preserves the 56-export budget) | `:core/skills` | `:core-skills` | `:skill-registry` | `:ailh-orchestration/skill-registry` | `:skill-directories`, `:layer-name`, `:priority` |
+| Skills | `ailh-skills` | internal `skills-plugin` / internal `make-skills-core-plugin` (AP4-06 adds two catalog exports, total 58) | `:core/skills` | `:core-skills`, `:core-orchestration` | `:skill-registry` | `:ailh-orchestration/skill-registry`, `:ailh-skills/catalog` | `:skill-directories`, `:layer-name`, `:priority` |
 | Model gateway | `ailh-llm` | `model-gateway-core-plugin` / `make-model-gateway-core-plugin` | `:core/model-gateway` | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry` | `:ailh-llm/model-gateway`, `:ailh-llm/provider-registry` (plus legacy runtime `:model-gateway` bridge) | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
 | Provider | `ailh-llm-providers` | `deepseek-provider-plugin` / `make-deepseek-provider-plugin`; `openai-compatible-provider-plugin` / `make-openai-compatible-provider-plugin` | `:provider/deepseek`, `:provider/openai-compatible` | `:core-providers` | registers in `:provider-registry` (required injection) | — | `:provider-id`, `:base-url`, `:endpoint`, `:model`, `:timeout`, `:idle-timeout`, `:credential-env`, `:default-max-tokens`, `:replace-provider`, plus API-specific keys |
 | Prompt registry | `ailh-context` | `prompt-registry-core-plugin` / `make-prompt-registry-core-plugin` | `:core/prompt-registry` | `:core-base`, `:core-context` | `:prompt-registry` | `:prompt-registry` (plus runtime `:prompt-registry` bridge) | — (attaches kernel root scope for scoped `:prompt` contributions) |
@@ -48,6 +48,10 @@ Related documents:
 | Agent registry | `ailh-agent-lifecycle` | `agent-registry-core-plugin` / `make-agent-registry-core-plugin` | `:core/agent-registry` | `:core-base` | `:agent-registry` | `:ailh-agent-lifecycle/agent-registry` | — |
 | Agent loop | `ailh-agent` | `agent-loop-core-plugin` / `make-agent-loop-core-plugin` | `:core/agent-loop` | `:core-base` | `:agent-loop` | `:ailh-agent/agent-loop` | `:default-max-turns` |
 | Agent lifecycle manager | `ailh-agent-lifecycle` | `agent-manager-core-plugin` / `make-agent-manager-core-plugin` | `:core/agent-manager` | `:core-base` | `:agent-manager` | `:ailh-runtime/agent-manager` (plus runtime `:agent-manager` bridge) | `:runtime-id`, `:persist-p` (requires `:agent-registry`, `:agent-loop`, `:model-gateway`; optional `:persistence-service`) |
+| Workflow registry | `ailh-workflow` | `workflow-registry-core-plugin` / `make-workflow-registry-core-plugin` | `:core/workflow` | `:core-orchestration` | `:workflow-registry` | `:ailh-workflow/registry` | `:workflow-directories` |
+| Orchestration scheduler | `ailh-orchestration` | `orchestration-scheduler-core-plugin` / `make-orchestration-scheduler-core-plugin` | `:core/orchestration-scheduler` | `:core-orchestration` | `:orchestration-scheduler` | `:ailh-orchestration/scheduler` | `:max-concurrent`, `:policy` |
+| Subagent manager | `ailh-orchestration` | `subagent-manager-core-plugin` / `make-subagent-manager-core-plugin` | `:core/subagent-manager` | `:core-orchestration` | `:subagent-manager` | `:ailh-orchestration/subagent-manager` | `:max-active-subagents`, `:max-depth` (optional `:session-persistence`) |
+| Orchestration runtime | `ailh-product-adapter` | `orchestration-runtime-core-plugin` / `make-orchestration-runtime-core-plugin` | `:core/orchestration` | `:core-orchestration` | `:orchestration-runtime` | `:ailh-orchestration/runtime` | `:register-tools-p` (requires `:tool-registry`, `:tool-executor`, `:skill-registry`, `:workflow-registry`, `:subagent-manager`; optional `:session-persistence`) |
 
 AP3-02 preserved the original ten `:core-base` rows at delivery. AP4-01 extends
 `:core-base` to sixteen rows by replacing the content/attachment descriptors
@@ -61,11 +65,13 @@ plugins. AP4-04 keeps `:core-base` at twenty-seven rows, expands `:core-tools`
 to eleven rows with `:core/builtin-tools`, adds the opt-in `:core-integrations`
 bundle (`:core/mcp`, `:core/lsp`). AP4-05 expands `:core-base` to twenty-nine
 rows with `:core/agent-registry` and `:core/agent-loop`, moving
-`:core/agent-manager` to the real lifecycle plugin, and grows the catalog to 40
+`:core/agent-manager` to the real lifecycle plugin, and growing the catalog to
+40 descriptors. AP4-06 keeps `:core-base` at twenty-nine rows, adds the opt-in
+`:core-orchestration` bundle (ten rows), and grows the catalog to 44
 descriptors.
-Pilot bundles remain opt-in (`:core-observability`, `:core-skills`,
-`:core-providers`), and storage-only composition is available through
-`:core-storage`. Rows can be disabled (`:disabled t`) or replaced (`:replace t`)
+Pilot and orchestration bundles remain opt-in (`:core-observability`,
+`:core-skills`, `:core-orchestration`, `:core-providers`), and storage-only
+composition is available through `:core-storage`. Rows can be disabled (`:disabled t`) or replaced (`:replace t`)
 using normal profile/patch rules; replace a memory provider row with its file
 provider row and an absolute `:directory` to select file storage.
 
@@ -166,6 +172,28 @@ continue to use existing lifecycle functions; direct `make-agent`/`run-agent`
 fallbacks remain only when no plugin loop is injected. `runtime-create-agent`
 prefers the active `:agent-loop` service and runtime capability resolution
 prefers the plugin manager.
+
+### 1.5 Workflow, orchestration, scheduler, and subagent plugin pattern (AP4-06)
+
+`ailh-workflow` owns `:core/workflow`: the plugin reuses or creates a
+`workflow-registry`, safely loads configured `workflow.sexp` descriptor
+directories under `*read-eval* nil` with bounded size and trailing-data
+rejection, publishes `:workflow-registry` with context
+`:ailh-workflow/registry`, and reports workflow ids/count in diagnostics.
+`ailh-orchestration` owns `:core/orchestration-scheduler` (validated
+`:max-concurrent`/`:policy`, context `:ailh-orchestration/scheduler`) and
+`:core/subagent-manager` (validated `:max-active-subagents`/`:max-depth`,
+optional session-service backend, context `:ailh-orchestration/subagent-manager`,
+quiescing active children on stop). `ailh-product-adapter` owns
+`:core/orchestration`: it resolves required tool/skill/workflow/subagent
+services, reuses or builds `orchestration-runtime`, contributes only missing
+orchestration product tools/handlers/permissions with rollback effects,
+publishes `:orchestration-runtime`, and installs the
+`:ailh-orchestration/runtime` context binding. Runtime assembly prefers the
+plugin skill catalog (`:ailh-skills/catalog`), workflow registry, subagent
+manager, and orchestration runtime, and retains compatibility fallback until
+AP5-01. Durable workflow/task/orchestration events, projections, and codecs
+remain unchanged.
 
 ## 2. Implementation checklist
 

@@ -1,7 +1,26 @@
 (defpackage #:ailh-workflow
   (:use #:cl)
   (:import-from #:ailh-kernel
-                #:compare-versions)
+                #:+ailisp-harness-version+
+                #:compare-versions
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p)
   (:import-from #:ailh-definition-registry
                 #:+definition-default-version+
                 #:definition-descriptor-of
@@ -100,4 +119,9 @@
    #:workflow-version-run-result-activity-results #:workflow-version-run-result-compensation-results #:workflow-version-run-result-definition-hash #:workflow-version-run-result-final-output
    #:workflow-version-run-result-outputs #:workflow-version-run-result-resume-at #:workflow-version-run-result-stop-reason #:workflow-version-run-result-structured-outputs
    #:workflow-version-run-result-version #:workflow-version-run-result-waiting-for #:workflow-version-run-result-waiting-kind #:workflow-version-run-result-workflow-id
-   #:workflow-version-signal #:workflow-version-valid-p))
+   #:workflow-version-signal #:workflow-version-valid-p
+   ;; Workflow registry core plugin
+   #:+workflow-registry-service-contract-version+
+   #:+workflow-registry-context-key+
+   #:workflow-registry-core-plugin
+   #:make-workflow-registry-core-plugin))

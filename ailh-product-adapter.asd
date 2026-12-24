@@ -16,5 +16,6 @@
    (:file "workflow-tools")
    (:file "tools")
    (:file "projection")
+   (:file "plugin")
   )
 )

@@ -174,6 +174,17 @@
                    (runtime-config-spill-enabled-p config)))
       policy)))
 
+(defun %runtime-plugin-skill-catalog (context)
+  (context-skill-catalog context))
+
+(defun %runtime-plugin-workflow-registry (context)
+  (let ((registry (context-get context +workflow-registry-context-key+ nil)))
+    (and (typep registry 'workflow-registry) registry)))
+
+(defun %runtime-plugin-subagent-manager (context)
+  (let ((manager (context-get context +subagent-manager-context-key+ nil)))
+    (and (typep manager 'subagent-manager) manager)))
+
 (defun context-runtime (context)
   "Return the RUNTIME installed in CONTEXT, or NIL."
   (check-type context context)
@@ -565,18 +576,24 @@
                      :enabled-p
                      (runtime-config-spill-enabled-p config))))
           (when orchestration-p
-            (setf skill-catalog
-                  (make-skill-catalog
-                   :layers (%runtime-build-skill-layers config))
-                  skill-registry (skill-catalog-registry skill-catalog))
+            (let ((plugin-catalog (%runtime-plugin-skill-catalog context)))
+              (if plugin-catalog
+                  (setf skill-catalog plugin-catalog
+                        skill-registry (skill-catalog-registry plugin-catalog))
+                  (setf skill-catalog
+                        (make-skill-catalog
+                         :layers (%runtime-build-skill-layers config))
+                        skill-registry (skill-catalog-registry skill-catalog))))
             (setf workflow-registry
-                  (load-workflow-registry
-                   (%runtime-build-workflow-directories config)))
+                  (or (%runtime-plugin-workflow-registry context)
+                      (load-workflow-registry
+                       (%runtime-build-workflow-directories config))))
             (setf subagent-manager
-                  (make-subagent-manager
-                   :backend (%runtime-subagent-session-backend config)
-                   :max-active-subagents (runtime-config-subagent-max-active config)
-                   :max-depth (runtime-config-subagent-max-depth config))))
+                  (or (%runtime-plugin-subagent-manager context)
+                      (make-subagent-manager
+                       :backend (%runtime-subagent-session-backend config)
+                       :max-active-subagents (runtime-config-subagent-max-active config)
+                       :max-depth (runtime-config-subagent-max-depth config)))))
           (setf tool-registry
                 (runtime-capability-resolve effective-capability-registry
                                             :tool-registry
@@ -608,16 +625,41 @@
              :web-transport web-transport
              :web-search-function web-search-function))
           (when orchestration-p
-            (setf orchestration-runtime
-                  (make-orchestration-runtime
-                   :context context
-                   :tool-registry tool-registry
-                   :tool-executor tool-executor
-                   :skill-catalog skill-catalog
-                   :workflow-registry workflow-registry
-                   :subagent-manager subagent-manager))
-            (orchestration-register-tools orchestration-runtime
-                                          tool-registry tool-executor))
+            (let ((plugin-runtime (context-orchestration-runtime context)))
+              (if plugin-runtime
+                  (progn
+                    (setf orchestration-runtime plugin-runtime)
+                    (let ((catalog
+                            (orchestration-runtime-skill-catalog plugin-runtime)))
+                      (when catalog
+                        (setf skill-catalog catalog
+                              skill-registry (skill-catalog-registry catalog))))
+                    (let ((registry
+                            (orchestration-runtime-workflow-registry
+                             plugin-runtime)))
+                      (when registry
+                        (setf workflow-registry registry)))
+                    (let ((manager
+                            (orchestration-runtime-subagent-manager
+                             plugin-runtime)))
+                      (when manager
+                        (setf subagent-manager manager)))
+                    (unless (some (lambda (tool-id)
+                                    (tool-registry-find tool-registry tool-id))
+                                  (orchestration-tool-ids))
+                      (orchestration-register-tools
+                       orchestration-runtime tool-registry tool-executor)))
+                  (progn
+                    (setf orchestration-runtime
+                          (make-orchestration-runtime
+                           :context context
+                           :tool-registry tool-registry
+                           :tool-executor tool-executor
+                           :skill-catalog skill-catalog
+                           :workflow-registry workflow-registry
+                           :subagent-manager subagent-manager))
+                    (orchestration-register-tools
+                     orchestration-runtime tool-registry tool-executor)))))
           (when mcp-p
             (let ((plugin-manager
                     (context-get context +mcp-manager-context-key+ nil)))

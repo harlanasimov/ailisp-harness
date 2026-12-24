@@ -96,7 +96,9 @@ not use these keys keep the legacy `:plugin-directory`/
   `:core-integrations` (optional two-row MCP/LSP bundle), `:core-execution` (security, ledger,
   execution service/backend providers, and advanced execution), `:core-model`,
   and the AP3-02 pilot bundles `:core-observability` (`:core/observability`),
-  `:core-skills` (`:core/skills`), and `:core-providers`
+  `:core-skills` (`:core/skills`), `:core-orchestration` (ten rows: security,
+  execution ledger/service, tool registry/executor, skills, workflow,
+  scheduler, subagent manager, and orchestration runtime), and `:core-providers`
   (`:core/model-gateway`, `:provider/deepseek`,
   `:provider/openai-compatible`). Selecting `:core-providers` or
   `:core-storage` together with `:core-base` merges duplicate rows by plugin
@@ -112,7 +114,18 @@ not use these keys keep the legacy `:plugin-directory`/
   accept `:core/agent-loop` `:config (:default-max-turns N)` and
   `:core/agent-manager` `:config (:runtime-id "...":persist-p t|nil)`; disabling
   `:core/agent-manager` leaves the runtime fallback factory able to reuse the
-  plugin registry/loop context bindings.
+  plugin registry/loop context bindings. Orchestration plugin rows accept
+  `:core/workflow` `:config (:workflow-directories (...))`,
+  `:core/orchestration-scheduler` `:config (:max-concurrent N :policy
+  :fifo|:priority)`, `:core/subagent-manager` `:config
+  (:max-active-subagents N :max-depth N)`, and `:core/orchestration` `:config
+  (:register-tools-p t|nil)`; `:core/skills` also installs the layered catalog
+  at `:ailh-skills/catalog`. Disabling `:core/orchestration-scheduler` is
+  independent, while disabling the orchestration runtime plugin leaves runtime
+  compatibility fallback able to assemble an orchestration runtime from active
+  workflow/skill/subagent/tool services when the `:orchestration` runtime bundle
+  is enabled; disabling the runtime `:orchestration` bundle suppresses the
+  orchestration runtime entirely.
 - `:trusted-plugins` is an optional list of external plugin ids explicitly
   trusted to provide or replace protected services (security, execution,
   approval, policy, capability, audit, execution usage ledger, execution
@@ -163,7 +176,9 @@ not use these keys keep the legacy `:plugin-directory`/
   `:additional-roots`, `:allow-network-p`, `:timeout`, and `:max-attempts`;
   `:core/builtin-tools` accepts `:workspace-root`, `:workspace-directory`,
   `:additional-roots`, `:shell-executable`, and `:auto-register-p`;
-  `:core/mcp` and `:core/lsp` accept `:servers` and `:start-p`. A disabled row
+  `:core/mcp` and `:core/lsp` accept `:servers` and `:start-p`; orchestration
+  core plugins validate `:workflow-directories`, `:max-concurrent`, `:policy`,
+  `:max-active-subagents`, `:max-depth`, and `:register-tools-p`. A disabled row
   does not load or provide its service; a `:replace t` row can
   substitute an external descriptor such as a replacement
   `:observability-hooks` provider. Runtime workspace/budget/compaction/spill

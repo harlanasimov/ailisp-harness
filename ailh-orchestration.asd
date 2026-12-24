@@ -52,5 +52,6 @@
    (:file "subagent-runtime")
    (:file "subagent-local-provider")
    (:file "subagent-handles")
+   (:file "plugin")
   )
 )

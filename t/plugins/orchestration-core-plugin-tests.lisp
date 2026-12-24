@@ -1,0 +1,600 @@
+(in-package #:ailh-tests)
+
+(in-suite :ailh-orchestration-plugins)
+
+(defun ap406-write-profile (directory name workspace &key (bundles '(:core-base))
+                                                       (plugins "()"))
+  (let ((path (merge-pathnames name directory)))
+    (m24-write-file
+     path
+     (format nil "(:id ~S :workspace-root ~S :workspace-directory ~S :plugin-bundles ~S :plugins ~A)~%"
+             name (namestring workspace) (namestring workspace) bundles plugins))
+    path))
+
+(defun ap406-build-host (directory profile &key provider-responses
+                                             (runtime-capability-registry t))
+  (let* ((resolved
+           (ailh-boot:compose-bootstrap-profile
+            :profile-path profile
+            :base-directory directory
+            :schema-domain :profile))
+         (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+         (context (make-context))
+         (capability-registry
+           (and runtime-capability-registry
+                (ailh-runtime:make-runtime-capability-registry)))
+         (sink (make-recording-diagnostics))
+         (provider (and provider-responses
+                        (make-fake-provider :id :fake
+                                            :responses provider-responses))))
+    (context-set context +diagnostics-context-key+ sink)
+    (when provider
+      (install-provider-registry
+       context (make-provider-registry :providers (list provider))))
+    (when capability-registry
+      (ailh-runtime:install-runtime-capability-registry
+       context capability-registry))
+    (list :resolved resolved
+          :tree tree
+          :context context
+          :registry capability-registry
+          :sink sink
+          :provider provider
+          :host (ailh-boot:make-bootstrap-host
+                 :context context
+                 :profile-plugin-tree tree
+                 :plugin-directories nil))))
+
+(defun ap406-shutdown-host (host)
+  (when host
+    (handler-case
+        (ailh-boot:bootstrap-shutdown host)
+      (error () nil))))
+
+(defun ap406-write-core-profile (directory workspace)
+  (let ((profile (merge-pathnames "ap406-core.sexp" directory)))
+    (m24-write-file
+     profile
+     (format nil "(:id \"ap406-core\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-orchestration) :plugins ((:id :core/skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :ap406 :priority 5)) (:id :core/workflow :plugin :core/workflow :config (:workflow-directories (~S))) (:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :config (:max-concurrent 2 :policy :priority)) (:id :core/subagent-manager :plugin :core/subagent-manager :config (:max-active-subagents 3 :max-depth 1))))~%"
+             (namestring workspace)
+             (namestring workspace)
+             (namestring (uiop:ensure-directory-pathname
+                          (merge-pathnames "skills/" directory)))
+             (namestring (uiop:ensure-directory-pathname
+                          (merge-pathnames "workflows/" directory)))))
+    profile))
+
+(test orchestration-core-plugin-catalog-config-and-validation
+  (let* ((catalog (ailh-boot:default-core-plugin-catalog))
+         (descriptor-ids (ailh-boot:core-plugin-catalog-plugin-ids catalog))
+         (bundle-ids (ailh-boot:core-plugin-catalog-bundle-ids catalog))
+         (base (ailh-boot:core-plugin-bundle-assembly catalog
+                                                      :bundles '(:core-base)))
+         (assembly (ailh-boot:core-plugin-bundle-assembly
+                    catalog :bundles '(:core-base :core-orchestration)))
+         (workflow
+           (ailh-boot:core-plugin-catalog-find-descriptor catalog
+                                                           :core/workflow))
+         (scheduler
+           (ailh-boot:core-plugin-catalog-find-descriptor
+            catalog :core/orchestration-scheduler))
+         (subagents
+           (ailh-boot:core-plugin-catalog-find-descriptor
+            catalog :core/subagent-manager))
+         (orchestration
+           (ailh-boot:core-plugin-catalog-find-descriptor
+            catalog :core/orchestration)))
+    (is (= 44 (length descriptor-ids)))
+    (dolist (id '(:core/workflow :core/orchestration-scheduler
+                  :core/subagent-manager :core/orchestration))
+      (is (member id descriptor-ids :test #'eq)))
+    (is (member :core-orchestration bundle-ids :test #'eq))
+    (is (= 29 (length (getf base :plugin-ids))))
+    (is (getf assembly :ok))
+    (dolist (id '(:core/workflow :core/orchestration-scheduler
+                  :core/subagent-manager :core/orchestration))
+      (is (member id (getf assembly :plugin-ids) :test #'eq)))
+    (is (string= "ailh-workflow"
+                 (ailh-kernel:plugin-descriptor-system workflow)))
+    (is (string= "AILH-WORKFLOW:MAKE-WORKFLOW-REGISTRY-CORE-PLUGIN"
+                 (ailh-kernel:plugin-descriptor-factory workflow)))
+    (is (equal '((:id :workflow-registry :version "1.0"))
+               (ailh-kernel:plugin-descriptor-service-contracts workflow)))
+    (is (string= "ailh-orchestration"
+                 (ailh-kernel:plugin-descriptor-system scheduler)))
+    (is (string= "AILH-ORCHESTRATION:MAKE-ORCHESTRATION-SCHEDULER-CORE-PLUGIN"
+                 (ailh-kernel:plugin-descriptor-factory scheduler)))
+    (is (equal '((:id :orchestration-scheduler :version "1.0"))
+               (ailh-kernel:plugin-descriptor-service-contracts scheduler)))
+    (is (string= "ailh-orchestration"
+                 (ailh-kernel:plugin-descriptor-system subagents)))
+    (is (string= "AILH-ORCHESTRATION:MAKE-SUBAGENT-MANAGER-CORE-PLUGIN"
+                 (ailh-kernel:plugin-descriptor-factory subagents)))
+    (is (equal '((:id :subagent-manager :version "1.0"))
+               (ailh-kernel:plugin-descriptor-service-contracts subagents)))
+    (is (equal '((:id :session-persistence :contract-version "1.0"))
+               (ailh-kernel:plugin-descriptor-optional-service-injections
+                subagents)))
+    (is (equal '(:session-persistence)
+               (ailh-kernel:plugin-descriptor-permissions subagents)))
+    (is (string= "ailh-product-adapter"
+                 (ailh-kernel:plugin-descriptor-system orchestration)))
+    (is (string= "AILH-PRODUCT-ADAPTER:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN"
+                 (ailh-kernel:plugin-descriptor-factory orchestration)))
+    (is (equal '(:core/tool-registry :core/tool-executor :core/skills
+                 :core/workflow :core/subagent-manager)
+               (ailh-kernel:plugin-descriptor-depends-on orchestration)))
+    (is (equal '((:id :tool-registry :contract-version "1.0")
+                 (:id :tool-executor :contract-version "1.0")
+                 (:id :skill-registry :contract-version "1.0")
+                 (:id :workflow-registry :contract-version "1.0")
+                 (:id :subagent-manager :contract-version "1.0"))
+               (ailh-kernel:plugin-descriptor-required-service-injections
+                orchestration)))
+    (is (equal '((:id :session-persistence :contract-version "1.0"))
+               (ailh-kernel:plugin-descriptor-optional-service-injections
+                orchestration)))
+    (is (equal '((:id :orchestration-runtime :version "1.0"))
+               (ailh-kernel:plugin-descriptor-service-contracts
+                orchestration)))
+    (is (typep (ailh-workflow:make-workflow-registry-core-plugin)
+               'ailh-workflow:workflow-registry-core-plugin))
+    (is (typep (ailh-orchestration:make-orchestration-scheduler-core-plugin)
+               'ailh-orchestration:orchestration-scheduler-core-plugin))
+    (is (typep (ailh-orchestration:make-subagent-manager-core-plugin)
+               'ailh-orchestration:subagent-manager-core-plugin))
+    (is (typep (ailh-product-adapter:make-orchestration-runtime-core-plugin)
+               'ailh-product-adapter:orchestration-runtime-core-plugin))
+    (let ((workflow-plugin (ailh-workflow:make-workflow-registry-core-plugin
+                            :workflow-directories '()))
+          (scheduler-plugin
+            (ailh-orchestration:make-orchestration-scheduler-core-plugin
+             :max-concurrent 2 :policy :priority))
+          (subagent-plugin
+            (ailh-orchestration:make-subagent-manager-core-plugin
+             :max-active-subagents 3 :max-depth 1))
+          (orchestration-plugin
+            (ailh-product-adapter:make-orchestration-runtime-core-plugin
+             :register-tools-p nil)))
+      (is (equal '() (plugin-config-value workflow-plugin :workflow-directories)))
+      (is (= 2 (plugin-config-value scheduler-plugin :max-concurrent)))
+      (is (eq :priority (plugin-config-value scheduler-plugin :policy)))
+      (is (= 3 (plugin-config-value subagent-plugin :max-active-subagents)))
+      (is (= 1 (plugin-config-value subagent-plugin :max-depth)))
+      (is (null (plugin-config-value orchestration-plugin :register-tools-p))))
+    (signals invalid-plugin-config-value
+      (ailh-workflow:make-workflow-registry-core-plugin
+       :workflow-directories 42))
+    (signals invalid-plugin-config-value
+      (ailh-orchestration:make-orchestration-scheduler-core-plugin
+       :max-concurrent 0))
+    (signals invalid-plugin-config-value
+      (ailh-orchestration:make-orchestration-scheduler-core-plugin
+       :policy :random))
+    (signals invalid-plugin-config-value
+      (ailh-orchestration:make-subagent-manager-core-plugin
+       :max-active-subagents 0))
+    (signals invalid-plugin-config-value
+      (ailh-orchestration:make-subagent-manager-core-plugin
+       :max-depth -1))
+    (signals invalid-plugin-config-value
+      (ailh-product-adapter:make-orchestration-runtime-core-plugin
+       :register-tools-p :maybe))
+    (signals invalid-workflow
+      (ailh-workflow:make-workflow-registry-core-plugin :registry 42))
+    (signals invalid-orchestration-scheduler
+      (ailh-orchestration:make-orchestration-scheduler-core-plugin
+       :scheduler 42))
+    (signals invalid-subagent
+      (ailh-orchestration:make-subagent-manager-core-plugin :manager 42))
+    (signals ailh-orchestration:orchestration-error
+      (ailh-product-adapter:make-orchestration-runtime-core-plugin :runtime 42))))
+
+(test orchestration-core-plugins-services-durable-events-and-runtime
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (skills-root (merge-pathnames "skills/" directory))
+           (skill-dir (merge-pathnames "ap406-skill/" skills-root))
+           (workflows-root (merge-pathnames "workflows/" directory))
+           (workflow-dir (merge-pathnames "ap406-flow/" workflows-root))
+           (profile nil)
+           (host nil)
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (ensure-directories-exist skill-dir)
+      (ensure-directories-exist workflow-dir)
+      (m24-write-file
+       (merge-pathnames "skill.sexp" skill-dir)
+       "(:id :ap406-skill :name \"AP406 Skill\" :description \"Plugin skill.\" :instructions \"Use AP406 skill.\" :keywords (:ap406))")
+      (m24-write-file
+       (merge-pathnames "workflow.sexp" workflow-dir)
+       "(:id :ap406-flow :description \"Plugin workflow.\" :steps ((:id :step-one :prompt \"Run {{input}}\" :skill-id :ap406-skill)))")
+      (setf profile (ap406-write-core-profile directory workspace))
+      (unwind-protect
+           (let* ((fixture
+                    (ap406-build-host
+                     directory profile
+                     :provider-responses (list "workflow result")))
+                  (context (getf fixture :context))
+                  (sink (getf fixture :sink))
+                  (host (setf host (getf fixture :host)))
+                  (report (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+             (is (getf report :ok))
+             (dolist (id '(:core/skills :core/workflow :core/orchestration-scheduler
+                           :core/subagent-manager :core/orchestration))
+               (is (member id (getf report :loaded-plugin-ids) :test #'eq)))
+             (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
+                    (services (ailh-kernel:kernel-service-registry kernel))
+                    (skill-registry
+                      (ailh-kernel:service-registry-resolve
+                       services :skill-registry))
+                    (skill-catalog
+                      (ailh-kernel:service-registry-resolve
+                       services :skill-registry))
+                    (workflow-registry
+                      (ailh-kernel:service-registry-resolve
+                       services :workflow-registry))
+                    (scheduler
+                      (ailh-kernel:service-registry-resolve
+                       services :orchestration-scheduler))
+                    (subagent-manager
+                      (ailh-kernel:service-registry-resolve
+                       services :subagent-manager))
+                    (orchestration-runtime
+                      (ailh-kernel:service-registry-resolve
+                       services :orchestration-runtime))
+                    (tools-registry
+                      (ailh-kernel:service-registry-resolve
+                       services :tool-registry))
+                    (tool-executor
+                      (ailh-kernel:service-registry-resolve
+                       services :tool-executor)))
+               (declare (ignore skill-catalog))
+               (is (typep skill-registry 'ailh-skills:skill-registry))
+               (is (eq skill-registry
+                       (ailh-skills:context-skill-registry context)))
+               (is (not (null (ailh-skills:skill-registry-find
+                               skill-registry :ap406-skill))))
+               (let ((catalog (ailh-skills:context-skill-catalog context)))
+                 (is (typep catalog 'ailh-skills:skill-catalog))
+                 (is (not (null (ailh-skills:skill-catalog-find
+                                 catalog :ap406-skill)))))
+               (is (typep workflow-registry 'ailh-workflow:workflow-registry))
+               (is (eq workflow-registry
+                       (context-get context
+                                    ailh-workflow:+workflow-registry-context-key+)))
+               (is (not (null (ailh-workflow:workflow-registry-find
+                               workflow-registry :ap406-flow))))
+               (is (typep scheduler
+                          'ailh-orchestration:orchestration-scheduler))
+               (is (eq scheduler
+                       (context-get
+                        context
+                        ailh-orchestration:+orchestration-scheduler-context-key+)))
+               (is (typep subagent-manager
+                          'ailh-orchestration:subagent-manager))
+               (is (eq subagent-manager
+                       (context-get
+                        context
+                        ailh-orchestration:+subagent-manager-context-key+)))
+               (is (= 3 (ailh-orchestration:subagent-manager-max-active-subagents
+                         subagent-manager)))
+               (is (= 1 (ailh-orchestration:subagent-manager-max-depth
+                         subagent-manager)))
+               (is (member :local
+                           (ailh-orchestration:subagent-provider-ids
+                            (ailh-orchestration:subagent-manager-providers
+                             subagent-manager))
+                           :test #'eq))
+               (is (typep orchestration-runtime
+                          'ailh-product-adapter:orchestration-runtime))
+               (is (eq orchestration-runtime
+                       (context-get
+                        context
+                        ailh-product-adapter:+orchestration-runtime-context-key+)))
+               (let ((catalog (ailh-skills:context-skill-catalog context)))
+                 (is (eq catalog
+                         (ailh-product-adapter:orchestration-runtime-skill-catalog
+                          orchestration-runtime)))
+                 (is (eq workflow-registry
+                         (ailh-product-adapter:orchestration-runtime-workflow-registry
+                          orchestration-runtime)))
+                 (is (eq subagent-manager
+                         (ailh-product-adapter:orchestration-runtime-subagent-manager
+                          orchestration-runtime))))
+               (dolist (tool-id (ailh-product-adapter:orchestration-tool-ids))
+                 (is (not (null (ailh-tools:tool-registry-find
+                                 tools-registry tool-id))))
+                 (is (not (null (ailh-tools:tool-executor-find
+                                 tool-executor tool-id))))
+                 (is (not (null (ailh-tools:tool-executor-find-permission
+                                 tool-executor tool-id)))))
+               (let ((health (ailh-boot:bootstrap-host-health host)))
+                 (is (getf health :ok))
+                 (dolist (entry (getf (getf health :kernel-health) :plugins))
+                   (is (eq :healthy (getf entry :health)))))
+               (let ((entries (recording-diagnostics-entries sink)))
+                 (dolist (service-id '(:skill-registry :workflow-registry
+                                       :orchestration-scheduler
+                                       :subagent-manager
+                                       :orchestration-runtime))
+                   (is (some (lambda (entry)
+                               (let ((data (getf entry :data)))
+                                 (or (eq service-id (getf data :service-id))
+                                     (member service-id
+                                             (getf data :service-ids)
+                                             :test #'eq))))
+                             entries))))
+               ;; Scheduler service runs durable task graphs and projections
+               ;; remain readable after reopening the session service handle.
+               (let* ((session-service
+                        (ailh-kernel:service-registry-resolve
+                         services :session-persistence))
+                      (handle
+                        (ailh-session:session-service-open-handle
+                         session-service "ap406-task-session" :mode :write)))
+                 (unwind-protect
+                      (let* ((store (ailh-orchestration:make-task-store
+                                     :handle handle)))
+                        (ailh-orchestration:task-store-create
+                         store :id "low" :title "Low priority" :metadata '(:priority 0))
+                        (ailh-orchestration:task-store-create
+                         store :id "high" :title "High priority" :metadata '(:priority 10))
+                        (is (equal '("high" "low")
+                                   (mapcar #'ailh-orchestration:task-id
+                                           (ailh-orchestration:scheduler-plan
+                                            scheduler store))))
+                        (let ((summary
+                                (ailh-orchestration:scheduler-run-wave
+                                 scheduler store
+                                 (lambda (task execution-context)
+                                   (declare (ignore execution-context))
+                                   (format nil "done-~A"
+                                           (ailh-orchestration:task-id task))))))
+                          (is (= 2 (getf summary :scheduled)))
+                          (is (= 1 (length (ailh-orchestration:scheduler-history
+                                            scheduler))))
+                          (is (equal '("high" "low")
+                                     (mapcar (lambda (result)
+                                               (getf result :task-id))
+                                             (getf summary :results)))))
+                        (is (= 2 (length (ailh-orchestration:task-projection handle)))))
+                   (ailh-session:session-handle-close handle))
+                 (let* ((reader
+                          (ailh-session:session-service-open-handle
+                           session-service "ap406-task-session" :mode :read)))
+                   (unwind-protect
+                        (is (= 2 (length (ailh-orchestration:task-projection
+                                          reader))))
+                     (ailh-session:session-handle-close reader))))
+               ;; Workflow registry workflow executes with durable events through
+               ;; the plugin skill registry.
+               (let* ((session-service
+                        (ailh-kernel:service-registry-resolve
+                         services :session-persistence))
+                      (handle
+                        (ailh-session:session-service-open-handle
+                         session-service "ap406-workflow-session" :mode :write))
+                      (workflow
+                        (ailh-workflow:workflow-registry-find
+                         workflow-registry :ap406-flow)))
+                 (unwind-protect
+                      (let ((result
+                              (ailh-workflow:run-workflow
+                               workflow
+                               :input "research"
+                               :event-log handle
+                               :run-id "ap406-run"
+                               :skill-registry skill-registry
+                               :agent-factory
+                               (lambda (step prompt)
+                                 (declare (ignore step prompt))
+                                 (make-agent :context context
+                                             :provider-id :fake
+                                             :model "fake-model"
+                                             :max-turns 1)))))
+                        (is (eq :completed
+                                (ailh-workflow:workflow-run-result-stop-reason
+                                 result)))
+                        (is (string= "workflow result"
+                                     (ailh-workflow:workflow-run-result-final-output
+                                      result)))
+                        (let ((runs
+                                (ailh-workflow:project-workflow-runs handle)))
+                          (is (= 1 (length runs)))
+                          (is (string= "ap406-run"
+                                       (getf (first runs) :run-id)))
+                          (is (eq :completed
+                                  (getf (first runs) :status)))))
+                   (ailh-session:session-handle-close handle))
+                 (let* ((reader
+                          (ailh-session:session-service-open-handle
+                           session-service "ap406-workflow-session" :mode :read)))
+                   (unwind-protect
+                        (is (= 1 (length (ailh-workflow:project-workflow-runs
+                                          reader))))
+                     (ailh-session:session-handle-close reader))))
+               ;; Runtime assembly reuses plugin orchestration services.
+               (setf runtime
+                     (make-runtime
+                      :context context
+                      :start-managers nil
+                      :config
+                      (make-runtime-config
+                       :id "ap406-runtime"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :skill-directories '()
+                       :workflow-directories '()
+                       :bundles '(:orchestration)
+                       :disabled-bundles '(:builtin-tools
+                                           :workspace-instructions
+                                           :mcp :lsp))))
+               (is (eq orchestration-runtime (runtime-orchestration runtime)))
+               (is (eq workflow-registry (ailh-runtime:runtime-workflow-registry runtime)))
+               (is (eq subagent-manager (runtime-subagent-manager runtime)))
+               (is (eq skill-registry (ailh-runtime:runtime-skill-registry runtime)))
+               (is (member "AP406-FLOW"
+                           (getf (getf (runtime-orchestration-report runtime)
+                                       :workflows)
+                                 :ids)
+                           :test #'string=))
+               (runtime-close runtime)
+               (setf runtime nil)
+               ;; Stopping the orchestration runtime plugin removes only its
+               ;; service, binding, and contributed tool registrations.
+               (ailh-kernel:kernel-stop-plugin kernel :core/orchestration)
+               (is (null (ailh-kernel:service-registry-find
+                          services :orchestration-runtime)))
+               (is (not (context-has-p
+                         context
+                         ailh-product-adapter:+orchestration-runtime-context-key+)))
+               (dolist (tool-id (ailh-product-adapter:orchestration-tool-ids))
+                 (is (null (ailh-tools:tool-registry-find tools-registry tool-id)))
+                 (is (null (ailh-tools:tool-executor-find tool-executor tool-id)))
+                 (is (null (ailh-tools:tool-executor-find-permission
+                            tool-executor tool-id))))
+               (is (not (null (ailh-kernel:service-registry-find
+                               services :workflow-registry))))
+               (ailh-kernel:kernel-start-plugin kernel :core/orchestration)
+               (is (not (null (ailh-kernel:service-registry-find
+                               services :orchestration-runtime))))
+               (is (context-has-p
+                    context
+                    ailh-product-adapter:+orchestration-runtime-context-key+))
+               ;; Stop/start workflow, subagent manager, and skills plugins.
+               (ailh-kernel:kernel-stop-plugin kernel :core/orchestration)
+               (ailh-kernel:kernel-stop-plugin kernel :core/workflow)
+               (is (null (ailh-kernel:service-registry-find
+                          services :workflow-registry)))
+               (is (not (context-has-p
+                         context
+                         ailh-workflow:+workflow-registry-context-key+)))
+               (ailh-kernel:kernel-stop-plugin kernel :core/subagent-manager)
+               (is (null (ailh-kernel:service-registry-find
+                          services :subagent-manager)))
+               (is (not (context-has-p
+                         context
+                         ailh-orchestration:+subagent-manager-context-key+)))
+               (ailh-kernel:kernel-stop-plugin kernel :core/skills)
+               (is (null (ailh-kernel:service-registry-find
+                          services :skill-registry)))
+               (is (not (context-has-p
+                         context
+                         ailh-skills:+skill-catalog-context-key+)))
+               (ailh-kernel:kernel-start-plugin kernel :core/skills)
+               (ailh-kernel:kernel-start-plugin kernel :core/subagent-manager)
+               (ailh-kernel:kernel-start-plugin kernel :core/workflow)
+               (ailh-kernel:kernel-start-plugin kernel :core/orchestration)
+               (is (not (null (ailh-workflow:workflow-registry-find
+                               (ailh-kernel:service-registry-resolve
+                                services :workflow-registry)
+                               :ap406-flow))))
+               (is (not (null (ailh-skills:skill-catalog-find
+                               (ailh-skills:context-skill-catalog context)
+                               :ap406-skill))))
+               (ailh-boot:bootstrap-shutdown host)
+               (setf host nil)
+               (dolist (id '(:skill-registry :workflow-registry
+                             :orchestration-scheduler :subagent-manager
+                             :orchestration-runtime))
+                 (is (null (ailh-kernel:service-registry-find services id))))
+               (dolist (key (list ailh-skills:+skill-catalog-context-key+
+                                  ailh-workflow:+workflow-registry-context-key+
+                                  ailh-orchestration:+orchestration-scheduler-context-key+
+                                  ailh-orchestration:+subagent-manager-context-key+
+                                  ailh-product-adapter:+orchestration-runtime-context-key+))
+                 (is (not (context-has-p context key))))))
+        (when runtime (ignore-errors (runtime-close runtime)))
+        (ap406-shutdown-host host)))))
+
+(test orchestration-core-plugin-optional-disable-and-runtime-fallback
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile (merge-pathnames "ap406-disabled.sexp" directory))
+           (host nil)
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (m24-write-file
+       profile
+       (format nil "(:id \"ap406-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-orchestration) :plugins ((:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :disabled t) (:id :core/orchestration :plugin :core/orchestration :disabled t)))~%"
+               (namestring workspace) (namestring workspace)))
+      (unwind-protect
+           (let* ((fixture (ap406-build-host directory profile))
+                  (context (getf fixture :context))
+                  (host (setf host (getf fixture :host)))
+                  (report (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+             (is (getf report :ok))
+             (is (not (member :core/orchestration-scheduler
+                              (getf report :loaded-plugin-ids) :test #'eq)))
+             (is (not (member :core/orchestration
+                              (getf report :loaded-plugin-ids) :test #'eq)))
+             (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
+                    (services (ailh-kernel:kernel-service-registry kernel))
+                    (workflow-registry
+                      (ailh-kernel:service-registry-resolve
+                       services :workflow-registry))
+                    (subagent-manager
+                      (ailh-kernel:service-registry-resolve
+                       services :subagent-manager)))
+               (is (null (ailh-kernel:service-registry-find
+                          services :orchestration-scheduler)))
+               (is (not (context-has-p
+                         context
+                         ailh-orchestration:+orchestration-scheduler-context-key+)))
+               (is (null (ailh-kernel:service-registry-find
+                          services :orchestration-runtime)))
+               (is (not (context-has-p
+                         context
+                         ailh-product-adapter:+orchestration-runtime-context-key+)))
+               (is (not (null (ailh-kernel:service-registry-find
+                               services :skill-registry))))
+               ;; Runtime falls back to assembling an orchestration runtime
+               ;; from the still-active plugin services.
+               (setf runtime
+                     (make-runtime
+                      :context context
+                      :start-managers nil
+                      :config
+                      (make-runtime-config
+                       :id "ap406-runtime-fallback"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :skill-directories '()
+                       :workflow-directories '()
+                       :bundles '(:orchestration)
+                       :disabled-bundles '(:builtin-tools
+                                           :workspace-instructions
+                                           :mcp :lsp))))
+               (is (not (null (runtime-orchestration runtime))))
+               (is (eq workflow-registry (ailh-runtime:runtime-workflow-registry runtime)))
+               (is (eq subagent-manager (runtime-subagent-manager runtime)))
+               (dolist (tool-id (ailh-product-adapter:orchestration-tool-ids))
+                 (is (not (null (ailh-tools:tool-registry-find
+                                 (runtime-tool-registry runtime) tool-id)))))
+               (runtime-close runtime)
+               (setf runtime nil)
+               ;; Disabled runtime bundle still suppresses orchestration.
+               (setf runtime
+                     (make-runtime
+                      :context context
+                      :start-managers nil
+                      :config
+                      (make-runtime-config
+                       :id "ap406-runtime-disabled"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :skill-directories '()
+                       :workflow-directories '()
+                       :bundles '(:orchestration)
+                       :disabled-bundles '(:builtin-tools
+                                           :workspace-instructions
+                                           :orchestration
+                                           :mcp :lsp))))
+               (is (null (runtime-orchestration runtime)))
+               (runtime-close runtime)
+               (setf runtime nil)
+               (ailh-boot:bootstrap-shutdown host)
+               (setf host nil)))
+        (when runtime (ignore-errors (runtime-close runtime)))
+        (ap406-shutdown-host host)))))

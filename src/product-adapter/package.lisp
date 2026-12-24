@@ -1,9 +1,28 @@
 (defpackage #:ailh-product-adapter
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:+ailisp-harness-version+
                 #:context
                 #:context-get
-                #:context-set)
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-tools
                 #:make-tool-executor
                 #:make-tool-permission
@@ -11,10 +30,16 @@
                 #:tool-execution-context-cancellation-token
                 #:tool-execution-context-context
                 #:tool-executor
+                #:tool-executor-find
+                #:tool-executor-find-permission
                 #:tool-executor-register
                 #:tool-executor-register-permission
+                #:tool-executor-remove-permission
+                #:tool-executor-unregister
                 #:tool-registry
-                #:tool-registry-register)
+                #:tool-registry-find
+                #:tool-registry-register
+                #:tool-registry-remove)
   (:import-from #:ailh-platform
                 #:deadline-expired-p
                 #:make-platform-deadline
@@ -40,6 +65,7 @@
                 #:session-handle-flush
                 #:session-handle-log)
   (:import-from #:ailh-orchestration
+                #:+subagent-manager-context-key+
                 #:cancel-session-goal
                 #:complete-session-goal
                 #:continue-session-goal
@@ -124,6 +150,8 @@
                 #:unknown-managed-subagent
                 #:write-todos)
   (:import-from #:ailh-skills
+                #:+skill-catalog-context-key+
+                #:context-skill-catalog
                 #:context-skill-registry
                 #:inject-skill-catalog
                 #:invalid-skill-selection
@@ -142,11 +170,14 @@
                 #:skill-loader-tool-definition
                 #:skill-metadata
                 #:skill-name
+                #:skill-registry
                 #:skill-registry-find
+                #:skill-registry-ids
                 #:skill-registry-missing
                 #:skill-registry-skills
                 #:unknown-skill)
   (:import-from #:ailh-workflow
+                #:+workflow-registry-context-key+
                 #:invalid-workflow
                 #:invalid-workflow-execution
                 #:make-workflow
@@ -203,4 +234,8 @@
    #:orchestration-tool-definitions #:orchestration-tool-id-p
    #:orchestration-tool-ids #:orchestration-workflow-result-summary
    #:project-jobs #:project-orchestration-state #:project-subagents
-   #:resume-orchestration-workflow #:run-orchestration-workflow))
+   #:resume-orchestration-workflow #:run-orchestration-workflow
+   ;; Orchestration runtime core plugin
+   #:+orchestration-runtime-service-contract-version+
+   #:orchestration-runtime-core-plugin
+   #:make-orchestration-runtime-core-plugin))
