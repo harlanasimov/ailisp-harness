@@ -636,6 +636,33 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP6-04:
+
+- Extended `scripts/benchmark.lisp` / `./scripts/bench.sh` with deterministic
+  plugin-tree resolution, bootstrap-host startup (warmed ASDF), scoped service
+  lookup (override, singleton cache reuse, disposal/replacement invalidation),
+  prompt assembly, and agent create/run split workloads; committed reference
+  output in `docs/performance-baseline.sexp` and documented all fields,
+  invariants, baseline values, and caching/regression strategy in
+  `docs/performance.md`.
+- Added child-overlay effective service-definition caching with per-registry
+  mutation generations and descendant invalidation; register/unregister/dispose
+  clear singleton and lookup caches, detached overlays bypass the cache and
+  revalidate parent definitions, and `service-registry-find` keeps root tables
+  direct.
+- Made scoped prompt section merging and prompt snapshot rendering linear-time
+  while preserving ordering/digests and re-resolving dynamic sections.
+- Added `t/kernel/performance-caching-tests.lisp` (suite
+  `:ailh-performance-caching`) covering singleton/effective-definition cache
+  hits, missing-entry invalidation, child overlay shadow/restore, parent
+  replacement, explicit reset-cache, scope disposal, detached overlay parent
+  replacement, and linear prompt registry/snapshot ordering.
+- Added ADR-0181 and updated architecture/developer/performance/baseline/
+  package/inventory/compatibility/release documentation. Production metrics
+  are 39 packages, 217 edges, 0 cycles, 5931 exports (`ailh-boot` 149), 453
+  source files, and 126420 lines; service contracts remain 55 active with 23
+  protected.
+
 Delivered AP6-03:
 
 - Added [Security review and threat model](security-review.md) covering assets,
@@ -1316,7 +1343,7 @@ Goal: make the all-plugin architecture production-ready and enforceable.
 | AP6-01 | Record effective plugin composition in session metadata and control/replay surfaces: plugin IDs, versions, service providers, and contract versions; validate or migrate on replay/fork/export/import. | P0 | M | AP5 | A session can explain its plugin composition; incompatible replay fails clearly or uses a defined migration; schema compatibility is documented. | Done |
 | AP6-02 | Add lifecycle fault-injection tests for startup failure, stop/replace failure, service disappearance, leaked threads/processes/scopes, rollback, and degraded health. | P0 | M | AP5 | Every failure path cleans resources or reaches a safe stopped state; health/doctor reports the actual cause; no leaks. | Done |
 | AP6-03 | Complete the security review and threat model: protected services, external plugin trust, manifest parsing safety, secret redaction, profile overrides, and tool/execution boundaries. | P0 | M | AP4, AP5 | Security review exists; malicious or misconfigured plugin tests fail closed; no untrusted bypass of protected contracts. | Done |
-| AP6-04 | Establish performance baselines and caching strategy for startup, plugin-tree resolution, scoped service lookup, and agent hot paths; ensure no significant regression. | P1 | S | AP5 | `./scripts/bench.sh` baseline exists; service-resolution caching is tested for replacement/disposal; benchmark gate passes. | Planned |
+| AP6-04 | Establish performance baselines and caching strategy for startup, plugin-tree resolution, scoped service lookup, and agent hot paths; ensure no significant regression. | P1 | S | AP5 | `./scripts/bench.sh` baseline exists; service-resolution caching is tested for replacement/disposal; benchmark gate passes. | Done |
 | AP6-05 | Consolidate architecture compliance tests: dependency guards, host allowlist, no-direct-constructor checks, plugin/service contract compliance, and tree boot matrix. | P0 | S | AP5 | Violations fail automatically in `./scripts/check.sh`; all core plugins have contract tests. | Planned |
 | AP6-06 | Remove dead legacy paths and TODOs; update roadmap, release notes, changelog, architecture, RFC status, and developer/user documentation; run the full quality gate. | P1 | M | AP6-01, AP6-02, AP6-03, AP6-04, AP6-05 | Zero compiler warnings; FiveAM, Emacs, CLI, docs, coverage, benchmark, and release checks pass; no stale architecture claims remain. | Planned |
 

@@ -77,7 +77,14 @@ scope/direct registry paths, manifest parsing is byte/depth/cycle bounded,
 profile/config dumps redact schema secrets and literal header/environment
 values while runtime values stay usable, profile overrides fail closed on
 unauthorized row/trust changes, and plugin tool contributions remain behind the
-guarded pipeline.
+guarded pipeline. AP6-04 establishes performance baselines and caching
+strategy in [Performance and stability](performance.md) (committed sample in
+[performance-baseline.sexp](performance-baseline.sexp)): startup, plugin-tree
+resolution, scoped service lookup, prompt assembly, and agent create/run
+workloads are benchmarked; scoped service definition caches use mutation-
+generation invalidation through replacement/disposal/detached overlays; prompt
+section merging/snapshot rendering are linear-time with dynamic sections
+re-resolved per request.
 
 ### Product positioning and current core scope
 
@@ -5346,10 +5353,14 @@ See [observability.md](observability.md).
 - `scripts/bench.sh` runs `scripts/benchmark.lisp` on a deterministic synthetic
   event workload (default 40 turns × 13 events, 2 iterations) and verifies the
   second log's encoded digest matches the first, then runs
-  max(10, ITERATIONS) cycles of agent loop with real built-in tool execution,
-  runtime assembly/idempotent close, file-backed session persistence/reopen,
-  and OTLP trace/metric derivation with structural invariant and digest gates.
-  Timings are informational; see `docs/performance.md`.
+  max(10, ITERATIONS) cycles of profile/plugin-tree resolution, bootstrap-host
+  startup, scoped service lookup, prompt assembly, agent loop with real built-in
+  tool execution, runtime assembly/idempotent close, file-backed session
+  persistence/reopen, and OTLP trace/metric derivation with structural
+  invariant and digest gates. Service registries cache child-overlay effective
+  lookups with mutation-generation invalidation (AP6-04); timings are
+  informational; see `docs/performance.md` and
+  `docs/performance-baseline.sexp`.
 - `scripts/check-acceptance.sh` and the `:ailh-acceptance` suite (also
   run by the full FiveAM suite) exercise real CLI subprocess, local HTTP
   OpenAI-compatible SSE provider, built-in tools, durable session lifecycle and

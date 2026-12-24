@@ -35,6 +35,10 @@
   :in :ailh
   :description "AP6-03 security review: manifest parsing, protected services, trust, redaction, overrides, and tool boundaries.")
 
+(def-suite :ailh-performance-caching
+  :in :ailh
+  :description "AP6-04 performance caching: scoped service resolution invalidation and prompt assembly hot paths.")
+
 (def-suite :ailh-kernel-v2
   :in :ailh-kernel
   :description "Plugin kernel 2.0 scopes, effects, services, typed events, layered config, and transactions tests.")

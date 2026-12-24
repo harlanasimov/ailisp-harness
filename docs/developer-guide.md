@@ -722,6 +722,19 @@ update that suite (plus the relevant existing security, tool-pipeline,
 execution-conformance, or bootstrap suites) and keep runtime values separate
 from redacted output dumps.
 
+Performance and caching note (AP6-04): `scripts/bench.sh` / `docs/performance.md`
+(and the committed sample `docs/performance-baseline.sexp`) cover plugin-tree
+resolution, bootstrap-host startup, scoped service lookup, prompt assembly, and
+agent create/run timings with structural/digest invariants. Service registries
+cache child-overlay effective definitions with mutation-generation invalidation
+and bypass lookup caches for detached overlays; keep replacement, disposal,
+scope override, and parent/child cache tests in
+`t/kernel/performance-caching-tests.lisp` (suite `:ailh-performance-caching`)
+green and rerun the benchmark on the same machine before/after hot-path
+changes. Do not add cross-profile/global caches for plugin trees/catalogs or
+agent/provider calls; preserve per-agent isolation and dynamic prompt section
+re-resolution.
+
 ## 5. Common modification entrances
 
 Before modifying, determine which layer it should fall on:

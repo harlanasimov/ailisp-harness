@@ -65,6 +65,13 @@ Compatibility never overrides safety:
   security review/threat model, enforces protection on scope/direct registry
   paths, bounds manifest parsing, and redacts secrets in profile/config dumps).
 - Secret redaction and credential-reference rules remain unchanged.
+- AP6-04 performance/caching policy preserves observable resolution semantics:
+  scoped service definition caches invalidate on registration, unregistration,
+  disposal, reset, and parent/child replacement; detached overlays revalidate
+  parent definitions; prompt assembly preserves ordering/digests and
+  re-resolves dynamic sections; plugin trees/catalogs are not globally cached.
+  See [Performance and stability](performance.md) and
+  `docs/performance-baseline.sexp`.
 
 ## 2. CLI and headless surfaces
 

@@ -140,17 +140,22 @@ Scoped :PROMPT contributions override sections with the same name in place and
 append new sections in registration order. When INCLUDE-SCOPED-P is NIL only
 the registry's local sections are returned."
   (check-type registry prompt-section-registry)
-  (let ((sections (copy-list (%prompt-registry-sections registry)))
-        (scope (and include-scoped-p (prompt-registry-scope registry))))
+  (let* ((sections (copy-list (%prompt-registry-sections registry)))
+         (tail (last sections))
+         (scope (and include-scoped-p (prompt-registry-scope registry))))
     (when (and scope (not (scope-disposed-p scope)))
-      (dolist (entry (scope-effective-entries scope :prompt) sections)
+      (dolist (entry (scope-effective-entries scope :prompt))
         (let* ((name (car entry))
                (section (%scoped-prompt-section (cdr entry) name))
                (index (position name sections
                                 :key #'prompt-section-name :test #'equal)))
           (if index
               (setf (nth index sections) section)
-              (setf sections (append sections (list section)))))))
+              (let ((cell (list section)))
+                (if tail
+                    (setf (cdr tail) cell)
+                    (setf sections cell))
+                (setf tail cell))))))
     sections))
 
 (defun prompt-registry-notices (registry)
@@ -296,17 +301,21 @@ section metadata, and notices so dynamic content changes invalidate caches."))
     (dolist (section (prompt-registry-sections registry))
       (let ((text (prompt-section-resolve-text section context)))
         (when (and text (plusp (length text)))
-          (let ((entry
-                  (list :name (prompt-section-name section)
+          (let ((name (prompt-section-name section))
+                (cacheable-p (prompt-section-cacheable-p section))
+                (metadata (prompt-section-metadata section)))
+            (push (list :name name
                         :text text
                         :digest (%context-digest
-                                 (list :name (prompt-section-name section)
+                                 (list :name name
                                        :text text
-                                       :cacheable-p (prompt-section-cacheable-p section)))
-                        :cacheable-p (prompt-section-cacheable-p section)
-                        :metadata (copy-list (prompt-section-metadata section)))))
-            (setf sections (append sections (list entry)))
-            (setf texts (append texts (list text)))))))
+                                       :cacheable-p cacheable-p))
+                        :cacheable-p cacheable-p
+                        :metadata metadata)
+                  sections)
+            (push text texts)))))
+    (setf sections (nreverse sections)
+          texts (nreverse texts))
     (let* ((text (with-output-to-string (stream)
                    (loop for item in texts
                          for index from 0

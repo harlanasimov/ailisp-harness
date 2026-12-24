@@ -57,8 +57,9 @@ entrypoints and public inspect/diagnostics change (ADR-0175), the
 compatibility deprecation diagnostics/migration policy change (ADR-0176), the
 all-plugin examples/documentation migration (ADR-0177), session plugin
 composition recording (ADR-0178), lifecycle fault-injection hardening
-(ADR-0179), and the security review/manifest bounds/protected-service/dump
-redaction change (ADR-0180) from the current production tree:
+(ADR-0179), the security review/manifest bounds/protected-service/dump
+redaction change (ADR-0180), and the performance baselines/scoped service
+caching change (ADR-0181) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
@@ -67,7 +68,7 @@ redaction change (ADR-0180) from the current production tree:
 | Package dependency cycles | 0 |
 | Total exported symbols | 5931 |
 | Production Lisp source files | 453 |
-| Production Lisp source | 126371 |
+| Production Lisp source | 126420 |
 
 ## 3. Per-package export counts
 
@@ -416,7 +417,7 @@ Latest baseline (refreshed at AP6-02; originally captured at AP0-03):
 | Service contract boundary violations | 0 |
 | Total exported symbols | 5931 |
 | Production Lisp source files | 453 |
-| Production Lisp source lines | 126371 |
+| Production Lisp source lines | 126420 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -790,6 +791,21 @@ no package edges or service contracts change. The graph remains 39 packages,
 and 126371 production lines; service contracts remain 55 (55 active, 0
 reserved, 0 planned) with 23 protected contracts and 0 boundary/service-
 contract violations.
+
+AP6-04 extends the deterministic benchmark with plugin-tree resolution, warmed
+bootstrap-host startup, scoped service lookup, prompt assembly, and split
+agent create/run workloads; committed reference output lives in
+`docs/performance-baseline.sexp` with documentation in `docs/performance.md`.
+Child service-registry overlays cache effective definitions with mutation
+generations (invalidated across descendants on register/unregister/dispose;
+detached overlays bypass cache), and prompt registry/snapshot building is
+linear-time. `t/kernel/performance-caching-tests.lisp` (suite
+`:ailh-performance-caching`) covers replacement/disposal/scope/detached cache
+behavior. No packages, edges, exports, or service contracts change. The graph
+remains 39 packages, 217 edges, and 0 cycles with 5931 exports across 453
+production source files and 126420 production lines; service contracts remain
+55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
+boundary/service-contract violations.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

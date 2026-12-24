@@ -9263,3 +9263,60 @@ literal MCP/LSP header/environment values.
   149), 453 production source files, and 126371 production lines; service
   contracts remain 55 (55 active, 23 protected) with zero boundary/service-
   contract violations.
+
+## ADR-0181: Performance baselines and scoped service lookup caching
+
+**Status:** Accepted (AP6-04)
+
+**Context:** AP1–AP5 introduced bootstrap-host plugin trees, scoped registries,
+and per-agent scoped contexts, but the benchmark covered projection, agent
+loop, runtime assembly, persistence, and telemetry only. There was no baseline
+for startup, plugin-tree resolution, scoped service lookup, or prompt assembly,
+and child service-registry lookups traversed ancestor chains on every scoped
+lookup while prompt registry/snapshot assembly used repeated list appends
+(quadratic in section/contribution count).
+
+**Decision:**
+
+1. Extend `scripts/benchmark.lisp` / `./scripts/bench.sh` with deterministic,
+   offline workloads for plugin-tree composition/resolution, warmed
+   bootstrap-host startup (one untimed warm-up to exclude ASDF loading), scoped
+   service lookup with override/singleton/restoration/replacement invariants,
+   prompt snapshot rendering, and split `:agent-create` / `:agent-run` timing
+   inside the agent-loop workload. Commit a reference run in
+   `docs/performance-baseline.sexp` and document fields, invariants, baseline
+   values, and regression policy in `docs/performance.md`.
+2. Cache effective service definitions in child service registries with a
+   per-registry cache generation. `%service-registry-clear-cache` clears
+   effective-definition and singleton caches and increments generations for the
+   mutated registry and descendant registries; register/unregister/dispose and
+   scope disposal invalidate caches; root registries keep direct local-table
+   lookup; detached overlays bypass lookup caching and revalidate parent
+   definitions so disposal/replacement cannot leave stale entries.
+3. Make `prompt-registry-sections` and `render-prompt-snapshot` use linear list
+   construction while preserving ordering, text, metadata, digest, and dynamic
+   section re-resolution (no cross-request/global prompt snapshot cache).
+4. Do not globally cache profile compositions, effective plugin trees, core
+   catalogs, or agent/provider calls; keep per-kernel/scope ownership and
+   per-agent isolation, with benchmark structural/digest gates as the
+   correctness gate and same-machine timing comparison as the regression
+   policy.
+5. Add `t/kernel/performance-caching-tests.lisp` (suite
+   `:ailh-performance-caching`) covering cache hits, missing-entry
+   invalidation, child overlay shadow/restore, parent replacement, explicit
+   `reset-cache`, scope disposal, detached-overlay parent replacement, and
+   linear prompt ordering/rendering. Update architecture/developer/
+   performance/baseline/package/inventory/compatibility/release docs.
+
+**Consequences:**
+
+- Startup, plugin-tree resolution, scoped service lookup, prompt assembly, and
+  agent create/run have documented deterministic baselines and invariants;
+  child-overlay lookups avoid repeated ancestor traversal while replacement/
+  disposal/detached semantics stay correct.
+- Prompt assembly is linear in section/contribution count without stale
+  dynamic content; no global composition/provider caches are introduced.
+- No packages, edges, exports, or service contracts change; metrics become 39
+  packages, 217 edges, 0 cycles, 5931 exports (`ailh-boot` 149), 453 production
+  source files, and 126420 production lines; service contracts remain 55 (55
+  active, 23 protected) with zero boundary/service-contract violations.

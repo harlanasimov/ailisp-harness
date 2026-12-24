@@ -1,5 +1,39 @@
 # Release Notes
 
+## Unreleased — Performance baselines and scoped service resolution caching (AP6-04)
+
+### Added
+
+- Extended `scripts/benchmark.lisp` (run via `./scripts/bench.sh`) with
+  deterministic plugin-tree resolution, warmed bootstrap-host startup, scoped
+  service lookup, prompt assembly, and agent create/run split workloads, with
+  structural/digest invariants and informational timings.
+- Committed reference benchmark output in `docs/performance-baseline.sexp` and
+  documented fields, workloads, invariants, and the caching/regression policy
+  in `docs/performance.md`.
+- Added `t/kernel/performance-caching-tests.lisp` (suite
+  `:ailh-performance-caching`) covering singleton/effective-definition cache
+  hits, missing-entry invalidation, child overlay shadow/restore, parent
+  replacement, explicit reset-cache, scope disposal, detached-overlay parent
+  replacement visibility, and prompt registry/snapshot ordering.
+
+### Changed
+
+- Child service-registry overlays now cache effective service definitions with
+  per-registry mutation generations; register/unregister/dispose invalidates
+  lookup and singleton caches across descendants, root registries read local
+  tables directly, and detached overlays bypass the lookup cache and revalidate
+  parent definitions. Replacement/disposal semantics remain unchanged.
+- Prompt section merging and snapshot rendering use linear list construction
+  while preserving section order, text, and digests; dynamic sections are still
+  re-resolved per request.
+
+### Verification
+
+- `./scripts/bench.sh` passes with all existing and new deterministic
+  invariants/digests; targeted `:ailh-performance-caching` suite passes.
+  `./scripts/check.sh` passes with zero compiler warnings.
+
 ## Unreleased — Security review, manifest bounds, protected-service hardening, and dump redaction (AP6-03)
 
 ### Added

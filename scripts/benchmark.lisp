@@ -2,7 +2,9 @@
 (require :asdf)
 (let* ((root (uiop:pathname-parent-directory-pathname (uiop:pathname-directory-pathname *load-truename*))))
   (asdf:load-asd (merge-pathnames "ailh.asd" root))
+  (asdf:load-system "ailh-boot")
   (asdf:load-system "ailh-control")
+  (asdf:load-system "ailh-context")
   (asdf:load-system "ailh-observability")
   (asdf:load-system "ailh-runtime")
   (asdf:load-system "ailh-llm-providers"))
@@ -15,8 +17,26 @@
                 #:make-tool-result-event #:make-session-log #:session-log-length #:session-log-events #:session-log-append
                 #:agent #:agent-inject-message #:agent-run-result-final-message #:agent-run-result-stop-reason #:agent-run-result-turns
                 #:run-agent)
+  (:import-from #:ailh-boot
+                #:compose-bootstrap-profile #:bootstrap-profile-plugin-tree
+                #:bootstrap-plugin-tree-rows #:bootstrap-plugin-tree-find-row
+                #:bootstrap-plugin-tree-active-rows
+                #:bootstrap-plugin-tree-effective-plugin-rows
+                #:bootstrap-plugin-tree-trusted-plugins
+                #:make-bootstrap-host #:bootstrap-activate-plugin-tree
+                #:bootstrap-shutdown #:bootstrap-host-health
+                #:bootstrap-host-plugin-composition)
   (:import-from #:ailh-kernel
-                #:+ailisp-harness-version+ #:context #:make-context)
+                #:+ailisp-harness-version+ #:context #:make-context
+                #:context-get #:context-set
+                #:make-service-registry #:service-registry-register
+                #:service-registry-resolve #:service-registry-find
+                #:effect-dispose #:make-scope #:scope-service-registry
+                #:scope-provide-service #:scope-dispose)
+  (:import-from #:ailh-context
+                #:make-prompt-section-registry #:make-prompt-section
+                #:render-prompt-snapshot #:prompt-snapshot-text
+                #:prompt-snapshot-digest)
   (:import-from #:ailh-llm
                 #:message #:make-user-message #:make-assistant-message #:message-role #:message-content
                 #:token-usage #:make-token-usage #:make-completion-request #:completion-request-model #:completion-request-messages
@@ -201,9 +221,11 @@
                    :context context
                    :config (benchmark-runtime-config workspace :id "benchmark-agent")))
     (unwind-protect
-         (let ((start (get-internal-real-time)))
+         (let ((start (get-internal-real-time))
+               (create-ms 0d0))
            (loop for index from 1 to cycles
                  do (let* ((log (make-session-log))
+                           (create-start (get-internal-real-time))
                            (agent (runtime-create-agent
                                    runtime
                                    :context context
@@ -212,6 +234,7 @@
                                    :event-log log
                                    :system-prompt "Benchmark system prompt."
                                    :max-turns 4)))
+                      (incf create-ms (ms-since create-start))
                       (agent-inject-message agent (format nil "benchmark prompt ~D" index))
                       (let* ((result (run-agent agent :max-turns 4))
                              (projection (project-session-log log))
@@ -231,7 +254,8 @@
                   (digest (fnv1a-64 (canonical-string ordered))))
              (values ms digest (length ordered)
                      (getf (first ordered) :turns)
-                     (getf (first ordered) :messages))))
+                     (getf (first ordered) :messages)
+                     create-ms)))
       (runtime-close runtime))))
 
 (defun run-runtime-assembly-workload (workspace cycles)
@@ -363,6 +387,235 @@
         unless (eq candidate key)
           append (list candidate value)))
 
+(defun run-plugin-tree-workload (directory cycles)
+  (let ((lookup-count 0)
+        (last-summary nil)
+        (start (get-internal-real-time)))
+    (dotimes (cycle cycles)
+      (declare (ignore cycle))
+      (let* ((profile (compose-bootstrap-profile
+                       :composition :headless
+                       :base-directory directory))
+             (tree (bootstrap-profile-plugin-tree profile))
+             (rows (bootstrap-plugin-tree-rows tree))
+             (active (bootstrap-plugin-tree-active-rows tree))
+             (effective (bootstrap-plugin-tree-effective-plugin-rows tree))
+             (trusted (bootstrap-plugin-tree-trusted-plugins tree)))
+        (unless (and (plusp (length rows))
+                     (= (length rows) (length effective)))
+          (error "Plugin-tree benchmark invariant failed: rows/effective mismatch."))
+        (dolist (row rows)
+          (let ((found (bootstrap-plugin-tree-find-row tree (getf row :id))))
+            (unless (and found
+                         (eq (getf found :plugin) (getf row :plugin)))
+              (error "Plugin-tree benchmark find-row invariant failed for ~S."
+                     (getf row :id)))
+            (incf lookup-count)))
+        (setf last-summary
+              (list :rows (length rows)
+                    :active (length active)
+                    :trusted (length trusted)
+                    :row-ids (mapcar (lambda (row)
+                                       (symbol-name (getf row :id)))
+                                     rows)
+                    :plugin-ids (mapcar (lambda (row)
+                                          (symbol-name (getf row :plugin)))
+                                        rows)
+                    :bindings (mapcar (lambda (binding)
+                                        (list (symbol-name (getf binding :service))
+                                              (symbol-name (getf binding :plugin-id))))
+                                      (getf tree :service-bindings))))))
+    (let* ((ms (ms-since start))
+           (digest (fnv1a-64 (canonical-string last-summary))))
+      (values ms cycles
+              (getf last-summary :rows)
+              (getf last-summary :active)
+              lookup-count
+              digest))))
+
+(defun run-startup-workload (directory cycles)
+  (let* ((profile (compose-bootstrap-profile
+                   :composition :headless
+                   :base-directory directory))
+         (tree (bootstrap-profile-plugin-tree profile))
+         (startup-summary nil))
+    (flet ((one-cycle ()
+             (let ((host (make-bootstrap-host
+                          :profile profile
+                          :profile-plugin-tree tree
+                          :plugin-directories nil)))
+               (unwind-protect
+                    (let* ((report (bootstrap-activate-plugin-tree host :start t))
+                           (composition (bootstrap-host-plugin-composition host))
+                           (health (bootstrap-host-health host))
+                           (plugins (getf composition :plugins))
+                           (providers (getf composition :service-providers)))
+                      (unless (and (getf report :ok)
+                                   (getf health :ok)
+                                   (plusp (length plugins))
+                                   (plusp (length providers)))
+                        (error "Startup benchmark invariant failed: report=~S health=~S"
+                               (getf report :ok) (getf health :ok)))
+                      (list :plugins (length plugins)
+                            :providers (length providers)
+                            :plugin-ids (sort (mapcar (lambda (entry)
+                                                       (symbol-name
+                                                        (getf entry :plugin-id)))
+                                                     plugins)
+                                              #'string<)
+                            :service-ids (sort (mapcar (lambda (entry)
+                                                        (symbol-name
+                                                         (getf entry :service-id)))
+                                                      providers)
+                                               #'string<)))
+                 (bootstrap-shutdown host)))))
+      ;; Warm up ASDF/plugin system loading before timing steady-state startup.
+      (setf startup-summary (one-cycle))
+      (let ((start (get-internal-real-time))
+            (last-summary startup-summary))
+        (dotimes (cycle cycles)
+          (declare (ignore cycle))
+          (setf last-summary (one-cycle))
+          (unless (equal (list (getf last-summary :plugins)
+                               (getf last-summary :providers))
+                         (list (getf startup-summary :plugins)
+                               (getf startup-summary :providers)))
+            (error "Startup benchmark count invariant failed.")))
+        (let* ((ms (ms-since start))
+               (digest (fnv1a-64 (canonical-string last-summary))))
+          (values ms cycles
+                  (getf last-summary :plugins)
+                  (getf last-summary :providers)
+                  digest))))))
+
+(defun run-service-lookup-workload (cycles)
+  (let* ((root (make-service-registry))
+         (root-scope (make-scope :name :benchmark-service-root
+                                 :service-registry root))
+         (child-scope (make-scope :parent root-scope
+                                  :name :benchmark-service-child))
+         (child (scope-service-registry child-scope))
+         (service-ids (loop for index below 32
+                            collect (intern (format nil "BENCH/SERVICE-~D" index)
+                                            :keyword)))
+         (first-id (first service-ids))
+         (effects '())
+         (first-effect nil)
+         (factory-calls 0)
+         (lookup-count 0)
+         (result-values nil))
+    (unwind-protect
+         (progn
+           (loop for id in service-ids
+                 for value from 0
+                 do (let ((effect (service-registry-register
+                                   root id :value value)))
+                      (push effect effects)
+                      (when (eq id first-id)
+                        (setf first-effect effect))))
+           (push (service-registry-register
+                  root :bench/singleton
+                  :factory (lambda (deps context)
+                             (declare (ignore deps context))
+                             (incf factory-calls)
+                             :singleton))
+                 effects)
+           (scope-provide-service child-scope first-id :value :override)
+           (let ((start (get-internal-real-time)))
+             (dotimes (cycle cycles)
+               (declare (ignore cycle))
+               (dotimes (repeat 10)
+                 (declare (ignore repeat))
+                 (loop for id in service-ids
+                       for index from 0
+                       do (let ((expected
+                                  (if (eq id first-id) :override index))
+                                (value (service-registry-resolve child id)))
+                            (unless (eql expected value)
+                              (error "Scoped service lookup invariant failed for ~S: ~S"
+                                     id value))
+                            (incf lookup-count)))
+                 (let ((before factory-calls))
+                   (unless (eq :singleton
+                               (service-registry-resolve child :bench/singleton))
+                     (error "Singleton service lookup invariant failed."))
+                   (let ((after-first factory-calls))
+                     (unless (<= after-first (1+ before))
+                       (error "Singleton service factory resolved more than once."))
+                     (unless (eq :singleton
+                                 (service-registry-resolve child :bench/singleton))
+                       (error "Singleton service lookup invariant failed."))
+                     (unless (= factory-calls after-first)
+                       (error "Singleton service cache did not reuse resolved value."))))))
+             (let ((ms (ms-since start)))
+               ;; Scope disposal removes the overlay cache and restores parent
+               ;; lookup; parent replacement then remains visible through the
+               ;; detached overlay (no stale effective-definition cache entry).
+               (scope-dispose child-scope)
+               (setf child-scope nil)
+               (unless (eql 0 (service-registry-resolve child first-id))
+                 (error "Service override disposal did not restore parent value."))
+               (effect-dispose first-effect)
+               (setf first-effect nil)
+               (push (service-registry-register
+                      root first-id :value :replaced)
+                     effects)
+               (unless (eq :replaced (service-registry-resolve child first-id))
+                 (error "Parent service replacement was not observed by scoped lookup."))
+               (setf result-values
+                     (list :cycles cycles
+                           :lookups lookup-count
+                           :factory-calls factory-calls
+                           :restored 0
+                           :replaced :replaced))
+               (let* ((digest (fnv1a-64 (canonical-string result-values))))
+                 (values ms cycles lookup-count digest)))))
+      (when child-scope
+        (ignore-errors (scope-dispose child-scope :signal-errors nil)))
+      (when root-scope
+        (ignore-errors (scope-dispose root-scope :signal-errors nil)))
+      (dolist (effect effects)
+        (ignore-errors (effect-dispose effect))))))
+
+(defun run-prompt-assembly-workload (cycles)
+  (let* ((context (make-context))
+         (iterations (* cycles 20))
+         (sections
+           (append
+            (loop for index below 24
+                  for name = (intern (format nil "BENCH-PROMPT-~D" index)
+                                     :keyword)
+                  collect (make-prompt-section
+                           :name name
+                           :content (format nil "Prompt section ~D content." index)
+                           :cacheable-p t))
+            (list
+             (make-prompt-section
+              :name :bench-dynamic
+              :cacheable-p nil
+              :content (lambda (ctx)
+                         (format nil "state=~A"
+                                 (context-get ctx :benchmark-state "unset")))))))
+         (registry (make-prompt-section-registry :sections sections))
+         (initial-digest nil)
+         (last-digest nil)
+         (text-bytes 0))
+    (context-set context :benchmark-state "stable")
+    (let ((start (get-internal-real-time)))
+      (dotimes (index iterations)
+        (let* ((snapshot (render-prompt-snapshot registry context))
+               (digest (prompt-snapshot-digest snapshot)))
+          (when (zerop index)
+            (setf initial-digest digest))
+          (setf last-digest digest
+                text-bytes (length (prompt-snapshot-text snapshot)))))
+      (let ((ms (ms-since start)))
+        (unless (and (stringp initial-digest)
+                     (string= initial-digest last-digest)
+                     (plusp text-bytes))
+          (error "Prompt assembly benchmark determinism invariant failed."))
+        (values ms iterations last-digest text-bytes)))))
+
 (defun run-core-benchmark ()
   (let* ((log (build-synthetic-log *turns*))
          (events (session-log-length log))
@@ -418,38 +671,74 @@
               (session-directory (merge-pathnames "sessions/" directory))
               (synthetic-log (build-synthetic-log *turns*)))
          (write-benchmark-workspace workspace)
-         (multiple-value-bind (agent-ms agent-digest agent-cycles
-                               agent-turns agent-messages)
-             (run-agent-loop-workload workspace *workload-cycles*)
-           (multiple-value-bind (assembly-ms assembly-tools assembly-cycles)
-               (run-runtime-assembly-workload workspace *workload-cycles*)
-             (multiple-value-bind (persistence-ms persistence-cycles
-                                   persistence-messages persistence-digest)
-                 (run-persistence-workload session-directory *workload-cycles*)
-               (multiple-value-bind (telemetry-ms telemetry-digest
-                                     trace-bytes metric-bytes)
-                   (run-telemetry-workload synthetic-log *workload-cycles*)
-                 (append
-                  (%plist-without-key core :timings-ms)
-                  (list :workload-cycles *workload-cycles*
-                        :agent-loop-cycles agent-cycles
-                        :agent-loop-turns agent-turns
-                        :agent-loop-messages agent-messages
-                        :agent-loop-digest agent-digest
-                        :runtime-assembly-cycles assembly-cycles
-                        :runtime-tool-count assembly-tools
-                        :persistence-cycles persistence-cycles
-                        :persistence-messages persistence-messages
-                        :persistence-digest persistence-digest
-                        :telemetry-trace-bytes trace-bytes
-                        :telemetry-metric-bytes metric-bytes
-                        :telemetry-digest telemetry-digest
-                        :timings-ms
-                        (append (getf core :timings-ms)
-                                (list :agent-loop agent-ms
-                                      :runtime-assembly assembly-ms
-                                      :persistence persistence-ms
-                                      :telemetry telemetry-ms)))))))))))))
+         (multiple-value-bind (plugin-tree-ms plugin-tree-cycles
+                               plugin-tree-rows plugin-tree-active
+                               plugin-tree-lookups plugin-tree-digest)
+             (run-plugin-tree-workload directory *workload-cycles*)
+           (multiple-value-bind (startup-ms startup-cycles startup-plugins
+                                 startup-services startup-digest)
+               (run-startup-workload directory *workload-cycles*)
+             (multiple-value-bind (service-ms service-cycles service-lookups
+                                   service-digest)
+                 (run-service-lookup-workload *workload-cycles*)
+               (multiple-value-bind (prompt-ms prompt-iterations prompt-digest
+                                     prompt-text-bytes)
+                   (run-prompt-assembly-workload *workload-cycles*)
+                   (multiple-value-bind (agent-ms agent-digest agent-cycles
+                                         agent-turns agent-messages agent-create-ms)
+                       (run-agent-loop-workload workspace *workload-cycles*)
+                     (multiple-value-bind (assembly-ms assembly-tools assembly-cycles)
+                         (run-runtime-assembly-workload workspace *workload-cycles*)
+                       (multiple-value-bind (persistence-ms persistence-cycles
+                                             persistence-messages persistence-digest)
+                           (run-persistence-workload session-directory
+                                                     *workload-cycles*)
+                         (multiple-value-bind (telemetry-ms telemetry-digest
+                                               trace-bytes metric-bytes)
+                             (run-telemetry-workload synthetic-log
+                                                     *workload-cycles*)
+                             (append
+                              (%plist-without-key core :timings-ms)
+                              (list :workload-cycles *workload-cycles*
+                                    :plugin-tree-cycles plugin-tree-cycles
+                                    :plugin-tree-rows plugin-tree-rows
+                                    :plugin-tree-active-rows plugin-tree-active
+                                    :plugin-tree-lookups plugin-tree-lookups
+                                    :plugin-tree-digest plugin-tree-digest
+                                    :startup-cycles startup-cycles
+                                    :startup-plugins startup-plugins
+                                    :startup-services startup-services
+                                    :startup-digest startup-digest
+                                    :service-lookup-cycles service-cycles
+                                    :service-lookup-count service-lookups
+                                    :service-lookup-digest service-digest
+                                    :prompt-assembly-iterations prompt-iterations
+                                    :prompt-assembly-text-bytes prompt-text-bytes
+                                    :prompt-assembly-digest prompt-digest
+                                    :agent-loop-cycles agent-cycles
+                                    :agent-loop-turns agent-turns
+                                    :agent-loop-messages agent-messages
+                                    :agent-loop-digest agent-digest
+                                    :runtime-assembly-cycles assembly-cycles
+                                    :runtime-tool-count assembly-tools
+                                    :persistence-cycles persistence-cycles
+                                    :persistence-messages persistence-messages
+                                    :persistence-digest persistence-digest
+                                    :telemetry-trace-bytes trace-bytes
+                                    :telemetry-metric-bytes metric-bytes
+                                    :telemetry-digest telemetry-digest
+                                    :timings-ms
+                                    (append (getf core :timings-ms)
+                                            (list :plugin-tree plugin-tree-ms
+                                                  :startup startup-ms
+                                                  :service-lookup service-ms
+                                                  :prompt-assembly prompt-ms
+                                                  :agent-loop agent-ms
+                                                  :agent-create agent-create-ms
+                                                  :agent-run (max 0d0 (- agent-ms agent-create-ms))
+                                                  :runtime-assembly assembly-ms
+                                                  :persistence persistence-ms
+                                                  :telemetry telemetry-ms)))))))))))))))))
 
 (format t "~S~%" (run-benchmark))
 (finish-output)

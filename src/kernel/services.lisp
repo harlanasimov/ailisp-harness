@@ -14,6 +14,9 @@
 (defvar *current-plugin-scope* nil
   "Plugin scope bound while a plugin lifecycle method is running.")
 
+(defparameter +missing-service-definition+ (list :missing-service-definition)
+  "Sentinel cached in child registry effective-definition lookups for absence.")
+
 (defclass service-definition ()
   ((id :initarg :id
        :reader service-definition-id)
@@ -112,6 +115,10 @@ child registries with local overrides never share cached parent values."))
    (kernel :initarg :kernel
            :initform nil
            :accessor %service-registry-kernel)
+   (definition-cache :initform (make-hash-table :test #'eq)
+                     :reader %service-registry-definition-cache)
+   (cache-generation :initform 0
+                     :accessor %service-registry-cache-generation)
    (lock :initform (make-lock :name "service-registry")
          :reader %service-registry-lock))
   (:documentation "Registry of named services with explicit dependency injection.
@@ -186,12 +193,18 @@ DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
         (setf (%service-registry-children parent)
               (remove registry (%service-registry-children parent)
                       :test #'eq))))
+    (with-lock ((%service-registry-lock registry))
+      (clrhash (%service-registry-definition-cache registry))
+      (incf (%service-registry-cache-generation registry)))
     (setf (%service-registry-detached-p registry) t))
   registry)
 
 (defun %service-registry-clear-cache (registry)
-  "Invalidate singleton caches for REGISTRY and descendant registries."
+  "Invalidate singleton and effective-definition caches for REGISTRY and descendants."
   (dolist (target (cons registry (%service-registry-descendants registry)))
+    (with-lock ((%service-registry-lock target))
+      (clrhash (%service-registry-definition-cache target))
+      (incf (%service-registry-cache-generation target)))
     (dolist (current (%service-registry-chain target))
       (let ((definitions '()))
         (with-lock ((%service-registry-lock current))
@@ -370,17 +383,44 @@ id). A local definition shadows a parent registry definition while registered."
   (check-type definition service-definition)
   (%service-definition-value-supplied-p definition))
 
-(defun service-registry-find (registry id)
-  "Return the effective SERVICE-DEFINITION for ID in REGISTRY, or NIL."
-  (check-type registry service-registry)
+(defun %service-registry-find-uncached (registry id)
   (loop for current = registry then (service-registry-parent current)
         while current
         do (multiple-value-bind (definition found-p)
                (with-lock ((%service-registry-lock current))
                  (gethash id (%service-registry-definitions current)))
              (when found-p
-               (return-from service-registry-find definition))))
+               (return-from %service-registry-find-uncached definition))))
   nil)
+
+(defun service-registry-find (registry id)
+  "Return the effective SERVICE-DEFINITION for ID in REGISTRY, or NIL.
+
+Root registries read their local definition table directly. Child overlay
+registries cache effective lookups with mutation-generation invalidation so
+scoped lookups avoid repeated ancestor-chain traversal."
+  (check-type registry service-registry)
+  (cond
+    ((null (service-registry-parent registry))
+     (with-lock ((%service-registry-lock registry))
+       (gethash id (%service-registry-definitions registry))))
+    ((%service-registry-detached-p registry)
+     (%service-registry-find-uncached registry id))
+    (t
+     (multiple-value-bind (cached found-p generation)
+         (with-lock ((%service-registry-lock registry))
+           (multiple-value-bind (cached found-p)
+               (gethash id (%service-registry-definition-cache registry))
+             (values cached found-p
+                     (%service-registry-cache-generation registry))))
+       (if found-p
+           (if (eq cached +missing-service-definition+) nil cached)
+           (let ((definition (%service-registry-find-uncached registry id)))
+             (with-lock ((%service-registry-lock registry))
+               (when (= generation (%service-registry-cache-generation registry))
+                 (setf (gethash id (%service-registry-definition-cache registry))
+                       (if definition definition +missing-service-definition+))))
+             definition))))))
 
 (defun service-registry-ids (registry &key include-inherited)
   "Return local service ids in registration order.
