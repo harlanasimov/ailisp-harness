@@ -27,7 +27,7 @@ Required opt-in gates (missing any gate -> SKIP with exit 0):
   DEEPSEEK_API_KEY / OPENAI_API_KEY   non-empty credential for that provider
   AILISP_HARNESS_LIVE_PROFILE or --profile FILE
                                       edited copy of examples/profiles/live-acceptance-*.sexp.example
-                                      with a working market-data :MCP-SERVERS entry
+                                      with a working market-data :core/mcp plugin row :servers entry
 
 Environment options:
   AILISP_HARNESS_LIVE_MODEL=MODEL       override the profile model
@@ -239,7 +239,7 @@ else
 fi
 
 if [ "$require_mcp" = "1" ] && [ "$mcp_count" = "0" ]; then
-  warn "ERROR: AILISP_HARNESS_LIVE_REQUIRE_MCP=1 but profile has no :MCP-SERVERS configuration."
+  warn "ERROR: AILISP_HARNESS_LIVE_REQUIRE_MCP=1 but profile has no active :core/mcp :servers configuration."
   exit 1
 fi
 

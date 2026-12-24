@@ -21,10 +21,7 @@
                 #:profile-composition-plugin-tree)
   (:import-from #:ailh-runtime
                 #:runtime-config-from-profile-plist
-                #:runtime-config-mcp-servers
                 #:runtime-config-workspace-root)
-  (:import-from #:ailh-integrations
-                #:mcp-server-config-id)
   (:import-from #:ailh-llm-providers
                 #:make-provider-from-config
                 #:provider-config-summary
@@ -215,13 +212,12 @@
          (effective (profile-composition-effective composition))
          (base (profile-composition-base-directory composition))
          (id (or (getf effective :id) "default"))
-         (row-mcp-servers (%plugin-row-mcp-servers composition))
-         (runtime-effective
-           (append (copy-list effective)
-                   (when row-mcp-servers
-                     (list :mcp-servers (copy-tree row-mcp-servers)))))
+         (mcp-servers (%plugin-row-mcp-servers composition))
          (runtime-config (runtime-config-from-profile-plist
-                          runtime-effective :base-directory base :id id))
+                          (list :workspace-root (getf effective :workspace-root)
+                                :workspace-directory
+                                (getf effective :workspace-directory))
+                          :base-directory base :id id))
          (providers (%plugin-row-provider-configs composition))
          (provider-id (or (getf effective :provider-id)
                           (and providers (getf (first providers) :id))))
@@ -230,8 +226,9 @@
                                          :key (lambda (config) (getf config :id))
                                          :test #'eq))
                               (first providers)))
-         (mcp-servers (runtime-config-mcp-servers runtime-config))
-         (mcp-ids (mapcar #'mcp-server-config-id mcp-servers))
+         (mcp-ids (mapcar (lambda (server)
+                            (princ-to-string (getf server :id)))
+                          mcp-servers))
          (session-directory (%require-profile-session-directory effective base))
          (workspace-root (runtime-config-workspace-root runtime-config))
          provider summary kind model max-turns default-max-tokens)

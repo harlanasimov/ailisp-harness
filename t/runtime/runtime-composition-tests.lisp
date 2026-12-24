@@ -8,9 +8,7 @@
   (runtime-config-from-profile-plist
    (list :id id
          :workspace-root (namestring workspace)
-         :workspace-directory (namestring directory)
-         :bundles '(:builtin-tools :workspace-instructions :orchestration)
-         :disabled-bundles '(:mcp :lsp))
+         :workspace-directory (namestring directory))
    :base-directory directory
    :id id))
 
@@ -26,8 +24,7 @@
                                          :config config
                                          :start-managers nil))
              (let ((effective (runtime-effective-config runtime))
-                   (diagnostics (runtime-diagnostics runtime))
-                   (bundle-report (runtime-bundle-report runtime)))
+                   (diagnostics (runtime-diagnostics runtime)))
                (is (eq runtime (context-runtime context)))
                (is (eq (runtime-tool-registry runtime)
                        (context-runtime-tool-registry context)))
@@ -41,8 +38,12 @@
                (is (null (getf diagnostics :issues)))
                (is (string= (namestring (truename workspace))
                             (getf diagnostics :workspace-root)))
-               (is (member :builtin-tools (getf bundle-report :enabled)))
-               (is (member :orchestration (getf bundle-report :enabled)))
+               (is (member :web_fetch (mapcar (lambda (tool-id)
+                                                (intern (string-upcase (symbol-name tool-id))
+                                                        :keyword))
+                                              (tool-registry-ids
+                                               (runtime-tool-registry runtime))))
+                   :test #'eq)
                (is (runtime-closed-p (runtime-close runtime)))
                (is (runtime-closed-p (runtime-close runtime)))
                (is (getf (runtime-diagnostics runtime) :closed-p))
@@ -63,9 +64,7 @@
                             :workspace-directory (namestring workspace)
                             :sandbox-mode :read-only
                             :approval-policy :never
-                            :context (list :context-window 4096
-                                           :artifact-directory
-                                           (namestring artifact-dir)))
+                            :artifact-directory (namestring artifact-dir))
                       :base-directory directory
                       :id "r502-config"))
              (effective (runtime-config-effective-plist config))
@@ -73,15 +72,14 @@
         (is (string= "r502-config" (runtime-config-id config)))
         (is (eq :read-only (runtime-config-sandbox-mode config)))
         (is (eq :never (runtime-config-approval-policy config)))
-        (is (= 4096 (getf (getf effective :context) :context-window)))
         (is (string= (namestring
                       (uiop:ensure-directory-pathname
                        (truename artifact-dir)))
-                     (getf (getf effective :context) :artifact-directory)))
+                     (getf effective :artifact-directory)))
         (is (getf schema :top-level))
-        (is (getf schema :context)))
+        (is (getf schema :time-context)))
       (signals invalid-runtime-config
-        (runtime-config-from-profile-plist
+        (ailh-runtime:runtime-config-from-profile-plist
          (list :workspace-root (namestring workspace)
                :context (list :context-window 0))
          :base-directory directory)))))
@@ -95,29 +93,26 @@
                      :id "r505"
                      :workspace-root (namestring workspace)
                      :workspace-directory (namestring workspace))))
-        (is (= (config-default-value registry :runtime-context :context-window)
-               (runtime-config-context-window config)))
         (is (eq (config-default-value registry :runtime :sandbox-mode)
                 (runtime-config-sandbox-mode config)))
-        (is (equal (config-default-value registry :runtime :bundles)
-                   (runtime-config-bundles config)))
+        (is (equal (config-default-value registry :runtime :approval-policy)
+                   (runtime-config-approval-policy config)))
         (is (= (config-default-value registry :attachment :attachment-max-files)
                (ailh-runtime:runtime-config-attachment-max-files config))))
       (handler-case
           (progn
             (runtime-config-from-profile-plist
              (list :workspace-root (namestring workspace)
-                   :context '(:context-window 0))
+                   :sandbox-mode :not-a-mode)
              :base-directory directory
              :source "profile.sexp")
-            (is nil "Expected invalid context value to fail."))
+            (is nil "Expected invalid sandbox mode value to fail."))
         (invalid-runtime-config (condition)
-          (is (eq :runtime-context
+          (is (eq :profile
                   (ailh-runtime:invalid-runtime-config-layer condition)))
-          (is (eq :context-window
+          (is (eq :sandbox-mode
                   (ailh-runtime:invalid-runtime-config-key condition)))
-          (is (search ":CONTEXT-WINDOW" (ailh-runtime:runtime-error-reason condition)))
-          (is (search "layer :RUNTIME-CONTEXT" (ailh-runtime:runtime-error-reason condition)))
+          (is (search ":SANDBOX-MODE" (ailh-runtime:runtime-error-reason condition)))
           (is (search "source profile.sexp" (ailh-runtime:runtime-error-reason condition)))
           (is (string= "profile.sexp"
                        (ailh-runtime:invalid-runtime-config-source condition)))))
@@ -236,9 +231,7 @@
                                    :workspace-directory (namestring workspace)
                                    :time-context '(:enabled t
                                                    :timezones (:utc :us-eastern)
-                                                   :market-session-p t)
-                                   :bundles '(:builtin-tools :workspace-instructions :orchestration)
-                                   :disabled-bundles '(:mcp :lsp))
+                                                   :market-session-p t))
                              :base-directory directory
                              :id "time-context-test"))
                     (runtime (setf runtime
@@ -294,9 +287,7 @@
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (base (list :id "time-context-config"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :bundles '(:builtin-tools :workspace-instructions :orchestration)
-                       :disabled-bundles '(:mcp :lsp)))
+                       :workspace-directory (namestring workspace)))
            (runtime nil))
       (ensure-directories-exist workspace)
       (unwind-protect
@@ -379,14 +370,11 @@
       (ensure-directories-exist workspace)
       (install-provider-registry
        context (make-provider-registry :providers (list provider)))
-      (flet ((profile-config (&rest context-plist)
+      (flet ((config ()
                (runtime-config-from-profile-plist
                 (list :id "r505-budget"
                       :workspace-root (namestring workspace)
-                      :workspace-directory (namestring workspace)
-                      :bundles '(:builtin-tools :workspace-instructions :orchestration)
-                      :disabled-bundles '(:mcp :lsp)
-                      :context context-plist)
+                      :workspace-directory (namestring workspace))
                 :base-directory directory
                 :id "r505-budget"))
              (agent-budget (runtime model)
@@ -400,48 +388,52 @@
                  (token-meter-budget meter))))
         (unwind-protect
              (progn
-               (let* ((config (profile-config :output-reserve 2048))
-                      (agent-budget-value nil))
-                 (setf runtime (make-runtime :context context :config config
-                                             :start-managers nil))
-                 (setf agent-budget-value (agent-budget runtime "auto-model"))
-                 (is (not (runtime-config-context-window-explicit-p config)))
-                 (is (= 32768 (runtime-config-context-window config)))
-                 (is (= 64000 (context-budget-context-window
-                               (context-budget-for-model
-                                (runtime-budget-registry runtime) "auto-model"))))
-                 (is (= 64000 (context-budget-context-window agent-budget-value)))
-                 (is (= 2048 (context-budget-output-reserve agent-budget-value)))
-                 (is (= 32768 (context-budget-context-window
-                               (agent-budget runtime "unknown-model"))))
-                 (is (not (getf (getf (runtime-effective-config runtime) :context)
-                                :context-window-explicit-p)))
-                 (let ((report (runtime-model-report runtime :provider-id :cap
-                                                     :model "auto-model")))
-                   (is (= 64000 (getf (getf report :context) :effective-window)))
-                   (is (eq :model-capability
-                           (getf (getf report :context) :budget-source))))
-                 (runtime-close runtime)
-                 (setf runtime nil))
-               (let* ((config (profile-config :context-window 6000
-                                              :output-reserve 1024)))
-                 (setf runtime (make-runtime :context context :config config
-                                             :start-managers nil))
+               (let ((config (config)))
+                 (setf runtime
+                       (make-runtime
+                        :context context :config config
+                        :context-budget
+                        (make-context-budget :context-window 32768
+                                             :output-reserve 2048)))
                  (let ((budget (agent-budget runtime "auto-model")))
-                   (is (runtime-config-context-window-explicit-p config))
+                   (is (= 64000 (context-budget-context-window
+                                 (context-budget-for-model
+                                  (runtime-budget-registry runtime) "auto-model"))))
+                   (is (= 64000 (context-budget-context-window budget)))
+                   (is (= 2048 (context-budget-output-reserve budget)))
+                   (is (= 32768 (context-budget-context-window
+                                 (agent-budget runtime "unknown-model"))))))
+               (let ((report (runtime-model-report runtime :provider-id :cap
+                                                   :model "auto-model")))
+                 (is (= 64000 (getf (getf report :context) :effective-window)))
+                 (is (eq :model-capability
+                         (getf (getf report :context) :budget-source))))
+               (runtime-close runtime)
+               (setf runtime nil)
+               (let ((config (config)))
+                 (setf runtime
+                       (make-runtime
+                        :context context :config config
+                        :context-budget
+                        (make-context-budget :context-window 6000
+                                             :output-reserve 1024)))
+                 (let ((budget (agent-budget runtime "auto-model")))
                    (is (= 6000 (context-budget-context-window budget)))
                    (is (= 1024 (context-budget-output-reserve budget))))
                  (let ((report (runtime-model-report runtime :provider-id :cap
                                                      :model "auto-model")))
                    (is (= 6000 (getf (getf report :context) :effective-window)))
-                   (is (eq :profile (getf (getf report :context) :budget-source)))
-                   (is (not (getf (getf report :context) :capped-p))))
-                 (runtime-close runtime)
-                 (setf runtime nil))
-               (let* ((config (profile-config :context-window 100000
-                                              :output-reserve 4096)))
-                 (setf runtime (make-runtime :context context :config config
-                                             :start-managers nil))
+                   (is (eq :plugin (getf (getf report :context) :budget-source)))
+                   (is (not (getf (getf report :context) :capped-p)))))
+               (runtime-close runtime)
+               (setf runtime nil)
+               (let ((config (config)))
+                 (setf runtime
+                       (make-runtime
+                        :context context :config config
+                        :context-budget
+                        (make-context-budget :context-window 100000
+                                             :output-reserve 4096)))
                  (let ((budget (agent-budget runtime "auto-model")))
                    (is (= 64000 (context-budget-context-window budget))))
                  (let ((report (runtime-model-report runtime :provider-id :cap
@@ -471,29 +463,33 @@
       (ensure-directories-exist workspace)
       (ensure-directories-exist home)
       (flet ((config (&key (allow-network-p t)
-                           (web '(:enabled t
-                                  :search-backend :tavily
-                                  :search-endpoint "https://api.tavily.com/search"
-                                  :search-api-key-env "AILH_TEST_WEB_KEY")))
-               (runtime-config-from-profile-plist
-                (list :id "web-readiness"
-                      :workspace-root (namestring workspace)
-                      :workspace-directory (namestring workspace)
-                      :allow-network-p allow-network-p
-                      :web web
-                      :attachment-directory nil
-                      :context '(:artifact-directory nil))
-                :base-directory directory :id "web-readiness")))
-        (flet ((diagnostics-for (runtime-config &optional search-function)
+                           (web (make-web-config
+                                 :enabled-p t
+                                 :search-backend :tavily
+                                 :search-endpoint "https://api.tavily.com/search"
+                                 :search-api-key-env "AILH_TEST_WEB_KEY")))
+               (values
+                (runtime-config-from-profile-plist
+                 (list :id "web-readiness"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :allow-network-p allow-network-p
+                       :attachment-directory nil
+                       :artifact-directory nil)
+                 :base-directory directory :id "web-readiness")
+                web)))
+        (flet ((diagnostics-for (runtime-config web-config &optional search-function)
                  (let ((runtime (make-runtime
                                  :context (make-context)
                                  :config runtime-config
+                                 :web-config web-config
                                  :start-managers nil
                                  :web-search-function search-function)))
                    (unwind-protect (runtime-diagnostics runtime)
                      (runtime-close runtime)))))
           (with-runtime-adapter (adapter-missing)
-            (let* ((diagnostics (diagnostics-for (config)))
+            (let* ((diagnostics (multiple-value-call
+                                  #'diagnostics-for (config)))
                    (readiness (getf diagnostics :readiness))
                    (web (getf readiness :web))
                    (fetch (getf web :fetch))
@@ -515,8 +511,10 @@
               (is (eq :credential-missing (getf issue :issue)))
               (is (search "AILH_TEST_WEB_KEY" (getf issue :message)))))
           (with-runtime-adapter (adapter-missing)
-            (let* ((diagnostics (diagnostics-for
-                                 (config :allow-network-p nil :web nil)))
+            (let* ((diagnostics (multiple-value-call
+                                  #'diagnostics-for
+                                  (config :allow-network-p nil
+                                          :web (make-web-config))))
                    (readiness (getf diagnostics :readiness))
                    (web (getf readiness :web)))
               (is (getf diagnostics :ok))
@@ -526,7 +524,8 @@
               (is (eq :unconfigured (getf (getf web :search) :status)))
               (is (not (getf (getf web :search) :degraded-p)))))
           (with-runtime-adapter (adapter-ready)
-            (let* ((diagnostics (diagnostics-for (config)))
+            (let* ((diagnostics (multiple-value-call
+                                  #'diagnostics-for (config)))
                    (readiness (getf diagnostics :readiness))
                    (web (getf readiness :web))
                    (search (getf web :search))
@@ -543,11 +542,13 @@
               (is (not (search "super-secret" printed)))))
           (with-runtime-adapter (adapter-missing)
             (let* ((diagnostics
-                     (diagnostics-for
-                      (config :web '(:enabled t :search-backend :none))
-                      (lambda (query limit)
-                        (declare (ignore query limit))
-                        nil)))
+                     (multiple-value-call
+                         #'diagnostics-for
+                       (config :web (make-web-config
+                                     :enabled-p t :search-backend :none))
+                       (lambda (query limit)
+                         (declare (ignore query limit))
+                         nil)))
                    (web (getf (getf diagnostics :readiness) :web))
                    (search (getf web :search)))
               (is (getf diagnostics :ok))

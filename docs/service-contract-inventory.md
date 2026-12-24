@@ -125,7 +125,7 @@ manager/runtime, context services, model gateway/providers, content/attachment
 stores, session/persistence services, protected security/execution services and
 backend providers, tool registry/executor, built-in tools, MCP/LSP managers,
 and agent registry/loop/manager services. The plugins preserve scoped
-contributions, runtime bundle gating, and plugin lifecycle cleanup.
+contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 
 | Core plugin | Built-in bundle | Services / context keys | Config spec keys |
 | --- | --- | --- | --- |
@@ -189,9 +189,11 @@ Profile-composed runtime assembly resolves `:model-gateway`, `:content-store`,
 `:prompt-registry`, `:tool-registry`, `:tool-executor`, `:agent-manager`,
 context budget/compaction/spill, agent loop/manager, MCP/LSP managers, and
 skill catalog/workflow registry/subagent manager/orchestration runtime through
-these kernel service contracts without reverse dependencies. Direct programmatic
-runtime defaults live in `src/runtime/defaults.lisp` and are covered by the
-constructor allowlist.
+these kernel service contracts without reverse dependencies. `make-runtime`
+requires a kernel service registry and resolves every core component through
+these contracts; there is no direct-constructor fallback. The constructor
+allowlist covers reviewed embedding/test fixtures and remaining direct
+constructors.
 ## 3. Consumer and implementation boundary rules
 
 1. **Interface ownership is explicit.** Every contract names one

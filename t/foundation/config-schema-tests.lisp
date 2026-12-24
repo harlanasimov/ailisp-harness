@@ -91,7 +91,7 @@
   (let* ((registry (default-config-schema-registry))
          (domains (config-schema-domain-names registry)))
     (dolist (domain '(:profile :profile-management :profile-control
-                      :runtime :runtime-context :time-context :provider :model-capability
+                      :runtime :time-context :provider :model-capability
                       :model-route :model-route-target :web :terminal :run-code
                       :run-code-language :worktree :attachment :mcp-server
                       :mcp-authorization :lsp-server))
@@ -147,27 +147,24 @@
     (let ((runtime-schema (runtime-config-schema)))
       (is (find :workspace-root (getf runtime-schema :top-level)
                 :key (lambda (entry) (getf entry :key))))
-      (is (find :context-window (getf runtime-schema :context)
+      (is (find :enabled (getf runtime-schema :time-context)
                 :key (lambda (entry) (getf entry :key))))
       (is (find :attachment-max-image-bytes
                 (getf runtime-schema :attachment)
                 :key (lambda (entry) (getf entry :key))))
-      (let ((context-field
-              (find :context-window (getf runtime-schema :context)
-                    :key (lambda (entry) (getf entry :key)))))
-        (is (= 32768 (getf context-field :default)))))
+      (is (null (getf runtime-schema :context))))
     (signals invalid-management-profile
       (validate-profile-plist '(:unknown 1)))
     (signals invalid-runtime-config
-      (runtime-config-from-profile-plist '(:web (:unknown 1))))
+      (ailh-runtime:runtime-config-from-profile-plist '(:web (:unknown 1))))
     (signals invalid-runtime-config
-      (runtime-config-from-profile-plist '(:web (:max-redirects 99))))
+      (ailh-runtime:runtime-config-from-profile-plist '(:web (:max-redirects 99))))
     (signals invalid-runtime-config
       (runtime-config-from-profile-plist '(:terminal (:max-sessions 0))))
     (signals invalid-runtime-config
       (runtime-config-from-profile-plist '(:worktrees (:directory "../outside"))))
     (signals invalid-runtime-config
-      (runtime-config-from-profile-plist '(:context (:context-window 0))))
+      (ailh-runtime:runtime-config-from-profile-plist '(:context (:context-window 0))))
     (signals invalid-execution-config (make-terminal-config :max-sessions 0))
     (signals invalid-execution-config (make-terminal-config :default-mode :bogus))
     (signals invalid-execution-config (make-worktree-config :directory "../outside"))

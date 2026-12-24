@@ -105,7 +105,7 @@
                 #:builtin-tool-error #:builtin-tool-error-reason #:web-config #:make-web-config #:web-config-enabled-p #:web-config-allowed-domains #:web-config-denied-domains
                 #:web-config-max-redirects #:web-config-max-bytes #:web-config-max-pdf-pages #:web-config-timeout #:web-config-search-backend #:web-config-search-endpoint #:web-config-search-api-key-env
                 #:web-config-allow-private-network-p #:web-request-method #:web-request-url #:web-request-headers #:web-request-body #:web-transport #:make-function-web-transport
-                #:builtin-tool-ids #:register-builtin-tools)
+                #:builtin-tool-ids #:register-builtin-tools #:make-builtin-tools-service)
   (:import-from #:ailh-cli
                 #:+exit-error+ #:+exit-usage+ #:+exit-not-found+ #:run-cli #:make-cli-event-renderer
                 #:cli-render-event #:make-cli-tui #:cli-tui-enter #:cli-tui-leave #:cli-tui-snapshot
@@ -599,23 +599,29 @@
                 #:make-sdk-server #:sdk-serve-stream #:acp-server #:make-acp-server #:acp-serve-stream
                 #:acp-server-sessions)
   (:import-from #:ailh-runtime
-                #:invalid-runtime-config #:+runtime-profile-keys+ #:runtime-bundle-definitions #:runtime-bundle-report #:runtime-config-bundles #:runtime-config-disabled-bundles
-                #:runtime-config-enabled-bundles #:runtime-config-terminal #:runtime-config-run-code #:runtime-config-worktrees #:runtime-config-bundle-enabled-p #:make-runtime-config
-                #:runtime-config-from-profile-plist #:runtime-config-schema #:runtime-config-effective-plist #:runtime-config-id #:runtime-config-workspace-root #:runtime-config-workspace-directory
-                #:runtime-config-instruction-filenames #:runtime-config-sandbox-mode #:runtime-config-approval-policy #:runtime-config-allow-network-p #:runtime-config-mcp-servers #:runtime-config-lsp-servers
+                #:invalid-runtime-config #:+runtime-profile-keys+
+                #:runtime-config-instruction-max-file-bytes #:runtime-config-instruction-max-total-bytes
+                #:runtime-config-additional-roots #:runtime-config-terminal #:runtime-config-run-code
+                #:runtime-config-worktrees #:runtime-config-subagent-max-active
+                #:runtime-config-subagent-max-depth #:runtime-config-attachment-directory
+                #:runtime-config-attachment-max-files #:runtime-config-attachment-max-image-bytes
+                #:runtime-config-attachment-max-file-bytes #:runtime-config-attachment-max-total-bytes
+
+ #:runtime-config-schema #:runtime-config-effective-plist #:runtime-config-id #:runtime-config-workspace-root #:runtime-config-workspace-directory
+                #:runtime-config-instruction-filenames #:runtime-config-sandbox-mode #:runtime-config-approval-policy #:runtime-config-allow-network-p
                 #:runtime-skill-catalog #:runtime-subagent-manager #:runtime-orchestration #:runtime-orchestration-report #:runtime-register-job #:runtime-skill-text
-                #:runtime-register-workflow #:runtime-config-enabled-tools #:runtime-config-disabled-tools #:runtime-config-web #:runtime-config-time-context #:runtime-config-context-window #:runtime-config-context-window-explicit-p #:runtime-config-output-reserve
+                #:runtime-register-workflow #:runtime-config-enabled-tools #:runtime-config-disabled-tools #:runtime-config-time-context
                 #:time-context-config-effective-plist #:time-context-prompt-text
-                #:runtime-budget-registry #:runtime-config-pressure-threshold #:runtime-config-prune-tool-results-p #:runtime-config-spill-enabled-p #:runtime-config-artifact-directory #:context-runtime #:context-runtime-tool-registry
-                #:context-runtime-tool-executor #:runtime #:make-runtime #:runtime-config #:runtime-context #:runtime-prompt-registry
+                #:runtime-budget-registry #:runtime-config-artifact-directory #:context-runtime #:context-runtime-tool-registry
+                #:context-runtime-tool-executor #:runtime #:runtime-config #:runtime-context #:runtime-prompt-registry
                 #:runtime-workspace-instruction-loader #:runtime-content-store #:runtime-tool-registry #:runtime-tool-executor #:runtime-mcp-manager #:runtime-lsp-manager
                 #:runtime-closed-p #:runtime-make-agent-factory #:runtime-create-agent #:runtime-close #:runtime-effective-config #:runtime-diagnostics
                 #:runtime-attachment-store #:runtime-execution #:runtime-security-manager #:runtime-execution-service #:runtime-model-gateway #:runtime-agent-manager
                 #:runtime-reload-mcp #:runtime-reload-lsp #:runtime-reload-skills #:runtime-model-report
                 #:runtime-compaction-policy #:runtime-spill-policy #:runtime-prompt-report
-                #:runtime-config-keep-recent-turns #:runtime-config-keep-recent-events
-                #:runtime-config-max-summary-chars #:runtime-config-spill-max-inline-bytes
-                #:runtime-config-spill-preview-bytes)
+
+
+)
   (:import-from #:ailh-security
                 #:invalid-security-request #:invalid-security-policy #:invalid-policy-decision #:capability-invalid #:capability-denied #:capability-expired
                 #:capability-revoked #:capability-revoked-revocation-reason #:capability-revoked-ancestor-id #:capability-delegation-denied #:capability-delegation-denied-decision #:make-security-principal
@@ -770,9 +776,9 @@
                 #:service-attachment-complete #:service-ingest-attachments #:headless-profile-composition
                 #:headless-profile-context #:headless-profile-effective-plist #:headless-profile-id
                 #:headless-profile-kernel #:headless-profile-max-turns #:headless-profile-model
-                #:headless-profile-plane #:headless-profile-provider-id #:headless-profile-runtime #:headless-profile-bootstrap-host
+                #:headless-profile-plane #:headless-profile-provider-id #:headless-profile-runtime #:headless-profile-bootstrap-host #:headless-profile-path
                 #:headless-profile-session-backend #:invalid-cli-arguments #:invalid-headless-profile
-                #:load-headless-profile #:make-headless-profile
+                #:load-headless-profile
                 #:close-service-hosts #:application-mode-required-services
                 #:application-service-mode-services #:application-service-resolve-host-service)
   (:import-from #:ailh-transport

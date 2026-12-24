@@ -35,7 +35,7 @@ Compatibility surfaces fall into three classes:
 | --- | --- | --- |
 | CLI flags, commands, exit codes, human/JSON output | **Preserved** | CLI and control entrypoints resolve through the bootstrap host; inspect and diagnostics expose plugin composition. |
 | Profile configuration format | **Current composition** | Profiles use `:plugin-bundles`, `:disabled-plugin-bundles`, `:trusted-plugins`, `:plugins`, and runtime selection/safety keys. |
-| Runtime configuration API | **Preserved** | Programmatic runtime configuration and the bootstrap host compose the active plugin tree; service lookup uses kernel service contracts. |
+| Runtime configuration API | **Current composition** | Programmatic `make-runtime` requires a kernel service registry and resolves core services from plugin contracts; runtime configuration is core-only and legacy flat capability fields are rejected. |
 | Control / ACP / SDK JSON-RPC schemas | **Preserved** | Wire schemas and session composition metadata remain stable. |
 | Session files, events, projections, replay, fork, export, import | **Preserved** | Plugin composition metadata is recorded and validated on replay/fork/export/import. |
 | MCP / LSP integration | **Preserved** | MCP/LSP core plugins own managers and service contracts; configuration is plugin-row based. |

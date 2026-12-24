@@ -488,9 +488,11 @@ ailisp-harness/
   authorization, or Web Remote API (ACP/SDK adapters are local stdio only).
 - Profiles compose capabilities only through `:plugin-bundles`/`:plugins` rows
   and kernel service contracts; flat composition fields and profile
-  plugin-directory discovery are not part of the profile schema. Programmatic
-  `make-runtime` without a service registry retains direct default constructors
-  for tests and embedding.
+  plugin-directory discovery are not part of the profile schema. Runtime
+  configuration is core-only (workspace/policy/time-context/attachment limits),
+  and legacy flat runtime capability keys are rejected. Programmatic
+  `make-runtime` requires a kernel service registry and resolves core services
+  from active plugin contracts without direct-constructor fallback.
 - Live acceptance is opt-in, needs user credentials and a user-configured
   market-data MCP; no vendor market-data adapter is bundled, and price estimates
   are local estimates rather than provider invoices. Never put secrets in

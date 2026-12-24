@@ -51,9 +51,12 @@ kernel service registry and binds them into runtime/agent contexts. Host-facing
 application operations live in `ailh-application`, `ailh-management`, and
 `ailh-services`; protocol/control codecs live in `ailh-protocols` and
 `ailh-control`. Capability consumers depend on public protocol/interface
-systems and do not construct concrete provider or capability classes. A small
-reviewed constructor allowlist covers embedding/test defaults and is enforced
-by compliance tests.
+systems and do not construct concrete provider or capability classes.
+`make-runtime` requires a kernel service registry and resolves every core
+component through plugin service contracts; runtime configuration is core-only
+and legacy flat capability fields fail closed. A small reviewed constructor
+allowlist covers embedding/test fixtures and remaining trusted constructors,
+and is enforced by compliance tests.
 
 **Rationale.** Service-driven assembly removes hidden coupling and makes
 plugin replacement, scoped services, diagnostics, and architecture checks

@@ -4,6 +4,19 @@
 
 ;;; Helpers
 
+(defun m19-load-profile-object (directory plist)
+  (let ((path (merge-pathnames "m19-profile.sexp" directory)))
+    (m19-write-profile path plist)
+    (load-headless-profile path)))
+
+(defun m19-close-loaded-profile (loaded)
+  (when loaded
+    (ailh-kernel:with-cleanup-errors-ignored
+      (runtime-close (headless-profile-runtime loaded)))
+    (ailh-kernel:with-cleanup-errors-ignored
+      (ailh-boot:bootstrap-shutdown
+       (headless-profile-bootstrap-host loaded)))))
+
 ;;; Runtime config and profile v2 validation
 
 (test m19-runtime-config-validation-schema-and-redaction
@@ -11,13 +24,11 @@
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (workspace-sub (merge-pathnames "sub/" workspace))
            (outside (merge-pathnames "outside/" directory))
-           (artifact-dir (merge-pathnames "artifacts/" directory))
-           (skill-dir (merge-pathnames "skills/" directory)))
+           (artifact-dir (merge-pathnames "artifacts/" directory)))
       (ensure-directories-exist workspace)
       (ensure-directories-exist workspace-sub)
       (ensure-directories-exist outside)
       (ensure-directories-exist artifact-dir)
-      (ensure-directories-exist skill-dir)
       (m19-write-text (merge-pathnames "AGENTS.md" workspace) "workspace rules")
       (let* ((config
                (runtime-config-from-profile-plist
@@ -31,39 +42,9 @@
                       :instruction-files '("AGENTS.md" "AGENTS.txt")
                       :instruction-max-file-bytes 1024
                       :instruction-max-total-bytes 2048
-                      :skill-directories (list (namestring skill-dir))
                       :enabled-tools '("MCP__MOCK__ECHO" "plugin_echo")
                       :disabled-tools '(:MCP__MOCK__ADD)
-                      :context
-                      (list :context-window 4096
-                            :output-reserve 128
-                            :pressure-threshold 0.6
-                            :critical-threshold 0.85
-                            :keep-recent-turns 2
-                            :keep-recent-events 3
-                            :prune-tool-results nil
-                            :keep-recent-tool-results 1
-                            :max-summary-chars 512
-                            :spill-max-inline-bytes 128
-                            :spill-preview-bytes 32
-                            :spill-enabled nil
-                            :artifact-directory (namestring artifact-dir))
-                      :mcp-servers
-                      (list (list :id "remote"
-                                  :transport :http
-                                  :url "http://127.0.0.1:9/mcp"
-                                  :headers '(("Authorization" . "Bearer super-secret")
-                                             ("X-Test" . "ok"))
-                                  :allow-tools '("echo")
-                                  :timeout 2))
-                      :lsp-servers
-                      (list (list :id "mocklsp"
-                                  :command (m19-sbcl-command)
-                                  :arguments (list "--script" (m19-mock-script))
-                                  :environment (m19-environment :mode "lsp")
-                                  :working-directory (namestring (m19-repo-root))
-                                  :workspace-roots (list (namestring workspace))
-                                  :timeout 2)))
+                      :artifact-directory (namestring artifact-dir))
                 :base-directory directory
                 :id "m19"))
              (effective (runtime-config-effective-plist config))
@@ -84,31 +65,23 @@
         (is (equal '("MCP__MOCK__ECHO" "PLUGIN_ECHO")
                    (runtime-config-enabled-tools config)))
         (is (equal '("MCP__MOCK__ADD") (runtime-config-disabled-tools config)))
-        (is (= 4096 (runtime-config-context-window config)))
-        (is (= 128 (runtime-config-output-reserve config)))
-        (is (null (runtime-config-prune-tool-results-p config)))
-        (is (not (runtime-config-spill-enabled-p config)))
         (is (string= (namestring (uiop:ensure-directory-pathname
                                   (truename artifact-dir)))
                      (namestring (runtime-config-artifact-directory config))))
-        (is (string= "remote" (mcp-server-config-id
-                               (first (runtime-config-mcp-servers config)))))
-        (is (string= "mocklsp" (lsp-server-config-id
-                                (first (runtime-config-lsp-servers config)))))
-        (is (search ":HEADER-NAMES (\"Authorization\" \"X-Test\")" printed))
-        (is (not (search "super-secret" printed)))
-        (is (search ":MCP-SERVERS" printed))
-        (is (search ":LSP-SERVERS" printed))
+        (is (search ":ARTIFACT-DIRECTORY" printed))
+        (is (not (search ":MCP-SERVERS" printed)))
+        (is (not (search ":LSP-SERVERS" printed)))
         (let ((schema (runtime-config-schema)))
           (is (find :workspace-root (getf schema :top-level)
                     :key (lambda (entry) (getf entry :key))))
-          (is (find :context-window (getf schema :context)
+          (is (find :enabled (getf schema :time-context)
                     :key (lambda (entry) (getf entry :key))))
-          (is (find :mcp-servers (getf schema :top-level)
-                    :key (lambda (entry) (getf entry :key))))))
+          (is (null (getf schema :context)))
+          (is (not (find :mcp-servers (getf schema :top-level)
+                         :key (lambda (entry) (getf entry :key)))))))
       (flet ((invalid (plist)
                (signals invalid-runtime-config
-                 (runtime-config-from-profile-plist
+                 (ailh-runtime:runtime-config-from-profile-plist
                   plist :base-directory directory))))
         (invalid (list :workspace-root (namestring workspace)
                        :sandbox-mode :bogus))
@@ -123,16 +96,7 @@
         (invalid (list :workspace-root (namestring workspace)
                        :context '(:unknown 1)))
         (invalid (list :workspace-root (namestring workspace)
-                       :context '(:context-window 0)))
-        (invalid (list :workspace-root (namestring workspace)
                        :mcp-servers (list (list :id "bad" :transport :stdio))))
-        (invalid (list :workspace-root (namestring workspace)
-                       :mcp-servers (list (list :id "dup"
-                                                :transport :http
-                                                :url "http://127.0.0.1:9/mcp")
-                                          (list :id "dup"
-                                                :transport :http
-                                                :url "http://127.0.0.1:9/mcp"))))
         (invalid (list :workspace-root (namestring workspace)
                        :lsp-servers (list (list :id "bad"
                                                 :command "/definitely/missing/lsp"))))))))
@@ -156,51 +120,73 @@
                                  :name :plugin_echo
                                  :arguments (list :text "market data"))))
                     "AAPL analysis complete")))
-           (context (m19-provider-context provider))
-           (runtime nil))
+           (loaded nil))
       (ensure-directories-exist workspace)
       (ensure-directories-exist workspace-sub)
+      (ensure-directories-exist artifact-dir)
       (m19-write-text (merge-pathnames "AGENTS.md" workspace)
                       "Always cite tool facts.")
       (m19-write-text (merge-pathnames "sub/AGENTS.md" workspace)
                       "Use concise quant language.")
       (unwind-protect
-           (let* ((config
-                    (runtime-config-from-profile-plist
-                     (list :id "assemble"
-                           :workspace-root (namestring workspace)
-                           :workspace-directory (namestring workspace-sub)
-                           :instruction-files '("AGENTS.md")
-                           :instruction-max-file-bytes 1024
-                           :instruction-max-total-bytes 2048
-                           :sandbox-mode :workspace-write
-                           :approval-policy :ask
-                           :mcp-servers (list (m19-mcp-config-plist
-                                               :id "mock"
-                                               :allow-tools '("echo" "add")
-                                               :deny-tools '("write")))
-                           ;; Keep this 6144-token fixture focused; web tools are covered in builtins tests.
-                           :disabled-tools '("MCP__MOCK__ADD" "web_fetch" "web_search")
-                           :time-context '(:enabled nil)
-                           :context (list :context-window 6144
-                                          :output-reserve 128
-                                          :pressure-threshold 0.6
-                                          :critical-threshold 0.85
-                                          :keep-recent-turns 2
-                                          :keep-recent-events 3
-                                          :prune-tool-results nil
-                                          :keep-recent-tool-results 1
-                                          :max-summary-chars 512
-                                          :spill-max-inline-bytes 128
-                                          :spill-preview-bytes 32
-                                          :spill-enabled nil
-                                          :artifact-directory (namestring artifact-dir)))
-                     :base-directory directory
-                     :id "assemble"))
-                  (runtime (setf runtime (make-runtime :context context :config config)))
+           (let* ((loaded
+                    (setf loaded
+                          (m19-load-profile-object
+                           directory
+                           (list :id "assemble"
+                                 :workspace-root (namestring workspace)
+                                 :workspace-directory (namestring workspace-sub)
+                                 :session-directory nil
+                                 :artifact-directory (namestring artifact-dir)
+                                 :instruction-files '("AGENTS.md")
+                                 :instruction-max-file-bytes 1024
+                                 :instruction-max-total-bytes 2048
+                                 :sandbox-mode :workspace-write
+                                 :approval-policy :ask
+                                 :disabled-tools '("MCP__MOCK__ADD"
+                                                   "web_fetch" "web_search")
+                                 :time-context '(:enabled nil)
+                                 :plugin-bundles '(:core-base :core-orchestration)
+                                 :start-plugins t
+                                 :plugins
+                                 (list
+                                  (list :id :core/builtin-tools
+                                        :plugin :core/builtin-tools
+                                        :config '(:auto-register-p t
+                                                  :web-config (:enabled t
+                                                               :search-backend :none)))
+                                  (list :id :core/context-budgets
+                                        :plugin :core/context-budgets
+                                        :config '(:context-window 6144
+                                                  :output-reserve 128
+                                                  :pressure-threshold 0.6
+                                                  :critical-threshold 0.85))
+                                  (list :id :core/context-compaction
+                                        :plugin :core/context-compaction
+                                        :config '(:keep-recent-turns 2
+                                                  :keep-recent-events 3
+                                                  :prune-tool-results-p nil
+                                                  :keep-recent-tool-results 1
+                                                  :max-summary-chars 512
+                                                  :spill-max-inline-bytes 128
+                                                  :spill-preview-bytes 32
+                                                  :spill-enabled-p nil))
+                                  (list :id :core/mcp
+                                        :plugin :core/mcp
+                                        :config
+                                        (list :start-p t
+                                              :servers
+                                              (list (m19-mcp-config-plist
+                                                     :id "mock"
+                                                     :allow-tools '("echo" "add")
+                                                     :deny-tools '("write"))))))))))
+                  (runtime (headless-profile-runtime loaded))
+                  (context (headless-profile-context loaded))
                   (registry (context-runtime-tool-registry context))
                   (executor (context-runtime-tool-executor context))
                   (diagnostics (runtime-diagnostics runtime)))
+             (install-provider-registry
+              context (make-provider-registry :providers (list provider)))
              (is (eq runtime (context-runtime context)))
              (is (eq registry (runtime-tool-registry runtime)))
              (is (eq executor (runtime-tool-executor runtime)))
@@ -298,35 +284,52 @@
                             (namestring
                              (file-content-store-directory
                               (runtime-content-store runtime))))))
-             (is (runtime-closed-p (runtime-close runtime)))
              (is (runtime-closed-p (runtime-close runtime))))
-        (when runtime (ignore-errors (runtime-close runtime)))))))
+        (m19-close-loaded-profile loaded)))))
 
 ;;; Startup isolation, LSP tools, disabled tools, and profile file CLI path
 
 (test m19-runtime-startup-isolation-lsp-and-tool-filters
   (session-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
-           (context (make-context))
-           (runtime nil))
+           (loaded nil))
       (ensure-directories-exist workspace)
       (unwind-protect
-           (let* ((config
-                    (runtime-config-from-profile-plist
-                     (list :id "isolation"
-                           :workspace-root (namestring workspace)
-                           :mcp-servers
-                           (list (m19-mcp-config-plist :id "good")
-                                 (m19-mcp-config-plist :id "bad"
-                                                       :behavior "malformed_init"))
-                           :lsp-servers
-                           (list (m19-lsp-config-plist :id "mocklsp"
-                                                       :workspace workspace))
-                           :disabled-tools '("MCP__GOOD__ADD")
-                           :context '(:context-window 2048))
-                     :base-directory directory
-                     :id "isolation"))
-                  (runtime (setf runtime (make-runtime :context context :config config)))
+           (let* ((loaded
+                    (setf loaded
+                          (m19-load-profile-object
+                           directory
+                           (list :id "isolation"
+                                 :workspace-root (namestring workspace)
+                                 :workspace-directory (namestring workspace)
+                                 :session-directory nil
+                                 :disabled-tools '("MCP__GOOD__ADD")
+                                 :plugin-bundles '(:core-base :core-orchestration)
+                                 :start-plugins t
+                                 :plugins
+                                 (list
+                                  (list :id :core/mcp
+                                        :plugin :core/mcp
+                                        :config
+                                        (list :start-p t
+                                              :servers
+                                              (list
+                                               (m19-mcp-config-plist :id "good")
+                                               (m19-mcp-config-plist
+                                                :id "bad"
+                                                :behavior "malformed_init"))))
+                                  (list :id :core/lsp
+                                        :plugin :core/lsp
+                                        :config
+                                        (list :start-p t
+                                              :servers
+                                              (list (m19-lsp-config-plist
+                                                     :id "mocklsp"
+                                                     :workspace workspace))))
+                                  (list :id :core/context-budgets
+                                        :plugin :core/context-budgets
+                                        :config '(:context-window 2048)))))))
+                  (runtime (headless-profile-runtime loaded))
                   (diagnostics (runtime-diagnostics runtime))
                   (tools (tool-registry-ids (runtime-tool-registry runtime)))
                   (mcp-entries (getf diagnostics :mcp))
@@ -370,7 +373,7 @@
                                 :lsp_document_symbols :lsp_workspace_symbols
                                 :lsp_diagnostics))
                (is (member tool-id tools))))
-        (when runtime (ignore-errors (runtime-close runtime)))))))
+        (m19-close-loaded-profile loaded)))))
 
 (test m19-profile-file-cli-run-mcp-context-and-diagnostics
   (session-with-temp-dir (directory)
@@ -547,10 +550,7 @@
                       (make-runtime-config
                        :id "m19-xdg"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :mcp :lsp)))
+                       :workspace-directory (namestring workspace)))
                     (runtime (setf runtime
                                    (make-runtime :context (make-context)
                                                  :config config
@@ -592,10 +592,7 @@
                       (make-runtime-config
                        :id "m19-legacy"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :mcp :lsp)))
+                       :workspace-directory (namestring workspace)))
                     (runtime (setf runtime
                                    (make-runtime :context (make-context)
                                                  :config config
@@ -641,10 +638,7 @@
                       (make-runtime-config
                        :id "m19-user-locations"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :mcp :lsp)))
+                       :workspace-directory (namestring workspace)))
                     (runtime (setf runtime
                                    (make-runtime :context (make-context)
                                                  :config config

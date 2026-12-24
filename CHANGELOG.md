@@ -37,6 +37,11 @@ AGPL-3.0-only. Detailed release notes live in
 - Architecture guards enforce package/system dependency direction, host and
   constructor allowlists, plugin manifest/service contracts, and the profile/
   plugin-tree boot matrix.
+- Runtime assembly is service-only: `make-runtime` requires a kernel service
+  registry with no direct-constructor fallback, runtime configuration contains
+  only core runtime settings, and legacy flat runtime capability keys
+  (`:bundles`, `:disabled-bundles`, `:mcp-servers`, `:lsp-servers`, `:web`,
+  `:skill-directories`, `:workflow-directories`, `:context`) are rejected.
 
 ### Verification
 

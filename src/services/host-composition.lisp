@@ -25,24 +25,18 @@
   "Create a file session backend for DIRECTORY, or a memory backend when NIL."
   (application-make-session-backend directory))
 
-(defun compose-host-runtime (context &key config id scope
-                                       service-registry
-                                       mcp-sampling-provider mcp-sampling-model)
+(defun compose-host-runtime (context &key config id scope service-registry)
   "Create the runtime for CONTEXT from CONFIG or a default config named ID.
 
 SCOPE optionally supplies the runtime root scope used to resolve scoped
 plugin contributions for agents created without an explicit agent scope.
-SERVICE-REGISTRY optionally supplies the kernel service registry used to
-resolve plugin-provided core services through their service contracts."
-  (apply #'make-runtime
-         :context context
-         :scope scope
-         :service-registry service-registry
-         :config (or config (make-runtime-config :id (or id "default")))
-         (append (when mcp-sampling-provider
-                   (list :mcp-sampling-provider mcp-sampling-provider))
-                 (when mcp-sampling-model
-                   (list :mcp-sampling-model mcp-sampling-model)))))
+SERVICE-REGISTRY supplies the kernel service registry used to resolve
+plugin-provided core services through their service contracts."
+  (make-runtime
+   :context context
+   :scope scope
+   :service-registry service-registry
+   :config (or config (make-runtime-config :id (or id "default")))))
 
 (defun %host-service-provider-rows (plugin-states)
   (mapcar (lambda (state)
@@ -233,24 +227,6 @@ Explicit row configuration wins over runtime-derived defaults."
            :max-file-bytes (runtime-config-instruction-max-file-bytes config)
            :max-total-bytes (runtime-config-instruction-max-total-bytes config)
            :role :developer))
-    (:core/context-budgets
-     (list :context-window (runtime-config-context-window config)
-           :output-reserve (runtime-config-output-reserve config)
-           :pressure-threshold (runtime-config-pressure-threshold config)
-           :critical-threshold (runtime-config-critical-threshold config)))
-    (:core/context-compaction
-     (list :keep-recent-turns (runtime-config-keep-recent-turns config)
-           :keep-recent-events (runtime-config-keep-recent-events config)
-           :prune-tool-results-p
-           (runtime-config-prune-tool-results-p config)
-           :keep-recent-tool-results
-           (runtime-config-keep-recent-tool-results config)
-           :max-summary-chars (runtime-config-max-summary-chars config)
-           :summary-prefix "[Compacted context]"
-           :spill-max-inline-bytes
-           (runtime-config-spill-max-inline-bytes config)
-           :spill-preview-bytes (runtime-config-spill-preview-bytes config)
-           :spill-enabled-p (runtime-config-spill-enabled-p config)))
     (:core/security-manager
      (list :approval-policy (runtime-config-approval-policy config)))
     (:core/execution-service
@@ -285,8 +261,7 @@ Explicit row configuration wins over runtime-derived defaults."
            (namestring (runtime-config-workspace-directory config))
            :additional-roots
            (mapcar #'namestring (runtime-config-additional-roots config))
-           :auto-register-p t
-           :web-config (runtime-config-web config)))
+           :auto-register-p t))
     (:core/skills
      (list :layers (runtime-plugin-skill-layers config)))
     (:core/workflow
@@ -298,18 +273,12 @@ Explicit row configuration wins over runtime-derived defaults."
            :max-depth (runtime-config-subagent-max-depth config)
            :backend (runtime-plugin-subagent-session-backend config)))
     (:core/mcp
-     (let ((servers (runtime-config-mcp-servers config)))
-       (append
-        (list :servers servers :start-p t)
-        (when (or provider-id model)
-          (let ((handler (make-runtime-mcp-sampling-handler
-                          context
-                          :provider-id provider-id
-                          :model model)))
-            (when handler (list :sampling-handler handler)))))))
-    (:core/lsp
-     (list :servers (runtime-config-lsp-servers config)
-           :start-p t))
+     (when (or provider-id model)
+       (let ((handler (make-runtime-mcp-sampling-handler
+                       context
+                       :provider-id provider-id
+                       :model model)))
+         (when handler (list :sampling-handler handler)))))
     (:provider/content-file
      (let ((directory (runtime-config-artifact-directory config)))
        (when directory

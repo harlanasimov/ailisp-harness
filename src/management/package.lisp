@@ -94,9 +94,6 @@
                 #:plugin-permission-satisfies-p
                 #:bootstrap-redact-profile-values)
   (:import-from #:ailh-runtime
-                #:+runtime-default-bundles+
-                #:runtime-bundle-definitions
-                #:runtime-bundle-report
                 #:runtime-config-schema
                 #:runtime
                 #:runtime-diagnostics

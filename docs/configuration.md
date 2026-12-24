@@ -25,8 +25,9 @@ Configuration uses one schema and resolution path:
   and `:worktree`; `integrations` registers `:mcp-authorization`,
   `:mcp-server`, and `:lsp-server`; `llm` registers `:provider`,
   `:model-capability`, `:model-route-target`, and `:model-route`; `runtime`
-  registers `:runtime-context`, `:time-context`, and `:runtime`; `management`
-  registers `:profile-management`, `:profile-control`, and `:profile`.
+  registers `:time-context` and `:runtime` (core runtime settings only);
+  `management` registers `:profile-management`, `:profile-control`, and
+  `:profile`.
 - **Domain constructors and runtime/profile loaders consume schema metadata**:
   defaults come from `config-default-value` (or schema `:include-defaults`),
   validation/normalization use `normalize-config-plist`/`validate-config-plist`
@@ -110,11 +111,14 @@ rows. A minimal shape is:
  :max-turns 24)
 ```
 
-`:provider-id`/`:model`, sandbox/approval/network policy, workspace paths, and
-turn limits remain runtime selection/safety keys; composable providers, web/MCP/
-LSP servers, skills, workflows, and context settings are selected through
-plugin bundles and rows. Explicit-tree profiles set `:start-plugins t` to start
-the composed plugin tree during boot. External plugin descriptors for an
+`:provider-id`/`:model`, sandbox/approval/network policy, workspace paths,
+`:time-context`, attachment limits, and turn limits remain runtime
+selection/safety keys; composable providers, web/MCP/LSP servers, skills,
+workflows, and context budget/compaction settings are selected through plugin
+bundles and rows. Legacy flat runtime capability keys (for example `:bundles`,
+`:mcp-servers`, `:lsp-servers`, `:web`, `:skill-directories`, or `:context`)
+are rejected. Explicit-tree profiles set `:start-plugins t` to start the
+composed plugin tree during boot. External plugin descriptors for an
 explicit tree are discovered from the default per-user plugin store
 (`$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy
 `$HOME/.ailisp-harness/plugins/`); only active `:plugins` rows are loaded.
@@ -241,8 +245,9 @@ explicit tree are discovered from the default per-user plugin store
   service registry, the runtime resolves required core components
   (prompt/context/content/attachment/security/execution/tools/model/agent
   manager) from active plugin services and fails closed if a required service
-  is missing; direct programmatic `make-runtime` calls without
-  `:service-registry` can still assemble default components.
+  is missing; programmatic `make-runtime` requires `:service-registry` and has
+  no direct-constructor fallback, and runtime configuration itself contains
+  only core runtime settings rather than capability components.
 
 ## Boot diagnostics and fail-fast output
 
@@ -302,7 +307,7 @@ Validation failures identify **layer, key, and source**:
   permissions and avoid literal credentials. Relative paths resolve from the
   directory containing the referenced profile or patch; explicit CLI patches
   typically resolve from the current directory.
-- Runtime profile validation cross-checks explicit web/search settings in the
+- Profile plugin composition validation cross-checks explicit web/search settings in the
   `:core/builtin-tools` row `:config (:web-config (...))`: when web tools are
   enabled or a search backend is configured, the profile must set
   `:allow-network-p t` and configure a backend (`:tavily` or `:brave` with

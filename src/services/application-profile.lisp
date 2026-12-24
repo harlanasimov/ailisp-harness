@@ -22,7 +22,7 @@ directory, and falls back to the memory backend when no directory is available."
       (getf options :approval-policy)
       (getf options :add-dir)))
 
-(defun %service-runtime-config-for-options (config options)
+(defun %service-runtime-config-override-args (options)
   (let ((args '()))
     (when (getf options :permission-mode)
       (setf args (append args (list :sandbox-mode (getf options :permission-mode)))))
@@ -34,15 +34,19 @@ directory, and falls back to the memory backend when no directory is available."
                                (mapcar (lambda (directory)
                                          (%resolve-profile-directory directory (uiop:getcwd)))
                                        (getf options :add-dir))))))
-    (handler-case
-        (apply #'runtime-config-with-permission-overrides config args)
-      (invalid-runtime-config (condition)
-        (error 'invalid-headless-profile
-               :reason (format nil "Invalid runtime permission override: ~A" condition)))
-      (runtime-error (condition)
-        (error 'invalid-headless-profile
-               :reason (format nil "Invalid runtime permission override: ~A"
-                               (runtime-error-reason condition)))))))
+    args))
+
+(defun %service-runtime-config-for-options (config options)
+  (handler-case
+      (apply #'runtime-config-with-permission-overrides
+             config (%service-runtime-config-override-args options))
+    (invalid-runtime-config (condition)
+      (error 'invalid-headless-profile
+             :reason (format nil "Invalid runtime permission override: ~A" condition)))
+    (runtime-error (condition)
+      (error 'invalid-headless-profile
+             :reason (format nil "Invalid runtime permission override: ~A"
+                             (runtime-error-reason condition))))))
 
 (defun %clone-headless-profile (profile &key runtime provider-id model
                                                 system-prompt max-turns auth-token)
@@ -86,6 +90,8 @@ directory, and falls back to the memory backend when no directory is available."
 Returns (values profile owned-runtime). OWNED-RUNTIME is the runtime the caller
 is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
   (let* ((profile-path (%resolve-service-profile-path options supplied-profile))
+         (patches (getf options :patches))
+         (composition-name (getf options :composition))
          (session-dir (getf options :session-dir))
          (provider-id (%symbol-from-option (getf options :provider-id)))
          (model (getf options :model))
@@ -93,10 +99,11 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
          (max-turns (getf options :max-turns))
          (auth-token (or (getf options :auth-token)
                          (uiop:getenv "AILISP_HARNESS_CONTROL_TOKEN")))
-         (runtime-overrides-p (%runtime-overrides-present-p options))
+         (override-args (%service-runtime-config-override-args options))
+         (runtime-overrides-p (not (null override-args)))
          (base
-           (let ((patches (getf options :patches))
-                 (composition (getf options :composition)))
+           (let ((patches patches)
+                 (composition composition-name))
              (cond
                (supplied-profile supplied-profile)
                ((or profile-path patches composition)
@@ -111,41 +118,70 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
                        (when (getf options :session-dir)
                          (list :session-directory session-dir)))))))
          (any-override-p
-           (or provider-id model system-prompt max-turns auth-token runtime-overrides-p)))
-    (if (not any-override-p)
-        (if supplied-profile
-            (values supplied-profile nil)
-            (values base (headless-profile-runtime base)))
-        (let* ((old-runtime (headless-profile-runtime base))
-               (new-runtime
-                 (if runtime-overrides-p
-                     (compose-host-runtime-for-overrides
-                      (headless-profile-context base)
-                      (%service-runtime-config-for-options
-                       (runtime-config old-runtime) options)
-                      :service-registry
-                      (kernel-service-registry
-                       (headless-profile-kernel base)))
-                     old-runtime))
-               (profile
-                 (%clone-headless-profile
-                  base
-                  :runtime new-runtime
-                  :provider-id provider-id
-                  :model model
-                  :system-prompt system-prompt
-                  :max-turns max-turns
-                  :auth-token auth-token)))
-          (when (and runtime-overrides-p
-                     (not (eq old-runtime new-runtime))
-                     (not supplied-profile))
-            (ailh-kernel:with-cleanup-errors-ignored
-       (runtime-close old-runtime)))
-          (if supplied-profile
-              (if runtime-overrides-p
-                  (values profile new-runtime)
-                  (values profile nil))
-              (values profile (headless-profile-runtime profile)))))))
+           (or provider-id model system-prompt max-turns auth-token
+               runtime-overrides-p)))
+    (cond
+      ((not any-override-p)
+       (if supplied-profile
+           (values supplied-profile nil)
+           (values base (headless-profile-runtime base))))
+      (runtime-overrides-p
+       (let* ((base-composition (headless-profile-composition base))
+              (reloaded
+                (apply #'load-headless-profile
+                       (headless-profile-path base)
+                       :composition (or base-composition composition-name)
+                       :runtime-config-overrides override-args
+                       (when (and (not supplied-profile) session-dir)
+                         (list :session-directory session-dir))))
+              (new-profile
+                (if supplied-profile
+                    (make-headless-profile
+                     :id (headless-profile-id reloaded)
+                     :context (headless-profile-context reloaded)
+                     :kernel (headless-profile-kernel reloaded)
+                     :bootstrap-host (headless-profile-bootstrap-host reloaded)
+                     :plane (headless-profile-plane reloaded)
+                     :session-backend (headless-profile-session-backend supplied-profile)
+                     :runtime (headless-profile-runtime reloaded)
+                     :auth-token (or auth-token
+                                      (headless-profile-auth-token supplied-profile))
+                     :provider-id (or provider-id
+                                      (headless-profile-provider-id reloaded))
+                     :model (or model (headless-profile-model reloaded))
+                     :system-prompt (or system-prompt
+                                        (headless-profile-system-prompt reloaded))
+                     :max-turns (or max-turns
+                                    (headless-profile-max-turns reloaded))
+                     :path (headless-profile-path reloaded)
+                     :composition (headless-profile-composition reloaded)
+                     :effective-plist
+                     (headless-profile-effective-plist reloaded))
+                    reloaded))
+              (new-runtime (headless-profile-runtime new-profile)))
+         (when (and supplied-profile (headless-profile-context new-profile))
+           (runtime-copy-provider-registry-if-missing
+            (headless-profile-context supplied-profile)
+            (headless-profile-context new-profile)))
+         (unless supplied-profile
+           (ailh-kernel:with-cleanup-errors-ignored
+             (runtime-close (headless-profile-runtime base)))
+           (ailh-kernel:with-cleanup-errors-ignored
+             (ailh-boot:bootstrap-shutdown
+              (headless-profile-bootstrap-host base))))
+         (values new-profile new-runtime)))
+      (t
+       (let ((profile
+               (%clone-headless-profile
+                base
+                :provider-id provider-id
+                :model model
+                :system-prompt system-prompt
+                :max-turns max-turns
+                :auth-token auth-token)))
+         (if supplied-profile
+             (values profile nil)
+             (values profile (headless-profile-runtime profile))))))))
 
 (defun close-service-runtimes (runtimes)
   "Close each owned runtime in RUNTIMES, ignoring individual close errors."

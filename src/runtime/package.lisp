@@ -15,6 +15,7 @@
                 #:scope-parent
                 #:scope-dispose
                 #:scope-register
+                #:scope-remove
                 #:compare-versions
                 #:plugin
                 #:plugin-id
@@ -210,6 +211,7 @@
                 #:workspace-instruction-chain-truncated-p
                 #:refresh-workspace-instructions
                 #:context-budget
+                #:context-budget-name
                 #:make-context-budget
                 #:make-context-budget-registry
                 #:context-budget-registry
@@ -376,12 +378,6 @@
    #:invalid-runtime-config-reason
    ;; Profile/runtime configuration
    #:+runtime-profile-keys+
-   #:+runtime-default-bundles+
-   #:runtime-bundle-definitions
-   #:runtime-bundle-report
-   #:runtime-config-bundles
-   #:runtime-config-disabled-bundles
-   #:runtime-config-enabled-bundles
    #:runtime-config-attachment-directory
    #:runtime-config-attachment-max-files
    #:runtime-config-attachment-max-image-bytes
@@ -390,7 +386,6 @@
    #:runtime-config-terminal
    #:runtime-config-run-code
    #:runtime-config-worktrees
-   #:runtime-config-bundle-enabled-p
    #:runtime-configuration
    #:make-runtime-config
    #:runtime-config-from-profile-plist
@@ -407,10 +402,6 @@
    #:runtime-config-sandbox-mode
    #:runtime-config-approval-policy
    #:runtime-config-allow-network-p
-   #:runtime-config-mcp-servers
-   #:runtime-config-lsp-servers
-   #:runtime-config-skill-directories
-   #:runtime-config-workflow-directories
    #:runtime-config-subagent-max-active
    #:runtime-config-subagent-max-depth
    #:runtime-config-subagent-session-directory
@@ -431,7 +422,6 @@
    #:runtime-register-workflow
    #:runtime-config-enabled-tools
    #:runtime-config-disabled-tools
-   #:runtime-config-web
    #:runtime-config-time-context
    #:time-context-config
    #:make-time-context-config
@@ -440,19 +430,6 @@
    #:time-context-config-market-session-p
    #:time-context-config-effective-plist
    #:time-context-prompt-text
-   #:runtime-config-context-window
-   #:runtime-config-context-window-explicit-p
-   #:runtime-config-output-reserve
-   #:runtime-config-pressure-threshold
-   #:runtime-config-critical-threshold
-   #:runtime-config-keep-recent-turns
-   #:runtime-config-keep-recent-events
-   #:runtime-config-prune-tool-results-p
-   #:runtime-config-keep-recent-tool-results
-   #:runtime-config-max-summary-chars
-   #:runtime-config-spill-max-inline-bytes
-   #:runtime-config-spill-preview-bytes
-   #:runtime-config-spill-enabled-p
    #:runtime-config-artifact-directory
    ;; Runtime assembly
    #:+runtime-context-key+
@@ -513,4 +490,5 @@
    #:runtime-reload-lsp
    #:runtime-reload-skills
    #:runtime-model-report
-   #:runtime-prompt-report))
+   #:runtime-prompt-report
+   #:runtime-copy-provider-registry-if-missing))

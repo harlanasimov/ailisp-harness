@@ -34,6 +34,7 @@
                                    (session-backend nil session-backend-supplied-p)
                                    runtime
                                    runtime-config
+                                   service-registry
                                    auth-token
                                    provider-id
                                    model
@@ -74,6 +75,10 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
   (when (and runtime runtime-config)
     (error 'invalid-headless-profile
            :reason "Specify either :RUNTIME or :RUNTIME-CONFIG, not both."))
+  (when (and service-registry
+             (not (typep service-registry 'ailh-kernel:service-registry)))
+    (error 'invalid-headless-profile
+           :reason "Headless profile :SERVICE-REGISTRY must be a KERNEL SERVICE-REGISTRY or NIL."))
   (let* ((host
            (or bootstrap-host
                (make-bootstrap-host
@@ -100,12 +105,17 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
            (effective-runtime
              (or runtime
                  (and (null runtime-config) (context-runtime resolved-context))
-                 (compose-host-runtime resolved-context
-                                       :config runtime-config
-                                       :id id
-                                       :scope (and resolved-kernel
-                                                   (kernel-root-scope
-                                                    resolved-kernel))))))
+                 (compose-host-runtime
+                  resolved-context
+                  :config runtime-config
+                  :id id
+                  :scope (and resolved-kernel
+                              (kernel-root-scope resolved-kernel))
+                  :service-registry
+                  (or service-registry
+                      (and resolved-kernel
+                           (ailh-kernel:kernel-service-registry
+                            resolved-kernel)))))))
       (check-type resolved-plane control-plane)
       (check-type resolved-session-backend
                   (satisfies application-session-backend-p))
@@ -205,7 +215,7 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
                        id))))))
 
 (defun load-headless-profile (pathname &key (session-directory nil session-directory-p)
-                                         patches composition)
+                                         patches composition runtime-config-overrides)
   "Load, compose, and validate a safe headless profile from PATHNAME.
 
 PATHNAME may be NIL when composing shipped defaults/composition with PATCHES.
@@ -217,7 +227,9 @@ plugin rows. The session backend uses SESSION-DIRECTORY or the profile's
 user state sessions directory, and falls back to memory when no user state
 directory is available."
   (let* ((composition-object
-           (%compose-profile-or-error pathname patches composition))
+           (if (typep composition 'profile-composition)
+               composition
+               (%compose-profile-or-error pathname patches composition)))
          (form (profile-composition-effective composition-object))
          (base (profile-composition-base-directory composition-object))
          (id (or (getf form :id) "default"))
@@ -271,6 +283,15 @@ directory is available."
                                   (namestring
                                    (profile-composition-path composition-object)))
                              "effective profile")))
+          (when runtime-config-overrides
+            (handler-case
+                (setf runtime-config-object
+                      (apply #'runtime-config-with-permission-overrides
+                             runtime-config-object
+                             runtime-config-overrides))
+              (invalid-runtime-config (condition)
+                (error 'invalid-headless-profile
+                       :reason (ailh-runtime:runtime-error-reason condition)))))
           (let ((activation-tree
                   (compose-runtime-profile-plugin-tree
                    plugin-tree runtime-config-object
@@ -290,9 +311,7 @@ directory is available."
                  context
                  :config runtime-config-object
                  :scope (and kernel (kernel-root-scope kernel))
-                 :service-registry (kernel-service-registry kernel)
-                 :mcp-sampling-provider provider-id
-                 :mcp-sampling-model model))
+                 :service-registry (kernel-service-registry kernel)))
           (compose-host-profile-services boot-host
                                          :runtime runtime
                                          :session-backend session-backend

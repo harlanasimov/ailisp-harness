@@ -136,33 +136,28 @@
         (is (eq :allow (mcp-server-config-sampling-policy config)))
         (is (= 256 (mcp-server-config-sampling-max-tokens config)))
         (is (eq :ask (mcp-server-config-elicitation-policy config)))
-        (let* ((runtime-config
-                 (runtime-config-from-profile-plist
-                  (list :id "m254"
-                        :workspace-root (namestring workspace)
-                        :mcp-servers
-                        (list (list :id "advanced"
-                                    :transport :http
-                                    :url "http://127.0.0.1:9/mcp"
-                                    :authorization '(:type :bearer
-                                                     :token-env "MCP_TOKEN")
-                                    :roots '("code-root")
-                                    :sampling-policy :allow
-                                    :sampling-max-tokens 128
-                                    :elicitation-policy :ask)))
-                  :base-directory directory))
-               (effective (runtime-config-effective-plist runtime-config))
-               (server (first (getf effective :mcp-servers)))
+        (let* ((server-config
+                 (make-mcp-server-config
+                  :id "advanced"
+                  :transport :http
+                  :url "http://127.0.0.1:9/mcp"
+                  :authorization '(:type :bearer :token-env "MCP_TOKEN")
+                  :roots (list (namestring root))
+                  :sampling-policy :allow
+                  :sampling-max-tokens 128
+                  :elicitation-policy :ask))
+               (authorization (mcp-server-config-authorization server-config))
                (printed (with-standard-io-syntax
                           (let ((*print-readably* t)
                                 (*package* (find-package '#:keyword)))
-                            (prin1-to-string effective)))))
+                            (prin1-to-string authorization)))))
           (is (equal '(:type :bearer :token-env "MCP_TOKEN" :timeout 30)
-                     (getf server :authorization)))
-          (is (search ":SAMPLING-POLICY :ALLOW" printed))
-          (is (search ":ELICITATION-POLICY :ASK" printed))
-          (is (search ":ROOTS" printed))
-          (is (find :authorization (getf (runtime-config-schema) :mcp-server)
+                     authorization))
+          (is (search ":TOKEN-ENV \"MCP_TOKEN\"" printed))
+          (is (not (search "secret" printed)))
+          (is (find :authorization
+                    (ailh-config:config-schema-domain-plists
+                     (default-config-schema-registry) :mcp-server)
                     :key (lambda (entry) (getf entry :key)))))))))
 
 (test m254-mcp-authorization-provider-bearer-and-oauth

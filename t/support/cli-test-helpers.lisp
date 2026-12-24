@@ -39,26 +39,56 @@
                                      sandbox-mode approval-policy
                                      additional-roots (max-turns 6)
                                      (session-backend (make-memory-session-backend)))
-  (let* ((context (make-context))
-         (config (make-runtime-config
-                  :id "m21-cli"
-                  :workspace-root workspace-root
-                  :workspace-directory workspace-root
-                  :sandbox-mode (or sandbox-mode :workspace-write)
-                  :approval-policy (or approval-policy :ask)
-                  :additional-roots additional-roots)))
-    (install-provider-registry
-     context
-     (make-provider-registry :providers (list provider)))
-    (let ((kernel (make-kernel :context context)))
-      (make-headless-profile :id "m21-cli"
-                             :context context
-                             :kernel kernel
-                             :session-backend session-backend
-                             :provider-id :fake
-                             :model "fake-model"
-                             :max-turns max-turns
-                             :runtime-config config))))
+  (let* ((workspace-root (or workspace-root (uiop:getcwd)))
+         (raw-profile
+           (merge-pathnames
+            (format nil "ailisp-harness-m21-profile-~D-~D.sexp"
+                    (get-universal-time) (random 1000000))
+            (uiop:temporary-directory)))
+         (loaded nil))
+    (ensure-directories-exist raw-profile)
+    (m19-write-profile
+     raw-profile
+     (list :id "m21-cli"
+           :workspace-root (namestring workspace-root)
+           :workspace-directory (namestring workspace-root)
+           :session-directory nil
+           :sandbox-mode (or sandbox-mode :workspace-write)
+           :approval-policy (or approval-policy :ask)
+           :additional-roots (mapcar #'namestring additional-roots)
+           :max-turns max-turns
+           :provider-id :fake
+           :model "fake-model"
+           :plugin-bundles '(:core-base :core-orchestration)
+           :start-plugins t
+           :plugins
+           (list (list :id :core/builtin-tools
+                       :plugin :core/builtin-tools
+                       :config '(:auto-register-p t
+                                 :web-config (:enabled t
+                                              :search-backend :none))))))
+    (unwind-protect
+         (setf loaded (load-headless-profile raw-profile :session-directory nil))
+      (when (probe-file raw-profile)
+        (ignore-errors (delete-file raw-profile))))
+    (let ((context (headless-profile-context loaded)))
+      (install-provider-registry
+       context
+       (make-provider-registry :providers (list provider)))
+      (make-headless-profile
+       :id "m21-cli"
+       :context context
+       :kernel (headless-profile-kernel loaded)
+       :plane (headless-profile-plane loaded)
+       :bootstrap-host (headless-profile-bootstrap-host loaded)
+       :session-backend session-backend
+       :runtime (headless-profile-runtime loaded)
+       :provider-id :fake
+       :model "fake-model"
+       :max-turns max-turns
+       :path (headless-profile-path loaded)
+       :composition (headless-profile-composition loaded)
+       :effective-plist (headless-profile-effective-plist loaded)))))
 
 (defun m21-make-runtime-host (provider &key workspace-root event-limit
                                             sandbox-mode approval-policy

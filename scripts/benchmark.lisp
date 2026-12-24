@@ -7,6 +7,7 @@
   (asdf:load-system "ailh-context")
   (asdf:load-system "ailh-observability")
   (asdf:load-system "ailh-runtime")
+  (asdf:load-system "ailh-services")
   (asdf:load-system "ailh-llm-providers"))
 
 (defpackage #:ailh-benchmark
@@ -47,8 +48,11 @@
   (:import-from #:ailh-observability
                 #:make-otlp-exporter #:otlp-trace-payload #:otlp-metrics-payload)
   (:import-from #:ailh-runtime
-                #:make-runtime-config #:runtime #:make-runtime #:runtime-tool-registry #:runtime-closed-p
+                #:runtime #:runtime-tool-registry #:runtime-closed-p
                 #:runtime-create-agent #:runtime-close)
+  (:import-from #:ailh-services
+                #:load-headless-profile #:headless-profile-runtime
+                #:headless-profile-context #:headless-profile-bootstrap-host)
   (:import-from #:ailh-session
                 #:session-id #:open-session-handle #:session-handle-log #:session-handle-append-events #:session-handle-flush
                 #:session-handle-close #:make-file-session-backend #:session-log-tool-usage #:session-log-token-usage #:session-log-compaction-state
@@ -185,18 +189,48 @@
          :finish-reason :tool-calls
          :model model))))
 
-(defun benchmark-runtime-config (workspace &key (id "benchmark-runtime"))
-  (make-runtime-config
-   :id id
-   :workspace-root (namestring workspace)
-   :workspace-directory (namestring workspace)
-   :sandbox-mode :workspace-write
-   :approval-policy :never
-   :bundles '(:builtin-tools)
-   :context-window 8192
-   :output-reserve 0
-   :pressure-threshold 0.75
-   :critical-threshold 0.9))
+(defun benchmark-profile-file (workspace &key (id "benchmark-runtime"))
+  (let ((path (merge-pathnames (format nil "profile-~A.sexp" id) workspace)))
+    (with-open-file (stream path
+                            :direction :output
+                            :if-exists :supersede
+                            :if-does-not-exist :create
+                            :external-format :utf-8)
+      (with-standard-io-syntax
+        (let ((*print-readably* t)
+              (*print-pretty* nil)
+              (*package* (find-package '#:keyword)))
+          (prin1
+           (list :id id
+                 :workspace-root (namestring workspace)
+                 :workspace-directory (namestring workspace)
+                 :session-directory nil
+                 :sandbox-mode :workspace-write
+                 :approval-policy :never
+                 :allow-network-p t
+                 :plugin-bundles '(:core-base)
+                 :start-plugins t
+                 :plugins
+                 (list
+                  (list :id :core/builtin-tools
+                        :plugin :core/builtin-tools
+                        :config '(:auto-register-p t
+                                  :web-config (:enabled t :search-backend :none)))
+                  (list :id :core/context-budgets
+                        :plugin :core/context-budgets
+                        :config '(:context-window 8192
+                                  :output-reserve 0
+                                  :pressure-threshold 0.75
+                                  :critical-threshold 0.9))))
+           stream)
+          (terpri stream))))
+    path))
+
+(defun benchmark-shutdown-profile (loaded)
+  (when loaded
+    (ignore-errors (runtime-close (headless-profile-runtime loaded)))
+    (ignore-errors
+      (bootstrap-shutdown (headless-profile-bootstrap-host loaded)))))
 
 (defun write-benchmark-workspace (workspace)
   (ensure-directories-exist workspace)
@@ -211,15 +245,14 @@
 
 (defun run-agent-loop-workload (workspace cycles)
   (let* ((provider (make-instance 'benchmark-provider :id :benchmark))
-         (context (make-context))
-         (runtime nil)
+         (profile-path (benchmark-profile-file workspace :id "benchmark-agent"))
+         (loaded (load-headless-profile profile-path))
+         (context (headless-profile-context loaded))
+         (runtime (headless-profile-runtime loaded))
          (results '()))
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
-    (setf runtime (make-runtime
-                   :context context
-                   :config (benchmark-runtime-config workspace :id "benchmark-agent")))
     (unwind-protect
          (let ((start (get-internal-real-time))
                (create-ms 0d0))
@@ -256,21 +289,25 @@
                      (getf (first ordered) :turns)
                      (getf (first ordered) :messages)
                      create-ms)))
-      (runtime-close runtime))))
+      (benchmark-shutdown-profile loaded))))
 
 (defun run-runtime-assembly-workload (workspace cycles)
-  (let ((config (benchmark-runtime-config workspace :id "benchmark-assembly"))
+  (let ((profile-path (benchmark-profile-file workspace :id "benchmark-assembly"))
         (tool-counts '()))
     (let ((start (get-internal-real-time)))
       (loop repeat cycles
-            do (let ((runtime (make-runtime :context (make-context)
-                                            :config config)))
-                 (push (length (tool-registry-ids (runtime-tool-registry runtime)))
-                       tool-counts)
-                 (runtime-close runtime)
-                 (runtime-close runtime)
-                 (unless (runtime-closed-p runtime)
-                   (error "Runtime close invariant failed."))))
+            do (let* ((loaded (load-headless-profile profile-path))
+                      (runtime (headless-profile-runtime loaded)))
+                 (unwind-protect
+                      (progn
+                        (push (length (tool-registry-ids
+                                       (runtime-tool-registry runtime)))
+                              tool-counts)
+                        (runtime-close runtime)
+                        (runtime-close runtime)
+                        (unless (runtime-closed-p runtime)
+                          (error "Runtime close invariant failed.")))
+                   (benchmark-shutdown-profile loaded))))
       (let* ((ms (ms-since start))
              (count (first tool-counts)))
         (unless (and (plusp count)

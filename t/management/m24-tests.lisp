@@ -122,7 +122,8 @@
           (is (= 0 code))
           (let ((data (m24-read-data output)))
             (is (not (null (getf data :profile))))
-            (is (= 5 (length (getf data :bundles))))))
+            (is (not (null (getf data :plugin-bundles))))
+            (is (null (getf data :bundles)))))
         ;; Composition applies when the profile does not override it.
         (let ((plain (merge-pathnames "plain.sexp" directory)))
           (m24-write-file
@@ -159,71 +160,93 @@
     (let ((workspace (merge-pathnames "workspace/" directory)))
       (ensure-directories-exist workspace)
       (m24-write-file (merge-pathnames "AGENTS.md" workspace) "workspace rule")
-      (let* ((context (m23-provider-context
-                       (make-fake-provider :id :fake :responses (list "ok"))))
-             (config (make-runtime-config
-                      :id "m24-bundles"
-                      :workspace-root workspace
-                      :workspace-directory workspace
-                      :disabled-bundles '(:builtin-tools :orchestration :mcp :lsp
-                                          :workspace-instructions)
-                      :context-window 8192))
-             (runtime (make-runtime :context context :config config)))
+      ;; Legacy flat bundle selection is rejected by the All-Plugin config parser.
+      (signals invalid-runtime-config
+        (ailh-runtime:runtime-config-from-profile-plist
+         (list :workspace-root (namestring workspace)
+               :workspace-directory (namestring workspace)
+               :bundles '(:builtin-tools)
+               :disabled-bundles '(:mcp))
+         :base-directory directory))
+      (signals invalid-runtime-config
+        (ailh-runtime:make-runtime
+         :context (make-context)
+         :config (make-runtime-config
+                  :workspace-root (namestring workspace)
+                  :workspace-directory (namestring workspace))
+         :service-registry (make-service-registry)))
+      ;; Plugin tree composition drives available services: :core-base alone
+      ;; omits orchestration, MCP/LSP, and builtin tools.
+      (let* ((profile-file (merge-pathnames "core-base.sexp" directory))
+             (loaded nil))
+        (m19-write-profile
+         profile-file
+         (list :id "m24-core-base"
+               :workspace-root (namestring workspace)
+               :workspace-directory (namestring workspace)
+               :session-directory nil
+               :plugin-bundles '(:core-base)
+               :plugins nil
+               :start-plugins t))
         (unwind-protect
              (progn
-               (is (equal '(:builtin-tools :workspace-instructions :orchestration
-                            :mcp :lsp)
-                          (mapcar (lambda (entry) (getf entry :id))
-                                  (runtime-bundle-definitions))))
-               (is (null (runtime-config-enabled-bundles config)))
-               (is (null (runtime-workspace-instruction-loader runtime)))
-               (is (null (runtime-orchestration runtime)))
-               (is (null (runtime-mcp-manager runtime)))
-               (is (null (runtime-lsp-manager runtime)))
-               (let ((tools (tool-registry-ids (runtime-tool-registry runtime))))
+               (setf loaded (load-headless-profile profile-file))
+               (let* ((runtime (headless-profile-runtime loaded))
+                      (tools (tool-registry-ids (runtime-tool-registry runtime)))
+                      (diagnostics (runtime-diagnostics runtime)))
+                 (is (not (null (runtime-workspace-instruction-loader runtime))))
+                 (is (null (runtime-orchestration runtime)))
+                 (is (null (runtime-mcp-manager runtime)))
+                 (is (null (runtime-lsp-manager runtime)))
                  (is (not (member :read tools)))
                  (is (not (member :skill tools)))
-                 (is (not (member :todo_write tools))))
-               (let ((diagnostics (runtime-diagnostics runtime)))
                  (is (getf diagnostics :ok))
-                 (is (equal '() (getf (getf diagnostics :bundles) :enabled)))
                  (is (null (getf diagnostics :orchestration)))
                  (is (null (getf diagnostics :mcp)))
                  (is (null (getf diagnostics :lsp)))))
-          (ignore-errors (runtime-close runtime))))
-      (let* ((context (m23-provider-context
-                       (make-fake-provider :id :fake :responses (list "ok"))))
-             (config (make-runtime-config
-                      :id "m24-partial"
-                      :workspace-root workspace
-                      :workspace-directory workspace
-                      :disabled-bundles '(:builtin-tools :mcp :lsp)
-                      :context-window 8192))
-             (runtime (make-runtime :context context :config config)))
+          (when loaded
+            (ignore-errors (runtime-close (headless-profile-runtime loaded)))
+            (ignore-errors
+             (ailh-boot:bootstrap-shutdown
+              (headless-profile-bootstrap-host loaded))))))
+      ;; Adding orchestration and builtin-tools plugin rows enables those
+      ;; services without changing runtime configuration keys.
+      (let* ((profile-file (merge-pathnames "with-orchestration.sexp" directory))
+             (loaded nil))
+        (m19-write-profile
+         profile-file
+         (list :id "m24-orchestration"
+               :workspace-root (namestring workspace)
+               :workspace-directory (namestring workspace)
+               :session-directory nil
+               :plugin-bundles '(:core-base :core-orchestration)
+               :plugins
+               (list (list :id :core/builtin-tools
+                           :plugin :core/builtin-tools
+                           :config '(:auto-register-p t
+                                     :web-config (:enabled t
+                                                  :search-backend :none))))
+               :start-plugins t))
         (unwind-protect
-             (let ((tools (tool-registry-ids (runtime-tool-registry runtime))))
-               (is (not (member :read tools)))
-               (is (member :skill tools))
-               (is (member :todo_write tools))
-               (is (not (null (runtime-orchestration runtime))))
-               (is (not (null (runtime-workspace-instruction-loader runtime))))
-               (is (getf (runtime-diagnostics runtime) :ok))
-               (let ((report (runtime-bundle-report runtime)))
-                 (is (member :orchestration (getf report :enabled)))
-                 (is (member :builtin-tools (getf report :disabled)))))
-          (ignore-errors (runtime-close runtime))))
-      (signals invalid-runtime-config
-        (make-runtime-config :workspace-root workspace :workspace-directory workspace
-                             :disabled-bundles '(:not-a-bundle)))
-      (let* ((plist (list :workspace-root (namestring workspace)
-                          :workspace-directory (namestring workspace)
-                          :bundles '("builtin-tools" "orchestration")
-                          :disabled-bundles '(:orchestration)))
-             (profile-config (runtime-config-from-profile-plist plist :id "bundle-profile")))
-        (is (equal '(:builtin-tools :orchestration)
-                   (runtime-config-bundles profile-config)))
-        (is (runtime-config-bundle-enabled-p profile-config :builtin-tools))
-        (is (not (runtime-config-bundle-enabled-p profile-config :orchestration)))))))
+             (progn
+               (setf loaded (load-headless-profile profile-file))
+               (let* ((runtime (headless-profile-runtime loaded))
+                      (tools (tool-registry-ids
+                              (runtime-tool-registry runtime)))
+                      (diagnostics (runtime-diagnostics runtime)))
+                 (is (not (null (runtime-orchestration runtime))))
+                 (is (member :skill tools))
+                 (is (member :todo_write tools))
+                 (is (member :read tools))
+                 (is (getf diagnostics :ok))
+                 (is (not (null (getf diagnostics :orchestration))))
+                 (is (null (getf diagnostics :mcp)))
+                 (is (null (getf diagnostics :lsp)))))
+          (when loaded
+            (ignore-errors (runtime-close (headless-profile-runtime loaded)))
+            (ignore-errors
+             (ailh-boot:bootstrap-shutdown
+              (headless-profile-bootstrap-host loaded)))))))))
 
 (test m24-plugin-store-install-list-remove-why-doctor-reload-and-cli
   (m24-with-temp-dir (directory)
@@ -400,6 +423,8 @@
            (data-home (merge-pathnames "data/" directory))
            (store-dir (merge-pathnames "ailisp-harness/plugins/" data-home))
            (store (make-plugin-store :directory store-dir))
+           (profile-file (merge-pathnames "health-profile.sexp" directory))
+           (loaded nil)
            (adapter
              (ailh-platform:make-fake-runtime-adapter
               :environment
@@ -408,21 +433,47 @@
       (ensure-directories-exist workspace)
       (m24-write-skill skills "initial" "INITIAL_SKILL")
       (plugin-install store (m24-hello-plugin-directory))
-      (let* ((context (m23-provider-context
-                       (make-fake-provider :id :fake :responses (list "ok"))))
-             (config (runtime-config-from-profile-plist
-                      (list :workspace-root (namestring workspace)
-                            :workspace-directory (namestring workspace)
-                            :mcp-servers (list (m19-mcp-config-plist
-                                                :id "mock"
-                                                :allow-tools '("echo")))
-                            :lsp-servers (list (m19-lsp-config-plist
-                                                :id "mocklsp"
-                                                :workspace workspace))
-                            :context '(:context-window 8192))
-                      :base-directory directory
-                      :id "m24-health"))
-             (runtime (make-runtime :context context :config config)))
+      (m19-write-profile
+       profile-file
+       (list :id "m24-health"
+             :workspace-root (namestring workspace)
+             :workspace-directory (namestring workspace)
+             :session-directory nil
+             :plugin-bundles '(:core-base :core-orchestration)
+             :start-plugins t
+             :plugins
+             (list
+              (list :id :core/builtin-tools
+                    :plugin :core/builtin-tools
+                    :config '(:auto-register-p t
+                              :web-config (:enabled t :search-backend :none)))
+              (list :id :core/mcp
+                    :plugin :core/mcp
+                    :config
+                    (list :start-p t
+                          :servers
+                          (list (m19-mcp-config-plist
+                                 :id "mock"
+                                 :allow-tools '("echo")))))
+              (list :id :core/lsp
+                    :plugin :core/lsp
+                    :config
+                    (list :start-p t
+                          :servers
+                          (list (m19-lsp-config-plist
+                                 :id "mocklsp"
+                                 :workspace workspace))))
+              (list :id :core/context-budgets
+                    :plugin :core/context-budgets
+                    :config '(:context-window 8192)))))
+      (setf loaded (load-headless-profile profile-file))
+      (let* ((runtime (headless-profile-runtime loaded))
+             (context (headless-profile-context loaded)))
+        (install-provider-registry
+         context
+         (make-provider-registry
+          :providers (list (make-fake-provider
+                            :id :fake :responses (list "ok")))))
         (unwind-protect
              (progn
                (let ((diagnostics (runtime-diagnostics runtime)))
@@ -469,7 +520,6 @@
                    (is (getf (getf report :kernel) :available-p))
                    (is (getf (getf report :plugins) :ok))
                    (is (eq :headless (getf (getf report :composition) :composition)))
-                   (is (= 5 (length (getf (getf report :bundles) :definitions))))
                    (is (search "Health: ok" text))
                    (is (search "MCP servers:" text))
                    (is (search "LSP servers:" text))
@@ -484,26 +534,40 @@
                    (is (some (lambda (issue)
                                (eq :not-started (getf issue :issue)))
                              (getf report :issues)))))
-               ;; Disabled bundles report skipped reload safely.
-               (let* ((disabled-context (m23-provider-context
-                                         (make-fake-provider :id :fake
-                                                             :responses (list "ok"))))
-                      (disabled-config (runtime-config-from-profile-plist
-                                        (list :workspace-root (namestring workspace)
-                                              :workspace-directory (namestring workspace)
-                                              :disabled-bundles '(:mcp :lsp))
-                                        :base-directory directory :id "disabled"))
-                      (disabled-runtime (make-runtime
-                                         :context disabled-context
-                                         :config disabled-config)))
+               ;; A profile without MCP/LSP rows reports no configured servers.
+               (let* ((core-profile (merge-pathnames "health-core-base.sexp" directory))
+                      (core-loaded nil))
+                 (m19-write-profile
+                  core-profile
+                  (list :id "m24-health-core-base"
+                        :workspace-root (namestring workspace)
+                        :workspace-directory (namestring workspace)
+                        :session-directory nil
+                        :plugin-bundles '(:core-base)
+                        :plugins nil
+                        :start-plugins t))
                  (unwind-protect
                       (progn
-                        (is (eq :bundle-disabled
-                                (getf (runtime-reload-mcp disabled-runtime) :reason)))
-                        (is (eq :bundle-disabled
-                                (getf (runtime-reload-lsp disabled-runtime) :reason))))
-                   (ignore-errors (runtime-close disabled-runtime)))))
-          (ignore-errors (runtime-close runtime))))
+                        (setf core-loaded (load-headless-profile core-profile))
+                        (let ((disabled-runtime
+                                (headless-profile-runtime core-loaded)))
+                          (is (eq :not-configured
+                                  (getf (runtime-reload-mcp disabled-runtime)
+                                        :reason)))
+                          (is (eq :not-configured
+                                  (getf (runtime-reload-lsp disabled-runtime)
+                                        :reason)))))
+                   (when core-loaded
+                     (ignore-errors
+                      (runtime-close
+                       (headless-profile-runtime core-loaded)))
+                     (ignore-errors
+                      (ailh-boot:bootstrap-shutdown
+                       (headless-profile-bootstrap-host core-loaded)))))))
+          (ignore-errors (runtime-close runtime))
+          (ignore-errors
+           (ailh-boot:bootstrap-shutdown
+            (headless-profile-bootstrap-host loaded)))))
         ;; CLI health/reload/diagnostics surfaces with a profile and plugin store.
         (let ((profile (merge-pathnames "profile.sexp" directory)))
           (m24-write-file
@@ -517,7 +581,6 @@
             (declare (ignore error))
             (is (= 0 code))
             (is (search "Health: ok" output))
-            (is (search "Bundles enabled:" output))
             (is (search "Kernel:" output))
             (is (search "Kernel services:" output))
             (is (search "Scoped contribution scopes:" output))
@@ -532,7 +595,6 @@
               (is (eq :true (json-object-get object "ok")))
               (is (eq :true (json-object-get (json-object-get object "runtime") "ok")))
               (is (eq :true (json-object-get (json-object-get object "plugins") "ok")))
-              (is (not (null (json-object-get object "bundles"))))
               (let ((kernel (json-object-get object "kernel")))
                 (is (not (null (json-object-get kernel "service_graph"))))
                 (is (not (null (json-object-get kernel "plugin_states"))))
@@ -553,7 +615,6 @@
             (is (= 0 code))
             (let ((data (m24-read-data output)))
               (is (not (null (getf data :runtime))))
-              (is (not (null (getf (getf data :runtime) :bundles))))
               (is (not (null (getf (getf data :runtime) :tools))))
               (is (not (null (getf data :service-graph))))
               (is (not (null (getf data :plugin-states))))
@@ -738,11 +799,11 @@
          (merge-pathnames name plugin-target)))
       (m24-write-file
        profile
-       (format nil "(:id \"plugin-tree\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :core/agent-manager :plugin :hello :replace t :config (:greeting \"Hey\"))))~%"
+       (format nil "(:id \"plugin-tree\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-observability) :start-plugins t :plugins ((:id :core/workspace-instructions :plugin :hello :replace t :config (:greeting \"Hey\"))))~%"
                (namestring workspace) (namestring workspace)))
       (m24-write-file
        patch
-       "(:plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :core/agent-manager :plugin :hello :config (:recipient \"Ada\"))))")
+       "(:plugins ((:id :core/observability :plugin :core/observability :disabled t) (:id :core/workspace-instructions :plugin :hello :config (:recipient \"Ada\"))))")
       (m24-write-file
        activation-profile
        (format nil "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins ((:id :core/workspace-instructions :plugin :core/workspace-instructions :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
@@ -753,16 +814,17 @@
                            :base-directory directory))
              (tree (profile-composition-plugin-tree composition))
              (dump (profile-composition-dump composition))
-             (model (ailh-boot:bootstrap-plugin-tree-find-row
-                     tree :core/model-gateway))
-             (agent (ailh-boot:bootstrap-plugin-tree-find-row
-                     tree :core/agent-manager)))
+             (observability (ailh-boot:bootstrap-plugin-tree-find-row
+                             tree :core/observability))
+             (workspace-row (ailh-boot:bootstrap-plugin-tree-find-row
+                             tree :core/workspace-instructions)))
         (is (profile-composition-plugin-tree-explicit-p composition))
-        (is (getf model :disabled))
-        (is (eq :hello (getf agent :plugin)))
-        (is (getf agent :replace))
-        (is (equal '(:greeting "Hey" :recipient "Ada") (getf agent :config)))
-        (is (find :patch-overlay-1 (getf model :sources)
+        (is (getf observability :disabled))
+        (is (eq :hello (getf workspace-row :plugin)))
+        (is (getf workspace-row :replace))
+        (is (equal '(:greeting "Hey" :recipient "Ada")
+                   (getf workspace-row :config)))
+        (is (find :patch-overlay-1 (getf observability :sources)
                   :key (lambda (entry) (getf entry :name))))
         (is (= (length (getf tree :rows))
                (length (getf (getf dump :plugin-tree) :rows)))))
@@ -777,24 +839,26 @@
                (tree (getf data :plugin-tree))
                (rows (getf tree :rows)))
           (is (not (null tree)))
-          (is (equal '(:core-base) (getf tree :plugin-bundles)))
-          (let ((agent-row (find "CORE/AGENT-MANAGER" rows
-                                 :key (lambda (row)
-                                        (string-upcase
-                                         (princ-to-string (getf row :id))))
-                                 :test #'string=))
-                (model-row (find "CORE/MODEL-GATEWAY" rows
-                                 :key (lambda (row)
-                                        (string-upcase
-                                         (princ-to-string (getf row :id))))
-                                 :test #'string=)))
-            (is (not (null agent-row)))
-            (is (not (null model-row)))
+          (is (equal '(:core-base :core-observability)
+                     (getf tree :plugin-bundles)))
+          (let ((workspace-row (find "CORE/WORKSPACE-INSTRUCTIONS" rows
+                                     :key (lambda (row)
+                                            (string-upcase
+                                             (princ-to-string (getf row :id))))
+                                     :test #'string=))
+                (observability-row (find "CORE/OBSERVABILITY" rows
+                                         :key (lambda (row)
+                                                (string-upcase
+                                                 (princ-to-string
+                                                  (getf row :id))))
+                                         :test #'string=)))
+            (is (not (null workspace-row)))
+            (is (not (null observability-row)))
             (is (string= "HELLO"
                          (string-upcase (princ-to-string
-                                         (getf agent-row :plugin)))))
-            (is (getf agent-row :replace))
-            (is (getf model-row :disabled)))))
+                                         (getf workspace-row :plugin)))))
+            (is (getf workspace-row :replace))
+            (is (getf observability-row :disabled)))))
       ;; Explicit plugin rows activate through the profile loader with config
       ;; initargs and disabled rows excluded from the kernel tree.
       (let* ((loaded (ailh-platform:with-runtime-adapter (adapter)
@@ -826,7 +890,7 @@
       (let ((explicit-empty (merge-pathnames "plugin-explicit-empty.sexp" directory)))
         (m24-write-file
          explicit-empty
-         (format nil "(:id \"plugin-explicit-empty\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :plugins nil)~%"
+         (format nil "(:id \"plugin-explicit-empty\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base) :start-plugins t :plugins nil)~%"
                  (namestring workspace) (namestring workspace)))
         (let ((loaded (ailh-platform:with-runtime-adapter (adapter)
                         (load-headless-profile explicit-empty))))
@@ -864,10 +928,7 @@
            (let* ((config (make-runtime-config
                            :id "diag-health"
                            :workspace-root (namestring workspace)
-                           :workspace-directory (namestring workspace)
-                           :bundles '(:builtin-tools)
-                           :disabled-bundles
-                           '(:workspace-instructions :orchestration :mcp :lsp)))
+                           :workspace-directory (namestring workspace)))
                   (runtime (setf runtime
                                  (make-runtime :context (make-context)
                                                :config config

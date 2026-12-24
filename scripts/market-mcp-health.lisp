@@ -10,30 +10,28 @@
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
     (asdf:load-system "ailh-control")
     (asdf:load-system "ailh-management")
+    (asdf:load-system "ailh-services")
     (asdf:load-system "ailh-integrations")
     (asdf:load-system "ailh-llm-providers")
     (asdf:load-system "ailh-tools")))
 
 (defpackage #:ailh-market-mcp-health
   (:use #:cl)
-  (:import-from #:ailh-kernel
-                #:make-context)
   (:import-from #:ailh-management
                 #:compose-profile
-                #:profile-composition-effective
-                #:profile-composition-base-directory
                 #:profile-composition-plugin-tree)
+  (:import-from #:ailh-services
+                #:load-headless-profile
+                #:headless-profile-runtime
+                #:headless-profile-context
+                #:headless-profile-bootstrap-host)
   (:import-from #:ailh-runtime
-                #:make-runtime
-                #:runtime-config-from-profile-plist
-                #:runtime-config-mcp-servers
                 #:runtime-diagnostics
                 #:runtime-context
                 #:runtime-tool-registry
                 #:runtime-tool-executor
                 #:runtime-close)
   (:import-from #:ailh-integrations
-                #:mcp-server-config-id
                 #:mcp-tool-id)
   (:import-from #:ailh-json
                 #:json-decode
@@ -198,31 +196,24 @@
 
 (defun run-health (profile-path server-filter call-tool arguments-json)
   (let* ((composition (compose-profile :profile-path profile-path))
-         (effective (profile-composition-effective composition))
-         (base (profile-composition-base-directory composition))
-         (id (or (getf effective :id) "market-mcp-health"))
          (row-servers (%plugin-row-mcp-servers composition))
-         (effective
-           (append (copy-list effective)
-                   (when row-servers
-                     (list :mcp-servers (copy-tree row-servers)))))
-         (config (runtime-config-from-profile-plist
-                  effective :base-directory base :id id))
-         (mcp-configs (runtime-config-mcp-servers config)))
-    (unless mcp-configs
+         (configured-ids (mapcar (lambda (server)
+                                   (princ-to-string (getf server :id)))
+                                 row-servers)))
+    (unless row-servers
       (error "Profile ~A does not configure any active :core/mcp plugin row :servers." profile-path))
-    (let ((configured-ids (mapcar #'mcp-server-config-id mcp-configs)))
-      (when (and server-filter
-                 (not (find-if (lambda (id)
-                                 (string-equal id server-filter))
-                               configured-ids)))
-        (error "MCP server ~S is not configured in profile ~A (configured: ~{~A~^, ~})."
-               server-filter profile-path configured-ids)))
+    (when (and server-filter
+               (not (find-if (lambda (id)
+                               (string-equal id server-filter))
+                             configured-ids)))
+      (error "MCP server ~S is not configured in profile ~A (configured: ~{~A~^, ~})."
+             server-filter profile-path configured-ids))
     (format t "PROFILE=~A~%" profile-path)
-    (format t "MCP_CONFIGURED=~D~%" (length mcp-configs))
-    (format t "MCP_CONFIGURED_IDS=~{~A~^,~}~%" (mapcar #'mcp-server-config-id mcp-configs))
-    (let* ((context (make-context))
-           (runtime (make-runtime :context context :config config :start-managers t)))
+    (format t "MCP_CONFIGURED=~D~%" (length row-servers))
+    (format t "MCP_CONFIGURED_IDS=~{~A~^,~}~%" configured-ids)
+    (let* ((loaded (load-headless-profile profile-path))
+           (context (headless-profile-context loaded))
+           (runtime (headless-profile-runtime loaded)))
       (unwind-protect
            (let* ((diagnostics (runtime-diagnostics runtime))
                   (entries (getf diagnostics :mcp))
@@ -244,7 +235,10 @@
                    (setf healthy nil))))
              (format t "MARKET_MCP_HEALTH_OK=~A~%" (%boolean-text healthy))
              healthy)
-        (runtime-close runtime)))))
+        (runtime-close runtime)
+        (ignore-errors
+         (ailh-boot:bootstrap-shutdown
+          (headless-profile-bootstrap-host loaded)))))))
 
 (defun main (arguments)
   (let* ((profile-path (%nonempty (first arguments)))

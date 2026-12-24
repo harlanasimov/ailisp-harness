@@ -648,8 +648,7 @@
                   "src/agent/lifecycle/definition.lisp"
                   "src/agent/lifecycle/registry.lisp"
                   "src/agent/lifecycle/manager.lisp"
-                  "src/agent/lifecycle/run.lisp"
-                  "src/runtime/defaults.lisp"))
+                  "src/agent/lifecycle/run.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))))
   (let ((agent-source (%m29-read-file "src/agent/lifecycle/run.lisp"))
@@ -662,7 +661,7 @@
     (is (search "resume-agent-run" agent-source))
     (is (search "recover-managed-agent-run" manager-source))
     (is (search "create-checkpoint" manager-source))
-    (is (search "%runtime-resolve-service" runtime-source))
+    (is (search "%runtime-service-component" runtime-source))
     (is (search "validate-plugin-descriptor-compatibility" loader-source))
     (is (search "plugin-bundle-report" loader-source))
     (is (search "kernel-install-plugin" dynamic-source))
@@ -1207,7 +1206,7 @@
               (merge-pathnames "src/control/runtime/" root)))
         "src/control/runtime/ must be removed after R5-02")
     (dolist (file '("package.lisp" "conditions.lisp" "config-normalize.lisp"
-                    "time-context.lisp" "config.lisp" "defaults.lisp"
+                    "time-context.lisp" "config.lisp"
                     "runtime.lisp" "runtime-report.lisp"))
       (is (probe-file (merge-pathnames file runtime-dir))
           "missing runtime source ~A" file)))
@@ -1588,7 +1587,6 @@
                      ("src/llm/model-capability.lisp" ":provider")
                      ("src/llm/model-capability.lisp" ":model-capability")
                      ("src/llm/model-capability.lisp" ":model-route")
-                     ("src/runtime/config-normalize.lisp" ":runtime-context")
                      ("src/runtime/config-normalize.lisp" ":runtime")
                      ("src/runtime/time-context.lisp" ":time-context")
                      ("src/management/profile.lisp" ":profile-management")

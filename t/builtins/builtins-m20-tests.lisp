@@ -378,115 +378,58 @@
 
 (test m20-web-config-profile-schema-and-sanitization
   (session-with-temp-dir (directory)
-    (let* ((workspace (merge-pathnames "workspace/" directory))
-           (config nil))
-      (ensure-directories-exist workspace)
-      (setf config (runtime-config-from-profile-plist
-                    (list :id "webcfg"
-                          :workspace-root (namestring workspace)
-                          :allow-network-p t
-                          :web (list :enabled t
-                                     :allowed-domains '("Example.TEST" ".other.test")
-                                     :denied-domains '("bad.test")
-                                     :max-redirects 2
-                                     :max-bytes 1024
-                                     :max-pdf-pages 7
-                                     :timeout 5
-                                     :search-backend :tavily
-                                     :search-endpoint "https://api.example.test/search"
-                                     :search-api-key-env "M20_SEARCH_KEY"
-                                     :allow-private-network-p nil))
-                    :base-directory directory))
-      (let* ((web (runtime-config-web config))
-             (effective (runtime-config-effective-plist config))
-             (printed (with-standard-io-syntax
-                        (let ((*print-readably* t)
-                              (*package* (find-package '#:keyword)))
-                          (prin1-to-string effective)))))
-        (is (web-config-enabled-p web))
-        (is (equal '("example.test" "other.test")
-                   (web-config-allowed-domains web)))
-        (is (equal '("bad.test") (web-config-denied-domains web)))
-        (is (= 2 (web-config-max-redirects web)))
-        (is (= 1024 (web-config-max-bytes web)))
-        (is (= 7 (web-config-max-pdf-pages web)))
-        (is (= 5 (web-config-timeout web)))
-        (is (eq :tavily (web-config-search-backend web)))
-        (is (string= "https://api.example.test/search"
-                     (web-config-search-endpoint web)))
-        (is (string= "M20_SEARCH_KEY" (web-config-search-api-key-env web)))
-        (is (not (web-config-allow-private-network-p web)))
-        (is (search ":SEARCH-API-KEY-ENV" printed))
-        (is (search "M20_SEARCH_KEY" printed))
-        (is (search ":WEB" printed))
-        (is (not (null (getf (runtime-config-schema) :web)))))
-      (let ((bad-profile (lambda (web)
-                           (runtime-config-from-profile-plist
-                            (list :workspace-root (namestring workspace)
-                                  :web web)
-                            :base-directory directory))))
-        (signals invalid-runtime-config (funcall bad-profile '(:unknown 1)))
-        (signals invalid-runtime-config
-          (funcall bad-profile '(:max-redirects 99)))
-        (signals invalid-runtime-config
-          (funcall bad-profile '(:allowed-domains ("bad/domain"))))
-        (signals invalid-runtime-config
-          (funcall bad-profile '(:search-backend :tavily)))
-        (signals invalid-runtime-config
-          (funcall bad-profile '(:search-api-key-env "NOT VALID"))))
-      (flet ((web-profile (web allow-network-p)
-               (runtime-config-from-profile-plist
-                (list :workspace-root (namestring workspace)
-                      :allow-network-p allow-network-p
-                      :web web)
-                :base-directory directory)))
-        (is (eq :none (web-config-search-backend
-                       (runtime-config-web
-                        (web-profile '(:enabled t :search-backend :none) t)))))
-        (is (not (web-config-enabled-p
-                  (runtime-config-web
-                   (web-profile '(:enabled nil) nil)))))
-        (handler-case
-            (progn
-              (web-profile '(:enabled t) t)
-              (is nil "Expected missing search backend to fail."))
-          (invalid-runtime-config (condition)
-            (is (search "SEARCH-BACKEND"
-                        (ailh-runtime:runtime-error-reason condition)))))
-        (handler-case
-            (progn
-              (web-profile '(:enabled t :search-backend :none) nil)
-              (is nil "Expected disabled network to fail."))
-          (invalid-runtime-config (condition)
-            (is (search "ALLOW-NETWORK-P"
-                        (ailh-runtime:runtime-error-reason condition)))))
-        (handler-case
-            (progn
-              (web-profile '(:enabled t
-                             :search-backend :tavily
-                             :search-endpoint "https://api.example.test/search"
-                             :search-api-key-env "M20_SEARCH_KEY")
-                           nil)
-              (is nil "Expected tavily backend without network to fail."))
-          (invalid-runtime-config (condition)
-            (is (search "ALLOW-NETWORK-P"
-                        (ailh-runtime:runtime-error-reason condition)))))
-        (handler-case
-            (progn
-              (web-profile '(:enabled t) nil)
-              (is nil "Expected missing network and backend to fail."))
-          (invalid-runtime-config (condition)
-            (let ((reason (ailh-runtime:runtime-error-reason condition)))
-              (is (search "ALLOW-NETWORK-P" reason))
-              (is (search "SEARCH-BACKEND" reason)))))
-        (signals builtin-tool-error
-          (make-web-config :search-backend :brave
-                           :search-endpoint "https://api.brave.test/search"))
-        (is (eq :brave
-                (web-config-search-backend
-                 (make-web-config :search-backend :brave
-                                  :search-endpoint "https://api.brave.test/search"
-                                  :search-api-key-env "M20_BRAVE_KEY"))))))))
+    (declare (ignore directory))
+    (let* ((web (make-web-config
+                 :enabled-p t
+                 :allowed-domains '("Example.TEST" ".other.test")
+                 :denied-domains '("bad.test")
+                 :max-redirects 2
+                 :max-bytes 1024
+                 :max-pdf-pages 7
+                 :timeout 5
+                 :search-backend :tavily
+                 :search-endpoint "https://api.example.test/search"
+                 :search-api-key-env "M20_SEARCH_KEY"
+                 :allow-private-network-p nil))
+           (effective (ailh-builtins:web-config-effective-plist web))
+           (printed (with-standard-io-syntax
+                      (let ((*print-readably* t)
+                            (*package* (find-package '#:keyword)))
+                        (prin1-to-string effective)))))
+      (is (web-config-enabled-p web))
+      (is (equal '("example.test" "other.test")
+                 (web-config-allowed-domains web)))
+      (is (equal '("bad.test") (web-config-denied-domains web)))
+      (is (= 2 (web-config-max-redirects web)))
+      (is (= 1024 (web-config-max-bytes web)))
+      (is (= 7 (web-config-max-pdf-pages web)))
+      (is (= 5 (web-config-timeout web)))
+      (is (eq :tavily (web-config-search-backend web)))
+      (is (string= "https://api.example.test/search"
+                   (web-config-search-endpoint web)))
+      (is (string= "M20_SEARCH_KEY" (web-config-search-api-key-env web)))
+      (is (not (web-config-allow-private-network-p web)))
+      (is (search ":SEARCH-API-KEY-ENV" printed))
+      (is (search "M20_SEARCH_KEY" printed)))
+    (flet ((invalid-web (&rest arguments)
+             (signals builtin-tool-error
+               (apply #'make-web-config arguments))))
+      (invalid-web :max-redirects 99)
+      (invalid-web :allowed-domains '("bad/domain"))
+      (invalid-web :search-backend :tavily)
+      (invalid-web :search-api-key-env "NOT VALID")
+      (invalid-web :search-backend :brave
+                   :search-endpoint "https://api.brave.test/search"))
+    (is (eq :none
+            (web-config-search-backend
+             (make-web-config :enabled-p t :search-backend :none))))
+    (is (not (web-config-enabled-p
+              (make-web-config :enabled-p nil))))
+    (is (eq :brave
+            (web-config-search-backend
+             (make-web-config :search-backend :brave
+                              :search-endpoint "https://api.brave.test/search"
+                              :search-api-key-env "M20_BRAVE_KEY"))))))
 
 (test m20-web-fetch-search-policy-redirects-and-bounds
   (session-with-temp-dir (directory)

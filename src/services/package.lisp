@@ -78,6 +78,7 @@
                 #:management-error-reason
                 #:profile-composition
                 #:profile-composition-name
+                #:profile-composition-patch-paths
                 #:profile-composition-effective
                 #:profile-composition-plugin-tree
                 #:profile-composition-plugin-tree-explicit-p
@@ -126,28 +127,13 @@
                 #:runtime-config-sandbox-mode
                 #:runtime-config-approval-policy
                 #:runtime-config-allow-network-p
-                #:runtime-config-mcp-servers
-                #:runtime-config-lsp-servers
                 #:runtime-config-subagent-max-active
                 #:runtime-config-subagent-max-depth
                 #:runtime-config-enabled-tools
                 #:runtime-config-disabled-tools
-                #:runtime-config-web
                 #:runtime-config-terminal
                 #:runtime-config-run-code
                 #:runtime-config-worktrees
-                #:runtime-config-context-window
-                #:runtime-config-output-reserve
-                #:runtime-config-pressure-threshold
-                #:runtime-config-critical-threshold
-                #:runtime-config-keep-recent-turns
-                #:runtime-config-keep-recent-events
-                #:runtime-config-prune-tool-results-p
-                #:runtime-config-keep-recent-tool-results
-                #:runtime-config-max-summary-chars
-                #:runtime-config-spill-max-inline-bytes
-                #:runtime-config-spill-preview-bytes
-                #:runtime-config-spill-enabled-p
                 #:runtime-config-artifact-directory
                 #:runtime-config-attachment-directory
                 #:runtime-config-attachment-max-files
@@ -169,6 +155,7 @@
                 #:runtime-diagnostics
                 #:runtime-model-report
                 #:runtime-prompt-report
+                #:runtime-copy-provider-registry-if-missing
                 #:runtime-config-schema
                 #:runtime-error
                 #:invalid-runtime-config

@@ -28,7 +28,6 @@
                       :healthy
                       :degraded)
           :closed-p closed
-          :bundles (getf diagnostics :bundles)
           :diagnostics diagnostics
           :issues issues)))
 
@@ -156,7 +155,6 @@
             :plugins plugin-report
             :bootstrap bootstrap-diagnostics
             :composition (%composition-health-summary composition)
-            :bundles (runtime-bundle-report runtime)
             :issues sorted))))
 
 (defun runtime-reload-all (runtime &key (skills t) (mcp t) (lsp t))
@@ -176,7 +174,7 @@
          (failures (remove-if (lambda (result)
                                 (or (getf result :reloaded-p)
                                     (member (getf result :reason)
-                                            '(:not-configured :bundle-disabled)
+                                            '(:not-configured)
                                             :test #'eq)))
                               results)))
     (list :ok (null failures)
@@ -184,7 +182,7 @@
                            (every (lambda (result)
                                     (or (getf result :reloaded-p)
                                         (member (getf result :reason)
-                                                '(:not-configured :bundle-disabled)
+                                                '(:not-configured)
                                                 :test #'eq)))
                                   results)
                            t)
@@ -201,15 +199,8 @@
             (getf report :status))
     (let* ((runtime (getf report :runtime))
            (diagnostics (getf runtime :diagnostics))
-           (bundles (getf report :bundles))
            (kernel (getf report :kernel))
            (plugins (getf report :plugins)))
-      (when bundles
-        (format stream "Bundles enabled: ~{~A~^, ~}~%"
-                (getf bundles :enabled))
-        (when (getf bundles :disabled)
-          (format stream "Bundles disabled: ~{~A~^, ~}~%"
-                  (getf bundles :disabled))))
       (format stream "Tools: ~D registered~%"
               (length (or (getf (getf diagnostics :tools) :registered) '())))
       (when (getf diagnostics :mcp)

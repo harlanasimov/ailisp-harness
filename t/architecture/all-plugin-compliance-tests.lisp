@@ -205,41 +205,32 @@
   "Replaceable core component constructors checked by AP6-05.")
 
 (defparameter *ap6-direct-constructor-allowlist*
-  '(("DEFAULT-SECURITY-MANAGER"
+  '(
+    ("DEFAULT-SECURITY-MANAGER"
       "src/execution/adapters/execution.lisp"
       "src/execution/core/service.lisp"
-      "src/runtime/defaults.lisp"
-      "src/runtime/runtime.lisp"
       "src/security/model.lisp"
       "src/security/pipeline.lisp"
       "src/tools/boundaries.lisp"
       "src/tools/executor.lisp"
       "src/tools/pipeline.lisp")
     ("MAKE-ADVANCED-EXECUTION"
-      "src/execution/adapters/plugin.lisp"
-      "src/runtime/defaults.lisp")
-    ("MAKE-AGENT-MANAGER"
-      "src/agent/lifecycle/plugin.lisp"
-      "src/runtime/defaults.lisp")
-    ("MAKE-AGENT-REGISTRY"
-      "src/agent/lifecycle/manager.lisp"
-      "src/agent/lifecycle/plugin.lisp")
+      "src/execution/adapters/plugin.lisp")
     ("MAKE-AGENT"
       "src/control/host-agent.lisp"
       "src/orchestration/subagent-local-provider.lisp"
       "src/orchestration/subagent.lisp")
+    ("MAKE-AGENT-MANAGER"
+      "src/agent/lifecycle/plugin.lisp")
+    ("MAKE-AGENT-REGISTRY"
+      "src/agent/lifecycle/manager.lisp"
+      "src/agent/lifecycle/plugin.lisp")
     ("MAKE-ATTACHMENT-STORE"
-      "src/builtins/catalog.lisp"
-      "src/runtime/defaults.lisp")
+      "src/builtins/catalog.lisp")
     ("MAKE-COMPACTION-POLICY"
       "src/agent/context-bridge/governor.lisp"
       "src/agent/context/compaction.lisp"
-      "src/agent/context/plugin.lisp"
-      "src/runtime/config.lisp"
-      "src/runtime/runtime.lisp")
-    ("MAKE-CONTEXT-GOVERNOR"
-      "src/agent/context-bridge/plugin.lisp"
-      "src/runtime/runtime-report.lisp")
+      "src/agent/context/plugin.lisp")
     ("MAKE-CONTEXT"
       "src/agent/lifecycle/registry.lisp"
       "src/agent/lifecycle/run.lisp"
@@ -249,6 +240,9 @@
       "src/kernel/kernel.lisp"
       "src/orchestration/subagent-runtime.lisp"
       "src/orchestration/subagent.lisp")
+    ("MAKE-CONTEXT-GOVERNOR"
+      "src/agent/context-bridge/plugin.lisp"
+      "src/runtime/runtime-report.lisp")
     ("MAKE-CONTROL-HOST"
       "src/services/host-composition.lisp")
     ("MAKE-CONTROL-PLANE"
@@ -260,8 +254,7 @@
       "src/execution/core/service.lisp"
       "src/tools/boundaries.lisp")
     ("MAKE-FILE-CONTENT-STORE"
-      "src/content/plugin.lisp"
-      "src/runtime/defaults.lisp")
+      "src/content/plugin.lisp")
     ("MAKE-FILE-SESSION-BACKEND"
       "src/application/sessions.lisp"
       "src/runtime/runtime.lisp"
@@ -269,18 +262,13 @@
     ("MAKE-KERNEL"
       "src/boot/bootstrap.lisp")
     ("MAKE-LSP-MANAGER"
-      "src/integrations/plugin.lisp"
-      "src/runtime/runtime-report.lisp"
-      "src/runtime/runtime.lisp")
+      "src/integrations/plugin.lisp")
     ("MAKE-MCP-MANAGER"
-      "src/integrations/plugin.lisp"
-      "src/runtime/runtime-report.lisp"
-      "src/runtime/runtime.lisp")
+      "src/integrations/plugin.lisp")
     ("MAKE-MEMORY-CONTENT-STORE"
       "src/agent/context-bridge/governor.lisp"
       "src/builtins/catalog.lisp"
-      "src/content/plugin.lisp"
-      "src/runtime/defaults.lisp")
+      "src/content/plugin.lisp")
     ("MAKE-MEMORY-SESSION-BACKEND"
       "src/application/sessions.lisp"
       "src/control/host.lisp"
@@ -291,11 +279,9 @@
     ("MAKE-MODEL-GATEWAY"
       "src/llm/gateway-api.lisp"
       "src/llm/plugin.lisp"
-      "src/runtime/agent-scope.lisp"
-      "src/runtime/defaults.lisp")
+      "src/runtime/agent-scope.lisp")
     ("MAKE-ORCHESTRATION-RUNTIME"
-      "src/product-adapter/plugin.lisp"
-      "src/runtime/runtime.lisp")
+      "src/product-adapter/plugin.lisp")
     ("MAKE-PLUGIN-CATALOG"
       "src/boot/bootstrap.lisp"
       "src/management/plugins.lisp")
@@ -306,14 +292,14 @@
       "src/services/application.lisp")
     ("MAKE-PROMPT-SECTION-REGISTRY"
       "src/agent/context/plugin.lisp"
-      "src/runtime/agent-scope.lisp"
-      "src/runtime/defaults.lisp")
+      "src/runtime/agent-scope.lisp")
     ("MAKE-PROVIDER-REGISTRY"
       "src/llm/plugin.lisp"
       "src/llm/providers/config.lisp"
       "src/llm/routing.lisp"
       "src/orchestration/subagent.lisp"
-      "src/runtime/agent-scope.lisp")
+      "src/runtime/agent-scope.lisp"
+      "src/runtime/runtime-report.lisp")
     ("MAKE-RUNTIME-CONFIG"
       "src/runtime/runtime.lisp"
       "src/services/host-composition.lisp")
@@ -322,23 +308,18 @@
       "src/security/plugin.lisp")
     ("MAKE-SKILL-CATALOG"
       "src/runtime/agent-scope.lisp"
-      "src/runtime/runtime.lisp"
       "src/skills/plugin.lisp")
     ("MAKE-SPILL-POLICY"
       "src/agent/context-bridge/governor.lisp"
       "src/agent/context/plugin.lisp"
-      "src/content/content-store.lisp"
-      "src/runtime/config.lisp"
-      "src/runtime/runtime.lisp")
+      "src/content/content-store.lisp")
     ("MAKE-SUBAGENT-MANAGER"
-      "src/orchestration/plugin.lisp"
-      "src/runtime/runtime.lisp")
+      "src/orchestration/plugin.lisp")
     ("MAKE-TOOL-EXECUTOR"
       "src/agent/agent.lisp"
       "src/control/host-agent.lisp"
       "src/orchestration/subagent.lisp"
       "src/product-adapter/job-task-tools.lisp"
-      "src/runtime/defaults.lisp"
       "src/skills/skill-catalog.lisp"
       "src/tools/plugin.lisp")
     ("MAKE-TOOL-REGISTRY"
@@ -347,8 +328,8 @@
       "src/orchestration/subagent-local-provider.lisp"
       "src/orchestration/subagent.lisp"
       "src/runtime/agent-scope.lisp"
-      "src/runtime/defaults.lisp"
-      "src/tools/plugin.lisp")))
+      "src/tools/plugin.lisp"))
+  "Replaceable core component constructors mapped to reviewed source sites.")
 
 (defun %ap6-walk-constructor-calls (form relative constructors acc)
   (if (atom form)
@@ -398,7 +379,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 111 (length actual)))
+    (is (= 90 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

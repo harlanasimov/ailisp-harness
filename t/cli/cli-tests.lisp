@@ -175,7 +175,7 @@
                      (make-provider-registry :providers (list provider)))
                     context))
          (backend (make-memory-session-backend))
-         (profile (ailh-services:make-headless-profile
+         (profile (make-headless-profile
                    :id "test"
                    :context context
                    :session-backend backend

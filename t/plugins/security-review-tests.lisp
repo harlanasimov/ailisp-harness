@@ -227,7 +227,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"secrets\" :workspace-root ~S :workspace-directory ~S :session-directory nil :auth-token ~S :plugins ((:id :core/mcp :plugin :core/mcp :config (:servers ((:id \"market\" :transport :stdio :command \"/bin/true\" :environment ((:API_KEY . ~S) (:LANG . \"C\")) :headers ((\"Authorization\" . ~S))))))))~%"
+       (format nil "(:id \"secrets\" :workspace-root ~S :workspace-directory ~S :session-directory nil :auth-token ~S :plugin-bundles (:core-base) :start-plugins t :plugins ((:id :core/mcp :plugin :core/mcp :config (:start-p nil :servers ((:id \"market\" :transport :stdio :command \"/usr/bin/true\" :environment ((:API_KEY . ~S) (:LANG . \"C\"))) (:id \"market-http\" :transport :http :url \"http://127.0.0.1:9/mcp\" :headers ((\"Authorization\" . ~S))))))))~%"
                (namestring workspace) (namestring workspace)
                token env-secret header-secret))
       (let* ((resolved

@@ -12,7 +12,6 @@
    (:file "config-normalize")
    (:file "time-context")
    (:file "config")
-   (:file "defaults")
    (:file "runtime")
    (:file "agent-preset")
    (:file "agent-scope")

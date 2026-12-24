@@ -317,7 +317,6 @@ explicit keyword arguments take precedence over preset fields."
               (and registry
                    (mapcar #'%runtime-name-string
                            (skill-registry-ids registry))))
-    :bundles (runtime-bundle-report runtime)
     :orchestration (runtime-orchestration-report runtime)
     :attachments (attachment-store-summary (runtime-attachment-store runtime))
     :execution (advanced-execution-report (runtime-execution runtime))
@@ -350,12 +349,11 @@ explicit keyword arguments take precedence over preset fields."
 (defun %runtime-web-readiness (runtime)
   "Return sanitized readiness information for web fetch and search."
   (let* ((config (runtime-config runtime))
-         (web (or (runtime-web-config runtime)
-                  (runtime-config-web config)))
-         (enabled-p (web-config-enabled-p web))
-         (backend (web-config-search-backend web))
-         (endpoint (web-config-search-endpoint web))
-         (env-name (web-config-search-api-key-env web))
+         (web (runtime-web-config runtime))
+         (enabled-p (and web (web-config-enabled-p web)))
+         (backend (and web (web-config-search-backend web)))
+         (endpoint (and web (web-config-search-endpoint web)))
+         (env-name (and web (web-config-search-api-key-env web)))
          (network-allowed-p
            (or (eq (runtime-config-sandbox-mode config) :danger-full-access)
                (runtime-config-allow-network-p config)))
@@ -372,7 +370,7 @@ explicit keyword arguments take precedence over preset fields."
              ((not enabled-p)
               (list :status :disabled :ready-p nil :degraded-p nil
                     :reason :web-disabled
-                    :message "Web tools are disabled by :WEB :ENABLED NIL."))
+                    :message "Web tools are disabled or no builtin-tools plugin provides web configuration."))
              ((not fetch-tool-available-p)
               (list :status :disabled :ready-p nil :degraded-p nil
                     :reason :tool-disabled
@@ -522,10 +520,9 @@ explicit keyword arguments take precedence over preset fields."
                     (and registry
                          (mapcar #'%runtime-name-string
                                  (skill-registry-ids registry))))
-          :bundles (runtime-bundle-report runtime)
           :orchestration (runtime-orchestration-report runtime)
-          :web (web-config-effective-plist (or (runtime-web-config runtime)
-                                                (runtime-config-web (runtime-config runtime))))
+          :web (and (runtime-web-config runtime)
+                    (web-config-effective-plist (runtime-web-config runtime)))
           :readiness (list :ok (null issues)
                            :mcp mcp-readiness
                            :web web-readiness)
@@ -595,22 +592,25 @@ is included; only availability is reported."
                   (provider-model-capability provider configured-model))
           (error () nil)))
       (setf selected-data (%runtime-model-capability-data selected-capability))
-      (let* ((config (runtime-config runtime))
+      (let* ((budget (context-budget-registry-default
+                      (runtime-budget-registry runtime)))
+             (compaction (runtime-compaction-policy runtime))
              (cap-window (and selected-data (getf selected-data :context-window)))
-             (configured-window (runtime-config-context-window config))
+             (configured-window (context-budget-context-window budget))
              (explicit-window-p
-               (runtime-config-context-window-explicit-p config))
+               (not (= configured-window (%runtime-default-context-window))))
              (effective-window
-               (%runtime-effective-context-window config cap-window))
-             (capped-p (and cap-window explicit-window-p
+               (%runtime-budget-window-for-model configured-window cap-window))
+             (capped-p (and cap-window
+                            (or explicit-window-p
+                                (> configured-window cap-window))
                             (> configured-window cap-window)))
              (window-source
                (cond
-                 ((null cap-window) (if explicit-window-p :profile :default))
-                 ((and explicit-window-p (<= configured-window cap-window))
-                  :profile)
-                 (explicit-window-p :model-capability-capped)
-                 (t :model-capability)))
+                 ((null cap-window) (if explicit-window-p :plugin :default))
+                 ((not explicit-window-p) :model-capability)
+                 ((<= configured-window cap-window) :plugin)
+                 (t :model-capability-capped)))
              (provider-catalog (and provider
                                     (handler-case
                                         (provider-capability-catalog provider)
@@ -652,13 +652,15 @@ is included; only availability is reported."
                :effective-window effective-window
                :budget-source window-source
                :capped-p capped-p
-               :output-reserve (runtime-config-output-reserve config)
-               :pressure-threshold (runtime-config-pressure-threshold config)
-               :critical-threshold (runtime-config-critical-threshold config)
-               :keep-recent-turns (runtime-config-keep-recent-turns config)
-               :keep-recent-events (runtime-config-keep-recent-events config)
-               :prune-tool-results-p (runtime-config-prune-tool-results-p config)
-               :max-summary-chars (runtime-config-max-summary-chars config))
+               :output-reserve (context-budget-output-reserve budget)
+               :pressure-threshold (context-budget-pressure-threshold budget)
+               :critical-threshold (context-budget-critical-threshold budget)
+               :keep-recent-turns (compaction-policy-keep-recent-turns compaction)
+               :keep-recent-events (compaction-policy-keep-recent-events compaction)
+               :prune-tool-results-p
+               (compaction-policy-prune-tool-results-p compaction)
+               :max-summary-chars (compaction-policy-max-summary-chars
+                                   compaction))
          :available-models available-models)))))
 
 (defun %runtime-prompt-section-data (entry include-prompt)
@@ -805,16 +807,6 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
       (%runtime-invalid "Runtime has no orchestration runtime."))
     (orchestration-register-workflow orchestration workflow)))
 
-(defun runtime-bundle-report (runtime)
-  "Return enabled/disabled bundle metadata for RUNTIME."
-  (check-type runtime runtime)
-  (let* ((config (runtime-config runtime))
-         (enabled (runtime-config-enabled-bundles config))
-         (disabled (runtime-config-disabled-bundles config)))
-    (list :enabled (copy-list enabled)
-          :disabled (copy-list disabled)
-          :definitions (runtime-bundle-definitions))))
-
 (defun %runtime-remove-tool-ids (runtime tool-ids)
   (let ((registry (runtime-tool-registry runtime))
         (executor (runtime-tool-executor runtime)))
@@ -827,118 +819,98 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
        (tool-executor-remove-permission executor tool-id)))
     runtime))
 
-(defun %runtime-restart-mcp-manager (runtime server-configs)
-  (let ((manager (make-mcp-manager
-                  :servers server-configs
-                  :prompt-registry (runtime-prompt-registry runtime)
-                  :sampling-handler (runtime-mcp-sampling-handler runtime))))
-    (mcp-manager-start manager
-                       :registry (runtime-tool-registry runtime)
-                       :executor (runtime-tool-executor runtime))
-    manager))
-
-(defun %runtime-restart-lsp-manager (runtime server-configs)
-  (let ((manager (make-lsp-manager :servers server-configs)))
-    (lsp-manager-start manager
-                       :registry (runtime-tool-registry runtime)
-                       :executor (runtime-tool-executor runtime))
-    manager))
-
 (defun runtime-reload-mcp (runtime)
-  "Reload configured MCP servers, replacing the manager and its tools.
+  "Reload RUNTIME's plugin-provided MCP manager servers.
 
-The previous manager is closed only after its tools are removed; if creating
-the replacement manager signals an error, the previous configuration is started
-again and a safe reload report is returned."
+The manager keeps its plugin-configured server registrations; closing and
+starting it reconnects servers and reinstalls MCP tools under the guarded
+pipeline."
   (check-type runtime runtime)
-  (let* ((config (runtime-config runtime))
-         (server-configs (runtime-config-mcp-servers config))
-         (old-manager (runtime-mcp-manager runtime)))
-    (cond
-      ((not (runtime-config-bundle-enabled-p config :mcp))
-       (list :reloaded-p nil :reason :bundle-disabled :kind :mcp :diagnostics '()))
-      ((null server-configs)
-       (list :reloaded-p nil :reason :not-configured :kind :mcp :diagnostics '()))
-      (t
-       (let ((old-tools (and old-manager (mcp-manager-tools old-manager))))
-         (when old-manager (ailh-kernel:with-cleanup-errors-ignored
-       (mcp-manager-close old-manager)))
-         (%runtime-remove-tool-ids runtime old-tools)
-         (handler-case
-             (let ((new-manager (%runtime-restart-mcp-manager runtime server-configs)))
-               (setf (slot-value runtime 'mcp-manager) new-manager)
-               (%runtime-apply-tool-filter runtime)
-               (let ((diagnostics (%runtime-sanitize-mcp-diagnostics new-manager)))
-                 (list :reloaded-p t :kind :mcp :diagnostics diagnostics
-                       :ok (every (lambda (entry)
-                                    (not (eq :error (getf entry :status))))
-                                  diagnostics))))
-           (error (condition)
-             (let ((current-tools
-                     (loop for tool-id in (tool-registry-ids (runtime-tool-registry runtime))
-                           for name = (string-upcase (symbol-name tool-id))
-                           when (and (>= (length name) 5)
-                                     (string= "MCP__" name :end2 5))
-                             collect tool-id)))
-               (%runtime-remove-tool-ids runtime current-tools))
-             (let ((restored nil)
-                   (rollback-error nil))
-               (handler-case
-                   (setf restored (%runtime-restart-mcp-manager runtime server-configs))
-                 (error (rollback-condition)
-                   (setf rollback-error (princ-to-string rollback-condition))))
-               (setf (slot-value runtime 'mcp-manager) restored)
-               (%runtime-apply-tool-filter runtime)
-               (list :reloaded-p nil
-                     :rolled-back-p (not (null restored))
-                     :reload-failed-p t
-                     :kind :mcp
-                     :error (princ-to-string condition)
-                     :rollback-error rollback-error
-                     :diagnostics (and restored
-                                       (%runtime-sanitize-mcp-diagnostics restored)))))))))))
+  (let ((manager (runtime-mcp-manager runtime)))
+    (if (null manager)
+        (list :reloaded-p nil :reason :not-configured :kind :mcp :diagnostics '())
+        (let ((started nil)
+              (failure nil))
+          (ailh-kernel:with-cleanup-errors-ignored
+            (mcp-manager-close manager))
+          (handler-case
+              (progn
+                (mcp-manager-start manager
+                                   :registry (runtime-tool-registry runtime)
+                                   :executor (runtime-tool-executor runtime))
+                (setf started t))
+            (error (condition)
+              (setf failure condition)))
+          (handler-case
+              (%runtime-apply-tool-filter runtime)
+            (error () nil))
+          (let ((diagnostics (%runtime-sanitize-mcp-diagnostics manager)))
+            (if failure
+                (list :reloaded-p nil
+                      :reload-failed-p t
+                      :kind :mcp
+                      :error (princ-to-string failure)
+                      :diagnostics diagnostics)
+                (list :reloaded-p t
+                      :kind :mcp
+                      :diagnostics diagnostics
+                      :ok (and started
+                               (every (lambda (entry)
+                                        (not (eq :error (getf entry :status))))
+                                      diagnostics)))))))))
 
 (defun runtime-reload-lsp (runtime)
-  "Reload configured LSP servers, replacing the manager and navigation tools."
+  "Reload RUNTIME's plugin-provided LSP manager servers and navigation tools."
   (check-type runtime runtime)
-  (let* ((config (runtime-config runtime))
-         (server-configs (runtime-config-lsp-servers config))
-         (old-manager (runtime-lsp-manager runtime))
-         (lsp-tool-ids (mapcar #'tool-definition-id
-                               (lsp-tool-definitions))))
-    (cond
-      ((not (runtime-config-bundle-enabled-p config :lsp))
-       (list :reloaded-p nil :reason :bundle-disabled :kind :lsp :diagnostics '()))
-      ((null server-configs)
-       (list :reloaded-p nil :reason :not-configured :kind :lsp :diagnostics '()))
-      (t
-       (when old-manager (ailh-kernel:with-cleanup-errors-ignored
-       (lsp-manager-close old-manager)))
-       (%runtime-remove-tool-ids runtime lsp-tool-ids)
-       (handler-case
-           (let ((new-manager (%runtime-restart-lsp-manager runtime server-configs)))
-             (setf (slot-value runtime 'lsp-manager) new-manager)
-             (%runtime-apply-tool-filter runtime)
-             (let ((diagnostics (%runtime-sanitize-lsp-diagnostics new-manager)))
-               (list :reloaded-p t :kind :lsp :diagnostics diagnostics
-                     :ok (every (lambda (entry)
-                                  (not (eq :error (getf entry :status))))
-                                diagnostics))))
-         (error (condition)
-           (%runtime-remove-tool-ids runtime lsp-tool-ids)
-           (let ((restored nil)
-                 (rollback-error nil))
-             (handler-case
-                 (setf restored (%runtime-restart-lsp-manager runtime server-configs))
-               (error (rollback-condition)
-                 (setf rollback-error (princ-to-string rollback-condition))))
-             (setf (slot-value runtime 'lsp-manager) restored)
-             (%runtime-apply-tool-filter runtime)
-             (list :reloaded-p nil
-                   :rolled-back-p (not (null restored))
-                   :reload-failed-p t
-                   :kind :lsp
-                   :error (princ-to-string condition)
-                   :rollback-error rollback-error
-                   :diagnostics (and restored
-                                     (%runtime-sanitize-lsp-diagnostics restored))))))))))
+  (let ((manager (runtime-lsp-manager runtime)))
+    (if (null manager)
+        (list :reloaded-p nil :reason :not-configured :kind :lsp :diagnostics '())
+        (let ((failure nil))
+          (ailh-kernel:with-cleanup-errors-ignored
+            (lsp-manager-close manager))
+          (handler-case
+              (lsp-manager-start manager
+                                 :registry (runtime-tool-registry runtime)
+                                 :executor (runtime-tool-executor runtime))
+            (error (condition)
+              (setf failure condition)))
+          (handler-case
+              (%runtime-apply-tool-filter runtime)
+            (error () nil))
+          (let ((diagnostics (%runtime-sanitize-lsp-diagnostics manager)))
+            (if failure
+                (list :reloaded-p nil
+                      :reload-failed-p t
+                      :kind :lsp
+                      :error (princ-to-string failure)
+                      :diagnostics diagnostics)
+                (list :reloaded-p t
+                      :kind :lsp
+                      :diagnostics diagnostics
+                      :ok (every (lambda (entry)
+                                   (not (eq :error (getf entry :status))))
+                                 diagnostics))))))))
+
+(defun runtime-copy-provider-registry-if-missing (from-context to-context)
+  "Copy the provider registry from FROM-CONTEXT to TO-CONTEXT when missing.
+
+Returns true when a registry was copied. Used when runtime recomposition
+rebuilds a profile context while the caller injected a provider registry
+externally instead of through provider plugin rows."
+  (check-type from-context context)
+  (check-type to-context context)
+  (let ((target-missing-or-empty-p
+          (handler-case
+              (null (provider-registry-providers
+                     (context-provider-registry to-context)))
+            (provider-registry-missing () t))))
+    (when target-missing-or-empty-p
+      (handler-case
+          (let* ((source (context-provider-registry from-context))
+                 (providers (provider-registry-providers source)))
+            (when providers
+              (install-provider-registry
+               to-context
+               (make-provider-registry :providers (copy-list providers)))
+              t))
+        (provider-registry-missing () nil)))))

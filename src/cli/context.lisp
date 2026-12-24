@@ -57,12 +57,14 @@
         (resolve-service-profile options supplied-profile)
       (when (and owned-runtime context (cli-context-track-runtimes-p context))
         (pushnew owned-runtime (cli-context-owned-runtimes context) :test #'eq))
-      (when (and context
-                 (null supplied-profile)
-                 (headless-profile-bootstrap-host profile))
-        (pushnew (headless-profile-bootstrap-host profile)
-                 (cli-context-owned-hosts context)
-                 :test #'eq))
+      (let ((host (headless-profile-bootstrap-host profile))
+            (supplied-host (and supplied-profile
+                                (headless-profile-bootstrap-host
+                                 supplied-profile))))
+        (when (and context host
+                   (or (null supplied-profile)
+                       (not (eq host supplied-host))))
+          (pushnew host (cli-context-owned-hosts context) :test #'eq)))
       profile)))
 
 (defun %make-cli-service (context profile &key require-auth)

@@ -329,7 +329,7 @@
              (is (= 4096 (getf (getf report :context) :effective-window)))
              (is (getf (getf report :context) :configured-explicit-p))
              (is (= 64000 (getf (getf report :context) :model-context-window)))
-             (is (eq :profile (getf (getf report :context) :budget-source)))
+             (is (eq :plugin (getf (getf report :context) :budget-source)))
              (is (not (getf (getf report :context) :capped-p)))
              (is (not (getf report :credential-available-p)))
              (is (equal (list "oa-model") (getf report :available-models)))))

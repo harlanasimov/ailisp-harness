@@ -220,7 +220,7 @@
              (is (search "PROMPT-REGISTRY" (princ-to-string caught))))
         (ap501-shutdown-profile loaded)))))
 
-(test runtime-service-registry-validates-types-and-falls-back-when-empty
+(test runtime-service-registry-validates-types-and-fails-closed-when-empty
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (wrong-registry (ailh-kernel:make-service-registry))
@@ -245,27 +245,21 @@
           (ailh-runtime:make-runtime
            :context (make-context)
            :config config
-           :service-registry wrong-registry
-           :start-managers nil)
+           :service-registry wrong-registry)
         (ailh-runtime:invalid-runtime-config (caught)
           (setf condition caught)))
       (is (not (null condition)))
       (is (search ":PROMPT-REGISTRY"
                   (string-upcase
                    (ailh-runtime:runtime-error-reason condition))))
-      (let ((runtime nil))
-        (unwind-protect
-             (progn
-               (setf runtime
-                     (ailh-runtime:make-runtime
-                      :context (make-context)
-                      :config config
-                      :service-registry empty-registry
-                      :start-managers nil))
-               (is (typep runtime 'ailh-runtime:runtime))
-               (is (not (null (runtime-prompt-registry runtime))))
-               (is (not (null (runtime-content-store runtime))))
-               (is (not (null (runtime-tool-registry runtime)))))
-          (when runtime
-            (ailh-kernel:with-cleanup-errors-ignored
-              (runtime-close runtime))))))))
+      (handler-case
+          (progn
+            (ailh-runtime:make-runtime
+             :context (make-context)
+             :config config
+             :service-registry empty-registry)
+            (is nil "Expected missing core services to fail closed."))
+        (ailh-runtime:invalid-runtime-config (caught)
+          (is (search ":PROMPT-REGISTRY"
+                      (string-upcase
+                       (ailh-runtime:runtime-error-reason caught)))))))))

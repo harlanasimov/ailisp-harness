@@ -243,7 +243,6 @@ Secret values are redacted; profile composition accessors retain real values."
      (append (config-schema-domain-plists registry :profile-management)
              (config-schema-domain-plists registry :profile-control))
      :runtime (runtime-config-schema)
-     :bundles (runtime-bundle-definitions)
      :plugin-bundles (ailh-boot:core-plugin-catalog-bundles
                       (ailh-boot:default-core-plugin-catalog))
      :compositions
