@@ -28,6 +28,8 @@
    (mode-launchers :initform (make-hash-table :test #'eq)
                    :reader %bootstrap-host-mode-launchers)
    (host-services :initform '() :accessor %bootstrap-host-host-services)
+   (trusted-plugins :initarg :trusted-plugins :initform '()
+                    :reader %bootstrap-host-trusted-plugins)
    (lock :initform (make-lock :name "bootstrap-host")
          :reader %bootstrap-host-lock))
   (:documentation "Capability-free bootstrap host owning a context, kernel, plugin catalog, plugin tree lifecycle, and host-mode launchers.
@@ -64,13 +66,32 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
                (make-context)))
          (resolved-kernel
            (or kernel
-               (make-kernel :context resolved-context :config config))))
+               (make-kernel :context resolved-context :config config)))
+         (raw-trusted
+           (cond
+             ((and (listp profile-plugin-tree)
+                   (config-plist-key-p profile-plugin-tree :trusted-plugins))
+              (getf profile-plugin-tree :trusted-plugins))
+             ((and (listp effective)
+                   (config-plist-key-p effective :trusted-plugins))
+              (getf effective :trusted-plugins))
+             (t nil)))
+         (trusted-plugins
+           (if raw-trusted
+               (%normalize-trusted-plugin-ids raw-trusted nil nil)
+               '())))
     (when (and kernel (not (eq resolved-context (kernel-context kernel))))
       (error 'bootstrap-error
              :reason "Bootstrap host CONTEXT must match the supplied KERNEL context."))
     (when (and core-catalog (not (typep core-catalog 'core-plugin-catalog)))
       (error 'invalid-core-plugin-catalog
              :reason "Bootstrap host core catalog must be a CORE-PLUGIN-CATALOG."))
+    (dolist (contract +protected-service-contracts+)
+      (kernel-register-protected-service
+       resolved-kernel
+       (getf contract :id)
+       :permission (getf contract :permission)
+       :contract-version (getf contract :contract-version)))
     (make-instance 'bootstrap-host
                    :context resolved-context
                    :kernel resolved-kernel
@@ -80,6 +101,7 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
                    :effective-profile effective
                    :profile-plugin-tree (and profile-plugin-tree
                                              (copy-tree profile-plugin-tree))
+                   :trusted-plugins trusted-plugins
                    :profile-path path
                    :composition composition-name
                    :plugin-directories (copy-list directories))))
@@ -105,6 +127,59 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
            :reason "Bootstrap host is in a failed state."))
   host)
 
+(defun bootstrap-host-trusted-plugin-ids (host)
+  "Return plugin ids explicitly trusted for protected services on HOST."
+  (check-type host bootstrap-host)
+  (copy-list (%bootstrap-host-trusted-plugins host)))
+
+(defun %tree-trusted-plugin-ids (tree)
+  (let ((raw (and (listp tree)
+                  (config-plist-key-p tree :trusted-plugins)
+                  (getf tree :trusted-plugins))))
+    (if raw (%normalize-trusted-plugin-ids raw nil nil) '())))
+
+(defun %validate-descriptor-protected-services
+    (descriptor trusted-external-p &key row-id binding-service-id)
+  (let* ((plugin-id (plugin-descriptor-id descriptor))
+         (built-in-p (eq (plugin-descriptor-source-type descriptor)
+                         +plugin-source-type-built-in+))
+         (trusted-p (or built-in-p trusted-external-p))
+         (contracts (plugin-descriptor-protected-services descriptor))
+         (binding-contract (and binding-service-id
+                                (protected-service-contract binding-service-id))))
+    (when (and binding-contract
+               (not (member binding-contract contracts :test #'equal)))
+      (setf contracts (append contracts (list binding-contract))))
+    (dolist (contract contracts)
+      (let ((service-id (getf contract :id))
+            (category (getf contract :category))
+            (permission (getf contract :permission)))
+        (unless (or built-in-p trusted-external-p)
+          (error 'bootstrap-protected-service-error
+                 :row-id row-id
+                 :plugin-id plugin-id
+                 :service-id service-id
+                 :category category
+                 :required-permission permission
+                 :trusted-p nil
+                 :reason
+                 (format nil "External plugin ~S cannot provide or replace protected service ~S without explicit profile :TRUSTED-PLUGINS authorization."
+                         plugin-id service-id)))
+        (unless (plugin-permission-satisfies-p
+                 (plugin-descriptor-permissions descriptor)
+                 permission)
+          (error 'bootstrap-protected-service-error
+                 :row-id row-id
+                 :plugin-id plugin-id
+                 :service-id service-id
+                 :category category
+                 :required-permission permission
+                 :trusted-p trusted-p
+                 :reason
+                 (format nil "Plugin ~S lacks required permission ~S for protected service ~S."
+                         plugin-id permission service-id)))))
+    (and (not built-in-p) trusted-external-p)))
+
 (defun bootstrap-load-plugins (host &key directories)
   "Discover and load plugins into HOST's plugin catalog and kernel.
 
@@ -125,9 +200,16 @@ is idempotent for already loaded plugin ids. Returns HOST."
             (catalog-register-descriptor catalog descriptor)))))
     (handler-case
         (dolist (descriptor (catalog-descriptors catalog))
-          (let ((id (plugin-descriptor-id descriptor)))
+          (let* ((id (plugin-descriptor-id descriptor))
+                 (trusted-external-p
+                   (and (member id (bootstrap-host-trusted-plugin-ids host)
+                                :test #'eq)
+                        t)))
             (unless (member id loaded :test #'eq)
-              (catalog-load-plugin catalog id :kernel kernel)
+              (%validate-descriptor-protected-services
+               descriptor trusted-external-p)
+              (catalog-load-plugin catalog id :kernel kernel
+                                   :trusted-p trusted-external-p)
               (push id loaded))))
       (error (condition)
         (setf (%bootstrap-host-loaded-plugin-ids host) loaded
@@ -174,6 +256,7 @@ assembled descriptors."
                       :reason (format nil "Built-in core plugin ~S conflicts with external descriptor in the host catalog." id)))
               ((null existing)
                (catalog-register-descriptor catalog descriptor)))
+            (%validate-descriptor-protected-services descriptor nil)
             (unless (member id loaded :test #'eq)
               (catalog-load-plugin catalog id :kernel kernel)
               (push id loaded))))
@@ -226,6 +309,7 @@ state."
                          (or (not (config-plist-key-p row :active-p))
                              (getf row :active-p))))
                   (bootstrap-plugin-tree-rows tree)))
+           (trusted-plugin-ids (%tree-trusted-plugin-ids tree))
            (ordered-rows
              (sort (copy-list rows)
                    #'string<
@@ -259,21 +343,33 @@ state."
                             :plugin-id plugin-id
                             :reason (format nil "Plugin row ~S references unknown plugin ~S."
                                             row-id plugin-id)))))
-                (unless (member plugin-id loaded :test #'eq)
-                  (handler-case
-                      (progn
-                        (catalog-load-plugin catalog plugin-id
-                                             :kernel kernel
-                                             :initargs config)
-                        (push plugin-id loaded))
-                    (bootstrap-plugin-tree-error (condition)
-                      (error condition))
-                    (error (condition)
-                      (error 'bootstrap-plugin-tree-error
-                             :row-id row-id
-                             :plugin-id plugin-id
-                             :reason (format nil "Could not load plugin ~S for row ~S: ~A"
-                                             plugin-id row-id condition)))))))
+                (let* ((descriptor (catalog-find-descriptor catalog plugin-id))
+                       (binding (getf row :service-binding))
+                       (binding-service-id (and binding (getf binding :service)))
+                       (trusted-external-p
+                         (and (member plugin-id trusted-plugin-ids :test #'eq) t)))
+                  (%validate-descriptor-protected-services
+                   descriptor trusted-external-p
+                   :row-id row-id
+                   :binding-service-id binding-service-id)
+                  (unless (member plugin-id loaded :test #'eq)
+                    (handler-case
+                        (progn
+                          (catalog-load-plugin catalog plugin-id
+                                               :kernel kernel
+                                               :initargs config
+                                               :trusted-p trusted-external-p)
+                          (push plugin-id loaded))
+                      (bootstrap-protected-service-error (condition)
+                        (error condition))
+                      (bootstrap-plugin-tree-error (condition)
+                        (error condition))
+                      (error (condition)
+                        (error 'bootstrap-plugin-tree-error
+                               :row-id row-id
+                               :plugin-id plugin-id
+                               :reason (format nil "Could not load plugin ~S for row ~S: ~A"
+                                               plugin-id row-id condition))))))))
             (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
             (when (member (bootstrap-host-state host) '(:created :plugins-loaded)
                           :test #'eq)

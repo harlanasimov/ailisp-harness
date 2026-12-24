@@ -2419,3 +2419,63 @@
     (is (search "profile-composition-plugin-tree" services-profile))
     (is (search "profile-composition-plugin-tree-explicit-p" services-profile))
     (is (search "#:bootstrap-activate-plugin-tree" services-package))))
+
+
+(test ap2-protected-service-boundaries
+  (let ((kernel-asd (%m29-read-file "ailh-kernel.asd"))
+        (kernel-package (%m29-read-file "src/kernel/package.lisp"))
+        (kernel-plugin (%m29-read-file "src/kernel/plugin.lisp"))
+        (kernel-loader (%m29-read-file "src/kernel/loader.lisp"))
+        (kernel-kernel (%m29-read-file "src/kernel/kernel.lisp"))
+        (kernel-protected (%m29-read-file "src/kernel/protected-services.lisp"))
+        (kernel-scopes (%m29-read-file "src/kernel/scopes.lisp"))
+        (kernel-helpers (%m29-read-file "src/kernel/plugin-helpers.lisp"))
+        (boot-asd (%m29-read-file "ailh-boot.asd"))
+        (boot-package (%m29-read-file "src/boot/package.lisp"))
+        (boot-protection (%m29-read-file "src/boot/service-protection.lisp"))
+        (boot-tree (%m29-read-file "src/boot/plugin-tree.lisp"))
+        (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
+        (boot-core-catalog (%m29-read-file "src/boot/core-catalog.lisp"))
+        (management-profile (%m29-read-file "src/management/profile.lisp"))
+        (management-plugins (%m29-read-file "src/management/plugins.lisp")))
+    (dolist (symbol '("#:plugin-descriptor-permissions"
+                      "#:kernel-register-protected-service"
+                      "#:kernel-protected-service-contract"
+                      "#:protected-service-violation"))
+      (is (search symbol kernel-package)
+          "kernel package must export protected service API ~A" symbol))
+    (is (search "permissions" kernel-plugin))
+    (is (search "trusted-p" kernel-plugin))
+    (is (search "%normalize-plugin-permissions" kernel-loader))
+    (is (search ":permissions" kernel-loader))
+    (is (search "protected-services" kernel-kernel))
+    (is (search "\"protected-services\"" kernel-asd))
+    (is (search "%enforce-protected-service-provision" kernel-protected))
+    (is (search "%enforce-protected-service-provision" kernel-scopes))
+    (is (search "%enforce-protected-service-provision" kernel-helpers))
+    (is (search "\"service-protection\"" boot-asd))
+    (dolist (symbol '("#:bootstrap-protected-service-error"
+                      "#:+protected-service-contracts+"
+                      "#:protected-service-contract"
+                      "#:protected-service-p"
+                      "#:plugin-permission-p"
+                      "#:plugin-permission-satisfies-p"
+                      "#:plugin-descriptor-protected-services"
+                      "#:bootstrap-plugin-tree-trusted-plugins"
+                      "#:bootstrap-host-trusted-plugin-ids"))
+      (is (search symbol boot-package)
+          "boot package must export protected service API ~A" symbol))
+    (dolist (service '(":security-manager" ":execution-service"
+                       ":approval-service" ":policy-service"
+                       ":session-persistence"))
+      (is (search service boot-protection)
+          "protected service contracts must cover ~A" service))
+    (is (search "trusted-plugins" boot-tree))
+    (is (search "protected-service-contract" boot-tree))
+    (is (search "kernel-register-protected-service" boot-bootstrap))
+    (is (search "bootstrap-host-trusted-plugin-ids" boot-bootstrap))
+    (is (search "permissions" boot-core-catalog))
+    (is (search ":trusted-plugins" management-profile))
+    (is (search ":protected-services" management-plugins))
+    (is (search ":missing-protected-service-permission" management-plugins))
+    (is (search ":protected-service-authorization-required" management-plugins))))

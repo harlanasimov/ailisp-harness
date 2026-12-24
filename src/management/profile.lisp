@@ -22,7 +22,9 @@
         (config-field-spec :plugin-bundles :list :allow-nil t
            :description "Built-in core plugin bundles selected for the effective plugin tree.")
         (config-field-spec :disabled-plugin-bundles :list :allow-nil t
-           :description "Built-in core plugin bundles disabled from the effective plugin tree.")))
+           :description "Built-in core plugin bundles disabled from the effective plugin tree.")
+        (config-field-spec :trusted-plugins :list :allow-nil t
+           :description "External plugin ids explicitly trusted to provide or replace protected services.")))
 (register-default-config-domain :profile-control
   :description "Profile composition control keys removed from effective runtime values."
   :fields

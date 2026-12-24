@@ -46,7 +46,8 @@
 These manifests are compiled into the bootstrap host so built-in plugins are
 discoverable without user plugin directories. External manifests cannot claim
 the :BUILT-IN source type."
-  (flet ((manifest (id factory description &key depends-on)
+  (flet ((manifest (id factory description &key depends-on
+                                             service-contracts permissions)
            (append
             (list :id id
                   :system "ailh-runtime"
@@ -57,42 +58,59 @@ the :BUILT-IN source type."
                   :manifest-version 1
                   :source-type +plugin-source-type-built-in+)
             (when depends-on
-              (list :depends-on (copy-list depends-on))))))
+              (list :depends-on (copy-list depends-on)))
+            (when service-contracts
+              (list :service-contracts (copy-tree service-contracts)))
+            (when permissions
+              (list :permissions (copy-list permissions))))))
     (list
      (manifest :core/prompt-registry
                "AILH-RUNTIME:MAKE-CORE-PROMPT-REGISTRY-PLUGIN"
-               "Built-in core prompt registry capability plugin.")
+               "Built-in core prompt registry capability plugin."
+               :service-contracts '((:id :prompt-registry :version "1.0")))
      (manifest :core/content-store
                "AILH-RUNTIME:MAKE-CORE-CONTENT-STORE-PLUGIN"
-               "Built-in core content store capability plugin.")
+               "Built-in core content store capability plugin."
+               :service-contracts '((:id :content-store :version "1.0")))
      (manifest :core/attachment-store
                "AILH-RUNTIME:MAKE-CORE-ATTACHMENT-STORE-PLUGIN"
-               "Built-in core attachment store capability plugin.")
+               "Built-in core attachment store capability plugin."
+               :service-contracts '((:id :attachment-store :version "1.0")))
      (manifest :core/security-manager
                "AILH-RUNTIME:MAKE-CORE-SECURITY-MANAGER-PLUGIN"
-               "Built-in core security manager capability plugin.")
+               "Built-in core security manager capability plugin."
+               :service-contracts '((:id :security-manager :version "1.0"))
+               :permissions '(:security :policy :approval))
      (manifest :core/execution-service
                "AILH-RUNTIME:MAKE-CORE-EXECUTION-SERVICE-PLUGIN"
-               "Built-in core execution service capability plugin.")
+               "Built-in core execution service capability plugin."
+               :service-contracts '((:id :execution-service :version "1.0"))
+               :permissions '(:execution))
      (manifest :core/execution
                "AILH-RUNTIME:MAKE-CORE-EXECUTION-PLUGIN"
                "Built-in core execution capability plugin."
-               :depends-on '(:core/security-manager :core/execution-service))
+               :depends-on '(:core/security-manager :core/execution-service)
+               :service-contracts '((:id :execution :version "1.0"))
+               :permissions '(:execution))
      (manifest :core/tool-registry
                "AILH-RUNTIME:MAKE-CORE-TOOL-REGISTRY-PLUGIN"
-               "Built-in core tool registry capability plugin.")
+               "Built-in core tool registry capability plugin."
+               :service-contracts '((:id :tool-registry :version "1.0")))
      (manifest :core/tool-executor
                "AILH-RUNTIME:MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
                "Built-in core tool executor capability plugin."
                :depends-on '(:core/tool-registry :core/security-manager
-                             :core/execution-service))
+                             :core/execution-service)
+               :service-contracts '((:id :tool-executor :version "1.0")))
      (manifest :core/model-gateway
                "AILH-RUNTIME:MAKE-CORE-MODEL-GATEWAY-PLUGIN"
-               "Built-in core model gateway capability plugin.")
+               "Built-in core model gateway capability plugin."
+               :service-contracts '((:id :model-gateway :version "1.0")))
      (manifest :core/agent-manager
                "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"
                "Built-in core agent manager capability plugin."
-               :depends-on '(:core/model-gateway)))))
+               :depends-on '(:core/model-gateway)
+               :service-contracts '((:id :agent-manager :version "1.0"))))))
 
 (defun %builtin-descriptor-from-manifest (manifest)
   (unless (and (listp manifest) (evenp (length manifest)) manifest)
@@ -102,7 +120,8 @@ the :BUILT-IN source type."
   (let ((allowed '(:id :system :factory :description :version
                    :runtime-min-version :runtime-max-version :manifest-version
                    :depends-on :optional-dependencies :version-requirements
-                   :service-contracts :required-service-injections
+                   :service-contracts :permissions
+                   :required-service-injections
                    :optional-service-injections :source-type))
         (seen '()))
     (loop for (key nil) on manifest by #'cddr
@@ -138,6 +157,7 @@ the :BUILT-IN source type."
          :optional-dependencies (getf manifest :optional-dependencies)
          :version-requirements (getf manifest :version-requirements)
          :service-contracts (getf manifest :service-contracts)
+         :permissions (getf manifest :permissions)
          :required-service-injections (getf manifest :required-service-injections)
          :optional-service-injections (getf manifest :optional-service-injections))
       (invalid-plugin-descriptor (condition)

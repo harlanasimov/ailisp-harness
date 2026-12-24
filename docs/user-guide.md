@@ -856,6 +856,16 @@ plugin itself provides in `:service-contracts` are rejected during validation.
 Manifests without service injections continue to work unchanged with their
 existing `:depends-on` and version-requirement declarations.
 
+Manifests may also declare `:permissions`, a list of permission keywords such
+as `(:security)` or `(:execution)`. External plugins that provide or replace a
+protected service (security, execution, approval, policy, or session
+persistence) must declare the contract's required permission and be explicitly
+listed in the profile's `:trusted-plugins` list; built-in core plugins are
+trusted by construction. An unauthorized provider fails closed during profile
+composition, activation, or legacy loading, and runtime provision signals
+`protected-service-violation`. `plugin why/doctor` reports `permissions`,
+`protected-services`, and any missing-permission or authorization issues.
+
 At runtime, required service availability drives activation. A contract is
 compatible when its major version matches and the available version is greater
 than or equal to the requested version. Plugins missing required services enter
@@ -943,7 +953,7 @@ Local plug-in repository (M24, default `$XDG_DATA_HOME/ailisp-harness/plugins/`,
    runtime :kernel kernel :plugin-store store))
 ```
 
-`plugin-install` transactionally copies the local directory containing `plugin.sexp` to the repository (`plugin-install-system` writes a manifest for an existing ASDF system); `plugin-reload` uses transactional replacement for registered kernel plug-ins, otherwise the plug-in is registered; `plugin-restart` only starts stopped kernel plug-ins. `plugin why/doctor` reports manifest/ASDF/factory/dependencies/loading/registration/status and issues, ASDF/factory checks dependencies on the current Lisp image.
+`plugin-install` transactionally copies the local directory containing `plugin.sexp` to the repository (`plugin-install-system` writes a manifest for an existing ASDF system); `plugin-reload` uses transactional replacement for registered kernel plug-ins, otherwise the plug-in is registered; `plugin-restart` only starts stopped kernel plug-ins. `plugin why/doctor` reports manifest/ASDF/factory/dependencies/loading/registration/status, permissions/protected-service diagnostics and issues; ASDF/factory checks dependencies on the current Lisp image.
 
 ### 5.6 MCP and LSP
 

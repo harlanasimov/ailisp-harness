@@ -278,7 +278,7 @@
                 #:kernel-snapshot-plugin-states #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions
                 #:describe-plugin #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory
                 #:plugin-descriptor-description #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-runtime-min-version #:plugin-descriptor-runtime-max-version #:plugin-descriptor-manifest-version
-                #:plugin-descriptor-depends-on #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-required-service-injections #:plugin-descriptor-optional-service-injections #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
+                #:plugin-descriptor-depends-on #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-permissions #:kernel-register-protected-service #:kernel-protected-service-contract #:protected-service-violation #:protected-service-violation-service-id #:protected-service-violation-plugin-id #:protected-service-violation-required-permission #:protected-service-violation-trusted-p #:protected-service-violation-reason #:plugin-descriptor-required-service-injections #:plugin-descriptor-optional-service-injections #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
                 #:plugin-bundle-report #:validate-plugin-bundle #:load-plugin-descriptor #:discover-plugin-descriptors #:make-plugin-catalog #:catalog-register-descriptor
                 #:catalog-find-descriptor #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin #:effect
                 #:make-effect #:effect-dispose #:effect-disposed-p #:effect-failed-p #:effect-condition #:effect-description
@@ -374,7 +374,7 @@
                 #:profile-composition-layers #:profile-composition-effective #:profile-composition-name #:profile-composition-names #:read-safe-profile-file #:validate-profile-plist
                 #:compose-profile #:profile-composition-dump #:profile-composition-plugin-tree #:profile-composition-plugin-tree-explicit-p #:default-profile-config-dump #:profile-config-schema #:make-plugin-store #:plugin-store-descriptors
                 #:plugin-store-find-descriptor #:plugin-install #:plugin-install-system #:plugin-remove #:plugin-why #:plugin-doctor
-                #:plugin-reload #:plugin-restart #:plugin-store-upgrade #:runtime-health-report #:management-health-report #:runtime-reload-all #:format-health-report)
+                #:plugin-reload #:plugin-restart #:plugin-store-upgrade #:runtime-health-report #:management-health-report #:runtime-reload-all #:format-health-report #:format-plugin-report)
   (:import-from #:ailh-observability
                 #:observability-error #:invalid-otlp-config #:otlp-export-error #:make-otlp-exporter #:otlp-exporter-endpoint #:otlp-exporter-traces-endpoint #:otlp-exporter-metrics-endpoint
                 #:otlp-export-events #:otlp-export-session-log #:otlp-trace-payload #:otlp-metrics-payload #:session-telemetry-summary #:otlp-export-traces

@@ -346,7 +346,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, XDG Base Directory resolution, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, plugin-local config and minimal configuration protocol, events, diagnostics, effects, scopes, services, typed events, transactions, introspection, loader, conditions, error-policy restarts |
-| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
+| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
@@ -668,7 +668,7 @@ cannot satisfy or pollute a system.
 | --- | --- | --- |
 | `ailh-platform` | `src/kernel/platform/` | Standalone platform system (`ailh-platform.asd`, no ASDF dependencies): injectable platform protocol, native SBCL runtime adapter, fake runtime adapter, clocks/deadlines, locks/atomics/threads, scheduler, cancellation, XDG Base Directory resolution (`xdg.lisp`), and host helper facade |
 | `ailh-kernel` | `src/kernel/` | Standalone minimal plugin kernel depending only on `ailh-platform`: lifecycle, effects/scopes, services, typed events, plugin-local config and minimal configuration protocol, transactions, introspection, loader |
-| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `core-catalog`, `profile`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, built-in core plugin catalog/manifests/core bundles, context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
+| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `service-protection`, `core-catalog`, `profile`, `plugin-tree`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, built-in core plugin catalog/manifests/core bundles, protected service contracts/plugin trust validation, context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
 | `ailh-foundation` | `src/foundation/` | Shared contract bundle depending on `ailh-kernel` and `ailh-platform`: Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
 | `ailh-llm-providers` | `src/llm/providers/` | Standalone concrete-adapter system (`ailh-llm-providers.asd`) depending on `ailh-llm`/foundation/kernel/platform: DeepSeek/OpenAI-compatible HTTP/SSE adapters, credential resolution, provider config/factory, capabilities, diagnostics |
@@ -725,10 +725,12 @@ Load order inside `ailh-kernel` is serial:
 16. `plugin.lisp` — `plugin` base class and initialization validation.
 17. `kernel.lisp` — `kernel`, root scope, services, events, config,
     registry, dependency resolution, lifecycle, and transactions.
-18. `kernel-events.lisp` — kernel typed-event registration/dispatch helpers.
-19. `dynamic.lisp` — transactional single-plugin start/stop, unload, replace.
-20. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
-21. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
+18. `protected-services.lisp` — protected service contract registration and
+    fail-closed provision enforcement.
+19. `kernel-events.lisp` — kernel typed-event registration/dispatch helpers.
+20. `dynamic.lisp` — transactional single-plugin start/stop, unload, replace.
+21. `introspection.lisp` — plugin info, kernel snapshots, describe functions.
+22. `loader.lisp` — descriptors, catalog, discovery, and ASDF loading.
 
 Load order inside `ailh-platform` is serial:
 
@@ -1568,6 +1570,18 @@ session, or workflow logic.
   Built-in plugins are discoverable without user plugin directories through
   management/services `plugin list/why/doctor`, which preserve existing output
   fields and add source-type, bundle, conflict, and compatibility diagnostics.
+- Protected service contracts and trust metadata (ADR-0161) live in
+  `src/boot/service-protection.lisp` for security, execution, approval,
+  policy, and session persistence. Built-in core descriptors declare their
+  service contracts and required permissions; external providers require both
+  a declared permission and explicit additive profile `:trusted-plugins`
+  authorization. Profile composition, `bootstrap-activate-plugin-tree`, and
+  legacy `bootstrap-load-plugins` validate protected contracts/row bindings
+  before loading, pass `:trusted-p` to the loader, expose `:trusted-plugins`
+  and service-binding `:protected-p`/`:required-permission` in tree/effective
+  profile dumps, and signal `bootstrap-protected-service-error` on denial.
+  `make-bootstrap-host` registers the protected contracts on the host kernel so
+  runtime provision is enforced fail-closed.
 - `ailh-services` owns `headless-profile` bootstrap-host attachment,
   `application-service-bootstrap-host`, and
   `application-service-launch-mode`; CLI `run`/`chat`/`serve` routes the
@@ -1589,6 +1603,12 @@ session, or workflow logic.
 - `state` — `:created`, `:running`, or `:stopped`;
 - root `scope` (`kernel-root-scope`) attached to the kernel context and service registry, with per-plugin child scopes that own child contexts and local service-registry overlays;
 - `service-registry` (`kernel-service-registry`);
+- `protected-services` — kernel-registered protected service contracts
+  (`kernel-register-protected-service`, `kernel-protected-service-contract`);
+  provision through `plugin-provide-service`/`scope-provide-service` requires a
+  trusted provider plugin, the contract's required permission, and a
+  compatible contract version, otherwise `protected-service-violation` is
+  signaled;
 - `event-registry` (`kernel-event-registry`);
 - optional minimal configuration protocol object (`kernel-config`,
   `kernel-effective-config`, `kernel-configuration-p`,
@@ -1850,6 +1870,15 @@ manifests default to `:external` (and cannot declare a built-in source type),
 while compiled-in core catalog manifests produce `:built-in` descriptors. Both
 sources share compatibility checks and duplicate-id detection; built-in
 descriptors report an implicit manifest in `plugin-bundle-report`.
+
+Manifests may also declare additive `:permissions`, a list of permission
+keywords or strings normalized to keywords without duplicates. Plugin
+instances carry permission, source-type, and trusted metadata populated by
+`catalog-load-plugin`; built-in plugins are trusted by construction, while
+external plugins are trusted only when explicitly authorized (for example by
+profile `:trusted-plugins`). Providing a registered protected service
+(security, execution, approval, policy, or session persistence) additionally
+requires the contract's permission and compatible contract version.
 
 Loading pipeline:
 
@@ -4247,7 +4276,11 @@ construction behind a versioned capability registry.
   `kernel-resolve-plugin` expose required/optional service injections;
   `plugin-descriptor-compatibility-report`/`validate-plugin-descriptor-compatibility` produce structured compatibility issues, and
   `plugin-bundle-report`/`validate-plugin-bundle` check manifest/ASDF bundle
-  consistency before `catalog-load-plugin` instantiates a plugin.
+  consistency before `catalog-load-plugin` instantiates a plugin. Manifest
+  `:permissions` are normalized/validated and kernel protected service
+  provision fails closed with `protected-service-violation` unless the plugin
+  is trusted, holds the required permission, and matches the protected contract
+  version.
 - Generic lifecycle operations `plugin-resolve`, `plugin-install-resources`,
   `plugin-dispose`, `plugin-health`, `plugin-migrate`, and
   `plugin-upgrade-instance` have default implementations so existing plugins
@@ -6065,7 +6098,9 @@ size bounds.
 - Kernel lifecycle operations are single-threaded; no concurrency guarantees.
 - Kernels are not restartable after `:stopped`.
 - Plugin manifests are local trusted files; loading a plugin system executes
-  Lisp code through ASDF.
+  Lisp code through ASDF. Protected service enforcement applies at protected
+  contract registration/provision and profile authorization boundaries, not as
+  an OS sandbox or in-process Lisp isolation boundary.
 - Version strings are numeric dotted components; semver pre-release/build
   metadata is not supported.
 - Configuration is validated through the M28 declarative schema registry

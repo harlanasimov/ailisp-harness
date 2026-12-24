@@ -333,6 +333,20 @@ registration order."
   (%require-live-scope parent 'scope-child)
   (make-scope :parent parent :name name))
 
+;;; Active plugin scope bindings (bound dynamically by the kernel lifecycle)
+
+(defvar *current-kernel* nil
+  "Kernel currently invoking a plugin lifecycle or helper.")
+
+(defvar *current-plugin-id* nil
+  "Plugin id currently executing a lifecycle method.")
+
+(defvar *current-plugin-scope* nil
+  "Plugin scope bound while a plugin lifecycle method is running.")
+
+(declaim (ftype (function (t t t t) t)
+               %enforce-protected-service-provision))
+
 (defun scope-provide-service (target-scope id &key dependencies inject factory
                                              (value nil value-supplied-p)
                                              (scope :singleton) owner
@@ -348,6 +362,9 @@ service registry. Returns the effective SERVICE-DEFINITION."
                              :reason "Scope has no service registry overlay.")))
         (effect nil))
     (%require-live-scope target-scope 'scope-provide-service)
+    (when *current-kernel*
+      (%enforce-protected-service-provision *current-kernel* id contract-version
+                                            *current-plugin-id*))
     (setf effect
           (apply #'service-registry-register
                  registry id
@@ -446,17 +463,6 @@ all disposers ran."
      (unwind-protect
           (progn ,@body)
        (scope-dispose ,var :signal-errors nil))))
-
-;;; Active plugin scope bindings (bound dynamically by the kernel lifecycle)
-
-(defvar *current-kernel* nil
-  "Kernel currently invoking a plugin lifecycle or helper.")
-
-(defvar *current-plugin-id* nil
-  "Plugin id currently executing a lifecycle method.")
-
-(defvar *current-plugin-scope* nil
-  "Plugin scope bound while a plugin lifecycle method is running.")
 
 (defun current-kernel ()
   "Return the kernel bound during the current plugin lifecycle, or NIL."

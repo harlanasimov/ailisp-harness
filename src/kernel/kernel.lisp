@@ -31,7 +31,9 @@
    (service-reconcile-pending-p :initform nil
                                 :accessor %kernel-service-reconcile-pending-p)
    (service-reconcile-active-p :initform nil
-                               :accessor %kernel-service-reconcile-active-p))
+                               :accessor %kernel-service-reconcile-active-p)
+   (protected-services :initform (make-hash-table :test #'eq)
+                       :reader %kernel-protected-services))
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
 (defun make-kernel (&key context observers config)

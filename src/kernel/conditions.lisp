@@ -493,6 +493,24 @@
                      (invalid-service-definition-reason condition))))
   (:documentation "Signaled when a service declaration is malformed."))
 
+(define-condition protected-service-violation (service-error)
+  ((service-id :initarg :service-id :initform nil
+               :reader protected-service-violation-service-id)
+   (plugin-id :initarg :plugin-id :initform nil
+              :reader protected-service-violation-plugin-id)
+   (required-permission :initarg :required-permission :initform nil
+                        :reader protected-service-violation-required-permission)
+   (trusted-p :initarg :trusted-p :initform nil
+              :reader protected-service-violation-trusted-p)
+   (reason :initarg :reason :initform nil
+           :reader protected-service-violation-reason))
+  (:report (lambda (condition stream)
+             (format stream "Protected service violation~@[ for ~S~]~@[ by plugin ~S~]: ~A"
+                     (protected-service-violation-service-id condition)
+                     (protected-service-violation-plugin-id condition)
+                     (protected-service-violation-reason condition))))
+  (:documentation "Signaled when an untrusted or unauthorized plugin attempts to provide a protected service."))
+
 (define-condition duplicate-service (service-error)
   ((service-id :initarg :service-id
                :reader duplicate-service-id))

@@ -438,6 +438,10 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                                  result :disabled-plugin-bundles
                                  (copy-list
                                   (getf plugin-tree :disabled-plugin-bundles))))
+                   (setf result (config-plist-set
+                                 result :trusted-plugins
+                                 (copy-list
+                                  (getf plugin-tree :trusted-plugins))))
                    result))
                (explicit-p
                  (some (lambda (layer)

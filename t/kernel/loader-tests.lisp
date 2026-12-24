@@ -202,3 +202,139 @@
        :system "s"
        :factory "f"
        :source-type :unknown))))
+
+(test descriptor-permissions-are-normalized-and-validated
+  (let* ((descriptor
+           (make-plugin-descriptor
+            :id :permission-probe
+            :system "s"
+            :factory "f"
+            :permissions '(:security "execution" :approval)))
+         (catalog (make-plugin-catalog :descriptors (list descriptor))))
+    (is (equal '(:security :execution :approval)
+               (ailh-kernel:plugin-descriptor-permissions descriptor)))
+    (is (null (ailh-kernel:plugin-descriptor-permissions
+               (make-plugin-descriptor :id :no-permissions :system "s" :factory "f"))))
+    (signals invalid-plugin-descriptor
+      (make-plugin-descriptor :id :bad :system "s" :factory "f"
+                              :permissions :security))
+    (signals invalid-plugin-descriptor
+      (make-plugin-descriptor :id :bad :system "s" :factory "f"
+                              :permissions '(:security :security)))
+    (signals invalid-plugin-descriptor
+      (make-plugin-descriptor :id :bad :system "s" :factory "f"
+                              :permissions '(42)))
+    (is (eq descriptor (catalog-find-descriptor catalog :permission-probe))))
+  (call-with-temp-descriptor-file
+   "(:id :perm-manifest :system \"s\" :factory \"f\" :version \"1.0.0\" :permissions (:security \"session-persistence\"))"
+   (lambda (path)
+     (let ((descriptor (load-plugin-descriptor path)))
+       (is (equal '(:security :session-persistence)
+                  (ailh-kernel:plugin-descriptor-permissions descriptor)))))))
+
+(test protected-services-require-trusted-plugin-and-declared-permission
+  (flet ((hello-descriptor (permissions &key (source-type :external))
+           (make-plugin-descriptor
+            :id :hello
+            :system "ailh-plugin-hello"
+            :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+            :source-type source-type
+            :version "1.0.0"
+            :runtime-min-version "0.3.1"
+            :permissions permissions))
+         (protected-kernel ()
+           (let ((kernel (make-kernel)))
+             (is (equal '(:id :hello/greeting :permission :security
+                          :contract-version "1.0")
+                        (ailh-kernel:kernel-register-protected-service
+                         kernel :hello/greeting
+                         :permission :security
+                         :contract-version "1.0")))
+             (is (equal '(:id :hello/greeting :permission :security
+                          :contract-version "1.0")
+                        (ailh-kernel:kernel-protected-service-contract
+                         kernel :hello/greeting)))
+             (is (null (ailh-kernel:kernel-protected-service-contract
+                        kernel :hello/other)))
+             kernel)))
+    ;; External untrusted plugin cannot provide a protected service.
+    (let* ((kernel (protected-kernel))
+           (catalog (make-plugin-catalog
+                     :descriptors (list (hello-descriptor '(:security))))))
+      (catalog-load-plugin catalog :hello :kernel kernel)
+      (handler-case
+          (progn
+            (kernel-start kernel)
+            (fail "Expected untrusted protected service violation."))
+        (protected-service-violation (condition)
+          (is (eq :hello/greeting
+                  (protected-service-violation-service-id condition)))
+          (is (eq :hello (protected-service-violation-plugin-id condition)))
+          (is (eq :security
+                  (protected-service-violation-required-permission condition)))
+          (is (not (protected-service-violation-trusted-p condition))))
+        (error (condition)
+          (fail "Unexpected condition: ~A" condition))))
+    ;; Trusted external plugin without the declared permission is rejected.
+    (let* ((kernel (protected-kernel))
+           (catalog (make-plugin-catalog
+                     :descriptors (list (hello-descriptor nil)))))
+      (catalog-load-plugin catalog :hello :kernel kernel :trusted-p t)
+      (handler-case
+          (progn
+            (kernel-start kernel)
+            (fail "Expected missing permission violation."))
+        (protected-service-violation (condition)
+          (is (eq :security
+                  (protected-service-violation-required-permission condition)))
+          (is (protected-service-violation-trusted-p condition)))))
+    ;; Built-in plugin without permission is rejected even though trusted.
+    (let* ((kernel (protected-kernel))
+           (catalog (make-plugin-catalog
+                     :descriptors (list (hello-descriptor nil
+                                                          :source-type :built-in)))))
+      (catalog-load-plugin catalog :hello :kernel kernel)
+      (handler-case
+          (progn
+            (kernel-start kernel)
+            (fail "Expected built-in missing permission violation."))
+        (protected-service-violation (condition)
+          (is (eq :security
+                  (protected-service-violation-required-permission condition)))
+          (is (protected-service-violation-trusted-p condition)))))
+    ;; Trusted external plugin with permission can provide the service.
+    (let* ((kernel (protected-kernel))
+           (catalog (make-plugin-catalog
+                     :descriptors (list (hello-descriptor '(:security))))))
+      (catalog-load-plugin catalog :hello :kernel kernel :trusted-p t)
+      (is (eq kernel (kernel-start kernel)))
+      (is (not (null (service-registry-find (kernel-service-registry kernel)
+                                            :hello/greeting)))))
+    ;; Built-in trusted plugin with permission can provide the service.
+    (let* ((kernel (protected-kernel))
+           (catalog (make-plugin-catalog
+                     :descriptors (list (hello-descriptor '(:security)
+                                                          :source-type :built-in)))))
+      (catalog-load-plugin catalog :hello :kernel kernel)
+      (is (eq kernel (kernel-start kernel)))
+      (is (not (null (service-registry-find (kernel-service-registry kernel)
+                                            :hello/greeting)))))
+    ;; Scope-level local override cannot bypass protection either.
+    (let* ((kernel (protected-kernel))
+           (events (make-event-log))
+           (plugin (make-recording-plugin
+                    :scope-probe
+                    :events events
+                    :provided-service (list :id :hello/greeting
+                                            :value :local
+                                            :scope-p t))))
+      (kernel-register-plugin kernel plugin)
+      (handler-case
+          (progn
+            (kernel-start kernel)
+            (fail "Expected scope protected service violation."))
+        (protected-service-violation (condition)
+          (is (eq :hello/greeting
+                  (protected-service-violation-service-id condition)))
+          (is (eq :scope-probe
+                  (protected-service-violation-plugin-id condition))))))))

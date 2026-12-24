@@ -84,6 +84,15 @@ not use these keys keep the legacy `:plugin-directory`/
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
   applied.
+- `:trusted-plugins` is an optional list of external plugin ids explicitly
+  trusted to provide or replace protected services (security, execution,
+  approval, policy, session persistence). It is additive, has no implicit
+  default, and merges by replacing the previous layer's list (duplicate or
+  invalid entries fail validation). Built-in core plugins are trusted by
+  construction; an external provider must also declare the protected
+  contract's required `:permissions` in its manifest. An unauthorized external
+  plugin fails closed during profile composition, activation, or legacy load
+  with `bootstrap-protected-service-error` or `protected-service-violation`.
 - Rows merge by `:id` across profile/extends/patch layers. Changing an
   existing row's `:plugin` requires `:replace t` on that layer (or an earlier
   row replacement), otherwise composition fails closed with layer/key/source
@@ -94,8 +103,9 @@ not use these keys keep the legacy `:plugin-directory`/
 - `bootstrap-profile-dump`, `profile-composition-dump`, and CLI
   `--dump-config` include `:plugin-tree` (`:rows`, `:active-row-ids`,
   `:plugin-ids`, `:service-bindings`, `:plugin-bundles`,
-  `:disabled-plugin-bundles`, `:issues`), and effective `:plugins` contains
-  sanitized canonical rows. Activation loads active rows by plugin id rather
+  `:disabled-plugin-bundles`, `:trusted-plugins`, `:issues`), and effective
+  `:plugins` contains sanitized canonical rows. Service-binding entries include
+  `:protected-p` and `:required-permission` for protected contracts. Activation loads active rows by plugin id rather
   than row order and delegates start order/waiting/degraded handling to kernel
   service/dependency resolution; when explicit plugin-tree keys are present the
   tree is authoritative over plugin-directory auto-loading. Row `:config` is

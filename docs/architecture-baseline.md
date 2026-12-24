@@ -39,17 +39,18 @@ repository:
 ## 2. Baseline summary
 
 Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), the version/commit metadata change (ADR-0146), the XDG/legacy user-directory compatibility change (ADR-0148), the state/cache user-directory defaults change (ADR-0149), the provider model listing CLI change (ADR-0150), the agent-lifecycle source grouping change (ADR-0151), the execution-core source grouping change (ADR-0152), the execution-core system rename (ADR-0153), and the persistent CLI chat continuation change (ADR-0154), the bootstrap host
-introduction (ADR-0157), and the built-in core plugin catalog (ADR-0158) from
-the current production tree:
+introduction (ADR-0157), the built-in core plugin catalog (ADR-0158), the
+profile plugin tree (ADR-0159), host mode composition (ADR-0160), and the
+protected service contracts (ADR-0161) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
 | Package dependency edges | 214 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5564 |
-| Production Lisp source files | 417 |
-| Production Lisp source | 112865 |
+| Total exported symbols | 5590 |
+| Production Lisp source files | 419 |
+| Production Lisp source | 113445 |
 
 ## 3. Per-package export counts
 
@@ -60,7 +61,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | --- | --- |
 | `ailh-orchestration` | 474 |
 | `ailh-llm` | 421 |
-| `ailh-kernel` | 411 |
+| `ailh-kernel` | 420 |
 | `ailh-persistence` | 382 |
 | `ailh-execution-core` | 365 |
 | `ailh-agent` | 266 |
@@ -76,17 +77,17 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-session` | 144 |
 | `ailh-execution-adapters` | 130 |
 | `ailh-context` | 125 |
+| `ailh-boot` | 121 |
 | `ailh-content` | 114 |
 | `ailh-workflow` | 102 |
 | `ailh-telemetry` | 91 |
 | `ailh-config` | 89 |
 | `ailh-observability` | 89 |
-| `ailh-boot` | 76 |
 | `ailh-agent-protocol` | 67 |
 | `ailh-cli` | 64 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
-| `ailh-management` | 59 |
+| `ailh-management` | 61 |
 | `ailh-skills` | 56 |
 | `ailh-llm-providers` | 49 |
 | `ailh-protocols` | 45 |
@@ -250,7 +251,7 @@ external-symbol drift, or foreign re-exports:
 
 | Package | Current exports | Reviewed ceiling |
 | --- | ---: | ---: |
-| `ailh-kernel` | 411 | 411 |
+| `ailh-kernel` | 420 | 420 |
 | `ailh-services` | 190 | 190 |
 
 The ceilings are upper bounds: a later reduction is allowed, while any new
@@ -258,25 +259,25 @@ export requires an explicit budget review and architecture-test update.
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (unchanged after the post-R6 compatibility cleanup):
+Top 15 production Lisp files by line count (refreshed at AP2-05):
 
 | File | Lines |
 | --- | ---: |
+| `src/kernel/kernel.lisp` | 937 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
 | `src/agent/loop-steps.lisp` | 872 |
+| `src/llm/providers/deepseek.lisp` | 851 |
 | `src/agent/event.lisp` | 846 |
-| `src/llm/providers/deepseek.lisp` | 833 |
+| `src/builtins/web.lisp` | 828 |
+| `src/boot/bootstrap.lisp` | 824 |
 | `src/security/capability.lisp` | 811 |
+| `src/runtime/runtime-report.lisp` | 806 |
+| `src/llm/providers/provider-base.lisp` | 805 |
 | `src/cli/interactive.lisp` | 795 |
 | `src/execution/core/container.lisp` | 793 |
+| `src/builtins/web-extract.lisp` | 789 |
 | `src/integrations/lsp-manager.lisp` | 784 |
 | `src/integrations/mcp-manager.lisp` | 784 |
-| `src/integrations/lsp-edit.lisp` | 760 |
-| `src/execution/adapters/execution.lisp` | 740 |
-| `src/tools/boundaries.lisp` | 739 |
-| `src/llm/fake.lisp` | 734 |
-| `src/persistence/snapshot.lisp` | 728 |
-| `src/foundation/transport/http.lisp` | 713 |
 
 The compliance limit is 1000 lines per source file and 600 lines per
 `package.lisp`. R4-05 split the former orchestration hotspots
@@ -372,7 +373,7 @@ fails when:
 - the production/example package graph or plugin-manifest dependency graph
   contains a cycle.
 
-Latest baseline (refreshed at AP2-04; originally captured at AP0-03):
+Latest baseline (refreshed at AP2-05; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -388,9 +389,9 @@ Latest baseline (refreshed at AP2-04; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Total exported symbols | 5564 |
-| Production Lisp source files | 417 |
-| Production Lisp source lines | 112865 |
+| Total exported symbols | 5590 |
+| Production Lisp source files | 419 |
+| Production Lisp source lines | 113445 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -444,6 +445,15 @@ reviewed ceiling updated to 190), and routes host modes through host service
 resolution with owned-host shutdown cleanup: 38 packages, 214 edges, 0 cycles,
 5564 exports, 417 production source files, and 112865 production lines;
 boundary violations remain 0.
+
+AP2-05 adds protected-service registry/enforcement APIs and plugin permissions
+metadata to `ailh-kernel` (exports grow from 411 to 420; reviewed ceiling
+updated to 420), adds `src/boot/service-protection.lisp` plus protected-service
+contract/trust/diagnostic APIs to `ailh-boot` (exports grow from 104 to 121),
+and adds additive management profile `:trusted-plugins` schema and plugin
+diagnostics without changing `ailh-services` exports (190): 38 packages, 214
+edges, 0 cycles, 5590 exports, 419 production source files, and 113445
+production lines; boundary violations remain 0.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

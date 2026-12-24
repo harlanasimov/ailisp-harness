@@ -29,6 +29,15 @@
    (service-contracts :initarg :service-contracts
                       :initform '()
                       :reader plugin-service-contracts)
+   (permissions :initarg :permissions
+                :initform nil
+                :reader %plugin-permissions)
+   (source-type :initarg :source-type
+                :initform :external
+                :reader %plugin-source-type)
+   (trusted-p :initarg :trusted-p
+              :initform nil
+              :reader %plugin-trusted-p)
    (required-service-injections :initarg :required-service-injections
                                 :initform '()
                                 :reader plugin-required-service-injections)

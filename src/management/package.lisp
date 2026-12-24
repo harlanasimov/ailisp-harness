@@ -54,6 +54,7 @@
                 #:plugin-descriptor-optional-dependencies
                 #:plugin-descriptor-version-requirements
                 #:plugin-descriptor-service-contracts
+                #:plugin-descriptor-permissions
                 #:plugin-descriptor-required-service-injections
                 #:plugin-descriptor-optional-service-injections
                 #:plugin-descriptor-compatibility-report
@@ -88,7 +89,9 @@
                 #:core-plugin-catalog-descriptors
                 #:core-plugin-catalog-find-descriptor
                 #:core-plugin-catalog-plugin-ids
-                #:core-plugin-descriptor-bundle-ids)
+                #:core-plugin-descriptor-bundle-ids
+                #:plugin-descriptor-protected-services
+                #:plugin-permission-satisfies-p)
   (:import-from #:ailh-runtime
                 #:+runtime-default-bundles+
                 #:runtime-bundle-definitions

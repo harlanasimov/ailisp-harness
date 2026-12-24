@@ -383,7 +383,7 @@ catalog, then express profile/bundle composition as an inspectable plugin tree.
 | AP2-02 | Add a built-in core plugin catalog: built-in descriptors/manifests, source type distinct from external plugin store, duplicate detection, compatibility checks, and core bundle assembly. | P0 | M | AP2-01 | Built-in plugins are discoverable without user plugin directories; conflicts and incompatibilities produce diagnostics; `plugin list/why/doctor` remain compatible. | Done |
 | AP2-03 | Extend the M24 layered profile/bundle/patch model with plugin rows: id, plugin, config, disabled, replace, and service binding; activation is service-driven rather than row-order-driven; `--dump-config` shows the effective plugin tree. | P0 | L | AP2-02, AP1-01 | Profile patches can disable/replace/override core rows; dump output is traceable; existing profiles parse or produce a migration diagnostic. | Done |
 | AP2-04 | Route all host modes (`headless`, `tui`, `serve`, `acp`, Emacs/control) through bootstrap host composition and service resolution; remove direct assembly from entrypoints. | P0 | M | AP2-03 | All shipped modes start; CLI flags and exit codes remain compatible; shutdown disposes the tree in reverse dependency order. | Done |
-| AP2-05 | Define protected/trusted service contracts and plugin permissions for security, execution, approval, policy, and session persistence; require explicit profile authorization for external replacement. | P0 | M | AP2-02 | An untrusted external plugin cannot silently provide or override a protected service; denied attempts fail closed with diagnostics; security tests pass. | Planned |
+| AP2-05 | Define protected/trusted service contracts and plugin permissions for security, execution, approval, policy, and session persistence; require explicit profile authorization for external replacement. | P0 | M | AP2-02 | An untrusted external plugin cannot silently provide or override a protected service; denied attempts fail closed with diagnostics; security tests pass. | Done |
 | AP2-06 | Add boot fail-fast diagnostics for missing services, disabled required plugins, provider incompatibility, bundle errors, and partial startup; connect them to health/doctor/config dumps with stable error output. | P1 | S | AP2-04 | Failure cases produce deterministic codes and messages; no processes, threads, or scopes leak after failure. | Planned |
 
 Delivered AP2-01:
@@ -536,6 +536,49 @@ Delivered AP2-04:
   `:serve`, `:control`, `:socket`, `:acp`, `:sdk`), reverse dependency-order
   plugin shutdown, and owned-host cleanup; architecture guards enforce the
   composition and entrypoint boundaries.
+
+Delivered AP2-05:
+
+- Added protected/trusted service contracts in `src/boot/service-protection.lisp`
+  for security (``:security-manager``, ``:security-policy``), execution
+  (``:execution-service``, ``:execution``), approval
+  (``:approval-service``, ``:approval``), policy (``:policy-service``,
+  ``:policy``), and session persistence (``:session-persistence``,
+  ``:session-backend``, ``:persistence-service``), with contract versions,
+  categories, required plugin permissions, and descriptor/contract helpers.
+- Extended kernel plugin descriptors/manifests with validated additive
+  `:permissions` metadata (non-empty symbol/string list, normalized keywords,
+  duplicate rejection), and plugin instances with permission, source-type, and
+  trusted metadata populated by `catalog-load-plugin`. Built-in core catalog
+  descriptors now declare their service contracts and protected permissions;
+  external plugins are trusted only when explicitly authorized.
+- Added kernel protected service registration (`kernel-register-protected-service`,
+  `kernel-protected-service-contract`) and fail-closed enforcement in both
+  `plugin-provide-service` and scoped `scope-provide-service`: providing a
+  registered protected service requires a trusted plugin, the contract's
+  required permission, and a compatible contract version, otherwise
+  `protected-service-violation` is signaled. `make-bootstrap-host` registers
+  the protected contracts on the host kernel.
+- Extended layered profile/plugin-tree composition with additive
+  `:trusted-plugins` authorization. Active rows whose binding or declared
+  descriptor service contracts touch a protected service fail closed unless a
+  built-in descriptor has the required permission, or an external plugin is
+  explicitly listed in `:trusted-plugins` and declares the permission; profile
+  tree dumps and effective profiles expose `:trusted-plugins`, and
+  service-bindings report `:protected-p`/`:required-permission`.
+  `bootstrap-activate-plugin-tree` and legacy `bootstrap-load-plugins` enforce
+  the same rules before loading, pass `:trusted-p`, and signal
+  `bootstrap-protected-service-error` with row/plugin/service/category/
+  required-permission/trusted diagnostics.
+- Added management profile schema support for `:trusted-plugins`, manifest
+  `:permissions` serialization, and `plugin-why`/`plugin-doctor` diagnostics
+  (`:permissions`, `:protected-services`,
+  `:missing-protected-service-permission`,
+  `:protected-service-authorization-required`), with readable report lines.
+- Tests cover permission normalization and protected provision enforcement at
+  the kernel, profile validation/trust authorization, tree/effective-profile
+  dump fields, activation and legacy-load trust behavior, and management
+  diagnostics; architecture guards enforce the protected-service boundaries.
 
 Exit gate AP2:
 

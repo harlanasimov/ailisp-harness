@@ -25,6 +25,7 @@
    (:file "service-injection")
    (:file "plugin")
    (:file "kernel")
+   (:file "protected-services")
    (:file "plugin-helpers")
    (:file "transactions")
    (:file "service-diagnostics")

@@ -16,6 +16,7 @@
                 #:kernel-stop
                 #:kernel-plugins
                 #:kernel-service-registry
+                #:kernel-register-protected-service
                 #:make-kernel-snapshot
                 #:kernel-snapshot-start-order
                 #:kernel-health-check
@@ -45,6 +46,7 @@
                 #:plugin-descriptor-optional-dependencies
                 #:plugin-descriptor-version-requirements
                 #:plugin-descriptor-service-contracts
+                #:plugin-descriptor-permissions
                 #:plugin-descriptor-required-service-injections
                 #:plugin-descriptor-optional-service-injections
                 #:plugin-descriptor-compatibility-report
@@ -114,6 +116,22 @@
    #:bootstrap-plugin-tree-error
    #:bootstrap-plugin-tree-error-row-id
    #:bootstrap-plugin-tree-error-plugin-id
+   #:bootstrap-protected-service-error
+   #:bootstrap-protected-service-error-row-id
+   #:bootstrap-protected-service-error-plugin-id
+   #:bootstrap-protected-service-error-service-id
+   #:bootstrap-protected-service-error-category
+   #:bootstrap-protected-service-error-required-permission
+   #:bootstrap-protected-service-error-trusted-p
+   ;; Protected/trusted service contracts and plugin permissions
+   #:+protected-plugin-permissions+
+   #:+protected-service-contracts+
+   #:protected-service-contracts
+   #:protected-service-contract
+   #:protected-service-p
+   #:plugin-permission-p
+   #:plugin-permission-satisfies-p
+   #:plugin-descriptor-protected-services
    ;; Built-in core plugin catalog
    #:builtin-core-plugin-manifests
    #:builtin-core-plugin-descriptors
@@ -140,6 +158,7 @@
    #:bootstrap-plugin-tree-active-rows
    #:bootstrap-plugin-tree-effective-plugin-rows
    #:bootstrap-plugin-tree-issues
+   #:bootstrap-plugin-tree-trusted-plugins
    ;; Profile resolution
    #:+bootstrap-default-bundles+
    #:bootstrap-profile
@@ -173,6 +192,7 @@
    #:bootstrap-host-effective-profile
    #:bootstrap-host-profile-path
    #:bootstrap-host-profile-plugin-tree
+   #:bootstrap-host-trusted-plugin-ids
    #:bootstrap-host-composition
    #:bootstrap-host-plugin-directories
    #:bootstrap-host-state

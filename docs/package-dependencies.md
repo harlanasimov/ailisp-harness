@@ -100,7 +100,7 @@ edges, and no cycles, with no temporary dependency exceptions. The stale-import
 and package-hygiene cleanup (ADR-0142) removed the unused whole-package edges
 `ailh-control -> ailh-orchestration` (control now uses `ailh-product-adapter`),
 `ailh-agent-lifecycle -> ailh-agent-protocol`, and `ailh-builtins -> ailh-telemetry`, producing the current graph of 37 packages, 208 edges, and no
-cycles. The XDG Base Directory compliance change (ADR-0144) adds the `ailh-management -> ailh-platform` package edge for XDG default plugin-store resolution, producing the current graph of 37 packages, 209 edges, and no cycles. AP2-01 adds the capability-free `ailh-boot` package (edges to `ailh-config`, `ailh-kernel`, and `ailh-platform`) and the `ailh-services -> ailh-boot` package import edge, producing 38 packages, 213 edges, and no cycles. AP2-02 adds the `ailh-management -> ailh-boot` package import edge for built-in core catalog diagnostics, producing 38 packages, 214 edges, and no cycles.
+cycles. The XDG Base Directory compliance change (ADR-0144) adds the `ailh-management -> ailh-platform` package edge for XDG default plugin-store resolution, producing the current graph of 37 packages, 209 edges, and no cycles. AP2-01 adds the capability-free `ailh-boot` package (edges to `ailh-config`, `ailh-kernel`, and `ailh-platform`) and the `ailh-services -> ailh-boot` package import edge, producing 38 packages, 213 edges, and no cycles. AP2-02 adds the `ailh-management -> ailh-boot` package import edge for built-in core catalog diagnostics, producing 38 packages, 214 edges, and no cycles. AP2-03–AP2-05 add no new package edges (38 packages, 214 edges, 0 cycles).
 
 ```text
 Package dependency graph: 38 packages, 214 edges
@@ -205,7 +205,7 @@ then pruned unused imports and duplicate package definitions, removed the three
 stale package edges above, flattened the control host service files into
 `src/control/host-*.lisp` to eliminate the package-boundary exception, and
 froze the `ailh-kernel` and `ailh-services` export surfaces at 365 and 183
-symbols. The graph now is 38 packages, 214 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution, AP2-01 adds the boot package and services -> boot edge, and AP2-02 adds the management -> boot edge (the kernel/services budget is now 411/190 exports).
+symbols. The graph now is 38 packages, 214 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution, AP2-01 adds the boot package and services -> boot edge, and AP2-02 adds the management -> boot edge (the kernel/services budget is now 420/190 exports after AP2-05 adds protected-service kernel APIs; `ailh-boot` exports 121).
 
 ## Related documents
 

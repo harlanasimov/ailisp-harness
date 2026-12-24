@@ -189,7 +189,7 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
                                     &key version runtime-min-version
                                       runtime-max-version depends-on
                                       optional-dependencies version-requirements
-                                      service-contracts
+                                      service-contracts permissions
                                       required-service-injections
                                       optional-service-injections)
   (with-output-to-string (out)
@@ -212,6 +212,8 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
           (setf data (append data (list :version-requirements version-requirements))))
         (when service-contracts
           (setf data (append data (list :service-contracts service-contracts))))
+        (when permissions
+          (setf data (append data (list :permissions permissions))))
         (when required-service-injections
           (setf data (append data
                              (list :required-service-injections
@@ -226,7 +228,7 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
 (defun plugin-install-system (store &key id system factory description force
                                          version runtime-min-version runtime-max-version
                                          depends-on optional-dependencies
-                                         version-requirements service-contracts
+                                         version-requirements service-contracts permissions
                                          required-service-injections
                                          optional-service-injections)
   "Install a plugin manifest referencing an existing ASDF SYSTEM local plugin.
@@ -264,6 +266,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                      :optional-dependencies optional-dependencies
                      :version-requirements version-requirements
                      :service-contracts service-contracts
+                     :permissions permissions
                      :required-service-injections required-service-injections
                      :optional-service-injections optional-service-injections)
                     stream))
@@ -423,6 +426,28 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
           (push (list :issue (or (getf compat-issue :issue) :incompatible)
                       :message (getf compat-issue :message))
                 issues))
+        (let ((permissions (plugin-descriptor-permissions descriptor)))
+          (dolist (contract (plugin-descriptor-protected-services descriptor))
+            (let ((service-id (getf contract :id))
+                  (permission (getf contract :permission)))
+              (unless (plugin-permission-satisfies-p permissions permission)
+                (push (list :issue :missing-protected-service-permission
+                            :service-id service-id
+                            :required-permission permission
+                            :message
+                            (format nil "Plugin ~S lacks required permission ~S for protected service ~S."
+                                    (plugin-descriptor-id descriptor)
+                                    permission service-id))
+                      issues))
+              (unless built-in-p
+                (push (list :issue :protected-service-authorization-required
+                            :service-id service-id
+                            :required-permission permission
+                            :message
+                            (format nil "External plugin ~S provides protected service ~S and requires explicit profile :TRUSTED-PLUGINS authorization."
+                                    (plugin-descriptor-id descriptor)
+                                    service-id))
+                      issues)))))
         (unless (getf bundle :manifest-present-p)
           (push (list :issue :manifest-missing
                       :message "Plugin bundle manifest plugin.sexp is missing.")
@@ -481,6 +506,9 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               :version-requirements
               (copy-tree (plugin-descriptor-version-requirements descriptor))
               :service-contracts (copy-tree (plugin-descriptor-service-contracts descriptor))
+              :permissions (copy-list (plugin-descriptor-permissions descriptor))
+              :protected-services
+              (copy-tree (plugin-descriptor-protected-services descriptor))
               :required-service-injections
               (copy-tree
                (plugin-descriptor-required-service-injections descriptor))

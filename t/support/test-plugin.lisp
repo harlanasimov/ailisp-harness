@@ -9,13 +9,17 @@
             :reader recording-plugin-fail-on)
    (published-key :initarg :published-key
                   :initform nil
-                  :reader recording-plugin-published-key)))
+                  :reader recording-plugin-published-key)
+   (provided-service :initarg :provided-service
+                     :initform nil
+                     :reader recording-plugin-provided-service)))
 
 (defun make-recording-plugin (id &key depends-on optional-dependencies
                                     version-requirements (version "0.2.0")
                                     required-service-injections
                                     optional-service-injections
-                                    events fail-on published-key)
+                                    events fail-on published-key
+                                    provided-service)
   (make-instance 'recording-plugin
                  :id id
                  :version version
@@ -26,7 +30,8 @@
                  :optional-service-injections optional-service-injections
                  :events events
                  :fail-on fail-on
-                 :published-key published-key))
+                 :published-key published-key
+                 :provided-service provided-service))
 
 (defun make-event-log ()
   (make-array 0 :adjustable t :fill-pointer 0))
@@ -49,6 +54,18 @@
     (error "Synthetic start failure for ~S." (plugin-id plugin)))
   (when (recording-plugin-published-key plugin)
     (context-set context (recording-plugin-published-key plugin) :started))
+  (let ((spec (recording-plugin-provided-service plugin)))
+    (when spec
+      (let ((id (getf spec :id))
+            (value (getf spec :value))
+            (contract-version (getf spec :contract-version "1.0")))
+        (if (getf spec :scope-p)
+            (scope-provide-service (current-plugin-scope) id
+                                   :value value
+                                   :contract-version contract-version)
+            (plugin-provide-service id
+                                    :value value
+                                    :contract-version contract-version)))))
   plugin)
 
 (defmethod plugin-stop ((plugin recording-plugin) context)

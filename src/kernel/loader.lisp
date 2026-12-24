@@ -125,6 +125,36 @@
            :reason "Manifest version must be a positive integer."))
   value)
 
+(defun %normalize-plugin-permissions (value source)
+  (cond
+    ((null value) nil)
+    ((not (listp value))
+     (error 'invalid-plugin-descriptor
+            :source source
+            :reason "Plugin permissions must be a list of permission keywords or strings."))
+    (t
+     (let ((normalized '())
+           (seen '()))
+       (dolist (item value (nreverse normalized))
+         (let ((permission
+                 (cond
+                   ((and item (keywordp item)) item)
+                   ((and item (symbolp item))
+                    (intern (string-upcase (substitute #\- #\_ (symbol-name item))) :keyword))
+                   ((and (stringp item) (plusp (length item)))
+                    (intern (string-upcase (substitute #\- #\_ item)) :keyword))
+                   (t
+                    (error 'invalid-plugin-descriptor
+                           :source source
+                           :reason (format nil "Plugin permission ~S must be a non-nil symbol or non-empty string."
+                                           item))))))
+           (when (member permission seen :test #'eq)
+             (error 'invalid-plugin-descriptor
+                    :source source
+                    :reason (format nil "Duplicate plugin permission ~S." permission)))
+           (push permission seen)
+           (push permission normalized)))))))
+
 (defclass plugin-descriptor ()
   ((id :initarg :id
        :reader plugin-descriptor-id)
@@ -165,6 +195,9 @@
    (service-contracts :initarg :service-contracts
                       :initform '()
                       :reader plugin-descriptor-service-contracts)
+   (permissions :initarg :permissions
+                :initform nil
+                :reader plugin-descriptor-permissions)
    (required-service-injections :initarg :required-service-injections
                                 :initform '()
                                 :reader plugin-descriptor-required-service-injections)
@@ -183,6 +216,7 @@ a package-qualified symbol name resolved after the system is loaded."))
                                     (manifest-version 1)
                                     depends-on optional-dependencies
                                     version-requirements service-contracts
+                                    permissions
                                     required-service-injections
                                     optional-service-injections)
   "Create and validate a plugin descriptor.
@@ -224,6 +258,8 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
                                          "Optional dependencies"))
            (normalized-requirements
              (%normalize-descriptor-version-requirements version-requirements source))
+           (normalized-permissions
+             (%normalize-plugin-permissions permissions source))
            (declared (append normalized-depends normalized-optional)))
       (dolist (requirement normalized-requirements)
         (unless (member (getf requirement :id) declared :test #'eq)
@@ -259,6 +295,7 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
                          :optional-dependencies normalized-optional
                          :version-requirements normalized-requirements
                          :service-contracts normalized-service-contracts
+                         :permissions normalized-permissions
                          :required-service-injections normalized-required-injections
                          :optional-service-injections normalized-optional-injections))))))
 
@@ -406,7 +443,8 @@ The file must contain exactly one property list using known manifest keys
       (let ((allowed '(:id :system :factory :description :version
                        :runtime-min-version :runtime-max-version :manifest-version
                        :depends-on :optional-dependencies :version-requirements
-                       :service-contracts :required-service-injections
+                       :service-contracts :permissions
+                       :required-service-injections
                        :optional-service-injections))
             (seen '()))
         (loop for (key nil) on form by #'cddr
@@ -427,6 +465,7 @@ The file must contain exactly one property list using known manifest keys
             (optional-dependencies (getf form :optional-dependencies))
             (version-requirements (getf form :version-requirements))
             (service-contracts (getf form :service-contracts))
+            (permissions (getf form :permissions))
             (required-service-injections
               (getf form :required-service-injections))
             (optional-service-injections
@@ -450,6 +489,7 @@ The file must contain exactly one property list using known manifest keys
              :optional-dependencies optional-dependencies
              :version-requirements version-requirements
              :service-contracts service-contracts
+             :permissions permissions
              :required-service-injections required-service-injections
              :optional-service-injections optional-service-injections)
           (invalid-plugin-descriptor (condition)
@@ -568,7 +608,7 @@ while resolving or loading the system are wrapped in PLUGIN-LOAD-ERROR."
         (t
          (invalid "Plugin factory is not a function, symbol, or string."))))))
 
-(defun catalog-load-plugin (catalog plugin-id &key kernel initargs)
+(defun catalog-load-plugin (catalog plugin-id &key kernel initargs trusted-p)
   "Load, instantiate, and optionally register a plugin from CATALOG.
 
 The descriptor's ASDF system is loaded, its factory is resolved, and the
@@ -596,6 +636,14 @@ Return the new plugin instance."
                :value plugin))
       (unless (eq (plugin-id plugin) plugin-id)
         (error 'plugin-id-mismatch :plugin plugin :expected-id plugin-id))
+      (setf (slot-value plugin 'permissions)
+            (copy-list (plugin-descriptor-permissions descriptor))
+            (slot-value plugin 'source-type)
+            (plugin-descriptor-source-type descriptor)
+            (slot-value plugin 'trusted-p)
+            (or (eq (plugin-descriptor-source-type descriptor)
+                    +plugin-source-type-built-in+)
+                (and trusted-p t)))
       (when kernel
         (check-type kernel kernel)
         (kernel-register-plugin kernel plugin))

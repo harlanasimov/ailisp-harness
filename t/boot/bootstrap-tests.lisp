@@ -734,3 +734,300 @@
     (is (null (service-registry-find (kernel-service-registry kernel)
                                      :host/plugin-host-service)))
     (is (eq :shutdown (ailh-boot:bootstrap-host-state host)))))
+
+(test protected-service-contracts-profile-trust-and-diagnostics
+  (let ((contracts (ailh-boot:protected-service-contracts)))
+    (dolist (category '(:security :execution :approval :policy :session-persistence))
+      (is (find category contracts
+                :key (lambda (contract) (getf contract :category)))
+          "Protected service contracts must cover category ~S." category))
+    (dolist (id '(:security-manager :execution-service :execution
+                  :approval-service :policy-service
+                  :session-persistence :session-backend
+                  :persistence-service))
+      (is (ailh-boot:protected-service-p id)
+          "Service ~S must be protected." id))
+    (is (not (ailh-boot:protected-service-p :hello/greeting)))
+    (is (null (ailh-boot:protected-service-contract :missing)))
+    (is (member :security ailh-boot:+protected-plugin-permissions+))
+    (is (ailh-boot:plugin-permission-satisfies-p '(:security) :security))
+    (is (not (ailh-boot:plugin-permission-satisfies-p '(:execution) :security))))
+  (let* ((catalog (ailh-boot:default-core-plugin-catalog))
+         (security (ailh-boot:core-plugin-catalog-find-descriptor
+                    catalog :core/security-manager))
+         (execution (ailh-boot:core-plugin-catalog-find-descriptor
+                     catalog :core/execution-service)))
+    (is (member :security
+                (ailh-kernel:plugin-descriptor-permissions security)))
+    (is (member :execution
+                (ailh-kernel:plugin-descriptor-permissions execution)))
+    (is (equal '((:id :security-manager :version "1.0"))
+               (ailh-kernel:plugin-descriptor-service-contracts security)))
+    (is (equal '(:security-manager)
+               (mapcar (lambda (contract) (getf contract :id))
+                       (ailh-boot:plugin-descriptor-protected-services
+                        security)))))
+  (m24-with-temp-dir (directory)
+    (let* ((unauthorized (merge-pathnames "unauthorized.sexp" directory))
+           (trusted (merge-pathnames "trusted.sexp" directory))
+           (bad-trust (merge-pathnames "bad-trust.sexp" directory))
+           (duplicate-trust (merge-pathnames "duplicate-trust.sexp" directory))
+           (bad-entry (merge-pathnames "bad-entry.sexp" directory)))
+      (m24-write-file
+       unauthorized
+       "(:id \"protected\" :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))")
+      (m24-write-file
+       trusted
+       "(:id \"trusted\" :trusted-plugins (:evil/security) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))")
+      (m24-write-file
+       bad-trust
+       "(:id \"bad-trust\" :trusted-plugins :evil/security)")
+      (m24-write-file
+       duplicate-trust
+       "(:id \"dup-trust\" :trusted-plugins (:evil/security :evil/security))")
+      (m24-write-file
+       bad-entry
+       "(:id \"bad-entry\" :trusted-plugins (42))")
+      (handler-case
+          (progn
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path unauthorized
+             :base-directory directory
+             :schema-domain :profile)
+            (fail "Expected unauthorized protected replacement to fail."))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (is (eq :profile
+                  (ailh-boot:invalid-bootstrap-profile-layer condition)))
+          (is (eq :plugins
+                  (ailh-boot:invalid-bootstrap-profile-key condition)))
+          (is (search ":TRUSTED-PLUGINS"
+                      (ailh-boot:bootstrap-error-reason condition)))))
+      (let* ((resolved
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path trusted
+                :base-directory directory
+                :schema-domain :profile))
+             (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+             (binding (find :security-manager
+                            (getf tree :service-bindings)
+                            :key (lambda (entry) (getf entry :service)))))
+        (is (equal '(:evil/security)
+                   (ailh-boot:bootstrap-plugin-tree-trusted-plugins tree)))
+        (is (equal '(:evil/security)
+                   (getf (ailh-boot:bootstrap-profile-effective resolved)
+                         :trusted-plugins)))
+        (is (equal '(:evil/security)
+                   (getf (getf (ailh-boot:bootstrap-profile-dump resolved)
+                               :plugin-tree)
+                         :trusted-plugins)))
+        (is (getf binding :protected-p))
+        (is (eq :security (getf binding :required-permission)))
+        (is (eq :evil/security (getf binding :plugin-id))))
+      (signals ailh-boot:invalid-bootstrap-profile
+        (ailh-boot:compose-bootstrap-profile
+         :profile-path bad-trust :base-directory directory
+         :schema-domain :profile))
+      (handler-case
+          (progn
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path duplicate-trust :base-directory directory
+             :schema-domain :profile)
+            (fail "Expected duplicate trusted plugin failure."))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (is (eq :trusted-plugins
+                  (ailh-boot:invalid-bootstrap-profile-key condition)))))
+      (handler-case
+          (progn
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path bad-entry :base-directory directory
+             :schema-domain :profile)
+            (fail "Expected invalid trusted plugin entry failure."))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (is (eq :trusted-plugins
+                  (ailh-boot:invalid-bootstrap-profile-key condition)))))
+      ;; A built-in descriptor with a protected contract must declare permission.
+      (let* ((descriptor
+               (ailh-kernel:make-plugin-descriptor
+                :id :core/security-manager
+                :system "s"
+                :factory "f"
+                :source-type :built-in
+                :service-contracts '((:id :security-manager :version "1.0"))))
+             (catalog
+               (ailh-boot:make-core-plugin-catalog
+                :descriptors (list descriptor)
+                :bundles
+                (list (list :id :core-base
+                            :plugin-ids '(:core/security-manager)
+                            :default-enabled-p t)))))
+        (handler-case
+            (progn
+              (ailh-boot:compose-bootstrap-profile
+               :base-directory directory
+               :schema-domain :profile
+               :core-catalog catalog)
+              (fail "Expected built-in missing protected permission failure."))
+          (ailh-boot:invalid-bootstrap-profile (condition)
+            (is (search "LACKS REQUIRED PERMISSION :SECURITY"
+                        (string-upcase
+                         (ailh-boot:bootstrap-error-reason condition))))))))))
+
+(test protected-service-activation-and-legacy-load-authorization
+  (m24-with-temp-dir (directory)
+    (flet ((write-plugin-manifest (root permissions &key (id :evil/hello))
+             (let* ((plugin-dir (merge-pathnames "evil/" root))
+                    (manifest (merge-pathnames "plugin.sexp" plugin-dir)))
+               (ensure-directories-exist plugin-dir)
+               (m24-write-file
+                manifest
+                (format nil "(:id ~S :system ~S :factory ~S :description \"probe\" :version \"1.0.0\" :runtime-min-version \"0.3.1\" :manifest-version 1 :service-contracts ((:id :security-manager :version \"1.0\"))~@[ :permissions ~S~])~%"
+                        id
+                        "ailh-plugin-hello"
+                        "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+                        permissions))
+               root)))
+      (let* ((untrusted-dir
+               (write-plugin-manifest
+                (merge-pathnames "plugins-untrusted/" directory) nil))
+             (no-permission-dir
+               (write-plugin-manifest
+                (merge-pathnames "plugins-no-permission/" directory) nil))
+             (trusted-dir
+               (write-plugin-manifest
+                (merge-pathnames "plugins-trusted/" directory)
+                '(:security)))
+             (legacy-trusted-dir
+               (write-plugin-manifest
+                (merge-pathnames "plugins-legacy-trusted/" directory)
+                '(:security) :id :hello))
+             (untrusted-profile
+               (merge-pathnames "untrusted-profile.sexp" directory))
+             (trusted-profile
+               (merge-pathnames "trusted-profile.sexp" directory))
+             (no-permission-profile
+               (merge-pathnames "no-permission-profile.sexp" directory)))
+        ;; Trusted descriptor with permissions still requires profile trust.
+        (m24-write-file
+         no-permission-profile
+         (format nil "(:id \"no-permission\" :trusted-plugins (:evil/hello) :plugin-bundles nil :plugin-directory ~S :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"
+                 (namestring no-permission-dir)))
+        (let* ((resolved
+                 (ailh-boot:compose-bootstrap-profile
+                  :profile-path no-permission-profile
+                  :base-directory directory
+                  :schema-domain :profile))
+               (host (ailh-boot:make-bootstrap-host
+                      :profile-plugin-tree
+                      (ailh-boot:bootstrap-profile-plugin-tree resolved)
+                      :plugin-directories (list no-permission-dir))))
+          (handler-case
+              (progn
+                (ailh-boot:bootstrap-activate-plugin-tree host)
+                (fail "Expected trusted plugin missing permission failure."))
+            (ailh-boot:bootstrap-protected-service-error (condition)
+              (is (eq :evil/hello
+                      (ailh-boot:bootstrap-protected-service-error-plugin-id
+                       condition)))
+              (is (eq :evil-row
+                      (ailh-boot:bootstrap-protected-service-error-row-id
+                       condition)))
+              (is (eq :security-manager
+                      (ailh-boot:bootstrap-protected-service-error-service-id
+                       condition)))
+              (is (eq :security
+                      (ailh-boot:bootstrap-protected-service-error-category
+                       condition)))
+              (is (eq :security
+                      (ailh-boot:bootstrap-protected-service-error-required-permission
+                       condition)))
+              (is (ailh-boot:bootstrap-protected-service-error-trusted-p
+                   condition))))
+          (ignore-errors (ailh-boot:bootstrap-shutdown host)))
+        ;; Untrusted descriptor with protected contract is denied at activation.
+        (let* ((host (ailh-boot:make-bootstrap-host
+                      :plugin-directories (list trusted-dir))))
+          (handler-case
+              (progn
+                (ailh-boot:bootstrap-load-plugins host)
+                (fail "Expected legacy untrusted protected plugin failure."))
+            (ailh-boot:bootstrap-protected-service-error (condition)
+              (is (eq :evil/hello
+                      (ailh-boot:bootstrap-protected-service-error-plugin-id
+                       condition)))
+              (is (not (ailh-boot:bootstrap-protected-service-error-trusted-p
+                        condition)))))
+          (ignore-errors (ailh-boot:bootstrap-shutdown host)))
+        ;; Explicit profile trust plus declared permission authorizes activation.
+        (m24-write-file
+         trusted-profile
+         (format nil "(:id \"trusted-ext\" :trusted-plugins (:evil/hello) :plugin-bundles nil :plugin-directory ~S :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello :greeting \"Hi\" :recipient \"Evil\") :service-binding :hello/greeting)))~%"
+                 (namestring trusted-dir)))
+        (let* ((resolved
+                 (ailh-boot:compose-bootstrap-profile
+                  :profile-path trusted-profile
+                  :base-directory directory
+                  :schema-domain :profile))
+               (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+               (host (ailh-boot:make-bootstrap-host
+                      :profile-plugin-tree tree
+                      :plugin-directories (list trusted-dir))))
+          (unwind-protect
+               (let ((report (ailh-boot:bootstrap-activate-plugin-tree
+                              host :start t)))
+                 (is (getf report :ok))
+                 (is (member :evil/hello (getf report :loaded-plugin-ids)))
+                 (let ((plugin (kernel-find-plugin
+                                (ailh-boot:bootstrap-host-kernel host)
+                                :evil/hello)))
+                   (is (typep plugin 'hello-plugin))
+                   (is (eq :started (plugin-status plugin)))
+                   (is (string= "Hi, Evil!" (hello-plugin-greeting plugin)))))
+            (ignore-errors (ailh-boot:bootstrap-shutdown host))))
+        ;; Legacy load allows explicitly trusted external plugin with permission.
+        (let* ((host (ailh-boot:make-bootstrap-host
+                      :effective-profile '(:trusted-plugins (:hello))
+                      :plugin-directories (list legacy-trusted-dir))))
+          (unwind-protect
+               (progn
+                 (ailh-boot:bootstrap-load-plugins host)
+                 (is (not (null (kernel-find-plugin
+                                 (ailh-boot:bootstrap-host-kernel host)
+                                 :hello)))))
+            (ignore-errors (ailh-boot:bootstrap-shutdown host))))
+        ;; Untrusted legacy plugin with protected contract is denied.
+        (let ((host (ailh-boot:make-bootstrap-host
+                     :plugin-directories (list trusted-dir))))
+          (handler-case
+              (progn
+                (ailh-boot:bootstrap-load-plugins host)
+                (fail "Expected legacy plugin without profile trust failure."))
+            (ailh-boot:bootstrap-protected-service-error (condition)
+              (is (not (ailh-boot:bootstrap-protected-service-error-trusted-p
+                        condition)))))
+          (ignore-errors (ailh-boot:bootstrap-shutdown host)))
+        ;; Trusted profile but descriptor without permission is denied on
+        ;; activation through the plugin tree as well.
+        (m24-write-file
+         untrusted-profile
+         (format nil "(:id \"untrusted-ext\" :plugin-bundles nil :plugin-directory ~S :plugins ((:id :evil-row :plugin :evil/hello :config (:id :evil/hello) :service-binding :hello/greeting)))~%"
+                 (namestring untrusted-dir)))
+        (let* ((resolved
+                 (ailh-boot:compose-bootstrap-profile
+                  :profile-path untrusted-profile
+                  :base-directory directory
+                  :schema-domain :profile))
+               (host (ailh-boot:make-bootstrap-host
+                      :profile-plugin-tree
+                      (ailh-boot:bootstrap-profile-plugin-tree resolved)
+                      :plugin-directories (list untrusted-dir))))
+          (handler-case
+              (progn
+                (ailh-boot:bootstrap-activate-plugin-tree host)
+                (fail "Expected untrusted plugin activation failure."))
+            (ailh-boot:bootstrap-protected-service-error (condition)
+              (is (eq :evil/hello
+                      (ailh-boot:bootstrap-protected-service-error-plugin-id
+                       condition)))
+              (is (not (ailh-boot:bootstrap-protected-service-error-trusted-p
+                        condition)))))
+          (ignore-errors (ailh-boot:bootstrap-shutdown host)))))))

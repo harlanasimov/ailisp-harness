@@ -307,6 +307,16 @@
                (getf report :system-loaded-p)
                (getf report :registered-p)
                (or (getf report :status) :not-loaded))
+       (unless (null (getf report :permissions))
+         (format stream "  permissions: ~{~A~^, ~}~%"
+                 (getf report :permissions)))
+       (when (getf report :protected-services)
+         (format stream "  protected-services: ~{~A~^, ~}~%"
+                 (mapcar (lambda (contract)
+                           (format nil "~A(~A)"
+                                   (getf contract :id)
+                                   (getf contract :permission)))
+                         (getf report :protected-services))))
        (dolist (issue (getf report :issues))
          (format stream "  issue: ~A~@[ — ~A~]~%"
                  (getf issue :issue) (getf issue :message))))

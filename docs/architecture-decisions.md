@@ -7774,3 +7774,70 @@ directly.
   `ailh-boot` exports grow from 91 to 104, `ailh-services` exports grow from
   186 to 190 (budget updated), total exports are 5564 across 417 source files
   and 112865 production lines.
+
+## ADR-0161: Protect security, execution, approval, policy, and session-persistence service contracts
+
+**Status:** Accepted (AP2-05)
+
+**Context:** AP2-01 through AP2-04 moved host assembly and plugin activation
+onto the bootstrap host, built-in catalog, effective plugin tree, and host
+service resolution. However, an external plugin could still declare and
+provide core security, execution, approval, policy, or session-persistence
+services without an explicit trust boundary. Profiles also had no way to
+express that an external implementation is intentionally trusted to replace a
+protected capability, and kernel provisioning only checked duplicate services,
+not trust, permission, or protected contract compatibility.
+
+**Decision:**
+
+1. Add additive plugin permissions and trust metadata to the kernel. Plugin
+   manifests/descriptors accept `:permissions` (normalized keyword list with
+   duplicate/invalid entry rejection); plugin instances carry permission,
+   source-type, and trusted metadata populated by `catalog-load-plugin`.
+   External plugins are never trusted implicitly; `:built-in` source plugins
+   are trusted by construction, and callers may pass `:trusted-p` only after
+   profile authorization.
+2. Define protected service contracts in `src/boot/service-protection.lisp` for
+   security, execution, approval, policy, and session persistence, including
+   service IDs, contract versions, categories, and required permissions. The
+   bootstrap host registers these contracts on the host kernel through
+   `kernel-register-protected-service`.
+3. Enforce protection fail-closed in the kernel at both
+   `plugin-provide-service` and scoped `scope-provide-service`: a protected
+   service requires a trusted provider plugin, a declared compatible
+   permission, and a compatible contract version, otherwise
+   `protected-service-violation` is signaled with stable diagnostics.
+   Registration/runtime provision cannot bypass the check.
+4. Add additive profile `:trusted-plugins` authorization. Layered composition,
+   activation, and legacy loading validate protected services declared by
+   descriptors or bound by active rows: built-in descriptors must declare the
+   required permission; external providers must be listed in `:trusted-plugins`
+   and declare the permission. Violations signal
+   `bootstrap-protected-service-error` (with row/plugin/service/category/
+   required-permission/trusted context). Effective plugin trees and profiles
+   expose `:trusted-plugins`, and service bindings report `:protected-p` and
+   `:required-permission`.
+5. Built-in core catalog manifests declare their service contracts and
+   protected permissions. Management profile schema and plugin diagnostics
+   expose `:trusted-plugins`, `:permissions`, and `:protected-services`, with
+   actionable `:missing-protected-service-permission` and
+   `:protected-service-authorization-required` issues.
+
+**Consequences:**
+
+- An untrusted external plugin cannot silently provide or replace a protected
+  service; profile composition, activation, legacy loading, and kernel
+  provisioning all fail closed with structured diagnostics. Explicit
+  `:trusted-plugins` authorization plus a declared permission is required.
+- Built-in core plugins remain trusted and keep working without profile
+  changes. Existing external plugins that do not touch protected contracts are
+  unaffected; legacy profiles and manifests without `:permissions` or
+  `:trusted-plugins` remain accepted.
+- Protection applies to registered protected service IDs at kernel
+  provision/scope provision boundaries. In-process Lisp plugin code and local
+  manifests remain trusted code once loaded/authorized; this is not an OS
+  sandbox or a marketplace signature scheme.
+- Production package graph remains 38 packages/214 edges/0 cycles. `ailh-boot`
+  exports grow from 104 to 121, `ailh-kernel` grows from 411 to 420 (reviewed
+  budget updated to 420), `ailh-services` remains 190, total exports are 5590
+  across 419 source files and 113445 production lines.

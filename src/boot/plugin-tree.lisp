@@ -30,6 +30,43 @@
          :key (or key :plugins)
          :source source))
 
+(defun %normalize-trusted-plugin-ids (value layer source)
+  (unless (or (null value) (listp value))
+    (%plugin-row-error
+     nil
+     (format nil "Profile :TRUSTED-PLUGINS must be a list of plugin ids, got ~S."
+             value)
+     :layer layer :key :trusted-plugins :source source))
+  (let ((seen '())
+        (result '()))
+    (dolist (raw value (nreverse result))
+      (let ((normalized (%normalize-core-plugin-id raw)))
+        (unless (and normalized (symbolp normalized))
+          (%plugin-row-error
+           nil
+           (format nil "Profile :TRUSTED-PLUGINS entry ~S must be a non-nil symbol or non-empty string."
+                   raw)
+           :layer layer :key :trusted-plugins :source source))
+        (when (member normalized seen :test #'eq)
+          (%plugin-row-error
+           nil
+           (format nil "Duplicate :TRUSTED-PLUGINS entry ~S."
+                   normalized)
+           :layer layer :key :trusted-plugins :source source))
+        (push normalized seen)
+        (push normalized result)))))
+
+(defun %collect-trusted-plugin-ids (layers)
+  (let ((trusted '()))
+    (dolist (layer layers (copy-list trusted))
+      (let ((values (config-layer-values layer)))
+        (when (config-plist-key-p values :trusted-plugins)
+          (setf trusted
+                (%normalize-trusted-plugin-ids
+                 (getf values :trusted-plugins)
+                 (config-layer-name layer)
+                 (config-layer-source layer))))))))
+
 (defun %normalize-plugin-row-id (value label row-id layer source)
   (let ((normalized (%normalize-core-plugin-id value)))
     (unless (and normalized (symbolp normalized))
@@ -336,7 +373,26 @@ during merge."
           (not (getf copy :disabled)))
     copy))
 
-(defun %validate-plugin-tree-rows (rows)
+(defun %row-protected-service-contracts (row catalog)
+  (let* ((binding (getf row :service-binding))
+         (binding-id (and binding (getf binding :service)))
+         (plugin-id (getf row :plugin))
+         (descriptor (core-plugin-catalog-find-descriptor catalog plugin-id))
+         (service-ids
+           (remove-duplicates
+            (append (when binding-id (list binding-id))
+                    (when descriptor
+                      (mapcar (lambda (contract) (getf contract :id))
+                              (plugin-descriptor-service-contracts descriptor))))
+            :test #'eq))
+         (contracts '()))
+    (dolist (service-id service-ids)
+      (let ((protected (protected-service-contract service-id)))
+        (when protected
+          (setf contracts (append contracts (list protected))))))
+    (values contracts descriptor)))
+
+(defun %validate-plugin-tree-rows (rows catalog trusted-plugins)
   (let ((active-rows (remove-if-not (lambda (row) (getf row :active-p)) rows)))
     ;; One active row per plugin implementation id.
     (dolist (row active-rows)
@@ -371,6 +427,39 @@ during merge."
                    (format nil "Plugin rows ~S and ~S both bind service ~S; disable or replace one row, or use the same row id with :REPLACE T."
                            (getf row :id) (getf other :id) service)
                    :layer layer :source source))))))))
+    ;; Protected/trusted services require permission and explicit external trust.
+    (dolist (row active-rows)
+      (multiple-value-bind (contracts descriptor)
+          (%row-protected-service-contracts row catalog)
+        (let ((plugin-id (getf row :plugin))
+              (row-id (getf row :id)))
+          (dolist (contract contracts)
+            (let ((service-id (getf contract :id))
+                  (permission (getf contract :permission))
+                  (external-p
+                    (or (null descriptor)
+                        (not (eq (plugin-descriptor-source-type descriptor)
+                                 +plugin-source-type-built-in+)))))
+              (when (and external-p
+                         (not (member plugin-id trusted-plugins :test #'eq)))
+                (multiple-value-bind (layer source)
+                    (%row-last-layer-context row)
+                  (%plugin-row-error
+                   row-id
+                   (format nil "External plugin ~S requires explicit profile :TRUSTED-PLUGINS authorization to provide or replace protected service ~S."
+                           plugin-id service-id)
+                   :layer layer :source source)))
+              (when descriptor
+                (unless (plugin-permission-satisfies-p
+                         (plugin-descriptor-permissions descriptor)
+                         permission)
+                  (multiple-value-bind (layer source)
+                      (%row-last-layer-context row)
+                    (%plugin-row-error
+                     row-id
+                     (format nil "Plugin ~S lacks required permission ~S for protected service ~S."
+                             plugin-id permission service-id)
+                     :layer layer :source source)))))))))
     rows))
 
 (defun compose-bootstrap-plugin-tree
@@ -386,7 +475,8 @@ service resolution."
   (check-type catalog core-plugin-catalog)
   (let ((selected-bundles
           (core-plugin-catalog-default-bundle-ids catalog))
-        (disabled-bundles '()))
+        (disabled-bundles '())
+        (trusted-plugins (%collect-trusted-plugin-ids layers)))
     (dolist (layer layers)
       (let ((values (config-layer-values layer))
             (name (config-layer-name layer))
@@ -453,13 +543,14 @@ service resolution."
                      :key (lambda (row)
                             (symbol-name (getf row :id)))))
              (validated-rows
-               (%validate-plugin-tree-rows final-rows))
+               (%validate-plugin-tree-rows final-rows catalog trusted-plugins))
              (active-rows
                (remove-if-not (lambda (row) (getf row :active-p))
                               validated-rows)))
         (list :schema-version 1
               :plugin-bundles (copy-list selected-bundles)
               :disabled-plugin-bundles (copy-list disabled-bundles)
+              :trusted-plugins (copy-list trusted-plugins)
               :rows validated-rows
               :active-row-ids (mapcar (lambda (row) (getf row :id))
                                       active-rows)
@@ -469,12 +560,17 @@ service resolution."
               (loop for row in active-rows
                     for binding = (getf row :service-binding)
                     when binding
-                      collect (list :service (getf binding :service)
-                                    :contract-version
-                                    (getf binding :contract-version)
-                                    :required (getf binding :required)
-                                    :row-id (getf row :id)
-                                    :plugin-id (getf row :plugin)))
+                      collect (let* ((service (getf binding :service))
+                                     (protected (protected-service-contract service)))
+                                (list :service service
+                                      :contract-version
+                                      (getf binding :contract-version)
+                                      :required (getf binding :required)
+                                      :protected-p (not (null protected))
+                                      :required-permission
+                                      (and protected (getf protected :permission))
+                                      :row-id (getf row :id)
+                                      :plugin-id (getf row :plugin))))
               :issues nil)))))
 
 (defun bootstrap-plugin-tree-rows (tree)
@@ -512,3 +608,10 @@ Keys are restricted to :ID, :PLUGIN, :CONFIG, :DISABLED, :REPLACE, and
 (defun bootstrap-plugin-tree-issues (tree)
   "Return a fresh copy of diagnostic issues recorded in plugin TREE."
   (copy-tree (getf tree :issues)))
+
+(defun bootstrap-plugin-tree-trusted-plugins (tree)
+  "Return the normalized plugin ids explicitly trusted by plugin TREE."
+  (unless (and (listp tree) (listp (getf tree :rows)))
+    (error 'bootstrap-plugin-tree-error
+           :reason "Plugin tree must be a plugin tree property list with :ROWS."))
+  (copy-list (getf tree :trusted-plugins)))

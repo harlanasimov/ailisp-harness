@@ -83,3 +83,23 @@
                      (bootstrap-plugin-tree-error-plugin-id condition)
                      (bootstrap-error-reason condition))))
   (:documentation "Signaled when effective plugin row activation cannot resolve or load a plugin."))
+
+(define-condition bootstrap-protected-service-error (bootstrap-error)
+  ((row-id :initarg :row-id :initform nil
+           :reader bootstrap-protected-service-error-row-id)
+   (plugin-id :initarg :plugin-id :initform nil
+              :reader bootstrap-protected-service-error-plugin-id)
+   (service-id :initarg :service-id :initform nil
+               :reader bootstrap-protected-service-error-service-id)
+   (category :initarg :category :initform nil
+             :reader bootstrap-protected-service-error-category)
+   (required-permission :initarg :required-permission :initform nil
+                        :reader bootstrap-protected-service-error-required-permission)
+   (trusted-p :initarg :trusted-p :initform nil
+              :reader bootstrap-protected-service-error-trusted-p))
+  (:report (lambda (condition stream)
+             (format stream "Bootstrap protected service error~@[ for row ~S~]~@[ (plugin ~S)~]: ~A"
+                     (bootstrap-protected-service-error-row-id condition)
+                     (bootstrap-protected-service-error-plugin-id condition)
+                     (bootstrap-error-reason condition))))
+  (:documentation "Signaled when an external or unauthorized plugin attempts to provide or replace a protected service."))

@@ -161,6 +161,7 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-descriptor-optional-dependencies
    #:plugin-descriptor-version-requirements
    #:plugin-descriptor-service-contracts
+   #:plugin-descriptor-permissions
    #:plugin-descriptor-required-service-injections
    #:plugin-descriptor-optional-service-injections
    #:plugin-descriptor-compatibility-report
@@ -416,6 +417,14 @@ introspection, diagnostics, and plugin loading.")
    #:missing-service-dependency
    #:missing-service-dependency-service-id
    #:missing-service-dependency-dependency
+   #:protected-service-violation
+   #:protected-service-violation-service-id
+   #:protected-service-violation-plugin-id
+   #:protected-service-violation-required-permission
+   #:protected-service-violation-trusted-p
+   #:protected-service-violation-reason
+   #:kernel-register-protected-service
+   #:kernel-protected-service-contract
    #:service-dependency-cycle
    #:service-dependency-cycle-service-ids
    #:service-factory-error

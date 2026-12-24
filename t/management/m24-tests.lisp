@@ -578,6 +578,55 @@
         (is (member :core/model-gateway
                     (getf doctor :builtin-plugin-ids)))
         (is (= 10 (length (getf doctor :plugins)))))
+      ;; Protected built-in contracts expose permissions without authorization issues.
+      (let ((why (plugin-why store :core/security-manager
+                             :builtin-catalog catalog)))
+        (is (equal '(:security :policy :approval) (getf why :permissions)))
+        (is (equal '(:security-manager)
+                   (mapcar (lambda (contract) (getf contract :id))
+                           (getf why :protected-services))))
+        (is (null (getf why :issues))))
+      ;; External protected-service providers require declared permissions and
+      ;; explicit profile :TRUSTED-PLUGINS authorization diagnostics.
+      (let* ((protected-store
+               (make-plugin-store
+                :directory (merge-pathnames "protected-plugins/" directory))))
+        (plugin-install-system
+         protected-store
+         :id :protected-probe
+         :system "ailh-plugin-hello"
+         :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+         :service-contracts '((:id :security-manager :version "1.0")))
+        (let ((why (plugin-why protected-store :protected-probe)))
+          (is (null (getf why :permissions)))
+          (is (some (lambda (issue)
+                      (eq :missing-protected-service-permission
+                          (getf issue :issue)))
+                    (getf why :issues)))
+          (is (some (lambda (issue)
+                      (eq :protected-service-authorization-required
+                          (getf issue :issue)))
+                    (getf why :issues)))
+          (is (search "protected-services:"
+                      (format-plugin-report why))))
+        (plugin-install-system
+         protected-store
+         :id :protected-probe
+         :system "ailh-plugin-hello"
+         :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+         :service-contracts '((:id :security-manager :version "1.0"))
+         :permissions '(:security)
+         :force t)
+        (let ((why (plugin-why protected-store :protected-probe)))
+          (is (equal '(:security) (getf why :permissions)))
+          (is (not (some (lambda (issue)
+                           (eq :missing-protected-service-permission
+                               (getf issue :issue)))
+                         (getf why :issues))))
+          (is (some (lambda (issue)
+                      (eq :protected-service-authorization-required
+                          (getf issue :issue)))
+                    (getf why :issues)))))
       ;; A conflicting external plugin with a built-in id is diagnosed, not hidden.
       (let* ((builtin
                (ailh-kernel:make-plugin-descriptor

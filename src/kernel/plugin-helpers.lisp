@@ -60,6 +60,8 @@ current plugin scope. Returns the SERVICE-DEFINITION."
                     (error 'invalid-service-definition
                            :reason "plugin-provide-service requires an active kernel.")))
         (plugin-scope (%require-plugin-scope 'plugin-provide-service)))
+    (%enforce-protected-service-provision kernel id contract-version
+                                          *current-plugin-id*)
     (let ((effect (apply #'service-registry-register
                          (kernel-service-registry kernel)
                          id
