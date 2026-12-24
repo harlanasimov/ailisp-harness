@@ -16,6 +16,16 @@
    (scope :initarg :scope
           :initform nil
           :reader agent-scope)
+   (owns-scope-p :initarg :owns-scope-p
+                 :initform nil
+                 :reader agent-owns-scope-p)
+   (owns-context-p :initarg :owns-context-p
+                   :initform nil
+                   :reader agent-owns-context-p)
+   (disposed-p :initform nil
+               :accessor %agent-disposed-p)
+   (dispose-lock :initform (make-lock :name "agent-dispose")
+                 :reader %agent-dispose-lock)
    (tool-registry :initarg :tool-registry
                   :initform nil
                   :reader agent-tool-registry)
@@ -87,6 +97,8 @@
           (model (agent-model agent))
           (conversation (agent-conversation agent))
           (scope (agent-scope agent))
+          (owns-scope-p (agent-owns-scope-p agent))
+          (owns-context-p (agent-owns-context-p agent))
           (tool-registry (agent-tool-registry agent))
           (tool-executor (agent-tool-executor agent))
           (trace (agent-trace agent))
@@ -117,6 +129,10 @@
       (when scope
         (unless (and (typep scope 'scope) (not (scope-disposed-p scope)))
           (invalid (format nil "Scope must be a live SCOPE, got ~S." scope))))
+      (unless (member owns-scope-p '(t nil))
+        (invalid (format nil "Owns-scope flag must be T or NIL, got ~S." owns-scope-p)))
+      (unless (member owns-context-p '(t nil))
+        (invalid (format nil "Owns-context flag must be T or NIL, got ~S." owns-context-p)))
       (unless (typep tool-registry 'tool-registry)
         (invalid (format nil "Tool registry must be a TOOL-REGISTRY, got ~S." tool-registry)))
       (unless (typep tool-executor 'tool-executor)
@@ -200,7 +216,7 @@
               left right)))
 
 (defun make-agent (&key context provider-id model conversation system-prompt
-                        scope
+                        scope owns-scope-p owns-context-p
                         (tool-registry nil tool-registry-supplied-p)
                         (tool-executor (make-tool-executor))
                         event-log
@@ -269,6 +285,8 @@ always run sequentially."
                    :model model
                    :conversation effective-conversation
                    :scope scope
+                   :owns-scope-p owns-scope-p
+                   :owns-context-p owns-context-p
                    :tool-registry effective-tool-registry
                    :tool-executor tool-executor
                    :trace (make-agent-trace :event-log log)
@@ -316,6 +334,44 @@ always run sequentially."
   (let ((token (make-cancellation-token)))
     (setf (slot-value agent 'cancellation-token) token)
     token))
+
+(defun agent-disposed-p (agent)
+  "Return true when AGENT has been disposed."
+  (check-type agent agent)
+  (with-lock ((%agent-dispose-lock agent))
+    (%agent-disposed-p agent)))
+
+(defgeneric dispose-agent (agent)
+  (:documentation "Release resources owned by AGENT and mark it disposed.
+
+Disposal cancels AGENT's current cancellation token, disposes any owned child
+scope/context, and is idempotent. Persistent session history and the event log
+are not deleted."))
+
+(defmethod dispose-agent ((agent agent))
+  (check-type agent agent)
+  (with-lock ((%agent-dispose-lock agent))
+    (unless (%agent-disposed-p agent)
+      (setf (%agent-disposed-p agent) t)
+      (handler-case
+          (cancel-cancellation-token (agent-cancellation-token agent)
+                                     "Agent disposed.")
+        (error () nil))
+      (let ((scope (agent-scope agent))
+            (context (agent-context agent)))
+        (when (and (agent-owns-scope-p agent)
+                   scope
+                   (not (scope-disposed-p scope)))
+          (handler-case
+              (scope-dispose scope :signal-errors nil)
+            (error () nil)))
+        (when (and (agent-owns-context-p agent)
+                   context
+                   (not (context-disposed-p context)))
+          (handler-case
+              (context-dispose context)
+            (error () nil))))))
+  agent)
 
 (defun %coerce-control-message (agent value)
   (declare (ignore agent))

@@ -6,6 +6,12 @@
                 #:compare-versions
                 #:context
                 #:make-context
+                #:context-child
+                #:context-disposed-p
+                #:scope
+                #:make-scope
+                #:scope-disposed-p
+                #:scope-dispose
                 #:context-get
                 #:context-set
                 #:context-remove
@@ -192,6 +198,8 @@
    #:agent-instance-current-run-id
    #:agent-instance-session-id
    #:agent-instance-runtime-context
+   #:agent-instance-scope
+   #:ensure-agent-instance-scope
    #:agent-instance-parent-id
    #:agent-instance-children
    #:agent-instance-created-at
@@ -258,6 +266,7 @@
    #:restore-agent-definition
    #:create-agent-instance
    #:initialize-agent-instance
+   #:dispose-agent-instance
    #:create-agent-run
    #:run-agent-run
    #:pause-agent-run

@@ -174,6 +174,8 @@ Provider failures are re-signaled after durable attempt and step error events
 are recorded; tool failures become error observations so the model can
 continue."
   (check-type agent agent)
+  (when (agent-disposed-p agent)
+    (error 'agent-disposed))
   (when (and max-turns (not (and (integerp max-turns) (plusp max-turns))))
     (error 'invalid-agent-configuration
            :reason (format nil "Max turns must be NIL or a positive integer, got ~S."

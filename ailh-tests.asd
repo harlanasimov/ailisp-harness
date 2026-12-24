@@ -167,7 +167,8 @@
                  (:file "context-core-plugin-tests")
                  (:file "tools-integration-plugin-tests")
                  (:file "agent-core-plugin-tests")
-                 (:file "orchestration-core-plugin-tests")))
+                 (:file "orchestration-core-plugin-tests")
+                 (:file "agent-scope-isolation-tests")))
    (:module "acceptance"
     :pathname "acceptance"
     :serial t

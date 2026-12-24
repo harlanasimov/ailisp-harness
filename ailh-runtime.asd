@@ -14,6 +14,7 @@
    (:file "config")
    (:file "capabilities")
    (:file "runtime")
+   (:file "agent-preset")
    (:file "agent-scope")
    (:file "runtime-report")
   )

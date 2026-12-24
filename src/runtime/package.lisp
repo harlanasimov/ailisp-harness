@@ -7,8 +7,14 @@
                 #:context-set
                 #:context-get
                 #:context-child
+                #:context-dispose
+                #:context-disposed-p
                 #:scope
+                #:make-scope
                 #:scope-disposed-p
+                #:scope-parent
+                #:scope-dispose
+                #:scope-register
                 #:compare-versions
                 #:plugin
                 #:plugin-id
@@ -50,6 +56,8 @@
                 #:validate-config-plist)
   (:import-from #:ailh-tools
                 #:tool-registry-find
+                #:tool-registry-scope
+                #:tool-definition
                 #:tool-registry
                 #:make-tool-registry
                 #:tool-registry-definitions
@@ -102,6 +110,8 @@
                 #:install-provider-registry
                 #:gateway-health
                 #:gateway-close
+                #:llm-provider
+                #:provider-id
                 #:model-capability-plist
                 #:model-capability-model
                 #:model-capability-context-window
@@ -114,6 +124,9 @@
   (:import-from #:ailh-agent
                 #:agent
                 #:make-agent
+                #:dispose-agent
+                #:agent-disposed-p
+                #:agent-scope
                 #:agent-loop
                 #:agent-loop-build-runtime
                 #:+agent-loop-context-key+
@@ -150,11 +163,13 @@
                 #:make-attachment-store
                 #:attachment-store-summary)
   (:import-from #:ailh-context
+                #:prompt-section
                 #:make-prompt-section
                 #:make-prompt-section-registry
                 #:prompt-registry-find
                 #:prompt-registry-register
                 #:prompt-registry-sections
+                #:prompt-registry-scope
                 #:prompt-section-name
                 #:prompt-section-registry
                 #:assemble-prompt
@@ -221,6 +236,8 @@
                 #:managed-subagent-status
                 #:subagent-cancel)
   (:import-from #:ailh-skills
+                #:skill
+                #:skill-id
                 #:context-skill-catalog
                 #:install-skill-registry
                 #:make-skill-catalog
@@ -453,7 +470,26 @@
    #:runtime-closed-p
    #:runtime-make-agent-factory
    #:runtime-create-agent
+   #:runtime-agents
    #:runtime-close
+   #:agent-preset
+   #:make-agent-preset
+   #:agent-preset-id
+   #:agent-preset-system-prompt
+   #:agent-preset-provider-id
+   #:agent-preset-model
+   #:agent-preset-max-turns
+   #:agent-preset-temperature
+   #:agent-preset-max-tokens
+   #:agent-preset-streaming-p
+   #:agent-preset-tool-definitions
+   #:agent-preset-prompt-sections
+   #:agent-preset-skills
+   #:agent-preset-providers
+   #:agent-preset-metadata
+   #:agent-preset-data
+   #:agent-preset-from-data
+   #:runtime-agent-preset
    #:runtime-effective-config
    #:runtime-diagnostics
    #:runtime-attachment-store

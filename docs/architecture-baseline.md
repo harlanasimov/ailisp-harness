@@ -49,7 +49,8 @@ contribution resolution (ADR-0165), storage core plugins/provider backends
 (ADR-0166), protected security/execution core plugins (ADR-0167),
 context/system-prompt core plugins (ADR-0168), tools/built-ins/MCP-LSP core
 plugins (ADR-0169), agent registry/loop/lifecycle core plugins (ADR-0170), and
-workflow/orchestration/skills/scheduler/subagent core plugins (ADR-0171) from
+workflow/orchestration/skills/scheduler/subagent core plugins (ADR-0171), and
+per-agent scope/context isolation, presets, and disposal (ADR-0172) from
 the current production tree:
 
 | Metric | Baseline |
@@ -57,9 +58,9 @@ the current production tree:
 | Production packages | 38 |
 | Package dependency edges | 216 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5833 |
-| Production Lisp source files | 442 |
-| Production Lisp source | 123082 |
+| Total exported symbols | 5860 |
+| Production Lisp source files | 443 |
+| Production Lisp source | 123720 |
 
 ## 3. Per-package export counts
 
@@ -73,17 +74,17 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-kernel` | 420 |
 | `ailh-persistence` | 390 |
 | `ailh-execution-core` | 372 |
-| `ailh-agent` | 277 |
+| `ailh-agent` | 282 |
 | `ailh-tools` | 227 |
 | `ailh-control` | 224 |
 | `ailh-services` | 190 |
 | `ailh-integrations` | 187 |
 | `ailh-platform` | 180 |
 | `ailh-security` | 175 |
-| `ailh-agent-lifecycle` | 169 |
+| `ailh-agent-lifecycle` | 172 |
 | `ailh-session` | 167 |
 | `ailh-context` | 155 |
-| `ailh-runtime` | 154 |
+| `ailh-runtime` | 173 |
 | `ailh-transport` | 151 |
 | `ailh-execution-adapters` | 149 |
 | `ailh-boot` | 137 |
@@ -274,6 +275,7 @@ Top 15 production Lisp files by line count (refreshed at AP4-06):
 | --- | ---: |
 | `src/boot/core-catalog.lisp` | 976 |
 | `src/kernel/kernel.lisp` | 937 |
+| `src/runtime/runtime-report.lisp` | 934 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
 | `src/integrations/mcp-manager.lisp` | 879 |
 | `src/agent/loop-steps.lisp` | 872 |
@@ -282,7 +284,6 @@ Top 15 production Lisp files by line count (refreshed at AP4-06):
 | `src/integrations/lsp-manager.lisp` | 848 |
 | `src/agent/event.lisp` | 846 |
 | `src/builtins/web.lisp` | 828 |
-| `src/runtime/runtime-report.lisp` | 826 |
 | `src/security/capability.lisp` | 811 |
 | `src/llm/providers/provider-base.lisp` | 805 |
 | `src/agent/context/plugin.lisp` | 801 |
@@ -405,9 +406,9 @@ Latest baseline (refreshed at AP4-06; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5833 |
-| Production Lisp source files | 442 |
-| Production Lisp source lines | 123082 |
+| Total exported symbols | 5860 |
+| Production Lisp source files | 443 |
+| Production Lisp source lines | 123720 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -629,6 +630,19 @@ violations remain 0. Durable workflow/task/orchestration events, projections,
 and M15/M23/M35 behavior are preserved; optional orchestration plugin disable,
 runtime fallback, service stop/restart, and clean shutdown are covered by the
 new suite.
+
+AP4-07 adds `src/runtime/agent-preset.lisp` and
+`t/plugins/agent-scope-isolation-tests.lisp` (suite
+`:ailh-agent-scope-isolation`). Runtime agents always receive owned child
+scopes/contexts with preset-driven scoped tool/prompt/skill/provider
+contributions; `dispose-agent`, `runtime-close`, and control-host unregister
+release owned resources while preserving history. Lifecycle instances own child
+scopes/contexts and gain `dispose-agent-instance`. The graph remains 38
+packages, 216 edges, and 0 cycles with 5860 exports across 443 production
+source files and 123720 production lines (`ailh-agent` 277 to 282,
+`ailh-agent-lifecycle` 169 to 172, `ailh-runtime` 154 to 173); service
+contracts remain 55 (55 active, 0 reserved, 0 planned) with 23 protected
+contracts and 0 boundary/service-contract violations.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

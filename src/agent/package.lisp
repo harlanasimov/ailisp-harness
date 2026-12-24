@@ -8,8 +8,11 @@
                 #:context-set
                 #:context-remove
                 #:context-has-p
+                #:context-dispose
+                #:context-disposed-p
                 #:scope
                 #:scope-disposed-p
+                #:scope-dispose
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec
@@ -393,6 +396,10 @@
    #:agent-model
    #:agent-conversation
    #:agent-scope
+   #:agent-owns-scope-p
+   #:agent-owns-context-p
+   #:agent-disposed-p
+   #:dispose-agent
    #:agent-tool-registry
    #:agent-tool-executor
    #:agent-trace
@@ -444,6 +451,7 @@
    #:invalid-agent-configuration
    #:invalid-agent-configuration-reason
    #:agent-already-running
+   #:agent-disposed
    #:agent-paused
    #:agent-paused-reason
    #:agent-cancelled

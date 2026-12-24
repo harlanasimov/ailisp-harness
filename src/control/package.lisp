@@ -153,6 +153,7 @@
                 #:agent-cancellation-token
                 #:agent-already-running
                 #:agent-cancel
+                #:dispose-agent
                 #:agent-reset-cancellation
                 #:agent-inject-message
                 #:agent-steer-message

@@ -25,6 +25,9 @@
     (:paused :stopping)
     (:stopping :stopped)
     (:stopping :failed)
+    (:created :disposed)
+    (:ready :disposed)
+    (:paused :disposed)
     (:stopped :disposed)
     (:failed :disposed)))
 
@@ -191,6 +194,8 @@
                :reader agent-instance-session-id)
    (runtime-context :initarg :runtime-context :initform nil
                     :reader agent-instance-runtime-context)
+   (scope :initarg :scope :initform nil
+          :accessor %agent-instance-scope)
    (parent-id :initarg :parent-id :initform nil
               :reader agent-instance-parent-id)
    (children :initarg :children :initform nil
@@ -213,8 +218,34 @@
   "Return the definition version associated with INSTANCE."
   (agent-definition-version (agent-instance-definition instance)))
 
+(defun agent-instance-scope (instance)
+  "Return INSTANCE's per-agent child scope, or NIL."
+  (check-type instance agent-instance)
+  (%agent-instance-scope instance))
+
+(defun ensure-agent-instance-scope (instance &key parent-scope)
+  "Ensure INSTANCE owns a child scope and child context and return the scope.
+
+The first call creates a child context under the instance's runtime context
+(or a fresh context) and a scope owning that context. Subsequent calls return
+the existing live scope. Disposing the scope releases the owned context."
+  (check-type instance agent-instance)
+  (let ((existing (agent-instance-scope instance)))
+    (when (and existing (not (scope-disposed-p existing)))
+      (return-from ensure-agent-instance-scope existing)))
+  (let* ((base (agent-instance-runtime-context instance))
+         (agent-context (if base (context-child base) (make-context)))
+         (scope (make-scope :parent parent-scope
+                            :name (format nil "agent-~A"
+                                          (agent-instance-id instance))
+                            :context agent-context
+                            :dispose-context-p t)))
+    (setf (slot-value instance 'runtime-context) agent-context
+          (slot-value instance 'scope) scope)
+    scope))
+
 (defun make-agent-instance (&key id definition (state :created) current-run-id
-                                 session-id runtime-context parent-id children
+                                 session-id runtime-context scope parent-id children
                                  created-at metadata history)
   "Create a validated AGENT-INSTANCE."
   (check-type definition agent-definition)
@@ -233,6 +264,11 @@
     (unless (%valid-id-p parent-id)
       (error 'invalid-agent-definition
              :reason "Agent instance parent id must be NIL or a valid id.")))
+  (when scope
+    (unless (and (typep scope 'scope) (not (scope-disposed-p scope)))
+      (error 'invalid-agent-definition
+             :reason (format nil "Agent instance scope must be NIL or a live SCOPE, got ~S."
+                             scope))))
   (unless (or (null metadata) (%proper-plist-p metadata))
     (error 'invalid-agent-definition
            :reason "Agent instance metadata must be NIL or a property list."))
@@ -240,6 +276,7 @@
                  :id id :definition definition :state state
                  :current-run-id current-run-id
                  :session-id session-id :runtime-context runtime-context
+                 :scope scope
                  :parent-id parent-id :children (copy-list children)
                  :created-at (or created-at (persistence-now))
                  :metadata (%copy-data metadata)

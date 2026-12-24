@@ -636,6 +636,37 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP4-07:
+
+- `runtime-create-agent` now always creates an owned child context and child
+  scope per agent under the explicit runtime scope, inferred registry scope, or
+  as a standalone scope. Parent/kernel contributions remain dynamically
+  inherited while preset and local contributions stay isolated per agent.
+- Added `agent-preset`/`make-agent-preset`/`agent-preset-from-data`
+  (`src/runtime/agent-preset.lisp`), runtime `:agent-preset` defaults, and
+  per-agent `:preset`/`:preset-overrides` layering for model/system-prompt
+  defaults and scoped tool/prompt/skill/provider contributions. Explicit
+  keyword arguments take precedence over preset fields.
+- Added `dispose-agent`, `agent-disposed-p`, ownership flags, `agent-disposed`
+  condition, and runtime agent tracking (`runtime-agents`, runtime diagnostics
+  `:agents`). Disposal is idempotent, cancels runs, disposes only owned child
+  scope/contexts, preserves event/session history, and is wired into
+  `runtime-close` and control-host agent unregister.
+- Added lifecycle instance child scope/context ownership
+  (`ensure-agent-instance-scope`, `agent-instance-scope`) and
+  `dispose-agent-instance` with direct disposal transitions, persisted state,
+  and `:agent-instance-disposed` events. The default lifecycle builder passes
+  instance scope/context into agent construction.
+- Added `t/plugins/agent-scope-isolation-tests.lisp` (suite
+  `:ailh-agent-scope-isolation`) covering concurrent agents, scope/context
+  isolation, root inheritance, preset overrides, scoped registries, disposal,
+  history retention, runtime-close cleanup, and lifecycle instance cleanup.
+  Production metrics become 38 packages, 216 edges, 0 cycles, 5860 exports, 443
+  source files, and 123720 production lines (`ailh-agent` 277 to 282,
+  `ailh-agent-lifecycle` 169 to 172, `ailh-runtime` 154 to 173); service
+  contracts remain 55 (55 active, 0 reserved, 0 planned) with 23 protected
+  contracts.
+
 Delivered AP4-06:
 
 - Extended `:core/skills` in `ailh-skills` (`src/skills/plugin.lisp`) to install
@@ -1017,7 +1048,7 @@ Recommended migration waves:
 | AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Done |
 | AP4-05 | Wrap agent registry, agent loop, agent lifecycle, pause/resume, checkpoints, and recovery as core plugins while keeping `agent-protocol` stable for consumers. | P1 | L | AP4-01, AP4-02, AP4-03, AP4-04 | Agent lifecycle tests pass; a mock/alternate agent loop can be mounted; consumers do not construct concrete agent classes directly. | Done |
 | AP4-06 | Wrap workflow, orchestration, skills, scheduler, and subagent/coordination services as core plugins while preserving durable events and projections. | P1 | L | AP4-05 | Existing M15/M23/M35 tests pass; optional orchestration capabilities can be disabled; durable event schemas remain compatible. | Done |
-| AP4-07 | Implement per-agent context/scope and isolation: child scope/context per agent, preset overrides, scoped tools/prompts/skills/providers, and cleanup on agent disposal. | P0 | M | AP4-05, AP1-04 | One agent's contributions cannot leak into another; preset overrides and disposal are tested with concurrent agents. | Planned |
+| AP4-07 | Implement per-agent context/scope and isolation: child scope/context per agent, preset overrides, scoped tools/prompts/skills/providers, and cleanup on agent disposal. | P0 | M | AP4-05, AP1-04 | One agent's contributions cannot leak into another; preset overrides and disposal are tested with concurrent agents. | Done |
 
 Exit gate AP4:
 
@@ -1090,7 +1121,7 @@ Parallel opportunities:
 - After AP2, low-coupling pilots in AP3 can proceed while AP4-01 session and
   AP4-02 security service contracts are drafted; contract-owning changes land
   first.
-- AP4-07 per-agent scope can proceed after AP1-04/AP1-05 and AP4-05.
+- AP4-07 per-agent scope was delivered after AP1-04/AP1-05 and AP4-05.
 - AP6 tasks can start after their AP5 dependency is green; do not defer
   security/trust work to only the end, since AP2-05 defines protected services.
 

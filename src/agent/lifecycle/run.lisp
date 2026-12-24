@@ -123,7 +123,10 @@
 
 Uses MANAGER's :AGENT-LOOP service when installed, otherwise falls back to the
 concrete MAKE-AGENT compatibility path."
-  (let* ((definition (agent-instance-definition instance))
+  (let* ((instance-scope (ensure-agent-instance-scope instance))
+         (instance-context (or (agent-instance-runtime-context instance)
+                               (make-context)))
+         (definition (agent-instance-definition instance))
          (model-policy (agent-definition-model-policy definition))
          (effective-system-prompt
            (or system-prompt
@@ -152,8 +155,8 @@ concrete MAKE-AGENT compatibility path."
              :reason "Default agent builder requires a provider id in the call or definition model policy."))
     (let ((arguments
             (append
-             (list :context (or (agent-instance-runtime-context instance)
-                                (make-context))
+             (list :context instance-context
+                   :scope instance-scope
                    :provider-id effective-provider
                    :model effective-model
                    :conversation conversation
@@ -171,7 +174,10 @@ concrete MAKE-AGENT compatibility path."
 (defun %build-run-agent (manager instance run
                          &key prompt event-log messages provider-id model
                            system-prompt max-turns hooks)
-  (let* ((agent-holder (list nil))
+  (let* ((instance-scope (ensure-agent-instance-scope instance))
+         (instance-context (or (agent-instance-runtime-context instance)
+                               (make-context)))
+         (agent-holder (list nil))
          (pause-check (%agent-run-pause-check run))
          (checkpoint-function (%make-checkpoint-function manager run agent-holder))
          (builder (agent-manager-agent-builder manager))
@@ -182,6 +188,8 @@ concrete MAKE-AGENT compatibility path."
                         (list :manager manager
                               :instance instance
                               :run run
+                              :scope instance-scope
+                              :context instance-context
                               :definition (agent-instance-definition instance)
                               :prompt prompt
                               :event-log event-log

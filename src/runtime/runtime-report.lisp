@@ -21,6 +21,31 @@
                                   :delivery :normal))
              nil))))))
 
+(defun runtime-agents (runtime)
+  "Return the agents created by RUNTIME in creation order."
+  (check-type runtime runtime)
+  (with-lock ((%runtime-agents-lock runtime))
+    (copy-list (%runtime-agents runtime))))
+
+(defun %runtime-track-agent (runtime agent)
+  (with-lock ((%runtime-agents-lock runtime))
+    (setf (%runtime-agents runtime)
+          (append (%runtime-agents runtime) (list agent))))
+  agent)
+
+(defun %runtime-next-agent-name (runtime)
+  (with-lock ((%runtime-agents-lock runtime))
+    (incf (%runtime-agent-sequence runtime))
+    (format nil "agent-~D" (%runtime-agent-sequence runtime))))
+
+(defun %runtime-effective-parent-scope (runtime)
+  "Return RUNTIME's configured scope or the scope attached to its registries."
+  (or (%runtime-scope runtime)
+      (let ((registry (runtime-prompt-registry runtime)))
+        (and registry (prompt-registry-scope registry)))
+      (let ((registry (runtime-tool-registry runtime)))
+        (and registry (tool-registry-scope registry)))))
+
 (defun runtime-create-agent (runtime
                              &key
                                context
@@ -30,16 +55,25 @@
                                event-log
                                session-handle
                                system-prompt
-                               (max-turns 24)
-                               (streaming-p nil)
-                               hooks)
+                               (max-turns nil max-turns-supplied-p)
+                               (streaming-p nil streaming-p-supplied-p)
+                               temperature
+                               max-tokens
+                               hooks
+                               preset
+                               preset-overrides)
   "Create an AGENT assembled from RUNTIME's tools, context, and managers.
 
 EVENT-LOG and SESSION-HANDLE are supplied by the control host so durable
-session creation/checkpointing remains host-owned. SCOPE, when supplied or
-configured on RUNTIME, layers scoped :TOOL, :PROMPT, :SKILL, and :PROVIDER
-plugin contributions over RUNTIME's base tools and prompt/skill/provider
-registries without requiring callers to inject them into context."
+session creation/checkpointing remains host-owned. Each agent receives a child
+context and a child scope under SCOPE (or RUNTIME's configured scope), layering
+scoped :TOOL, :PROMPT, :SKILL, and :PROVIDER plugin contributions and optional
+AGENT-PRESET contributions without leaking them to sibling agents. The child
+scope and context are owned by the agent and disposed by DISPOSE-AGENT or when
+the runtime closes.
+
+PRESET and PRESET-OVERRIDES may be AGENT-PRESET instances or property lists;
+explicit keyword arguments take precedence over preset fields."
   (check-type runtime runtime)
   (when (%runtime-closed-p runtime)
     (error 'runtime-error :reason "Runtime has been closed."))
@@ -50,66 +84,126 @@ registries without requiring callers to inject them into context."
              (not (and (typep scope 'scope) (not (scope-disposed-p scope)))))
     (error 'invalid-runtime-config
            :reason (format nil "Scope must be NIL or a live SCOPE, got ~S." scope)))
-  (let* ((effective-scope (or scope (%runtime-scope runtime)))
-         (agent-context (if effective-scope
-                            (context-child context)
-                            context))
-         (log (or event-log (make-session-log)))
-         (scope-state (when effective-scope
-                        (%runtime-prepare-agent-scope
-                         runtime agent-context effective-scope system-prompt)))
-         (prompt-registry (if scope-state
-                              (%agent-scope-state-prompt-registry scope-state)
-                              (runtime-prompt-registry runtime)))
-         (tool-registry (if scope-state
-                            (%agent-scope-state-tool-registry scope-state)
-                            (runtime-tool-registry runtime)))
-         (effective-system
-           (%runtime-combine-system-prompt runtime system-prompt
-                                           prompt-registry agent-context))
-         (agent-system (%runtime-prepare-system-prompt log effective-system))
-         (effective-hooks (if scope-state
-                              (%runtime-merge-scope-hooks hooks scope-state log)
-                              hooks))
-         (meter (make-token-meter
-                 :model model
-                 :budget (%runtime-context-budget-for-model
-                          runtime model :provider-id provider-id)))
-         (governor (make-context-governor
-                    :token-meter meter
-                    :compaction-policy (runtime-compaction-policy runtime)
-                    :spill-policy (runtime-spill-policy runtime)
-                    :content-store (runtime-content-store runtime)))
-         (args (list :context agent-context
-                     :provider-id provider-id
-                     :model model
-                     :system-prompt agent-system
-                     :event-log log
-                     :scope effective-scope
-                     :tool-registry tool-registry
-                     :tool-executor (runtime-tool-executor runtime)
-                     :context-controller governor
-                     :streaming-p streaming-p
-                     :max-turns max-turns)))
-    (when session-handle
-      (setf args (append args
-                         (list :checkpoint-function
-                               (make-session-checkpoint-function session-handle)))))
-    (when effective-hooks
-      (setf args (append args (list :hooks effective-hooks))))
-    (let* ((loop (context-get agent-context +agent-loop-context-key+ nil))
-           (agent (if (typep loop 'agent-loop)
-                      (apply #'agent-loop-build-runtime loop args)
-                      (apply #'make-agent args))))
-      (when (runtime-workspace-instruction-loader runtime)
-        (sync-workspace-instructions
-         (runtime-workspace-instruction-loader runtime) log))
-      (cond
-        (scope-state
-         (%runtime-inject-scoped-skill-catalog scope-state log))
-        ((runtime-orchestration runtime)
-         (orchestration-inject-skill-catalog (runtime-orchestration runtime) log)))
-      agent)))
+  (let* ((effective-preset
+           (%merge-agent-presets
+            (%merge-agent-presets (runtime-agent-preset runtime)
+                                  (%coerce-agent-preset preset))
+            (%coerce-agent-preset preset-overrides)))
+         (effective-provider-id
+           (or provider-id
+               (and effective-preset (agent-preset-provider-id effective-preset))))
+         (effective-model
+           (or model
+               (and effective-preset (agent-preset-model effective-preset))))
+         (effective-system-prompt
+           (or system-prompt
+               (and effective-preset (agent-preset-system-prompt effective-preset))))
+         (effective-max-turns
+           (if max-turns-supplied-p
+               max-turns
+               (or (and effective-preset (agent-preset-max-turns effective-preset))
+                   24)))
+         (effective-streaming-p
+           (if streaming-p-supplied-p
+               streaming-p
+               (and effective-preset
+                    (agent-preset-streaming-p effective-preset))))
+         (effective-temperature
+           (or temperature
+               (and effective-preset (agent-preset-temperature effective-preset))))
+         (effective-max-tokens
+           (or max-tokens
+               (and effective-preset (agent-preset-max-tokens effective-preset))))
+         (parent-scope (or scope (%runtime-effective-parent-scope runtime))))
+    (when (and parent-scope (scope-disposed-p parent-scope))
+      (error 'invalid-runtime-config
+             :reason (format nil "Scope must be NIL or a live SCOPE, got ~S."
+                             parent-scope)))
+    (let* ((agent-context (context-child context))
+           (agent-scope nil)
+           (agent nil))
+      (handler-case
+          (progn
+            (setf agent-scope
+                  (make-scope :parent parent-scope
+                              :name (%runtime-next-agent-name runtime)
+                              :context agent-context
+                              :dispose-context-p t))
+            (let* ((log (or event-log (make-session-log)))
+                   (scope-state (%runtime-prepare-agent-scope
+                                 runtime agent-context agent-scope
+                                 effective-system-prompt effective-preset))
+                   (prompt-registry
+                     (%agent-scope-state-prompt-registry scope-state))
+                   (tool-registry
+                     (%agent-scope-state-tool-registry scope-state))
+                   (effective-system
+                     (%runtime-combine-system-prompt
+                      runtime effective-system-prompt prompt-registry agent-context))
+                   (agent-system (%runtime-prepare-system-prompt log effective-system))
+                   (effective-hooks
+                     (%runtime-merge-scope-hooks hooks scope-state log))
+                   (meter
+                     (make-token-meter
+                      :model effective-model
+                      :budget (%runtime-context-budget-for-model
+                               runtime effective-model
+                               :provider-id effective-provider-id)))
+                   (governor
+                     (make-context-governor
+                      :token-meter meter
+                      :compaction-policy (runtime-compaction-policy runtime)
+                      :spill-policy (runtime-spill-policy runtime)
+                      :content-store (runtime-content-store runtime)))
+                   (args
+                     (list :context agent-context
+                           :provider-id effective-provider-id
+                           :model effective-model
+                           :system-prompt agent-system
+                           :event-log log
+                           :scope agent-scope
+                           :owns-scope-p t
+                           :owns-context-p t
+                           :tool-registry tool-registry
+                           :tool-executor (runtime-tool-executor runtime)
+                           :context-controller governor
+                           :streaming-p effective-streaming-p
+                           :max-turns effective-max-turns
+                           :temperature effective-temperature
+                           :max-tokens effective-max-tokens)))
+              (when session-handle
+                (setf args (append args
+                                   (list :checkpoint-function
+                                         (make-session-checkpoint-function
+                                          session-handle)))))
+              (when effective-hooks
+                (setf args (append args (list :hooks effective-hooks))))
+              (let* ((loop (context-get agent-context +agent-loop-context-key+ nil))
+                     (created
+                       (if (typep loop 'agent-loop)
+                           (apply #'agent-loop-build-runtime loop args)
+                           (apply #'make-agent args))))
+                (setf agent created)
+                (when (runtime-workspace-instruction-loader runtime)
+                  (sync-workspace-instructions
+                   (runtime-workspace-instruction-loader runtime) log))
+                (%runtime-inject-scoped-skill-catalog scope-state log)
+                (%runtime-track-agent runtime created))))
+        (error (condition)
+          (if agent
+              (handler-case
+                  (dispose-agent agent)
+                (error () nil))
+              (progn
+                (when agent-scope
+                  (handler-case
+                      (scope-dispose agent-scope :signal-errors nil)
+                    (error () nil)))
+                (unless (context-disposed-p agent-context)
+                  (handler-case
+                      (context-dispose agent-context)
+                    (error () nil)))))
+          (error condition))))))
 
 (defun runtime-make-agent-factory (runtime)
   "Return an agent factory closure suitable for MAKE-CONTROL-HOST :AGENT-FACTORY."
@@ -126,12 +220,20 @@ registries without requiring callers to inject them into context."
      :system-prompt (getf info :system-prompt)
      :max-turns (or (getf info :max-turns) 24)
      :streaming-p (not (null (getf info :streaming-p)))
-     :hooks (getf info :hooks))))
+     :hooks (getf info :hooks)
+     :preset (getf info :preset)
+     :preset-overrides (getf info :preset-overrides))))
 
 (defun runtime-close (runtime)
   "Close runtime managers and mark RUNTIME closed. Idempotent."
   (check-type runtime runtime)
   (unless (%runtime-closed-p runtime)
+    (let ((agents (runtime-agents runtime)))
+      (dolist (agent agents)
+        (ailh-kernel:with-cleanup-errors-ignored
+          (dispose-agent agent)))
+      (with-lock ((%runtime-agents-lock runtime))
+        (setf (%runtime-agents runtime) '())))
     (when (runtime-mcp-manager runtime)
       (ailh-kernel:with-cleanup-errors-ignored
        (mcp-manager-close (runtime-mcp-manager runtime))))
@@ -437,6 +539,18 @@ registries without requiring callers to inject them into context."
           :lsp lsp
           :model-gateway (and (runtime-model-gateway runtime)
                               (gateway-health (runtime-model-gateway runtime)))
+          :agents (mapcar
+                   (lambda (agent)
+                     (let ((agent-scope (agent-scope agent)))
+                       (list :scope-name
+                             (and agent-scope
+                                  (princ-to-string
+                                   (ailh-kernel:scope-name agent-scope)))
+                             :disposed-p (agent-disposed-p agent)
+                             :scope-disposed-p
+                             (and agent-scope
+                                  (scope-disposed-p agent-scope)))))
+                   (runtime-agents runtime))
           :issues issues)))
 
 (defun %runtime-model-capability-data (capability)

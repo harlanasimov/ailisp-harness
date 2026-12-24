@@ -75,7 +75,28 @@
         (make-model-gateway :context context
                             :provider-registry provider-registry))))
 
-(defun %runtime-prepare-agent-scope (runtime context scope base-system-prompt)
+(defun %runtime-apply-agent-preset (scope preset)
+  "Contribute PRESET's scoped tools, prompts, skills, and providers into SCOPE."
+  (when preset
+    (check-type preset agent-preset)
+    (check-type scope scope)
+    (dolist (definition (agent-preset-tool-definitions preset))
+      (scope-register scope :tool (tool-definition-id definition) definition
+                      :replace t :owner :agent-preset))
+    (dolist (section (agent-preset-prompt-sections preset))
+      (scope-register scope :prompt (prompt-section-name section) section
+                      :replace t :owner :agent-preset))
+    (dolist (skill (agent-preset-skills preset))
+      (scope-register scope :skill (skill-id skill) skill
+                      :replace t :owner :agent-preset))
+    (dolist (provider (agent-preset-providers preset))
+      (scope-register scope :provider (provider-id provider) provider
+                      :replace t :owner :agent-preset)))
+  scope)
+
+(defun %runtime-prepare-agent-scope (runtime context scope base-system-prompt
+                                                       &optional preset)
+  (%runtime-apply-agent-preset scope preset)
   (let* ((prompt-registry (%runtime-scoped-prompt-registry runtime scope))
          (provider-registry (%runtime-scoped-provider-registry context scope))
          (gateway (%runtime-scoped-gateway runtime context provider-registry))

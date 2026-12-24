@@ -8050,8 +8050,8 @@ only consumed a shared unscoped tool registry and shared prompt/skill/provider
 registries. Plugins contributing to a scope therefore required callers to
 manually install or mirror registries into context, and agents could not
 dynamically observe contributions appearing/disappearing across plugin
-start/stop. AP4-07 will own the full per-agent scope/context lifecycle and
-cleanup policy.
+start/stop. AP4-07 (ADR-0172) later extended this seam with full per-agent
+scope/context ownership, preset overrides, and cleanup.
 
 **Decision:**
 
@@ -8085,11 +8085,10 @@ cleanup policy.
 - Plugin start/stop disposal remains governed by plugin-scope effects; the
   runtime overlays read live scope state and refresh model-visible prompt/skill
   state before requests.
-- This is a runtime-level resolution seam, not the final per-agent lifecycle:
-  agent-local child contexts and overlays are not yet disposed with an agent
-  disposal API or exposed in control diagnostics; AP4-07 owns per-agent
-  context/scope ownership, cleanup, preset overrides, and concurrent-agent
-  lifecycle tests.
+- This ADR introduced the runtime-level resolution seam; AP4-07 (ADR-0172)
+  subsequently made every runtime agent own child scopes/contexts, added preset
+  overrides, agent/lifecycle disposal, runtime-close/control cleanup, and
+  concurrent-agent lifecycle tests.
 - No production packages, package edges, or exports change: the production
   graph remains 38 packages, 214 edges, 0 cycles, 5636 exports, 426 source
   files, and 115679 lines; service-contract and boundary violations remain 0.
@@ -8668,3 +8667,74 @@ disableable.
   `ailh-skills` 56 to 58, `ailh-product-adapter` 35 to 38); service contracts
   become 55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and
   0 boundary/service-contract violations.
+
+## ADR-0172: Isolate per-agent scopes/contexts with presets and disposal
+
+**Status:** Accepted (AP4-07)
+
+**Context:** AP3-03/ADR-0165 introduced agent-local scoped tool, prompt, skill,
+provider, and gateway overlays, but `runtime-create-agent` reused the explicit
+or runtime scope when present, lifecycle instances shared their parent runtime
+context, and there was no public agent or lifecycle-instance disposal path.
+Concurrent agents could observe each other's local contributions, and
+preset/override configuration had to be wired by callers. AP4-07 owns
+per-agent context/scope ownership, preset overrides, and concurrent-agent
+lifecycle cleanup.
+
+**Decision:**
+
+1. Make `runtime-create-agent` always create an owned child context and child
+   scope per agent. The parent scope is the explicit `:scope`, runtime scope,
+   or the scope attached to the runtime prompt/tool registries; agents without
+   a parent still receive an isolated standalone scope. Scoped registries are
+   built against the child scope so parent contributions remain dynamically
+   visible while local overrides cannot leak to siblings.
+2. Add `agent-preset`/`make-agent-preset`/`agent-preset-from-data` in
+   `ailh-runtime` (`src/runtime/agent-preset.lisp`) with optional id, system
+   prompt, provider/model/max-turns/temperature/max-tokens/streaming defaults,
+   and scoped `:tool-definitions`, `:prompt-sections`, `:skills`, and
+   `:providers` contributions. `make-runtime` accepts a default
+   `:agent-preset`; `runtime-create-agent` accepts `:preset` and
+   `:preset-overrides` (object or plist), layering runtime preset, per-agent
+   preset, overrides, then explicit keyword arguments. Preset contributions are
+   registered with `:replace t` in the agent child scope so same-id overrides
+   are per-agent.
+3. Add `dispose-agent`, `agent-disposed-p`, `agent-owns-scope-p`, and
+   `agent-owns-context-p` to `ailh-agent`. `dispose-agent` is an idempotent
+   generic that cancels the token, disposes only agent-owned child scope/context
+   resources, preserves event-log/session history, and makes further runs
+   signal `agent-disposed`. `runtime-create-agent` passes ownership flags and
+   tracks created agents; `runtime-close` disposes tracked agents, and
+   `runtime-diagnostics` adds an `:agents` summary. Control-host agent removal
+   disposes the unregistered agent after cancellation and handle close.
+4. Give lifecycle `agent-instance` objects per-instance child scopes/contexts
+   through `ensure-agent-instance-scope`, expose `agent-instance-scope`, allow
+   direct disposal transitions from created/ready/paused plus stopped/failed,
+   and add `dispose-agent-instance` to transition to `:disposed`, dispose the
+   owned scope/context, persist state, and emit an `:agent-instance-disposed`
+   event without deleting runs/checkpoints. The default lifecycle agent builder
+   passes the instance scope/context to `make-agent`/`agent-loop-build-runtime`.
+5. Add `t/plugins/agent-scope-isolation-tests.lisp` (suite
+   `:ailh-agent-scope-isolation`) covering concurrent runtime agents, child
+   context/scope isolation, root inheritance, preset layering/overrides,
+   validation/data roundtrip, scoped tools/prompts/skills/providers, disposal
+   idempotence/history retention/sibling survival, runtime-close cleanup, and
+   lifecycle-instance scope isolation/disposal. Update AP3-03 contribution
+   tests to assert child scope parentage.
+
+**Consequences:**
+
+- Sibling agents no longer share mutable child contexts or local scope
+  overrides; parent/kernel contributions still apply dynamically and unwind on
+  plugin stop/restart. Direct `make-agent` callers keep supplied scope/context
+  identity and default behavior unless they opt into ownership flags.
+- Agent and lifecycle-instance disposal release owned scopes/contexts
+  deterministically while preserving durable session/history artifacts. Runtime
+  close and control-host unregister are safe cleanup boundaries for assembled
+  agents.
+- No new packages, package edges, core descriptors, or service contracts are
+  added. Production metrics become 38 packages, 216 edges, 0 cycles, 5860
+  exports, 443 production source files, and 123720 production lines
+  (`ailh-agent` 277 to 282, `ailh-agent-lifecycle` 169 to 172, `ailh-runtime`
+  154 to 173); service contracts remain 55 (55 active, 0 reserved, 0 planned)
+  with 23 protected contracts and 0 boundary/service-contract violations.

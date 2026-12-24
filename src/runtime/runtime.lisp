@@ -43,6 +43,13 @@
                         :reader runtime-capability-registry-of)
    (agent-manager :initarg :agent-manager :initform nil
                   :reader runtime-agent-manager)
+   (agent-preset :initarg :agent-preset :initform nil
+                 :reader runtime-agent-preset)
+   (agents :initform '() :accessor %runtime-agents)
+   (agents-lock :initform (make-lock :name "runtime-agents")
+                :reader %runtime-agents-lock)
+   (agent-sequence :initform 0
+                   :accessor %runtime-agent-sequence)
    (scope :initarg :scope :initform nil :reader %runtime-scope)
    (closed-p :initform nil :accessor %runtime-closed-p))
   (:documentation "Assembled default runtime shared by CLI/control agents."))
@@ -396,7 +403,8 @@
                           mcp-sampling-model
                           capability-registry
                           agent-manager
-                          persistence-service)
+                          persistence-service
+                          agent-preset)
   "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
   (check-type context context)
   (check-type config runtime-configuration)
@@ -412,6 +420,7 @@
   (when (and mcp-sampling-model
              (not (and (stringp mcp-sampling-model) (plusp (length mcp-sampling-model)))))
     (%runtime-invalid "MCP sampling model must be NIL or a non-empty string."))
+  (setf agent-preset (%coerce-agent-preset agent-preset))
   (let ((builtin-tools-p
           (runtime-config-bundle-enabled-p config :builtin-tools))
         (workspace-instructions-p
@@ -734,6 +743,7 @@
                                  :model-gateway model-gateway
                                  :capability-registry effective-capability-registry
                                  :agent-manager effective-agent-manager
+                                 :agent-preset agent-preset
                                  :scope scope)))
             (when orchestration-runtime
               (setf (orchestration-runtime-workflow-agent-factory orchestration-runtime)

@@ -19,6 +19,13 @@
              (format stream "Agent is already running.")))
   (:documentation "Signaled when RUN-AGENT is called on an agent that is already executing."))
 
+(define-condition agent-disposed (agent-error)
+  ()
+  (:report (lambda (condition stream)
+             (declare (ignore condition))
+             (format stream "Agent has been disposed.")))
+  (:documentation "Signaled when an operation is attempted on a disposed agent."))
+
 (define-condition agent-cancelled (agent-error)
   ((reason :initarg :reason
            :initform "Agent run was cancelled."

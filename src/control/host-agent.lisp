@@ -516,6 +516,9 @@ blocks (the prompt string remains the textual message content)."
     (multiple-value-bind (agent actual-id)
         (%lookup-control-entry (control-host-plane host) :agent id)
       (agent-cancel agent "Agent unregistered from control host.")
+      (handler-case
+          (dispose-agent agent)
+        (error () nil))
       (let ((handle (gethash actual-id (%host-agent-handles host))))
         (when handle
           (ailh-kernel:with-cleanup-errors-ignored

@@ -96,7 +96,8 @@
                           :event-log log
                           :system-prompt "Base system prompt."
                           :max-turns 1)))
-             (is (eq root-scope (agent-scope agent)))
+             (is (not (eq root-scope (agent-scope agent))))
+             (is (eq root-scope (scope-parent (agent-scope agent))))
              (is (not (member :scoped-tool
                               (mapcar #'tool-definition-id
                                       (agent-runtime-tool-definitions agent)))))
@@ -278,8 +279,11 @@
                             :event-log (make-session-log)
                             :system-prompt "Agent B base."
                             :max-turns 1)))
-             (is (eq scope-a (agent-scope agent-a)))
-             (is (eq scope-b (agent-scope agent-b)))
+             (is (not (eq scope-a (agent-scope agent-a))))
+             (is (not (eq scope-b (agent-scope agent-b))))
+             (is (eq scope-a (scope-parent (agent-scope agent-a))))
+             (is (eq scope-b (scope-parent (agent-scope agent-b))))
+             (is (not (eq (agent-scope agent-a) (agent-scope agent-b))))
              (is (not (eq (agent-context agent-a) (agent-context agent-b))))
              (let ((tools-a (mapcar #'tool-definition-id
                                     (agent-runtime-tool-definitions agent-a)))

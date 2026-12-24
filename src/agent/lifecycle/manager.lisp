@@ -229,7 +229,7 @@ explicitly provided."
     definition))
 
 (defun create-agent-instance (manager definition-or-id &key id session-id
-                                                             runtime-context parent-id
+                                                             runtime-context scope parent-id
                                                              metadata)
   "Create and register an agent instance for DEFINITION-OR-ID in MANAGER."
   (check-type manager agent-manager)
@@ -256,6 +256,7 @@ explicitly provided."
                     :runtime-context runtime-context
                     :parent-id parent-id
                     :metadata metadata)))
+    (ensure-agent-instance-scope instance :parent-scope scope)
     (register-agent-instance (agent-manager-registry manager) instance)
     (%persist-entity manager :agent-instance instance-id
                      (agent-instance-data instance))
@@ -276,6 +277,44 @@ explicitly provided."
   (%persist-entity manager :agent-instance (agent-instance-id instance)
                    (agent-instance-data instance))
   instance)
+
+(defun dispose-agent-instance (manager instance-or-id &key reason)
+  "Dispose an idle or stopped agent instance and release its scoped context.
+
+Transitions the instance to :DISPOSED, disposes its owned child scope/context,
+and persists the updated state. Idempotent for already-disposed instances.
+Running instances must be stopped or failed first. Persistent session history
+and checkpoints are retained."
+  (check-type manager agent-manager)
+  (let* ((instance
+           (cond
+             ((typep instance-or-id 'agent-instance) instance-or-id)
+             ((%valid-id-p instance-or-id)
+              (or (find-agent-instance (agent-manager-registry manager)
+                                       instance-or-id)
+                  (error 'unknown-agent-instance :id instance-or-id)))
+             (t (error 'unknown-agent-instance :id instance-or-id))))
+         (state (agent-instance-state instance)))
+    (when (eq state :disposed)
+      (return-from dispose-agent-instance instance))
+    (unless (member state '(:created :ready :paused :stopped :failed) :test #'eq)
+      (error 'invalid-agent-state-transition
+             :agent-id (agent-instance-id instance)
+             :from state :to :disposed))
+    (transition-agent instance :disposed :reason (or reason "disposed"))
+    (let ((scope (agent-instance-scope instance)))
+      (when (and scope (not (scope-disposed-p scope)))
+        (handler-case
+            (scope-dispose scope :signal-errors nil)
+          (error () nil))))
+    (%persist-entity manager :agent-instance (agent-instance-id instance)
+                     (agent-instance-data instance))
+    (%manager-append-event manager :agent-instance
+                           (agent-instance-id instance)
+                           :agent-instance-disposed
+                           (list :instance-id (agent-instance-id instance)
+                                 :reason reason))
+    instance))
 
 (defun create-agent-run (manager instance-or-id &key run-id session-id
                                                    max-turns metadata)
