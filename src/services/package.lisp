@@ -20,6 +20,7 @@
                 #:bootstrap-host-mode
                 #:bootstrap-host-mode-history
                 #:bootstrap-load-plugins
+                #:bootstrap-activate-plugin-tree
                 #:bootstrap-start
                 #:bootstrap-shutdown
                 #:bootstrap-shutdown-p
@@ -80,6 +81,8 @@
                 #:profile-composition
                 #:profile-composition-name
                 #:profile-composition-effective
+                #:profile-composition-plugin-tree
+                #:profile-composition-plugin-tree-explicit-p
                 #:profile-composition-path
                 #:profile-composition-base-directory
                 #:read-safe-profile-file

@@ -344,3 +344,248 @@
              (is (null (ailh-runtime:runtime-capability-ids registry)))))
       (when host
         (ignore-errors (ailh-boot:bootstrap-shutdown host))))))
+
+(test bootstrap-profile-plugin-tree-defaults-patches-replace-and-diagnostics
+  (m24-with-temp-dir (directory)
+    (let* ((profile (merge-pathnames "profile.sexp" directory))
+           (patch1 (merge-pathnames "patch1.sexp" directory))
+           (patch2 (merge-pathnames "patch2.sexp" directory))
+           (bad-patch (merge-pathnames "bad-patch.sexp" directory))
+           (unknown-patch (merge-pathnames "unknown-patch.sexp" directory))
+           (duplicate-service-patch
+             (merge-pathnames "duplicate-service-patch.sexp" directory)))
+      (m24-write-file
+       profile
+       "(:id \"plugin-tree\" :plugins ((:id :core/tool-executor :plugin :core/tool-executor :config (:timeout 5)) (:id :core/model-gateway :plugin :core/model-gateway) (:id :core/agent-manager :plugin :core/agent-manager)))")
+      (m24-write-file
+       patch1
+       "(:plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :core/agent-manager :plugin :core/agent-manager :config (:level 2)) (:id :extra :plugin :custom/alternate :config (:enabled t) :service-binding :hello/greeting)))")
+      (m24-write-file
+       patch2
+       "(:plugins ((:id :core/agent-manager :plugin :hello :replace t :config (:recipient \"Ada\")) (:id :core/tool-executor :plugin :core/tool-executor :config (:timeout 9))))")
+      (m24-write-file
+       bad-patch
+       "(:plugins ((:id :core/agent-manager :plugin :hello :config (:recipient \"Ada\"))))")
+      (m24-write-file
+       unknown-patch
+       "(:plugins ((:id :extra :plugin :custom/alternate :bogus-key 1)))")
+      (m24-write-file
+       duplicate-service-patch
+       "(:plugins ((:id :extra-dup :plugin :custom/other :service-binding :model-gateway)))")
+      (let* ((resolved
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path profile
+                :patches (list patch1 patch2)
+                :base-directory directory
+                :schema-domain :profile))
+             (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+             (rows (ailh-boot:bootstrap-plugin-tree-rows tree))
+             (model (ailh-boot:bootstrap-plugin-tree-find-row
+                     tree :core/model-gateway))
+             (agent (ailh-boot:bootstrap-plugin-tree-find-row
+                     tree :core/agent-manager))
+             (executor (ailh-boot:bootstrap-plugin-tree-find-row
+                        tree :core/tool-executor))
+             (extra (ailh-boot:bootstrap-plugin-tree-find-row tree :extra))
+             (effective (ailh-boot:bootstrap-profile-effective resolved)))
+        (is (ailh-boot:bootstrap-profile-plugin-tree-explicit-p resolved))
+        (is (equal '(:core-base) (getf tree :plugin-bundles)))
+        (is (member :hello (getf tree :plugin-ids)))
+        (is (member :custom/alternate (getf tree :plugin-ids)))
+        (is (not (member :core/model-gateway (getf tree :plugin-ids))))
+        (is (= 10 (length (getf tree :plugin-ids))))
+        (is (= 11 (length rows)))
+        (is (getf model :disabled))
+        (is (not (getf model :active-p)))
+        (is (eq :disabled (getf model :status)))
+        (is (not (member :core/model-gateway (getf tree :active-row-ids))))
+        (is (eq :hello (getf agent :plugin)))
+        (is (getf agent :replace))
+        (is (eq :core/agent-manager (getf agent :replaced-plugin)))
+        (is (equal '(:level 2 :recipient "Ada") (getf agent :config)))
+        (is (equal '(:service :agent-manager :contract-version "1.0" :required t)
+                   (getf agent :service-binding)))
+        (is (equal '(:timeout 9) (getf executor :config)))
+        (is (eq :custom/alternate (getf extra :plugin)))
+        (is (equal '(:service :hello/greeting :contract-version "1.0" :required t)
+                   (getf extra :service-binding)))
+        (is (find :profile (getf agent :sources)
+                  :key (lambda (entry) (getf entry :name))))
+        (is (find :patch-overlay-2 (getf agent :sources)
+                  :key (lambda (entry) (getf entry :name))))
+        (is (member :bundle (mapcar (lambda (entry) (getf entry :kind))
+                                    (getf agent :sources))))
+        (is (eq :hello (getf (first (getf effective :plugins))
+                             :plugin)))
+        (is (member :extra (mapcar (lambda (row) (getf row :id))
+                                   (getf effective :plugins))))
+        (let ((dump (ailh-boot:bootstrap-profile-dump resolved)))
+          (is (= 11 (length (getf (getf dump :plugin-tree) :rows))))
+          (is (getf (getf dump :plugin-tree) :service-bindings))))
+      ;; Unauthorized plugin identity change fails closed with attribution.
+      (handler-case
+          (progn
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path profile
+             :patches (list bad-patch)
+             :base-directory directory
+             :schema-domain :profile)
+            (fail "Expected unauthorized plugin replacement to fail."))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (is (eq :patch-overlay-1
+                  (ailh-boot:invalid-bootstrap-profile-layer condition)))
+          (is (eq :plugins (ailh-boot:invalid-bootstrap-profile-key condition)))
+          (is (search "set :REPLACE T"
+                      (ailh-boot:bootstrap-error-reason condition)))))
+      (signals ailh-boot:invalid-bootstrap-profile
+        (ailh-boot:compose-bootstrap-profile
+         :profile-path profile
+         :patches (list unknown-patch)
+         :base-directory directory
+         :schema-domain :profile))
+      (signals ailh-boot:invalid-bootstrap-profile
+        (ailh-boot:compose-bootstrap-profile
+         :profile-path profile
+         :patches (list duplicate-service-patch)
+         :base-directory directory
+         :schema-domain :profile)))
+    ;; Bundle selection and legacy profiles without plugin rows.
+    (let ((only-model
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path nil
+             :base-directory directory
+             :schema-domain :profile
+             :core-catalog
+             (ailh-boot:default-core-plugin-catalog))))
+      (is (null (ailh-boot:bootstrap-profile-plugin-tree-explicit-p only-model)))
+      (is (= 10 (length (ailh-boot:bootstrap-plugin-tree-rows
+                         (ailh-boot:bootstrap-profile-plugin-tree only-model))))))
+    (let ((profile (merge-pathnames "bundles.sexp" directory)))
+      (m24-write-file
+       profile
+       "(:id \"bundles\" :plugin-bundles (:core-model) :disabled-plugin-bundles nil)")
+      (let* ((resolved
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path profile :base-directory directory
+                :schema-domain :profile))
+             (tree (ailh-boot:bootstrap-profile-plugin-tree resolved)))
+        (is (ailh-boot:bootstrap-profile-plugin-tree-explicit-p resolved))
+        (is (equal '(:core-model) (getf tree :plugin-bundles)))
+        (is (equal '(:core/model-gateway) (getf tree :plugin-ids)))
+        (is (= 1 (length (getf tree :rows)))))
+      (m24-write-file
+       profile
+       "(:id \"disabled\" :disabled-plugin-bundles (:core-base))")
+      (let* ((resolved
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path profile :base-directory directory
+                :schema-domain :profile))
+             (tree (ailh-boot:bootstrap-profile-plugin-tree resolved)))
+        (is (equal '(:core-base) (getf tree :disabled-plugin-bundles)))
+        (is (null (getf tree :rows)))))))
+
+(test bootstrap-host-activates-profile-plugin-tree-service-driven
+  (let* ((workspace (uiop:temporary-directory))
+         (hello-directory
+           (asdf:system-relative-pathname "ailh" "examples/plugins/"))
+         (profile (merge-pathnames
+                   (format nil "ailisp-harness-plugin-tree-profile-~D.sexp"
+                           (random 1000000))
+                   (uiop:temporary-directory)))
+         (host nil))
+    (unwind-protect
+         (progn
+           (with-open-file (stream profile
+                                   :direction :output
+                                   :if-exists :supersede
+                                   :if-does-not-exist :create
+                                   :external-format :utf-8)
+             (format stream "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :plugin-bundles (:core-model) :plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
+                     (namestring workspace) (namestring workspace)
+                     (namestring hello-directory)))
+           (let* ((resolved
+                    (ailh-boot:compose-bootstrap-profile
+                     :profile-path profile
+                     :base-directory workspace
+                     :schema-domain :profile))
+                  (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+                  (context (make-context)))
+             (ailh-runtime:install-runtime-capability-registry
+              context (ailh-runtime:make-runtime-capability-registry))
+             (setf host (ailh-boot:make-bootstrap-host
+                         :context context
+                         :profile-plugin-tree tree
+                         :plugin-directories (list hello-directory)))
+             (let ((report (ailh-boot:bootstrap-activate-plugin-tree
+                            host :start t)))
+               (is (getf report :ok))
+               (is (equal '(:hello-row) (getf report :active-row-ids)))
+               (is (member :hello (getf report :loaded-plugin-ids)))
+               (is (not (member :core/model-gateway
+                                (getf report :loaded-plugin-ids))))
+               (is (eq :started (ailh-boot:bootstrap-host-state host)))
+               (is (eq :started
+                       (plugin-status
+                        (kernel-find-plugin
+                         (ailh-boot:bootstrap-host-kernel host) :hello))))
+               (is (string= "Hi, Ada!"
+                            (hello-plugin-greeting
+                             (kernel-find-plugin
+                              (ailh-boot:bootstrap-host-kernel host) :hello))))
+               (is (member :hello (getf report :start-order)))))
+           (ignore-errors (ailh-boot:bootstrap-shutdown host))
+           (setf host nil)
+           ;; Activation order follows kernel dependencies, not row order.
+           (flet ((start-order-for (candidate)
+                    (let ((context (make-context)))
+                      (ailh-runtime:install-runtime-capability-registry
+                       context (ailh-runtime:make-runtime-capability-registry))
+                      (let ((host (ailh-boot:make-bootstrap-host
+                                   :context context)))
+                        (unwind-protect
+                             (getf (ailh-boot:bootstrap-activate-plugin-tree
+                                    host :plugin-tree candidate :start t)
+                                   :start-order)
+                          (ignore-errors (ailh-boot:bootstrap-shutdown host)))))))
+             (let* ((default
+                      (ailh-boot:compose-bootstrap-profile
+                       :composition :headless
+                       :base-directory workspace
+                       :schema-domain :profile))
+                    (tree (ailh-boot:bootstrap-profile-plugin-tree default))
+                    (reversed (copy-tree tree))
+                    (forward-order (start-order-for tree))
+                    (reverse-order
+                      (start-order-for
+                       (progn
+                         (setf (getf reversed :rows)
+                               (reverse (getf reversed :rows)))
+                         reversed))))
+               (is (equal forward-order reverse-order))
+               (is (< (position :core/security-manager forward-order)
+                      (position :core/tool-executor forward-order)))
+               (is (< (position :core/model-gateway forward-order)
+                      (position :core/agent-manager forward-order))))))
+      (when host
+        (ignore-errors (ailh-boot:bootstrap-shutdown host)))
+      (when (probe-file profile)
+        (delete-file profile)))))
+
+(test bootstrap-host-plugin-tree-rejects-unknown-plugin-row
+  (let* ((tree (list :schema-version 1
+                     :rows (list (list :id :missing-row
+                                       :plugin :missing/plugin
+                                       :config nil
+                                       :disabled nil
+                                       :active-p t))))
+         (host (ailh-boot:make-bootstrap-host)))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-activate-plugin-tree host :plugin-tree tree)
+          (fail "Expected unknown plugin row to fail."))
+      (ailh-boot:bootstrap-plugin-tree-error (condition)
+        (is (eq :missing-row
+                (ailh-boot:bootstrap-plugin-tree-error-row-id condition)))
+        (is (eq :missing/plugin
+                (ailh-boot:bootstrap-plugin-tree-error-plugin-id condition)))))
+    (ignore-errors (ailh-boot:bootstrap-shutdown host))))

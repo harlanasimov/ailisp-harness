@@ -2208,7 +2208,8 @@
       (is (not (search (concatenate 'string "#:" package) boot-package))
           "ailh-boot package must not import ~A" package))
     (dolist (source '("src/boot/package.lisp" "src/boot/conditions.lisp"
-                      "src/boot/profile.lisp" "src/boot/bootstrap.lisp"))
+                      "src/boot/profile.lisp" "src/boot/plugin-tree.lisp"
+                      "src/boot/bootstrap.lisp"))
       (let ((text (%m29-read-file source)))
         (dolist (package '("ailh-runtime" "ailh-services" "ailh-management"
                            "ailh-control" "ailh-protocols" "ailh-cli"
@@ -2278,3 +2279,52 @@
                                "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"))
       (is (search descriptor-call boot-catalog)
           "built-in catalog must reference the exported factory ~A" descriptor-call))))
+
+(test ap2-plugin-tree-profile-boundaries
+  (let ((boot-asd (%m29-read-file "ailh-boot.asd"))
+        (boot-package (%m29-read-file "src/boot/package.lisp"))
+        (boot-tree (%m29-read-file "src/boot/plugin-tree.lisp"))
+        (boot-profile (%m29-read-file "src/boot/profile.lisp"))
+        (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
+        (management-package (%m29-read-file "src/management/package.lisp"))
+        (management-profile (%m29-read-file "src/management/profile.lisp"))
+        (services-profile (%m29-read-file "src/services/profile.lisp"))
+        (services-package (%m29-read-file "src/services/package.lisp")))
+    (is (search "\"plugin-tree\"" boot-asd))
+    (dolist (symbol '("#:+bootstrap-plugin-row-keys+"
+                      "#:compose-bootstrap-plugin-tree"
+                      "#:bootstrap-plugin-tree-rows"
+                      "#:bootstrap-plugin-tree-find-row"
+                      "#:bootstrap-plugin-tree-active-rows"
+                      "#:bootstrap-plugin-tree-effective-plugin-rows"
+                      "#:bootstrap-plugin-tree-issues"
+                      "#:bootstrap-profile-plugin-tree"
+                      "#:bootstrap-profile-plugin-tree-explicit-p"
+                      "#:bootstrap-host-profile-plugin-tree"
+                      "#:bootstrap-activate-plugin-tree"))
+      (is (search symbol boot-package)
+          "boot package must export plugin-tree API ~A" symbol))
+    (is (search "config-plist-key-p" boot-package))
+    (is (search "(defun compose-bootstrap-plugin-tree" boot-tree))
+    (is (search "Activation order is deliberately not encoded" boot-tree))
+    (is (search "(:service :contract-version :required)" boot-tree))
+    (is (search "compose-bootstrap-plugin-tree" boot-profile))
+    (is (search "bootstrap-plugin-tree-effective-plugin-rows" boot-profile))
+    (is (search "plugin-tree-explicit-p" boot-profile))
+    (is (search ":plugin-tree" boot-profile))
+    (is (search "bootstrap-activate-plugin-tree" boot-bootstrap))
+    (is (search "%bootstrap-register-external-descriptors" boot-bootstrap))
+    (is (search "symbol-name (getf row :plugin)" boot-bootstrap))
+    (dolist (symbol '("#:profile-composition-plugin-tree"
+                      "#:profile-composition-plugin-tree-explicit-p"))
+      (is (search symbol management-package)
+          "management package must export plugin-tree API ~A" symbol))
+    (dolist (key '(":plugins" ":plugin-bundles" ":disabled-plugin-bundles"))
+      (is (search key management-profile)
+          "profile schema must declare plugin key ~A" key))
+    (is (search ":plugin-tree" management-profile))
+    (is (search "(defun profile-composition-plugin-tree" management-profile))
+    (is (search "bootstrap-activate-plugin-tree" services-profile))
+    (is (search "profile-composition-plugin-tree" services-profile))
+    (is (search "profile-composition-plugin-tree-explicit-p" services-profile))
+    (is (search "#:bootstrap-activate-plugin-tree" services-package))))

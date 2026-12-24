@@ -50,3 +50,15 @@
 (define-condition core-plugin-bundle-error (core-plugin-catalog-error)
   ()
   (:documentation "Signaled when a core plugin bundle selection or assembly cannot be completed."))
+
+(define-condition bootstrap-plugin-tree-error (bootstrap-error)
+  ((row-id :initarg :row-id :initform nil
+           :reader bootstrap-plugin-tree-error-row-id)
+   (plugin-id :initarg :plugin-id :initform nil
+              :reader bootstrap-plugin-tree-error-plugin-id))
+  (:report (lambda (condition stream)
+             (format stream "Bootstrap plugin tree error~@[ for row ~S~]~@[ (plugin ~S)~]: ~A"
+                     (bootstrap-plugin-tree-error-row-id condition)
+                     (bootstrap-plugin-tree-error-plugin-id condition)
+                     (bootstrap-error-reason condition))))
+  (:documentation "Signaled when effective plugin row activation cannot resolve or load a plugin."))

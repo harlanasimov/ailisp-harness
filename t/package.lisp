@@ -372,7 +372,7 @@
   (:import-from #:ailh-management
                 #:management-health-error #:invalid-management-profile #:invalid-plugin-store #:plugin-store-error #:+management-profile-keys+ #:+profile-keys+ #:+profile-composition-control-keys+ #:profile-layer-name
                 #:profile-composition-layers #:profile-composition-effective #:profile-composition-name #:profile-composition-names #:read-safe-profile-file #:validate-profile-plist
-                #:compose-profile #:profile-composition-dump #:default-profile-config-dump #:profile-config-schema #:make-plugin-store #:plugin-store-descriptors
+                #:compose-profile #:profile-composition-dump #:profile-composition-plugin-tree #:profile-composition-plugin-tree-explicit-p #:default-profile-config-dump #:profile-config-schema #:make-plugin-store #:plugin-store-descriptors
                 #:plugin-store-find-descriptor #:plugin-install #:plugin-install-system #:plugin-remove #:plugin-why #:plugin-doctor
                 #:plugin-reload #:plugin-restart #:plugin-store-upgrade #:runtime-health-report #:management-health-report #:runtime-reload-all #:format-health-report)
   (:import-from #:ailh-observability
@@ -737,7 +737,7 @@
                 #:service-attachment-complete #:service-ingest-attachments #:headless-profile-composition
                 #:headless-profile-context #:headless-profile-effective-plist #:headless-profile-id
                 #:headless-profile-kernel #:headless-profile-max-turns #:headless-profile-model
-                #:headless-profile-plane #:headless-profile-provider-id #:headless-profile-runtime
+                #:headless-profile-plane #:headless-profile-provider-id #:headless-profile-runtime #:headless-profile-bootstrap-host
                 #:headless-profile-session-backend #:invalid-cli-arguments #:invalid-headless-profile
                 #:load-headless-profile #:make-headless-profile)
   (:import-from #:ailh-transport

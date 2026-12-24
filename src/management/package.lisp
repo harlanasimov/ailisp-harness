@@ -125,6 +125,8 @@
    #:profile-composition
    #:profile-composition-layers
    #:profile-composition-effective
+   #:profile-composition-plugin-tree
+   #:profile-composition-plugin-tree-explicit-p
    #:profile-composition-path
    #:profile-composition-base-directory
    #:profile-composition-name

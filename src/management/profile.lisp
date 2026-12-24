@@ -16,7 +16,13 @@
         (config-field-spec :system-prompt :string :allow-nil t)
         (config-field-spec :max-turns :positive-integer :default 24)
         (config-field-spec :auth-token :string :allow-nil t :secret-p t)
-        (config-field-spec :composition :enum :choices '(:headless :tui :serve) :normalizer :keyword)))
+        (config-field-spec :composition :enum :choices '(:headless :tui :serve) :normalizer :keyword)
+        (config-field-spec :plugins :list :element-type :plist :allow-nil t
+           :description "Layered plugin rows merged by row id into the effective plugin tree.")
+        (config-field-spec :plugin-bundles :list :allow-nil t
+           :description "Built-in core plugin bundles selected for the effective plugin tree.")
+        (config-field-spec :disabled-plugin-bundles :list :allow-nil t
+           :description "Built-in core plugin bundles disabled from the effective plugin tree.")))
 (register-default-config-domain :profile-control
   :description "Profile composition control keys removed from effective runtime values."
   :fields
@@ -78,8 +84,13 @@
                    :reader profile-composition-base-directory)
    (name :initarg :name :reader profile-composition-name)
    (patch-paths :initarg :patch-paths :initform '()
-                :reader profile-composition-patch-paths))
-  (:documentation "Resolved layered profile with effective plist and provenance."))
+                :reader profile-composition-patch-paths)
+   (plugin-tree :initarg :plugin-tree :initform nil
+                :reader %profile-plugin-tree)
+   (plugin-tree-explicit-p :initarg :plugin-tree-explicit-p
+                           :initform nil
+                           :reader %profile-plugin-tree-explicit-p))
+  (:documentation "Resolved layered profile with effective plist, plugin tree, and provenance."))
 
 (defmethod kernel-configuration-p ((composition profile-composition))
   (declare (ignore composition))
@@ -89,6 +100,7 @@
   (let ((dump (profile-composition-dump composition)))
     (list :layers (getf dump :layers)
           :effective (getf dump :effective)
+          :plugin-tree (getf dump :plugin-tree)
           :schema (profile-config-schema))))
 
 (defun profile-composition-layers (composition)
@@ -100,6 +112,16 @@
   "Return the effective merged profile plist for COMPOSITION."
   (check-type composition profile-composition)
   (copy-tree (%profile-effective composition)))
+
+(defun profile-composition-plugin-tree (composition)
+  "Return a detached copy of COMPOSITION's effective plugin tree."
+  (check-type composition profile-composition)
+  (copy-tree (%profile-plugin-tree composition)))
+
+(defun profile-composition-plugin-tree-explicit-p (composition)
+  "Return true when COMPOSITION explicitly configured plugin rows or bundles."
+  (check-type composition profile-composition)
+  (not (null (%profile-plugin-tree-explicit-p composition))))
 
 (defun shipped-profile-compositions ()
   "Return shipped profile composition definitions as fresh plists."
@@ -183,7 +205,12 @@ used by application/profile diagnostics."
                      :name (ailh-boot:bootstrap-profile-name resolved)
                      :patch-paths
                      (copy-list
-                      (ailh-boot:bootstrap-profile-patch-paths resolved))))))
+                      (ailh-boot:bootstrap-profile-patch-paths resolved))
+                     :plugin-tree
+                     (ailh-boot:bootstrap-profile-plugin-tree resolved)
+                     :plugin-tree-explicit-p
+                     (ailh-boot:bootstrap-profile-plugin-tree-explicit-p
+                      resolved)))))
 
 (defun profile-composition-dump (composition)
   "Return a safe deterministic dump of COMPOSITION layers and effective values."
@@ -200,6 +227,7 @@ used by application/profile diagnostics."
                                 :source (profile-layer-source layer)
                                 :values (profile-layer-values layer)))
                         (profile-composition-layers composition))
+        :plugin-tree (profile-composition-plugin-tree composition)
         :effective (profile-composition-effective composition)))
 
 (defun default-profile-config-dump (&key (composition :headless))
@@ -216,6 +244,8 @@ used by application/profile diagnostics."
              (config-schema-domain-plists registry :profile-control))
      :runtime (runtime-config-schema)
      :bundles (runtime-bundle-definitions)
+     :plugin-bundles (ailh-boot:core-plugin-catalog-bundles
+                      (ailh-boot:default-core-plugin-catalog))
      :compositions
      (mapcar (lambda (entry)
                (list :name (getf entry :name)

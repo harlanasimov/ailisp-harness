@@ -9,6 +9,8 @@
    (profile :initarg :profile :initform nil :reader bootstrap-host-profile)
    (effective-profile :initarg :effective-profile :initform nil
                       :reader bootstrap-host-effective-profile)
+   (profile-plugin-tree :initarg :profile-plugin-tree :initform nil
+                        :reader bootstrap-host-profile-plugin-tree)
    (profile-path :initarg :profile-path :initform nil
                  :reader bootstrap-host-profile-path)
    (composition :initarg :composition :initform nil
@@ -33,7 +35,7 @@ dependency order, and launches registered host modes."))
 
 (defun make-bootstrap-host
     (&key context kernel config profile effective-profile profile-path composition
-          (plugin-directories '()) catalog core-catalog)
+          profile-plugin-tree (plugin-directories '()) catalog core-catalog)
   "Create and return a BOOTSTRAP-HOST.
 
 When PROFILE is a BOOTSTRAP-PROFILE its effective values, path, composition,
@@ -72,6 +74,8 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
                    :core-catalog (or core-catalog (default-core-plugin-catalog))
                    :profile profile
                    :effective-profile effective
+                   :profile-plugin-tree (and profile-plugin-tree
+                                             (copy-tree profile-plugin-tree))
                    :profile-path path
                    :composition composition-name
                    :plugin-directories (copy-list directories))))
@@ -178,6 +182,125 @@ assembled descriptors."
                   :test #'eq)
       (setf (bootstrap-host-state host) :plugins-loaded))
     descriptors))
+
+(defun %bootstrap-register-external-descriptors (host)
+  (let ((catalog (bootstrap-host-catalog host)))
+    (dolist (directory (bootstrap-host-plugin-directories host))
+      (dolist (descriptor (discover-plugin-descriptors directory))
+        (let ((id (plugin-descriptor-id descriptor)))
+          (unless (catalog-find-descriptor catalog id)
+            (catalog-register-descriptor catalog descriptor)))))))
+
+(defun bootstrap-activate-plugin-tree
+    (host &key (plugin-tree nil plugin-tree-supplied-p) (start t))
+  "Activate the effective profile plugin TREE on HOST.
+
+Rows are loaded by plugin id rather than row order; dependency and service
+activation order is delegated to the kernel's plugin tree startup. Disabled
+rows are not loaded. Row :CONFIG is passed as factory initargs. When START is
+true (default), HOST is started after all active rows load and the returned
+report includes the kernel's service-driven start order and waiting/degraded
+state."
+  (check-type host bootstrap-host)
+  (%bootstrap-require-active host 'bootstrap-activate-plugin-tree)
+  (%bootstrap-require-not-failed host 'bootstrap-activate-plugin-tree)
+  (let* ((tree (if plugin-tree-supplied-p
+                   plugin-tree
+                   (bootstrap-host-profile-plugin-tree host)))
+         (catalog (bootstrap-host-catalog host))
+         (kernel (bootstrap-host-kernel host))
+         (core-catalog (bootstrap-host-core-catalog host))
+         (loaded (%bootstrap-host-loaded-plugin-ids host)))
+    (unless (listp tree)
+      (error 'bootstrap-plugin-tree-error
+             :reason "Bootstrap host has no effective plugin tree to activate."))
+    (let* ((rows (remove-if-not
+                  (lambda (row)
+                    (and (listp row)
+                         (getf row :plugin)
+                         (not (getf row :disabled))
+                         (or (not (config-plist-key-p row :active-p))
+                             (getf row :active-p))))
+                  (bootstrap-plugin-tree-rows tree)))
+           (ordered-rows
+             (sort (copy-list rows)
+                   #'string<
+                   :key (lambda (row) (symbol-name (getf row :plugin))))))
+      (handler-case
+          (progn
+            (%bootstrap-register-external-descriptors host)
+            (dolist (row ordered-rows)
+              (let* ((row-id (getf row :id))
+                     (plugin-id (getf row :plugin))
+                     (config (copy-tree (getf row :config)))
+                     (core-descriptor
+                       (core-plugin-catalog-find-descriptor core-catalog
+                                                            plugin-id))
+                     (existing (catalog-find-descriptor catalog plugin-id)))
+                (when (and core-descriptor existing
+                           (not (eq (plugin-descriptor-source-type existing)
+                                    +plugin-source-type-built-in+)))
+                  (error 'bootstrap-plugin-tree-error
+                         :row-id row-id
+                         :plugin-id plugin-id
+                         :reason (format nil "Built-in plugin ~S conflicts with external descriptor in host catalog."
+                                         plugin-id)))
+                (unless existing
+                  (cond
+                    (core-descriptor
+                     (catalog-register-descriptor catalog core-descriptor))
+                    (t
+                     (error 'bootstrap-plugin-tree-error
+                            :row-id row-id
+                            :plugin-id plugin-id
+                            :reason (format nil "Plugin row ~S references unknown plugin ~S."
+                                            row-id plugin-id)))))
+                (unless (member plugin-id loaded :test #'eq)
+                  (handler-case
+                      (progn
+                        (catalog-load-plugin catalog plugin-id
+                                             :kernel kernel
+                                             :initargs config)
+                        (push plugin-id loaded))
+                    (bootstrap-plugin-tree-error (condition)
+                      (error condition))
+                    (error (condition)
+                      (error 'bootstrap-plugin-tree-error
+                             :row-id row-id
+                             :plugin-id plugin-id
+                             :reason (format nil "Could not load plugin ~S for row ~S: ~A"
+                                             plugin-id row-id condition)))))))
+            (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
+            (when (member (bootstrap-host-state host) '(:created :plugins-loaded)
+                          :test #'eq)
+              (setf (bootstrap-host-state host) :plugins-loaded))
+            (when start
+              (bootstrap-start host))
+            (let* ((plugins (kernel-plugins kernel))
+                   (waiting (mapcar #'plugin-id
+                                    (remove-if-not
+                                     (lambda (plugin)
+                                       (eq (plugin-status plugin) :waiting))
+                                     plugins)))
+                   (degraded (mapcar #'plugin-id
+                                     (remove-if-not
+                                      (lambda (plugin)
+                                        (eq (plugin-status plugin) :degraded))
+                                      plugins)))
+                   (runtime-tree (bootstrap-plugin-tree host)))
+              (list :ok t
+                    :active-row-ids (mapcar (lambda (row) (getf row :id))
+                                            ordered-rows)
+                    :loaded-plugin-ids (copy-list loaded)
+                    :started-p (and start t)
+                    :start-order (getf runtime-tree :start-order)
+                    :waiting-plugin-ids waiting
+                    :degraded-plugin-ids degraded
+                    :plugin-tree (copy-tree tree))))
+        (error (condition)
+          (setf (%bootstrap-host-loaded-plugin-ids host) loaded
+                (bootstrap-host-state host) :failed)
+          (error condition))))))
 
 (defun bootstrap-start (host)
   "Start HOST's kernel/plugin tree and return HOST.

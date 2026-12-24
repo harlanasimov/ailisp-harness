@@ -637,3 +637,115 @@
         (declare (ignore error))
         (is (= 0 code))
         (is (search "CORE/MODEL-GATEWAY" output))))))
+
+(test m24-profile-plugin-rows-patches-dump-and-activation
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (hello-root (asdf:system-relative-pathname
+                        "ailh-tests" "examples/plugins/"))
+           (profile (merge-pathnames "plugin-profile.sexp" directory))
+           (patch (merge-pathnames "plugin-patch.sexp" directory))
+           (activation-profile
+             (merge-pathnames "plugin-activation.sexp" directory)))
+      (ensure-directories-exist workspace)
+      (m24-write-file
+       profile
+       (format nil "(:id \"plugin-tree\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :plugin-bundles (:core-base) :plugins ((:id :core/agent-manager :plugin :hello :replace t :config (:greeting \"Hey\"))))~%"
+               (namestring workspace) (namestring workspace)
+               (namestring hello-root)))
+      (m24-write-file
+       patch
+       "(:plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :core/agent-manager :plugin :hello :config (:recipient \"Ada\"))))")
+      (m24-write-file
+       activation-profile
+       (format nil "(:id \"plugin-activation\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :plugin-bundles (:core-model) :plugins ((:id :core/model-gateway :plugin :core/model-gateway :disabled t) (:id :hello-row :plugin :hello :config (:greeting \"Hi\" :recipient \"Ada\") :service-binding :hello/greeting)) :start-plugins t)~%"
+               (namestring workspace) (namestring workspace)
+               (namestring hello-root)))
+      (let* ((composition (compose-profile
+                           :profile-path profile
+                           :patches (list patch)
+                           :base-directory directory))
+             (tree (profile-composition-plugin-tree composition))
+             (dump (profile-composition-dump composition))
+             (model (ailh-boot:bootstrap-plugin-tree-find-row
+                     tree :core/model-gateway))
+             (agent (ailh-boot:bootstrap-plugin-tree-find-row
+                     tree :core/agent-manager)))
+        (is (profile-composition-plugin-tree-explicit-p composition))
+        (is (getf model :disabled))
+        (is (eq :hello (getf agent :plugin)))
+        (is (getf agent :replace))
+        (is (equal '(:greeting "Hey" :recipient "Ada") (getf agent :config)))
+        (is (find :patch-overlay-1 (getf model :sources)
+                  :key (lambda (entry) (getf entry :name))))
+        (is (= (length (getf tree :rows))
+               (length (getf (getf dump :plugin-tree) :rows)))))
+      (multiple-value-bind (code output error)
+          (m21-cli-run (list "--profile" (namestring profile)
+                             "--patch" (namestring patch)
+                             "--dump-config")
+                       :interactive-p nil)
+        (is (= 0 code) "CLI dump-config failed: ~A" error)
+        (let* ((data (m24-read-data output))
+               (tree (getf data :plugin-tree))
+               (rows (getf tree :rows)))
+          (is (not (null tree)))
+          (is (equal '(:core-base) (getf tree :plugin-bundles)))
+          (let ((agent-row (find "CORE/AGENT-MANAGER" rows
+                                 :key (lambda (row)
+                                        (string-upcase
+                                         (princ-to-string (getf row :id))))
+                                 :test #'string=))
+                (model-row (find "CORE/MODEL-GATEWAY" rows
+                                 :key (lambda (row)
+                                        (string-upcase
+                                         (princ-to-string (getf row :id))))
+                                 :test #'string=)))
+            (is (not (null agent-row)))
+            (is (not (null model-row)))
+            (is (string= "HELLO"
+                         (string-upcase (princ-to-string
+                                         (getf agent-row :plugin)))))
+            (is (getf agent-row :replace))
+            (is (getf model-row :disabled)))))
+      ;; Explicit plugin rows activate through the profile loader with config
+      ;; initargs and disabled rows excluded from the kernel tree.
+      (let* ((loaded (load-headless-profile activation-profile))
+             (kernel (headless-profile-kernel loaded))
+             (hello (kernel-find-plugin kernel :hello)))
+        (unwind-protect
+             (progn
+               (is (typep hello 'hello-plugin))
+               (is (eq :started (plugin-status hello)))
+               (is (string= "Hi, Ada!" (hello-plugin-greeting hello)))
+               (is (null (kernel-find-plugin kernel :core/model-gateway)))
+               (is (equal '(:hello-row)
+                          (getf (ailh-boot:bootstrap-profile-plugin-tree
+                                 (ailh-boot:compose-bootstrap-profile
+                                  :profile-path activation-profile
+                                  :base-directory directory
+                                  :schema-domain :profile))
+                                :active-row-ids))))
+          (ignore-errors (runtime-close (headless-profile-runtime loaded)))
+          (ignore-errors
+           (ailh-boot:bootstrap-shutdown
+            (headless-profile-bootstrap-host loaded)))))
+      ;; An explicit plugin tree is authoritative: unlisted plugins in the
+      ;; legacy plugin directory are discovered but not loaded.
+      (let ((explicit-empty (merge-pathnames "plugin-explicit-empty.sexp" directory)))
+        (m24-write-file
+         explicit-empty
+         (format nil "(:id \"plugin-explicit-empty\" :workspace-root ~S :workspace-directory ~S :plugin-directory ~S :plugin-bundles nil :plugins nil)~%"
+                 (namestring workspace) (namestring workspace)
+                 (namestring hello-root)))
+        (let ((loaded (load-headless-profile explicit-empty)))
+          (unwind-protect
+               (progn
+                 (is (null (kernel-find-plugin
+                            (headless-profile-kernel loaded) :hello)))
+                 (is (profile-composition-plugin-tree-explicit-p
+                      (headless-profile-composition loaded))))
+            (ignore-errors (runtime-close (headless-profile-runtime loaded)))
+            (ignore-errors
+             (ailh-boot:bootstrap-shutdown
+              (headless-profile-bootstrap-host loaded)))))))))

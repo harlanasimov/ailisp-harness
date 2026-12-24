@@ -65,6 +65,7 @@
                 #:config-layer-priority
                 #:config-layer-source
                 #:config-layer-values
+                #:config-plist-key-p
                 #:config-plist-set
                 #:config-proper-plist-p
                 #:config-resolve-pathname
@@ -96,6 +97,9 @@
    #:core-plugin-catalog-error-bundle-id
    #:invalid-core-plugin-catalog
    #:core-plugin-bundle-error
+   #:bootstrap-plugin-tree-error
+   #:bootstrap-plugin-tree-error-row-id
+   #:bootstrap-plugin-tree-error-plugin-id
    ;; Built-in core plugin catalog
    #:builtin-core-plugin-manifests
    #:builtin-core-plugin-descriptors
@@ -109,10 +113,19 @@
    #:core-plugin-catalog-bundles
    #:core-plugin-catalog-bundle
    #:core-plugin-catalog-bundle-ids
+   #:core-plugin-catalog-default-bundle-ids
    #:core-plugin-descriptor-bundle-ids
    #:core-plugin-bundle-assembly
    #:assemble-core-plugin-bundles
    #:core-plugin-catalog-report
+   ;; Profile plugin tree
+   #:+bootstrap-plugin-row-keys+
+   #:compose-bootstrap-plugin-tree
+   #:bootstrap-plugin-tree-rows
+   #:bootstrap-plugin-tree-find-row
+   #:bootstrap-plugin-tree-active-rows
+   #:bootstrap-plugin-tree-effective-plugin-rows
+   #:bootstrap-plugin-tree-issues
    ;; Profile resolution
    #:+bootstrap-default-bundles+
    #:bootstrap-profile
@@ -133,6 +146,8 @@
    #:compose-bootstrap-profile
    #:bootstrap-profile-dump
    #:bootstrap-profile-plugin-directories
+   #:bootstrap-profile-plugin-tree
+   #:bootstrap-profile-plugin-tree-explicit-p
    ;; Bootstrap host
    #:bootstrap-host
    #:make-bootstrap-host
@@ -143,6 +158,7 @@
    #:bootstrap-host-profile
    #:bootstrap-host-effective-profile
    #:bootstrap-host-profile-path
+   #:bootstrap-host-profile-plugin-tree
    #:bootstrap-host-composition
    #:bootstrap-host-plugin-directories
    #:bootstrap-host-state
@@ -150,6 +166,7 @@
    #:bootstrap-host-mode-history
    #:bootstrap-load-plugins
    #:bootstrap-load-core-plugin-bundles
+   #:bootstrap-activate-plugin-tree
    #:bootstrap-start
    #:bootstrap-shutdown
    #:bootstrap-shutdown-p

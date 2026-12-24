@@ -5445,6 +5445,22 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   readers and message attribution; profile readers still reject raw provider
   secrets. Dumps expose layer provenance, effective plist, runtime config, and
   schema without environment/header values.
+- **Profile plugin rows and effective tree:** additive profile keys
+  `:plugins`, `:plugin-bundles`, and `:disabled-plugin-bundles` compose a
+  layered effective plugin tree (`ailh-boot:compose-bootstrap-plugin-tree`,
+  `src/boot/plugin-tree.lisp`). Rows support `:id`, `:plugin`, `:config`,
+  `:disabled`, `:replace`, and `:service-binding`; core bundles (default
+  `:core-base`) seed default rows and service bindings; layers merge by row id,
+  recursively merge `:config` (explicit NIL clears), require `:replace t` to
+  change a row's plugin id, and fail closed on duplicate active plugin ids or
+  service bindings. Effective rows keep bundle/layer provenance, status,
+  active flag, and replaced-plugin metadata; profiles and
+  `--dump-config` expose `:plugin-tree`, and
+  `bootstrap-activate-plugin-tree` loads active rows by plugin id (not row
+  order) with row `:config` as factory initargs and delegates start ordering to
+  kernel service/dependency activation. Profiles with explicit plugin-tree keys
+  treat that tree as authoritative; older profiles without them keep legacy
+  plugin-directory discovery/loading.
 - **Bundles:** runtime config adds `:bundles`/`:disabled-bundles` with default
   definitions `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`. `make-runtime` consults `runtime-config-bundle-enabled-p` before
   registering built-in tools, loading workspace instructions, building

@@ -7639,3 +7639,67 @@ id or an incompatible built-in manifest could fail only at load time.
   408 to 411 (source-type constants and reader) and `ailh-runtime` exports grow
   from 144 to 154 (built-in core capability plugin factories). Total exports
   are 5530 across 415 source files.
+
+
+## ADR-0159: Add layered plugin rows and an effective plugin tree
+
+**Status:** Accepted (AP2-03)
+
+**Context:** AP2-01/AP2-02 gave the host layered profile composition and a
+built-in core plugin catalog, but profiles could only select runtime bundles and
+plugin directories. The M24 profile/bundle/patch model could not express which
+plugins should be enabled, disabled, configured, replaced, or bound to a
+service, and activation still followed legacy discovery/load order. To make
+profile composition the single source of truth for the plugin tree without
+breaking existing profiles, plugin selection needs additive layered keys,
+traceable effective rows, fail-closed conflict diagnostics, and activation
+driven by kernel dependencies/services rather than row order.
+
+**Decision:**
+
+1. Add additive profile keys `:plugins`, `:plugin-bundles`, and
+   `:disabled-plugin-bundles`. `:plugins` is an ordered list of plugin rows
+   with `:id`, `:plugin`, `:config`, `:disabled`, `:replace`, and
+   `:service-binding`; `:plugin-bundles`/`:disabled-plugin-bundles` select
+   built-in core bundles (default `:core-base`). Existing profiles without
+   these keys keep their legacy plugin-directory behavior.
+2. Compose the effective plugin tree in `ailh-boot`
+   (`src/boot/plugin-tree.lisp`, `compose-bootstrap-plugin-tree`). Core bundle
+   rows seed defaults; profile/extends/patch layers merge rows by row id.
+   `:config` recursively merges (explicit NIL clears), boolean flags replace,
+   plugin identity changes require `:replace t` (otherwise fail closed with
+   layer/key/source attribution), and every row retains bundle/layer
+   provenance, status, active flag, and replaced-plugin metadata. Duplicate
+   active plugin ids and duplicate active service bindings fail closed;
+   service bindings normalize to
+   `(:service ID :contract-version VERSION :required BOOL)` with `"1.0"` and
+   `T` defaults.
+3. Expose the effective tree with rows, active ids, active plugin ids, service
+   bindings, and issues through bootstrap/management profiles, sanitize
+   effective `:plugins` to canonical row keys, and include `:plugin-tree` in
+   profile/composition dumps and CLI `--dump-config`.
+4. Add `bootstrap-activate-plugin-tree` to load active rows by plugin id
+   (ignoring row order), discover external descriptors from configured plugin
+   directories, pass row `:config` as factory initargs, exclude disabled rows,
+   and delegate start ordering/waiting/degraded handling to the kernel's
+   service/dependency activation. The report exposes active rows, loaded ids,
+   start order, waiting/degraded plugins, and the tree; failures mark the host
+   failed. When a profile explicitly configures a plugin tree, it is
+   authoritative over plugin-directory auto-loading; legacy profiles keep the
+   previous discovery/load path.
+
+**Consequences:**
+
+- Profile patches can disable, replace, configure, or rebind built-in/core
+  rows without editing Lisp, and dumps remain traceable back to bundle and layer
+  sources. Older profiles parse unchanged; no versioned breaking change is
+  required under the AP0 compatibility matrix.
+- Activation no longer depends on row ordering; kernel service/dependency
+  resolution owns start order, waiting/degraded state, and rollback.
+- Core built-in capability factories are zero-argument until AP3/AP4 domain
+  plugins gain real config specs; supplying non-empty row `:config` for a
+  factory that cannot accept initargs fails closed at activation rather than
+  being silently ignored.
+- The production package graph remains 38 packages/214 edges/0 cycles; total
+  exports grow to 5547 (91 `ailh-boot` exports) across 416 source files and
+  112400 production lines.

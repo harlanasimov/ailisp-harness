@@ -35,7 +35,12 @@
                    :reader bootstrap-profile-base-directory)
    (name :initarg :name :reader bootstrap-profile-name)
    (patch-paths :initarg :patch-paths :initform '()
-                :reader bootstrap-profile-patch-paths))
+                :reader bootstrap-profile-patch-paths)
+   (plugin-tree :initarg :plugin-tree :initform nil
+                :reader %bootstrap-profile-plugin-tree)
+   (plugin-tree-explicit-p :initarg :plugin-tree-explicit-p
+                           :initform nil
+                           :reader %bootstrap-profile-plugin-tree-explicit-p))
   (:documentation "Resolved layered bootstrap profile with effective values and provenance."))
 
 (defmethod kernel-configuration-p ((profile bootstrap-profile))
@@ -46,6 +51,7 @@
   (let ((dump (bootstrap-profile-dump profile)))
     (list :layers (getf dump :layers)
           :effective (getf dump :effective)
+          :plugin-tree (getf dump :plugin-tree)
           :schema (bootstrap-profile-schema))))
 
 (defun bootstrap-profile-p (value)
@@ -61,6 +67,16 @@
   "Return a fresh copy of PROFILE's effective plist."
   (check-type profile bootstrap-profile)
   (copy-tree (%bootstrap-profile-effective profile)))
+
+(defun bootstrap-profile-plugin-tree (profile)
+  "Return a detached copy of PROFILE's effective plugin tree."
+  (check-type profile bootstrap-profile)
+  (copy-tree (%bootstrap-profile-plugin-tree profile)))
+
+(defun bootstrap-profile-plugin-tree-explicit-p (profile)
+  "Return true when PROFILE explicitly configured plugin rows or plugin bundles."
+  (check-type profile bootstrap-profile)
+  (not (null (%bootstrap-profile-plugin-tree-explicit-p profile))))
 
 (defun shipped-bootstrap-compositions ()
   "Return shipped profile composition definitions as fresh plists."
@@ -313,6 +329,7 @@ foundation configuration validation; otherwise enforce safe proper plist data."
     (&key profile-path patches composition
           (base-directory (uiop:getcwd))
           (default-bundles +bootstrap-default-bundles+)
+          core-catalog
           schema-domain)
   "Compose shipped defaults, composition, profile chain, and patch overlays.
 
@@ -321,6 +338,9 @@ Bundles/patches are resolved against BASE-DIRECTORY. Composition selection
 comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
   (let* ((cwd (uiop:ensure-directory-pathname base-directory))
          (effective-schema-domain (%bootstrap-active-schema-domain schema-domain))
+         (core-catalog (or core-catalog (default-core-plugin-catalog)))
+         (default-plugin-bundles
+           (core-plugin-catalog-default-bundle-ids core-catalog))
          (profile-true nil)
          (profile-base cwd)
          (file-layers '())
@@ -352,7 +372,8 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                             :allow-network-p nil)
                       (when default-bundles
                         (list :bundles (copy-list default-bundles)))
-                      (list :disabled-bundles nil))))
+                      (list :disabled-bundles nil)
+                      (list :plugin-bundles (copy-list default-plugin-bundles)))))
       (push (%bootstrap-profile-layer :defaults priority "shipped defaults" defaults)
             layers)
       (setf priority 5)
@@ -401,14 +422,40 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
             (incf priority)))
         (let* ((ordered (nreverse layers))
                (effective (%bootstrap-resolve-effective
-                           ordered effective-schema-domain)))
+                           ordered effective-schema-domain))
+               (plugin-tree (compose-bootstrap-plugin-tree
+                             ordered :catalog core-catalog))
+               (effective
+                 (let ((result (copy-tree effective)))
+                   (setf result (config-plist-set
+                                 result :plugins
+                                 (bootstrap-plugin-tree-effective-plugin-rows
+                                  plugin-tree)))
+                   (setf result (config-plist-set
+                                 result :plugin-bundles
+                                 (copy-list (getf plugin-tree :plugin-bundles))))
+                   (setf result (config-plist-set
+                                 result :disabled-plugin-bundles
+                                 (copy-list
+                                  (getf plugin-tree :disabled-plugin-bundles))))
+                   result))
+               (explicit-p
+                 (some (lambda (layer)
+                         (and (not (eq (config-layer-name layer) :defaults))
+                              (let ((values (config-layer-values layer)))
+                                (some (lambda (key)
+                                        (config-plist-key-p values key))
+                                      +bootstrap-plugin-tree-layer-keys+))))
+                       ordered)))
           (make-instance 'bootstrap-profile
                          :layers ordered
                          :effective effective
                          :path profile-true
                          :base-directory profile-base
                          :name composition-name
-                         :patch-paths patch-paths))))))
+                         :patch-paths patch-paths
+                         :plugin-tree plugin-tree
+                         :plugin-tree-explicit-p explicit-p))))))
 
 (defun bootstrap-profile-dump (profile)
   "Return a safe deterministic dump of PROFILE layers and effective values."
@@ -424,6 +471,7 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                                 :source (config-layer-source layer)
                                 :values (copy-tree (config-layer-values layer))))
                         (bootstrap-profile-layers profile))
+        :plugin-tree (bootstrap-profile-plugin-tree profile)
         :effective (bootstrap-profile-effective profile)))
 
 (defun bootstrap-profile-plugin-directories (profile)
@@ -454,4 +502,6 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                     (list :name (getf entry :name)
                           :description (getf entry :description)
                           :values (copy-tree (getf entry :values))))
-                  +shipped-bootstrap-compositions+))))
+                  +shipped-bootstrap-compositions+)
+          :plugin-bundles
+          (core-plugin-catalog-bundles (default-core-plugin-catalog)))))

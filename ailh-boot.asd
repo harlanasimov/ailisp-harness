@@ -10,6 +10,7 @@
    (:file "package")
    (:file "conditions")
    (:file "core-catalog")
+   (:file "plugin-tree")
    (:file "profile")
    (:file "bootstrap")
   )

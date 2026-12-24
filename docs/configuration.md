@@ -66,6 +66,41 @@ Composition control keys (`:extends`, `:patches`, `:composition`) are stripped
 before runtime configuration. The leaf profile selects `:composition` when no
 explicit composition override is supplied.
 
+## Profile plugin rows and effective plugin tree
+
+Profiles and patches can describe the plugin tree additively; profiles that do
+not use these keys keep the legacy `:plugin-directory`/
+`:plugin-directories` discovery/loading behavior.
+
+- `:plugins` is a list of plugin rows. Row keys:
+  `:id` (row id, required; stable merge key), `:plugin` (plugin descriptor id;
+  required for a new row, may be omitted when patching an existing row),
+  `:config` (NIL or a safe property list with keyword keys; merged recursively
+  across layers, explicit NIL clears), `:disabled` (boolean),
+  `:replace` (boolean), and `:service-binding` (NIL, a service id symbol, or
+  `(:service ID :contract-version VERSION :required BOOL)`; defaults are
+  `"1.0"` and `T`).
+- `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
+  core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
+  seed default plugin rows and service bindings before profile/patch rows are
+  applied.
+- Rows merge by `:id` across profile/extends/patch layers. Changing an
+  existing row's `:plugin` requires `:replace t` on that layer (or an earlier
+  row replacement), otherwise composition fails closed with layer/key/source
+  attribution. Duplicate active plugin ids or duplicate active service bindings
+  are rejected. Each effective row records `:bundles`, `:sources` (bundle and
+  layer provenance), `:status` (`:enabled`/`:disabled`), `:active-p`, and
+  `:replaced-plugin` when replaced.
+- `bootstrap-profile-dump`, `profile-composition-dump`, and CLI
+  `--dump-config` include `:plugin-tree` (`:rows`, `:active-row-ids`,
+  `:plugin-ids`, `:service-bindings`, `:plugin-bundles`,
+  `:disabled-plugin-bundles`, `:issues`), and effective `:plugins` contains
+  sanitized canonical rows. Activation loads active rows by plugin id rather
+  than row order and delegates start order/waiting/degraded handling to kernel
+  service/dependency resolution; when explicit plugin-tree keys are present the
+  tree is authoritative over plugin-directory auto-loading. Row `:config` is
+  passed as factory initargs; factories that do not accept them fail closed.
+
 ## Error attribution and safety
 
 Validation failures identify **layer, key, and source**:

@@ -328,6 +328,12 @@ validated property lists referencing descriptor ids."
   (mapcar (lambda (bundle) (getf bundle :id))
           (core-plugin-catalog-bundles catalog)))
 
+(defun core-plugin-catalog-default-bundle-ids (catalog)
+  "Return CATALOG's default-enabled core bundle ids in declaration order."
+  (loop for bundle in (core-plugin-catalog-bundles catalog)
+        when (getf bundle :default-enabled-p)
+          collect (getf bundle :id)))
+
 (defun core-plugin-catalog-bundle (catalog bundle-id)
   "Return CATALOG's core bundle definition for BUNDLE-ID, or NIL."
   (check-type catalog core-plugin-catalog)

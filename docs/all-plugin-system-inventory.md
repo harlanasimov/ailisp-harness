@@ -66,7 +66,7 @@ listed in the table.
 | --- | --- | --- | --- | --- | --- |
 | `ailh-platform` | `ailh-platform` | `protocol` | Non-plugin platform runtime primitives and host adapters | AP0-03, AP6-05 | Clocks, locks, scheduler, cancellation, process/filesystem, XDG, native/fake adapters; no capability knowledge. |
 | `ailh-kernel` | `ailh-kernel` | `protocol` | Non-plugin kernel/plugin runtime | AP1-01–AP1-06, AP2-05, AP6-05 | Owns plugin lifecycle, services, effects/scopes, typed events, loader, transactions, introspection; target service injection/activation is added here. |
-| `ailh-boot` | `ailh-boot` | `host` | Non-plugin capability-free bootstrap host | AP2-01, AP2-02, AP2-03 | Introduced by AP2-01 and extended by AP2-02: layered profile/bundle/patch composition, built-in core plugin catalog/manifests/source types/core bundles, context/kernel/plugin-catalog creation, plugin-tree load/start/shutdown, and host-mode launch; depends only on kernel/platform/foundation. |
+| `ailh-boot` | `ailh-boot` | `host` | Non-plugin capability-free bootstrap host | AP2-01, AP2-02, AP2-03 | Introduced by AP2-01 and extended by AP2-02/AP2-03: layered profile/bundle/patch composition including plugin rows (`:plugins`, `:plugin-bundles`, `:disabled-plugin-bundles`) and traceable effective plugin tree, built-in core plugin catalog/manifests/source types/core bundles, context/kernel/plugin-catalog creation, dependency-driven plugin-tree activation/load/start/shutdown, and host-mode launch; depends only on kernel/platform/foundation. |
 | `ailh-foundation` | `ailh-config`, `ailh-definition-registry`, `ailh-event-registry`, `ailh-ir`, `ailh-json`, `ailh-telemetry`, `ailh-transport` | `protocol` | Non-plugin shared contract bundle | AP0-03, AP6-05 | Shared config/definition/event/IR/JSON/transport/telemetry contracts. Domain codec/event registration moves under owning core plugins; libraries remain non-plugin. |
 | `ailh-agent-protocol` | `ailh-agent-protocol` | `protocol` | Non-plugin agent runtime service contract | AP3-01, AP4-05 | Run state/transitions, context hooks, event query, tool dispatch, lifecycle observations; stable contract for the agent plugin. |
 | `ailh-agent` | `ailh-agent` | `core plugin` | Agent runtime/agent-loop core plugin | AP4-05, AP4-04, AP4-07 | Event-sourced agent, hooks, loop, trace, protocol implementation. Direct default tool components at `src/agent/agent.lisp:205,249`; route through services/scope. |
@@ -154,7 +154,7 @@ must become kernel services provided by core plugins.
 | MCP/LSP manager and tool-install protocol | `ailh-integrations` | runtime, diagnostics/reload, control | Optional MCP/LSP integration plugin/bundle | AP4-04, AP5-05 |
 | Control host/plane/client protocol and SDK/ACP JSON-RPC adapters | `ailh-control`, `ailh-protocols` | `ailh-cli`, `ailh-services`, Emacs/protocol clients | Control core plugin service + host protocol adapters | AP5-02, AP5-03 |
 | Plugin manifest/service-contract descriptors (`plugin.sexp`, `:service-contracts`) | `ailh-kernel`, `ailh-management` | catalog/loader, plugin store/doctor | Kernel/host manifest and catalog protocol | AP1-01, AP2-02, AP2-03 |
-| Runtime configuration/profile/bundle composition (`:bundles`, `:disabled-bundles`, patches) | `ailh-management`, `ailh-runtime` | profiles, runtime config validation | Host profile/plugin-tree composition; core bundle definitions | AP2-03, AP2-04, AP5-04 |
+| Runtime configuration/profile/bundle composition (`:bundles`, `:disabled-bundles`, `:plugins` rows, `:plugin-bundles`, patches) | `ailh-management`, `ailh-runtime`, `ailh-boot` | profiles, runtime config validation | Host layered profile/plugin-tree composition; core bundle definitions | AP2-03, AP2-04, AP5-04 |
 
 ## 4. Direct construction site inventory
 
@@ -207,9 +207,10 @@ runtime composition path after the owning domain plugin is available.
 | --- | --- | --- | --- |
 | `src/services/profile.lisp:33-34` | `make-control-plane`, `make-memory-session-backend` defaults | Host bootstrap + session/control plugins | AP2-01, AP5-02 |
 | `src/services/profile.lisp:83-85` | `make-runtime`, `make-runtime-config` | Runtime assembly host | AP5-01 |
-| `src/boot/bootstrap.lisp` | `make-context`, `make-kernel`, `make-plugin-catalog`, `catalog-load-plugin`, `kernel-start`/`kernel-stop` (moved out of `services/profile` by AP2-01) | Bootstrap host | AP2-01, AP2-02, AP5-02 |
+| `src/boot/bootstrap.lisp` | `make-context`, `make-kernel`, `make-plugin-catalog`, `catalog-load-plugin`, `kernel-start`/`kernel-stop` (moved out of `services/profile` by AP2-01) plus `bootstrap-activate-plugin-tree` dependency-driven row activation | Bootstrap host | AP2-01, AP2-02, AP2-03, AP5-02 |
 | `src/boot/core-catalog.lisp` | `make-plugin-descriptor` built-in core manifests/descriptors, core bundle assembly, and catalog diagnostics | Built-in core plugin catalog | AP2-02, AP2-03 |
-| `src/services/profile.lisp` | `make-bootstrap-host`, `bootstrap-load-plugins`, `bootstrap-start`, `bootstrap-shutdown` delegation; remaining `make-control-plane`, file/memory session backend | Bootstrap host + session/control plugin | AP2-01, AP5-02 |
+| `src/boot/plugin-tree.lisp` | Pure layered plugin-row validation/merge, core bundle row seeding, service-binding normalization/conflicts, provenance/effective tree composition | Bootstrap profile plugin-tree model | AP2-03 |
+| `src/services/profile.lisp` | `make-bootstrap-host` with profile plugin tree, explicit `bootstrap-activate-plugin-tree` or legacy `bootstrap-load-plugins`, `bootstrap-start`, `bootstrap-shutdown`; remaining `make-control-plane`, file/memory session backend | Bootstrap host + session/control plugin | AP2-01, AP2-03, AP5-02 |
 | `src/services/profile.lisp:189-190` | `install-provider-from-config`, `install-model-routes-from-config` | Provider/model-gateway plugins | AP3-02 |
 | `src/services/profile.lisp:205-214` | `make-runtime` | Runtime assembly host | AP5-01 |
 | `src/services/profile.lisp` boot plugin loading | delegates discovery/load to `bootstrap-load-plugins` over M24 descriptors | Host built-in/external catalog (reuse M24) | AP2-02, AP2-03 |

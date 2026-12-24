@@ -47,8 +47,8 @@ the current production tree:
 | Production packages | 38 |
 | Package dependency edges | 214 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5530 |
-| Production Lisp source files | 415 |
+| Total exported symbols | 5547 |
+| Production Lisp source files | 416 |
 | Production Lisp source | 111638 |
 
 ## 3. Per-package export counts
@@ -372,7 +372,7 @@ fails when:
 - the production/example package graph or plugin-manifest dependency graph
   contains a cycle.
 
-Latest baseline (refreshed at AP2-02; originally captured at AP0-03):
+Latest baseline (refreshed at AP2-03; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -390,7 +390,7 @@ Latest baseline (refreshed at AP2-02; originally captured at AP0-03):
 | Forbidden boundary violations | 0 |
 | Total exported symbols | 5530 |
 | Production Lisp source files | 415 |
-| Production Lisp source lines | 111638 |
+| Production Lisp source lines | 112400 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -428,7 +428,13 @@ capability plugin factories, adds `src/boot/core-catalog.lisp`/the
 `ailh-management -> ailh-boot` package edge, and adds built-in core catalog
 diagnostics to management/services: 38 packages, 214 edges, 0 cycles, 5530
 exports, 415 production source files, and 111638 production lines; boundary
-violations remain 0.
+violations remain 0. AP2-03 adds `src/boot/plugin-tree.lisp` with layered
+profile plugin-row/bundle composition and effective plugin-tree APIs plus
+`bootstrap-activate-plugin-tree` (`ailh-boot` exports grow from 76 to 91;
+`ailh-management` grows from 59 to 61 with profile-tree readers) and additive
+profile dump/schema integration in management/services: 38 packages, 214 edges,
+0 cycles, 5547 exports, 416 production source files, and 112400 production
+lines; boundary violations remain 0.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

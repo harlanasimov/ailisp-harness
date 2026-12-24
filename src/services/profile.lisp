@@ -183,12 +183,16 @@ falls back to memory when no user state directory is available."
          (base (profile-composition-base-directory composition-object))
          (id (or (getf form :id) "default"))
          (plugin-directories (profile-plugin-directories composition-object))
+         (plugin-tree (profile-composition-plugin-tree composition-object))
+         (explicit-plugin-tree-p
+           (profile-composition-plugin-tree-explicit-p composition-object))
          (boot-host
            (make-bootstrap-host
             :config composition-object
             :effective-profile form
             :profile-path (profile-composition-path composition-object)
             :composition (profile-composition-name composition-object)
+            :profile-plugin-tree plugin-tree
             :plugin-directories plugin-directories))
          (context (bootstrap-host-context boot-host))
          (kernel (bootstrap-host-kernel boot-host))
@@ -249,10 +253,12 @@ falls back to memory when no user state directory is available."
                                       "effective profile"))
                  :mcp-sampling-provider provider-id
                  :mcp-sampling-model model))
-          (when plugin-directories
-            (bootstrap-load-plugins boot-host :directories plugin-directories)
-            (when start-plugins
-              (bootstrap-start boot-host)))
+          (if explicit-plugin-tree-p
+              (bootstrap-activate-plugin-tree boot-host :start nil)
+              (when plugin-directories
+                (bootstrap-load-plugins boot-host :directories plugin-directories)))
+          (when (and start-plugins (or explicit-plugin-tree-p plugin-directories))
+            (bootstrap-start boot-host))
           (make-headless-profile :id id
                                  :context context
                                  :kernel kernel

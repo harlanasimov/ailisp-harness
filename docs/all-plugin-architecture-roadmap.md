@@ -381,7 +381,7 @@ catalog, then express profile/bundle composition as an inspectable plugin tree.
 | --- | --- | --- | --- | --- | --- | --- |
 | AP2-01 | Introduce a bootstrap host system (working name `ailh-boot`): resolve profiles/bundles/patches, create kernel/context/catalog, boot/shut down the plugin tree, and launch host modes without capability-specific logic. Move bootstrap duties out of `services/profile`. | P0 | L | AP1 | Host depends only on kernel/platform/foundation/protocols; CLI/headless/TUI/control/ACP start through it; capability modules never depend on the host. | Done |
 | AP2-02 | Add a built-in core plugin catalog: built-in descriptors/manifests, source type distinct from external plugin store, duplicate detection, compatibility checks, and core bundle assembly. | P0 | M | AP2-01 | Built-in plugins are discoverable without user plugin directories; conflicts and incompatibilities produce diagnostics; `plugin list/why/doctor` remain compatible. | Done |
-| AP2-03 | Extend the M24 layered profile/bundle/patch model with plugin rows: id, plugin, config, disabled, replace, and service binding; activation is service-driven rather than row-order-driven; `--dump-config` shows the effective plugin tree. | P0 | L | AP2-02, AP1-01 | Profile patches can disable/replace/override core rows; dump output is traceable; existing profiles parse or produce a migration diagnostic. | Planned |
+| AP2-03 | Extend the M24 layered profile/bundle/patch model with plugin rows: id, plugin, config, disabled, replace, and service binding; activation is service-driven rather than row-order-driven; `--dump-config` shows the effective plugin tree. | P0 | L | AP2-02, AP1-01 | Profile patches can disable/replace/override core rows; dump output is traceable; existing profiles parse or produce a migration diagnostic. | Done |
 | AP2-04 | Route all host modes (`headless`, `tui`, `serve`, `acp`, Emacs/control) through bootstrap host composition and service resolution; remove direct assembly from entrypoints. | P0 | M | AP2-03 | All shipped modes start; CLI flags and exit codes remain compatible; shutdown disposes the tree in reverse dependency order. | Planned |
 | AP2-05 | Define protected/trusted service contracts and plugin permissions for security, execution, approval, policy, and session persistence; require explicit profile authorization for external replacement. | P0 | M | AP2-02 | An untrusted external plugin cannot silently provide or override a protected service; denied attempts fail closed with diagnostics; security tests pass. | Planned |
 | AP2-06 | Add boot fail-fast diagnostics for missing services, disabled required plugins, provider incompatibility, bundle errors, and partial startup; connect them to health/doctor/config dumps with stable error output. | P1 | S | AP2-04 | Failure cases produce deterministic codes and messages; no processes, threads, or scopes leak after failure. | Planned |
@@ -454,6 +454,42 @@ Delivered AP2-02:
   conflict/incompatibility diagnostics, bundle ordering/cycle/missing
   dependency diagnostics, host core bundle loading/start/stop, management and
   CLI plugin list/why/doctor over an empty external store.
+
+Delivered AP2-03:
+
+- Extended the layered profile config with additive `:plugins`,
+  `:plugin-bundles`, and `:disabled-plugin-bundles` keys and added
+  `src/boot/plugin-tree.lisp` to validate and compose the effective plugin
+  tree. Plugin rows support `:id`, `:plugin`, `:config`, `:disabled`,
+  `:replace`, and `:service-binding`; new rows require `:plugin`, existing rows
+  merge by row id, `:config` recursively merges (explicit NIL clears), and
+  changing a row's plugin id requires `:replace t` or fails closed with
+  layer/key/source attribution and migration guidance.
+- Core bundles (default `:core-base`) seed default rows and service bindings;
+  duplicate active plugin ids and duplicate active service bindings are
+  rejected, disabled/replaced options are validated, and every row keeps
+  traceable `:bundles`/`:sources` (bundle and layer provenance), `:status`,
+  `:active-p`, and `:replaced-plugin` metadata. Effective trees expose rows,
+  active row ids, active plugin ids, service bindings, and issues.
+- `bootstrap-profile`/`compose-bootstrap-profile` and management
+  `profile-composition` expose the effective plugin tree and explicit-tree
+  flag; effective `:plugins` contains sanitized canonical rows, and
+  `bootstrap-profile-dump`, `profile-composition-dump`, and CLI `--dump-config`
+  include `:plugin-tree` with traceable layer/bundle sources.
+- Added `bootstrap-activate-plugin-tree`: active rows are loaded by plugin id
+  (not row order) after external descriptor discovery, row `:config` is passed
+  as factory initargs, disabled rows are excluded, and startup delegates to the
+  kernel's dependency/service activation. The report returns active rows,
+  loaded plugins, start order, waiting/degraded plugins, and the effective tree.
+  Errors mark the host failed and include row/plugin attribution.
+- Services profile loading uses the explicit plugin tree as authoritative when
+  configured (plugin directories supply descriptors for active rows only) and
+  retains the legacy `:plugin-directory` discovery/load path for older profiles
+  without plugin-tree keys. Tests cover defaults, patches, disable/replace/
+  config merge, service-binding conflicts, bundle selection, dump output,
+  dependency-driven start order independent of row order, disabled/excluded
+  rows, and explicit-tree precedence; architecture guards enforce the new
+  boundaries.
 
 Exit gate AP2:
 
