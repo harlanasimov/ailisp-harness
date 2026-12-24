@@ -32,23 +32,27 @@
  :approval-policy :ask
  :allow-network-p nil
  ;;
- ;; DeepSeek provider example (export DEEPSEEK_API_KEY first):
- ;; :providers
- ;; ((:kind :deepseek
- ;;   :id :deepseek
- ;;   :model "deepseek-chat"
- ;;   :credential-env "DEEPSEEK_API_KEY"))
+ ;; This template uses the current plugin-tree composition model by default.
+ ;; See examples/profiles/plugin-tree.sexp.example for a complete :plugins
+ ;; row example. A minimal DeepSeek provider row (export DEEPSEEK_API_KEY
+ ;; first; uncomment :plugin-bundles/:start-plugins/:plugins together and add
+ ;; any other rows you need):
+ ;;
+ ;; :plugin-bundles (:core-base)
+ ;; :start-plugins t
+ ;; :plugins
+ ;; ((:id :provider/deepseek
+ ;;   :plugin :provider/deepseek
+ ;;   :config (:provider-id :deepseek
+ ;;            :model "deepseek-chat"
+ ;;            :credential-env "DEEPSEEK_API_KEY")))
  ;; :provider-id :deepseek
  ;; :model "deepseek-chat"
  ;;
- ;; OpenAI-compatible provider example (export OPENAI_API_KEY first):
- ;; :providers
- ;; ((:kind :openai-compatible
- ;;   :id :openai
- ;;   :model "gpt-4o-mini"
- ;;   :base-url "https://api.openai.com/v1"
- ;;   :endpoint "/chat/completions"
- ;;   :credential-env "OPENAI_API_KEY"))
- ;; :provider-id :openai
- ;; :model "gpt-4o-mini"
+ ;; OpenAI-compatible provider rows use :plugin :provider/openai-compatible
+ ;; with :base-url, :endpoint, :model, and :credential-env "OPENAI_API_KEY".
+ ;;
+ ;; Legacy flat :providers/:mcp-servers/:context/:web/:plugin-directory fields
+ ;; are still accepted through compatibility adapters and report deprecation
+ ;; diagnostics; see docs/configuration.md#deprecations-and-migration-window.
  )

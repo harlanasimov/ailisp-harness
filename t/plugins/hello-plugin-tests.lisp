@@ -80,3 +80,141 @@
         (is (string= "Hello, Restart!" (greeting-message second-service)))))
     (kernel-stop kernel)
     (is (not (context-has-p context +greeting-service-key+)))))
+
+;;; AP5-05 hello extension plugin through bundle/profile composition
+
+(test hello-plugin-loads-through-bootstrap-host-plugin-tree
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (plugin-dir (merge-pathnames "examples/plugins/" root))
+         (catalog (make-plugin-catalog
+                   :descriptors (discover-plugin-descriptors plugin-dir)))
+         (tree (list :schema-version 1
+                     :plugin-bundles '()
+                     :disabled-plugin-bundles '()
+                     :trusted-plugins '()
+                     :rows
+                     (list (list :id :hello-row
+                                 :plugin :hello
+                                 :config '(:greeting "Hi"
+                                           :recipient "Ada"
+                                           :punctuation "?")
+                                 :disabled nil
+                                 :replace nil
+                                 :active-p t
+                                 :bundles '()
+                                 :sources '()
+                                 :service-binding
+                                 (list :service :hello/greeting
+                                       :contract-version "1.0"
+                                       :required t)))
+                     :issues nil))
+         (context (make-context))
+         (host (ailh-boot:make-bootstrap-host
+                :context context
+                :catalog catalog
+                :profile-plugin-tree tree)))
+    (unwind-protect
+         (progn
+           (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+           (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
+                  (service
+                    (service-registry-resolve
+                     (ailh-kernel:kernel-service-registry kernel)
+                     +greeting-service-id+)))
+             (is (typep service 'greeting-service))
+             (is (string= "Hi, Ada?" (greeting-message service)))
+             (is (eq service (context-get context +greeting-service-key+)))
+             (is (equal '("Hi, Grace?")
+                        (event-context-results
+                         (kernel-dispatch-event
+                          kernel +greet-event-type+
+                          :data (list :recipient "Grace")))))
+             (let ((report (ailh-boot:bootstrap-host-diagnostics
+                            host :stage :inspect)))
+               (is (getf report :ok))
+               (is (null (getf report :warnings)))))
+           ;; Disabling the row removes it from active plugin rows.
+           (let* ((disabled-tree
+                    (list :schema-version 1
+                          :plugin-bundles '()
+                          :disabled-plugin-bundles '()
+                          :trusted-plugins '()
+                          :rows
+                          (list (list :id :hello-row
+                                      :plugin :hello
+                                      :config nil
+                                      :disabled t
+                                      :replace nil
+                                      :active-p nil
+                                      :bundles '()
+                                      :sources '()))
+                          :issues nil))
+                  (disabled-host
+                    (ailh-boot:make-bootstrap-host
+                     :catalog catalog
+                     :profile-plugin-tree disabled-tree)))
+             (unwind-protect
+                  (let ((report
+                          (ailh-boot:bootstrap-host-diagnostics
+                           disabled-host :stage :inspect)))
+                    (is (getf report :ok))
+                    (is (null (kernel-find-plugin
+                               (ailh-boot:bootstrap-host-kernel disabled-host)
+                               :hello))))
+               (ailh-boot:bootstrap-shutdown disabled-host))))
+      (ailh-boot:bootstrap-shutdown host))))
+
+(test hello-plugin-profile-row-discovers-installed-store-manifest
+  (m24-with-temp-dir (directory)
+    (let* ((root (asdf:system-source-directory "ailh"))
+           (source (merge-pathnames "examples/plugins/hello/" root))
+           (home (merge-pathnames "home/" directory))
+           (xdg-data (merge-pathnames "data/" directory))
+           (xdg-config (merge-pathnames "config/" directory))
+           (xdg-state (merge-pathnames "state/" directory))
+           (xdg-cache (merge-pathnames "cache/" directory))
+           (workspace (merge-pathnames "workspace/" directory))
+           (plugin-target (merge-pathnames "ailisp-harness/plugins/hello/"
+                                           xdg-data))
+           (profile (merge-pathnames "hello-profile.sexp" directory))
+           (adapter
+             (make-fake-runtime-adapter
+              :environment
+              (list (cons "HOME" (namestring home))
+                    (cons "XDG_DATA_HOME" (namestring xdg-data))
+                    (cons "XDG_CONFIG_HOME" (namestring xdg-config))
+                    (cons "XDG_STATE_HOME" (namestring xdg-state))
+                    (cons "XDG_CACHE_HOME" (namestring xdg-cache)))))
+           (loaded nil))
+      (ensure-directories-exist workspace)
+      (ensure-directories-exist plugin-target)
+      (dolist (name '("plugin.sexp" "hello.lisp" "package.lisp"))
+        (uiop:copy-file (merge-pathnames name source)
+                        (merge-pathnames name plugin-target)))
+      (m24-write-file
+       profile
+       (format nil "(:id \"hello-profile\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles nil :start-plugins t :plugins ((:id :hello-row :plugin :hello :config (:greeting \"Hello\" :recipient \"Tree\" :punctuation \"?\") :service-binding :hello/greeting)))~%"
+               (namestring workspace) (namestring workspace)))
+      (with-runtime-adapter (adapter)
+        (unwind-protect
+             (progn
+               (setf loaded (load-headless-profile profile))
+               (let* ((host (headless-profile-bootstrap-host loaded))
+                      (kernel (headless-profile-kernel loaded))
+                      (context (headless-profile-context loaded))
+                      (service
+                        (service-registry-resolve
+                         (ailh-kernel:kernel-service-registry kernel)
+                         +greeting-service-id+)))
+                 (is (eq :started (plugin-status
+                                   (kernel-find-plugin kernel :hello))))
+                 (is (string= "Hello, Tree?" (greeting-message service)))
+                 (is (eq service (context-get context +greeting-service-key+)))
+                 (is (null (getf (ailh-boot:bootstrap-host-diagnostics
+                                  host :stage :inspect) :warnings)))))
+          (when loaded
+            (ignore-errors
+              (runtime-close (headless-profile-runtime loaded)))
+            (ignore-errors
+              (ailh-boot:bootstrap-shutdown
+               (headless-profile-bootstrap-host loaded)))))))))

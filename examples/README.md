@@ -3,23 +3,22 @@
 This directory contains user-facing, runnable or copyable examples and safe
 configuration templates, grouped by purpose:
 
-- `profiles/` — secret-free `.sexp.example` profile templates. Start with the
-  generic `profile.sexp.example` (copy it to
-  `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or
+- `profiles/` — secret-free `.sexp.example` profile templates, all using the
+  current `:plugin-bundles` + `:plugins` rows composition model with zero
+  deprecation warnings. Start with the generic `profile.sexp.example` (copy it
+  to `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or
   `$HOME/.ailisp-harness/profile.sexp` for opt-in default profile discovery),
-  use `plugin-tree.sexp.example` for the all-plugin `:plugins`/
-  `:plugin-bundles` composition form without deprecated fields, use
+  use `plugin-tree.sexp.example` for a provider plugin-row example, use
   `equity-research.sexp.example` for LLM + web search/fetch + read-only
   market-data MCP research, or use the live-acceptance and market-data MCP
-  templates (which report deprecation migration guidance until AP5-05 updates
-  them). Copy templates to a private location before editing; never store
+  templates. Copy templates to a private location before editing; never store
   credentials in profiles.
 - `skills/` — copyable skill directories using the `skill.sexp` descriptor
   format. `skills/equity-research/` provides the structured equity-research
   workflow (fundamentals, capital flows/market action, news/catalysts, dated
   citations, facts/inferences/risks, and not-investment-advice boundaries); copy
   it to `$XDG_CONFIG_HOME/ailisp-harness/skills/equity-research/` or point a
-  profile's `:skill-directories` at `examples/skills/`.
+  `:core/skills` plugin row's `:skill-directories` at `examples/skills/`.
 - `plugins/hello/` — loadable reference plugin system (`ailh-plugin-hello`).
   The `:hello` plugin demonstrates declarative configuration (`:greeting`,
   `:recipient`, `:punctuation`), lifecycle hooks, context and service

@@ -44,15 +44,25 @@ Profile is a list of safe S-expression properties (no code execution, unknown/du
 ```lisp
 ;; profile.sexp
 (:id "local"
+ :workspace-root "/path/to/workspace"
+ :workspace-directory "/path/to/workspace"
  :session-directory "/tmp/ailisp-harness-sessions/"
- :plugin-directory "/path/to/ailisp-harness/plugins/"
+ :plugin-bundles (:core-base :core-orchestration)
  :start-plugins t
+ :plugins
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config (:auto-register-p t)))
  :max-turns 24)
 ```
 
 A generic secret-free starting point is
-`examples/profiles/profile.sexp.example`; copy it and replace the `/path/to/...`
-placeholders.
+`examples/profiles/profile.sexp.example` (minimal runtime profile) and
+`examples/profiles/plugin-tree.sexp.example` (complete plugin rows/bundles and
+provider row example); copy one and replace the `/path/to/...` placeholders. New
+profiles should use `:plugin-bundles` plus `:plugins` rows; legacy flat
+composition fields still load through compatibility adapters with deprecation
+diagnostics (see [Deprecations and migration window](./configuration.md#deprecations-and-migration-window)).
 
 Use the persistent session directory (you can also use `--session-dir DIR` directly without writing profile):
 
@@ -75,12 +85,20 @@ Provider credentials can only be provided through environment variables or named
 ```lisp
 ;; profile-deepseek.sexp
 (:id "local"
+ :workspace-root "/path/to/workspace"
+ :workspace-directory "/path/to/workspace"
  :session-directory "/tmp/ailisp-harness-sessions/"
- :providers
- ((:kind :deepseek
-   :id :deepseek
-   :model "deepseek-chat"
-   :credential-env "DEEPSEEK_API_KEY"))
+ :plugin-bundles (:core-base :core-orchestration)
+ :start-plugins t
+ :plugins
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config (:auto-register-p t))
+  (:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config (:provider-id :deepseek
+            :model "deepseek-chat"
+            :credential-env "DEEPSEEK_API_KEY")))
  :provider-id :deepseek
  :model "deepseek-chat"
  :system-prompt "You are a concise assistant."
@@ -111,7 +129,7 @@ Every prompt in `chat` and `run` is appended to the durable session. Use
 recently active durable session; prior user, assistant, and tool messages are
 restored into subsequent model requests across CLI invocations.
 
-Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI compatible services are available with `:kind :openai-compatible` and set `:base-url`/`:endpoint` (the default credentials environment variable is `OPENAI_API_KEY`).
+Enter `/quit`, `:quit`, `:exit` or `quit` into `chat` to exit. OpenAI-compatible services use a `:provider/openai-compatible` plugin row `:config` with `:base-url`/`:endpoint` and `:credential-env "OPENAI_API_KEY"` (the default credential environment variable for that provider).
 
 In the terminal, `run`/`chat` defaults to streaming display of assistant incremental text, tool progress/results, status/token usage and errors; when it is not TTY or `--no-stream`, it falls back to only outputting the final answer. `chat` defaults to a full-screen TUI shell on TTY, `--plain` switches to a line-streamed REPL. In interactive mode, approval/questions will prompt terminal input; non-interactive operation will automatically reject approval, automatically answer and give instructions, and will not hang.
 
@@ -120,9 +138,11 @@ In the terminal, `run`/`chat` defaults to streaming display of assistant increme
 `examples/profiles/equity-research.sexp.example` combines a tool-capable LLM
 provider, `web_search`/`web_fetch` (Tavily), and a read-only market-data MCP
 server with the bundled `equity-research` skill. The profile enables
-`:allow-network-p t`, sets `:approval-policy :never`, raises `:max-turns` to 30
-and `:context-window` to 65536, disables write/shell/browser tools, auto-approves
-read-only MCP tools, and denies write/trade/order tool patterns.
+`:allow-network-p t`, sets `:approval-policy :never`, raises `:max-turns` to 30,
+configures `:core/context-budgets`/`:core/context-compaction` plugin rows with a
+65536 context window, configures web/MCP/provider behavior in plugin rows,
+disables write/shell/browser tools, auto-approves read-only MCP tools, and
+denies write/trade/order tool patterns.
 
 ```sh
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
@@ -139,7 +159,7 @@ export TAVILY_API_KEY="..."
 ```
 
 The skill is discovered automatically from `$XDG_CONFIG_HOME/ailisp-harness/skills/`
-(or point `:skill-directories` at `examples/skills/`). It fixes a research
+(or configure a `:core/skills` plugin row `:config (:skill-directories ("/path/to/ailisp-harness/examples/skills"))`). It fixes a research
 workflow for fundamentals, capital flows/market action, and news/catalysts,
 requires dated source citations, separates facts, inferences, and risks, treats
 web/tool output as untrusted data, and ends every report with a
@@ -178,9 +198,10 @@ same contents (`skills/`, `workflows/`, `plugins/`, `profile.sexp`, `sessions/`,
 `attachments/`, `subagent-sessions/`, and `artifacts/`), and discovery scans an
 existing XDG location and legacy location together (preferred directory first).
 Explicit CLI/profile paths (`--profile`, `--session-dir`, `--plugin-dir`,
-`:session-directory`, `:plugin-directory`, `:skill-directories`,
-`:workflow-directories`, `:attachment-directory`, `:artifact-directory`,
-`:subagent-session-directory`) always take precedence over these defaults.
+`:session-directory`, plugin-row `:config` values such as
+`:skill-directories`/`:workflow-directories`, legacy `:plugin-directory`,
+`:attachment-directory`, `:artifact-directory`, `:subagent-session-directory`)
+always take precedence over these defaults.
 Explicit `nil` for `:session-directory`, `:attachment-directory`,
 `:subagent-session-directory`, or `:context :artifact-directory` selects
 memory-only storage. Empty or relative `XDG_*` values are ignored and use the
@@ -545,15 +566,17 @@ Note:
 
 ## 4. Profile configuration reference (Profile v2)
 
-Profile is a safe S-expression property list (no code execution, unknown/duplicate keys rejected; nested `:context` also checks for unknown/duplicate keys, raw provider secret prohibited).
+Profile is a safe S-expression property list (no code execution, unknown/duplicate keys rejected; nested lists validate safety, raw provider secrets prohibited).
+
+**New composition model:** set `:plugin-bundles` to selected built-in core bundles and declare `:plugins` rows (`:id`, `:plugin`, `:config`, `:disabled`, `:replace`, `:service-binding`) for provider, web/MCP/LSP, context, and external plugins. Set `:start-plugins t` when an explicit plugin tree should start during profile boot. See `examples/profiles/plugin-tree.sexp.example` and [configuration.md](./configuration.md#profile-plugin-rows-and-effective-plugin-tree). Flat keys such as `:providers`, `:mcp-servers`, `:lsp-servers`, `:skill-directories`, `:workflow-directories`, `:context`, `:web`, `:bundles`, and `:plugin-directory` remain accepted through compatibility adapters but emit warning-only deprecation diagnostics; use the migration table in [configuration.md](./configuration.md#deprecations-and-migration-window).
 
 ### 4.1 Basics and session keys
 
-`:id`, `:session-directory`, `:plugin-directory`, `:start-plugins`, `:providers`, `:model-routes` (M25.5), `:provider-id`, `:model`, `:system-prompt`, `:max-turns`, `:auth-token`.
+`:id`, `:workspace-root`, `:workspace-directory`, `:session-directory`, `:plugin-bundles`, `:disabled-plugin-bundles`, `:plugins`, `:trusted-plugins`, `:start-plugins`, `:provider-id`, `:model`, `:system-prompt`, `:max-turns`, `:auth-token`; legacy `:providers`, `:model-routes`, and `:plugin-directory`/`:plugin-directories` remain accepted with deprecation warnings.
 
-- `:model-routes` (M25.5) is the model routing configuration plist list: each item `:id` (non-nil symbol), `:targets` (1–16 `:provider-id` + optional `:model`/`:requires` targets), optional `:fallback-on` (default `(:timeout :rate-limit :transient :response :unexpected :authentication :unknown-provider)`; set to `nil` disable fallback). The route is installed after `:providers`, and the target must point to the specific installed provider (self-referential or nested routes are not allowed); `provider-id` can point to the route id, which is deduced from the first target's explicit or provider configuration model if `:model` is not set.
+- Provider plugin rows (`:provider/deepseek` / `:provider/openai-compatible`) under `:plugins` accept the same connection/model/credential keys in row `:config`: `:provider-id`, `:model`, `:base-url`, `:endpoint`, `:credential-env`/`:credential-name`, `:timeout`, `:headers`, `:app-name`/`:app-url`, `:auth-header-name`/`:auth-prefix`, `:default-max-tokens`, `:api-version` (DeepSeek), `:include-stream-usage` (OpenAI-compatible), `:reasoning-effort` (only OpenAI-compatible: `:low`/`:medium`/`:high`) and `:model-capabilities` (`model-capability` or plist/model string list for diagnostic/context capping). Legacy flat `:providers` is accepted through a compatibility adapter with deprecation warnings.
 
-- `:providers` is the provider configuration plist list, supporting `:kind` (`:deepseek` or `:openai-compatible`), `:id`, `:model`, `:base-url`, `:endpoint`, `:credential-env`/`:credential-name`, `:timeout`, `:headers`, `:app-name`/`:app-url`, `:auth-header-name`/`:auth-prefix`, `:default-max-tokens`, `:api-version` (DeepSeek), `:include-stream-usage` (OpenAI-compatible), `:reasoning-effort` (only OpenAI-compatible: `:low`/`:medium`/`:high`) and `:model-capabilities` (`model-capability` or plist/model string list for diagnostic/context capping) etc.
+- `:model-routes` (M25.5 legacy compatibility key) is the model routing configuration plist list: each item `:id` (non-nil symbol), `:targets` (1–16 `:provider-id` + optional `:model`/`:requires` targets), optional `:fallback-on` (default `(:timeout :rate-limit :transient :response :unexpected :authentication :unknown-provider)`; set to `nil` disable fallback). The route is installed after providers, and the target must point to the specific installed provider (self-referential or nested routes are not allowed); `provider-id` can point to the route id, which is deduced from the first target's explicit or provider configuration model if `:model` is not set.
 - Raw API key is not accepted; `credential-reference`/`credential-provider`/`transport`/`diagnostics` objects need to be directly passed to the constructor in Lisp.
 - Relative paths (session/plugins/workspace/commands/skills/MCP/LSP paths) are resolved relative to the directory where the profile file is located.
 - `:start-plugins t` Calls `kernel-start` after the runtime has created and installed context keys through which plugins can contribute tools.
@@ -572,10 +595,10 @@ Profile is a safe S-expression property list (no code execution, unknown/duplica
 | `:allow-network-p` | Whether the sandbox process allows the network, default `nil` |
 | `:instruction-files` | Workspace command file name list, default `("AGENTS.md" "AGENTS.txt" "AGENTS.lisp")`; set to `nil` to disable |
 | `:instruction-max-file-bytes` / `:instruction-max-total-bytes` | Command file/total size limit (default 16384 / 65536) |
-| `:mcp-servers` | MCP server configuration plist list (see below) |
-| `:lsp-servers` | LSP server configuration plist list (see below) |
-| `:skill-directories` | Additional profile skill layer directory list (overlaid with user/workspace/project layer) |
-| `:workflow-directories` | Additional `workflows/<id>/workflow.sexp` directory listing (last load overrides first load) |
+| `:mcp-servers` | Legacy mapped MCP server list (deprecated; use `:core/mcp` row `:config (:servers (...))`) |
+| `:lsp-servers` | Legacy mapped LSP server list (deprecated; use `:core/lsp` row `:config (:servers (...))`) |
+| `:skill-directories` | Legacy skill directory list (deprecated; use `:core/skills` row `:config (:skill-directories (...))`) |
+| `:workflow-directories` | Legacy workflow directory list (deprecated; use `:core/workflow` row `:config (:workflow-directories (...))`) |
 | `:subagent-max-active` | Maximum active number of managed subagent (default 4) |
 | `:subagent-max-depth` | managed subagent maximum nesting depth (default 2) |
 | `:subagent-session-directory` | Subagent session directory; omitted uses the resolved state `subagent-sessions/` directory, explicit `nil` uses the memory backend |
@@ -587,11 +610,11 @@ Profile is a safe S-expression property list (no code execution, unknown/duplica
 | `:terminal` | Persistent terminal configuration plist (M25.3): `:enabled`, `:max-sessions` (default 4), `:max-buffer-bytes` (default 256 KiB), `:max-output-bytes` (default 64 KiB), `:default-timeout` (default 2.0), `:default-mode` (`:auto`/`:pty`/`:pipe`), `:shell` (optional absolute shell path) |
 | `:run-code` | External code execution configuration plist (M25.3): `:enabled`, `:max-source-bytes` (default 65536), `:timeout` (default 30), `:max-output-bytes` (default 65536), `:default-language` (default 65536) `:shell`), `:languages` (optional language plist list, each item `:name`/`:executable`/`:arguments` (must contain `{script}`)/`:extension`; merge by name/override default discovery language) |
 | `:worktrees` | git worktree configuration plist (M25.3): `:enabled`, `:directory` (safe workspace relative path, default `.ailisp-harness/worktrees`), `:max-worktrees` (default 8), `:git-executable` (optional absolute git path) |
-| `:bundles` / `:disabled-bundles` | runtime capability bundle whitelist/disabled list (M24), default `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`; unknown name error |
+| `:bundles` / `:disabled-bundles` | Legacy runtime bundle list (deprecated; use `:plugin-bundles`/`:disabled-plugin-bundles` or disabled `:plugins` rows) |
 | `:enabled-tools` / `:disabled-tools` | Runtime tool whitelist/blacklist (names are not case sensitive) |
-| `:web` | Web Tools Policy and Search Backend Configuration plist (see below) |
+| `:web` | Legacy web policy plist (deprecated; use `:core/builtin-tools` row `:config (:web-config (...))` with the same keys) |
 | `:time-context` | Current date/time prompt context plist: `:enabled` (default `t`), `:timezones` (default `(:utc :us-eastern)`; supported `:utc`/`:us-eastern`/`:local`), `:market-session-p` (default `t`). Registers a dynamic `:TIME-CONTEXT` prompt section with UTC, DST-aware US Eastern time, optional local time, and the US equity weekday/session phase (regular session weekdays 09:30-16:00 ET; exchange holidays are not evaluated). Disable with `:enabled nil` |
-| `:context` | Context budget/compression/spill/artifact configuration plist (keys below) |
+| `:context` | Legacy context configuration plist (deprecated; use `:core/context-budgets`/`:core/context-compaction` row configs; keys below) |
 
 `:context` keys: `:context-window` (default 32768; automatically follows the selected model context window when not set explicitly), `:output-reserve` (0), `:pressure-threshold` (0.75), `:critical-threshold` (0.9), `:keep-recent-turns` (1), `:keep-recent-events` (4), `:prune-tool-results` (`t`), `:artifact-directory` (default user cache artifacts; file artifact store, otherwise memory store).
 
@@ -613,23 +636,28 @@ Profile is a safe S-expression property list (no code execution, unknown/duplica
 
 The web tool also requires sandbox network permission: profile setting `:allow-network-p t` (or `:sandbox-mode :danger-full-access`) to allow outbound networking; otherwise returns `sandbox-denied`.
 
-Profile validation cross-checks explicit web settings: if a profile explicitly sets `:web (:enabled t)` (or an explicit search backend), it must also set `:allow-network-p t` and configure a search backend. To use only `web_fetch` without search, explicitly set `:search-backend :none`; for web search through an external service instead of the built-in backends, configure a read-only search/news MCP server in `:mcp-servers` (restrict `:allow-tools`, deny write tools, and set `:auto-approve-read-only-p t`). The built-in `:tavily` backend supports `topic`, `time_range`/`days`, `start_date`/`end_date`, and domain filters; `:brave` maps topic/time filters to its query parameters and supports `site:` domain filters (not exact dates/finance topic). `web_search` results retain `published_date` and `score` metadata when the backend returns them.
+Profile validation cross-checks explicit legacy `:web` settings: if a profile explicitly sets `:web (:enabled t)` (or an explicit search backend), it must also set `:allow-network-p t` and configure a search backend. New profiles set the same keys in the `:core/builtin-tools` row `:config (:web-config (...))`; ensure `:allow-network-p t` because sandbox network policy still applies. To use only `web_fetch` without search, explicitly set `:search-backend :none`; for web search through an external service instead of the built-in backends, configure a read-only search/news MCP server in the `:core/mcp` row `:config (:servers (...))` (restrict `:allow-tools`, deny write tools, and set `:auto-approve-read-only-p t`). The built-in `:tavily` backend supports `topic`, `time_range`/`days`, `start_date`/`end_date`, and domain filters; `:brave` maps topic/time filters to its query parameters and supports `site:` domain filters (not exact dates/finance topic). `web_search` results retain `published_date` and `score` metadata when the backend returns them.
 
 `web_fetch` converts HTML/XHTML responses into bounded Markdown and extracts the document `title` and `published_at` from title/OpenGraph/JSON-LD metadata; navigation, footers, forms, scripts, and styles are dropped, and the first substantial `<article>` (or `<main>`/`<body>`) is preferred. PDF responses extract text from uncompressed content streams natively; compressed PDFs (for example SEC filings) fall back to the optional `pdftotext` executable, found via `AILISP_HARNESS_PDFTOTEXT`, `PATH`, or standard Homebrew/Linux paths, with timeout/cancellation/output bounds. PDF extraction supports `:pdf-pages` selectors such as `"1-5,8,10-12"` (1-based; sorted/unique) and `:max-pdf-pages` (default `20`, capped at 100 and by `:web :max-pdf-pages`); each extracted page is preceded by a `[page N]` marker so reports can cite pages, and excess/default-limited pages trigger `pages-truncated: true` with a limit note while missing requested pages are reported in `missing-pages:` and `note:`. Total pages are parsed from the PDF page tree/page objects and, when unavailable, from an optional bounded `pdfinfo` fallback (`AILISP_HARNESS_PDFINFO`, `PATH`, or standard Homebrew/Linux paths); when known, `total-pages:` and `unread-pages:` are emitted so agents can tell whether unread pages remain (unknown counts are omitted). Every successful fetch stores the raw response as a `:web-content` artifact in the runtime content store: HTML/text is stored as identity text, while PDF/binary bodies are base64-encoded with `:encoding "base64"` metadata. The untrusted output wrapper reports `title`, `published_at`, `artifact` (locator), `artifact-media-type`, `artifact-encoding`, `artifact-bytes`, `content-format` (`markdown`, `text`, `pdf-text`, or `binary`), `extractor` (`builtin`, `pdftotext`, `builtin-html`, `raw`, or `none`), PDF `pages:`/`pages-truncated:`/`missing-pages:`/`total-pages:`/`unread-pages:`, and a `note` when extraction failed or binary content has no text extractor; the original response remains available through `read_artifact`. Extracted output and downloads remain bounded by `:max-bytes` (default 1 MiB). Encrypted or scanned image-only PDFs without a text layer are preserved in the artifact but cannot be read as text without OCR; HTML `<script>` content is never executed.
 
-Example read-only search MCP alternative (replace command/paths; keep only read-only tools):
+Example read-only search MCP plugin row alternative (replace command/paths; keep only read-only tools):
 
 ```lisp
-:mcp-servers
-((:id "search"
-  :transport :stdio
-  :command "/path/to/search-mcp-wrapper.sh"
-  :arguments ("--stdio")
-  :timeout 30
-  :allow-tools ("search" "news_search")
-  :deny-tools ("write*" "delete*" "update*" "execute*")
-  :auto-approve-read-only-p t
-  :require-approval-for-writes-p t))
+:plugins
+((:id :core/mcp
+  :plugin :core/mcp
+  :config
+  (:start-p t
+   :servers
+   ((:id "search"
+     :transport :stdio
+     :command "/path/to/search-mcp-wrapper.sh"
+     :arguments ("--stdio")
+     :timeout 30
+     :allow-tools ("search" "news_search")
+     :deny-tools ("write*" "delete*" "update*" "execute*")
+     :auto-approve-read-only-p t
+     :require-approval-for-writes-p t)))))
 ```
 
 ### 4.3 MCP/LSP configuration example
@@ -638,45 +666,65 @@ Example read-only search MCP alternative (replace command/paths; keep only read-
 (:id "quant-local"
  :session-directory "/tmp/ailisp-harness-sessions/"
  :workspace-root "/Users/me/quant-workspace"
+ :workspace-directory "/Users/me/quant-workspace"
  :sandbox-mode :workspace-write
  :approval-policy :ask
  :allow-network-p t
  :instruction-files ("AGENTS.md")
- :web (:enabled t
-       :allowed-domains ("research.example.com")
-       :denied-domains ("internal.example.com")
-       :max-redirects 3
-       :max-bytes 65536
-       :timeout 15
-       :search-backend :tavily
-       :search-endpoint "https://api.tavily.com/search"
-       :search-api-key-env "TAVILY_API_KEY")
- :mcp-servers
- ((:id "market-data"
-   :transport :stdio
-   :command "/usr/local/bin/market-mcp"
-   :arguments ("--stdio")
-   :environment ((:API_MODE . "readonly"))
-   :working-directory "/Users/me/quant-workspace"
-   :timeout 10
-   :allow-tools ("quote" "fundamentals")
-   :deny-tools ("trade")
-   :tool-loading-policy :eager
-   :auto-approve-read-only-p t
-   :require-approval-for-writes-p t))
- :lsp-servers
- ((:id "python"
-   :command "/usr/local/bin/pyright-langserver"
-   :arguments ("--stdio")
-   :working-directory "/Users/me/quant-workspace"
-   :workspace-roots ("/Users/me/quant-workspace")
-   :language-id "python"
-   :timeout 10))
- :context (:context-window 32768
-           :output-reserve 2048
-           :pressure-threshold 0.75
-           :critical-threshold 0.9
-           :spill-max-inline-bytes 4096)
+ :plugin-bundles (:core-base :core-orchestration)
+ :start-plugins t
+ :plugins
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config
+   (:web-config
+    (:enabled t
+     :allowed-domains ("research.example.com")
+     :denied-domains ("internal.example.com")
+     :max-redirects 3
+     :max-bytes 65536
+     :timeout 15
+     :search-backend :tavily
+     :search-endpoint "https://api.tavily.com/search"
+     :search-api-key-env "TAVILY_API_KEY")))
+  (:id :core/mcp
+   :plugin :core/mcp
+   :config
+   (:start-p t
+    :servers
+    ((:id "market-data"
+      :transport :stdio
+      :command "/usr/local/bin/market-mcp"
+      :arguments ("--stdio")
+      :environment ((:API_MODE . "readonly"))
+      :working-directory "/Users/me/quant-workspace"
+      :timeout 10
+      :allow-tools ("quote" "fundamentals")
+      :deny-tools ("trade")
+      :tool-loading-policy :eager
+      :auto-approve-read-only-p t
+      :require-approval-for-writes-p t))))
+  (:id :core/lsp
+   :plugin :core/lsp
+   :config
+   (:start-p t
+    :servers
+    ((:id "python"
+      :command "/usr/local/bin/pyright-langserver"
+      :arguments ("--stdio")
+      :working-directory "/Users/me/quant-workspace"
+      :workspace-roots ("/Users/me/quant-workspace")
+      :language-id "python"
+      :timeout 10))))
+  (:id :core/context-budgets
+   :plugin :core/context-budgets
+   :config (:context-window 32768
+            :output-reserve 2048
+            :pressure-threshold 0.75
+            :critical-threshold 0.9))
+  (:id :core/context-compaction
+   :plugin :core/context-compaction
+   :config (:spill-max-inline-bytes 4096)))
  :max-turns 24)
 ```
 
@@ -1156,14 +1204,19 @@ fields and readable text with lowercase codes.
   (ailh-llm-providers:model-capability-plist capability)
   (ailh-llm-providers:provider-capability-catalog provider))
 
-;; Example of model routing in Profile
-;; (:providers ((:kind :deepseek :id :deepseek :model "deepseek-chat" :credential-env "DEEPSEEK_API_KEY")
-;;              (:kind :openai-compatible :id :backup :model "gpt-4o-mini" :credential-env "OPENAI_API_KEY"))
-;;  :model-routes ((:id :auto
-;;                  :targets ((:provider-id :deepseek :requires (:tools))
-;;                            (:provider-id :backup :model "gpt-4o-mini"))
-;;                  :fallback-on (:timeout :rate-limit :transient)))
-;;  :provider-id :auto)
+;; Example provider rows in a Profile
+;; (:plugin-bundles (:core-base :core-providers)
+;;  :start-plugins t
+;;  :plugins
+;;  ((:id :provider/deepseek
+;;    :plugin :provider/deepseek
+;;    :config (:provider-id :deepseek :model "deepseek-chat"
+;;             :credential-env "DEEPSEEK_API_KEY"))
+;;   (:id :backup-provider
+;;    :plugin :provider/openai-compatible
+;;    :config (:provider-id :backup :model "gpt-4o-mini"
+;;             :credential-env "OPENAI_API_KEY"))))
+;; Legacy :model-routes remains a compatibility profile key for routing between providers.
 ;; Programmatic routing (the target provider must be in the registry)
 (let* ((registry (ailh-llm:make-provider-registry :providers (list provider)))
        (route (ailh-llm-providers:make-routing-provider
@@ -1350,7 +1403,7 @@ Current baseline (M25.5 + production closeout + optional live acceptance templat
 Ordinary offline acceptance uses simulated provider/MCP and does not incur charges. To do small-scale live acceptance using the real model and the user’s own market MCP:
 
 - **Template files**: `examples/profiles/live-acceptance-deepseek.sexp.example` (`DEEPSEEK_API_KEY`) and `examples/profiles/live-acceptance-openai.sexp.example` (`OPENAI_API_KEY`, OpenAI-compatible gateway can be changed to `:base-url`/`:model`). Replace `/path/to/...` placeholder and quote MCP's `:command`/`:arguments` after copying to a private location; ` :allow-tools` only retains the read-only quote tool. **Do not write the API key or market key into the profile**: provider reads credentials through environment variables; if MCP requires a key, please use the local wrapper command that takes the value from the system environment/keychain.
-- **Explicit opt-in and skip conditions**: Only if `AILISP_HARNESS_LIVE_E2E=1`, `AILISP_HARNESS_LIVE_PROVIDER=deepseek|openai`, the key environment variable corresponding to the provider, and `AILISP_HARNESS_LIVE_PROFILE` or `--profile` are provided at the same time will the request actually be initiated. When either gate is missing, the script prints a clear `SKIP:` and exits with 0, and no network call is generated. After opt-in, if the profile does not exist, the placeholder is not replaced, the provider kind does not match, the credential is not available, there is no `:session-directory`, or `:mcp-servers` is missing and MCP acceptance is required, an error will be reported with exit code 1 before any model call.
+- **Explicit opt-in and skip conditions**: Only if `AILISP_HARNESS_LIVE_E2E=1`, `AILISP_HARNESS_LIVE_PROVIDER=deepseek|openai`, the key environment variable corresponding to the provider, and `AILISP_HARNESS_LIVE_PROFILE` or `--profile` are provided at the same time will the request actually be initiated. When either gate is missing, the script prints a clear `SKIP:` and exits with 0, and no network call is generated. After opt-in, if the profile does not exist, the placeholder is not replaced, the provider kind does not match, the credential is not available, there is no `:session-directory`, or neither `:mcp-servers` nor an active `:core/mcp` plugin row is configured and MCP acceptance is required, an error will be reported with exit code 1 before any model call.
 - **token/cost hints and caps**: The script prints the prominent `WARNING: LIVE ACCEPTANCE — POSSIBLE API CHARGES` before any real call, listing the profile/provider/model/MCP/session directory, `--max-turns` (default 4) and profile's `:DEFAULT-MAX-TOKENS` (template is 512). The default prompt is about 338 characters, requiring a concise answer; the actual token usage and cost still depend on the provider and the pricing tool schema/results returned by the market MCP. `--dry-run` only does preflight and cost prompts, and does not call the network. `AILISP_HARNESS_LIVE_MODEL`, `AILISP_HARNESS_LIVE_PROMPT`, `AILISP_HARNESS_LIVE_MAX_TURNS`, `AILISP_HARNESS_LIVE_REQUIRE_MCP` (default 1, requires at least one successful `MCP__*` tool result; set to 0 or `--skip-mcp-check` to test provider only), `AILISP_HARNESS_LIVE_OUTPUT_DIR` optional.
 - **Optional token fee estimate (user configured price)**: You can additionally pass in `--price-input-per-million N`, `--price-output-per-million N`, `--price-currency NAME` (default `USD`), or the corresponding environment variables `AILISP_HARNESS_LIVE_PRICE_INPUT_PER_MILLION`, `AILISP_HARNESS_LIVE_PRICE_OUTPUT_PER_MILLION`, `AILISP_HARNESS_LIVE_PRICE_CURRENCY`. Both prices must be provided at the same time or omitted at the same time, and the price is a non-negative decimal; illegal or incomplete prices will report an error before calling the model. The price will be displayed in the `Token pricing:` warning line and dry-run output before the call; after the actual run, `ESTIMATED_INPUT_COST`, `ESTIMATED_OUTPUT_COST`, `ESTIMATED_COST` will be calculated based on the accumulated prompt/completion token of the session, and `COST_ESTIMATE_NOTE=user-configured prices; not a provider invoice` will be printed (if a successful response does not return usage, `COST_ESTIMATE_WARNING` will also be printed). When the price is not configured, `ESTIMATED_COST=unavailable` is output, and the fee will not be forged. This estimate is only calculated locally based on the price entered by the user. The provider bill is not queried, and it is not the actual invoice amount. Please refer to the provider pricing page/bill.
 - **Run Example**:
@@ -1380,7 +1433,7 @@ AILISP_HARNESS_LIVE_OUTPUT_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ailisp-har
 Ordinary users can not call the model, but only verify the real market MCP service configured by themselves:
 
 - **Template and wrapper example**:
-  - `examples/profiles/market-mcp.sexp.example`: Minimal security profile, contains `market-data` stdio configuration of `:mcp-servers`, read-only `:allow-tools` and `:deny-tools`; replaces `/path/to/...` placeholder and `:command` after copying to a private location.
+  - `examples/profiles/market-mcp.sexp.example`: Minimal security profile using the `:core/mcp` plugin row with the `market-data` stdio server, read-only `:allow-tools` and `:deny-tools`; replaces `/path/to/...` placeholder and `:command` after copying to a private location.
   - `examples/market-data-mcp/market-data-mcp-wrapper.sh.example`: local wrapper example. Copy to outside version control (such as `~/.local/bin/market-data-mcp-wrapper`), `chmod +x`, specify the real market MCP server executable file you installed through the environment variable `AILISP_HARNESS_MARKET_MCP_COMMAND`; optionally read the credentials from the process environment `MARKET_DATA_API_KEY` or macOS Keychain (adjust the variable name/keychain service according to your MCP server document). **Do not write any API keys into profile or wrapper files**.
 - **Health check command**: `./scripts/check-market-mcp.sh --profile "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/market-mcp.sexp"` only starts the MCP server configured in the profile, verifies the initialization status and prints `MCP_SERVER_ID`, `MCP_STATUS`, `MCP_READY`, `MCP_DISCOVERED_TOOLS`, `MCP_FILTERED_TOOLS`, `MCP_TOOLS`, `MCP_TOOL_COUNT`, `MCP_LAST_ERROR` and other fields; no LLM provider will be called, and no provider API key is required.
 - **Optional single read-only tool detection**: No MCP tools are executed by default; only one tool call is executed through the existing permissions/approval/sandbox/audit/output capacity pipeline when `--call-tool NAME` is passed in:

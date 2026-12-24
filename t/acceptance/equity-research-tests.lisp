@@ -15,6 +15,25 @@
             (write-string (subseq text position) output)
             (return (get-output-stream-string output)))))))
 
+(defun er-plugin-row (plist plugin-id)
+  (find plugin-id (getf plist :plugins)
+        :key (lambda (row) (getf row :plugin))
+        :test #'eq))
+
+(defun er-provider-config-from-row (row)
+  (let* ((plugin (getf row :plugin))
+         (config (getf row :config))
+         (kind (cond
+                 ((eq plugin :provider/deepseek) :deepseek)
+                 ((eq plugin :provider/openai-compatible) :openai-compatible)
+                 (t (error "Unexpected provider plugin ~S." plugin))))
+         (provider-id (or (getf config :provider-id)
+                          (if (eq kind :deepseek) :deepseek :openai-compatible)))
+         (rest (loop for (key value) on config by #'cddr
+                     unless (member key '(:provider-id :kind :id) :test #'eq)
+                       append (list key value))))
+    (append (list :kind kind :id provider-id) rest)))
+
 (test equity-research-profile-template-and-skill-load
   (let* ((root (pa-repo-root))
          (template (merge-pathnames "examples/profiles/equity-research.sexp.example" root))
@@ -31,24 +50,38 @@
     (is (search "equity-research" (getf plist :system-prompt)))
     (is (search "skill" (getf plist :system-prompt)))
     (is (not (search "sk-" text)))
-    (let* ((providers (getf plist :providers))
-           (provider (first providers))
-           (capabilities (getf provider :model-capabilities)))
-      (is (= 1 (length providers)))
-      (is (eq :deepseek (getf provider :kind)))
-      (is (>= (getf provider :default-max-tokens) 2048))
+    (is (member :core-base (getf plist :plugin-bundles)))
+    (is (member :core-orchestration (getf plist :plugin-bundles)))
+    (is (eq t (getf plist :start-plugins)))
+    (is (null (getf plist :providers)))
+    (is (null (getf plist :mcp-servers)))
+    (is (null (getf plist :context)))
+    (is (null (getf plist :web)))
+    (let* ((provider-row (er-plugin-row plist :provider/deepseek))
+           (provider-config (er-provider-config-from-row provider-row))
+           (capabilities (getf provider-config :model-capabilities)))
+      (is (not (null provider-row)))
+      (is (eq :deepseek (getf provider-config :kind)))
+      (is (>= (getf provider-config :default-max-tokens) 2048))
       (is (eq t (getf (first capabilities) :supports-tools-p)))
-      (let ((constructed (make-provider-from-config provider)))
+      (let ((constructed (make-provider-from-config provider-config)))
         (is (not (null constructed)))
         (is (eq t (model-capability-supports-tools-p
                    (provider-model-capability constructed "deepseek-chat"))))))
-    (let ((web (getf plist :web)))
+    (let* ((builtin-row (er-plugin-row plist :core/builtin-tools))
+           (web (getf (getf builtin-row :config) :web-config)))
+      (is (not (null builtin-row)))
       (is (eq t (getf web :enabled)))
       (is (eq :tavily (getf web :search-backend)))
       (is (string= "TAVILY_API_KEY" (getf web :search-api-key-env)))
-      (is (stringp (getf web :search-endpoint))))
-    (let* ((servers (getf plist :mcp-servers))
+      (is (stringp (getf web :search-endpoint)))
+      (is (= 2097152 (getf web :max-bytes))))
+    (let* ((mcp-row (er-plugin-row plist :core/mcp))
+           (mcp-config (getf mcp-row :config))
+           (servers (getf mcp-config :servers))
            (server (first servers)))
+      (is (not (null mcp-row)))
+      (is (eq t (getf mcp-config :start-p)))
       (is (= 1 (length servers)))
       (is (string= "market-data" (getf server :id)))
       (is (eq t (getf server :auto-approve-read-only-p)))
@@ -57,9 +90,16 @@
         (is (member name (getf server :allow-tools) :test #'string=)))
       (dolist (pattern '("write*" "trade*" "order*" "buy" "sell"))
         (is (member pattern (getf server :deny-tools) :test #'string=))))
-    (let ((context (getf plist :context))
-          (time-context (getf plist :time-context)))
-      (is (<= 32768 (getf context :context-window) 131072))
+    (let* ((budget-row (er-plugin-row plist :core/context-budgets))
+           (compaction-row (er-plugin-row plist :core/context-compaction))
+           (budgets (getf budget-row :config))
+           (compaction (getf compaction-row :config))
+           (time-context (getf plist :time-context)))
+      (is (<= 32768 (getf budgets :context-window) 131072))
+      (is (= 4096 (getf budgets :output-reserve)))
+      (is (= 2 (getf compaction :keep-recent-turns)))
+      (is (eq t (getf compaction :prune-tool-results-p)))
+      (is (eq t (getf compaction :spill-enabled-p)))
       (is (eq t (getf time-context :enabled)))
       (is (equal '(:utc :us-eastern) (getf time-context :timezones)))
       (is (eq t (getf time-context :market-session-p))))
@@ -80,7 +120,7 @@
                                          (namestring home)))
           (setf replaced (er-replace-all replaced
                                          "/path/to/market-data-mcp-wrapper.sh"
-                                         (pa-sbcl-command)))
+                                         "/usr/bin/false"))
           (pa-write-text profile replaced))
         (let* ((composition (compose-profile :profile-path profile
                                              :base-directory directory))
@@ -88,12 +128,58 @@
                (config (runtime-config-from-profile-plist
                         effective :base-directory directory
                         :id "equity-research" :source "profile")))
+          (is (null (ailh-management:profile-composition-deprecations composition)))
           (is (eq t (runtime-config-allow-network-p config)))
           (is (eq :never (runtime-config-approval-policy config)))
-          (is (= 1 (length (runtime-config-mcp-servers config))))
-          (is (eq :tavily (web-config-search-backend (runtime-config-web config))))
-          (is (= 65536 (runtime-config-context-window config)))
-          (is (member "WRITE" (runtime-config-disabled-tools config) :test #'string=))))))
+          (is (member "WRITE" (runtime-config-disabled-tools config)
+                      :test #'string=)))
+        (let ((loaded nil))
+          (unwind-protect
+               (progn
+                 (setf loaded (load-headless-profile profile))
+                 (let* ((runtime (headless-profile-runtime loaded))
+                        (host (headless-profile-bootstrap-host loaded))
+                        (context (headless-profile-context loaded))
+                        (kernel (headless-profile-kernel loaded))
+                        (services (ailh-kernel:kernel-service-registry kernel))
+                        (diagnostics (ailh-runtime:runtime-diagnostics runtime))
+                        (budget
+                          (ailh-context:context-budget-registry-default
+                           (ailh-runtime:runtime-budget-registry runtime)))
+                        (web-config (ailh-runtime:runtime-web-config runtime))
+                        (tree (ailh-boot:bootstrap-host-profile-plugin-tree host)))
+                   (is (getf (ailh-boot:bootstrap-host-diagnostics host :stage :inspect)
+                             :ok))
+                   (is (null (getf (ailh-boot:bootstrap-host-diagnostics
+                                    host :stage :inspect) :warnings)))
+                   (is (eq :started
+                           (plugin-status
+                            (ailh-kernel:kernel-find-plugin
+                             kernel :core/builtin-tools))))
+                   (is (eq :started
+                           (plugin-status
+                            (ailh-kernel:kernel-find-plugin kernel :core/mcp))))
+                   (is (not (null (service-registry-find services :mcp-manager))))
+                   (is (not (null (service-registry-find services :builtin-tools))))
+                   (is (member :provider/deepseek (getf tree :plugin-ids)))
+                   (is (member :deepseek
+                               (ailh-llm:provider-registry-ids
+                                (ailh-llm:context-provider-registry context))))
+                   (is (= 65536
+                          (ailh-context:context-budget-context-window budget)))
+                   (is (eq :tavily
+                           (ailh-builtins:web-config-search-backend web-config)))
+                   (is (eq t (ailh-builtins:web-config-enabled-p web-config)))
+                   (is (some (lambda (entry)
+                               (string= "market-data" (getf entry :id)))
+                             (getf (getf diagnostics :readiness) :mcp)))))
+            (when loaded
+              (ignore-errors
+                (ailh-runtime:runtime-close
+                 (headless-profile-runtime loaded)))
+              (ignore-errors
+                (ailh-boot:bootstrap-shutdown
+                 (headless-profile-bootstrap-host loaded)))))))))
   (let* ((root (pa-repo-root))
          (skill-dir (merge-pathnames "examples/skills/equity-research/" root))
          (skill (load-skill-file (merge-pathnames "skill.sexp" skill-dir)))

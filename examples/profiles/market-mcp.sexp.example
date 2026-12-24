@@ -2,8 +2,8 @@
 ;
 ; Copy this file to a private location (for example
 ; ${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/market-mcp.sexp), replace every /path/to/...
-; placeholder, and point :COMMAND at your installed market-data MCP server or
-; a local credential wrapper derived from
+; placeholder, and point the :core/mcp plugin row's :COMMAND at your installed
+; market-data MCP server or a local credential wrapper derived from
 ; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
 ;
 ; Check health without an LLM call:
@@ -18,6 +18,9 @@
 ; provider key or market-data credential belongs in the environment/OS keychain
 ; accessed by your MCP server or local wrapper. Keep :ALLOW-TOOLS restricted to
 ; read-only market-data tools and :DENY-TOOLS for trading/order/write tools.
+;
+; Composition: the MCP server is configured in the :core/mcp plugin row; no
+; deprecated flat :MCP-SERVERS field is used.
 (:id "market-mcp-health"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
@@ -25,17 +28,28 @@
  :sandbox-mode :workspace-write
  :approval-policy :never
  :allow-network-p nil
- :mcp-servers
- ((:id "market-data"
-   :transport :stdio
-   :command "/path/to/market-data-mcp-wrapper.sh"
-   :arguments ("--stdio")
-   :environment ((:LANG . "C")
-                 (:HOME . "/path/to/home"))
-   :working-directory "/path/to/workspace"
-   :timeout 20
-   :allow-tools ("quote" "fundamentals" "search_symbol")
-   :deny-tools ("write" "trade" "order")
-   :tool-loading-policy :eager
-   :auto-approve-read-only-p t
-   :require-approval-for-writes-p t)))
+ :plugin-bundles (:core-base :core-orchestration)
+ :start-plugins t
+ :plugins
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config (:auto-register-p t))
+  (:id :core/mcp
+   :plugin :core/mcp
+   :config
+   (:start-p t
+    :servers
+    ((:id "market-data"
+      :transport :stdio
+      :command "/path/to/market-data-mcp-wrapper.sh"
+      :arguments ("--stdio")
+      :environment ((:LANG . "C")
+                    (:HOME . "/path/to/home"))
+      :working-directory "/path/to/workspace"
+      :timeout 20
+      :allow-tools ("quote" "fundamentals" "search_symbol")
+      :deny-tools ("write" "trade" "order")
+      :tool-loading-policy :eager
+      :auto-approve-read-only-p t
+      :require-approval-for-writes-p t)))))
+)

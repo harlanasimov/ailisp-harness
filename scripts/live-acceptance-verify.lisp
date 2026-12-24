@@ -17,7 +17,8 @@
   (:import-from #:ailh-management
                 #:compose-profile
                 #:profile-composition-effective
-                #:profile-composition-base-directory)
+                #:profile-composition-base-directory
+                #:profile-composition-plugin-tree)
   (:import-from #:ailh-runtime
                 #:runtime-config-from-profile-plist
                 #:runtime-config-mcp-servers
@@ -169,6 +170,44 @@
     ((string= value "0") nil)
     (t (error "~A must be 0 or 1, got ~S." name value))))
 
+(defun %active-plugin-row (composition plugin-id)
+  (let* ((tree (profile-composition-plugin-tree composition))
+         (row (find-if
+               (lambda (candidate)
+                 (and (eq plugin-id (getf candidate :plugin))
+                      (getf candidate :active-p)))
+               (getf tree :rows))))
+    row))
+
+(defun %remove-plist-keys (plist keys)
+  (loop for (key value) on plist by #'cddr
+        unless (member key keys :test #'eq)
+          append (list key value)))
+
+(defun %plugin-row-provider-configs (composition)
+  (let* ((tree (profile-composition-plugin-tree composition))
+         (rows (getf tree :rows))
+         (configs '()))
+    (dolist (row rows (nreverse configs))
+      (let* ((plugin (getf row :plugin))
+             (kind (cond
+                     ((eq plugin :provider/deepseek) :deepseek)
+                     ((eq plugin :provider/openai-compatible) :openai-compatible)
+                     (t nil))))
+        (when (and kind (getf row :active-p))
+          (let* ((config (getf row :config))
+                 (provider-id
+                   (or (getf config :provider-id)
+                       (if (eq kind :deepseek) :deepseek :openai-compatible)))
+                 (rest (%remove-plist-keys config '(:provider-id :kind :id))))
+            (push (append (list :kind kind :id provider-id) rest)
+                  configs)))))))
+
+(defun %plugin-row-mcp-servers (composition)
+  (let ((row (%active-plugin-row composition :core/mcp)))
+    (when row
+      (getf (getf row :config) :servers))))
+
 (defun inspect-profile (profile-path expected-provider require-mcp-value)
   (let* ((expected (%parse-required-provider expected-provider))
          (require-mcp (%parse-flag require-mcp-value "require-mcp"))
@@ -176,9 +215,16 @@
          (effective (profile-composition-effective composition))
          (base (profile-composition-base-directory composition))
          (id (or (getf effective :id) "default"))
+         (row-mcp-servers (%plugin-row-mcp-servers composition))
+         (runtime-effective
+           (if (and row-mcp-servers (null (getf effective :mcp-servers)))
+               (append (copy-list effective)
+                       (list :mcp-servers (copy-tree row-mcp-servers)))
+               effective))
          (runtime-config (runtime-config-from-profile-plist
-                          effective :base-directory base :id id))
-         (providers (getf effective :providers))
+                          runtime-effective :base-directory base :id id))
+         (providers (or (getf effective :providers)
+                        (%plugin-row-provider-configs composition)))
          (provider-id (or (getf effective :provider-id)
                           (and providers (getf (first providers) :id))))
          (provider-config (or (and provider-id
@@ -193,18 +239,18 @@
          provider summary kind model max-turns default-max-tokens)
     (%price-config)
     (unless providers
-      (error "Live acceptance profile must configure at least one provider."))
+      (error "Live acceptance profile must configure at least one provider (:providers or an active :provider/* :plugins row)."))
     (when (and provider-id
                (not (find provider-id providers
                           :key (lambda (config) (getf config :id))
                           :test #'eq)))
-      (error "Live acceptance profile :PROVIDER-ID ~S is not a concrete provider in :PROVIDERS; model routes are not supported by this live template."
+      (error "Live acceptance profile :PROVIDER-ID ~S is not a concrete provider in :PROVIDERS or an active :provider/* :plugins row; model routes are not supported by this live template."
              provider-id))
     (unless provider-config
       (error "Live acceptance profile provider configuration could not be resolved."))
     (when require-mcp
       (unless mcp-servers
-        (error "Live acceptance profile must configure :MCP-SERVERS for a market-data MCP, or set AILISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test.")))
+        (error "Live acceptance profile must configure :MCP-SERVERS or an active :core/mcp plugin row :servers for a market-data MCP, or set AILISP_HARNESS_LIVE_REQUIRE_MCP=0 for a provider-only smoke test.")))
     (setf provider (make-provider-from-config provider-config)
           summary (provider-config-summary provider)
           kind (getf summary :kind)

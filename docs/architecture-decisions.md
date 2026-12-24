@@ -9006,3 +9006,67 @@ Adapted and allows warning-only deprecation diagnostics without failing boot.
   remain 55 (55 active, 23 protected).
 - Users get a concrete migration template and replacement snippets; future
   removal is gated on explicit criteria rather than ad hoc deletion.
+## ADR-0177: Migrate examples and docs to plugin-row composition with row-native web/provider configuration
+
+**Status:** Accepted (AP5-05)
+
+**Context:** AP5-01–AP5-04 moved production profile boot onto the bootstrap-host
+plugin tree and added warning-only compatibility adapters/deprecation
+diagnostics for legacy composition fields. The shipped examples still taught a
+mix of legacy flat fields, so users and plugin authors could not see the new
+composition model end to end, and two values previously carried only by legacy
+profile fields needed row-native equivalents: web policy in
+`:core/builtin-tools` and model capabilities in provider rows. Explicit plugin
+trees also needed installed external manifests (for example the `hello`
+reference plugin) discoverable without re-enabling legacy plugin-directory
+auto-loading.
+
+**Decision:**
+
+1. Migrate every shipped profile template in `examples/profiles/` to
+   `:plugin-bundles` plus `:plugins` rows (`:core/builtin-tools`,
+   `:core/mcp`, context budget/compaction rows, provider rows) while keeping
+   runtime selection/safety keys (`:provider-id`, `:model`, `:max-turns`,
+   `:workspace-*`, `:sandbox-mode`, `:approval-policy`, `:allow-network-p`)
+   at profile top level. Examples compose with zero deprecation warnings.
+2. Add safe-plist `:web-config` support to `:core/builtin-tools` row config:
+   builtins coerces/validates it, exposes the effective value through
+   `:builtin-tools` (`builtin-tools-service-web-config`), and runtime uses it via
+   `runtime-web-config` for readiness, diagnostics, effective-config reporting,
+   and compatibility fallback tool registration. Provider plugin-row config
+   also accepts `:model-capabilities` to preserve previous profile semantics.
+3. Keep old composition fields accepted through existing compatibility adapters
+   and deprecation diagnostics (AP5-04 migration window through AP6-06 remains
+   unchanged). Scripts that read profile fields (market-MCP health and live
+   acceptance preflight) accept both legacy values and active plugin-row
+   config while retaining legacy error/usage contracts.
+4. Extend explicit plugin-tree boot with capability-free
+   `bootstrap-discover-plugins` in `ailh-boot`: services call it to register
+   external descriptors from explicit profile plugin directories plus the
+   default per-user plugin store while loading only active `:plugins` rows.
+   This preserves the host boundary (services do not construct catalogs
+   directly) and avoids legacy auto-loading warnings.
+5. Update user/configuration/developer/architecture/core-plugin-template docs,
+   README/examples, and the hello plugin guide with the new composition model
+   and a core/extension plugin authoring path: implement a core plugin with a
+   shared config spec, versioned kernel service contracts, scoped contributions,
+   health/cleanup, catalog/bundle/service-contract registration and tests, or an
+   extension plugin with a `plugin.sexp`, default-store install, profile row,
+   and `:trusted-plugins` for protected services. Prefer versioned kernel
+   service contracts over the deprecated `runtime-capability-plugin` bridge.
+
+**Consequences:**
+
+- Users can copy any shipped profile and run with zero deprecation warnings;
+  old profiles still load and receive actionable migration guidance until the
+  documented removal window.
+- Composite research profiles configure provider/model capabilities, web
+  policy, MCP servers, and context budgets entirely through plugin rows, while
+  script health/preflight workflows remain compatible with both old and new
+  profiles.
+- Installed extension plugins work in explicit plugin-tree profiles without a
+  new legacy loading path; host/service/adapter boundaries remain intact.
+- Metrics become 39 packages, 217 edges, 0 cycles, 5911 exports
+  (`ailh-boot` 147, `ailh-builtins` 60, `ailh-runtime` 181, `ailh-services`
+  190), 451 source files, and 125327 lines; service contracts remain 55 (55
+  active, 23 protected) with zero boundary/service-contract violations.

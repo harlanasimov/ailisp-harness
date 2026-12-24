@@ -170,6 +170,24 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
                          plugin-id permission service-id)))))
     (and (not built-in-p) trusted-external-p)))
 
+(defun bootstrap-discover-plugins (host &key directories)
+  "Register external plugin descriptors found under DIRECTORIES into HOST's
+catalog without loading or starting them. When DIRECTORIES is omitted, use the
+host's plugin directories. Existing catalog ids are not overwritten."
+  (check-type host bootstrap-host)
+  (%bootstrap-require-active host 'bootstrap-discover-plugins)
+  (%bootstrap-require-not-failed host 'bootstrap-discover-plugins)
+  (let ((catalog (bootstrap-host-catalog host))
+        (search-directories (or directories
+                                (bootstrap-host-plugin-directories host))))
+    (dolist (directory search-directories)
+      (when (and directory (probe-file directory))
+        (dolist (descriptor (discover-plugin-descriptors directory))
+          (let ((id (plugin-descriptor-id descriptor)))
+            (unless (catalog-find-descriptor catalog id)
+              (catalog-register-descriptor catalog descriptor))))))
+    host))
+
 (defun bootstrap-load-plugins (host &key directories)
   "Discover and load plugins into HOST's plugin catalog and kernel.
 

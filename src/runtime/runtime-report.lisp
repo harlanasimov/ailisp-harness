@@ -299,8 +299,12 @@ explicit keyword arguments take precedence over preset fields."
 (defun runtime-effective-config (runtime)
   "Return the effective configuration and live wiring summary for RUNTIME."
   (check-type runtime runtime)
-  (append
-   (runtime-config-effective-plist (runtime-config runtime))
+  (let ((config-plist (runtime-config-effective-plist (runtime-config runtime))))
+    (when (runtime-web-config runtime)
+      (setf (getf config-plist :web)
+            (web-config-effective-plist (runtime-web-config runtime))))
+    (append
+   config-plist
    (list
     :closed-p (%runtime-closed-p runtime)
     :prompt-sections (mapcar #'prompt-section-name
@@ -332,7 +336,7 @@ explicit keyword arguments take precedence over preset fields."
     :capabilities (and (runtime-capability-registry-of runtime)
                        (runtime-capability-ids (runtime-capability-registry-of runtime)))
     :agent-manager (and (runtime-agent-manager runtime)
-                        (agent-manager-report (runtime-agent-manager runtime))))))
+                        (agent-manager-report (runtime-agent-manager runtime)))))))
 
 (defun %runtime-environment-credential-available-p (env-name)
   (and (stringp env-name)
@@ -348,7 +352,8 @@ explicit keyword arguments take precedence over preset fields."
 (defun %runtime-web-readiness (runtime)
   "Return sanitized readiness information for web fetch and search."
   (let* ((config (runtime-config runtime))
-         (web (runtime-config-web config))
+         (web (or (runtime-web-config runtime)
+                  (runtime-config-web config)))
          (enabled-p (web-config-enabled-p web))
          (backend (web-config-search-backend web))
          (endpoint (web-config-search-endpoint web))
@@ -521,7 +526,8 @@ explicit keyword arguments take precedence over preset fields."
                                  (skill-registry-ids registry))))
           :bundles (runtime-bundle-report runtime)
           :orchestration (runtime-orchestration-report runtime)
-          :web (web-config-effective-plist (runtime-config-web (runtime-config runtime)))
+          :web (web-config-effective-plist (or (runtime-web-config runtime)
+                                                (runtime-config-web (runtime-config runtime))))
           :readiness (list :ok (null issues)
                            :mcp mcp-readiness
                            :web web-readiness)

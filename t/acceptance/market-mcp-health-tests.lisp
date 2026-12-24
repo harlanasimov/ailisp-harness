@@ -55,6 +55,35 @@
              (when mcp-servers
                (list :mcp-servers mcp-servers))))))
 
+(defun mh-write-plugin-mcp-profile (path directory mcp-servers)
+  (let ((workspace (merge-pathnames "workspace/" directory))
+        (sessions (merge-pathnames "sessions/" directory)))
+    (ensure-directories-exist workspace)
+    (ensure-directories-exist sessions)
+    (pa-write-profile
+     path
+     (list :id "market-mcp-plugin-row-test"
+           :workspace-root (namestring workspace)
+           :workspace-directory (namestring workspace)
+           :session-directory (namestring sessions)
+           :sandbox-mode :workspace-write
+           :approval-policy :never
+           :allow-network-p nil
+           :plugin-bundles '(:core-base)
+           :start-plugins t
+           :plugins
+           (list (list :id :core/mcp
+                       :plugin :core/mcp
+                       :config
+                       (list :start-p t
+                             :servers mcp-servers)))))))
+
+(defun mh-example-mcp-servers (plist)
+  (let* ((row (find :core/mcp (getf plist :plugins)
+                    :key (lambda (candidate) (getf candidate :plugin))
+                    :test #'eq)))
+    (getf (getf row :config) :servers)))
+
 (defun mh-mock-mcp-config (&key (id "market-data")
                                 (allow-tools '("market_quote"))
                                 (deny-tools '("market_news" "write"))
@@ -261,9 +290,12 @@
 (test market-mcp-example-profile-and-wrapper
   (let* ((template (merge-pathnames "examples/profiles/market-mcp.sexp.example" (pa-repo-root)))
          (plist (read-safe-profile-file template))
-         (servers (getf plist :mcp-servers))
+         (servers (mh-example-mcp-servers plist))
          (text (pa-read-text template)))
     (validate-profile-plist plist :allow-control-keys nil :source (namestring template))
+    (is (null (getf plist :mcp-servers)))
+    (is (eq t (getf plist :start-plugins)))
+    (is (member :core-base (getf plist :plugin-bundles)))
     (is (= 1 (length servers)))
     (let ((server (first servers)))
       (is (string= "market-data" (getf server :id)))
@@ -273,7 +305,10 @@
       (is (eq :eager (getf server :tool-loading-policy)))
       (is (eq t (getf server :auto-approve-read-only-p))))
     (is (search "/path/to/market-data-mcp-wrapper.sh" text))
-    (is (not (search "sk-" text))))
+    (is (not (search "sk-" text)))
+    (let ((composition (compose-profile :profile-path template
+                                        :base-directory (pa-repo-root))))
+      (is (null (ailh-management:profile-composition-deprecations composition)))))
   (let* ((wrapper-template
            (merge-pathnames
             "examples/market-data-mcp/market-data-mcp-wrapper.sh.example"
@@ -319,3 +354,27 @@
                 :ignore-error-status t)
              (is (= 0 code) "wrapper exec failed: ~A" error-output)
              (is (search "--stdio --probe" output)))))))))
+
+
+(test market-mcp-health-plugin-row-profile
+  (pa-with-temp-dir (directory)
+    (let* ((profile (merge-pathnames "plugin-row-profile.sexp" directory))
+           (config (mh-mock-mcp-config)))
+      (mh-write-plugin-mcp-profile profile directory (list config))
+      (multiple-value-bind (code output error-output)
+          (mh-run-script (list "--profile" (namestring profile)))
+        (is (= 0 code) "plugin-row health failed: ~A" error-output)
+        (is (search "MCP_CONFIGURED=1" output))
+        (is (search "MCP_CONFIGURED_IDS=market-data" output))
+        (is (search "MCP_SERVER_ID=market-data" output))
+        (is (search "MCP_STATUS=ready" output))
+        (is (search "MCP_TOOLS=MCP__MARKET-DATA__MARKET_QUOTE" output)))
+      (multiple-value-bind (code output error-output)
+          (mh-run-script
+           (list "--profile" (namestring profile)
+                 "--server" "market-data"
+                 "--call-tool" "market_quote"
+                 "--arguments" "{\"symbol\":\"AAPL\"}"))
+        (is (= 0 code) "plugin-row tool probe failed: ~A" error-output)
+        (is (search "TOOL_CALL_OK=true" output))
+        (is (search "quote: symbol=AAPL price=180.50" output))))))

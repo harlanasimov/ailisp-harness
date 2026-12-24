@@ -27,9 +27,10 @@
 ; credential from the environment or OS keychain; see
 ; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
 ;
-; Optionally point :SKILL-DIRECTORIES at this repository's examples/skills
-; directory instead of copying the skill into the user config directory:
-;   :skill-directories ("/path/to/ailisp-harness/examples/skills")
+; Optionally add a skills plugin row pointing at this repository's
+; examples/skills directory instead of copying the skill into the user config:
+;   (:id :core/skills :plugin :core/skills
+;    :config (:skill-directories ("/path/to/ailisp-harness/examples/skills")))
 ;
 ; Security: never put API keys, tokens, or other secrets in a profile or in the
 ; embedded :SYSTEM-PROMPT. Provider and search credentials come from
@@ -37,6 +38,10 @@
 ; This profile keeps only read-only research tools and denies write/trading
 ; order tools, and approval-policy :never makes any remaining write tool fail
 ; closed in non-interactive runs.
+;
+; Composition: :PLUGIN-BUNDLES selects built-in core plugin bundles and
+; :PLUGINS configures provider, web, MCP, and context core plugin rows; no
+; deprecated flat composition fields are used.
 (:id "equity-research"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
@@ -56,68 +61,86 @@
  ("write" "edit" "apply_patch" "bash" "run_code" "browser" "computer"
   "terminal_open" "terminal_send" "terminal_read" "terminal_close" "terminal_list"
   "worktree_create" "worktree_enter" "worktree_exit" "worktree_remove")
- :providers
- ((:kind :deepseek
-   :id :deepseek
-   :model "deepseek-chat"
-   :credential-env "DEEPSEEK_API_KEY"
-   :default-max-tokens 4096
-   :timeout 120
-   :idle-timeout 60
-   :model-capabilities
-   ((:model "deepseek-chat"
-     :context-window 131072
-     :max-output-tokens 8192
-     :supports-streaming-p t
-     :supports-streaming-v2-p t
-     :supports-tools-p t
-     :supports-tool-choice-p t))))
  :provider-id :deepseek
  :model "deepseek-chat"
- :web
- (:enabled t
-  :max-redirects 3
-  ; 2 MiB download cap so HTML research pages and PDF filings are not cut off
-  ; before HTML-to-Markdown/PDF extraction; raw responses are stored as artifacts.
-  :max-bytes 2097152
-  ; PDF extraction defaults to 20 pages; override per call with :pdf-pages.
-  :max-pdf-pages 20
-  :timeout 20
-  ; Built-in search supports :tavily or :brave. A read-only search/news MCP
-  ; server can be added under :mcp-servers instead (restrict :allow-tools and
-  ; deny write tools); set :search-backend :none for web_fetch-only profiles.
-  :search-backend :tavily
-  :search-endpoint "https://api.tavily.com/search"
-  :search-api-key-env "TAVILY_API_KEY")
- :mcp-servers
- ((:id "market-data"
-   :transport :stdio
-   :command "/path/to/market-data-mcp-wrapper.sh"
-   :arguments ("--stdio")
-   :environment ((:LANG . "C")
-                 (:HOME . "/path/to/home"))
-   :working-directory "/path/to/workspace"
-   :timeout 30
-   :allow-tools
-   ("search_symbol" "lookup_symbol" "company_profile" "quote" "quotes"
-    "history" "price_history" "fundamentals" "financials" "statements"
-    "key_metrics" "earnings" "filings" "news")
-   :deny-tools
-   ("write*" "trade*" "order*" "buy" "sell" "cancel*" "transfer*" "withdraw*"
-    "deposit*" "delete*" "update*" "submit*" "place*" "execute*")
-   :tool-loading-policy :eager
-   :auto-approve-read-only-p t
-   :require-approval-for-writes-p t))
- :context
- (:context-window 65536
-  :output-reserve 4096
-  :pressure-threshold 0.8
-  :critical-threshold 0.9
-  :keep-recent-turns 2
-  :keep-recent-events 8
-  :prune-tool-results t
-  :keep-recent-tool-results 3
-  :max-summary-chars 8000
-  :spill-enabled t
-  :spill-max-inline-bytes 4096
-  :spill-preview-bytes 512))
+ :plugin-bundles (:core-base :core-orchestration)
+ :start-plugins t
+ :plugins
+ ((:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config
+   (:provider-id :deepseek
+    :model "deepseek-chat"
+    :credential-env "DEEPSEEK_API_KEY"
+    :default-max-tokens 4096
+    :timeout 120
+    :idle-timeout 60
+    :model-capabilities
+    ((:model "deepseek-chat"
+      :context-window 131072
+      :max-output-tokens 8192
+      :supports-streaming-p t
+      :supports-streaming-v2-p t
+      :supports-tools-p t
+      :supports-tool-choice-p t))))
+  (:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config
+   (:web-config
+    (:enabled t
+     :max-redirects 3
+     ; 2 MiB download cap so HTML research pages and PDF filings are not cut
+     ; off before HTML-to-Markdown/PDF extraction; raw responses are stored as
+     ; artifacts.
+     :max-bytes 2097152
+     ; PDF extraction defaults to 20 pages; override per call with :pdf-pages.
+     :max-pdf-pages 20
+     :timeout 20
+     ; Built-in search supports :tavily or :brave. A read-only search/news MCP
+     ; server can be added to the :core/mcp row instead (restrict :allow-tools
+     ; and deny write tools); set :search-backend :none for web_fetch-only
+     ; profiles.
+     :search-backend :tavily
+     :search-endpoint "https://api.tavily.com/search"
+     :search-api-key-env "TAVILY_API_KEY")))
+  (:id :core/mcp
+   :plugin :core/mcp
+   :config
+   (:start-p t
+    :servers
+    ((:id "market-data"
+      :transport :stdio
+      :command "/path/to/market-data-mcp-wrapper.sh"
+      :arguments ("--stdio")
+      :environment ((:LANG . "C")
+                    (:HOME . "/path/to/home"))
+      :working-directory "/path/to/workspace"
+      :timeout 30
+      :allow-tools
+      ("search_symbol" "lookup_symbol" "company_profile" "quote" "quotes"
+       "history" "price_history" "fundamentals" "financials" "statements"
+       "key_metrics" "earnings" "filings" "news")
+      :deny-tools
+      ("write*" "trade*" "order*" "buy" "sell" "cancel*" "transfer*" "withdraw*"
+       "deposit*" "delete*" "update*" "submit*" "place*" "execute*")
+      :tool-loading-policy :eager
+      :auto-approve-read-only-p t
+      :require-approval-for-writes-p t))))
+  (:id :core/context-budgets
+   :plugin :core/context-budgets
+   :config
+   (:context-window 65536
+    :output-reserve 4096
+    :pressure-threshold 0.8
+    :critical-threshold 0.9))
+  (:id :core/context-compaction
+   :plugin :core/context-compaction
+   :config
+   (:keep-recent-turns 2
+    :keep-recent-events 8
+    :prune-tool-results-p t
+    :keep-recent-tool-results 3
+    :max-summary-chars 8000
+    :spill-max-inline-bytes 4096
+    :spill-preview-bytes 512
+    :spill-enabled-p t))))

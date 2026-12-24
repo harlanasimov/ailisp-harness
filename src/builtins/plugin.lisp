@@ -19,6 +19,8 @@
                      :reader builtin-tools-service-attachment-store)
    (execution-runtime :initarg :execution-runtime :initform nil
                       :reader builtin-tools-service-execution-runtime)
+   (web-config :initarg :web-config :initform nil
+               :reader builtin-tools-service-web-config)
    (tool-ids :initarg :tool-ids :initform '()
              :accessor builtin-tools-service-tool-ids)
    (registered-p :initarg :registered-p :initform nil
@@ -30,11 +32,15 @@ ids contributed or observed by the plugin without duplicating tool handlers."))
 
 (defun make-builtin-tools-service
     (&key workspace-root workspace-directory (additional-roots '())
-          content-store attachment-store execution-runtime (tool-ids '())
-          registered-p)
+          content-store attachment-store execution-runtime web-config
+          (tool-ids '()) registered-p)
   "Create a BUILTIN-TOOLS-SERVICE."
   (check-type additional-roots list)
   (check-type tool-ids list)
+  (when (and web-config (not (typep web-config 'web-config)))
+    (error 'builtin-tool-error
+           :reason (format nil "Built-in tools service web config must be NIL or a WEB-CONFIG, got ~S."
+                           web-config)))
   (make-instance 'builtin-tools-service
                  :workspace-root workspace-root
                  :workspace-directory workspace-directory
@@ -42,6 +48,7 @@ ids contributed or observed by the plugin without duplicating tool handlers."))
                  :content-store content-store
                  :attachment-store attachment-store
                  :execution-runtime execution-runtime
+                 :web-config web-config
                  :tool-ids (copy-list tool-ids)
                  :registered-p (not (null registered-p))))
 
@@ -68,7 +75,10 @@ ids contributed or observed by the plugin without duplicating tool handlers."))
           (and store (type-of store)))
         :execution-runtime-type
         (let ((execution (builtin-tools-service-execution-runtime service)))
-          (and execution (type-of execution)))))
+          (and execution (type-of execution)))
+        :web-config
+        (let ((web (builtin-tools-service-web-config service)))
+          (and web (web-config-effective-plist web)))))
 
 (defun %builtin-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
@@ -143,7 +153,47 @@ owned by the plugin."))
                           :default nil)
         (make-config-spec :auto-register-p
                           :type '(member t nil)
-                          :default t)))
+                          :default t)
+        (make-config-spec :web-config
+                          :type '(or null list web-config)
+                          :default nil)))
+
+(defparameter +builtin-plugin-web-config-keys+
+  '(:enabled :enabled-p :allowed-domains :denied-domains :max-redirects
+    :max-bytes :max-pdf-pages :timeout :search-backend :search-endpoint
+    :search-api-key-env :allow-private-network-p)
+  "Safe web configuration keys accepted in a plugin row :WEB-CONFIG plist.")
+
+(defun %coerce-builtin-plugin-web-config (value)
+  (cond
+    ((null value) nil)
+    ((typep value 'web-config) value)
+    ((listp value)
+     (unless (config-proper-plist-p value)
+       (error 'builtin-tool-error
+              :reason "Plugin web config must be a safe property list."))
+     (let ((args '())
+           (seen '()))
+       (loop for (key item) on value by #'cddr
+             do (unless (keywordp key)
+                  (error 'builtin-tool-error
+                         :reason (format nil "Plugin web config key must be a keyword, got ~S."
+                                         key)))
+                (unless (member key +builtin-plugin-web-config-keys+ :test #'eq)
+                  (error 'builtin-tool-error
+                         :reason (format nil "Unknown plugin web config key ~S." key)))
+                (let ((canonical-key (if (eq key :enabled) :enabled-p key)))
+                  (when (member canonical-key seen :test #'eq)
+                    (error 'builtin-tool-error
+                           :reason (format nil "Duplicate plugin web config key ~S."
+                                           canonical-key)))
+                  (push canonical-key seen)
+                  (setf args (append args (list canonical-key item)))))
+       (apply #'make-web-config args)))
+    (t
+     (error 'builtin-tool-error
+            :reason (format nil "Web config must be NIL, a WEB-CONFIG, or a safe plist, got ~S."
+                            value)))))
 
 (defun make-builtin-tools-core-plugin
     (&key (id :core/builtin-tools)
@@ -156,11 +206,8 @@ owned by the plugin."))
           (auto-register-p nil auto-register-p-supplied-p)
           web-config web-transport web-search-function)
   "Create the built-in core built-in tools plugin."
-  (when (and web-config (not (typep web-config 'web-config)))
-    (error 'builtin-tool-error
-           :reason (format nil "Web config must be NIL or a WEB-CONFIG, got ~S."
-                           web-config)))
-  (let ((auto-p (if auto-register-p-supplied-p auto-register-p t)))
+  (let ((web-config (%coerce-builtin-plugin-web-config web-config))
+        (auto-p (if auto-register-p-supplied-p auto-register-p t)))
     (make-instance 'builtin-tools-core-plugin
                    :id id
                    :name "Core built-in tools plugin"
@@ -183,7 +230,8 @@ owned by the plugin."))
                          :shell-executable
                          (if shell-executable-supplied-p
                              shell-executable nil)
-                         :auto-register-p auto-p)
+                         :auto-register-p auto-p
+                         :web-config web-config)
                    :required-service-injections
                    '((:id :tool-registry :contract-version "1.0")
                      (:id :tool-executor :contract-version "1.0"))
@@ -265,6 +313,9 @@ owned by the plugin."))
                              executor)))
     (let* ((kernel (current-kernel))
            (root-scope (and kernel (kernel-root-scope kernel)))
+           (effective-web-config
+             (or (builtin-tools-plugin-web-config plugin)
+                 (make-web-config)))
            (service
              (or (builtin-tools-plugin-service plugin)
                  (make-builtin-tools-service
@@ -273,7 +324,8 @@ owned by the plugin."))
                   :additional-roots additional-roots
                   :content-store content-store
                   :attachment-store attachment-store
-                  :execution-runtime execution-runtime)))
+                  :execution-runtime execution-runtime
+                  :web-config effective-web-config)))
            (added-tool-ids '()))
       (when auto-register-p
         (dolist (entry
@@ -284,8 +336,7 @@ owned by the plugin."))
                   :content-store content-store
                   :attachment-store attachment-store
                   :execution-runtime execution-runtime
-                  :web-config (or (builtin-tools-plugin-web-config plugin)
-                                  (make-web-config))
+                  :web-config effective-web-config
                   :web-transport (builtin-tools-plugin-web-transport plugin)
                   :web-search-function
                   (builtin-tools-plugin-web-search-function plugin)

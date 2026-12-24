@@ -10,8 +10,8 @@
 ;   OPENAI_API_KEY=... \
 ;   ./scripts/check-live-acceptance.sh --dry-run
 ;
-; For OpenAI-compatible gateways, set :BASE-URL and :MODEL in your private copy
-; (for example https://api.openai.com/v1 + gpt-4o-mini). Keep the profile's
+; For OpenAI-compatible gateways, set :BASE-URL and :MODEL in the provider plugin
+; row (for example https://api.openai.com/v1 + gpt-4o-mini). Keep the row's
 ; :credential-env as OPENAI_API_KEY so the script's key gate is explicit.
 ;
 ; Live runs make real provider requests and may incur API charges. The script
@@ -30,6 +30,9 @@
 ;   ./scripts/check-market-mcp.sh --profile /path/to/this/live-acceptance.sexp
 ; See examples/profiles/market-mcp.sexp.example and
 ; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
+;
+; Composition: provider, MCP, and context settings live in :plugins rows and
+; :plugin-bundles selected core bundles.
 (:id "live-acceptance-openai"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
@@ -38,46 +41,62 @@
  :approval-policy :never
  :allow-network-p nil
  :max-turns 4
- :providers
- ((:kind :openai-compatible
-   :id :openai
-   :model "gpt-4o-mini"
-   :base-url "https://api.openai.com/v1"
-   :endpoint "/chat/completions"
-   :credential-env "OPENAI_API_KEY"
-   :default-max-tokens 512
-   :include-stream-usage t
-   :timeout 60
-   :idle-timeout 30
-   :model-capabilities
-   ((:model "gpt-4o-mini"
-     :context-window 128000
-     :max-output-tokens 512
-     :supports-streaming-p t
-     :supports-streaming-v2-p t
-     :supports-tools-p t
-     :supports-tool-choice-p t
-     :supports-parallel-tool-calls-p t))))
  :provider-id :openai
  :model "gpt-4o-mini"
- :mcp-servers
- ((:id "market-data"
-   :transport :stdio
-   :command "/path/to/your/market-mcp"
-   :arguments ("--stdio")
-   :environment ((:LANG . "C")
-                 (:HOME . "/path/to/home"))
-   :working-directory "/path/to/workspace"
-   :timeout 20
-   :allow-tools ("quote" "fundamentals")
-   :deny-tools ("write" "trade" "order")
-   :tool-loading-policy :eager
-   :auto-approve-read-only-p t
-   :require-approval-for-writes-p nil))
- :context
- (:context-window 32768
-  :output-reserve 1024
-  :pressure-threshold 0.85
-  :critical-threshold 0.95
-  :keep-recent-turns 2
-  :spill-enabled nil))
+ :plugin-bundles (:core-base :core-orchestration)
+ :start-plugins t
+ :plugins
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config (:auto-register-p t))
+  (:id :provider/openai-compatible
+   :plugin :provider/openai-compatible
+   :config
+   (:provider-id :openai
+    :model "gpt-4o-mini"
+    :base-url "https://api.openai.com/v1"
+    :endpoint "/chat/completions"
+    :credential-env "OPENAI_API_KEY"
+    :default-max-tokens 512
+    :include-stream-usage t
+    :timeout 60
+    :idle-timeout 30
+    :model-capabilities
+    ((:model "gpt-4o-mini"
+      :context-window 128000
+      :max-output-tokens 512
+      :supports-streaming-p t
+      :supports-streaming-v2-p t
+      :supports-tools-p t
+      :supports-tool-choice-p t
+      :supports-parallel-tool-calls-p t))))
+  (:id :core/mcp
+   :plugin :core/mcp
+   :config
+   (:start-p t
+    :servers
+    ((:id "market-data"
+      :transport :stdio
+      :command "/path/to/your/market-mcp"
+      :arguments ("--stdio")
+      :environment ((:LANG . "C")
+                    (:HOME . "/path/to/home"))
+      :working-directory "/path/to/workspace"
+      :timeout 20
+      :allow-tools ("quote" "fundamentals")
+      :deny-tools ("write" "trade" "order")
+      :tool-loading-policy :eager
+      :auto-approve-read-only-p t
+      :require-approval-for-writes-p nil))))
+  (:id :core/context-budgets
+   :plugin :core/context-budgets
+   :config
+   (:context-window 32768
+    :output-reserve 1024
+    :pressure-threshold 0.85
+    :critical-threshold 0.95))
+  (:id :core/context-compaction
+   :plugin :core/context-compaction
+   :config
+   (:keep-recent-turns 2
+    :spill-enabled-p nil))))

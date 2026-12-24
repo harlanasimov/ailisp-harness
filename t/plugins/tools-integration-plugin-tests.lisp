@@ -168,6 +168,23 @@
       (ailh-builtins:make-builtin-tools-core-plugin :additional-roots :nope))
     (signals invalid-plugin-config-value
       (ailh-builtins:make-builtin-tools-core-plugin :auto-register-p :maybe))
+    (let* ((plugin (ailh-builtins:make-builtin-tools-core-plugin
+                    :web-config '(:enabled t
+                                  :search-backend :tavily
+                                  :search-endpoint "https://api.tavily.com/search"
+                                  :search-api-key-env "TAVILY_API_KEY")))
+           (web-config (plugin-config-value plugin :web-config)))
+      (is (typep web-config 'ailh-builtins:web-config))
+      (is (eq t (ailh-builtins:web-config-enabled-p web-config)))
+      (is (eq :tavily (ailh-builtins:web-config-search-backend web-config)))
+      (is (string= "TAVILY_API_KEY"
+                   (ailh-builtins:web-config-search-api-key-env web-config))))
+    (signals ailh-builtins:builtin-tool-error
+      (ailh-builtins:make-builtin-tools-core-plugin
+       :web-config '(:enabled t :unknown-key 1)))
+    (signals ailh-builtins:builtin-tool-error
+      (ailh-builtins:make-builtin-tools-core-plugin
+       :web-config '(:enabled t :enabled-p nil)))
     (signals invalid-plugin-config-value
       (ailh-integrations:make-mcp-core-plugin :servers :nope))
     (signals invalid-plugin-config-value

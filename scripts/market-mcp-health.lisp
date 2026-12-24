@@ -21,7 +21,8 @@
   (:import-from #:ailh-management
                 #:compose-profile
                 #:profile-composition-effective
-                #:profile-composition-base-directory)
+                #:profile-composition-base-directory
+                #:profile-composition-plugin-tree)
   (:import-from #:ailh-runtime
                 #:make-runtime
                 #:runtime-config-from-profile-plist
@@ -184,16 +185,33 @@
           (format t "TOOL_CALL_ERROR=~A~%" (%one-line condition))
           nil)))))
 
+(defun %plugin-row-mcp-servers (composition)
+  "Return active :CORE/MCP plugin-row :SERVERS, or NIL."
+  (let* ((tree (profile-composition-plugin-tree composition))
+         (row (find-if
+               (lambda (candidate)
+                 (and (eq :core/mcp (getf candidate :plugin))
+                      (getf candidate :active-p)))
+               (getf tree :rows))))
+    (when row
+      (getf (getf row :config) :servers))))
+
 (defun run-health (profile-path server-filter call-tool arguments-json)
   (let* ((composition (compose-profile :profile-path profile-path))
          (effective (profile-composition-effective composition))
          (base (profile-composition-base-directory composition))
          (id (or (getf effective :id) "market-mcp-health"))
+         (row-servers (%plugin-row-mcp-servers composition))
+         (effective
+           (if (and row-servers (null (getf effective :mcp-servers)))
+               (append (copy-list effective)
+                       (list :mcp-servers (copy-tree row-servers)))
+               effective))
          (config (runtime-config-from-profile-plist
                   effective :base-directory base :id id))
          (mcp-configs (runtime-config-mcp-servers config)))
     (unless mcp-configs
-      (error "Profile ~A does not configure any :MCP-SERVERS." profile-path))
+      (error "Profile ~A does not configure any :MCP-SERVERS or active :core/mcp plugin row :servers." profile-path))
     (let ((configured-ids (mapcar #'mcp-server-config-id mcp-configs)))
       (when (and server-filter
                  (not (find-if (lambda (id)

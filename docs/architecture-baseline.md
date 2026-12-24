@@ -62,7 +62,7 @@ the current production tree:
 | Production packages | 39 |
 | Package dependency edges | 217 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5908 |
+| Total exported symbols | 5911 |
 | Production Lisp source files | 451 |
 | Production Lisp source | 125210 |
 
@@ -392,7 +392,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP5-02; originally captured at AP0-03):
+Latest baseline (refreshed at AP5-05; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -411,9 +411,9 @@ Latest baseline (refreshed at AP5-02; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5908 |
+| Total exported symbols | 5911 |
 | Production Lisp source files | 451 |
-| Production Lisp source lines | 125210 |
+| Production Lisp source lines | 125327 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -720,6 +720,29 @@ boundary/service-contract violations. Focused tests cover policy/removal
 conditions, legacy profile/plugin-directory warnings, shipped-example
 migration guidance, clean plugin-row profiles, CLI/dump/health diagnostics,
 and runtime-capability-plugin host diagnostics.
+
+AP5-05 migrates every shipped profile example (`profile.sexp.example`,
+`plugin-tree.sexp.example`, `equity-research.sexp.example`,
+`market-mcp.sexp.example`, `live-acceptance-deepseek.sexp.example`,
+`live-acceptance-openai.sexp.example`) to `:plugin-bundles`/`:plugins` rows
+with zero deprecation warnings and updates user/developer docs and the hello
+plugin guide to the composition model. `:core/builtin-tools` row config gains
+safe-plist `:web-config` coercion/exposure (runtime resolves it through
+`runtime-web-config` for readiness/effective-config/fallback), provider rows
+accept `:model-capabilities`, explicit-tree boot discovers external descriptors
+from the default per-user plugin store plus profile `:plugin-directories`
+through `bootstrap-discover-plugins` without legacy auto-loading, and the
+market-MCP/live-acceptance helpers read both legacy and plugin-row provider/MCP
+configuration. `ailh-boot` grows from 146 to 147 exports,
+`ailh-builtins` from 59 to 60 (`builtin-tools-service-web-config`), and
+`ailh-runtime` from 180 to 181 (`runtime-web-config`); `ailh-services` remains
+190. The graph remains 39 packages, 217 edges, and 0 cycles with 5911 exports
+across 451 production source files and 125327 production lines; service
+contracts remain 55 (55 active, 0 reserved, 0 planned) with 23 protected
+contracts and 0 boundary/service-contract violations. Focused tests cover the
+migrated examples (zero deprecation warnings, composition and boot), row-based
+web/provider/MCP behavior, explicit-tree default-store discovery, and script
+helpers.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

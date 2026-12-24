@@ -72,6 +72,55 @@ Profiles and patches can describe the plugin tree additively; profiles that do
 not use these keys keep the legacy `:plugin-directory`/
 `:plugin-directories` discovery/loading behavior and emit deprecation warnings
 (see [Deprecations and migration window](#deprecations-and-migration-window)).
+All shipped profile examples in `examples/profiles/` use the new model with
+zero deprecation warnings; `plugin-tree.sexp.example` is the smallest complete
+provider example and `equity-research.sexp.example` combines provider, web,
+MCP, and context plugin rows. A minimal shape is:
+
+```lisp
+(:id "local"
+ :workspace-root "/path/to/workspace"
+ :workspace-directory "/path/to/workspace"
+ :session-directory "/tmp/ailisp-harness-sessions/"
+ :allow-network-p t
+ :plugin-bundles (:core-base :core-orchestration)
+ :start-plugins t
+ :plugins
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config (:auto-register-p t
+            :web-config (:enabled t
+                         :search-backend :tavily
+                         :search-api-key-env "TAVILY_API_KEY")))
+  (:id :core/mcp
+   :plugin :core/mcp
+   :config (:start-p t :servers ((:id "market-data"
+                                  :transport :stdio
+                                  :command "/path/to/market-mcp"
+                                  :arguments ("--stdio")
+                                  :allow-tools ("quote" "fundamentals")
+                                  :deny-tools ("write*" "trade*" "order*")
+                                  :auto-approve-read-only-p t))))
+  (:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config (:provider-id :deepseek
+            :model "deepseek-chat"
+            :credential-env "DEEPSEEK_API_KEY")))
+ :provider-id :deepseek
+ :model "deepseek-chat"
+ :max-turns 24)
+```
+
+`:provider-id`/`:model`, sandbox/approval/network policy, workspace paths, and
+turn limits remain runtime selection/safety keys; composable providers, web/MCP/
+LSP servers, skills, workflows, and context settings are selected through
+plugin bundles and rows. Explicit-tree profiles set `:start-plugins t` to start
+the composed plugin tree during boot. External plugin descriptors for an
+explicit tree are discovered from the default per-user plugin store
+(`$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy
+`$HOME/.ailisp-harness/plugins/`) plus any profile `:plugin-directories`
+discovery directories, without enabling legacy automatic directory loading;
+only active `:plugins` rows are loaded.
 
 - `:plugins` is a list of plugin rows. Row keys:
   `:id` (row id, required; stable merge key), `:plugin` (plugin descriptor id;
@@ -160,7 +209,8 @@ not use these keys keep the legacy `:plugin-directory`/
   `:skill-directories`, `:layer-name`, and `:priority`; `:core/model-gateway`
   accepts `:name`, token/timeout limits, and boolean middleware toggles;
   `:provider/deepseek` and `:provider/openai-compatible` accept provider
-  connection/model/credential-environment keys (never raw secrets). Context
+  connection/model/credential-environment keys (never raw secrets) plus
+  `:model-capabilities` when overriding model capabilities. Context
   core plugins validate config through shared specs: `:core/workspace-instructions`
   accepts `:root`, `:directory`, `:filenames`, `:max-file-bytes`,
   `:max-total-bytes`, and `:role`; `:core/context-budgets` accepts
@@ -176,7 +226,9 @@ not use these keys keep the legacy `:plugin-directory`/
   accepts `:approval-policy`, `:sandbox-mode`, `:workspace-root`,
   `:additional-roots`, `:allow-network-p`, `:timeout`, and `:max-attempts`;
   `:core/builtin-tools` accepts `:workspace-root`, `:workspace-directory`,
-  `:additional-roots`, `:shell-executable`, and `:auto-register-p`;
+  `:additional-roots`, `:shell-executable`, `:auto-register-p`, and
+  `:web-config` (safe plist with the web policy/search keys such as `:enabled`
+  → `:enabled-p`, `:allowed-domains`, `:search-backend`, `:search-api-key-env`);
   `:core/mcp` and `:core/lsp` accept `:servers` and `:start-p`; orchestration
   core plugins validate `:workflow-directories`, `:max-concurrent`, `:policy`,
   `:max-active-subagents`, `:max-depth`, and `:register-tools-p`. A disabled row
@@ -283,12 +335,14 @@ Validation failures identify **layer, key, and source**:
   variable references or a credential provider. Relative paths resolve from the
   directory containing the referenced profile or patch; explicit CLI patches
   typically resolve from the current directory.
-- Runtime profile validation cross-checks explicit web/search settings: a
-  profile that explicitly enables `:web` or configures a search backend must
-  set `:allow-network-p t` and configure a backend (`:tavily` or `:brave` with
-  endpoint/environment credential references); explicit
-  `:search-backend :none` opts into web_fetch-only use, and external search MCP
-  servers may be configured under `:mcp-servers` instead.
+- Runtime profile validation cross-checks explicit legacy `:web`/search
+  settings: a profile that explicitly enables `:web` or configures a search
+  backend must set `:allow-network-p t` and configure a backend (`:tavily` or
+  `:brave` with endpoint/environment credential references); explicit
+  `:search-backend :none` opts into web_fetch-only use. New profiles set the
+  same keys in `:core/builtin-tools` row `:config (:web-config (...))` (ensure
+  `:allow-network-p t`), and external search MCP servers may be configured in
+  the `:core/mcp` row `:config (:servers (...))` instead.
 
 ## User file locations (XDG Base Directory and legacy default)
 
@@ -367,5 +421,5 @@ legacy default location, replace the `/path/to/...` placeholders, and uncomment
 one provider example. For stock research with web search/fetch and a read-only
 market-data MCP server, start from
 `examples/profiles/equity-research.sexp.example` and install the bundled
-`examples/skills/equity-research/` skill into the user skills directory (or set
-`:skill-directories`).
+`examples/skills/equity-research/` skill into the user skills directory (or
+configure a `:core/skills` row `:config (:skill-directories (...))`).

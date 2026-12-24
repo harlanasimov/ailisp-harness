@@ -158,6 +158,9 @@ and removed or restored when the plugin scope is disposed."))
         (make-config-spec :api-version
                           :type 'string
                           :default "2023-06-01")
+        (make-config-spec :model-capabilities
+                          :type '(or null list)
+                          :default nil)
         (make-config-spec :replace-provider
                           :type '(member t nil)
                           :default t)))
@@ -194,34 +197,45 @@ and removed or restored when the plugin scope is disposed."))
         (make-config-spec :reasoning-effort
                           :type '(or null string)
                           :default nil)
+        (make-config-spec :model-capabilities
+                          :type '(or null list)
+                          :default nil)
         (make-config-spec :replace-provider
                           :type '(member t nil)
                           :default t)))
 
 (defmethod %provider-plugin-config ((plugin deepseek-provider-plugin))
-  (list :kind :deepseek
-        :id (plugin-config-value plugin :provider-id)
-        :base-url (plugin-config-value plugin :base-url)
-        :endpoint (plugin-config-value plugin :endpoint)
-        :model (plugin-config-value plugin :model)
-        :timeout (plugin-config-value plugin :timeout)
-        :idle-timeout (plugin-config-value plugin :idle-timeout)
-        :credential-env (plugin-config-value plugin :credential-env)
-        :default-max-tokens (plugin-config-value plugin :default-max-tokens)
-        :api-version (plugin-config-value plugin :api-version)))
+  (let ((capabilities (plugin-config-value plugin :model-capabilities)))
+    (append
+     (list :kind :deepseek
+           :id (plugin-config-value plugin :provider-id)
+           :base-url (plugin-config-value plugin :base-url)
+           :endpoint (plugin-config-value plugin :endpoint)
+           :model (plugin-config-value plugin :model)
+           :timeout (plugin-config-value plugin :timeout)
+           :idle-timeout (plugin-config-value plugin :idle-timeout)
+           :credential-env (plugin-config-value plugin :credential-env)
+           :default-max-tokens (plugin-config-value plugin :default-max-tokens)
+           :api-version (plugin-config-value plugin :api-version))
+     (when capabilities
+       (list :model-capabilities capabilities)))))
 
 (defmethod %provider-plugin-config ((plugin openai-compatible-provider-plugin))
-  (list :kind :openai-compatible
-        :id (plugin-config-value plugin :provider-id)
-        :base-url (plugin-config-value plugin :base-url)
-        :endpoint (plugin-config-value plugin :endpoint)
-        :model (plugin-config-value plugin :model)
-        :timeout (plugin-config-value plugin :timeout)
-        :idle-timeout (plugin-config-value plugin :idle-timeout)
-        :credential-env (plugin-config-value plugin :credential-env)
-        :default-max-tokens (plugin-config-value plugin :default-max-tokens)
-        :include-stream-usage (plugin-config-value plugin :include-stream-usage)
-        :reasoning-effort (plugin-config-value plugin :reasoning-effort)))
+  (let ((capabilities (plugin-config-value plugin :model-capabilities)))
+    (append
+     (list :kind :openai-compatible
+           :id (plugin-config-value plugin :provider-id)
+           :base-url (plugin-config-value plugin :base-url)
+           :endpoint (plugin-config-value plugin :endpoint)
+           :model (plugin-config-value plugin :model)
+           :timeout (plugin-config-value plugin :timeout)
+           :idle-timeout (plugin-config-value plugin :idle-timeout)
+           :credential-env (plugin-config-value plugin :credential-env)
+           :default-max-tokens (plugin-config-value plugin :default-max-tokens)
+           :include-stream-usage (plugin-config-value plugin :include-stream-usage)
+           :reasoning-effort (plugin-config-value plugin :reasoning-effort))
+     (when capabilities
+       (list :model-capabilities capabilities)))))
 
 (defmethod %provider-plugin-build-provider ((plugin provider-adapter-plugin) context)
   (%provider-plugin-make-provider plugin context (%provider-plugin-config plugin)))
@@ -237,6 +251,7 @@ and removed or restored when the plugin scope is disposed."))
           (credential-env nil credential-env-supplied-p)
           (default-max-tokens nil default-max-tokens-supplied-p)
           (api-version nil api-version-supplied-p)
+          (model-capabilities nil model-capabilities-supplied-p)
           (replace-provider nil replace-provider-supplied-p))
   "Create the built-in DeepSeek provider plugin."
   (make-instance 'deepseek-provider-plugin
@@ -263,6 +278,8 @@ and removed or restored when the plugin scope is disposed."))
                     (list :default-max-tokens default-max-tokens))
                   (when api-version-supplied-p
                     (list :api-version api-version))
+                  (when model-capabilities-supplied-p
+                    (list :model-capabilities model-capabilities))
                   (when replace-provider-supplied-p
                     (list :replace-provider replace-provider)))))
 
@@ -278,6 +295,7 @@ and removed or restored when the plugin scope is disposed."))
           (default-max-tokens nil default-max-tokens-supplied-p)
           (include-stream-usage nil include-stream-usage-supplied-p)
           (reasoning-effort nil reasoning-effort-supplied-p)
+          (model-capabilities nil model-capabilities-supplied-p)
           (replace-provider nil replace-provider-supplied-p))
   "Create the built-in OpenAI-compatible provider plugin."
   (make-instance 'openai-compatible-provider-plugin
@@ -306,5 +324,7 @@ and removed or restored when the plugin scope is disposed."))
                     (list :include-stream-usage include-stream-usage))
                   (when reasoning-effort-supplied-p
                     (list :reasoning-effort reasoning-effort))
+                  (when model-capabilities-supplied-p
+                    (list :model-capabilities model-capabilities))
                   (when replace-provider-supplied-p
                     (list :replace-provider replace-provider)))))

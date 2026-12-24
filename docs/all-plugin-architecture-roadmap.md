@@ -636,6 +636,31 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP5-05:
+- Migrated all shipped profile templates (`profile.sexp.example`,
+  `plugin-tree.sexp.example`, `equity-research.sexp.example`,
+  `market-mcp.sexp.example`, `live-acceptance-deepseek.sexp.example`,
+  `live-acceptance-openai.sexp.example`) to `:plugin-bundles` plus
+  `:plugins` rows with zero deprecation warnings; added profile-row support for
+  `:core/builtin-tools` `:web-config` (safe plist coercion, service exposure,
+  and runtime readiness/effective-config/fallback resolution), provider
+  `:model-capabilities`, and explicit-tree external descriptor discovery from
+  the default per-user plugin store/profile `:plugin-directories`
+  (`bootstrap-discover-plugins`) without legacy auto-loading. Updated
+  market-MCP/live-acceptance helpers to read plugin-row provider/MCP settings
+  while preserving legacy compatibility.
+- Updated `docs/user-guide.md`, `docs/configuration.md`,
+  `docs/developer-guide.md` (new core/extension plugin authoring section),
+  `docs/architecture.md`, `docs/core-plugin-template.md`, `examples/README.md`,
+  `examples/plugins/hello/README.md`, and `README.md`; added ADR-0177 and
+  refreshed baseline/package/inventory/matrix/release notes.
+- Focused tests cover migrated example composition and boot, row-based
+  provider/web/MCP configuration, explicit-tree default-store plugin discovery,
+  hello bootstrap-host/profile-row loading, and market-MCP helper row parsing.
+  Production metrics are 39 packages, 217 edges, 0 cycles, 5911 exports, 451
+  source files, and 125327 lines; service contracts remain 55 active with 23
+  protected.
+
 Delivered AP5-04:
 
 - Added capability-free deprecation diagnostics/policy in
@@ -1183,7 +1208,7 @@ bootstrap host plus plugin tree the default runtime path.
 | AP5-02 | Split `ailh-services` responsibilities into host-facing application services and/or application plugins; preserve public service APIs while removing dependencies on concrete capability classes. | P1 | L | AP5-01 | CLI/control calls use host/service resolution; architecture guards show no forbidden edges; public behavior and errors remain compatible. | Done |
 | AP5-03 | Route control, ACP, Emacs, and CLI entrypoints through the bootstrap host; expose plugin tree, service providers, waiting reasons, effective config, and health through public inspect/diagnostics. | P1 | L | AP5-02 | `run`, `chat`, `serve`, control, and Emacs workflows pass; existing wire schemas remain compatible; `--dump-config` shows the effective tree. | Done |
 | AP5-04 | Add compatibility adapters and deprecation diagnostics for old profile fields, `plugin-directory`, and `runtime-capability-plugin`; define removal conditions and a migration window. | P1 | M | AP5-03 | Existing examples boot and report migration guidance; new examples use plugin rows/tree; docs define the deprecation path. | Done |
-| AP5-05 | Migrate examples and user/developer docs to the new composition model, including equity-research, market-mcp, live-acceptance-deepseek, and hello plugin examples. | P1 | M | AP5-04 | Profile examples and plugin docs use the new tree; docs check passes; developers can add core and extension plugins from the guide. | Planned |
+| AP5-05 | Migrate examples and user/developer docs to the new composition model, including equity-research, market-mcp, live-acceptance-deepseek, and hello plugin examples. | P1 | M | AP5-04 | Profile examples and plugin docs use the new tree; docs check passes; developers can add core and extension plugins from the guide. | Done |
 
 Exit gate AP5:
 
@@ -1236,6 +1261,7 @@ Parallel opportunities:
   first.
 - AP4-07 per-agent scope was delivered after AP1-04/AP1-05 and AP4-05.
 - AP5-01 host runtime composition and service resolution was delivered after AP4.
+- AP5-05 example/doc migration was delivered after AP5-04; AP6 can start after AP5 exit-gate verification.
 - AP6 tasks can start after their AP5 dependency is green; do not defer
   security/trust work to only the end, since AP2-05 defines protected services.
 

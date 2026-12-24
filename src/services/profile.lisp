@@ -241,6 +241,11 @@ falls back to memory when no user state directory is available."
     (unless (or (null providers) (listp providers))
       (error 'invalid-headless-profile
              :reason "Profile :PROVIDERS must be a list of provider config plists."))
+    (when explicit-plugin-tree-p
+      (bootstrap-discover-plugins
+       boot-host
+       :directories (append (copy-list plugin-directories)
+                            (default-plugin-directories))))
     (handler-case
         (progn
           (application-install-profile-providers context providers model-routes)

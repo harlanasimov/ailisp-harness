@@ -360,6 +360,8 @@
                 #:web-config-effective-plist
                 #:builtin-tool-error
                 #:builtin-tool-ids
+                #:builtin-tools-service
+                #:builtin-tools-service-web-config
                 #:register-builtin-tools)
   (:import-from #:ailh-ir
                 #:tool-definition-id)
@@ -472,6 +474,7 @@
    #:runtime-content-store
    #:runtime-tool-registry
    #:runtime-tool-executor
+   #:runtime-web-config
    #:runtime-mcp-manager
    #:runtime-mcp-sampling-handler
    #:runtime-lsp-manager

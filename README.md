@@ -116,11 +116,17 @@ Create `profile-deepseek.sexp` (never put API keys in a profile):
 ```lisp
 (:id "local"
  :session-directory "/tmp/ailisp-harness-sessions/"
- :providers
- ((:kind :deepseek
-   :id :deepseek
-   :model "deepseek-chat"
-   :credential-env "DEEPSEEK_API_KEY"))
+ :plugin-bundles (:core-base :core-orchestration)
+ :start-plugins t
+ :plugins
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config (:auto-register-p t))
+  (:id :provider/deepseek
+   :plugin :provider/deepseek
+   :config (:provider-id :deepseek
+            :model "deepseek-chat"
+            :credential-env "DEEPSEEK_API_KEY")))
  :provider-id :deepseek
  :model "deepseek-chat"
  :system-prompt "You are a concise assistant."
@@ -151,9 +157,12 @@ Query provider-supported models:
 provider's `/models` endpoint when a credential is available; `--offline` keeps
 catalog-only output and `--refresh` requires a successful remote query.
 
-For an OpenAI-compatible endpoint, use `:kind :openai-compatible` with
-`:base-url`/`:endpoint` and `OPENAI_API_KEY`. See the
-[User guide](docs/user-guide.md) for the full CLI and profile reference.
+For an OpenAI-compatible endpoint, use a `:provider/openai-compatible` plugin row
+with `:base-url`/`:endpoint` and the `OPENAI_API_KEY` credential environment
+variable. New profiles use `:plugin-bundles` and `:plugins` rows; legacy flat
+composition fields load with deprecation migration diagnostics. See the
+[User guide](docs/user-guide.md) and [Configuration](docs/configuration.md) for
+the full CLI and profile reference.
 Build a standalone executable with:
 
 ```sh
@@ -188,9 +197,9 @@ sessions, subagent sessions, attachments, and artifacts are file-backed in the
 resolved state/cache directories; set the corresponding profile/runtime value
 to explicit `nil` (for example `:session-directory nil` or
 `:attachment-directory nil`) to select memory-only storage. Explicit
-`:headless` profile paths (`:session-directory`, `:plugin-directory`,
-`:skill-directories`, `:workflow-directories`, etc.) and explicit `--profile
-FILE` always take precedence.
+`:headless` profile paths (`:session-directory`, plugin row `:config` values such
+as `:skill-directories`/`:workflow-directories`, legacy `:plugin-directory`, etc.)
+and explicit `--profile FILE` always take precedence.
 
 Default profile discovery is opt-in and never changes the existing no-profile
 CLI behavior unless enabled: pass `--discover-profile` or set
@@ -255,8 +264,8 @@ bounded text/images/files with `--attach`, `--image`, or `--file`.
 
 ### 3. Market-data MCP health check (no LLM calls)
 
-Start from the secret-free template and point `:COMMAND` at your installed MCP
-server or local wrapper:
+Start from the secret-free template and point the `:core/mcp` row `:COMMAND` at
+your installed MCP server or local wrapper:
 
 ```sh
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
@@ -335,8 +344,8 @@ skip conditions, options, and outputs.
 `examples/profiles/equity-research.sexp.example` combines a tool-capable LLM
 provider, `web_search`/`web_fetch` (Tavily), and a read-only market-data MCP
 server, with the bundled `equity-research` skill. It enables outbound network,
-raises the turn/context budgets, disables write/shell tools, and keeps only
-read-only MCP tools with trading/order patterns denied.
+raises the turn/context budgets through core plugin rows, disables write/shell
+tools, and keeps only read-only MCP tools with trading/order patterns denied.
 
 ```sh
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
@@ -358,7 +367,7 @@ as artifacts), and must cite sources
 and dates while separating facts, inferences, and risks. The skill ends every
 report with a research-only/not-investment-advice disclaimer. Validate the MCP
 entry first with `./scripts/check-market-mcp.sh --profile "$config_dir/profile.sexp"`;
-adjust `:ALLOW-TOOLS`/`:DENY-TOOLS` to the server's read-only tool names. Use
+adjust the `:core/mcp` row `:ALLOW-TOOLS`/`:DENY-TOOLS` to the server's read-only tool names. Use
 `--session-id ID` or `--continue` for follow-up questions, and never put API
 keys in the profile or wrapper file.
 
@@ -400,7 +409,7 @@ ailisp-harness/
 ├── examples/            # Usage examples grouped by kind
 │   ├── market-data-mcp/ # Local credential wrapper example
 │   ├── plugins/hello/   # Reference plugin (`ailh-plugin-hello`)
-│   ├── profiles/        # Safe profile templates (generic, equity research, live acceptance, market MCP)
+│   ├── profiles/        # Safe profile templates (plugin-tree, equity research, MCP, live)
 │   └── skills/          # Copyable skill directories (equity-research)
 ├── templates/           # Contributor module scaffolding (`new-module`)
 ├── scripts/             # CLI wrapper, quality gates, live/MCP helpers

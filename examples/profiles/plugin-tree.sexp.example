@@ -24,8 +24,12 @@
  :provider-id :deepseek
  :model "deepseek-chat"
  :plugin-bundles (:core-base)
+ :start-plugins t
  :plugins
- ((:id :provider/deepseek
+ ((:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config (:auto-register-p t))
+  (:id :provider/deepseek
    :plugin :provider/deepseek
    :config
    (:provider-id :deepseek

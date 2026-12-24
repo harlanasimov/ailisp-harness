@@ -20,7 +20,7 @@ Related documents:
 | Observability | `ailh-observability` | `observability-plugin` / `make-observability-core-plugin` | `:core/observability` | `:core-observability` | `:observability-hooks` | `:ailh-observability/service` | `:service-name`, `:provenance-enabled`, `:cost-enabled`, `:otlp-endpoint` |
 | Skills | `ailh-skills` | internal `skills-plugin` / internal `make-skills-core-plugin` (AP4-06 adds two catalog exports, total 58) | `:core/skills` | `:core-skills`, `:core-orchestration` | `:skill-registry` | `:ailh-orchestration/skill-registry`, `:ailh-skills/catalog` | `:skill-directories`, `:layer-name`, `:priority` |
 | Model gateway | `ailh-llm` | `model-gateway-core-plugin` / `make-model-gateway-core-plugin` | `:core/model-gateway` | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry` | `:ailh-llm/model-gateway`, `:ailh-llm/provider-registry` (plus legacy runtime `:model-gateway` bridge) | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
-| Provider | `ailh-llm-providers` | `deepseek-provider-plugin` / `make-deepseek-provider-plugin`; `openai-compatible-provider-plugin` / `make-openai-compatible-provider-plugin` | `:provider/deepseek`, `:provider/openai-compatible` | `:core-providers` | registers in `:provider-registry` (required injection) | — | `:provider-id`, `:base-url`, `:endpoint`, `:model`, `:timeout`, `:idle-timeout`, `:credential-env`, `:default-max-tokens`, `:replace-provider`, plus API-specific keys |
+| Provider | `ailh-llm-providers` | `deepseek-provider-plugin` / `make-deepseek-provider-plugin`; `openai-compatible-provider-plugin` / `make-openai-compatible-provider-plugin` | `:provider/deepseek`, `:provider/openai-compatible` | `:core-providers` | registers in `:provider-registry` (required injection) | — | `:provider-id`, `:base-url`, `:endpoint`, `:model`, `:timeout`, `:idle-timeout`, `:credential-env`, `:default-max-tokens`, `:replace-provider`, `:model-capabilities`, plus API-specific keys |
 | Prompt registry | `ailh-context` | `prompt-registry-core-plugin` / `make-prompt-registry-core-plugin` | `:core/prompt-registry` | `:core-base`, `:core-context` | `:prompt-registry` | `:prompt-registry` (plus runtime `:prompt-registry` bridge) | — (attaches kernel root scope for scoped `:prompt` contributions) |
 | Workspace instructions | `ailh-context` | `workspace-instructions-core-plugin` / `make-workspace-instructions-core-plugin` | `:core/workspace-instructions` | `:core-base`, `:core-context` | `:workspace-instructions` | `:ailh-context/workspace-instructions` | `:root`, `:directory`, `:filenames`, `:max-file-bytes`, `:max-total-bytes`, `:role` |
 | Context budgets | `ailh-context` | `context-budgets-core-plugin` / `make-context-budgets-core-plugin` | `:core/context-budgets` | `:core-base`, `:core-context` | `:context-budgets` | `:ailh-context/context-budgets` | `:context-window`, `:output-reserve`, `:pressure-threshold`, `:critical-threshold` |
@@ -42,7 +42,7 @@ Related documents:
 | Advanced execution | `ailh-execution-adapters` | `execution-core-plugin` / `make-execution-core-plugin` | `:core/execution` | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected) | runtime `:execution` bridge | `:workspace-root`, `:workspace-directory` |
 | Tool registry | `ailh-tools` | `tool-registry-core-plugin` / `make-tool-registry-core-plugin` | `:core/tool-registry` | `:core-base`, `:core-tools` | `:tool-registry` | `:ailh-runtime/tool-registry` (plus runtime `:tool-registry` bridge); kernel root-scope `:TOOL` attachment | — |
 | Tool executor | `ailh-tools` | `tool-executor-core-plugin` / `make-tool-executor-core-plugin` | `:core/tool-executor` | `:core-base`, `:core-tools` | `:tool-executor` | `:ailh-runtime/tool-executor` (plus runtime `:tool-executor` bridge) | `:approval-policy`, `:sandbox-mode`, `:workspace-root`, `:additional-roots`, `:allow-network-p`, `:timeout`, `:max-attempts` |
-| Built-in tools | `ailh-builtins` | `builtin-tools-core-plugin` / `make-builtin-tools-core-plugin` | `:core/builtin-tools` | `:core-tools` | `:builtin-tools` | `:ailh-builtins/builtin-tools`; scoped `:TOOL` contributions | `:workspace-root`, `:workspace-directory`, `:additional-roots`, `:shell-executable`, `:auto-register-p` |
+| Built-in tools | `ailh-builtins` | `builtin-tools-core-plugin` / `make-builtin-tools-core-plugin` | `:core/builtin-tools` | `:core-tools` | `:builtin-tools` | `:ailh-builtins/builtin-tools`; scoped `:TOOL` contributions | `:workspace-root`, `:workspace-directory`, `:additional-roots`, `:shell-executable`, `:auto-register-p`, `:web-config` |
 | MCP integration | `ailh-integrations` | `mcp-core-plugin` / `make-mcp-core-plugin` | `:core/mcp` | `:core-integrations` | `:mcp-manager` | `:ailh-integrations/mcp-manager`; root-scoped MCP tools/prompt instructions | `:servers`, `:start-p` |
 | LSP integration | `ailh-integrations` | `lsp-core-plugin` / `make-lsp-core-plugin` | `:core/lsp` | `:core-integrations` | `:lsp-manager` | `:ailh-integrations/lsp-manager`; root-scoped LSP tools | `:servers`, `:start-p` |
 | Agent registry | `ailh-agent-lifecycle` | `agent-registry-core-plugin` / `make-agent-registry-core-plugin` | `:core/agent-registry` | `:core-base` | `:agent-registry` | `:ailh-agent-lifecycle/agent-registry` | — |
@@ -69,6 +69,13 @@ rows with `:core/agent-registry` and `:core/agent-loop`, moving
 40 descriptors. AP4-06 keeps `:core-base` at twenty-nine rows, adds the opt-in
 `:core-orchestration` bundle (ten rows), and grows the catalog to 44
 descriptors.
+AP5-05 migrates all shipped profile examples to `:plugin-bundles` plus
+`:plugins` rows and adds profile-row support for `:core/builtin-tools`
+`:web-config` and provider `:model-capabilities`; explicit-tree profiles also
+discover external descriptors from the per-user plugin store and profile
+`:plugin-directories` without legacy auto-loading. The compatibility adapters
+and deprecation window continue to cover old profiles through AP6-06.
+
 Pilot and orchestration bundles remain opt-in (`:core-observability`,
 `:core-skills`, `:core-orchestration`, `:core-providers`), and storage-only
 composition is available through `:core-storage`. Rows can be disabled (`:disabled t`) or replaced (`:replace t`)

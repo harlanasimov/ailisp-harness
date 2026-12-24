@@ -26,6 +26,7 @@
                 #:bootstrap-host-mode
                 #:bootstrap-host-mode-history
                 #:bootstrap-host-mode-services
+                #:bootstrap-discover-plugins
                 #:bootstrap-load-plugins
                 #:bootstrap-activate-plugin-tree
                 #:bootstrap-adopt-plugin-tree

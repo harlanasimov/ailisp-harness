@@ -1335,7 +1335,9 @@ Load order inside `ailh-builtins` (`src/builtins/`) is serial:
 11. `catalog.lisp` — built-in catalog registration and per-tool permissions.
 12. `plugin.lisp` — AP4-04 `:core/builtin-tools` plugin publishing
     `:builtin-tools` and contributing scoped definitions with handler/permission
-    registration and owned-entry cleanup.
+    registration and owned-entry cleanup; AP5-05 adds profile-row `:web-config`
+    safe-plist coercion and exposes the effective web config on the service for
+    runtime readiness/effective-config reporting.
 
 `ailh-runtime` is a standalone ASDF system (`src/runtime/`, extracted in
 R5-02) depending on capability systems and `ailh-product-adapter`. Load order
@@ -1526,9 +1528,10 @@ Repository assets outside the production systems are grouped by purpose
 
 - `examples/` contains user-facing, runnable or copyable examples grouped by
   kind: `examples/profiles/` (secret-free `.sexp.example` profile templates,
-  including the generic `profile.sexp.example` for XDG default profile
-  discovery and `equity-research.sexp.example` for LLM + web + market-data MCP
-  research),
+  all migrated in AP5-05 to `:plugin-bundles`/`:plugins` rows with zero
+  deprecation warnings, including the generic `profile.sexp.example` for XDG
+  default profile discovery, `plugin-tree.sexp.example` for plugin rows, and
+  `equity-research.sexp.example` for LLM + web + market-data MCP research),
   `examples/skills/` (copyable `skill.sexp` skill directories such as
   `equity-research`),
   `examples/plugins/hello/` (loadable `ailh-plugin-hello` reference plugin used
@@ -2606,7 +2609,8 @@ credential selection (`:credential-reference`, `:credential-env`, or
 `:credential-name`), injected `:credential-provider`/`:transport`/
 `:diagnostics`, `:headers`, attribution headers (`:attribution-headers` or
 `:app-name`/`:app-url`), `:timeout`/`:idle-timeout`, advisory
-`:model-capabilities`, `:auth-header-name`/`:auth-prefix`, and
+`:model-capabilities` (also accepted in `:provider/deepseek` and
+`:provider/openai-compatible` plugin-row config), `:auth-header-name`/`:auth-prefix`, and
 `:default-max-tokens`; OpenAI-compatible also accepts
 `:include-stream-usage`, DeepSeek accepts `:api-version`.
 
@@ -4849,14 +4853,21 @@ inspection functions, and adds a versioned, UI-neutral protocol on top of
   `ailh-services` and imported by CLI) read one safe S-expression
   plist from a file (`*read-eval* nil`, allowed keys only, duplicate key
   rejection)
-  supporting `:id`, `:session-directory`, `:plugin-directory`,
-  `:start-plugins`, `:providers`, `:provider-id`, `:model`, `:system-prompt`,
-  `:max-turns`, and `:auth-token`. Profiles assemble context, kernel, control
-  plane, file session backend in an explicit or profile `:session-directory`
-  (explicit nil selects memory) or the resolved state `sessions/` directory by
-  default, load plugin descriptors/catalog and register providers through safe
-  config (no raw secrets), and optionally start plugins. They never modify user
-  Emacs/SBCL configuration.
+  supporting `:id`, `:workspace-root`/`:workspace-directory`,
+  `:session-directory`, `:plugin-bundles`/`:disabled-plugin-bundles`,
+  `:plugins`, `:trusted-plugins`, `:start-plugins`, `:provider-id`, `:model`,
+  `:system-prompt`, `:max-turns`, and `:auth-token` (legacy `:providers`,
+  `:mcp-servers`, `:lsp-servers`, `:skill-directories`,
+  `:workflow-directories`, `:context`, `:web`, `:bundles`, and
+  `:plugin-directory` remain accepted through compatibility adapters with
+  warning-only deprecation diagnostics). Profiles assemble context, kernel,
+  control plane, file session backend in an explicit or profile
+  `:session-directory` (explicit nil selects memory) or the resolved state
+  `sessions/` directory by default, compose/activate the bootstrap-host plugin
+  tree (discovering external descriptors for explicit trees from profile plugin
+  directories plus the default per-user plugin store without legacy
+  auto-loading), register provider rows through safe config (no raw secrets),
+  and optionally start plugins. They never modify user Emacs/SBCL configuration.
 - `run-cli` parses options/commands and returns documented exit codes (`0` ok,
   `1` runtime error, `2` usage, `3` not found, `4` profile/config error) without
   quitting the process; `cli-main` runs process args and exits.
@@ -5386,6 +5397,12 @@ runtime, and capability modules never import it.
   and direct `make-runtime` callers stay compatible. `bootstrap-adopt-plugin-tree`
   records the translated tree on the host so diagnostics and health inspect the
   same tree that activates.
+  AP5-05 also resolves the effective web policy from the active
+  `:builtin-tools` service (`runtime-web-config`), so profile-row `:web-config`
+  values drive readiness, diagnostics, effective-config output, and fallback
+  tool registration; explicit-tree profiles discover external plugin descriptors
+  from the per-user plugin store and profile `:plugin-directories` while
+  loading only active rows.
   `runtime-diagnostics` includes a `:readiness` summary (per-MCP status,
   usable/ready flags, reason/message; web fetch/search status, credential env
   availability boolean, network policy and degradation reason) and adds
@@ -5426,14 +5443,19 @@ runtime, and capability modules never import it.
   names and HTTP header names only, never header/env values) plus live prompt
   sections, registered tools, skills, and manager diagnostics. CLI `config dump`, `schema dump`, and `diagnostics` append runtime effective config,
   schema, and live diagnostics respectively.
-- Profile v2 supports `:workspace-root`, `:workspace-directory`,
-  `:additional-roots`, `:sandbox-mode`, `:approval-policy`,
-  `:allow-network-p`, `:mcp-servers`, `:lsp-servers`, `:skill-directories`,
-  `:enabled-tools`, `:disabled-tools`, `:instruction-files`,
-  `:instruction-max-file-bytes`, `:instruction-max-total-bytes`, and
-  `:context` (`:context-window`, `:output-reserve`, `:pressure-threshold`,
-  `:critical-threshold`, compaction options, spill options,
-  `:artifact-directory`).
+- Profile v2 supports runtime/safety keys `:workspace-root`,
+  `:workspace-directory`, `:additional-roots`, `:sandbox-mode`,
+  `:approval-policy`, `:allow-network-p`, `:enabled-tools`,
+  `:disabled-tools`, `:instruction-files`, `:instruction-max-file-bytes`, and
+  `:instruction-max-total-bytes`, plus plugin-tree composition keys
+  `:plugin-bundles`, `:disabled-plugin-bundles`, `:plugins`, `:start-plugins`,
+  and `:trusted-plugins`. MCP/LSP servers, skills/workflows, web policy, and
+  context budgets/compaction/artifacts are configured in core plugin row
+  `:config` (for example `:core/mcp` `:servers`, `:core/builtin-tools`
+  `:web-config`, `:core/context-budgets` `:context-window`/`:output-reserve`/
+  `:pressure-threshold`/`:critical-threshold`); legacy `:mcp-servers`,
+  `:lsp-servers`, `:skill-directories`, and `:context` remain accepted through
+  compatibility adapters with deprecation warnings.
 
 Known M19 limits: a runtime shares one tool registry/executor and approval
 hook across its agents; MCP/LSP managers start per CLI process and are closed
@@ -5631,7 +5653,8 @@ M23 keeps the Orchestration 2.0 engines separate from the user/product layer:
   legacy `$HOME/.ailisp-harness/skills`, and/or fallback
   `~/.config/ailisp-harness/skills`; priority 10 and 9), `<workspace-directory>/skills`
   (workspace, 25), `<workspace-root>/skills` (project, 30), and configured
-  `:skill-directories` (profile, 40+). Existing directories are canonicalized
+  `:skill-directories` from the active `:core/skills` row config (or legacy
+  profile `:skill-directories`; profile, 40+). Existing directories are canonicalized
   and passed to `skill-catalog`; lazy `skill`, `skills list/reload`,
   `runtime-reload-skill-catalog`, and `/skill` operate on the same catalog.
   `orchestration-inject-skill-catalog` logs a durable catalog instruction only
@@ -5730,7 +5753,12 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   kernel service/dependency activation. Profiles with explicit plugin-tree keys
   treat that tree as authoritative; older profiles without them keep legacy
   plugin-directory discovery/loading and emit warning-only deprecation
-  diagnostics. AP5-04 adds `src/boot/deprecation.lisp` with stable warning
+  diagnostics. AP5-05 adds profile-row support for `:core/builtin-tools`
+  `:web-config` and provider `:model-capabilities`, discovers external
+  descriptors for explicit trees from the default user plugin store plus
+  profile `:plugin-directories` without enabling legacy auto-loading, and
+  migrates all shipped profile examples to the new tree with zero deprecation
+  warnings. AP5-04 adds `src/boot/deprecation.lisp` with stable warning
   codes (`:deprecation/profile-field`, `:deprecation/plugin-directory`,
   `:deprecation/runtime-capability-plugin`), per-field replacement/migration
   guidance, `bootstrap-deprecation-policy` (migration window AP5-04 through

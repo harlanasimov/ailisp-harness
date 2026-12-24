@@ -1555,32 +1555,19 @@
                (is (eq :deprecation/plugin-directory (getf warning :code)))
                (is (eq :plugin-directories (getf warning :field))))
           (ailh-boot:bootstrap-shutdown host)))))
-  ;; Shipped legacy examples compose with migration guidance; the new
-  ;; plugin-tree example uses rows/bundles and produces no deprecation warnings.
+  ;; All shipped AP5-05 examples compose with the new plugin rows/tree model
+  ;; and produce no deprecation warnings.
   (let* ((root (asdf:system-source-directory "ailh"))
-         (legacy-examples
+         (migrated-examples
            '("examples/profiles/equity-research.sexp.example"
              "examples/profiles/live-acceptance-deepseek.sexp.example"
              "examples/profiles/live-acceptance-openai.sexp.example"
-             "examples/profiles/market-mcp.sexp.example"))
-         (clean-examples
-           '("examples/profiles/profile.sexp.example"
-             "examples/profiles/plugin-tree.sexp.example")))
-    (dolist (relative legacy-examples)
-      (let* ((path (merge-pathnames relative root))
-             (profile
-               (ailh-boot:compose-bootstrap-profile
-                :profile-path path :base-directory root
-                :schema-domain :profile))
-             (warnings (ailh-boot:bootstrap-profile-deprecations profile)))
-        (is (not (null warnings))
-            "Expected migration diagnostics for shipped example ~A." relative)
-        (dolist (warning warnings)
-          (is (ailh-boot:bootstrap-deprecation-code-p
-               (getf warning :code)))
-          (is (plusp (length (getf warning :replacement))))
-          (is (plusp (length (getf warning :migration)))))))
-    (dolist (relative clean-examples)
+             "examples/profiles/market-mcp.sexp.example"
+             "examples/profiles/plugin-tree.sexp.example"))
+         (all-examples
+           (append migrated-examples
+                   '("examples/profiles/profile.sexp.example"))))
+    (dolist (relative all-examples)
       (let* ((path (merge-pathnames relative root))
              (profile
                (ailh-boot:compose-bootstrap-profile
@@ -1590,14 +1577,27 @@
         (is (null warnings)
             "Expected no deprecation warnings for example ~A: ~S"
             relative warnings)))
+    (dolist (relative migrated-examples)
+      (let* ((path (merge-pathnames relative root))
+             (profile
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path path :base-directory root
+                :schema-domain :profile))
+             (tree (ailh-boot:bootstrap-profile-plugin-tree profile))
+             (plugins (mapcar (lambda (row) (getf row :plugin))
+                              (getf tree :rows))))
+        (is (ailh-boot:bootstrap-profile-plugin-tree-explicit-p profile)
+            "Expected explicit plugin tree for ~A" relative)
+        (is (member :core-base (getf tree :plugin-bundles)))
+        (is (member :core/builtin-tools plugins))
+        (when (search "mcp" relative)
+          (is (member :core/mcp plugins)))))
     (let* ((path (merge-pathnames
                   "examples/profiles/plugin-tree.sexp.example" root))
            (profile (ailh-boot:compose-bootstrap-profile
                      :profile-path path :base-directory root
                      :schema-domain :profile))
            (tree (ailh-boot:bootstrap-profile-plugin-tree profile)))
-      (is (ailh-boot:bootstrap-profile-plugin-tree-explicit-p profile))
-      (is (member :core-base (getf tree :plugin-bundles)))
       (is (some (lambda (row)
                   (eq :provider/deepseek (getf row :plugin)))
                 (getf tree :rows))))))

@@ -1,5 +1,33 @@
 # Release Notes
 
+## Unreleased — All-plugin examples and documentation migration (AP5-05)
+
+### Changed
+
+- Migrated all shipped profile templates to the `:plugin-bundles` +
+  `:plugins` rows composition model with zero deprecation warnings:
+  `equity-research.sexp.example`, `market-mcp.sexp.example`,
+  `live-acceptance-deepseek.sexp.example`/`live-acceptance-openai.sexp.example`,
+  `plugin-tree.sexp.example`, and `profile.sexp.example`.
+- Added profile-row support for `:core/builtin-tools` `:web-config` (safe plist
+  validation/coercion, service exposure, and runtime readiness/effective-config
+  resolution), provider `:model-capabilities`, and explicit-tree external
+  descriptor discovery from the default per-user plugin store/profile
+  `:plugin-directories` without legacy auto-loading.
+- Updated the market-MCP and live-acceptance helpers to accept plugin-row MCP
+  and provider configuration while keeping legacy profiles compatible.
+- Updated user, configuration, developer, architecture, core-plugin template,
+  README, examples, and hello plugin documentation; added a developer guide for
+  adding core and extension plugins and ADR-0177.
+
+### Verification
+
+- Targeted suites cover migrated examples, plugin-row web/provider/MCP
+  behavior, explicit-tree store discovery, hello bootstrap-host/profile-row
+  loading, market-MCP helpers, live acceptance, architecture guards, and
+  documentation consistency; `./scripts/check.sh` passes with zero compiler
+  warnings.
+
 ## Unreleased — Reference `hello` plugin example
 
 ### Added

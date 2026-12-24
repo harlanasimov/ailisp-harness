@@ -88,6 +88,7 @@
                 #:attachment-error)
   (:import-from #:ailh-config
                 #:config-default-value
+                #:config-proper-plist-p
                 #:default-config-schema-registry
                 #:normalize-config-plist
                 #:config-field-spec
@@ -211,6 +212,7 @@
    #:builtin-tools-service-content-store
    #:builtin-tools-service-attachment-store
    #:builtin-tools-service-execution-runtime
+   #:builtin-tools-service-web-config
    #:builtin-tools-service-tool-ids
    #:builtin-tools-service-registered-p
    #:builtin-tools-service-report

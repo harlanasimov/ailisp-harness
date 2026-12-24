@@ -240,6 +240,7 @@
    #:bootstrap-host-mode
    #:bootstrap-host-mode-history
    #:bootstrap-host-mode-services
+   #:bootstrap-discover-plugins
    #:bootstrap-load-plugins
    #:bootstrap-load-core-plugin-bundles
    #:bootstrap-activate-plugin-tree

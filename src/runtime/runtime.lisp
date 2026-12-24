@@ -26,6 +26,8 @@
                       :reader runtime-execution-service)
    (tool-registry :initarg :tool-registry :reader runtime-tool-registry)
    (tool-executor :initarg :tool-executor :reader runtime-tool-executor)
+   (web-config :initarg :web-config :initform nil
+               :reader runtime-web-config)
    (web-search-function-p :initarg :web-search-function-p :initform nil
                           :reader runtime-web-search-function-p)
    (mcp-manager :initarg :mcp-manager :initform nil :reader runtime-mcp-manager)
@@ -488,6 +490,7 @@
         (orchestration-runtime nil)
         (tool-registry nil)
         (tool-executor nil)
+        (effective-web-config (runtime-config-web config))
         (effective-mcp-sampling-handler
           (or mcp-sampling-handler
               (%runtime-make-mcp-sampling-handler
@@ -700,6 +703,15 @@
                                                 :tool-executor
                                                 :context build-context
                                                 :require-version "1.0")))
+          (let* ((builtin-tools-service
+                   (%runtime-service-component
+                    service-registry context :builtin-tools
+                    'builtin-tools-service))
+                 (plugin-web-config
+                   (and builtin-tools-service
+                        (builtin-tools-service-web-config builtin-tools-service))))
+            (when plugin-web-config
+              (setf effective-web-config plugin-web-config)))
           (when (and builtin-tools-p
                      (not (%runtime-builtin-tools-registered-p
                            tool-registry tool-executor)))
@@ -711,7 +723,7 @@
              :content-store content-store
              :attachment-store effective-attachment-store
              :execution-runtime effective-execution
-             :web-config (runtime-config-web config)
+             :web-config effective-web-config
              :web-transport web-transport
              :web-search-function web-search-function))
           (when orchestration-p
@@ -832,6 +844,7 @@
                                  :execution-service effective-execution-service
                                  :tool-registry tool-registry
                                  :tool-executor tool-executor
+                                 :web-config effective-web-config
                                  :web-search-function-p (not (null web-search-function))
                                  :mcp-manager mcp-manager
                                  :mcp-sampling-handler effective-mcp-sampling-handler

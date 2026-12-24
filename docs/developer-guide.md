@@ -58,7 +58,7 @@ The main directories are as follows:
 - Root documents: `README.md`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.editorconfig`;
 - `scripts/`: CLI packaging, testing, acceptance, documentation, Emacs, benchmark, coverage and release access control;
 - `emacs/`: Emacs Lisp interface and ERT testing;
-- `examples/`: runnable/copyable examples grouped by kind (`profiles/` safe profile templates including the generic `profile.sexp.example` and `equity-research.sexp.example`, `skills/` copyable `skill.sexp` directories, `plugins/hello/` loadable reference plugin (`ailh-plugin-hello`), `market-data-mcp/` local wrapper example);
+- `examples/`: runnable/copyable examples grouped by kind (`profiles/` safe profile templates migrated to `:plugin-bundles`/`:plugins` rows, including `profile.sexp.example`, `plugin-tree.sexp.example`, and `equity-research.sexp.example`; `skills/` copyable `skill.sexp` directories; `plugins/hello/` loadable reference plugin (`ailh-plugin-hello`) with bootstrap-host and profile-row loading; `market-data-mcp/` local wrapper example);
 - `templates/`: contributor module scaffolding (`new-module/` template);
 - `docs/`: Architecture, guidance, acceptance, observation and release documentation;
 - Root directory `ailh*.asd`: ASDF system definition;
@@ -612,6 +612,75 @@ responsibility structure:
 and readable fixture forms, layer classification, package boundary presence,
 and documentation coverage for every production package; package-graph tests
 enforce dependency direction and zero cycles.
+
+### 4.5 Adding core and extension plugins (all-plugin composition)
+
+The composition model has three authoring paths. Pick the lightest one that
+preserves module boundaries:
+
+1. **Built-in core plugin** (capability owned by a repository ASDF system)
+   - Follow [Core Plugin Template](core-plugin-template.md): implement the
+     plugin class/factory with a shared kernel config spec, declare service
+     contracts (with version, description, and protected permission when the
+     service is a safety/storage/execution control), register scoped
+     contributions/events, implement `plugin-initialize`/`plugin-start`/
+     `plugin-stop`/`plugin-dispose` with reversible effects and cleanup, and
+     provide `plugin-health`/diagnostics.
+   - Register its descriptor in the owning module's core catalog manifest (the
+     plugin is loaded by descriptor id), add it to the appropriate bundle(s) in
+     `src/boot/` (or keep it opt-in), and update
+     [`service-contracts.sexp`](service-contracts.sexp) and
+     [Service Contract Inventory](service-contract-inventory.md). Publish a
+     versioned kernel service contract and resolve it via kernel services;
+     do not add a new `runtime-capability-plugin` bridge (deprecated).
+   - Add focused offline tests for config validation, service publication,
+     scoped contributions/cleanup, disabled/replaced rows, health/diagnostics,
+     and profile boot. For protected services add fail-closed authorization
+     tests. Update `t/architecture/` guards and run `./scripts/check.sh`.
+   - Profile authors select it with `:plugin-bundles` and `:plugins` rows;
+     row `:config` is validated by the plugin's shared config spec. Keep
+     profile-level legacy fields working only through deprecation adapters.
+   - Core service pattern examples: replaceable provider contracts for
+     storage backends (`:provider/file` rows), execution backends
+     (`:provider/execution-*`), and model providers (`:provider/deepseek`).
+     Built-in tools own their web policy via `:core/builtin-tools` row
+     `:config (:web-config ...)`; provider rows may override
+     `:model-capabilities`.
+2. **External/extension plugin** (out-of-tree or reference plugin)
+   - Start from `examples/plugins/hello/`: depend only on `ailh-kernel` (and
+     any declared provider interfaces), write `plugin.sexp` with id, system,
+     factory, version/runtime minimum, service contracts, permissions, and
+     source metadata, and export only the plugin package API.
+   - Install it into the per-user plugin store (`$XDG_DATA_HOME/ailisp-harness/
+     plugins/` or legacy `$HOME/.ailisp-harness/plugins/`) with
+     `ailisp-harness --plugin-dir DIR plugin add ./path/to/plugin` and verify
+     with `plugin why`/`plugin doctor`. Explicit plugin-tree profiles discover
+     external descriptors from that default store and profile
+     `:plugin-directories` while loading only active rows.
+   - Activate it with a profile/patch row:
+     `(:id :my-row :plugin :my-plugin :config (...) :service-binding
+     :my-service)` (or `(:service ID :contract-version "1.0" :required T)`).
+     Protected services require the plugin's manifest permissions plus adding
+     its plugin id to profile `:trusted-plugins`; unauthorized replacements
+     fail closed. See the [hello README](../examples/plugins/hello/README.md)
+     for a complete bootstrap-host programmatic example and profile row.
+3. **Profile-only composition or patch**
+   - Reuse existing plugins: add/override `:plugins` rows and
+     `:plugin-bundles`/`:disabled-plugin-bundles` (or layer `:patches`) rather
+     than adding new Lisp code. Use `:disabled t` to remove a default row and
+     `:replace t` to swap a plugin implementation by row id. Keep runtime
+     selection/safety keys (`:provider-id`, `:model`, `:max-turns`,
+     `:sandbox-mode`, `:approval-policy`, `:allow-network-p`, workspace paths)
+     at profile top level.
+
+Tooling for verification: CLI `inspect plugin-tree|service-providers|
+waiting-reasons|effective-config|health` and `diagnostics` show effective
+rows, service providers, waiting reasons, and deprecation warnings. New
+profiles should start from `examples/profiles/plugin-tree.sexp.example` (or
+`equity-research.sexp.example` for research). Do not rely on legacy
+`:plugin-directory` auto-loading or flat composition keys in new profiles;
+they remain compatibility inputs with a documented migration window through
+AP6-06.
 
 ## 5. Common modification entrances
 
