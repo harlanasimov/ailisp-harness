@@ -22,5 +22,6 @@
    (:file "web-binary")
    (:file "interaction")
    (:file "catalog")
+   (:file "plugin")
   )
 )

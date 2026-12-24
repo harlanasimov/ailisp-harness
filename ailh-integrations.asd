@@ -23,5 +23,6 @@
    (:file "lsp-features")
    (:file "lsp-edit")
    (:file "lsp-manager")
+   (:file "plugin")
   )
 )

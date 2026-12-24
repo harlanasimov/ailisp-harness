@@ -8384,3 +8384,101 @@ compatible while moving these capabilities behind core plugin services.
   155 exports, `ailh-context-bridge` 6 to 9); service contracts become 47 (46
   active, 0 reserved, 1 planned) with 23 protected contracts and 0
   boundary/service-contract violations.
+
+## ADR-0169: Wrap tools, guarded executor, built-ins, and MCP/LSP as core/integration plugins
+
+**Status:** Accepted (AP4-04)
+
+**Context:** AP3-01 inventoried `:tool-registry` and `:tool-executor` with the
+transitional runtime capability wrapper descriptors, while built-in tool
+registration, MCP/LSP manager construction, and reload remained hardwired in
+`make-runtime`/`runtime-report`. AP4-04 must move tools, the guarded execution
+pipeline, built-in tools, and MCP/LSP integration behind core/integration
+plugin services while preserving bundle gating (`:builtin-tools`, `:mcp`,
+`:lsp`), permissions/approval/sandbox behavior, scoped `:TOOL` contributions
+and cleanup, per-server failure isolation, and existing CLI/profile/runtime
+diagnostics.
+
+**Decision:**
+
+1. Add tool core plugins in `ailh-tools` (`src/tools/plugin.lisp`):
+   `:core/tool-registry` reuses or creates a `tool-registry`, attaches the
+   kernel root scope so `:TOOL` contributions apply/unwind, installs and
+   restores the compatibility context key (`:ailh-runtime/tool-registry`),
+   publishes `:tool-registry`, and bridges the runtime capability.
+   `:core/tool-executor` requires `:tool-registry`, `:security-manager`, and
+   `:execution-service`, validates `:approval-policy`, `:sandbox-mode`,
+   `:workspace-root`, `:additional-roots`, `:allow-network-p`, `:timeout`, and
+   `:max-attempts` with shared config specs, reuses a host-installed executor
+   or constructs the guarded pipeline, installs `:ailh-runtime/tool-executor`,
+   publishes `:tool-executor`, and bridges the runtime capability.
+   `tool-registry-definitions` gains additive `:include-scoped-p`; agent-scoped
+   runtime tool registries copy only local definitions so root and agent
+   `:TOOL` contributions remain dynamic.
+2. Add `:core/builtin-tools` in `ailh-builtins` (`src/builtins/plugin.lisp`,
+   service `:builtin-tools`, context key `:ailh-builtins/builtin-tools`). The
+   plugin requires `:tool-registry`/`:tool-executor`, configures workspace,
+   additional roots, shell executable, and auto-registration, contributes
+   missing built-in definitions as root-scoped `:TOOL` entries, registers
+   handlers and permissions through the guarded executor, preserves existing
+   runtime registrations to make profile/runtime boot order idempotent, and
+   records only owned registrations for cleanup. Runtime skips direct built-in
+   registration when all built-in tools already exist and still honors the
+   `:builtin-tools` runtime bundle gate.
+3. Add integration plugins in `ailh-integrations` (`src/integrations/plugin.lisp`):
+   `:core/mcp` publishes `:mcp-manager` (context key
+   `:ailh-integrations/mcp-manager`) and `:core/lsp` publishes `:lsp-manager`
+   (context key `:ailh-integrations/lsp-manager`). Both require tool
+   registry/executor services, accept `:servers`/`:start-p` config, start
+   configured servers with root-scoped tool contributions (and MCP prompt
+   instructions for MCP), install health/diagnostics, and close managers on
+   stop/rollback. MCP/LSP manager close now removes installed tools, handlers,
+   permissions, and prompt instruction sections; MCP startup continues to
+   isolate per-server failures in diagnostics.
+4. Update runtime composition: root capability bridges supply plugin tool
+   services; matching plugin MCP/LSP managers are reused when the runtime
+   `:mcp`/`:lsp` bundles are enabled and configured servers match, while direct
+   manager construction/reload remains a compatibility fallback. Runtime
+   installs manager context keys for plugin reuse; bundle-disabled managers
+   stay absent. `install-runtime-capability-registry`/runtime bridges remain
+   compatible for existing profiles until AP5-01.
+5. Expand the built-in catalog to 38 descriptors: keep `:core-base` at 27 rows,
+   add `:core/builtin-tools` to `:core-tools` (11 rows), and add the opt-in
+   `:core-integrations` bundle (`:core/mcp`, `:core/lsp`, 2 rows). Add active
+   service contracts `:builtin-tools`, `:mcp-manager`, and `:lsp-manager`,
+   growing the inventory to 50 contracts (49 active, 0 reserved, 1 planned)
+   with 23 protected contracts unchanged. Add
+   `t/plugins/tools-integration-plugin-tests.lisp` (suite
+   `:ailh-tools-integration-plugins`) covering catalog/config validation,
+   service/context/runtime bridge publication, scoped tool contribution
+   execution and unwind, built-in plugin stop/restart/disable and runtime
+   bundle gating, MCP filters/instructions/execution and failed-server
+   isolation, LSP tools/guards/execution, runtime manager reuse, and clean
+   shutdown. Update bootstrap, pilot, storage, security/execution, M24,
+   context, and architecture expectations.
+
+**Consequences:**
+
+- Tool registry/executor, built-in tools, and MCP/LSP managers now resolve
+  through built-in core/integration plugin services with contracts, config
+  specs, context bindings, health, structured diagnostics, restart/rollback
+  cleanup, and scope-owned contributions. Scoped `:TOOL` contributions from
+  plugin contributors and built-ins apply and unwind without snapshotting into
+  agent registries.
+- Runtime bundle gating remains intact: disabled `:builtin-tools` does not
+  register built-ins from runtime fallback, disabled plugin rows do not provide
+  built-in services/entries, and `:mcp`/`:lsp` disabled bundles do not attach
+  managers. Failed MCP servers remain isolated while healthy servers expose
+  tools; manager close releases clients, scoped tools, handlers, permissions,
+  and instructions.
+- Runtime direct tool/built-in/MCP/LSP construction, reload manager creation,
+  and legacy runtime capability factories remain transitional compatibility
+  fallbacks until AP5-01/AP5-05. Runtime `runtime-close` still closes
+  referenced MCP/LSP managers (including plugin-owned managers), and reload
+  creates a direct replacement manager; these ownership boundaries are
+  documented for the runtime cutover.
+- Production metrics become 38 packages, 216 edges, 0 cycles, 5794 exports,
+  437 production source files, and 121257 production lines (`ailh-tools` 218
+  to 227, `ailh-integrations` 175 to 187, `ailh-builtins` 44 to 59); service
+  contracts become 50 (49 active, 0 reserved, 1 planned) with 23 protected
+  contracts and 0 boundary/service-contract violations.

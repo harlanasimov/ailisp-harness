@@ -4,13 +4,39 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
-                #:scope)
+                #:context-get
+                #:context-set
+                #:context-has-p
+                #:context-remove
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve
+                #:kernel-root-scope
+                #:effect-dispose
+                #:scope
+                #:scope-disposed-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-config-value
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:plugin-provide-service
+                #:plugin-register-effect
+                #:make-config-spec)
   (:import-from #:ailh-tools
                 #:tool-registry
                 #:tool-registry-register
+                #:tool-registry-remove
                 #:tool-executor
                 #:tool-executor-register
+                #:tool-executor-unregister
                 #:tool-executor-register-permission
+                #:tool-executor-remove-permission
                 #:make-tool-permission
                 #:tool-permission-tool-id
                 #:tool-execution-context-permission
@@ -30,7 +56,8 @@
                 #:make-prompt-section
                 #:prompt-section-name
                 #:prompt-registry-register
-                #:prompt-registry-find)
+                #:prompt-registry-find
+                #:prompt-registry-retire)
   (:import-from #:ailh-json
                 #:json-object
                 #:make-json-object
@@ -287,4 +314,17 @@
    #:lsp-edit-tool-definitions
    #:lsp-edit-tool-handlers
    #:lsp-tool-definitions
-   #:lsp-tool-handlers))
+   #:lsp-tool-handlers
+   ;; Integration plugins
+   #:+mcp-manager-service-contract-version+
+   #:+lsp-manager-service-contract-version+
+   #:+mcp-manager-context-key+
+   #:+lsp-manager-context-key+
+   #:mcp-manager-matches-configs-p
+   #:lsp-manager-matches-configs-p
+   #:mcp-core-plugin
+   #:make-mcp-core-plugin
+   #:make-mcp-integration-core-plugin
+   #:lsp-core-plugin
+   #:make-lsp-core-plugin
+   #:make-lsp-integration-core-plugin))

@@ -1,13 +1,45 @@
 (defpackage #:ailh-builtins
   (:use #:cl)
   (:import-from #:ailh-kernel
-                #:context)
+                #:+ailisp-harness-version+
+                #:context
+                #:context-get
+                #:context-set
+                #:context-has-p
+                #:context-remove
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve
+                #:kernel-root-scope
+                #:scope-disposed-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-config-value
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:plugin-provide-service
+                #:plugin-register-effect
+                #:plugin-contribute
+                #:make-config-spec)
   (:import-from #:ailh-tools
                 #:make-tool-permission
                 #:tool-permission-tool-id
+                #:tool-registry
+                #:tool-registry-find
                 #:tool-registry-register
+                #:tool-registry-remove
+                #:tool-executor
+                #:tool-executor-find
+                #:tool-executor-find-permission
                 #:tool-executor-register
+                #:tool-executor-unregister
                 #:tool-executor-register-permission
+                #:tool-executor-remove-permission
                 #:authorize-tool-path
                 #:authorize-tool-operation
                 #:write-tool-file
@@ -168,4 +200,20 @@
    ;; Catalog and registration
    #:builtin-tool-definitions
    #:builtin-tool-ids
-   #:register-builtin-tools))
+   #:register-builtin-tools
+   ;; Built-in tools core plugin
+   #:+builtin-tools-service-contract-version+
+   #:+builtin-tools-context-key+
+   #:builtin-tools-service
+   #:builtin-tools-service-workspace-root
+   #:builtin-tools-service-workspace-directory
+   #:builtin-tools-service-additional-roots
+   #:builtin-tools-service-content-store
+   #:builtin-tools-service-attachment-store
+   #:builtin-tools-service-execution-runtime
+   #:builtin-tools-service-tool-ids
+   #:builtin-tools-service-registered-p
+   #:builtin-tools-service-report
+   #:builtin-tools-core-plugin
+   #:make-builtin-tools-core-plugin
+   #:make-builtins-core-plugin))

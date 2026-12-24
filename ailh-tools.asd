@@ -20,5 +20,6 @@
    (:file "boundaries")
    (:file "executor")
    (:file "pipeline")
+   (:file "plugin")
   )
 )

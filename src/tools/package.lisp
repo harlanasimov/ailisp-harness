@@ -1,7 +1,29 @@
 (defpackage #:ailh-tools
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:+ailisp-harness-version+
                 #:context
+                #:context-get
+                #:context-set
+                #:context-has-p
+                #:context-remove
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve
+                #:kernel-root-scope
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-config-value
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:plugin-provide-service
+                #:plugin-register-effect
+                #:make-config-spec
                 #:scope
                 #:scope-find
                 #:scope-effective-entries
@@ -55,7 +77,8 @@
                 #:security-decision-result-approval-reason
                 #:security-decision-result-correlation-id
                 #:security-decision-result-denied-p
-                #:context-security-manager)
+                #:context-security-manager
+                #:security-manager-name)
   (:import-from #:ailh-execution-core
                 #:execution-service
                 #:make-execution-request
@@ -71,7 +94,8 @@
                 #:execution-result-stdout
                 #:execution-result-stderr
                 #:execution-result-stdout-truncated-p
-                #:execution-result-stderr-truncated-p)
+                #:execution-result-stderr-truncated-p
+                #:execution-service-name)
   (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-now
@@ -325,4 +349,14 @@ and execution adapters must not evaluate policy or identity locally.")
    #:sandbox-denied-operation
    #:sandbox-denied-target
    #:sandbox-denied-mode
-   #:sandbox-denied-reason))
+   #:sandbox-denied-reason
+   ;; Tool core plugins
+   #:+tool-registry-service-contract-version+
+   #:+tool-executor-service-contract-version+
+   #:+tool-registry-context-key+
+   #:+tool-executor-context-key+
+   #:tool-registry-core-plugin
+   #:make-tool-registry-core-plugin
+   #:tool-executor-core-plugin
+   #:make-tool-executor-core-plugin
+   #:tool-executor-plugin-configuration))

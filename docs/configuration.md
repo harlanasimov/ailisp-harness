@@ -91,7 +91,8 @@ not use these keys keep the legacy `:plugin-directory`/
   rows), `:core-storage` (`:core/content-store`,
   `:core/attachment-store`, `:core/session`, `:core/persistence` plus memory
   providers), `:core-tools` (security, ledger, execution service/backend
-  providers, tool registry/executor), `:core-execution` (security, ledger,
+  providers, tool registry/executor, and `:core/builtin-tools`),
+  `:core-integrations` (optional two-row MCP/LSP bundle), `:core-execution` (security, ledger,
   execution service/backend providers, and advanced execution), `:core-model`,
   and the AP3-02 pilot bundles `:core-observability` (`:core/observability`),
   `:core-skills` (`:core/skills`), and `:core-providers`
@@ -151,8 +152,14 @@ not use these keys keep the legacy `:plugin-directory`/
   `:summary-prefix`, `:spill-max-inline-bytes`, `:spill-preview-bytes`,
   `:spill-enabled-p`); `:core/context-artifacts` resolves required
   `:content-store` and `:context-spill` services; `:core/context` accepts
-  `:model` and requires the context budget/policy and content services. A
-  disabled row does not load or provide its service; a `:replace t` row can
+  `:model` and requires the context budget/policy and content services. Tool
+  core plugins validate their config through shared specs: `:core/tool-executor`
+  accepts `:approval-policy`, `:sandbox-mode`, `:workspace-root`,
+  `:additional-roots`, `:allow-network-p`, `:timeout`, and `:max-attempts`;
+  `:core/builtin-tools` accepts `:workspace-root`, `:workspace-directory`,
+  `:additional-roots`, `:shell-executable`, and `:auto-register-p`;
+  `:core/mcp` and `:core/lsp` accept `:servers` and `:start-p`. A disabled row
+  does not load or provide its service; a `:replace t` row can
   substitute an external descriptor such as a replacement
   `:observability-hooks` provider. Runtime workspace/budget/compaction/spill
   configuration keeps precedence over matching plugin defaults through AP5-01;

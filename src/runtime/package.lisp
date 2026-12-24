@@ -53,6 +53,7 @@
                 #:tool-registry-remove
                 #:tool-executor
                 #:make-tool-executor
+                #:tool-executor-ids
                 #:tool-executor-unregister
                 #:tool-executor-remove-permission
                 #:make-sandbox-policy)
@@ -284,7 +285,11 @@
                 #:lsp-manager-start
                 #:lsp-manager-close
                 #:lsp-manager-diagnostics
-                #:lsp-tool-definitions)
+                #:lsp-tool-definitions
+                #:+mcp-manager-context-key+
+                #:+lsp-manager-context-key+
+                #:mcp-manager-matches-configs-p
+                #:lsp-manager-matches-configs-p)
   (:import-from #:ailh-security
                 #:security-manager
                 #:default-security-manager
@@ -319,6 +324,7 @@
                 #:web-config-search-api-key-env
                 #:web-config-effective-plist
                 #:builtin-tool-error
+                #:builtin-tool-ids
                 #:register-builtin-tools)
   (:import-from #:ailh-ir
                 #:tool-definition-id)

@@ -29,6 +29,7 @@
    (executor :initform nil :accessor %lsp-manager-executor)
    (tool-scope :initform nil :accessor %lsp-manager-tool-scope)
    (tools-installed-p :initform nil :accessor %lsp-manager-tools-installed-p)
+   (tool-effects :initform '() :accessor %lsp-manager-tool-effects)
    (mutex :initform (make-lock :name "lsp-manager") :accessor %lsp-manager-mutex))
   (:documentation "Settings-driven manager for local LSP servers and navigation tools."))
 
@@ -705,7 +706,9 @@
         (%lsp-manager-tools-installed-p manager) t)
   (let ((definitions (lsp-tool-definitions))
         (handlers (lsp-tool-handlers manager))
-        (roots (%lsp-manager-read-roots manager)))
+        (roots (%lsp-manager-read-roots manager))
+        (effects '()))
+    (setf (%lsp-manager-tool-effects manager) '())
     (dolist (definition definitions)
       (let* ((tool-id (tool-definition-id definition))
              (handler (getf handlers tool-id))
@@ -722,9 +725,20 @@
         (unless handler
           (error 'invalid-integration-config
                  :reason (format nil "Missing LSP handler for ~S." tool-id)))
-        (tool-executor-register executor tool-id handler)
-        (tool-executor-register-permission executor permission)
-        (tool-registry-register registry definition :scope scope))))
+        (let ((registration (tool-registry-register registry definition
+                                                    :scope scope)))
+          (handler-case
+              (progn
+                (tool-executor-register executor tool-id handler)
+                (tool-executor-register-permission executor permission))
+            (error (condition)
+              (when (and scope registration)
+                (ailh-kernel:with-cleanup-errors-ignored
+                 (effect-dispose registration)))
+              (error condition)))
+          (when (and scope registration)
+            (setf effects (append effects (list registration)))))))
+    (setf (%lsp-manager-tool-effects manager) effects))
   manager)
 
 (defun lsp-manager-start (manager &key registry executor scope)
@@ -746,8 +760,29 @@
       (install-lsp-tools manager registry executor :scope scope)))
   manager)
 
+(defun %lsp-cleanup-installed-tools (manager)
+  (let ((registry (%lsp-manager-registry manager))
+        (executor (%lsp-manager-executor manager)))
+    (when (%lsp-manager-tools-installed-p manager)
+      (dolist (definition (lsp-tool-definitions))
+        (let ((tool-id (tool-definition-id definition)))
+          (when registry
+            (ailh-kernel:with-cleanup-errors-ignored
+             (tool-registry-remove registry tool-id)))
+          (when executor
+            (ailh-kernel:with-cleanup-errors-ignored
+             (tool-executor-unregister executor tool-id))
+            (ailh-kernel:with-cleanup-errors-ignored
+             (tool-executor-remove-permission executor tool-id)))))
+      (dolist (effect (%lsp-manager-tool-effects manager))
+        (ailh-kernel:with-cleanup-errors-ignored
+         (effect-dispose effect)))
+      (setf (%lsp-manager-tool-effects manager) '()
+            (%lsp-manager-tools-installed-p manager) nil))
+    manager))
+
 (defun lsp-manager-close (manager)
-  "Close all active LSP clients managed by MANAGER."
+  "Close all active LSP clients managed by MANAGER and remove installed tools."
   (check-type manager lsp-manager)
   (%with-lsp-manager-lock (manager)
     (maphash (lambda (server-id client)
@@ -759,7 +794,8 @@
     (loop for server-id in (%lsp-manager-server-order manager)
           for status = (gethash server-id (%lsp-manager-statuses manager))
           when (member status '(:ready :starting) :test #'eq)
-            do (setf (gethash server-id (%lsp-manager-statuses manager)) :stopped)))
+            do (setf (gethash server-id (%lsp-manager-statuses manager)) :stopped))
+    (%lsp-cleanup-installed-tools manager))
   manager)
 
 (defun lsp-manager-diagnostics (manager)
@@ -782,3 +818,31 @@
                 :server-info (and client (lsp-client-server-info client))
                 :open-documents (and client (lsp-client-open-documents client))
                 :last-error (gethash server-id (%lsp-manager-last-errors manager))))))
+
+
+(defun %lsp-config-signature (config)
+  (list (lsp-server-config-id config)
+        (lsp-server-config-command config)
+        (copy-list (lsp-server-config-arguments config))
+        (copy-tree (lsp-server-config-environment config))
+        (lsp-server-config-working-directory config)
+        (lsp-server-config-language-id config)
+        (mapcar #'namestring (lsp-server-config-workspace-roots config))
+        (lsp-server-config-timeout config)))
+
+(defun lsp-manager-matches-configs-p (manager configs)
+  "Return true when MANAGER's registered servers match CONFIGS."
+  (check-type manager lsp-manager)
+  (unless (listp configs)
+    (return-from lsp-manager-matches-configs-p nil))
+  (let* ((normalized (mapcar #'%coerce-lsp-config configs))
+         (ids (mapcar #'lsp-server-config-id normalized)))
+    (and (= (length ids) (length (%lsp-manager-server-order manager)))
+         (equal ids (%lsp-manager-server-order manager))
+         (every (lambda (config)
+                  (let ((registered (gethash (lsp-server-config-id config)
+                                             (%lsp-manager-configs manager))))
+                    (and registered
+                         (equal (%lsp-config-signature registered)
+                                (%lsp-config-signature config)))))
+                normalized))))

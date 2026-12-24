@@ -636,6 +636,57 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP4-04:
+
+- Added tool core plugins in `ailh-tools` (`src/tools/plugin.lisp`):
+  `:core/tool-registry` reuses or creates a `tool-registry`, attaches the
+  kernel root scope so scoped `:TOOL` contributions apply and unwind, installs
+  the compatibility context binding `:ailh-runtime/tool-registry`, publishes
+  `:tool-registry`, and bridges the runtime capability;
+  `:core/tool-executor` requires `:tool-registry`, `:security-manager`, and
+  `:execution-service`, validates approval/sandbox/workspace/timeout config
+  specs, reuses a host-installed executor or builds a guarded pipeline, installs
+  `:ailh-runtime/tool-executor`, publishes `:tool-executor`, and bridges the
+  runtime capability. Agent-scoped tool registries copy only local definitions
+  so root and agent-scoped `:TOOL` contributions stay dynamic.
+- Added `:core/builtin-tools` in `ailh-builtins` (`src/builtins/plugin.lisp`,
+  service `:builtin-tools`, context key `:ailh-builtins/builtin-tools`): it
+  requires `:tool-registry`/`:tool-executor`, contributes built-in definitions
+  as scoped `:TOOL` entries, registers handlers and permissions in the guarded
+  executor, preserves pre-existing runtime registrations to avoid duplicate
+  boot-order failures, exposes workspace/store/execution dependencies for
+  diagnostics, and cleans up only entries it owns on stop/rollback. Disabling
+  the plugin keeps runtime bundle gating for `:builtin-tools` intact and lets
+  a runtime-enabled bundle register into plugin tool services.
+- Added MCP/LSP integration core plugins in `ailh-integrations`
+  (`src/integrations/plugin.lisp`): `:core/mcp` (`:mcp-manager`, context key
+  `:ailh-integrations/mcp-manager`) and `:core/lsp` (`:lsp-manager`, context
+  key `:ailh-integrations/lsp-manager`) require tool registry/executor
+  services, start configured servers with root-scoped tool contributions,
+  publish manager services, report per-server diagnostics/health, preserve
+  allow/deny filters, approval permissions, instructions, and LSP edit guards,
+  and close managers on stop/rollback. MCP/LSP managers now clean up installed
+  tools, handlers, permissions, and prompt instruction sections on close while
+  keeping failed servers isolated in degraded diagnostics.
+- Updated runtime composition: tool registry/executor resolve through plugin
+  capability bridges with existing direct factories as compatibility fallback;
+  built-in registration skips duplicate work when plugin tools are already
+  present and preserves `:builtin-tools` bundle gating; matching plugin MCP/LSP
+  managers are reused when their runtime bundles are enabled, while direct
+  manager creation and reload remain compatibility paths until AP5-01.
+- Expanded the built-in catalog to 38 descriptors, added the opt-in
+  `:core-integrations` bundle (`:core/mcp`, `:core/lsp`), expanded `:core-tools`
+  to 11 rows with `:core/builtin-tools`, and kept `:core-base` at 27 rows.
+  Added active service contracts `:builtin-tools`, `:mcp-manager`, and
+  `:lsp-manager`, bringing the inventory to 50 contracts (49 active, 0 reserved,
+  1 planned) with 23 protected contracts unchanged. Added
+  `t/plugins/tools-integration-plugin-tests.lisp` (suite
+  `:ailh-tools-integration-plugins`) covering catalog/config validation,
+  tool/builtin service publication, scoped tool contribution execution/unwind,
+  built-in stop/restart/disable behavior, runtime bundle gating and service
+  resolution, MCP filtering/execution/failure isolation, LSP guarded tools,
+  manager runtime reuse, and clean shutdown cleanup.
+
 Delivered AP4-03:
 
 - Moved `:core/prompt-registry` into the `ailh-context` domain plugin
@@ -880,7 +931,7 @@ Recommended migration waves:
 | AP4-01 | Wrap session, persistence, projections, and content/artifact stores as core plugins and services; make storage backends replaceable provider plugins; preserve session format, replay, fork, and export. | P1 | L | AP3 | Session lifecycle and replay tests pass; at least memory/file/provider backends can be selected in a tree; resources dispose cleanly. | Done |
 | AP4-02 | Wrap security and execution as protected core plugins: policy, approval, capability tokens, audit, usage ledger, and execution backend providers; preserve fail-closed behavior. | P0 | L | AP3 | Untrusted plugins cannot bypass approval, sandbox, capability, or execution boundaries; security and execution suites pass. | Done |
 | AP4-03 | Wrap context and system-prompt assembly as core plugins: prompt section registry, workspace instructions, token budgets, compaction, and artifacts with scoped contributions. | P1 | M | AP4-01, AP2 | Existing context tests pass; agent-scoped prompt contributions apply and unwind; effective prompt diagnostics remain compatible. | Done |
-| AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Planned |
+| AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Done |
 | AP4-05 | Wrap agent registry, agent loop, agent lifecycle, pause/resume, checkpoints, and recovery as core plugins while keeping `agent-protocol` stable for consumers. | P1 | L | AP4-01, AP4-02, AP4-03, AP4-04 | Agent lifecycle tests pass; a mock/alternate agent loop can be mounted; consumers do not construct concrete agent classes directly. | Planned |
 | AP4-06 | Wrap workflow, orchestration, skills, scheduler, and subagent/coordination services as core plugins while preserving durable events and projections. | P1 | L | AP4-05 | Existing M15/M23/M35 tests pass; optional orchestration capabilities can be disabled; durable event schemas remain compatible. | Planned |
 | AP4-07 | Implement per-agent context/scope and isolation: child scope/context per agent, preset overrides, scoped tools/prompts/skills/providers, and cleanup on agent disposal. | P0 | M | AP4-05, AP1-04 | One agent's contributions cannot leak into another; preset overrides and disposal are tested with concurrent agents. | Planned |

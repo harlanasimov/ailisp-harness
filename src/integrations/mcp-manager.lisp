@@ -162,6 +162,8 @@
    (registry :initform nil :accessor %mcp-manager-registry)
    (executor :initform nil :accessor %mcp-manager-executor)
    (tool-scope :initform nil :accessor %mcp-manager-tool-scope)
+   (instruction-records :initform '()
+                        :accessor %mcp-manager-instruction-records)
    (mutex :initform (make-lock :name "mcp-manager") :accessor %mcp-manager-mutex))
   (:documentation "Settings-driven MCP server manager, tool filter, and guarded tool installer."))
 
@@ -289,16 +291,24 @@
       (error 'mcp-protocol-error
              :server-id server-id
              :reason (format nil "MCP tool id collision for ~S." tool-id)))
-    (tool-executor-register executor tool-id handler)
-    (tool-executor-register-permission executor permission)
-    (tool-registry-register registry definition :scope scope)
-    (setf (gethash tool-id (%mcp-manager-tools-table manager))
-          (list :server-id server-id
-                :tool-id tool-id
-                :kind kind
-                :remote-tool remote-tool
-                :definition definition
-                :permission permission))
+    (let ((registration (tool-registry-register registry definition :scope scope)))
+      (handler-case
+          (progn
+            (tool-executor-register executor tool-id handler)
+            (tool-executor-register-permission executor permission))
+        (error (condition)
+          (when (and scope registration)
+            (ailh-kernel:with-cleanup-errors-ignored
+             (effect-dispose registration)))
+          (error condition)))
+      (setf (gethash tool-id (%mcp-manager-tools-table manager))
+            (list :server-id server-id
+                  :tool-id tool-id
+                  :kind kind
+                  :remote-tool remote-tool
+                  :definition definition
+                  :permission permission
+                  :scope-effect (and scope registration))))
     (setf (%mcp-manager-tool-order manager)
           (append (%mcp-manager-tool-order manager) (list tool-id)))
     (let ((server-tools (gethash server-id (%mcp-manager-server-tools manager))))
@@ -605,10 +615,16 @@
            (section (mcp-instructions-section server-id instructions))
            (name (prompt-section-name section)))
       (unless (prompt-registry-find registry name)
-        (if (%mcp-manager-prompt-scope manager)
-            (prompt-registry-register registry section
-                                      :scope (%mcp-manager-prompt-scope manager))
-            (prompt-registry-register registry section))))
+        (let* ((scope (%mcp-manager-prompt-scope manager))
+               (registration (if scope
+                                 (prompt-registry-register registry section
+                                                           :scope scope)
+                                 (prompt-registry-register registry section))))
+          (setf (%mcp-manager-instruction-records manager)
+                (append (%mcp-manager-instruction-records manager)
+                        (list (list :server-id server-id
+                                    :name name
+                                    :scope-effect (and scope registration))))))))
     instructions))
 
 (defun %mcp-install-lazy-loader (manager server-id config)
@@ -735,8 +751,46 @@ in diagnostics rather than aborting other servers."
                     (princ-to-string condition)))))))
   manager)
 
+(defun %mcp-cleanup-installed-tools (manager)
+  (let ((registry (%mcp-manager-registry manager))
+        (executor (%mcp-manager-executor manager)))
+    (maphash (lambda (tool-id entry)
+               (let ((scope-effect (getf entry :scope-effect)))
+                 (when scope-effect
+                   (ailh-kernel:with-cleanup-errors-ignored
+                    (effect-dispose scope-effect)))
+                 (when registry
+                   (ailh-kernel:with-cleanup-errors-ignored
+                    (tool-registry-remove registry tool-id)))
+                 (when executor
+                   (ailh-kernel:with-cleanup-errors-ignored
+                    (tool-executor-unregister executor tool-id))
+                   (ailh-kernel:with-cleanup-errors-ignored
+                    (tool-executor-remove-permission executor tool-id)))))
+             (%mcp-manager-tools-table manager))
+    (clrhash (%mcp-manager-tools-table manager))
+    (setf (%mcp-manager-tool-order manager) '())
+    (clrhash (%mcp-manager-server-tools manager)))
+  manager)
+
+(defun %mcp-cleanup-installed-instructions (manager)
+  (dolist (record (%mcp-manager-instruction-records manager))
+    (let ((scope-effect (getf record :scope-effect))
+          (registry (%mcp-manager-prompt-registry manager))
+          (name (getf record :name)))
+      (cond
+        (scope-effect
+         (ailh-kernel:with-cleanup-errors-ignored
+          (effect-dispose scope-effect)))
+        (registry
+         (ailh-kernel:with-cleanup-errors-ignored
+          (prompt-registry-retire registry name
+                                  :reason "MCP manager closed"))))))
+  (setf (%mcp-manager-instruction-records manager) '())
+  manager)
+
 (defun mcp-manager-close (manager)
-  "Close all active MCP clients managed by MANAGER."
+  "Close all active MCP clients managed by MANAGER and remove installed tools."
   (check-type manager mcp-manager)
   (%with-mcp-manager-lock (manager)
     (maphash (lambda (server-id client)
@@ -748,7 +802,9 @@ in diagnostics rather than aborting other servers."
     (loop for server-id in (%mcp-manager-server-order manager)
           for status = (gethash server-id (%mcp-manager-statuses manager))
           when (member status '(:ready :loading) :test #'eq)
-            do (setf (gethash server-id (%mcp-manager-statuses manager)) :stopped)))
+            do (setf (gethash server-id (%mcp-manager-statuses manager)) :stopped))
+    (%mcp-cleanup-installed-tools manager)
+    (%mcp-cleanup-installed-instructions manager))
   manager)
 
 (defun mcp-manager-diagnostics (manager)
@@ -782,3 +838,42 @@ in diagnostics rather than aborting other servers."
                 :notification-count (and client
                                          (length (mcp-client-notifications client)))
                 :last-error (gethash server-id (%mcp-manager-last-errors manager))))))
+
+
+(defun %mcp-config-signature (config)
+  (list (mcp-server-config-id config)
+        (mcp-server-config-transport config)
+        (mcp-server-config-command config)
+        (copy-list (mcp-server-config-arguments config))
+        (copy-tree (mcp-server-config-environment config))
+        (mcp-server-config-working-directory config)
+        (mcp-server-config-url config)
+        (copy-tree (mcp-server-config-headers config))
+        (mcp-server-config-timeout config)
+        (copy-list (mcp-server-config-allow-tools config))
+        (copy-list (mcp-server-config-deny-tools config))
+        (mcp-server-config-tool-loading-policy config)
+        (mcp-server-config-auto-approve-read-only-p config)
+        (mcp-server-config-require-approval-for-writes-p config)
+        (copy-tree (mcp-server-config-authorization config))
+        (copy-tree (mcp-server-config-roots config))
+        (mcp-server-config-sampling-policy config)
+        (mcp-server-config-sampling-max-tokens config)
+        (mcp-server-config-elicitation-policy config)))
+
+(defun mcp-manager-matches-configs-p (manager configs)
+  "Return true when MANAGER's registered servers match CONFIGS."
+  (check-type manager mcp-manager)
+  (unless (listp configs)
+    (return-from mcp-manager-matches-configs-p nil))
+  (let* ((normalized (mapcar #'%coerce-mcp-config configs))
+         (ids (mapcar #'mcp-server-config-id normalized)))
+    (and (= (length ids) (length (%mcp-manager-server-order manager)))
+         (equal ids (%mcp-manager-server-order manager))
+         (every (lambda (config)
+                  (let ((registered (gethash (mcp-server-config-id config)
+                                             (%mcp-manager-configs manager))))
+                    (and registered
+                         (equal (%mcp-config-signature registered)
+                                (%mcp-config-signature config)))))
+                normalized))))

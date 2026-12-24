@@ -164,7 +164,8 @@
                  (:file "replacement-rollback-tests")
                  (:file "storage-core-plugin-tests")
                  (:file "security-execution-plugin-tests")
-                 (:file "context-core-plugin-tests")))
+                 (:file "context-core-plugin-tests")
+                 (:file "tools-integration-plugin-tests")))
    (:module "acceptance"
     :pathname "acceptance"
     :serial t

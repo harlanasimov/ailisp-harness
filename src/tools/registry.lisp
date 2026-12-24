@@ -126,10 +126,14 @@ Return true when a definition was removed, NIL otherwise."
               (setf definitions (append definitions (list definition)))))))
     definitions))
 
-(defun tool-registry-definitions (registry)
-  "Return REGISTRY's effective definitions in deterministic order."
+(defun tool-registry-definitions (registry &key (include-scoped-p t))
+  "Return REGISTRY's effective definitions in deterministic order.
+
+When INCLUDE-SCOPED-P is NIL only local definitions are returned."
   (check-type registry tool-registry)
-  (%merge-tool-definitions-with-scope registry))
+  (if include-scoped-p
+      (%merge-tool-definitions-with-scope registry)
+      (copy-list (%tool-registry-order registry))))
 
 (defun tool-registry-ids (registry)
   "Return REGISTRY's effective tool ids in deterministic order."

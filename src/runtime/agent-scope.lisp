@@ -85,7 +85,8 @@
            (make-tool-registry
             :scope scope
             :definitions
-            (tool-registry-definitions (runtime-tool-registry runtime)))))
+            (tool-registry-definitions (runtime-tool-registry runtime)
+                                        :include-scoped-p nil))))
     (install-prompt-registry context prompt-registry)
     (install-provider-registry context provider-registry)
     (install-model-gateway context gateway)

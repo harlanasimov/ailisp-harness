@@ -68,7 +68,13 @@
                        :provider/execution-computer
                        :provider/execution-worktree
                        :core/tool-registry
-                       :core/tool-executor)
+                       :core/tool-executor
+                       :core/builtin-tools)
+         :default-enabled-p nil)
+   (list :id :core-integrations
+         :description "Optional MCP and LSP integration core plugins."
+         :plugin-ids '(:core/mcp
+                       :core/lsp)
          :default-enabled-p nil)
    (list :id :core-execution
          :description "Security, execution core services, and execution backend provider plugins."
@@ -343,15 +349,45 @@ the :BUILT-IN source type."
                :required-service-injections
                '((:id :execution-service :contract-version "1.0")))
      (manifest :core/tool-registry
-               "AILH-RUNTIME:MAKE-CORE-TOOL-REGISTRY-PLUGIN"
-               "Built-in core tool registry capability plugin."
+               "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
+               "Built-in core scope-aware tool registry plugin."
+               :system "ailh-tools"
                :service-contracts '((:id :tool-registry :version "1.0")))
      (manifest :core/tool-executor
-               "AILH-RUNTIME:MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
-               "Built-in core tool executor capability plugin."
+               "AILH-TOOLS:MAKE-TOOL-EXECUTOR-CORE-PLUGIN"
+               "Built-in core guarded tool execution pipeline plugin."
+               :system "ailh-tools"
                :depends-on '(:core/tool-registry :core/security-manager
                              :core/execution-service)
+               :required-service-injections
+               '((:id :tool-registry :contract-version "1.0")
+                 (:id :security-manager :contract-version "1.0")
+                 (:id :execution-service :contract-version "1.0"))
                :service-contracts '((:id :tool-executor :version "1.0")))
+     (manifest :core/builtin-tools
+               "AILH-BUILTINS:MAKE-BUILTIN-TOOLS-CORE-PLUGIN"
+               "Built-in core first-party tool bundle plugin."
+               :system "ailh-builtins"
+               :required-service-injections
+               '((:id :tool-registry :contract-version "1.0")
+                 (:id :tool-executor :contract-version "1.0"))
+               :service-contracts '((:id :builtin-tools :version "1.0")))
+     (manifest :core/mcp
+               "AILH-INTEGRATIONS:MAKE-MCP-CORE-PLUGIN"
+               "Built-in MCP integration plugin."
+               :system "ailh-integrations"
+               :required-service-injections
+               '((:id :tool-registry :contract-version "1.0")
+                 (:id :tool-executor :contract-version "1.0"))
+               :service-contracts '((:id :mcp-manager :version "1.0")))
+     (manifest :core/lsp
+               "AILH-INTEGRATIONS:MAKE-LSP-CORE-PLUGIN"
+               "Built-in LSP integration plugin."
+               :system "ailh-integrations"
+               :required-service-injections
+               '((:id :tool-registry :contract-version "1.0")
+                 (:id :tool-executor :contract-version "1.0"))
+               :service-contracts '((:id :lsp-manager :version "1.0")))
      (manifest :core/model-gateway
                "AILH-LLM:MAKE-MODEL-GATEWAY-CORE-PLUGIN"
                "Built-in core model gateway and provider registry plugin."

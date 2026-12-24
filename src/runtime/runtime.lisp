@@ -205,6 +205,11 @@
     (and (or (null enabled) (member name enabled :test #'string=))
          (not (member name disabled :test #'string=)))))
 
+(defun %runtime-builtin-tools-registered-p (registry executor)
+  (let ((ids (builtin-tool-ids)))
+    (and (subsetp ids (tool-registry-ids registry) :test #'eq)
+         (subsetp ids (tool-executor-ids executor) :test #'eq))))
+
 (defun %runtime-apply-tool-filter (runtime)
   (let ((config (runtime-config runtime))
         (registry (runtime-tool-registry runtime))
@@ -241,6 +246,12 @@
                  (runtime-tool-registry runtime))
     (context-set context +runtime-tool-executor-context-key+
                  (runtime-tool-executor runtime))
+    (when (runtime-mcp-manager runtime)
+      (context-set context +mcp-manager-context-key+
+                   (runtime-mcp-manager runtime)))
+    (when (runtime-lsp-manager runtime)
+      (context-set context +lsp-manager-context-key+
+                   (runtime-lsp-manager runtime)))
     (context-set context +runtime-context-key+ runtime))
   runtime)
 
@@ -582,7 +593,9 @@
                                             :tool-executor
                                             :context build-context
                                             :require-version "1.0"))
-          (when builtin-tools-p
+          (when (and builtin-tools-p
+                     (not (%runtime-builtin-tools-registered-p
+                           tool-registry tool-executor)))
             (register-builtin-tools
              tool-registry tool-executor
              :workspace-root (runtime-config-workspace-root config)
@@ -605,23 +618,43 @@
                    :subagent-manager subagent-manager))
             (orchestration-register-tools orchestration-runtime
                                           tool-registry tool-executor))
-          (when start-managers
-            (when (and mcp-p (runtime-config-mcp-servers config))
-              (setf mcp-manager
-                    (make-mcp-manager
-                     :servers (runtime-config-mcp-servers config)
-                     :http-transport mcp-http-transport
-                     :prompt-registry prompt-registry
-                     :sampling-handler effective-mcp-sampling-handler))
-              (mcp-manager-start mcp-manager
-                                 :registry tool-registry
-                                 :executor tool-executor))
-            (when (and lsp-p (runtime-config-lsp-servers config))
-              (setf lsp-manager
-                    (make-lsp-manager :servers (runtime-config-lsp-servers config)))
-              (lsp-manager-start lsp-manager
-                                 :registry tool-registry
-                                 :executor tool-executor)))
+          (when mcp-p
+            (let ((plugin-manager
+                    (context-get context +mcp-manager-context-key+ nil)))
+              (cond
+                ((and (typep plugin-manager 'mcp-manager)
+                      (or (null (runtime-config-mcp-servers config))
+                          (mcp-manager-matches-configs-p
+                           plugin-manager
+                           (runtime-config-mcp-servers config))))
+                 (setf mcp-manager plugin-manager))
+                ((and start-managers (runtime-config-mcp-servers config))
+                 (setf mcp-manager
+                       (make-mcp-manager
+                        :servers (runtime-config-mcp-servers config)
+                        :http-transport mcp-http-transport
+                        :prompt-registry prompt-registry
+                        :sampling-handler effective-mcp-sampling-handler))
+                 (mcp-manager-start mcp-manager
+                                    :registry tool-registry
+                                    :executor tool-executor)))))
+          (when lsp-p
+            (let ((plugin-manager
+                    (context-get context +lsp-manager-context-key+ nil)))
+              (cond
+                ((and (typep plugin-manager 'lsp-manager)
+                      (or (null (runtime-config-lsp-servers config))
+                          (lsp-manager-matches-configs-p
+                           plugin-manager
+                           (runtime-config-lsp-servers config))))
+                 (setf lsp-manager plugin-manager))
+                ((and start-managers (runtime-config-lsp-servers config))
+                 (setf lsp-manager
+                       (make-lsp-manager
+                        :servers (runtime-config-lsp-servers config)))
+                 (lsp-manager-start lsp-manager
+                                    :registry tool-registry
+                                    :executor tool-executor)))))
           (setf model-gateway
                 (runtime-capability-resolve effective-capability-registry
                                             :model-gateway

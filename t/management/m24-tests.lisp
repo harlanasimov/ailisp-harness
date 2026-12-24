@@ -579,7 +579,7 @@
         (is (getf doctor :ok))
         (is (member :core/model-gateway
                     (getf doctor :builtin-plugin-ids)))
-        (is (= 35 (length (getf doctor :plugins)))))
+        (is (= 38 (length (getf doctor :plugins)))))
       ;; Protected built-in contracts expose permissions without authorization issues.
       (let ((why (plugin-why store :core/security-manager
                              :builtin-catalog catalog)))

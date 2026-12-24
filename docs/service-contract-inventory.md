@@ -91,6 +91,9 @@ Dependencies are service IDs.
 | `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | — | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`); composition: `ailh-runtime` |
 | `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | `:ailh-runtime/tool-registry` | — / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills` (`C`) |
 | `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:ailh-runtime/tool-executor` | `:tool-registry`, `:security-manager`, `:execution-service` / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills` (`C`) |
+| `:builtin-tools` | `1.0` active | `ailh-builtins` / `ailh-builtins` | `:core/builtin-tools` / — | `:ailh-builtins/builtin-tools` | `:tool-registry`, `:tool-executor` / `:content-store`, `:attachment-store`, `:execution` | No | `ailh-runtime` (`C`) |
+| `:mcp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/mcp` / — | `:ailh-integrations/mcp-manager` | `:tool-registry`, `:tool-executor` / `:prompt-registry` | No | `ailh-runtime` (`C`) |
+| `:lsp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/lsp` / — | `:ailh-integrations/lsp-manager` | `:tool-registry`, `:tool-executor` / — | No | `ailh-runtime` (`C`) |
 | `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | `:ailh-llm/model-gateway` | — / `:provider-registry` | No | `ailh-agent`, `ailh-agent-codec`, `ailh-agent-lifecycle`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-runtime`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`); composition: `ailh-services` |
 | `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | `:ailh-llm/provider-registry` | — / — | No | `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime`, `ailh-services` (`C`) |
 | `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:ailh-runtime/agent-manager` | `:model-gateway` / `:persistence-service` | No | `ailh-runtime` (`C`) |
@@ -109,7 +112,7 @@ Dependencies are service IDs.
 | `:host/control-host-factory` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | `:host/control-plane`, `:host/session-backend`, `:host/runtime` / — | No | `ailh-services` (`C`) |
 | `:hello/greeting` | `1.0` active | `ailh-plugin-hello` / `ailh-plugin-hello` | `:hello` / — | — | — / — | No | reference only (`C`, `:hello/greet`) |
 
-## 2.1 AP3-02, AP4-01, AP4-02, and AP4-03 core plugins
+## 2.1 AP3-02, AP4-01, AP4-02, AP4-03, and AP4-04 core plugins
 
 AP3-02 activates the pilot observability, skills, and model gateway/provider
 contracts. AP4-01 activates session/persistence/content/attachment core
@@ -118,7 +121,10 @@ the protected security policy/approval/capability/audit services, execution
 usage ledger, and execution backend provider contracts. AP4-03 activates the
 context/system-prompt services: scope-aware prompt registry, workspace
 instructions, token budgets, compaction/spill policies, artifact spill/event
-service, and the context controller governor. All are built-in core plugins
+service, and the context controller governor. AP4-04 activates the tool
+registry/guarded tool executor, first-party built-in tool bundle, and MCP/LSP
+integration manager services; the tool plugins preserve scoped `:TOOL`
+contributions and runtime bundle gating. All are built-in core plugins
 registered in `ailh-boot`'s core catalog and documented in
 [Core Plugin Template](core-plugin-template.md):
 
@@ -147,6 +153,11 @@ registered in `ailh-boot`'s core catalog and documented in
 | `:core/execution-service` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service` (protected), context `:ailh-execution-core/service`, runtime `:execution-service` bridge | `:name`, `:approval-policy`, `:approval-timeout` |
 | `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | corresponding protected `:execution-backend-*` contract | — (required `:execution-service` injection) |
 | `:core/execution` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected), runtime `:execution` bridge | `:workspace-root`, `:workspace-directory` |
+| `:core/tool-registry` (`ailh-tools`) | `:core-base`, `:core-tools` | `:tool-registry`, context `:ailh-runtime/tool-registry` (plus runtime `:tool-registry` bridge), kernel root-scope `:TOOL` attachment | — |
+| `:core/tool-executor` (`ailh-tools`) | `:core-base`, `:core-tools` | `:tool-executor`, context `:ailh-runtime/tool-executor` (plus runtime `:tool-executor` bridge) | `:approval-policy`, `:sandbox-mode`, `:workspace-root`, `:additional-roots`, `:allow-network-p`, `:timeout`, `:max-attempts` |
+| `:core/builtin-tools` (`ailh-builtins`) | `:core-tools` | `:builtin-tools`, context `:ailh-builtins/builtin-tools`; scoped `:TOOL` contributions | `:workspace-root`, `:workspace-directory`, `:additional-roots`, `:shell-executable`, `:auto-register-p` |
+| `:core/mcp` (`ailh-integrations`) | `:core-integrations` | `:mcp-manager`, context `:ailh-integrations/mcp-manager`; root-scoped MCP tool/prompt contributions | `:servers`, `:start-p` |
+| `:core/lsp` (`ailh-integrations`) | `:core-integrations` | `:lsp-manager`, context `:ailh-integrations/lsp-manager`; root-scoped LSP tool contributions | `:servers`, `:start-p` |
 
 AP3-02 preserved the original ten `:core-base` rows at delivery; AP4-01 extends
 `:core-base` to sixteen rows by replacing the content/attachment descriptors
@@ -156,8 +167,11 @@ twenty-two rows by adding the protected execution usage ledger, execution
 backend provider plugins, and domain security/execution plugins. AP4-03 extends
 `:core-base` to twenty-seven rows and `:core-context` to ten rows with the
 prompt registry, workspace instructions, context budgets, compaction/spill,
-context artifacts, and context controller plugins; the opt-in `:core-storage`
-bundle assembles the storage subset, while `:core-observability`,
+context artifacts, and context controller plugins. AP4-04 keeps `:core-base`
+at twenty-seven rows, expands `:core-tools` to eleven rows with
+`:core/builtin-tools`, and adds the opt-in `:core-integrations` bundle
+(`:core/mcp`, `:core/lsp`); the catalog has 38 descriptors. The opt-in
+`:core-storage` bundle assembles the storage subset, while `:core-observability`,
 `:core-skills`, and `:core-providers` remain opt-in. :core-tools and
 `:core-execution` include the ledger, execution service, backend providers, and
 `:core/execution` so they start without missing required services. Existing
@@ -167,15 +181,16 @@ profiles can disable or replace rows (`:provider/content-memory` →
 `:replace t`. Twenty-three contracts are protected (security, policy, approval,
 capability, audit, execution, execution-service, execution-usage-ledger,
 execution backend providers, and session/persistence); the context services are
-replaceable core services. The service-contract inventory now contains 47
-contracts (46 active, 0 reserved, 1 planned). Plugin scopes dispose context
+replaceable core services. The service-contract inventory now contains 50
+contracts (49 active, 0 reserved, 1 planned). Plugin scopes dispose context
 bindings, backend registrations, and service publications on stop/rollback;
 health and structured diagnostics report the started service/provider identity.
 Runtime capability bridges preserve legacy `:model-gateway`, `:content-store`,
 `:attachment-store`, `:security-manager`, `:execution-service`, `:execution`,
-and `:prompt-registry` resolution without reverse dependencies; runtime
-workspace/budget/compaction/spill resolution prefers matching plugin services
-and retains direct construction fallback until AP5-01.
+`:prompt-registry`, `:tool-registry`, and `:tool-executor` resolution without
+reverse dependencies; runtime workspace/budget/compaction/spill and matching
+MCP/LSP manager resolution prefers plugin services and retains direct
+construction fallback until AP5-01.
 
 ## 3. Consumer and implementation boundary rules
 

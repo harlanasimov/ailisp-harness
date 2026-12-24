@@ -573,7 +573,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Tool definition registry; resolved through the tool plugin or compatibility runtime key.")
+   :notes "Scope-aware tool definition registry served by :core/tool-registry with kernel root-scope :TOOL contributions and a compatibility runtime bridge.")
   (:id :tool-executor
    :contract-version "1.0"
    :status :active
@@ -594,7 +594,64 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Centralized guarded tool execution pipeline.")
+   :notes "Centralized guarded tool execution pipeline served by :core/tool-executor over :tool-registry, :security-manager, and :execution-service.")
+  (:id :builtin-tools
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-builtins"
+   :interface-system "ailh-builtins"
+   :implementation-systems ()
+   :provider-plugin :core/builtin-tools
+   :context-key :ailh-builtins/builtin-tools
+   :required-services (:tool-registry :tool-executor)
+   :optional-services (:content-store :attachment-store :execution)
+   :consumer-systems ("ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "First-party built-in tool bundle service; definitions are contributed as scoped :TOOL entries and handlers/permissions register through the guarded executor.")
+  (:id :mcp-manager
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-integrations"
+   :interface-system "ailh-integrations"
+   :implementation-systems ()
+   :provider-plugin :core/mcp
+   :context-key :ailh-integrations/mcp-manager
+   :required-services (:tool-registry :tool-executor)
+   :optional-services (:prompt-registry)
+   :consumer-systems ("ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "MCP server manager integration service preserving allow/deny filters, guarded tool installation, prompt instructions, failure isolation, and cleanup.")
+  (:id :lsp-manager
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-integrations"
+   :interface-system "ailh-integrations"
+   :implementation-systems ()
+   :provider-plugin :core/lsp
+   :context-key :ailh-integrations/lsp-manager
+   :required-services (:tool-registry :tool-executor)
+   :optional-services ()
+   :consumer-systems ("ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "LSP server manager integration service preserving navigation/edit tools, workspace boundaries, approval requirements, and cleanup.")
   (:id :model-gateway
    :contract-version "1.0"
    :status :active

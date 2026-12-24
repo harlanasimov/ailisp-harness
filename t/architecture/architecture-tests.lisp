@@ -2279,7 +2279,11 @@
                   runtime-package)
           "runtime package must export built-in core plugin factory ~A" factory))
     (dolist (descriptor-call '("AILH-CONTEXT:MAKE-PROMPT-REGISTRY-CORE-PLUGIN"
-                               "AILH-RUNTIME:MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
+                               "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
+                               "AILH-TOOLS:MAKE-TOOL-EXECUTOR-CORE-PLUGIN"
+                               "AILH-BUILTINS:MAKE-BUILTIN-TOOLS-CORE-PLUGIN"
+                               "AILH-INTEGRATIONS:MAKE-MCP-CORE-PLUGIN"
+                               "AILH-INTEGRATIONS:MAKE-LSP-CORE-PLUGIN"
                                "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"))
       (is (search descriptor-call boot-catalog)
           "built-in catalog must reference the exported factory ~A" descriptor-call))))

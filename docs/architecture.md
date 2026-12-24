@@ -190,8 +190,8 @@ ADR-0101; historical extraction stages are documented in
 | L2 Capability domain | `llm` | `src/llm/`, `src/llm/providers/` (`ailh-llm`, `ailh-llm-providers`) | `ailh-llm` owns the provider-neutral gateway; `ailh-llm-providers` is a standalone concrete-adapter system depending on `ailh-llm` (ADR-0140) |
 | L2 Capability domain | `security` | `src/security/` (`ailh-security`) | Extracted in R3-01: principal/request, policy decision with audit level, policy manager, and capability lifecycle; R3-02 adds the unified authorization/governance/approval/constraint/audit pipeline; imports only kernel/foundation protocols, no execution backend implementation |
 | L2 Capability domain | `execution` | `src/execution/core/` and `src/execution/adapters/` (`ailh-execution-core`, `ailh-execution-adapters`) | R3-01/R3-03 complete: execution-core is the protocol foundation; adapters live in the separate `ailh-execution-adapters` system and consume execution/tools/security protocols |
-| L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Definitions/guarded pipeline only; since R3-03 `ailh-tools` depends on the execution protocol, not execution adapter implementations |
-| L2 Capability domain | `builtins` | `src/builtins/` (`ailh-builtins`) | Extracted in R3-04 as a standalone system; first-party tool definitions/handlers and web config register only through public tool registry/executor APIs with no control/runtime import |
+| L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Definitions/guarded pipeline plus AP4-04 `:core/tool-registry`/`:core/tool-executor` core plugins; since R3-03 `ailh-tools` depends on the execution protocol, not execution adapter implementations |
+| L2 Capability domain | `builtins` | `src/builtins/` (`ailh-builtins`) | Extracted in R3-04 as a standalone system; first-party tool definitions/handlers and web config register only through public tool registry/executor APIs with no control/runtime import; AP4-04 adds the `:core/builtin-tools` core plugin |
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, durable memory/file session backends and handles, and the shared persistence adapter bridge; attachments live in the shared content module |
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
@@ -200,7 +200,7 @@ ADR-0101; historical extraction stages are documented in
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 474-export facade (386 core + 88 retained subagent) and responsibility-split source modules; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
 | L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
 | L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 56-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, and skill definition adapter; imports kernel/foundation, LLM, tools, agent, and session protocols only |
-| L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations |
+| L2 Capability domain | `integrations` | `src/integrations/` (`ailh-integrations`) | Keep MCP/LSP as protocol-backed integrations; AP4-04 adds `:core/mcp`/`:core/lsp` plugins and manager cleanup |
 | L2 Capability domain | `observability` | `src/observability/` (`ailh-observability`) | Extracted in R5-01: event/span/metric bridge, OTLP exporters, provenance/cost hooks, and future evaluation/quality seams; generic telemetry context remains in foundation |
 | L2 Capability domain | future `memory` (M36 / RFC-0007) | Future `src/memory/` (`ailh-memory`) | Add only through M36 after boundary gates; owner/protocol/dependency mapping in [Future RFC Module Map](future-module-map.md) |
 | L2 Capability domain | future `identity` / `governance` (M39 / RFC-0017, RFC-0018) | Future `src/identity/` (`ailh-identity`) and `src/governance/` (`ailh-governance`) | Add only through M39; authorization remains in `ailh-security` and governance stays separate; see [Future RFC Module Map](future-module-map.md) |
@@ -362,7 +362,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-json` | Shared JSON object/array model, parser/encoder, key/value conversion, and bounded JSON Schema subset validation |
 | `ailh-ir` | Shared tool-call, tool-parameter, and tool-definition model/tool IR and base validation conditions |
 | `ailh-transport` | Shared JSON-RPC 2.0 codec/client, line/Content-Length framing, process runner/process-tree cleanup, TCP socket adapter/facade, HTTP transport/curl fallback, secret redaction helpers, and transport conditions |
-| `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries |
+| `ailh-tools` | Tool validation, scope-aware registry, permissions, approval hooks, execution pipeline, sandbox policy/backends, filesystem/process boundaries; AP4-04 adds `:core/tool-registry` and `:core/tool-executor` plugins (`plugin.lisp`) |
 | `ailh-llm` | LLM model/content blocks, v2 stream events/assembler/accumulator/adapters, scope-aware provider protocol/registry, capability catalogs and provider model listing, model gateway middleware/stream/API, retry/errors, fake/recorded/replay providers |
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics |
 | `ailh-content` | Shared content identity/locator/media-type/digest contracts, artifact metadata, memory/file content stores, spill policy, base64/media helpers, immutable attachments, bounded attachment store, and content-block adapters |
@@ -378,7 +378,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-product-adapter` | Standalone application-layer orchestration product adapter (`ailh-product-adapter.asd`, `src/product-adapter/`): runtime/session state, model-tool definitions/registration, workflow descriptor loading, subagent actions, and durable product projections moved out of orchestration in R4-02 and extracted from `ailh-control.asd` in R5-02; source moved out of `src/control/` in R5-04 |
 | `ailh-context` | Pure prompt sections/scope-aware registry, workspace instructions, token budgets, compaction policy/operations, overflow classification, and artifact-to-event bridge; AP4-03 adds the `:core/prompt-registry`, `:core/workspace-instructions`, `:core/context-budgets`, `:core/context-compaction`, and `:core/context-artifacts` core plugins (`plugin.lisp`) with config specs, services, context bindings, health, and cleanup; depends on shared content contracts and protocol only |
 | `ailh-context-bridge` | Agent-side bridge: `session-log`/event protocol specializations and `context-governor` context controller; AP4-03 adds the `:core/context` plugin (`plugin.lisp`) publishing `:context-controller` over budget/policy/content services |
-| `ailh-builtins` | Built-in tool definitions/handlers, advanced execution through the `ailh-execution-core` adapter port, web config/policy over shared HTTP transport, catalog registration and permissions |
+| `ailh-builtins` | Built-in tool definitions/handlers, advanced execution through the `ailh-execution-core` adapter port, web config/policy over shared HTTP transport, catalog registration and permissions; AP4-04 adds `:core/builtin-tools` (`plugin.lisp`) publishing `:builtin-tools` and scoped definitions |
 | `ailh-control` | Standalone control host/plane/client/transport/inspect/human-command system (`src/control/`): registries, versioned control protocol/host with disjoint query/command method sets, sessions/agents/runs, live assistant/tool event bridge, separate human-command host dispatch in `host-human-command.lisp`, host service modules in `host-*.lisp`, projections/search/error-code reference/diagnostics report, approval/question roundtrips, stdio/socket transports, inspection data/renderers; consumes orchestration through `ailh-product-adapter` rather than direct `ailh-orchestration` imports |
 | `ailh-services` | Standalone application facade (`ailh-services.asd`, `src/services/`): service-owned conditions/UI error classification/control error translation, headless profiles over management composition/safe reader/directory helpers with `service-read-profile-file`, CLI attachments, `application-service` delegates over control/runtime/management/observability/product-adapter, public human-command/control-client/query-command/console facades, auth-token/protocol-version helpers, `service-format-health-report`/`service-format-plugin-report`, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
@@ -684,8 +684,8 @@ cannot satisfy or pollute a system.
 | `ailh-security` | `src/security/` | Security principals/requests, policy decisions and audit levels, thread-safe policy manager, capability issuance/delegation/revocation/validation, unified authorization/approval/governance pipeline with correlated audit records, context injection, and policy definition descriptor adapter |
 | `ailh-execution-core` | `src/execution/core/` | Execution backend protocol, profiles, usage ledger, isolation/quota plans, container/remote boundaries; consumes the `ailh-security` protocol |
 | `ailh-execution-adapters` | `src/execution/adapters/` | Terminal (`terminal.lisp`), browser/computer-use (`adapters.lisp`), worktree (`worktree.lisp`), and run-code (`run-code.lisp`) adapters plus validated configuration, executable discovery, the `advanced-execution` facade, and execution-core port methods (`advanced-protocol.lisp`); separate ASDF system above `ailh-execution-core` and `ailh-tools` |
-| `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution-core`), not adapter implementations |
-| `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), advanced execution through the `ailh-execution-core` adapter port, web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; standalone ASDF system with no control, runtime, or concrete-adapter dependency |
+| `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution-core`), not adapter implementations; AP4-04 core plugins (`plugin.lisp`) publish `:tool-registry` and `:tool-executor` with root-scope `:TOOL` attachment and runtime bridges |
+| `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), advanced execution through the `ailh-execution-core` adapter port, web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; AP4-04 core plugin (`plugin.lisp`) publishes `:builtin-tools` and contributes scoped definitions/handlers/permissions; standalone ASDF system with no control, runtime, or concrete-adapter dependency |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Standalone protocol system (`ailh-agent-protocol.asd`, depends only on kernel): run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry |
 | `ailh-agent` | `src/agent/` | Standalone agent runtime (`ailh-agent.asd`): event-sourced agent, hooks, controls, turn/step state machine, trace, and protocol implementation; no longer hosts the separately extracted protocol/codec/context/context-bridge/lifecycle systems |
 | `ailh-agent-codec` | `src/agent/codec/` | Standalone codec system (`ailh-agent-codec.asd`, depends on `ailh-agent` and shared contracts): owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry` |
@@ -695,7 +695,7 @@ cannot satisfy or pollute a system.
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent/lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
 | `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, and retained subagents (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
-| `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools |
+| `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools; AP4-04 plugins (`plugin.lisp`) publish `:mcp-manager` (root-scoped MCP tools/instructions) and `:lsp-manager` with failed-server isolation and manager-close cleanup |
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime composition root (`package`, `conditions`, `config-normalize`, `time-context`, `config`, `capabilities`, `runtime`, `agent-scope`, `runtime-report`): Profile v2 runtime config/schema, current date/time prompt context, capability registry, system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, scoped agent contribution overlays, effective config, and reports |
@@ -910,6 +910,9 @@ Load order inside `ailh-tools` is serial:
 11. `pipeline.lisp` — centralized guarded execution pipeline.
 12. `boundaries.lisp` — filesystem and process boundary helpers with sandbox,
     cancellation, timeout, and process-tree cleanup.
+13. `plugin.lisp` — AP4-04 `:core/tool-registry` and `:core/tool-executor`
+    plugins (root-scope `:TOOL` registry attachment, guarded executor config,
+    context bindings, runtime bridges, health, and cleanup).
 
 Load order inside `ailh-execution-adapters` (`src/execution/adapters/`) is serial:
 
@@ -1312,6 +1315,9 @@ Load order inside `ailh-builtins` (`src/builtins/`) is serial:
    `web_fetch`/`web_search`.
 10. `interaction.lisp` — `ask_user_question` and `read_artifact` handlers.
 11. `catalog.lisp` — built-in catalog registration and per-tool permissions.
+12. `plugin.lisp` — AP4-04 `:core/builtin-tools` plugin publishing
+    `:builtin-tools` and contributing scoped definitions with handler/permission
+    registration and owned-entry cleanup.
 
 `ailh-runtime` is a standalone ASDF system (`src/runtime/`, extracted in
 R5-02) depending on capability systems and `ailh-product-adapter`. Load order
@@ -1482,6 +1488,9 @@ Load order inside `ailh-integrations` is serial:
 16. `lsp-manager.lisp` — LSP server manager, navigation/edit tool definitions,
     pipeline handlers, workspace-root read/write path checks, approval-gated
     apply operations, diagnostics.
+17. `plugin.lisp` — AP4-04 `:core/mcp`/`:core/lsp` integration plugins
+    publishing `:mcp-manager`/`:lsp-manager` with root-scoped contributions,
+    failed-server isolation/degraded health, config matching, and close cleanup.
 
 The Emacs Lisp interface lives outside ASDF in `emacs/ailisp-harness.el` with
 tests in `emacs/ailisp-harness-test.el`. It uses protocol methods over an
@@ -1578,9 +1587,9 @@ session, or workflow logic.
   provides compiled-in manifests/descriptors with source type `:built-in`
   (distinct from external `plugin.sexp` descriptors), core bundles
   (`:core-base`, `:core-context`, `:core-storage`, `:core-tools`,
-  `:core-execution`, `:core-model`, `:core-observability`, `:core-skills`,
-  `:core-providers`; `:core-base` has twenty-seven rows and `:core-context`
-  has ten rows after AP4-03),
+  `:core-integrations`, `:core-execution`, `:core-model`, `:core-observability`,
+  `:core-skills`, `:core-providers`; `:core-base` has twenty-seven rows,
+  `:core-context` has ten rows, and `:core-tools` has eleven rows after AP4-04),
   dependency-ordered bundle assembly
   (`core-plugin-bundle-assembly`/`assemble-core-plugin-bundles`), duplicate
   detection, and `core-plugin-catalog-report` compatibility/conflict
@@ -1641,6 +1650,17 @@ session, or workflow logic.
   `:core-base` expands to twenty-seven rows, `:core-context` to ten rows, and
   the built-in catalog has thirty-five descriptors; service contracts total 47
   (46 active, 0 reserved, 1 planned).
+  AP4-04 (ADR-0169) moves `:core/tool-registry`/`:core/tool-executor` to
+  `ailh-tools` (scope-aware registry, guarded executor config/approval/sandbox
+  pipeline, context keys and runtime bridges), adds `:core/builtin-tools` in
+  `ailh-builtins` (`:builtin-tools`, scoped definitions, handler/permission
+  registration, owned-entry cleanup), and adds `:core/mcp`/`:core/lsp` in
+  `ailh-integrations` (`:mcp-manager`/`:lsp-manager`, root-scoped tools and
+  instructions, failed-server isolation/degraded health, config matching, and
+  manager close cleanup). The catalog has 38 descriptors, `:core-base` remains
+  27 rows, `:core-tools` has 11 rows, and the opt-in `:core-integrations`
+  bundle has 2 rows; service contracts total 50 (49 active, 0 reserved,
+  1 planned) with protected contracts unchanged at 23.
 - Protected service contracts and trust metadata (ADR-0161) live in
   `src/boot/service-protection.lisp` for security, execution, approval,
   policy, and session persistence. Built-in core descriptors declare their

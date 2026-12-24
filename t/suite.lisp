@@ -472,3 +472,7 @@ Return true when all tests pass."
 (def-suite :ailh-context-plugins
   :in :ailh
   :description "Context/system-prompt core plugin tests.")
+
+(def-suite :ailh-tools-integration-plugins
+  :in :ailh
+  :description "AP4-04 tools, guarded executor, built-in tools, and MCP/LSP integration plugin tests.")

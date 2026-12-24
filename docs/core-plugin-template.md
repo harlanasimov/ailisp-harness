@@ -40,6 +40,11 @@ Related documents:
 | Execution service | `ailh-execution-core` | `execution-service-core-plugin` / `make-execution-service-core-plugin` | `:core/execution-service` | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service` (protected) | `:ailh-execution-core/service` (plus runtime `:execution-service` bridge) | `:name`, `:approval-policy`, `:approval-timeout` |
 | Execution backend providers | `ailh-execution-adapters` | `execution-backend-provider-plugin` subclasses / `make-execution-local-process-backend-plugin`, `make-execution-terminal-backend-plugin`, `make-execution-browser-backend-plugin`, `make-execution-computer-backend-plugin`, `make-execution-worktree-backend-plugin` | `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` | `:core-base`, `:core-tools`, `:core-execution` | corresponding protected `:execution-backend-*` service | — | — |
 | Advanced execution | `ailh-execution-adapters` | `execution-core-plugin` / `make-execution-core-plugin` | `:core/execution` | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected) | runtime `:execution` bridge | `:workspace-root`, `:workspace-directory` |
+| Tool registry | `ailh-tools` | `tool-registry-core-plugin` / `make-tool-registry-core-plugin` | `:core/tool-registry` | `:core-base`, `:core-tools` | `:tool-registry` | `:ailh-runtime/tool-registry` (plus runtime `:tool-registry` bridge); kernel root-scope `:TOOL` attachment | — |
+| Tool executor | `ailh-tools` | `tool-executor-core-plugin` / `make-tool-executor-core-plugin` | `:core/tool-executor` | `:core-base`, `:core-tools` | `:tool-executor` | `:ailh-runtime/tool-executor` (plus runtime `:tool-executor` bridge) | `:approval-policy`, `:sandbox-mode`, `:workspace-root`, `:additional-roots`, `:allow-network-p`, `:timeout`, `:max-attempts` |
+| Built-in tools | `ailh-builtins` | `builtin-tools-core-plugin` / `make-builtin-tools-core-plugin` | `:core/builtin-tools` | `:core-tools` | `:builtin-tools` | `:ailh-builtins/builtin-tools`; scoped `:TOOL` contributions | `:workspace-root`, `:workspace-directory`, `:additional-roots`, `:shell-executable`, `:auto-register-p` |
+| MCP integration | `ailh-integrations` | `mcp-core-plugin` / `make-mcp-core-plugin` | `:core/mcp` | `:core-integrations` | `:mcp-manager` | `:ailh-integrations/mcp-manager`; root-scoped MCP tools/prompt instructions | `:servers`, `:start-p` |
+| LSP integration | `ailh-integrations` | `lsp-core-plugin` / `make-lsp-core-plugin` | `:core/lsp` | `:core-integrations` | `:lsp-manager` | `:ailh-integrations/lsp-manager`; root-scoped LSP tools | `:servers`, `:start-p` |
 
 AP3-02 preserved the original ten `:core-base` rows at delivery. AP4-01 extends
 `:core-base` to sixteen rows by replacing the content/attachment descriptors
@@ -49,7 +54,10 @@ protected security, execution usage-ledger, execution-service, and execution
 backend provider plugins. AP4-03 extends `:core-base` to twenty-seven rows and
 `:core-context` to ten rows with the prompt registry, workspace instructions,
 context budgets, compaction/spill, context artifacts, and context controller
-plugins. Pilot bundles remain opt-in (`:core-observability`, `:core-skills`,
+plugins. AP4-04 keeps `:core-base` at twenty-seven rows, expands `:core-tools`
+to eleven rows with `:core/builtin-tools`, adds the opt-in `:core-integrations`
+bundle (`:core/mcp`, `:core/lsp`), and grows the catalog to 38 descriptors.
+Pilot bundles remain opt-in (`:core-observability`, `:core-skills`,
 `:core-providers`), and storage-only composition is available through
 `:core-storage`. Rows can be disabled (`:disabled t`) or replaced (`:replace t`)
 using normal profile/patch rules; replace a memory provider row with its file
@@ -99,6 +107,35 @@ Runtime `make-runtime` prefers matching plugin service objects for workspace,
 budgets, compaction, and spill while retaining direct construction fallback;
 agent-scoped prompt registries copy only local sections so root and agent scope
 contributions remain dynamic.
+
+### 1.3 Tools, built-ins, and MCP/LSP plugin pattern (AP4-04)
+
+`ailh-tools` owns the tool registry and guarded executor plugins:
+`:core/tool-registry` reuses or creates a `tool-registry`, attaches the kernel
+root scope, installs the `:ailh-runtime/tool-registry` compatibility binding,
+and bridges the runtime capability; `:core/tool-executor` requires the
+registry, protected security manager, and execution service, validates
+approval/sandbox/workspace bounds through config specs, reuses a host-installed
+executor or builds the guarded pipeline, installs the compatibility context
+key, and bridges `:tool-executor`. Agent-scoped tool registries copy only local
+definitions so root and agent `:TOOL` contributions apply and unwind.
+
+`ailh-builtins` owns `:core/builtin-tools` (`:builtin-tools` service): start
+resolves `:tool-registry`/`:tool-executor` and optional content/attachment/
+execution services, contributes missing built-in definitions as scoped
+`:TOOL` entries, registers handlers and permissions in the guarded executor,
+preserves existing runtime registrations to avoid boot-order duplicates, and
+cleans up only entries owned by the plugin when stopped. Disabling the plugin
+preserves runtime `:builtin-tools` bundle gating.
+
+`ailh-integrations` owns `:core/mcp`/`:core/lsp` (`:mcp-manager`/
+`:lsp-manager` services): plugins require tool registry/executor services,
+start configured servers with root-scoped tools and MCP prompt instructions,
+keep per-server failures isolated in diagnostics and degraded health, preserve
+MCP allow/deny filtering and LSP edit approval/workspace guards, and close
+managers on stop/rollback to remove tools, handlers, permissions, and
+instructions. Matching plugin managers are reused by runtime when the `:mcp` or
+`:lsp` bundle is enabled; direct fallback/reload remains until AP5-01.
 
 ## 2. Implementation checklist
 
@@ -215,9 +252,11 @@ row without editing consumers.
 - `:core-base` is the default bundle; AP3-02 kept its original ten rows, AP4-01
   expanded it with the storage core/provider rows (sixteen rows), AP4-02
   expanded it with protected security/execution core and backend provider rows
-  (twenty-two rows), and AP4-03 expanded it with context/system-prompt rows
-  (twenty-seven rows). Opt-in bundles remain additive and can be selected
-  alongside `:core-base` without duplicate rows.
+  (twenty-two rows), AP4-03 expanded it with context/system-prompt rows
+  (twenty-seven rows), and AP4-04 kept `:core-base` unchanged while adding
+  `:core/builtin-tools` to `:core-tools` and optional `:core-integrations`.
+  Opt-in bundles remain additive and can be selected alongside `:core-base`
+  without duplicate rows.
 - External replacement of a built-in row requires `:replace t`; protected
   contracts additionally require manifest permissions and explicit profile
   `:trusted-plugins` authorization (ADR-0161).

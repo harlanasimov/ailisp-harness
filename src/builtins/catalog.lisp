@@ -132,23 +132,12 @@
       (otherwise
        (%builtin-error "No permission policy defined for built-in tool ~S." tool-id)))))
 
-(defun register-builtin-tools (registry executor
-                               &key workspace-root workspace-directory
-                                 (additional-roots '())
-                                 content-store
-                                 attachment-store
-                                 execution-runtime
-                                 (web-config (make-web-config))
-                                 web-transport
-                                 web-search-function
-                                 shell-executable)
-  "Register all built-in tools, handlers, and permissions in REGISTRY/EXECUTOR.
-
-Only the assembled runtime should call this; original tool definitions remain
-descriptive metadata and all execution still flows through the centralized
-tool pipeline, permissions, approval, and sandbox policy."
-  (check-type registry ailh-tools:tool-registry)
-  (check-type executor ailh-tools:tool-executor)
+(defun %builtin-registration-entries
+    (&key workspace-root workspace-directory
+          (additional-roots '())
+          content-store attachment-store execution-runtime
+          (web-config (make-web-config))
+          web-transport web-search-function shell-executable)
   (check-type web-config web-config)
   (let* ((workspace-root
            (%canonical-workspace-directory
@@ -197,15 +186,51 @@ tool pipeline, permissions, approval, and sandbox policy."
     (unless (typep effective-attachment-store 'attachment-store)
       (%builtin-error "Attachment store must satisfy ATTACHMENT-STORE, got ~S."
                       effective-attachment-store))
-    (dolist (definition (%builtin-definitions) registry)
-      (let* ((tool-id (tool-definition-id definition))
-             (handler (getf handlers tool-id)))
-        (unless handler
-          (%builtin-error "Missing built-in handler for tool ~S." tool-id))
-        (tool-registry-register registry definition)
-        (tool-executor-register executor tool-id handler)
-        (tool-executor-register-permission
-         executor
-         (%builtin-permission-for tool-id read-roots write-roots
-                                  shell workspace-root effective-execution))))
-))
+    (loop for definition in (%builtin-definitions)
+          for tool-id = (tool-definition-id definition)
+          for handler = (getf handlers tool-id)
+          do (unless handler
+               (%builtin-error "Missing built-in handler for tool ~S." tool-id))
+             collect (list :tool-id tool-id
+                           :definition definition
+                           :handler handler
+                           :permission
+                           (%builtin-permission-for
+                            tool-id read-roots write-roots
+                            shell workspace-root effective-execution)))))
+
+(defun register-builtin-tools (registry executor
+                               &key workspace-root workspace-directory
+                                 (additional-roots '())
+                                 content-store
+                                 attachment-store
+                                 execution-runtime
+                                 (web-config (make-web-config))
+                                 web-transport
+                                 web-search-function
+                                 shell-executable)
+  "Register all built-in tools, handlers, and permissions in REGISTRY/EXECUTOR.
+
+Only the assembled runtime should call this; original tool definitions remain
+descriptive metadata and all execution still flows through the centralized
+tool pipeline, permissions, approval, and sandbox policy."
+  (check-type registry ailh-tools:tool-registry)
+  (check-type executor ailh-tools:tool-executor)
+  (dolist (entry
+           (%builtin-registration-entries
+            :workspace-root workspace-root
+            :workspace-directory workspace-directory
+            :additional-roots additional-roots
+            :content-store content-store
+            :attachment-store attachment-store
+            :execution-runtime execution-runtime
+            :web-config web-config
+            :web-transport web-transport
+            :web-search-function web-search-function
+            :shell-executable shell-executable)
+           registry)
+    (tool-registry-register registry (getf entry :definition))
+    (tool-executor-register executor (getf entry :tool-id)
+                            (getf entry :handler))
+    (tool-executor-register-permission executor
+                                       (getf entry :permission))))
