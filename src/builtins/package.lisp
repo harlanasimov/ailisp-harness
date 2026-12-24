@@ -217,5 +217,4 @@
    #:builtin-tools-service-registered-p
    #:builtin-tools-service-report
    #:builtin-tools-core-plugin
-   #:make-builtin-tools-core-plugin
-   #:make-builtins-core-plugin))
+   #:make-builtin-tools-core-plugin))

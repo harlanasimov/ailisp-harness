@@ -130,10 +130,6 @@ or rollback. Per-server failures remain isolated in diagnostics."))
                              :version
                              +mcp-manager-service-contract-version+))))
 
-(defun make-mcp-integration-core-plugin (&rest arguments)
-  "Compatibility alias for MAKE-MCP-CORE-PLUGIN."
-  (apply #'make-mcp-core-plugin arguments))
-
 (defmethod plugin-initialize ((plugin mcp-core-plugin) context)
   (declare (ignore plugin context))
   nil)
@@ -283,10 +279,6 @@ permissions) on stop or rollback."))
                  (list (list :id :lsp-manager
                              :version
                              +lsp-manager-service-contract-version+))))
-
-(defun make-lsp-integration-core-plugin (&rest arguments)
-  "Compatibility alias for MAKE-LSP-CORE-PLUGIN."
-  (apply #'make-lsp-core-plugin arguments))
 
 (defmethod plugin-initialize ((plugin lsp-core-plugin) context)
   (declare (ignore plugin context))

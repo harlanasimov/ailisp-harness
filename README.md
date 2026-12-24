@@ -7,27 +7,20 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.3.1`. Milestones M0–M25.5 are complete, together with the first
-productization wrap-up (E2E acceptance, performance/stability baseline, user
-docs), optional live acceptance, market-data MCP health checks, English RFC
-documentation, and the architecture modernization foundation (M26–M35: shared
-IR, JSON/transport primitives, declarative configuration schema, event
-registry/platform primitives, the application service layer with decomposed
-control/CLI transports, the model gateway with telemetry/correlation
-instrumentation, unified execution backends with an explicit Security Manager,
-persistence/checkpoints/recovery with runtime leases, agent runtime/plugin
-lifecycle completion with capability provider registration, and explicit
-orchestration modules with hierarchical budgets, durable supervision, handoffs,
-task scheduling, versioned DAG workflows, RFC-0002 multimodal content blocks,
-RFC-0003 task lifecycle, RFC-0005 agent groups/coordination strategies,
-result aggregation, versioned shared blackboards, Security Manager/budget-
-feedback-aware selection, durable group/blackboard/coordination-run projection
-and crash recovery, and RFC-0006 capability lifecycle, execution-backend usage
-ledger/backend budgets, isolation/quota plans, and container/remote-worker
-adapter boundaries). See
-[Roadmap](docs/roadmap.md) and [Release notes](docs/release-notes.md) for
-details.
-
+Version `0.3.1` (with subsequent work tracked in [CHANGELOG.md](CHANGELOG.md)
+and [Release notes](docs/release-notes.md)). Milestones M0–M35 are complete,
+and the All-Plugin Architecture migration **AP0–AP6 is complete**: the
+capability-free bootstrap host composes layered profiles into a service-driven
+plugin tree, 44 built-in core plugin descriptors and 11 core bundles provide
+replaceable capabilities behind 55 active service contracts (23 protected), and
+every shipped example profile uses `:plugin-bundles`/`:plugins` rows. The
+All-Plugin work also adds protected-service enforcement, session plugin
+composition recording/replay validation, lifecycle fault-injection coverage,
+deterministic performance baselines and scoped service caching, and consolidated
+architecture compliance gates (dependency/host allowlists, direct-constructor
+check, core plugin contract matrix, and tree boot matrix). See
+[Roadmap](docs/roadmap.md), [All-Plugin Architecture Roadmap](docs/all-plugin-architecture-roadmap.md),
+and [Release notes](docs/release-notes.md) for details.
 ## Product scope
 
 This is an early-version personal Agent platform focused on session-level chat.
@@ -73,6 +66,11 @@ documented partial and deferred areas; see
 - **Durable sessions and observability:** file-backed session generations and
   journals, projections, search, replay, fork/export, control protocol,
   headless NDJSON events, diagnostics, and OTLP/HTTP logs, traces, and metrics.
+- **All-Plugin runtime composition:** capability-free bootstrap host, built-in
+  core plugin catalog and bundles, layered profile plugin tree, service-driven
+  activation/replacement/disable/rollback, protected contracts, session
+  composition recording, plugin contributions scoped per agent, and reviewed
+  compatibility/deprecation adapters.
 - **Interfaces:** headless CLI, interactive TUI/REPL, Emacs interface, stdio/
   loopback TCP control services, ACP and SDK JSON-RPC stdio adapters, and a
   single-user remote control client.
@@ -387,14 +385,13 @@ keys in the profile or wrapper file.
 ./scripts/check.sh              # Full quality gate
 ```
 
-Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
-19774 FiveAM checks (19772 pass, 2 opt-in live-provider skips), 7 Emacs ERT
-tests, coverage gate (66.9%), and reproducible release checks. The suite
-includes focused acceptance, live-acceptance, market-MCP health, docs
-consistency, repository compliance, property, portability, stress, and
-M32–M35 checks. Test reports are written to `build/reports/` and coverage
-reports to `coverage/`; CI uploads them as `test-reports` and
-`coverage-report` artifacts.
+Current baseline: `./scripts/check.sh` passes with zero compiler warnings and
+32734 FiveAM checks (32732 pass, 2 opt-in live-provider skips, 0 fail), 7 Emacs ERT tests, coverage gate (67.7%), benchmark/stability, and reproducible release checks. The suite includes focused acceptance, live-acceptance,
+market-MCP health, docs consistency, repository compliance, property,
+portability, stress, M32–M35, security review, lifecycle fault-injection,
+performance caching, and AP6-05 consolidated compliance checks. Test reports are
+written to `build/reports/` and coverage reports to `coverage/`; CI uploads them
+as `test-reports` and `coverage-report` artifacts.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 
@@ -440,6 +437,9 @@ ailisp-harness/
 | [Architecture](docs/architecture.md) | Current layers, module responsibilities, boundaries, contracts, package map, and subsystem reference |
 | [Security review and threat model](docs/security-review.md) | AP6-03 assets, trust boundaries, protected services, plugin trust, manifest safety, redaction, profile overrides, and tool/execution boundaries |
 | [Architecture history](docs/architecture-history.md) | Historical M0–M35 milestone notes and R1–R6 refactoring/cleanup logs |
+| [All-Plugin Architecture Roadmap](docs/all-plugin-architecture-roadmap.md) | AP0–AP6 architecture migration delivery record and exit gates |
+| [All-Plugin System Inventory](docs/all-plugin-system-inventory.md) | System/package roles, service contracts, and compatibility boundaries |
+| [All-Plugin Compatibility Matrix](docs/all-plugin-compatibility-matrix.md) | Frozen compatibility/adaptation decisions and migration policy |
 | [RFC-0001–RFC-0006 core status](docs/rfc-0001-0006-core-status.md) | Current code audit: implemented core, partial and deferred RFC areas |
 | [Persistence backends](docs/persistence-backends.md) | Optional SQLite/PostgreSQL storage plan |
 | [Architecture decisions](docs/architecture-decisions.md) | Design rationale and trade-offs |
@@ -490,6 +490,11 @@ ailisp-harness/
   [RFC core status](docs/rfc-0001-0006-core-status.md).
 - Local auth is a single-user bearer token; there is no TLS, multi-user
   authorization, or Web Remote API (ACP/SDK adapters are local stdio only).
+- Legacy flat profile composition keys, plugin-directory discovery, and
+  `runtime-capability-plugin` remain accepted through compatibility adapters
+  with warning-only deprecation diagnostics; removal requires the documented
+  AP5-04 conditions (ADR, compatibility-matrix update, versioned breaking
+  change, migration guide, and elapsed migration window).
 - Live acceptance is opt-in, needs user credentials and a user-configured
   market-data MCP; no vendor market-data adapter is bundled, and price estimates
   are local estimates rather than provider invoices. Never put secrets in

@@ -324,7 +324,5 @@
    #:lsp-manager-matches-configs-p
    #:mcp-core-plugin
    #:make-mcp-core-plugin
-   #:make-mcp-integration-core-plugin
    #:lsp-core-plugin
-   #:make-lsp-core-plugin
-   #:make-lsp-integration-core-plugin))
+   #:make-lsp-core-plugin))

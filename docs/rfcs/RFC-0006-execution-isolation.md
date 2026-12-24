@@ -1,6 +1,7 @@
 # RFC-0006: Execution Backend and Security Isolation
 
 - **Status:** Draft
+- **Implementation status:** Core implemented with documented partial/deferred areas (see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md))
 - **Version:** 0.1.0
 - **Target Implementation:** Common Lisp / SBCL
 - **Architecture:** Capability-based Security + Isolated Execution Backends

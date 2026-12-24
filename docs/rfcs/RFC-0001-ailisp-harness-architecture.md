@@ -3,7 +3,7 @@
 **Title:** AILisp Harness — Architecture and Runtime Specification  
 **RFC:** 0001  
 **Version:** 0.1.0  
-**Status:** Proposed  
+**Status:** Accepted — Core implemented (see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md))
 **Date:** 2026-12-22  
 **Language:** Common Lisp  
 **Primary Implementation:** SBCL  
@@ -2733,5 +2733,5 @@ The long-term objective is to create a system in which humans and AI Agents can 
 **End of RFC-0001**
 
 **Version:** 0.1.0  
-**Status:** Proposed  
+**Status:** Accepted — Core implemented
 **Next Milestone:** RFC-0002 — Model Gateway and Provider Protocol

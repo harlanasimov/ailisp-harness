@@ -55,7 +55,25 @@
           (find-symbol name alias)
         (declare (ignore alias-symbol))
         (is (not (eq :external alias-status))
-            "compatibility re-export ~A from ~A must be removed" name alias)))))
+            "compatibility re-export ~A from ~A must be removed" name alias))))
+  (dolist (spec '(("MAKE-CORE-PROMPT-REGISTRY-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-CONTENT-STORE-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-ATTACHMENT-STORE-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-SECURITY-MANAGER-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-EXECUTION-SERVICE-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-EXECUTION-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-TOOL-REGISTRY-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-TOOL-EXECUTOR-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-MODEL-GATEWAY-PLUGIN" :ailh-runtime)
+                  ("MAKE-CORE-AGENT-MANAGER-PLUGIN" :ailh-runtime)
+                  ("MAKE-BUILTINS-CORE-PLUGIN" :ailh-builtins)
+                  ("MAKE-MCP-INTEGRATION-CORE-PLUGIN" :ailh-integrations)
+                  ("MAKE-LSP-INTEGRATION-CORE-PLUGIN" :ailh-integrations)))
+    (destructuring-bind (name package) spec
+      (multiple-value-bind (symbol status) (find-symbol name package)
+        (declare (ignore symbol))
+        (is (null status)
+            "dead compatibility factory ~A::~A must be removed" package name)))))
 
 (test shared-config-schema-system-boundaries
   (let ((foundation-deps (%direct-system-dependencies "ailh-foundation"))
@@ -2279,9 +2297,9 @@
                        "MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
                        "MAKE-CORE-MODEL-GATEWAY-PLUGIN"
                        "MAKE-CORE-AGENT-MANAGER-PLUGIN"))
-      (is (search (string-downcase (concatenate 'string "#:" factory))
-                  runtime-package)
-          "runtime package must export built-in core plugin factory ~A" factory))
+      (is (not (search (string-downcase (concatenate 'string "#:" factory))
+                       runtime-package))
+          "dead compatibility factory ~A must be removed from runtime" factory))
     (dolist (descriptor-call '("AILH-CONTEXT:MAKE-PROMPT-REGISTRY-CORE-PLUGIN"
                                "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
                                "AILH-TOOLS:MAKE-TOOL-EXECUTOR-CORE-PLUGIN"

@@ -23,7 +23,7 @@ Related documents:
 AILisp Harness already has a substantial plugin foundation: explicit plugin
 lifecycle, manifests, dependency/version validation, services, effects, scopes,
 typed events, layered profiles, a local plugin store, and runtime capability
-registration. The remaining architectural gap is composition:
+registration. Before AP0, the composition gaps were:
 
 - `services` and `runtime` still act as the fixed composition root;
 - `agent`, `tools`, `session`, `persistence`, `security`, `execution`, and
@@ -38,6 +38,11 @@ The target architecture is:
 > Except for the minimal bootstrap host, protocol/service-definition libraries,
 > kernel/platform/foundation code, every product capability is provided by a
 > plugin in a service-driven plugin tree.
+
+**Delivery status (AP6-06):** all AP0–AP6 tasks are `Done`; the target
+composition model is the production path. The historical gap description below
+records the pre-AP0 baseline, and the delivered blocks in this document remain
+the task-by-task record.
 
 This document uses the provisional workstream identifiers **AP0–AP6** so it
 does not consume or renumber the existing product milestones M36–M40. If the
@@ -133,7 +138,7 @@ logic.
 ### Milestone gates and freeze rule
 
 Each milestone ends with an explicit exit gate. Do not start a task whose
-dependency is not `Done`. During AP0–AP6, new product behavior must not be
+dependency is not `Done`. Throughout the AP migration (AP0–AP6), new product behavior must not be
 added by directly constructing capability implementations in `runtime`,
 `services`, or other consumers; new wiring goes through the kernel service,
 plugin tree, or an explicit compatibility adapter.
@@ -636,6 +641,35 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP6-06:
+
+- Removed dead transitional All-Plugin compatibility factories with no runtime
+  callers: the ten `make-core-*` capability factory exports from `ailh-runtime`,
+  `make-builtins-core-plugin` from `ailh-builtins`, and
+  `make-mcp-integration-core-plugin` / `make-lsp-integration-core-plugin` from
+  `ailh-integrations`. Built-in catalog descriptors already reference domain
+  plugin factories; architecture guards assert the removed symbols stay absent.
+  Legacy profile composition inputs, plugin-directory discovery, and
+  `runtime-capability-plugin` remain active compatibility adapters under the
+  AP5-04 policy because the documented removal conditions (versioned breaking
+  change, ADR, migration guide, elapsed migration window) still apply.
+- Refreshed the RFC implementation audit in `docs/rfc-0001-0006-core-status.md`
+  and `docs/rfcs/README.md` with per-RFC status, implementation locations,
+  verification suites, deferred areas, and All-Plugin completion status; updated
+  RFC-0001–RFC-0006 implementation status headers (RFC-0004 now records AP0–AP6
+  delivered), README current status/limitations, user/developer guides,
+  architecture/configuration/compatibility docs, roadmap, inventory, package
+  dependencies, architecture baseline, release notes, and changelog. No
+  unresolved TODO/FIXME markers remain in production source, scripts, or tests
+  (`:TODO_WRITE` is a model-facing tool identifier).
+- Ran the full final quality gate: `./scripts/check.sh` passes with zero
+  compiler warnings, 32734 FiveAM checks (32732 pass, 2 opt-in live-provider skips, 0 fail), 7 Emacs ERT tests, documentation consistency, benchmark/stability, coverage
+  (67.7%), and reproducible release checks. Production metrics become 39
+  packages, 217 edges, 0 cycles, 5918 exports (`ailh-runtime` 171,
+  `ailh-builtins` 59, `ailh-integrations` 185; `ailh-boot` 149), 453 source
+  files, and 126319 lines; service contracts remain 55 active with 23 protected.
+- Added ADR-0183.
+
 Delivered AP6-05:
 
 - Added `t/architecture/all-plugin-compliance-tests.lisp` (suite
@@ -1071,7 +1105,7 @@ Delivered AP4-04:
   built-in registration skips duplicate work when plugin tools are already
   present and preserves `:builtin-tools` bundle gating; matching plugin MCP/LSP
   managers are reused when their runtime bundles are enabled, while direct
-  manager creation and reload remain compatibility paths until AP5-01.
+  manager creation and reload remained compatibility paths at AP4-04 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
 - Expanded the built-in catalog to 38 descriptors, added the opt-in
   `:core-integrations` bundle (`:core/mcp`, `:core/lsp`), expanded `:core-tools`
   to 11 rows with `:core/builtin-tools`, and kept `:core-base` at 27 rows.
@@ -1375,7 +1409,7 @@ Goal: make the all-plugin architecture production-ready and enforceable.
 | AP6-03 | Complete the security review and threat model: protected services, external plugin trust, manifest parsing safety, secret redaction, profile overrides, and tool/execution boundaries. | P0 | M | AP4, AP5 | Security review exists; malicious or misconfigured plugin tests fail closed; no untrusted bypass of protected contracts. | Done |
 | AP6-04 | Establish performance baselines and caching strategy for startup, plugin-tree resolution, scoped service lookup, and agent hot paths; ensure no significant regression. | P1 | S | AP5 | `./scripts/bench.sh` baseline exists; service-resolution caching is tested for replacement/disposal; benchmark gate passes. | Done |
 | AP6-05 | Consolidate architecture compliance tests: dependency guards, host allowlist, no-direct-constructor checks, plugin/service contract compliance, and tree boot matrix. | P0 | S | AP5 | Violations fail automatically in `./scripts/check.sh`; all core plugins have contract tests. | Done |
-| AP6-06 | Remove dead legacy paths and TODOs; update roadmap, release notes, changelog, architecture, RFC status, and developer/user documentation; run the full quality gate. | P1 | M | AP6-01, AP6-02, AP6-03, AP6-04, AP6-05 | Zero compiler warnings; FiveAM, Emacs, CLI, docs, coverage, benchmark, and release checks pass; no stale architecture claims remain. | Planned |
+| AP6-06 | Remove dead legacy paths and TODOs; update roadmap, release notes, changelog, architecture, RFC status, and developer/user documentation; run the full quality gate. | P1 | M | AP6-01, AP6-02, AP6-03, AP6-04, AP6-05 | Zero compiler warnings; FiveAM, Emacs, CLI, docs, coverage, benchmark, and release checks pass; no stale architecture claims remain. | Done |
 
 Exit gate AP6:
 

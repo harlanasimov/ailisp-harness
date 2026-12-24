@@ -218,8 +218,8 @@ Runtime capability bridges preserve legacy `:model-gateway`, `:content-store`,
 resolution without reverse dependencies; runtime workspace/budget/compaction/
 spill, agent loop/manager resolution, matching MCP/LSP manager resolution, and
 skill catalog/workflow registry/subagent manager/orchestration runtime
-resolution prefer plugin services and retain direct construction fallback
-until AP5-01.
+resolution prefer plugin services and retain reviewed direct-construction
+compatibility fallback (AP6-05 allowlist).
 
 ## 3. Consumer and implementation boundary rules
 

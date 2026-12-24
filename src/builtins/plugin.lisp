@@ -240,10 +240,6 @@ owned by the plugin."))
                                :version
                                +builtin-tools-service-contract-version+)))))
 
-(defun make-builtins-core-plugin (&rest arguments)
-  "Compatibility alias for MAKE-BUILTIN-TOOLS-CORE-PLUGIN."
-  (apply #'make-builtin-tools-core-plugin arguments))
-
 (defmethod plugin-initialize ((plugin builtin-tools-core-plugin) context)
   (declare (ignore plugin context))
   nil)

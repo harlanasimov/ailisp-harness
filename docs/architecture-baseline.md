@@ -59,17 +59,18 @@ all-plugin examples/documentation migration (ADR-0177), session plugin
 composition recording (ADR-0178), lifecycle fault-injection hardening
 (ADR-0179), the security review/manifest bounds/protected-service/dump
 redaction change (ADR-0180), the performance baselines/scoped service caching
-change (ADR-0181), and the consolidated All-Plugin compliance gates change
-(ADR-0182) from the current production tree:
+change (ADR-0181), the consolidated All-Plugin compliance gates change
+(ADR-0182), and the AP6-06 architecture closeout/dead-factory cleanup
+(ADR-0183) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 39 |
 | Package dependency edges | 217 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5931 |
+| Total exported symbols | 5918 |
 | Production Lisp source files | 453 |
-| Production Lisp source | 126420 |
+| Production Lisp source | 126319 |
 
 ## 3. Per-package export counts
 
@@ -87,9 +88,9 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-tools` | 227 |
 | `ailh-control` | 230 |
 | `ailh-services` | 190 |
-| `ailh-integrations` | 187 |
+| `ailh-integrations` | 185 |
 | `ailh-platform` | 180 |
-| `ailh-runtime` | 181 |
+| `ailh-runtime` | 171 |
 | `ailh-security` | 175 |
 | `ailh-agent-lifecycle` | 172 |
 | `ailh-session` | 184 |
@@ -107,7 +108,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
 | `ailh-management` | 62 |
-| `ailh-builtins` | 60 |
+| `ailh-builtins` | 59 |
 | `ailh-skills` | 58 |
 | `ailh-llm-providers` | 56 |
 | `ailh-protocols` | 47 |
@@ -397,7 +398,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP6-05; originally captured at AP0-03):
+Latest baseline (refreshed at AP6-06; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -416,9 +417,9 @@ Latest baseline (refreshed at AP6-05; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5931 |
+| Total exported symbols | 5918 |
 | Production Lisp source files | 453 |
-| Production Lisp source lines | 126420 |
+| Production Lisp source lines | 126319 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -539,8 +540,7 @@ production lines (`ailh-persistence` 382 to 390, `ailh-session` 144 to 167,
 reserved, and 2 planned; boundary and service-contract violations remain 0.
 The file persistence provider uses file-backed state/checkpoint/definition/
 outbox/inbox/idempotency/reconciliation stores while its event store remains
-memory-backed; runtime/host direct storage construction remains a transitional
-compatibility fallback until AP5-01.
+memory-backed; runtime/host direct storage construction remained a compatibility fallback at AP4-01 delivery; AP5-01 later routed production profile boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
 
 AP4-02 adds `src/security/plugin.lisp`, `src/execution/core/plugin.lisp`,
 `src/execution/adapters/plugin.lisp`, and
@@ -557,8 +557,7 @@ to 372, `ailh-execution-adapters` 130 to 149). `:core-base` expands to 22 rows
 and the built-in catalog to 30 descriptors; boundary and service-contract
 violations remain 0. Fail-closed policy, approval, capability, audit,
 execution-ledger, and backend-provider behavior is covered by the new suite;
-direct runtime/host construction of security, execution, and backend services
-remains a transitional compatibility fallback until AP5-01.
+direct runtime/host construction of security, execution, and backend services remained a compatibility fallback at AP4-02 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
 
 AP4-03 adds `src/agent/context/plugin.lisp`,
 `src/agent/context-bridge/plugin.lisp`, and
@@ -575,8 +574,7 @@ cycles, `ailh-context-bridge` now imports the kernel plugin API) with exports
 service-contract violations remain 0. Prompt scope apply/unwind, runtime
 context service preference with compatibility fallback, effective prompt
 diagnostics, plugin lifecycle cleanup, and clean shutdown are covered by the
-new suite; runtime direct construction of workspace/budget/policy objects
-remains a compatibility fallback until AP5-01.
+new suite; runtime direct construction of workspace/budget/policy objects remained a compatibility fallback at AP4-03 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
 
 AP4-04 adds `src/tools/plugin.lisp`, `src/builtins/plugin.lisp`, and
 `src/integrations/plugin.lisp`. Tool registry/guarded executor, built-in tool
@@ -593,8 +591,7 @@ Scoped tool contribution apply/unwind, guarded executor approval/sandbox
 configuration, built-in plugin disable/runtime bundle gating, MCP filtering and
 failed-server isolation, LSP tool guards, runtime manager reuse, and clean
 shutdown are covered by `t/plugins/tools-integration-plugin-tests.lisp` (suite
-`:ailh-tools-integration-plugins`); runtime direct tool/built-in/MCP/LSP
-construction and reload remain compatibility fallbacks until AP5-01.
+`:ailh-tools-integration-plugins`); runtime direct tool/built-in/MCP/LSP construction and reload remained compatibility fallbacks at AP4-04 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
 
 AP4-05 adds `src/agent/plugin.lisp`, `src/agent/lifecycle/plugin.lisp`, and
 `t/plugins/agent-core-plugin-tests.lisp` (suite `:ailh-agent-plugins`). Agent
@@ -613,8 +610,7 @@ service-contract violations remain 0. Stable protocol delegation, alternate
 loop mount with a protocol-only runtime, service/context/runtime bridge
 publication, managed lifecycle/pause/resume/checkpoint/recovery,
 disabled-manager fallback, and clean shutdown are covered by the new suite;
-concrete `make-agent`/`run-agent` and direct manager/registry fallbacks remain
-compatibility paths until AP5-01.
+concrete `make-agent`/`run-agent` and direct manager/registry fallbacks remained compatibility paths at AP4-05 delivery; AP5-01 later routed production boot through plugin services and left reviewed fallbacks under the AP6-05 allowlist.
 
 AP4-06 adds `src/workflow/plugin.lisp`, `src/orchestration/plugin.lisp`,
 `src/product-adapter/plugin.lisp`, and `t/plugins/orchestration-core-plugin-tests.lisp`
@@ -808,6 +804,18 @@ production source files and 126420 production lines; service contracts remain
 55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
 boundary/service-contract violations.
 
+AP6-06 removes dead transitional compatibility factories with no production
+callers (ten `make-core-*` runtime exports, `make-builtins-core-plugin`,
+`make-mcp-integration-core-plugin`, and `make-lsp-integration-core-plugin`),
+updates RFC/roadmap/user/developer/release documentation and the complete
+RFC-0001–RFC-0006 audit, and runs the final quality gate. No packages, edges,
+or service contracts change. The graph becomes 39 packages, 217 edges, and 0
+cycles with 5918 exports (`ailh-runtime` 181 to 171, `ailh-builtins` 60 to 59,
+`ailh-integrations` 187 to 185; `ailh-boot` 149) across 453 production source
+files and 126319 production lines; service contracts remain 55 (55 active, 0
+reserved, 0 planned) with 23 protected contracts and 0 boundary/service-
+contract violations.
+
 AP6-05 consolidates architecture compliance in
 `t/architecture/all-plugin-compliance-tests.lisp` (suite
 `:ailh-all-plugin-compliance`): reviewed host/role allowlist equality and
@@ -823,12 +831,13 @@ The graph remains 39 packages, 217 edges, and 0 cycles with 5931 exports across
 remain 55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
 boundary/service-contract violations.
 
-The guard currently uses the transitional host/application boundary for
-`ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin
-packages must not import them while AP4/AP5 move them into their target core
-plugin roles. The role map is updated together with any intentional system
-split or target-role change. Direct construction sites remain mapped in the
-[All-Plugin System and Contract Inventory](all-plugin-system-inventory.md);
+The guard uses the reviewed host/application allowlist (including
+`ailh-control` and `ailh-product-adapter`); capability, protocol, and plugin
+packages must not import these packages. The role map is updated together with
+any intentional system split or target-role change. Direct construction sites
+remain mapped in the
+[All-Plugin System and Contract Inventory](all-plugin-system-inventory.md) and
+enforced by the AP6-05 constructor allowlist;
 AP0-03 records the boundary baseline and runtime guard, while construction-site
 removal proceeds under AP3–AP5.
 

@@ -257,6 +257,10 @@ bootstrap diagnostics as `:deprecation-policy`.
 
 - **Status/migration window:** `:deprecated`, starting at AP5-04, with earliest
   removal at AP6-06 and at least one published minor release after AP5-04.
+  AP6-06 keeps these adapters active because the full removal conditions
+  (versioned breaking change, ADR, compatibility-matrix update, migration
+  guide, and elapsed migration window) still apply; new profiles must use
+  `:plugin-bundles`/`:plugins` rows.
 - **Removal conditions:** all shipped examples/templates/docs use `:plugins`
   rows and `:plugin-bundles`/`:disabled-plugin-bundles`; every legacy field has
   a tested replacement; a versioned replacement exists for

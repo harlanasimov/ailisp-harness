@@ -44,11 +44,11 @@ It aims to be a production-oriented agent runtime with:
 
 ### All-Plugin Architecture target (ADR-0155)
 
-[ADR-0155](architecture-decisions.md) adopts an All-Plugin Architecture as the
-target runtime composition model, tracked by the
-[All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md).
-The current layered view below is the transitional implementation; the target
-boundaries are:
+[ADR-0155](architecture-decisions.md) adopts the All-Plugin Architecture as the
+runtime composition model; the migration tracked by the
+[All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md)
+is complete. The layered module view below remains the implementation boundary
+map; the composition boundaries are:
 
 | Role | Plugin? | Responsibility |
 | --- | --- | --- |
@@ -58,19 +58,18 @@ boundaries are:
 | Extension plugins | Yes | Provide optional capabilities or alternate provider implementations through the same kernel plugin lifecycle. |
 
 A plugin is a runtime composition and lifecycle unit, not every ASDF system,
-function, or macro. During AP0–AP6, existing layered modules remain valid
-implementation libraries behind plugin wrappers; new code must not add direct
-capability construction in `runtime`, `services`, or consumers. AP2-01
-introduces the capability-free `ailh-boot` bootstrap host system
-(ADR-0157); `services/profile` and CLI mode entry points launch host modes
-through it. AP2-02 adds the built-in core plugin catalog, descriptor source
-types, duplicate/conflict diagnostics, and core bundle assembly (ADR-0158).
-AP2-03 adds layered profile plugin rows and the effective plugin tree
-(ADR-0159); AP2-04 routes all host modes through bootstrap host composition and
-host-service resolution with owned-host shutdown cleanup (ADR-0160). Protected
-security/execution/approval/policy/session-persistence contracts and durable
-session composition recording are mandatory target constraints; compatibility
-surfaces remain preserved unless an ADR and migration path change them. AP6-03
+function, or macro. AP0–AP6 delivered the capability-free `ailh-boot` bootstrap
+host (ADR-0157), the built-in core plugin catalog, descriptor source types, and
+core bundle assembly (ADR-0158), layered profile plugin rows and the effective
+plugin tree (ADR-0159), host composition/host-service resolution with
+owned-host shutdown cleanup (ADR-0160), protected service contracts and
+trust/permission validation (ADR-0161), and fail-fast boot diagnostics
+(ADR-0162). Layered ASDF modules remain the implementation libraries behind
+built-in core plugin wrappers and service contracts; production entry points
+resolve plugin services through the bootstrap host, and direct construction is
+restricted to reviewed canonical/plugin/compatibility-fallback sites covered by
+the AP6-05 allowlist. Compatibility surfaces remain preserved unless an ADR and
+migration path change them. AP6-03
 completes the security review and threat model in
 [Security review](security-review.md): protected-service enforcement covers
 scope/direct registry paths, manifest parsing is byte/depth/cycle bounded,
@@ -90,6 +89,9 @@ re-resolved per request. AP6-05 consolidates architecture compliance in
 AST-based direct-constructor allowlist, the built-in core plugin contract-test
 matrix, and the core-bundle/shipped-profile tree boot matrix, alongside the
 boundary checker's reviewed host allowlist output and duplicate-role guard.
+AP6-06 removes dead transitional compatibility factories, refreshes the RFC
+implementation audit and roadmap/user/developer/release documentation, and
+records the final quality-gate baseline.
 
 ### Product positioning and current core scope
 
@@ -165,10 +167,10 @@ clause of every RFC is complete.
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-The layered view above describes the current transitional implementation. Under
-ADR-0155/AP0–AP6, replaceable product capabilities move behind built-in core
-plugins and a bootstrap host while these module and protocol boundaries remain
-the implementation substrate during migration; see the
+The layered view above remains the implementation boundary map after
+ADR-0155/AP0–AP6: replaceable product capabilities are composed as built-in
+core plugins through the bootstrap host and service contracts while these
+module and protocol boundaries remain the implementation substrate; see the
 [All-Plugin Architecture target (ADR-0155)](#all-plugin-architecture-target-adr-0155).
 
 The kernel is the foundation: it must remain independent of any specific
@@ -406,7 +408,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-application` | Standalone application service implementation adapters (`ailh-application.asd`, `src/application/`): profile provider/routing installation, session backend factories and session-handle analytics, OTLP session export, multimodal attachment ingestion, orchestration plan/todo/goal/job adapters, and persistence recovery setup; exposes adapter errors translated by `ailh-services` into service conditions and depends only on concrete capability/provider packages |
 | `ailh-protocols` | Standalone protocol adapters (`ailh-protocols.asd`, `src/protocols/`): JSON/control wire conversion and event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, ACP stdio server over public services |
 | `ailh-observability` | Session-event span/metric/log bridge, OTLP/HTTP JSON exporter, payload/batch construction, provenance/cost records and hooks, export/hook conditions, future evaluation/quality seams |
-| `ailh-runtime` | Standalone runtime host assembly coordinator (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), compatibility capability registry bridge, kernel service-contract resolution and runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, per-agent child scope/context and preset overrides, effective config/diagnostics (including tracked agents), agent disposal, and compatibility built-in core capability plugin factories referenced by the bootstrap catalog |
+| `ailh-runtime` | Standalone runtime host assembly coordinator (`ailh-runtime.asd`, `src/runtime/`): registers runtime schema domains, Profile v2 runtime config/schema and normalization (delegating generic helpers to foundation), compatibility capability registry bridge/fallback, kernel service-contract resolution and runtime assembly, built-in/MCP/LSP tool and context wiring, default agent factory, per-agent child scope/context and preset overrides, effective config/diagnostics (including tracked agents), and agent disposal; dead transitional `make-core-*` capability plugin factories were removed in AP6-06 |
 | `ailh-management` | Standalone management plane (`ailh-management.asd`, `src/management/`): profile schema registration, `default-profile-path` for opt-in XDG profile discovery, shared `config-layer`-based layered profile composition via `resolve-config-layers`, kernel configuration protocol implementation on `profile-composition`, bundles/health reports, local plugin store/management, reload helpers, and management health/profile/plugin-store conditions with layer/key/source attribution |
 | `ailh-cli` | Headless profile loader (runtime-aware), CLI commands (incl. projection/search/errors/diagnostics/export otlp/provider model listing), streaming one-shot/interactive runs, terminal approvals/questions, separated report formatters and human-command registrations, TUI facade, stdio control server, exit codes; depends only on `ailh-services` and `ailh-protocols` |
 | `ailh-plugin-hello` | Reference plugin, greeting service contract, scoped contribution, and typed event listener |
@@ -5846,7 +5848,10 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   codes (`:deprecation/profile-field`, `:deprecation/plugin-directory`,
   `:deprecation/runtime-capability-plugin`), per-field replacement/migration
   guidance, `bootstrap-deprecation-policy` (migration window AP5-04 through
-  AP6-06 and removal conditions), profile/host deprecation accessors, and
+  AP6-06 and removal conditions; AP6-06 keeps the adapters because removal
+  still requires a versioned breaking change, ADR, compatibility-matrix update,
+  migration guide, and elapsed migration window), profile/host deprecation
+  accessors, and
   `bootstrap-host-diagnostics` `:warnings`/`:deprecations`/`:warning-summary`/
   `:deprecation-policy` fields. Warnings do not affect `:ok`, fail-fast, or
   existing JSON/text diagnostics keys; `--dump-config`, `diagnostics summary`,

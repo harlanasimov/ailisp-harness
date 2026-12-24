@@ -1,5 +1,38 @@
 # Release Notes
 
+## Unreleased — All-Plugin architecture closeout (AP6-06)
+
+### Removed
+
+- Removed dead transitional compatibility factories with no runtime callers:
+  ten `make-core-*` exports from `ailh-runtime`,
+  `make-builtins-core-plugin` from `ailh-builtins`, and
+  `make-mcp-integration-core-plugin` / `make-lsp-integration-core-plugin` from
+  `ailh-integrations`; architecture guards assert the symbols remain absent.
+  Built-in core plugin descriptors use domain plugin factories. Legacy profile
+  fields, plugin-directory discovery, and `runtime-capability-plugin` remain
+  supported compatibility adapters under the AP5-04 deprecation/removal policy.
+
+### Changed
+
+- Completed the RFC-0001–RFC-0006 implementation audit
+  (`docs/rfc-0001-0006-core-status.md`), updated RFC index/status headers
+  (RFC-0001 accepted/core implemented, RFC-0002–0006 core implemented with
+  partial/deferred areas, RFC-0004 records AP0–AP6 completion), and refreshed
+  README, user/developer/configuration/architecture/compatibility/roadmap/
+  inventory/package/release/changelog documentation to remove stale transition
+  claims. No unresolved TODO/FIXME markers remain in production scripts/tests.
+- Production metrics become 39 packages, 217 edges, 0 cycles, 5918 exports
+  (`ailh-runtime` 171, `ailh-builtins` 59, `ailh-integrations` 185,
+  `ailh-boot` 149), 453 production source files, and 126319 production lines;
+  service contracts remain 55 (55 active, 23 protected).
+
+### Verification
+
+- `./scripts/check.sh` passes with zero compiler warnings and
+  32734 FiveAM checks (32732 pass, 2 opt-in live-provider skips, 0 fail), 7 Emacs ERT tests, documentation consistency; benchmark/stability, coverage gate (67.7%), and
+  reproducible release checks pass.
+
 ## Unreleased — Consolidated architecture compliance gates (AP6-05)
 
 ### Added

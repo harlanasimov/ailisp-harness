@@ -154,7 +154,7 @@ keep per-server failures isolated in diagnostics and degraded health, preserve
 MCP allow/deny filtering and LSP edit approval/workspace guards, and close
 managers on stop/rollback to remove tools, handlers, permissions, and
 instructions. Matching plugin managers are reused by runtime when the `:mcp` or
-`:lsp` bundle is enabled; direct fallback/reload remains until AP5-01.
+`:lsp` bundle is enabled; direct fallback/reload remains a reviewed compatibility path (AP6-05 allowlist) while production boot resolves plugin services.
 
 ### 1.4 Agent registry, loop, and lifecycle plugin pattern (AP4-05)
 

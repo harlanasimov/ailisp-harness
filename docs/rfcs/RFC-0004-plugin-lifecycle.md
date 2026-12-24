@@ -3,10 +3,8 @@
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Modular Monolith (current), All-Plugin Runtime (target)
-- **Implementation status:** Core plugin runtime implemented; core subsystem
-  pluginization is tracked by [All-Plugin Architecture Roadmap (AP0–AP6)](../all-plugin-architecture-roadmap.md)
-  and [ADR-0155](../architecture-decisions.md)
+- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition (AP0–AP6 delivered)
+- **Implementation status:** Core plugin runtime and built-in core plugin composition implemented; see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md), [All-Plugin Architecture Roadmap (AP0–AP6)](../all-plugin-architecture-roadmap.md), and [ADR-0155](../architecture-decisions.md)
 - **Persistence:** PostgreSQL
 - **Primary Object Model:** CLOS
 - **Package Management:** ASDF + AILisp Harness Plugin Registry
@@ -39,10 +37,11 @@ The goal of this RFC is to establish a unified Plugin Runtime so that all core s
 
 ### Implementation status and non-plugin boundaries
 
-ADR-0155 adopts this RFC's unified Plugin Runtime as the target architecture
-and records the staged migration plan AP0–AP6. The following boundaries apply
-while RFC-0001's layered modular monolith remains the current transitional
-implementation:
+ADR-0155 adopts this RFC's unified Plugin Runtime. The All-Plugin migration
+AP0–AP6 is complete: replaceable product capabilities are composed as built-in
+and provider core plugins through the bootstrap host and service-driven plugin
+tree, while RFC-0001's layered ASDF modules remain the implementation
+substrate. The following boundaries apply:
 
 - The **bootstrap host** creates the kernel/context/catalog, resolves
   profiles/bundles/patches, boots the plugin tree, and launches UI/protocol
@@ -63,11 +62,12 @@ implementation:
   session-persistence contracts; replay/determinism rules require the
   effective plugin composition to be recorded and checked for durable sessions.
 - Existing CLI, profile, control/ACP, session/event, MCP/LSP, and plugin
-  compatibility surfaces remain preserved during migration unless an explicit
-  ADR and migration path says otherwise.
+  compatibility surfaces remain preserved unless an explicit ADR and migration
+  path says otherwise; legacy composition inputs report deprecation diagnostics
+  and remain subject to the AP5-04 removal policy.
 
-The layered ASDF boundaries in RFC-0001 remain valid during this transition;
-the target plugin tree does not require each module to implement its own
+The layered ASDF boundaries in RFC-0001 remain valid implementation packaging;
+the plugin tree does not require each module to implement its own
 plugin manager.
 
 ## 2. Design Principles

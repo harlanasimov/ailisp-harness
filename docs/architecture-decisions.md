@@ -9382,3 +9382,61 @@ every core plugin has contract tests.
   (`ailh-boot` 149), 453 production source files, and 126420 production lines;
   service contracts remain 55 (55 active, 23 protected) with zero boundary/
   service-contract violations.
+
+## ADR-0183: AP6-06 architecture closeout, dead-factory removal, and RFC status refresh
+
+**Status:** Accepted (AP6-06)
+
+**Context:** After AP0–AP5, the built-in core plugin catalog replaced the
+transitional runtime capability factories, but the dead `make-core-*` exports
+and legacy plugin-factory aliases remained in package surfaces with no runtime
+callers. The RFC-0001–RFC-0006 implementation-status document was an incomplete
+stub, several user/developer/architecture docs still described AP migration as
+in progress, and the changelog/release notes lacked the All-Plugin closeout
+record. AP6-06 requires dead legacy-path cleanup, documentation/roadmap/RFC
+status updates, and the final quality gate.
+
+**Decision:**
+
+1. Remove dead transitional compatibility factories with no production callers:
+   ten `make-core-*-plugin` exports and their helper from
+   `src/runtime/capabilities.lisp`, `make-builtins-core-plugin` from
+   `src/builtins/plugin.lisp`, and `make-mcp-integration-core-plugin` /
+   `make-lsp-integration-core-plugin` from `src/integrations/plugin.lisp`.
+   Extend architecture compatibility guards to assert the removed symbols stay
+   absent and update plugin tests accordingly. Keep `runtime-capability-plugin`
+   and legacy profile/plugin-directory compatibility adapters because the AP5-04
+   removal conditions (versioned breaking change, ADR, compatibility-matrix
+   update, migration guide, and elapsed migration window) still apply.
+2. Complete the RFC-0001–RFC-0006 implementation audit in
+   `docs/rfc-0001-0006-core-status.md` with status, code locations, verification
+   suites, deferred areas, and All-Plugin completion; add implementation status
+   to the RFC index/headers (RFC-0001 accepted/core implemented, RFC-0002–0006
+   core implemented with documented partial/deferred areas, RFC-0004 AP0–AP6
+   complete, future RFCs mapped to M36–M40).
+3. Refresh README status/limitations/baseline, user guide status/table/baseline,
+   developer guide runtime/AP notes, architecture target/deprecation notes,
+   configuration migration note, All-Plugin roadmap status/deliverable,
+   inventory checklist, compatibility matrix, architecture baseline,
+   package-dependencies metrics, release notes, and changelog. Confirm no
+   unresolved TODO/FIXME markers remain in production scripts/tests
+   (`:TODO_WRITE` is a planning tool identifier).
+4. Keep runtime/profile/CLI/control/session/protocol/session-format/service
+   contract behavior unchanged; only dead public factory exports are removed
+   (5918 total exports across 39 packages, 217 edges, 0 cycles, 453 source files,
+   126319 source lines, 55 active/23 protected contracts) and documentation/test
+   coverage is refreshed.
+
+**Consequences:**
+
+- Package surfaces no longer expose dead transitional capability-factory
+  helpers; built-in plugin composition uses domain core plugin factories and
+  the bootstrap host/plugin tree exclusively.
+- Compatibility adapters remain supported with warning-only deprecation
+  diagnostics until their documented migration-window/removal conditions are
+  satisfied in a future versioned breaking change.
+- RFC implementation status, roadmap, release notes, changelog, user/developer
+  docs, and baseline metrics accurately describe the delivered All-Plugin
+  architecture and current limitations.
+- `./scripts/check.sh` passes with zero compiler warnings, 32734 FiveAM checks (32732 pass, 2 opt-in live-provider skips, 0 fail), 7 Emacs ERT tests, documentation consistency,
+  benchmark, coverage, and reproducible release gates.

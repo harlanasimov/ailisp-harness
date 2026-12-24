@@ -9,6 +9,13 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Added
 
+- Completed the All-Plugin Architecture migration (AP0–AP6): capability-free
+  bootstrap host, built-in core plugin catalog/bundles, service-driven plugin
+  tree composition, protected service contracts, session plugin composition
+  recording, lifecycle fault-injection and performance baselines/caching,
+  consolidated architecture compliance tests, and complete RFC/documentation
+  closeout. Added the full RFC-0001–RFC-0006 implementation audit in
+  `docs/rfc-0001-0006-core-status.md`.
 - Added `web_fetch` content extraction and raw-response artifacts:
   HTML/XHTML responses are converted to bounded Markdown with `title`,
   `published_at`, headings, lists, links, quotes, and preformatted blocks while
@@ -99,6 +106,15 @@ and the project uses Semantic Versioning. Detailed release notes live in
 
 ### Changed
 
+- Removed dead transitional capability-factory compatibility exports
+  (`make-core-*` from `ailh-runtime`, `make-builtins-core-plugin`,
+  `make-mcp-integration-core-plugin`, `make-lsp-integration-core-plugin`);
+  built-in core plugin descriptors use domain plugin factories. Legacy profile
+  composition fields/plugin-directory discovery and `runtime-capability-plugin`
+  remain compatibility adapters with deprecation diagnostics under the AP5-04
+  removal policy. Production metrics are 39 packages, 217 edges, 5918 exports,
+  453 source files, and 126319 lines with 55 active service contracts (23
+  protected).
 - Renamed the loadable example plugin to the `:hello` reference plugin
   (`ailh-plugin-hello`, `examples/plugins/hello/`) and expanded it into a
   practical template demonstrating declarative configuration, lifecycle hooks,

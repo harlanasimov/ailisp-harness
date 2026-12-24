@@ -1,6 +1,7 @@
 # RFC-0002: Model Gateway and Provider Protocol
 
 - **Status:** Draft
+- **Implementation status:** Core implemented with documented partial/deferred areas (see [RFC-0001–RFC-0006 core status](../rfc-0001-0006-core-status.md))
 - **Version:** 0.1
 - **Date:** 2026-12-22
 - **Depends on:** RFC-0001 — AILisp Harness Architecture
