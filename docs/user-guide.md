@@ -894,6 +894,17 @@ contributions, owned contexts, and local service overrides, restoring parent
 lookup even when a disposer fails (`scope-disposal-error` reports collected
 failures after cleanup).
 
+Plugins publish tool, prompt, provider, and skill contributions with
+`plugin-contribute`, either in their own plugin scope (default) or in an
+explicit target scope such as the kernel root scope; stop/unload/failed start
+always removes the contribution. `:replace t` replaces an existing same-id
+contribution in that scope; without it, duplicates signal
+`duplicate-scope-contribution`. Contribution values are validated per
+namespace before registration and invalid values signal
+`invalid-plugin-contribution`. Tool, prompt, provider, and skill registries
+created with `:scope` resolve scoped contributions over local definitions and
+fall back to local definitions after the attached scope is disposed.
+
 ```lisp
 (let* ((catalog (ailh-kernel:make-plugin-catalog
                  :descriptors

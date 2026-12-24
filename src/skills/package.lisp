@@ -8,7 +8,9 @@
                 #:scope
                 #:scope-find
                 #:scope-effective-entries
-                #:scope-register)
+                #:scope-register
+                #:scope-disposed-p
+                #:plugin-contribution-validation-error)
   (:import-from #:ailh-definition-registry
                 #:+definition-default-version+
                 #:definition-descriptor-of

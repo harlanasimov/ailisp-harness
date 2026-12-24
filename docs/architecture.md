@@ -1970,7 +1970,32 @@ overlay) via `*current-kernel*`, `*current-plugin-id*`, and
 `current-plugin-scope`). Plugin helpers `plugin-register-effect`,
 `plugin-contribute`, `plugin-provide-service`, and `plugin-listen-event`
 register disposers/contributions owned by the active plugin scope and are
-rejected outside a lifecycle scope.
+rejected outside a lifecycle scope. `plugin-contribute (namespace id value
+&key replace scope)` validates values through the open generic
+`plugin-contribution-validation-error` (returning NIL or a reason string);
+invalid values signal `invalid-plugin-contribution` with namespace, id, and
+reason before registration. The tool, prompt, provider, and skill packages add
+methods for `:tool`, `:prompt`, `:provider`, and `:skill` requiring the value
+type to match and the contribution id to equal the contributed object's id;
+custom namespaces are accepted by default. The contribution is registered in
+the current plugin scope unless an explicit target `:scope` is supplied; a
+different target scope additionally receives a wrapper effect in the plugin
+scope so plugin stop, unload, or failed start disposes the target contribution
+(and wrapper registration failure rolls back the target contribution).
+`scope-register` duplicate ids signal `duplicate-scope-contribution` unless
+`:replace t` is supplied; replacement keeps the contribution's order position
+and makes the previous effect a no-op, and effect disposal removes only the
+current contribution.
+
+Scoped tool, prompt, provider, and skill registries resolve effective
+contributions from their attached live scope: ancestor-to-child scope entries
+override same-id local registry definitions and new ids append in registration
+order. Their register functions accept `:scope` and `:replace` and return the
+contribution effect when `:scope` is supplied. When an attached scope is
+disposed, registry lookup/merge skips that scope and falls back to local
+definitions instead of signaling `scope-disposed`. `render-prompt-snapshot` and
+prompt assembly consume the effective `prompt-registry-sections` view so scoped
+`:prompt` contributions are included in rendered prompts.
 
 #### Named service registry
 

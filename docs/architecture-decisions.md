@@ -7486,3 +7486,45 @@ transition.
   source-count, or behavior changes. AP0-01 is complete when the ADR and the
   architecture/RFC-0004 wording are reconciled; implementation begins with
   AP0-02.
+
+## ADR-0156: Validate scoped plugin contributions through open capability hooks
+
+**Status:** Accepted (AP1-05)
+
+**Context:** `plugin-contribute` stores arbitrary values in scoped contribution
+namespaces, while the kernel must remain capability-free and cannot know the
+tool, prompt, provider, or skill value types. Registry consumers also need
+consistent conflict, replacement, and disposal behavior, and a plugin may need
+to contribute to a shared ancestor scope without leaking contributions after
+stop, unload, or failed start.
+
+**Decision:**
+
+1. The kernel exposes the open generic
+   `plugin-contribution-validation-error (namespace id value)`, whose default
+   method accepts custom namespaces by returning NIL. Capability packages add
+   methods for their own namespaces and return a reason string for invalid
+   type/id combinations; `plugin-contribute` signals
+   `invalid-plugin-contribution` before registering invalid values.
+2. `plugin-contribute` supports an optional target `:scope`. It defaults to the
+   active plugin scope; a different target scope also attaches a wrapper effect
+   to the plugin scope that disposes the target contribution. If wrapper
+   attachment fails, the target contribution is rolled back immediately.
+3. Scoped contribution conflicts keep signaling `duplicate-scope-contribution`
+   unless `:replace t` is supplied. Replacement keeps the existing order
+   position and turns the previous effect into a no-op; effect disposal removes
+   only the current contribution.
+4. Tool, prompt, provider, and skill registries accept `:scope`/`:replace` on
+   registration, resolve live attached-scope effective contributions over local
+   definitions, and skip disposed attached scopes so post-stop reads fall back
+   to local definitions instead of signaling `scope-disposed`.
+
+**Consequences:**
+
+- The kernel remains capability-free while namespace-specific validation lives
+  with the owning capability module.
+- Plugins can share contributions (for example on the kernel root scope) while
+  retaining lifecycle-owned cleanup and rollback semantics.
+- Existing contribution and registry calls remain valid; the new arguments,
+  condition, and generic function are additive under the AP1 compatibility
+  matrix.

@@ -53,18 +53,30 @@ SCOPE, when supplied, layers :TOOL contributions over local definitions."
                            tool-id)))
   value)
 
-(defun tool-registry-register (registry definition &key scope)
+(defmethod plugin-contribution-validation-error
+    ((namespace (eql :tool)) id value)
+  (cond
+    ((not (typep value 'tool-definition))
+     (format nil "Value for :TOOL contribution ~S must be a TOOL-DEFINITION." id))
+    ((not (equal id (tool-definition-id value)))
+     (format nil "Contribution id ~S does not match tool definition id ~S."
+             id (tool-definition-id value)))
+    (t nil)))
+
+(defun tool-registry-register (registry definition &key scope replace)
   "Register DEFINITION in REGISTRY and return DEFINITION.
 
 With :SCOPE supplied, register a reversible :TOOL contribution in that scope
-and return its EFFECT instead. Signals DUPLICATE-TOOL when a local id is
-already registered."
+and return its EFFECT instead; :REPLACE controls replacement of an existing
+same-id contribution. Signals DUPLICATE-TOOL when a local id is already
+registered."
   (check-type registry tool-registry)
   (check-type definition tool-definition)
   (if scope
       (progn
         (check-type scope scope)
-        (scope-register scope :tool (tool-definition-id definition) definition))
+        (scope-register scope :tool (tool-definition-id definition) definition
+                        :replace replace))
       (let ((id (tool-definition-id definition)))
         (when (nth-value 1 (gethash id (%tool-registry-definitions registry)))
           (error 'duplicate-tool :tool-id id))
@@ -79,7 +91,7 @@ already registered."
 Scoped :TOOL contributions override local definitions."
   (check-type registry tool-registry)
   (let ((scope (tool-registry-scope registry)))
-    (if scope
+    (if (and scope (not (scope-disposed-p scope)))
         (multiple-value-bind (value found-p)
             (scope-find scope :tool tool-id)
           (if found-p
@@ -102,7 +114,7 @@ Return true when a definition was removed, NIL otherwise."
 (defun %merge-tool-definitions-with-scope (registry)
   (let ((definitions (copy-list (%tool-registry-order registry)))
         (scope (tool-registry-scope registry)))
-    (when scope
+    (when (and scope (not (scope-disposed-p scope)))
       (dolist (entry (scope-effective-entries scope :tool) definitions)
         (let* ((id (car entry))
                (definition (%scoped-tool-definition (cdr entry) id))

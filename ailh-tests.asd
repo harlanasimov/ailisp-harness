@@ -35,7 +35,8 @@
                  (:file "service-injection-tests")
                  (:file "platform-tests")
                  (:file "kernel-v2-tests")
-                 (:file "scoped-context-tests")))
+                 (:file "scoped-context-tests")
+                 (:file "contribution-scope-tests")))
    (:module "foundation"
     :pathname "foundation"
     :serial t

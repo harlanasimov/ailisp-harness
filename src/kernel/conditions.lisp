@@ -411,6 +411,20 @@
                      (invalid-effect-reason condition))))
   (:documentation "Signaled when an effect/disposer is malformed."))
 
+(define-condition invalid-plugin-contribution (kernel-v2-error)
+  ((namespace :initarg :namespace
+              :reader invalid-plugin-contribution-namespace)
+   (id :initarg :id
+       :reader invalid-plugin-contribution-id)
+   (reason :initarg :reason
+           :reader invalid-plugin-contribution-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid plugin contribution ~S/~S: ~A"
+                     (invalid-plugin-contribution-namespace condition)
+                     (invalid-plugin-contribution-id condition)
+                     (invalid-plugin-contribution-reason condition))))
+  (:documentation "Signaled when a plugin contribution value is invalid for its namespace."))
+
 (define-condition scope-error (kernel-v2-error)
   ()
   (:documentation "Base condition for scope operations."))

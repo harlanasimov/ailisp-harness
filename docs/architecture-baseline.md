@@ -401,7 +401,12 @@ with readers) plus `src/kernel/service-diagnostics.lisp`. AP1-04 adds fourteen
 kernel exports for hierarchical context/scope APIs, scoped service overlays, and
 `context-disposed` with readers; package/edge/role and boundary-violation
 baseline counts remain unchanged (37 packages, 209 edges, 0 cycles,
-0 violations).
+0 violations). AP1-05 adds five kernel exports (`plugin-contribution-validation-error`
+and `invalid-plugin-contribution` with readers), `src/kernel/plugin-helpers.lisp`,
+and namespace validation methods in the tool/prompt/provider/skill modules:
+37 packages, 209 edges, 0 cycles, 5432 exports, 410 production source files,
+and 109339 production lines; package edges and boundary violations are
+unchanged.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

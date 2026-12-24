@@ -141,7 +141,7 @@ append new sections in registration order."
   (check-type registry prompt-section-registry)
   (let ((sections (copy-list (%prompt-registry-sections registry)))
         (scope (prompt-registry-scope registry)))
-    (when scope
+    (when (and scope (not (scope-disposed-p scope)))
       (dolist (entry (scope-effective-entries scope :prompt) sections)
         (let* ((name (car entry))
                (section (%scoped-prompt-section (cdr entry) name))
@@ -167,18 +167,30 @@ append new sections in registration order."
   (setf (%prompt-registry-notices-slot registry)
         (append (%prompt-registry-notices-slot registry) (list notice))))
 
-(defun prompt-registry-register (registry section &key scope)
+(defmethod plugin-contribution-validation-error
+    ((namespace (eql :prompt)) id value)
+  (cond
+    ((not (typep value 'prompt-section))
+     (format nil "Value for :PROMPT contribution ~S must be a PROMPT-SECTION." id))
+    ((not (equal id (prompt-section-name value)))
+     (format nil "Contribution id ~S does not match prompt section name ~S."
+             id (prompt-section-name value)))
+    (t nil)))
+
+(defun prompt-registry-register (registry section &key scope replace)
   "Append SECTION to REGISTRY and return SECTION.
 
 With :SCOPE supplied register a reversible :PROMPT contribution in that scope
-and return its EFFECT instead. Signals DUPLICATE-PROMPT-SECTION when the
-local name is already registered."
+and return its EFFECT instead; :REPLACE controls replacement of an existing
+same-name contribution. Signals DUPLICATE-PROMPT-SECTION when the local name is
+already registered."
   (check-type registry prompt-section-registry)
   (check-type section prompt-section)
   (if scope
       (progn
         (check-type scope scope)
-        (scope-register scope :prompt (prompt-section-name section) section))
+        (scope-register scope :prompt (prompt-section-name section) section
+                        :replace replace))
       (progn
         (when (%prompt-section-index registry (prompt-section-name section))
           (error 'duplicate-prompt-section :name (prompt-section-name section)))
@@ -235,7 +247,7 @@ Records a :REPLACED notice. Signals UNKNOWN-PROMPT-SECTION when absent."
 Scoped :PROMPT contributions override local sections."
   (check-type registry prompt-section-registry)
   (let ((scope (prompt-registry-scope registry)))
-    (if scope
+    (if (and scope (not (scope-disposed-p scope)))
         (multiple-value-bind (value found-p)
             (scope-find scope :prompt name)
           (if found-p
@@ -280,7 +292,7 @@ section metadata, and notices so dynamic content changes invalidate caches."))
   (check-type registry prompt-section-registry)
   (let ((sections '())
         (texts '()))
-    (dolist (section (%prompt-registry-sections registry))
+    (dolist (section (prompt-registry-sections registry))
       (let ((text (prompt-section-resolve-text section context)))
         (when (and text (plusp (length text)))
           (let ((entry

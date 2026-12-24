@@ -472,67 +472,6 @@ validate a newly started plugin without rejecting unrelated registered plugins."
                                      (%ensure-plugin-scope ,kernel ,plugin))))
      ,@body))
 
-(defun %require-plugin-scope (operation)
-  (or *current-plugin-scope*
-      (error 'invalid-scope
-             :reason (format nil "~A requires an active plugin scope." operation))))
-
-(defun plugin-register-effect (function &key description)
-  "Create an effect and attach it to the current plugin scope.
-
-Plugins call this during initialize/start to register reversible
-contributions; stopping, unloading, or failed start disposes them."
-  (let ((scope (%require-plugin-scope 'plugin-register-effect))
-        (owner *current-plugin-id*))
-    (scope-add-effect scope
-                      (make-effect function
-                                   :description description
-                                   :owner owner))))
-
-(defun plugin-contribute (namespace id value &key replace)
-  "Register a scoped contribution in the current plugin scope and return its effect."
-  (let ((scope (%require-plugin-scope 'plugin-contribute)))
-    (scope-register scope namespace id value
-                    :owner *current-plugin-id*
-                    :replace replace)))
-
-(defun plugin-provide-service (id &key dependencies inject factory
-                                         (value nil value-supplied-p)
-                                         (scope :singleton) (contract-version "1.0"))
-  "Register service ID in the current kernel and attach its disposer to the
-current plugin scope. Returns the SERVICE-DEFINITION."
-  (let ((kernel (or *current-kernel*
-                    (error 'invalid-service-definition
-                           :reason "plugin-provide-service requires an active kernel.")))
-        (plugin-scope (%require-plugin-scope 'plugin-provide-service)))
-    (let ((effect (apply #'service-registry-register
-                         (kernel-service-registry kernel)
-                         id
-                         (append (list :dependencies dependencies
-                                       :inject inject
-                                       :factory factory
-                                       :scope scope
-                                       :owner *current-plugin-id*
-                                       :contract-version contract-version)
-                                 (when value-supplied-p (list :value value))))))
-      (scope-add-effect plugin-scope effect)
-      (service-registry-find (kernel-service-registry kernel) id))))
-
-(defun plugin-listen-event (type handler &key (priority 0) once-p)
-  "Register a global typed event listener whose disposer is owned by the current
-plugin scope. Returns the listener EFFECT."
-  (let ((kernel (or *current-kernel*
-                    (error 'invalid-event-handler
-                           :reason "plugin-listen-event requires an active kernel.")))
-        (plugin-scope (%require-plugin-scope 'plugin-listen-event)))
-    (let ((effect (event-registry-register (kernel-event-registry kernel)
-                                           type handler
-                                           :priority priority
-                                           :once-p once-p
-                                           :owner *current-plugin-id*)))
-      (scope-add-effect plugin-scope effect)
-      effect)))
-
 (defun %call-plugin-initialize (kernel plugin)
   (%ensure-plugin-status plugin '(:registered :stopped :waiting) 'plugin-initialize)
   (%with-plugin-lifecycle (kernel plugin)

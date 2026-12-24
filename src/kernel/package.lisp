@@ -272,6 +272,7 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-transactions
    #:plugin-register-effect
    #:plugin-contribute
+   #:plugin-contribution-validation-error
    #:plugin-provide-service
    #:plugin-listen-event
    #:plugin-transaction
@@ -380,6 +381,10 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-v2-error
    #:invalid-effect
    #:invalid-effect-reason
+   #:invalid-plugin-contribution
+   #:invalid-plugin-contribution-namespace
+   #:invalid-plugin-contribution-id
+   #:invalid-plugin-contribution-reason
    #:scope-error
    #:invalid-scope
    #:invalid-scope-reason

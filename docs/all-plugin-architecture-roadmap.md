@@ -227,7 +227,7 @@ activation and scoped contributions resolve through consumers.
 | AP1-02 | Implement service-driven activation in the kernel: waiting/degraded states, service availability notifications, dependency-cycle/conflict detection, transactional start/stop, and rollback on failure. | P0 | L | AP1-01 | A plugin activates only when required services exist; service removal triggers defined stop behavior; no half-initialized state or leaked scope effects. | Done |
 | AP1-03 | Integrate dynamic lifecycle operations (`start`, `stop`, `unload`, `replace`, `upgrade`) with service dependencies and consumer notification; expose waiting/provider reasons in snapshot and health output. | P0 | M | AP1-02 | Dynamic replacement either rebinds consumers or fails explicitly; health/doctor explains waiting or degradation; existing lifecycle tests pass. | Done |
 | AP1-04 | Add child context/scope support with parent lookup, local service override, and deterministic scope disposal; preserve current root context behavior. | P0 | L | AP1-02 | Child-scope overrides affect only that scope and unwind to parent state; concurrent access and failure cleanup are tested. | Done |
-| AP1-05 | Wire `plugin-contribute` namespaces (`:tool`, `:prompt`, `:provider`, `:skill`) into scoped registry resolution with explicit precedence, conflict, replace, and disposal semantics. | P0 | M | AP1-04 | Contributions are visible in the owning scope, invisible elsewhere, and removed on stop/unload; M19/M24/M34 behavior remains compatible. | Planned |
+| AP1-05 | Wire `plugin-contribute` namespaces (`:tool`, `:prompt`, `:provider`, `:skill`) into scoped registry resolution with explicit precedence, conflict, replace, and disposal semantics. | P0 | M | AP1-04 | Contributions are visible in the owning scope, invisible elsewhere, and removed on stop/unload; M19/M24/M34 behavior remains compatible. | Done |
 | AP1-06 | Extend kernel introspection/control diagnostics with effective service graph, plugin states, waiting reasons, scoped contributions, and degraded health details. | P1 | S | AP1-03, AP1-05 | CLI/control can read structured data and explain actionable failures. | Planned |
 
 Delivered AP1-01:
@@ -309,6 +309,30 @@ Delivered AP1-04:
   service overrides, and owner registry cache membership even when a disposer
   fails, then signals `scope-disposal-error` after cleanup. Root context and
   kernel root scope behavior remain unchanged.
+
+Delivered AP1-05:
+
+- `plugin-contribute` supports an optional target `:scope`, validates values
+  through the open generic `plugin-contribution-validation-error` (capability
+  modules implement `:tool`, `:prompt`, `:provider`, and `:skill` methods and
+  reject mismatched ids/types with `invalid-plugin-contribution`), and keeps
+  default current-plugin-scope ownership. Contributions targeting another scope
+  attach a wrapper effect to the plugin scope so stop/unload/failed start still
+  disposes them; wrapper registration failure rolls back the target effect.
+- `scope-register` conflict/`:replace` semantics are exposed through the tool,
+  prompt, provider, and skill registry register APIs: duplicate ids signal
+  `duplicate-scope-contribution` unless `:replace t` is supplied, replacement
+  keeps order positions and makes the previous effect a no-op, and effect
+  disposal removes only the current contribution.
+- The four registries resolve live attached-scope effective contributions
+  (child overrides parent, contributions override local definitions) and skip
+  disposed attached scopes so post-stop/unload reads fall back to local
+  definitions without `scope-disposed`; prompt snapshot/assembly now uses the
+  effective prompt sections so scoped `:prompt` contributions appear in
+  rendered prompts.
+- Tests cover visibility/isolation, target-scope cleanup on stop/unload,
+  duplicate/`:replace`, validation failures, and no leaked contributions after
+  failed starts. Existing M19/M24/M34 behavior remains compatible.
 
 Exit gate AP1:
 

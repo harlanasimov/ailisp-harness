@@ -108,3 +108,14 @@ The default implementation calls PLUGIN-MIGRATE and returns PLUGIN."))
 
 Observers are invoked in the order they were added to the kernel. Observer
 errors do not interrupt kernel lifecycle operations."))
+
+(defgeneric plugin-contribution-validation-error (namespace id value)
+  (:documentation "Return NIL when VALUE is valid for contribution NAMESPACE and ID.
+
+Return a human-readable reason string when invalid. Capability modules add
+methods for their known namespaces (:TOOL, :PROMPT, :PROVIDER, :SKILL, ...);
+the default method accepts any value for extension namespaces."))
+
+(defmethod plugin-contribution-validation-error (namespace id value)
+  (declare (ignore namespace id value))
+  nil)

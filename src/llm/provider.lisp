@@ -59,19 +59,30 @@ SCOPE, when supplied, layers :PROVIDER contributions over local providers."
     (dolist (provider providers registry)
       (provider-registry-register registry provider))))
 
-(defun provider-registry-register (registry provider &key scope)
+(defmethod plugin-contribution-validation-error
+    ((namespace (eql :provider)) id value)
+  (cond
+    ((not (typep value 'llm-provider))
+     (format nil "Value for :PROVIDER contribution ~S must be an LLM-PROVIDER." id))
+    ((not (equal id (provider-id value)))
+     (format nil "Contribution id ~S does not match provider id ~S."
+             id (provider-id value)))
+    (t nil)))
+
+(defun provider-registry-register (registry provider &key scope replace)
   "Register PROVIDER in REGISTRY under PROVIDER-ID and return PROVIDER.
 
 With :SCOPE supplied, register a reversible :PROVIDER contribution in that
-scope and return its EFFECT instead. Signals DUPLICATE-PROVIDER when a local
-id is already registered."
+scope and return its EFFECT instead; :REPLACE controls replacement of an
+existing same-id contribution. Signals DUPLICATE-PROVIDER when a local id is
+already registered."
   (check-type registry provider-registry)
   (let ((id (provider-id provider)))
     (check-type id (and symbol (not null)))
     (if scope
         (progn
           (check-type scope scope)
-          (scope-register scope :provider id provider))
+          (scope-register scope :provider id provider :replace replace))
         (progn
           (when (nth-value 1 (gethash id (%provider-registry-providers registry)))
             (error 'duplicate-provider :provider-id id))
@@ -95,7 +106,7 @@ id is already registered."
 Scoped :PROVIDER contributions override local providers."
   (check-type registry provider-registry)
   (let ((scope (provider-registry-scope registry)))
-    (if scope
+    (if (and scope (not (scope-disposed-p scope)))
         (multiple-value-bind (value found-p)
             (scope-find scope :provider provider-id)
           (if found-p
@@ -118,7 +129,7 @@ Return true when a provider was removed, NIL otherwise."
 (defun %merge-providers-with-scope (registry)
   (let ((providers (copy-list (%provider-registry-order registry)))
         (scope (provider-registry-scope registry)))
-    (when scope
+    (when (and scope (not (scope-disposed-p scope)))
       (dolist (entry (scope-effective-entries scope :provider) providers)
         (let* ((id (car entry))
                (provider (%scoped-provider (cdr entry) id))

@@ -100,19 +100,30 @@ SCOPE, when supplied, layers :SKILL contributions over local skills."
     (dolist (skill skills registry)
       (skill-registry-register registry skill))))
 
-(defun skill-registry-register (registry skill &key scope)
+(defmethod plugin-contribution-validation-error
+    ((namespace (eql :skill)) id value)
+  (cond
+    ((not (typep value 'skill))
+     (format nil "Value for :SKILL contribution ~S must be a SKILL." id))
+    ((not (equal id (skill-id value)))
+     (format nil "Contribution id ~S does not match skill id ~S."
+             id (skill-id value)))
+    (t nil)))
+
+(defun skill-registry-register (registry skill &key scope replace)
   "Register SKILL in REGISTRY and return SKILL.
 
 With :SCOPE supplied register a reversible :SKILL contribution in that scope
-and return its EFFECT instead. Signal DUPLICATE-SKILL when the local id is
-already registered."
+and return its EFFECT instead; :REPLACE controls replacement of an existing
+same-id contribution. Signal DUPLICATE-SKILL when the local id is already
+registered."
   (check-type registry skill-registry)
   (check-type skill skill)
   (let ((id (skill-id skill)))
     (if scope
         (progn
           (check-type scope scope)
-          (scope-register scope :skill id skill))
+          (scope-register scope :skill id skill :replace replace))
         (progn
           (when (nth-value 1 (gethash id (%skill-registry-table registry)))
             (error 'duplicate-skill :skill-id id))
@@ -134,7 +145,7 @@ already registered."
 Scoped :SKILL contributions override local skills."
   (check-type registry skill-registry)
   (let ((scope (skill-registry-scope registry)))
-    (if scope
+    (if (and scope (not (scope-disposed-p scope)))
         (multiple-value-bind (value found-p)
             (scope-find scope :skill skill-id)
           (if found-p
@@ -157,7 +168,7 @@ Return true when a skill was removed, NIL otherwise."
 (defun %merge-skills-with-scope (registry)
   (let ((skills (copy-list (%skill-registry-order registry)))
         (scope (skill-registry-scope registry)))
-    (when scope
+    (when (and scope (not (scope-disposed-p scope)))
       (dolist (entry (scope-effective-entries scope :skill) skills)
         (let* ((id (car entry))
                (skill (%scoped-skill (cdr entry) id))
