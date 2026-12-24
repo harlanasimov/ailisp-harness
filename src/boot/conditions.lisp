@@ -35,3 +35,18 @@
                      (bootstrap-mode-error-mode condition)
                      (bootstrap-error-reason condition))))
   (:documentation "Signaled for invalid or unregistered bootstrap host modes."))
+
+(define-condition core-plugin-catalog-error (bootstrap-error)
+  ((plugin-id :initarg :plugin-id :initform nil
+              :reader core-plugin-catalog-error-plugin-id)
+   (bundle-id :initarg :bundle-id :initform nil
+              :reader core-plugin-catalog-error-bundle-id))
+  (:documentation "Base condition for built-in core plugin catalog and bundle errors."))
+
+(define-condition invalid-core-plugin-catalog (core-plugin-catalog-error)
+  ()
+  (:documentation "Signaled for malformed, duplicate, or conflicting built-in core plugin catalog entries."))
+
+(define-condition core-plugin-bundle-error (core-plugin-catalog-error)
+  ()
+  (:documentation "Signaled when a core plugin bundle selection or assembly cannot be completed."))

@@ -380,7 +380,7 @@ catalog, then express profile/bundle composition as an inspectable plugin tree.
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | AP2-01 | Introduce a bootstrap host system (working name `ailh-boot`): resolve profiles/bundles/patches, create kernel/context/catalog, boot/shut down the plugin tree, and launch host modes without capability-specific logic. Move bootstrap duties out of `services/profile`. | P0 | L | AP1 | Host depends only on kernel/platform/foundation/protocols; CLI/headless/TUI/control/ACP start through it; capability modules never depend on the host. | Done |
-| AP2-02 | Add a built-in core plugin catalog: built-in descriptors/manifests, source type distinct from external plugin store, duplicate detection, compatibility checks, and core bundle assembly. | P0 | M | AP2-01 | Built-in plugins are discoverable without user plugin directories; conflicts and incompatibilities produce diagnostics; `plugin list/why/doctor` remain compatible. | Planned |
+| AP2-02 | Add a built-in core plugin catalog: built-in descriptors/manifests, source type distinct from external plugin store, duplicate detection, compatibility checks, and core bundle assembly. | P0 | M | AP2-01 | Built-in plugins are discoverable without user plugin directories; conflicts and incompatibilities produce diagnostics; `plugin list/why/doctor` remain compatible. | Done |
 | AP2-03 | Extend the M24 layered profile/bundle/patch model with plugin rows: id, plugin, config, disabled, replace, and service binding; activation is service-driven rather than row-order-driven; `--dump-config` shows the effective plugin tree. | P0 | L | AP2-02, AP1-01 | Profile patches can disable/replace/override core rows; dump output is traceable; existing profiles parse or produce a migration diagnostic. | Planned |
 | AP2-04 | Route all host modes (`headless`, `tui`, `serve`, `acp`, Emacs/control) through bootstrap host composition and service resolution; remove direct assembly from entrypoints. | P0 | M | AP2-03 | All shipped modes start; CLI flags and exit codes remain compatible; shutdown disposes the tree in reverse dependency order. | Planned |
 | AP2-05 | Define protected/trusted service contracts and plugin permissions for security, execution, approval, policy, and session persistence; require explicit profile authorization for external replacement. | P0 | M | AP2-02 | An untrusted external plugin cannot silently provide or override a protected service; denied attempts fail closed with diagnostics; security tests pass. | Planned |
@@ -417,6 +417,43 @@ Delivered AP2-01:
   services/profile delegation to use the host; `:ailh-boot` tests cover profile
   composition, host/plugin-tree lifecycle, mode launch, and services
   integration.
+
+Delivered AP2-02:
+
+- Added `plugin-descriptor-source-type` with `:built-in`/`:external` source
+  types and exported `+plugin-source-type-built-in+`/
+  `+plugin-source-type-external+`; external `plugin.sexp` manifests remain
+  `:external` and cannot claim built-in provenance. Built-in descriptors
+  report an implicit manifest in `plugin-bundle-report` and pass the same
+  manifest/runtime compatibility checks.
+- Added the built-in core plugin catalog in `ailh-boot`
+  (`src/boot/core-catalog.lisp`): `builtin-core-plugin-manifests`,
+  `builtin-core-plugin-descriptors`, `core-plugin-catalog`,
+  `default-core-plugin-catalog`, built-in bundles (`:core-base`,
+  `:core-context`, `:core-tools`, `:core-execution`, `:core-model`),
+  dependency-aware bundle assembly (`core-plugin-bundle-assembly`,
+  `assemble-core-plugin-bundles`), duplicate/conflict detection, and
+  `core-plugin-catalog-report` compatibility/bundle diagnostics.
+- Seeded the catalog with ten built-in core capability descriptors backed by
+  exported `ailh-runtime` core capability plugin factories; external
+  descriptors with a duplicate id are reported as `:duplicate-plugin-id`
+  conflicts, and incompatible built-ins report structured compatibility
+  issues.
+- `bootstrap-host` owns a `core-plugin-catalog` (`bootstrap-host-core-catalog`)
+  and `bootstrap-load-core-plugin-bundles` loads selected built-in bundles into
+  the host catalog/kernel without auto-starting them or silently shadowing an
+  external descriptor. `bootstrap-plugin-tree` exposes core plugin/bundle ids.
+- Management `plugin-why`/`plugin-doctor` accept a built-in catalog, resolve
+  built-in plugins without user plugin directories, include source type,
+  bundle membership, duplicate-conflict and compatibility diagnostics, and
+  preserve existing external store behavior when no catalog is supplied.
+- Services `plugin list/why/doctor` and health reports merge the host/default
+  built-in catalog with the external plugin store; CLI output remains
+  backward compatible with additive `source=`/`source:` fields.
+- Tests cover descriptor source types, catalog validation/duplicates,
+  conflict/incompatibility diagnostics, bundle ordering/cycle/missing
+  dependency diagnostics, host core bundle loading/start/stop, management and
+  CLI plugin list/why/doctor over an empty external store.
 
 Exit gate AP2:
 

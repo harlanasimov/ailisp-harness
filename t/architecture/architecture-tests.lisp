@@ -2234,3 +2234,47 @@
     (is (search "ailh-boot:compose-bootstrap-profile" management-source))
     (is (search "ailh-boot:read-safe-bootstrap-profile-file"
                 management-source))))
+
+(test ap2-core-plugin-catalog-boundaries
+  (let ((kernel-package (%m29-read-file "src/kernel/package.lisp"))
+        (kernel-loader (%m29-read-file "src/kernel/loader.lisp"))
+        (boot-package (%m29-read-file "src/boot/package.lisp"))
+        (boot-catalog (%m29-read-file "src/boot/core-catalog.lisp"))
+        (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
+        (management-package (%m29-read-file "src/management/package.lisp"))
+        (management-plugins (%m29-read-file "src/management/plugins.lisp"))
+        (services-source (%m29-read-file "src/services/application-management.lisp"))
+        (runtime-package (%m29-read-file "src/runtime/package.lisp")))
+    (dolist (symbol '("#:+plugin-source-type-built-in+"
+                      "#:+plugin-source-type-external+"
+                      "#:plugin-descriptor-source-type"))
+      (is (search symbol kernel-package)
+          "kernel package must export descriptor source-type API ~A" symbol))
+    (is (search "source-type" kernel-loader))
+    (is (search "#:core-plugin-catalog" boot-package))
+    (is (search "core-plugin-bundle-assembly" boot-catalog))
+    (is (search "plugin-source-type-built-in" boot-catalog))
+    (is (search "bootstrap-load-core-plugin-bundles" boot-bootstrap))
+    (is (search "(:import-from #:ailh-boot" management-package))
+    (is (search "core-plugin-catalog" management-package))
+    (is (search ":builtin-catalog" management-plugins))
+    (is (search "core-plugin-catalog-descriptors" services-source))
+    (is (search "builtin-catalog" services-source))
+    (dolist (factory '("MAKE-CORE-PROMPT-REGISTRY-PLUGIN"
+                       "MAKE-CORE-CONTENT-STORE-PLUGIN"
+                       "MAKE-CORE-ATTACHMENT-STORE-PLUGIN"
+                       "MAKE-CORE-SECURITY-MANAGER-PLUGIN"
+                       "MAKE-CORE-EXECUTION-SERVICE-PLUGIN"
+                       "MAKE-CORE-EXECUTION-PLUGIN"
+                       "MAKE-CORE-TOOL-REGISTRY-PLUGIN"
+                       "MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
+                       "MAKE-CORE-MODEL-GATEWAY-PLUGIN"
+                       "MAKE-CORE-AGENT-MANAGER-PLUGIN"))
+      (is (search (string-downcase (concatenate 'string "#:" factory))
+                  runtime-package)
+          "runtime package must export built-in core plugin factory ~A" factory))
+    (dolist (descriptor-call '("AILH-RUNTIME:MAKE-CORE-PROMPT-REGISTRY-PLUGIN"
+                               "AILH-RUNTIME:MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
+                               "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"))
+      (is (search descriptor-call boot-catalog)
+          "built-in catalog must reference the exported factory ~A" descriptor-call))))

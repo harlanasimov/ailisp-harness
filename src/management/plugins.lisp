@@ -370,10 +370,21 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
             (when (and reasons (member status '(:waiting :degraded) :test #'eq))
               (list :reasons (copy-tree reasons))))))
 
-(defun plugin-why (store id &key kernel)
-  "Explain descriptor/system/factory/runtime status for plugin ID in STORE."
-  (check-type store plugin-store)
-  (let* ((descriptor (%ensure-plugin-descriptor store id))
+(defun %plugin-source-namestring (value)
+  (and value
+       (handler-case
+           (namestring value)
+         (error () (princ-to-string value)))))
+
+(defun %plugin-source-directory (source)
+  (and source
+       (handler-case
+           (namestring (uiop:pathname-directory-pathname source))
+         (error () nil))))
+
+(defun %plugin-descriptor-why (descriptor &key kernel builtin-catalog external-descriptor)
+  (let* ((source-type (plugin-descriptor-source-type descriptor))
+         (built-in-p (eq source-type +plugin-source-type-built-in+))
          (system (plugin-descriptor-system descriptor))
          (asdf-system (handler-case (asdf:find-system system nil) (error () nil)))
          (system-path (and asdf-system
@@ -391,6 +402,19 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
              (compatibility (plugin-descriptor-compatibility-report descriptor))
              (bundle (plugin-bundle-report descriptor))
              (issues '()))
+        (when external-descriptor
+          (push (list :issue :duplicate-plugin-id
+                      :message
+                      (format nil "Plugin ~S is provided by both the built-in core catalog and external source ~A."
+                              (plugin-descriptor-id descriptor)
+                              (or (%plugin-source-namestring
+                                   (plugin-descriptor-source external-descriptor))
+                                  "unknown"))
+                      :sources
+                      (list :built-in
+                            (%plugin-source-namestring
+                             (plugin-descriptor-source external-descriptor))))
+                issues))
         (unless system-available-p
           (push (list :issue :asdf-system-missing
                       :message (format nil "ASDF system ~A is not registered." system))
@@ -431,17 +455,19 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                                                     dependencies)))
                   issues)))
         (list :id (plugin-descriptor-id descriptor)
+              :source-type source-type
+              :built-in-p built-in-p
+              :bundles (and built-in-p builtin-catalog
+                            (core-plugin-descriptor-bundle-ids
+                             builtin-catalog (plugin-descriptor-id descriptor)))
               :system system
               :factory (plugin-descriptor-factory descriptor)
               :factory-status factory-status
               :factory-symbol (and factory-symbol (symbol-name factory-symbol))
               :description (plugin-descriptor-description descriptor)
-              :manifest (namestring (plugin-descriptor-source descriptor))
+              :manifest (%plugin-source-namestring (plugin-descriptor-source descriptor))
               :source-directory
-              (and (plugin-descriptor-source descriptor)
-                   (namestring
-                    (uiop:pathname-directory-pathname
-                     (plugin-descriptor-source descriptor))))
+              (%plugin-source-directory (plugin-descriptor-source descriptor))
               :system-available-p system-available-p
               :system-loaded-p (not (null system-loaded-p))
               :system-path (and system-path (namestring system-path))
@@ -482,13 +508,60 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                    (copy-tree (plugin-info-version-requirements kernel-info)))
               :config (and kernel-info (copy-tree (plugin-info-config kernel-info)))
               :issues (nreverse issues))))))
-(defun plugin-doctor (store &key kernel)
-  "Validate all installed plugins in STORE and return a deterministic report."
+
+(defun plugin-why (store id &key kernel builtin-catalog)
+  "Explain descriptor/system/factory/runtime status for plugin ID in STORE.
+
+When BUILTIN-CATALOG is supplied, built-in core plugin descriptors are
+resolvable without a local plugin installation and duplicate ids between the
+built-in catalog and STORE are reported as diagnostics."
   (check-type store plugin-store)
-  (let* ((descriptors (plugin-store-descriptors store))
+  (when builtin-catalog
+    (check-type builtin-catalog core-plugin-catalog))
+  (let* ((external (plugin-store-find-descriptor store id))
+         (builtin (and builtin-catalog
+                       (core-plugin-catalog-find-descriptor builtin-catalog id)))
+         (descriptor (or builtin external)))
+    (unless descriptor
+      (error 'plugin-store-error
+             :reason (format nil "Plugin ~S is not installed in ~A and is not a built-in core plugin."
+                             id (namestring (plugin-store-directory store)))
+             :plugin-id id))
+    (%plugin-descriptor-why descriptor
+                           :kernel kernel
+                           :builtin-catalog builtin-catalog
+                           :external-descriptor (and builtin external))))
+
+(defun plugin-doctor (store &key kernel builtin-catalog)
+  "Validate all installed plugins in STORE and return a deterministic report.
+
+When BUILTIN-CATALOG is supplied, built-in core plugins are included in the
+report without requiring user plugin directories, and duplicate ids between
+the built-in catalog and STORE are reported as diagnostics."
+  (check-type store plugin-store)
+  (when builtin-catalog
+    (check-type builtin-catalog core-plugin-catalog))
+  (let* ((external-descriptors (plugin-store-descriptors store))
+         (descriptors
+           (if builtin-catalog
+               (let ((seen (make-hash-table :test #'eq))
+                     (result '()))
+                 (flet ((add (descriptor)
+                          (let ((id (plugin-descriptor-id descriptor)))
+                            (unless (nth-value 1 (gethash id seen))
+                              (setf (gethash id seen) t)
+                              (setf result (append result (list descriptor)))))))
+                   (dolist (descriptor
+                            (core-plugin-catalog-descriptors builtin-catalog))
+                     (add descriptor))
+                   (dolist (descriptor external-descriptors)
+                     (add descriptor)))
+                 result)
+               external-descriptors))
          (plugins (mapcar (lambda (descriptor)
                             (plugin-why store (plugin-descriptor-id descriptor)
-                                        :kernel kernel))
+                                        :kernel kernel
+                                        :builtin-catalog builtin-catalog))
                           descriptors))
          (issues '()))
     (dolist (entry plugins)
@@ -511,6 +584,9 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
     (let ((sorted (nreverse issues)))
       (list :ok (null sorted)
             :store-directories (mapcar #'namestring (plugin-store-directories store))
+            :builtin-plugin-ids
+            (and builtin-catalog
+                 (core-plugin-catalog-plugin-ids builtin-catalog))
             :plugins plugins
             :issues sorted))))
 

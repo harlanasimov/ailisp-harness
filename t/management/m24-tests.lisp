@@ -559,3 +559,81 @@
     (is (eq kernel (kernel-start kernel)))
     (is (eq :running (kernel-state kernel)))
     (kernel-stop kernel)))
+
+(test m24-built-in-core-plugin-catalog-plugin-list-why-doctor-and-cli
+  (m24-with-temp-dir (directory)
+    (let* ((store-dir (merge-pathnames "plugins/" directory))
+           (store (make-plugin-store :directory store-dir))
+           (catalog (ailh-boot:default-core-plugin-catalog)))
+      (let* ((why (plugin-why store :core/model-gateway
+                              :builtin-catalog catalog))
+             (doctor (plugin-doctor store :builtin-catalog catalog)))
+        (is (eq :core/model-gateway (getf why :id)))
+        (is (eq :built-in (getf why :source-type)))
+        (is (getf why :built-in-p))
+        (is (equal '(:core-base :core-model) (getf why :bundles)))
+        (is (member (getf why :factory-status) '(:fbound :function) :test #'eq))
+        (is (null (getf why :issues)))
+        (is (getf doctor :ok))
+        (is (member :core/model-gateway
+                    (getf doctor :builtin-plugin-ids)))
+        (is (= 10 (length (getf doctor :plugins)))))
+      ;; A conflicting external plugin with a built-in id is diagnosed, not hidden.
+      (let* ((builtin
+               (ailh-kernel:make-plugin-descriptor
+                :id :probe
+                :system "ailh-plugin-hello"
+                :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+                :source-type :built-in
+                :version "1.0.0"
+                :runtime-min-version "0.3.1"))
+             (probe-catalog
+               (ailh-boot:make-core-plugin-catalog
+                :descriptors (list builtin)
+                :bundles (list (list :id :probe-bundle
+                                     :plugin-ids '(:probe)
+                                     :default-enabled-p t)))))
+        (plugin-install-system
+         store :id :probe
+         :system "ailh-plugin-hello"
+         :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN")
+        (let* ((why (plugin-why store :probe
+                                :builtin-catalog probe-catalog))
+               (doctor (plugin-doctor store :builtin-catalog probe-catalog)))
+          (is (eq :built-in (getf why :source-type)))
+          (is (some (lambda (issue)
+                      (eq :duplicate-plugin-id (getf issue :issue)))
+                    (getf why :issues)))
+          (is (not (getf doctor :ok)))
+          (is (some (lambda (issue)
+                      (and (eq :duplicate-plugin-id (getf issue :issue))
+                           (eq :probe (getf issue :plugin-id))))
+                    (getf doctor :issues)))))
+      ;; CLI plugin list/why/doctor expose built-ins without user plugin directories.
+      (multiple-value-bind (code output error)
+          (m21-cli-run (list "plugin" "list"
+                             "--plugin-dir" (namestring store-dir))
+                       :interactive-p nil)
+        (declare (ignore error))
+        (is (= 0 code))
+        (is (search "CORE/MODEL-GATEWAY" output))
+        (is (search "source=BUILT-IN" output)))
+      (multiple-value-bind (code output error)
+          (m21-cli-run (list "plugin" "why" "CORE/MODEL-GATEWAY"
+                             "--plugin-dir"
+                             (namestring
+                              (merge-pathnames "empty-plugins/" directory)))
+                       :interactive-p nil)
+        (declare (ignore error))
+        (is (= 0 code))
+        (is (search "Plugin CORE/MODEL-GATEWAY" output))
+        (is (search "source: BUILT-IN" output)))
+      (multiple-value-bind (code output error)
+          (m21-cli-run (list "plugin" "doctor"
+                             "--plugin-dir"
+                             (namestring
+                              (merge-pathnames "empty-plugins/" directory)))
+                       :interactive-p nil)
+        (declare (ignore error))
+        (is (= 0 code))
+        (is (search "CORE/MODEL-GATEWAY" output))))))

@@ -173,3 +173,32 @@
       (catalog-load-plugin catalog :not-fbound))
     (signals invalid-plugin-descriptor
       (catalog-load-plugin catalog :bad-string))))
+
+(test descriptor-source-types-and-built-in-bundle-reports
+  (let* ((manifest (merge-pathnames "hello/plugin.sexp" (plugins-directory)))
+         (external (load-plugin-descriptor manifest))
+         (built-in
+           (make-plugin-descriptor
+            :id :built-in-probe
+            :system "ailh-plugin-hello"
+            :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+            :source-type :built-in
+            :version "1.0.0"
+            :runtime-min-version "0.3.1"))
+         (defaulted
+           (make-plugin-descriptor :id :defaulted :system "s" :factory "f")))
+    (is (eq :external (ailh-kernel:plugin-descriptor-source-type external)))
+    (is (eq :built-in (ailh-kernel:plugin-descriptor-source-type built-in)))
+    (is (eq :external (ailh-kernel:plugin-descriptor-source-type defaulted)))
+    (let ((report (plugin-bundle-report built-in)))
+      (is (eq :built-in (getf report :source-type)))
+      (is (getf report :manifest-present-p))
+      (is (getf report :ok))
+      (is (eq :built-in
+              (getf (getf report :compatibility) :source-type))))
+    (signals invalid-plugin-descriptor
+      (make-plugin-descriptor
+       :id :bad-source-type
+       :system "s"
+       :factory "f"
+       :source-type :unknown))))

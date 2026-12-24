@@ -4,6 +4,8 @@
   ((context :initarg :context :reader bootstrap-host-context)
    (kernel :initarg :kernel :reader bootstrap-host-kernel)
    (catalog :initarg :catalog :accessor bootstrap-host-catalog)
+   (core-catalog :initarg :core-catalog :initform nil
+                 :reader bootstrap-host-core-catalog)
    (profile :initarg :profile :initform nil :reader bootstrap-host-profile)
    (effective-profile :initarg :effective-profile :initform nil
                       :reader bootstrap-host-effective-profile)
@@ -31,7 +33,7 @@ dependency order, and launches registered host modes."))
 
 (defun make-bootstrap-host
     (&key context kernel config profile effective-profile profile-path composition
-          (plugin-directories '()) catalog)
+          (plugin-directories '()) catalog core-catalog)
   "Create and return a BOOTSTRAP-HOST.
 
 When PROFILE is a BOOTSTRAP-PROFILE its effective values, path, composition,
@@ -60,10 +62,14 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
     (when (and kernel (not (eq resolved-context (kernel-context kernel))))
       (error 'bootstrap-error
              :reason "Bootstrap host CONTEXT must match the supplied KERNEL context."))
+    (when (and core-catalog (not (typep core-catalog 'core-plugin-catalog)))
+      (error 'invalid-core-plugin-catalog
+             :reason "Bootstrap host core catalog must be a CORE-PLUGIN-CATALOG."))
     (make-instance 'bootstrap-host
                    :context resolved-context
                    :kernel resolved-kernel
                    :catalog (or catalog (make-plugin-catalog))
+                   :core-catalog (or core-catalog (default-core-plugin-catalog))
                    :profile profile
                    :effective-profile effective
                    :profile-path path
@@ -124,6 +130,54 @@ is idempotent for already loaded plugin ids. Returns HOST."
                   :test #'eq)
       (setf (bootstrap-host-state host) :plugins-loaded))
     host))
+
+(defun bootstrap-load-core-plugin-bundles
+    (host &key (bundles nil bundles-supplied-p) (disabled-bundles '()))
+  "Assemble and load built-in core plugin bundles into HOST's catalog/kernel.
+
+Descriptors are selected from HOST's built-in core plugin catalog and loaded
+without starting them; call BOOTSTRAP-START to start the resulting plugin tree.
+An external descriptor with the same id as a selected built-in plugin is
+rejected instead of silently shadowing the built-in plugin. Returns the
+assembled descriptors."
+  (check-type host bootstrap-host)
+  (%bootstrap-require-active host 'bootstrap-load-core-plugin-bundles)
+  (%bootstrap-require-not-failed host 'bootstrap-load-core-plugin-bundles)
+  (let* ((core-catalog (bootstrap-host-core-catalog host))
+         (descriptors
+           (apply #'assemble-core-plugin-bundles
+                  core-catalog
+                  :disabled-bundles disabled-bundles
+                  (when bundles-supplied-p
+                    (list :bundles bundles))))
+         (catalog (bootstrap-host-catalog host))
+         (kernel (bootstrap-host-kernel host))
+         (loaded (%bootstrap-host-loaded-plugin-ids host)))
+    (handler-case
+        (dolist (descriptor descriptors)
+          (let* ((id (plugin-descriptor-id descriptor))
+                 (existing (catalog-find-descriptor catalog id)))
+            (cond
+              ((and existing
+                    (not (eq (plugin-descriptor-source-type existing)
+                             +plugin-source-type-built-in+)))
+               (error 'invalid-core-plugin-catalog
+                      :plugin-id id
+                      :reason (format nil "Built-in core plugin ~S conflicts with external descriptor in the host catalog." id)))
+              ((null existing)
+               (catalog-register-descriptor catalog descriptor)))
+            (unless (member id loaded :test #'eq)
+              (catalog-load-plugin catalog id :kernel kernel)
+              (push id loaded))))
+      (error (condition)
+        (setf (%bootstrap-host-loaded-plugin-ids host) loaded
+              (bootstrap-host-state host) :failed)
+        (error condition)))
+    (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
+    (when (member (bootstrap-host-state host) '(:created :plugins-loaded)
+                  :test #'eq)
+      (setf (bootstrap-host-state host) :plugins-loaded))
+    descriptors))
 
 (defun bootstrap-start (host)
   "Start HOST's kernel/plugin tree and return HOST.
@@ -193,6 +247,10 @@ state is marked shut down."
           :profile-path (let ((path (bootstrap-host-profile-path host)))
                           (and path (namestring path)))
           :composition (bootstrap-host-composition host)
+          :core-plugin-ids
+          (core-plugin-catalog-plugin-ids (bootstrap-host-core-catalog host))
+          :core-bundle-ids
+          (core-plugin-catalog-bundle-ids (bootstrap-host-core-catalog host))
           :plugin-directories
           (mapcar (lambda (directory)
                     (namestring (uiop:ensure-directory-pathname directory)))

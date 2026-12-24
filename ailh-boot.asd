@@ -9,6 +9,7 @@
   :components (
    (:file "package")
    (:file "conditions")
+   (:file "core-catalog")
    (:file "profile")
    (:file "bootstrap")
   )

@@ -38,17 +38,18 @@ repository:
 
 ## 2. Baseline summary
 
-Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), the version/commit metadata change (ADR-0146), the XDG/legacy user-directory compatibility change (ADR-0148), the state/cache user-directory defaults change (ADR-0149), the provider model listing CLI change (ADR-0150), the agent-lifecycle source grouping change (ADR-0151), the execution-core source grouping change (ADR-0152), the execution-core system rename (ADR-0153), and the persistent CLI chat continuation change (ADR-0154), and the bootstrap host
-introduction (ADR-0157) from the current production tree:
+Captured for R0-05 and refreshed after R1-01/R1-02/R1-03/R1-04/R1-05/R1-06/R2-01/R2-02/R2-03/R2-04/R2-05/R3-01/R3-02/R3-03/R3-04/R3-06/R4-01/R4-02/R4-03/R4-04/R4-05/R4-06/R5-01/R5-02/R5-03/R5-04/R5-05/R5-06/R5-07/R6-01/R6-02/R6-03/R6-04/R6-05/R6-06 the post-R6 compatibility cleanup (ADR-0138), the configuration-ownership cleanup (ADR-0139), the ASDF granularity split (ADR-0140), the service-owned facade cleanup (ADR-0141), the dependency/package hygiene cleanup (ADR-0142), the XDG Base Directory compliance change (ADR-0144), the opt-in default profile discovery change (ADR-0145), the version/commit metadata change (ADR-0146), the XDG/legacy user-directory compatibility change (ADR-0148), the state/cache user-directory defaults change (ADR-0149), the provider model listing CLI change (ADR-0150), the agent-lifecycle source grouping change (ADR-0151), the execution-core source grouping change (ADR-0152), the execution-core system rename (ADR-0153), and the persistent CLI chat continuation change (ADR-0154), the bootstrap host
+introduction (ADR-0157), and the built-in core plugin catalog (ADR-0158) from
+the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Package dependency edges | 213 |
+| Package dependency edges | 214 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5494 |
-| Production Lisp source files | 414 |
-| Production Lisp source | 110681 |
+| Total exported symbols | 5530 |
+| Production Lisp source files | 415 |
+| Production Lisp source | 111638 |
 
 ## 3. Per-package export counts
 
@@ -59,7 +60,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | --- | --- |
 | `ailh-orchestration` | 474 |
 | `ailh-llm` | 421 |
-| `ailh-kernel` | 408 |
+| `ailh-kernel` | 411 |
 | `ailh-persistence` | 382 |
 | `ailh-execution-core` | 365 |
 | `ailh-agent` | 266 |
@@ -70,8 +71,8 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-integrations` | 175 |
 | `ailh-security` | 159 |
 | `ailh-agent-lifecycle` | 158 |
+| `ailh-runtime` | 154 |
 | `ailh-transport` | 151 |
-| `ailh-runtime` | 144 |
 | `ailh-session` | 144 |
 | `ailh-execution-adapters` | 130 |
 | `ailh-context` | 125 |
@@ -80,13 +81,13 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-telemetry` | 91 |
 | `ailh-config` | 89 |
 | `ailh-observability` | 89 |
+| `ailh-boot` | 76 |
 | `ailh-agent-protocol` | 67 |
 | `ailh-cli` | 64 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
 | `ailh-management` | 59 |
 | `ailh-skills` | 56 |
-| `ailh-boot` | 53 |
 | `ailh-llm-providers` | 49 |
 | `ailh-protocols` | 45 |
 | `ailh-builtins` | 44 |
@@ -308,7 +309,7 @@ and files at the limit should be split before adding new responsibilities.
 
 ## 5. Forbidden-edge baseline
 
-The package dependency graph has **38 packages, 213 edges, and 0 cycles**. R0-03
+The package dependency graph has **38 packages, 214 edges, and 0 cycles**. R0-03
 forbidden-dependency rules have **0 unlisted violations** and **0 temporary
 exceptions** after the R6-06 closeout and ADR-0138 compatibility cleanup:
 
@@ -371,12 +372,12 @@ fails when:
 - the production/example package graph or plugin-manifest dependency graph
   contains a cycle.
 
-Latest baseline (refreshed at AP2-01; originally captured at AP0-03):
+Latest baseline (refreshed at AP2-02; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Production package edges | 213 |
+| Production package edges | 214 |
 | Production package cycles | 0 |
 | Protocol packages | 10 |
 | Host/application packages | 8 |
@@ -387,9 +388,9 @@ Latest baseline (refreshed at AP2-01; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Total exported symbols | 5494 |
-| Production Lisp source files | 414 |
-| Production Lisp source lines | 110681 |
+| Total exported symbols | 5530 |
+| Production Lisp source files | 415 |
+| Production Lisp source lines | 111638 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -420,7 +421,14 @@ exports), adds the `ailh-boot -> ailh-config/kernel/platform` and
 `ailh-services -> ailh-boot` package edges, and adds two `ailh-services`
 bootstrap-host exports: 38 packages, 213 edges, 0 cycles, 5494 exports, 414
 production source files, and 110681 production lines; boundary violations
-remain 0.
+remain 0. AP2-02 adds three kernel source-type exports
+(`+plugin-source-type-built-in+`, `+plugin-source-type-external+`,
+`plugin-descriptor-source-type`) and ten `ailh-runtime` built-in core
+capability plugin factories, adds `src/boot/core-catalog.lisp`/the
+`ailh-management -> ailh-boot` package edge, and adds built-in core catalog
+diagnostics to management/services: 38 packages, 214 edges, 0 cycles, 5530
+exports, 415 production source files, and 111638 production lines; boundary
+violations remain 0.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

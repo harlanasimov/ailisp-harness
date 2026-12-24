@@ -27,7 +27,7 @@ surfaces:
 - **42 packages**: 38 production packages, `ailh-plugin-hello`, `ailh-tests`,
   and the template fixture packages `ailh-template-example` and
   `ailh-template-example-tests`. `ailh` and `ailh-product` have no packages.
-- Current package graph: 38 packages, 213 edges, 0 cycles (see
+- Current package graph: 38 packages, 214 edges, 0 cycles (see
   [Package Dependency Graph](package-dependencies.md)).
 - All current runtime capability IDs, context-installed service keys, plugin
   lifecycle/service/protocol contracts, and direct constructors of replaceable
@@ -66,7 +66,7 @@ listed in the table.
 | --- | --- | --- | --- | --- | --- |
 | `ailh-platform` | `ailh-platform` | `protocol` | Non-plugin platform runtime primitives and host adapters | AP0-03, AP6-05 | Clocks, locks, scheduler, cancellation, process/filesystem, XDG, native/fake adapters; no capability knowledge. |
 | `ailh-kernel` | `ailh-kernel` | `protocol` | Non-plugin kernel/plugin runtime | AP1-01–AP1-06, AP2-05, AP6-05 | Owns plugin lifecycle, services, effects/scopes, typed events, loader, transactions, introspection; target service injection/activation is added here. |
-| `ailh-boot` | `ailh-boot` | `host` | Non-plugin capability-free bootstrap host | AP2-01, AP2-02, AP2-03 | Introduced by AP2-01: layered profile/bundle/patch composition, context/kernel/plugin-catalog creation, plugin-tree load/start/shutdown, and host-mode launch; depends only on kernel/platform/foundation. |
+| `ailh-boot` | `ailh-boot` | `host` | Non-plugin capability-free bootstrap host | AP2-01, AP2-02, AP2-03 | Introduced by AP2-01 and extended by AP2-02: layered profile/bundle/patch composition, built-in core plugin catalog/manifests/source types/core bundles, context/kernel/plugin-catalog creation, plugin-tree load/start/shutdown, and host-mode launch; depends only on kernel/platform/foundation. |
 | `ailh-foundation` | `ailh-config`, `ailh-definition-registry`, `ailh-event-registry`, `ailh-ir`, `ailh-json`, `ailh-telemetry`, `ailh-transport` | `protocol` | Non-plugin shared contract bundle | AP0-03, AP6-05 | Shared config/definition/event/IR/JSON/transport/telemetry contracts. Domain codec/event registration moves under owning core plugins; libraries remain non-plugin. |
 | `ailh-agent-protocol` | `ailh-agent-protocol` | `protocol` | Non-plugin agent runtime service contract | AP3-01, AP4-05 | Run state/transitions, context hooks, event query, tool dispatch, lifecycle observations; stable contract for the agent plugin. |
 | `ailh-agent` | `ailh-agent` | `core plugin` | Agent runtime/agent-loop core plugin | AP4-05, AP4-04, AP4-07 | Event-sourced agent, hooks, loop, trace, protocol implementation. Direct default tool components at `src/agent/agent.lisp:205,249`; route through services/scope. |
@@ -90,7 +90,7 @@ listed in the table.
 | `ailh-integrations` | `ailh-integrations` | `optional plugin` | MCP/LSP integration plugin or optional bundle | AP4-04, AP5-05 | MCP stdio/HTTP clients and manager, LSP manager, guarded integration tools. Managers are currently constructed by runtime/report; optional bundle behavior remains. |
 | `ailh-observability` | `ailh-observability` | `core plugin` | Observability plugin (AP3 pilot) | AP3-02, AP3-04 | Session-event telemetry bridge, OTLP exporter, provenance/cost hooks, future evaluation seams. Hooks/exporters become plugin service/effects. |
 | `ailh-product-adapter` | `ailh-product-adapter` | `core plugin` | Orchestration product/runtime plugin (or application-plugin split) | AP4-06, AP5-02 | Product orchestration runtime, tools, durable projections; direct constructors at `src/product-adapter/runtime.lisp:37,50,54` and `src/product-adapter/job-task-tools.lisp:161-163`. |
-| `ailh-runtime` | `ailh-runtime` | `host` (transitional composition root) | Bootstrap/assembly host plus core plugins; `runtime-capability-plugin` becomes compatibility bridge | AP2-01, AP2-03, AP5-01 | Largest direct-construction surface: `capabilities.lisp`, `runtime.lisp`, `config.lisp`, `runtime-report.lisp`. Split into host assembly and plugin-provided services in AP5-01. |
+| `ailh-runtime` | `ailh-runtime` | `host` (transitional composition root) | Bootstrap/assembly host plus core plugins; `runtime-capability-plugin` becomes compatibility bridge | AP2-01, AP2-02, AP2-03, AP5-01 | Largest direct-construction surface: `capabilities.lisp`, `runtime.lisp`, `config.lisp`, `runtime-report.lisp`. AP2-02 exports transitional core capability plugin factories (`make-core-*`) referenced by built-in catalog descriptors; split into host assembly and plugin-provided services in AP5-01. |
 | `ailh-management` | `ailh-management` | `host` (bootstrap/composition support) | Host profile/bundle/plugin-store library; application plugin parts split in AP5-02 | AP2-01, AP2-02, AP2-03, AP5-02 | Layered profile/bundle/patch composition, local plugin store, health, reload; no capability component constructors. |
 | `ailh-services` | `ailh-services` | `host` (application facade/current bootstrap) | Host + application service plugins after AP5-02 split | AP5-02, AP5-04 | Application facade over control/runtime/management/observability/product-adapter; direct constructors at `src/services/profile.lisp`, `application-profile.lisp`, `application.lisp`. |
 | `ailh-control` | `ailh-control` | `core plugin` | Control service/host plugin with host protocol adapter split | AP5-02, AP5-03 | Control plane/host/client/inspect/human commands/transports; direct host/agent defaults at `src/control/host.lisp:102-141`, `host-agent.lisp:230-231`, `plane.lisp:23`. |
@@ -184,7 +184,7 @@ runtime composition path after the owning domain plugin is available.
 | `src/runtime/capabilities.lisp:295-306` | `make-tool-executor`, `make-sandbox-policy` (`:tool-executor`) | Tools plugin | AP4-04 |
 | `src/runtime/capabilities.lisp:310-311` | `make-model-gateway` (`:model-gateway`) | Model-gateway plugin | AP3-02 |
 | `src/runtime/capabilities.lisp:316-319` | `make-agent-manager` (`:agent-manager`) | Agent/lifecycle plugin | AP4-05 |
-| `src/runtime/capabilities.lisp:175-201` | `make-runtime-capability-plugin` bridge (only production plugin subclass) | Compatibility bridge replaced by core services | AP1-01, AP5-01 |
+| `src/runtime/capabilities.lisp:175-201` | `make-runtime-capability-plugin` bridge (production plugin subclass) plus AP2-02 exported `make-core-*` built-in capability plugin factories | Compatibility bridge replaced by domain core plugins; built-in catalog descriptors reference these factories until AP3/AP4 | AP1-01, AP2-02, AP5-01 |
 | `src/runtime/runtime.lisp:341,357` | `make-runtime-capability-registry`, `register-default-runtime-capabilities` | Host service-tree assembly | AP5-01 |
 | `src/runtime/runtime.lisp:373-380` | `runtime-capability-resolve :prompt-registry`, `make-time-context-prompt-section` | Context plugin | AP4-03 |
 | `src/runtime/runtime.lisp:384-390` | `make-workspace-instruction-loader` | Context plugin | AP4-03 |
@@ -208,6 +208,7 @@ runtime composition path after the owning domain plugin is available.
 | `src/services/profile.lisp:33-34` | `make-control-plane`, `make-memory-session-backend` defaults | Host bootstrap + session/control plugins | AP2-01, AP5-02 |
 | `src/services/profile.lisp:83-85` | `make-runtime`, `make-runtime-config` | Runtime assembly host | AP5-01 |
 | `src/boot/bootstrap.lisp` | `make-context`, `make-kernel`, `make-plugin-catalog`, `catalog-load-plugin`, `kernel-start`/`kernel-stop` (moved out of `services/profile` by AP2-01) | Bootstrap host | AP2-01, AP2-02, AP5-02 |
+| `src/boot/core-catalog.lisp` | `make-plugin-descriptor` built-in core manifests/descriptors, core bundle assembly, and catalog diagnostics | Built-in core plugin catalog | AP2-02, AP2-03 |
 | `src/services/profile.lisp` | `make-bootstrap-host`, `bootstrap-load-plugins`, `bootstrap-start`, `bootstrap-shutdown` delegation; remaining `make-control-plane`, file/memory session backend | Bootstrap host + session/control plugin | AP2-01, AP5-02 |
 | `src/services/profile.lisp:189-190` | `install-provider-from-config`, `install-model-routes-from-config` | Provider/model-gateway plugins | AP3-02 |
 | `src/services/profile.lisp:205-214` | `make-runtime` | Runtime assembly host | AP5-01 |
@@ -273,7 +274,8 @@ adapter):
 - [x] All 42 packages mapped to their owning system (38 production, example
   plugin, test package, and template fixture packages).
 - [x] All 10 current runtime capability IDs mapped to target plugins and AP
-  tasks.
+  tasks; AP2-02 registers them as built-in core catalog descriptors backed by
+  transitional `ailh-runtime` capability plugin factories.
 - [x] Context-installed services and the documented service/registry/protocol
   contracts mapped to target owners.
 - [x] Direct constructors of replaceable core components in runtime,

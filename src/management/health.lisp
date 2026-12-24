@@ -117,13 +117,16 @@
                           (profile-composition-layers composition)))))
 
 (defun management-health-report (runtime &key kernel control-diagnostics
-                                            plugin-store composition)
+                                            plugin-store composition
+                                            builtin-catalog)
   "Return a combined health report for runtime, kernel/plugins, and profile."
   (%ensure-health-runtime runtime)
   (let* ((runtime-report (runtime-health-report runtime))
          (kernel-summary (%kernel-health-summary kernel control-diagnostics))
          (plugin-report (and plugin-store
-                             (plugin-doctor plugin-store :kernel kernel)))
+                             (plugin-doctor plugin-store
+                                            :kernel kernel
+                                            :builtin-catalog builtin-catalog)))
          (issues (copy-list (getf runtime-report :issues))))
     (dolist (issue (getf kernel-summary :issues))
       (push (append (list :kind :plugin) (copy-tree issue)) issues))
@@ -282,8 +285,9 @@
     (cond
       ((and (listp report) (getf report :plugins) (listp (getf report :plugins)))
        (dolist (entry (getf report :plugins))
-         (format stream "~A system=~A status=~A issues=~D~%"
+         (format stream "~A system=~A source=~A status=~A issues=~D~%"
                  (getf entry :id) (getf entry :system)
+                 (or (getf entry :source-type) :external)
                  (or (getf entry :status) :not-loaded)
                  (length (getf entry :issues))))
        (unless (getf report :ok)
@@ -293,8 +297,10 @@
                    (getf issue :plugin-id) (getf issue :issue)
                    (getf issue :message)))))
       ((and (listp report) (getf report :id))
-       (format stream "Plugin ~A~%  system: ~A~%  factory: ~A (~A)~%  manifest: ~A~%  system-available: ~A~%  system-loaded: ~A~%  registered: ~A~%  status: ~A~%"
-               (getf report :id) (getf report :system)
+       (format stream "Plugin ~A~%  source: ~A~%  system: ~A~%  factory: ~A (~A)~%  manifest: ~A~%  system-available: ~A~%  system-loaded: ~A~%  registered: ~A~%  status: ~A~%"
+               (getf report :id)
+               (or (getf report :source-type) :external)
+               (getf report :system)
                (getf report :factory) (getf report :factory-status)
                (or (getf report :manifest) "-")
                (getf report :system-available-p)

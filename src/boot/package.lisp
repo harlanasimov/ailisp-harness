@@ -2,6 +2,9 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
+                #:+ailisp-harness-version+
+                #:+plugin-source-type-built-in+
+                #:+plugin-source-type-external+
                 #:context
                 #:make-context
                 #:kernel
@@ -24,9 +27,27 @@
                 #:catalog-plugin-ids
                 #:catalog-find-descriptor
                 #:catalog-load-plugin
+                #:plugin-descriptor
+                #:make-plugin-descriptor
+                #:invalid-plugin-descriptor
                 #:plugin-descriptor-id
                 #:plugin-descriptor-system
+                #:plugin-descriptor-factory
+                #:plugin-descriptor-description
+                #:plugin-descriptor-source
+                #:plugin-descriptor-source-type
                 #:plugin-descriptor-version
+                #:plugin-descriptor-runtime-min-version
+                #:plugin-descriptor-runtime-max-version
+                #:plugin-descriptor-manifest-version
+                #:plugin-descriptor-depends-on
+                #:plugin-descriptor-optional-dependencies
+                #:plugin-descriptor-version-requirements
+                #:plugin-descriptor-service-contracts
+                #:plugin-descriptor-required-service-injections
+                #:plugin-descriptor-optional-service-injections
+                #:plugin-descriptor-compatibility-report
+                #:plugin-bundle-report
                 #:plugin-id
                 #:plugin-status
                 #:plugin-version
@@ -70,6 +91,28 @@
    #:bootstrap-state-error-state
    #:bootstrap-mode-error
    #:bootstrap-mode-error-mode
+   #:core-plugin-catalog-error
+   #:core-plugin-catalog-error-plugin-id
+   #:core-plugin-catalog-error-bundle-id
+   #:invalid-core-plugin-catalog
+   #:core-plugin-bundle-error
+   ;; Built-in core plugin catalog
+   #:builtin-core-plugin-manifests
+   #:builtin-core-plugin-descriptors
+   #:default-core-plugin-bundles
+   #:core-plugin-catalog
+   #:make-core-plugin-catalog
+   #:default-core-plugin-catalog
+   #:core-plugin-catalog-descriptors
+   #:core-plugin-catalog-find-descriptor
+   #:core-plugin-catalog-plugin-ids
+   #:core-plugin-catalog-bundles
+   #:core-plugin-catalog-bundle
+   #:core-plugin-catalog-bundle-ids
+   #:core-plugin-descriptor-bundle-ids
+   #:core-plugin-bundle-assembly
+   #:assemble-core-plugin-bundles
+   #:core-plugin-catalog-report
    ;; Profile resolution
    #:+bootstrap-default-bundles+
    #:bootstrap-profile
@@ -96,6 +139,7 @@
    #:bootstrap-host-context
    #:bootstrap-host-kernel
    #:bootstrap-host-catalog
+   #:bootstrap-host-core-catalog
    #:bootstrap-host-profile
    #:bootstrap-host-effective-profile
    #:bootstrap-host-profile-path
@@ -105,6 +149,7 @@
    #:bootstrap-host-mode
    #:bootstrap-host-mode-history
    #:bootstrap-load-plugins
+   #:bootstrap-load-core-plugin-bundles
    #:bootstrap-start
    #:bootstrap-shutdown
    #:bootstrap-shutdown-p

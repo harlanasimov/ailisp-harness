@@ -2,6 +2,31 @@
 
 (defparameter +supported-plugin-manifest-version+ 1)
 
+(defparameter +plugin-source-type-built-in+ :built-in
+  "Source type for descriptors supplied by the built-in core plugin catalog.")
+
+(defparameter +plugin-source-type-external+ :external
+  "Source type for descriptors loaded from external manifests or plugin stores.")
+
+(defparameter +plugin-source-types+
+  (list +plugin-source-type-built-in+ +plugin-source-type-external+))
+
+(defun %normalize-plugin-source-type (value context)
+  (let ((normalized
+          (cond
+            ((member value +plugin-source-types+ :test #'eq) value)
+            ((and (stringp value) (plusp (length value)))
+             (intern (string-upcase (substitute #\- #\_ value)) :keyword))
+            ((and (symbolp value) value)
+             (intern (string-upcase (substitute #\- #\_ (symbol-name value))) :keyword))
+            (t nil))))
+    (unless (member normalized +plugin-source-types+ :test #'eq)
+      (error 'invalid-plugin-descriptor
+             :source context
+             :reason (format nil "Plugin source type must be one of ~{~S~^, ~}, got ~S."
+                             +plugin-source-types+ value)))
+    normalized))
+
 (defun %valid-dependency-symbol-p (value)
   (and value (symbolp value)))
 
@@ -113,6 +138,9 @@
    (source :initarg :source
            :initform nil
            :reader plugin-descriptor-source)
+   (source-type :initarg :source-type
+                :initform :external
+                :reader plugin-descriptor-source-type)
    (version :initarg :version
             :initform +ailisp-harness-version+
             :reader plugin-descriptor-version)
@@ -149,6 +177,7 @@ FACTORY may be a function, a symbol naming a function, or a string containing
 a package-qualified symbol name resolved after the system is loaded."))
 
 (defun make-plugin-descriptor (&key id system factory description source
+                                    (source-type +plugin-source-type-external+)
                                     (version +ailisp-harness-version+)
                                     runtime-min-version runtime-max-version
                                     (manifest-version 1)
@@ -186,7 +215,9 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
     (when (and runtime-min-version runtime-max-version
                (> (compare-versions runtime-min-version runtime-max-version) 0))
       (invalid "Runtime minimum version exceeds runtime maximum version."))
-    (let* ((normalized-manifest (%validate-manifest-version manifest-version source))
+    (let* ((normalized-source-type
+             (%normalize-plugin-source-type source-type source))
+           (normalized-manifest (%validate-manifest-version manifest-version source))
            (normalized-depends (%normalize-dependency-list depends-on source "Depends-on"))
            (normalized-optional
              (%normalize-dependency-list optional-dependencies source
@@ -219,6 +250,7 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
                          :factory factory
                          :description description
                          :source source
+                         :source-type normalized-source-type
                          :version version
                          :runtime-min-version runtime-min-version
                          :runtime-max-version runtime-max-version
@@ -268,6 +300,7 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
             issues))
     (list :ok (null issues)
           :plugin-id (plugin-descriptor-id descriptor)
+          :source-type (plugin-descriptor-source-type descriptor)
           :manifest-version (plugin-descriptor-manifest-version descriptor)
           :runtime-version runtime-version
           :runtime-min-version (plugin-descriptor-runtime-min-version descriptor)
@@ -293,11 +326,17 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
     report))
 
 (defun plugin-bundle-report (descriptor)
-  "Return bundle structure/compatibility report for DESCRIPTOR."
+  "Return bundle structure/compatibility report for DESCRIPTOR.
+
+Built-in descriptors carry their manifest data in the catalog, so they report
+an implicit manifest and validate compatibility without a plugin.sexp path."
   (check-type descriptor plugin-descriptor)
-  (let* ((source (plugin-descriptor-source descriptor))
+  (let* ((source-type (plugin-descriptor-source-type descriptor))
+         (built-in-p (eq source-type +plugin-source-type-built-in+))
+         (source (plugin-descriptor-source descriptor))
          (bundle-directory
-           (and source
+           (and (not built-in-p)
+                source
                 (handler-case
                     (if (uiop:directory-pathname-p source)
                         (uiop:ensure-directory-pathname source)
@@ -306,10 +345,12 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
          (manifest-path
            (and bundle-directory
                 (merge-pathnames "plugin.sexp" bundle-directory)))
-         (manifest-present-p (and manifest-path (probe-file manifest-path) t))
+         (manifest-present-p
+           (or built-in-p (and manifest-path (probe-file manifest-path) t)))
          (compatibility (plugin-descriptor-compatibility-report descriptor)))
     (list :ok (and manifest-present-p (getf compatibility :ok))
           :plugin-id (plugin-descriptor-id descriptor)
+          :source-type source-type
           :bundle-directory (and bundle-directory (namestring bundle-directory))
           :manifest-present-p manifest-present-p
           :system (plugin-descriptor-system descriptor)
@@ -542,7 +583,9 @@ Return the new plugin instance."
     (unless descriptor
       (error 'unknown-plugin-descriptor :plugin-id plugin-id))
     (validate-plugin-descriptor-compatibility descriptor)
-    (when (plugin-descriptor-source descriptor)
+    (when (or (plugin-descriptor-source descriptor)
+              (eq (plugin-descriptor-source-type descriptor)
+                  +plugin-source-type-built-in+))
       (validate-plugin-bundle descriptor))
     (load-plugin-system descriptor)
     (let* ((factory (%resolve-plugin-factory descriptor))

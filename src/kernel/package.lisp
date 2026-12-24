@@ -143,6 +143,8 @@ introspection, diagnostics, and plugin loading.")
    #:describe-plugin
    #:describe-kernel
    ;; Plugin descriptors, catalog, and loader
+   #:+plugin-source-type-built-in+
+   #:+plugin-source-type-external+
    #:plugin-descriptor
    #:make-plugin-descriptor
    #:plugin-descriptor-id
@@ -150,6 +152,7 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-descriptor-factory
    #:plugin-descriptor-description
    #:plugin-descriptor-source
+   #:plugin-descriptor-source-type
    #:plugin-descriptor-version
    #:plugin-descriptor-runtime-min-version
    #:plugin-descriptor-runtime-max-version

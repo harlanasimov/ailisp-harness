@@ -405,6 +405,17 @@
    #:runtime-capability-plugin-contract-version
    #:runtime-capability-plugin-factory
    #:register-default-runtime-capabilities
+   ;; Built-in core capability plugins
+   #:make-core-prompt-registry-plugin
+   #:make-core-content-store-plugin
+   #:make-core-attachment-store-plugin
+   #:make-core-security-manager-plugin
+   #:make-core-execution-service-plugin
+   #:make-core-execution-plugin
+   #:make-core-tool-registry-plugin
+   #:make-core-tool-executor-plugin
+   #:make-core-model-gateway-plugin
+   #:make-core-agent-manager-plugin
    #:runtime-reload-mcp
    #:runtime-reload-lsp
    #:runtime-reload-skills

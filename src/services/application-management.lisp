@@ -19,19 +19,42 @@
                    (t (rest default-dirs)))))
     (make-plugin-store :directory primary :extra-directories extras)))
 
+(defun %service-core-plugin-catalog (service)
+  (let ((host (application-service-bootstrap-host service)))
+    (or (and host (bootstrap-host-core-catalog host))
+        (default-core-plugin-catalog))))
+
+(defun %service-plugin-list-descriptors (builtin-catalog external-descriptors)
+  (let ((seen (make-hash-table :test #'eq))
+        (result '()))
+    (flet ((add (descriptor)
+             (let ((id (plugin-descriptor-id descriptor)))
+               (unless (nth-value 1 (gethash id seen))
+                 (setf (gethash id seen) t)
+                 (setf result (append result (list descriptor)))))))
+      (dolist (descriptor (core-plugin-catalog-descriptors builtin-catalog))
+        (add descriptor))
+      (dolist (descriptor external-descriptors)
+        (add descriptor)))
+    result))
+
 (defun application-service-plugin-list (service &key plugin-dir)
   "List installed plugins through SERVICE."
   (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
          (kernel (let ((profile (application-service-profile service)))
                    (and profile (headless-profile-kernel profile))))
-         (descriptors (plugin-store-descriptors store))
+         (builtin-catalog (%service-core-plugin-catalog service))
+         (descriptors (%service-plugin-list-descriptors
+                       builtin-catalog (plugin-store-descriptors store)))
          (plugins (mapcar (lambda (descriptor)
                             (plugin-why store (plugin-descriptor-id descriptor)
-                                        :kernel kernel))
+                                        :kernel kernel
+                                        :builtin-catalog builtin-catalog))
                           descriptors)))
     (list :ok t
           :directory (namestring (plugin-store-directory store))
           :directories (mapcar #'namestring (plugin-store-directories store))
+          :builtin-plugin-ids (core-plugin-catalog-plugin-ids builtin-catalog)
           :plugins plugins)))
 
 (defun application-service-plugin-add
@@ -61,23 +84,26 @@
   "Explain plugin resolution and state through SERVICE."
   (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
          (kernel (let ((profile (application-service-profile service)))
-                   (and profile (headless-profile-kernel profile)))))
-    (plugin-why store id :kernel kernel)))
+                   (and profile (headless-profile-kernel profile))))
+         (builtin-catalog (%service-core-plugin-catalog service)))
+    (plugin-why store id :kernel kernel :builtin-catalog builtin-catalog)))
 
 (defun application-service-plugin-doctor (service &key id plugin-dir)
   "Return plugin diagnostics for SERVICE."
   (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
          (kernel (let ((profile (application-service-profile service)))
-                   (and profile (headless-profile-kernel profile)))))
+                   (and profile (headless-profile-kernel profile))))
+         (builtin-catalog (%service-core-plugin-catalog service)))
     (if id
-        (let* ((why (plugin-why store id :kernel kernel))
+        (let* ((why (plugin-why store id :kernel kernel
+                                :builtin-catalog builtin-catalog))
                (issues (mapcar (lambda (issue)
                                  (append (list :plugin-id (getf why :id)) issue))
                                (getf why :issues))))
           (list :ok (null issues)
                 :plugins (list why)
                 :issues issues))
-        (plugin-doctor store :kernel kernel))))
+        (plugin-doctor store :kernel kernel :builtin-catalog builtin-catalog))))
 
 (defun application-service-plugin-reload (service id &key plugin-dir)
   "Reload a plugin through SERVICE."
@@ -101,13 +127,15 @@
          (profile (application-service-profile service))
          (runtime (application-service-runtime service))
          (diagnostics (control-host-diagnostics host))
-         (store (%service-plugin-store service :plugin-dir plugin-dir)))
+         (store (%service-plugin-store service :plugin-dir plugin-dir))
+         (builtin-catalog (%service-core-plugin-catalog service)))
     (management-health-report
      runtime
      :kernel (and profile (headless-profile-kernel profile))
      :control-diagnostics diagnostics
      :plugin-store store
-     :composition (and profile (headless-profile-composition profile)))))
+     :composition (and profile (headless-profile-composition profile))
+     :builtin-catalog builtin-catalog)))
 
 (defun service-format-health-report (report)
   "Format a service health REPORT for UI consumers."

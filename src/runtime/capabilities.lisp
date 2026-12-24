@@ -175,7 +175,9 @@ least that version."))
 (defun make-runtime-capability-plugin (&key id name version capability-id
                                            (contract-version "1.0") factory
                                            (replace t) runtime-min-version
-                                           runtime-max-version metadata)
+                                           runtime-max-version metadata
+                                           depends-on optional-dependencies
+                                           version-requirements)
   "Create a plugin that registers CAPABILITY-ID with FACTORY on start."
   (unless (and id (symbolp id))
     (error 'invalid-runtime-config
@@ -190,6 +192,9 @@ least that version."))
                  :id id
                  :name (or name (format nil "Runtime capability ~S" capability-id))
                  :version (or version +ailisp-harness-version+)
+                 :depends-on (copy-list depends-on)
+                 :optional-dependencies (copy-list optional-dependencies)
+                 :version-requirements (copy-tree version-requirements)
                  :runtime-min-version runtime-min-version
                  :runtime-max-version runtime-max-version
                  :manifest-version 1
@@ -228,6 +233,77 @@ least that version."))
         :healthy
         :unhealthy)))
 
+(defun %default-prompt-registry-capability-factory (context)
+  (declare (ignore context))
+  (make-prompt-section-registry))
+
+(defun %default-content-store-capability-factory (context)
+  (let ((config (getf context :config)))
+    (if (runtime-config-artifact-directory config)
+        (make-file-content-store
+         :directory (runtime-config-artifact-directory config))
+        (make-memory-content-store))))
+
+(defun %default-attachment-store-capability-factory (context)
+  (let ((config (getf context :config)))
+    (make-attachment-store
+     :directory (runtime-config-attachment-directory config)
+     :max-files (runtime-config-attachment-max-files config)
+     :max-image-bytes (runtime-config-attachment-max-image-bytes config)
+     :max-file-bytes (runtime-config-attachment-max-file-bytes config)
+     :max-total-bytes (runtime-config-attachment-max-total-bytes config))))
+
+(defun %default-security-manager-capability-factory (context)
+  (or (getf context :security-manager)
+      (default-security-manager)))
+
+(defun %default-execution-service-capability-factory (context)
+  (getf context :execution-service))
+
+(defun %default-execution-capability-factory (context)
+  (let ((config (getf context :config)))
+    (or (getf context :execution)
+        (make-advanced-execution
+         :workspace-root (runtime-config-workspace-root config)
+         :workspace-directory (runtime-config-workspace-directory config)
+         :terminal-config (runtime-config-terminal config)
+         :run-code-config (runtime-config-run-code config)
+         :worktree-config (runtime-config-worktrees config)
+         :browser-adapter (getf context :browser-adapter)
+         :computer-use-adapter (getf context :computer-use-adapter)
+         :execution-service (getf context :execution-service)
+         :security-manager (getf context :security-manager)))))
+
+(defun %default-tool-registry-capability-factory (context)
+  (declare (ignore context))
+  (make-tool-registry))
+
+(defun %default-tool-executor-capability-factory (context)
+  (let ((config (getf context :config)))
+    (make-tool-executor
+     :approval-hook (getf context :approval-hook)
+     :question-hook (getf context :question-hook)
+     :approval-policy (runtime-config-approval-policy config)
+     :security-manager (getf context :security-manager)
+     :execution-service (getf context :execution-service)
+     :sandbox-policy
+     (make-sandbox-policy
+      :mode (runtime-config-sandbox-mode config)
+      :workspace-roots (list (runtime-config-workspace-root config))
+      :additional-roots (runtime-config-additional-roots config)
+      :allow-network-p (runtime-config-allow-network-p config)))))
+
+(defun %default-model-gateway-capability-factory (context)
+  (make-model-gateway :name "runtime-model-gateway"
+                      :context (getf context :context)))
+
+(defun %default-agent-manager-capability-factory (context)
+  (let ((config (getf context :config)))
+    (make-agent-manager
+     :runtime-id (or (getf context :runtime-id)
+                     (runtime-config-id config))
+     :persistence-service (getf context :persistence-service))))
+
 (defun register-default-runtime-capabilities (registry)
   "Register default runtime capability providers not already present in REGISTRY."
   (flet ((register-default (id factory &key (contract-version "1.0"))
@@ -236,85 +312,100 @@ least that version."))
                                           :contract-version contract-version
                                           :factory factory
                                           :owner :runtime-core))))
-    (register-default
-     :prompt-registry
-     (lambda (context)
-       (declare (ignore context))
-       (make-prompt-section-registry)))
-    (register-default
-     :content-store
-     (lambda (context)
-       (let ((config (getf context :config)))
-         (if (runtime-config-artifact-directory config)
-             (make-file-content-store
-              :directory (runtime-config-artifact-directory config))
-             (make-memory-content-store)))))
-    (register-default
-     :attachment-store
-     (lambda (context)
-       (let ((config (getf context :config)))
-         (make-attachment-store
-          :directory (runtime-config-attachment-directory config)
-          :max-files (runtime-config-attachment-max-files config)
-          :max-image-bytes (runtime-config-attachment-max-image-bytes config)
-          :max-file-bytes (runtime-config-attachment-max-file-bytes config)
-          :max-total-bytes (runtime-config-attachment-max-total-bytes config)))))
-    (register-default
-     :security-manager
-     (lambda (context)
-       (or (getf context :security-manager)
-           (default-security-manager))))
-    (register-default
-     :execution-service
-     (lambda (context)
-       (getf context :execution-service)))
-    (register-default
-     :execution
-     (lambda (context)
-       (let ((config (getf context :config)))
-         (or (getf context :execution)
-             (make-advanced-execution
-              :workspace-root (runtime-config-workspace-root config)
-              :workspace-directory (runtime-config-workspace-directory config)
-              :terminal-config (runtime-config-terminal config)
-              :run-code-config (runtime-config-run-code config)
-              :worktree-config (runtime-config-worktrees config)
-              :browser-adapter (getf context :browser-adapter)
-              :computer-use-adapter (getf context :computer-use-adapter)
-              :execution-service (getf context :execution-service)
-              :security-manager (getf context :security-manager))))))
-    (register-default
-     :tool-registry
-     (lambda (context)
-       (declare (ignore context))
-       (make-tool-registry)))
-    (register-default
-     :tool-executor
-     (lambda (context)
-       (let ((config (getf context :config)))
-         (make-tool-executor
-          :approval-hook (getf context :approval-hook)
-          :question-hook (getf context :question-hook)
-          :approval-policy (runtime-config-approval-policy config)
-          :security-manager (getf context :security-manager)
-          :execution-service (getf context :execution-service)
-          :sandbox-policy
-          (make-sandbox-policy
-           :mode (runtime-config-sandbox-mode config)
-           :workspace-roots (list (runtime-config-workspace-root config))
-           :additional-roots (runtime-config-additional-roots config)
-           :allow-network-p (runtime-config-allow-network-p config))))))
-    (register-default
-     :model-gateway
-     (lambda (context)
-       (make-model-gateway :name "runtime-model-gateway"
-                           :context (getf context :context))))
-    (register-default
-     :agent-manager
-     (lambda (context)
-       (let ((config (getf context :config)))
-         (make-agent-manager
-          :runtime-id (or (getf context :runtime-id)
-                          (runtime-config-id config))
-          :persistence-service (getf context :persistence-service)))))
+    (register-default :prompt-registry
+                      #'%default-prompt-registry-capability-factory)
+    (register-default :content-store
+                      #'%default-content-store-capability-factory)
+    (register-default :attachment-store
+                      #'%default-attachment-store-capability-factory)
+    (register-default :security-manager
+                      #'%default-security-manager-capability-factory)
+    (register-default :execution-service
+                      #'%default-execution-service-capability-factory)
+    (register-default :execution
+                      #'%default-execution-capability-factory)
+    (register-default :tool-registry
+                      #'%default-tool-registry-capability-factory)
+    (register-default :tool-executor
+                      #'%default-tool-executor-capability-factory)
+    (register-default :model-gateway
+                      #'%default-model-gateway-capability-factory)
+    (register-default :agent-manager
+                      #'%default-agent-manager-capability-factory)
     registry))
+
+(defun %make-built-in-core-capability-plugin
+    (id capability-id name factory &key depends-on)
+  (make-runtime-capability-plugin
+   :id id
+   :name name
+   :version +ailisp-harness-version+
+   :runtime-min-version +ailisp-harness-version+
+   :capability-id capability-id
+   :contract-version "1.0"
+   :factory factory
+   :depends-on depends-on))
+
+(defun make-core-prompt-registry-plugin ()
+  "Return the built-in core plugin for the :PROMPT-REGISTRY capability."
+  (%make-built-in-core-capability-plugin
+   :core/prompt-registry :prompt-registry "Core prompt registry capability plugin"
+   #'%default-prompt-registry-capability-factory))
+
+(defun make-core-content-store-plugin ()
+  "Return the built-in core plugin for the :CONTENT-STORE capability."
+  (%make-built-in-core-capability-plugin
+   :core/content-store :content-store "Core content store capability plugin"
+   #'%default-content-store-capability-factory))
+
+(defun make-core-attachment-store-plugin ()
+  "Return the built-in core plugin for the :ATTACHMENT-STORE capability."
+  (%make-built-in-core-capability-plugin
+   :core/attachment-store :attachment-store "Core attachment store capability plugin"
+   #'%default-attachment-store-capability-factory))
+
+(defun make-core-security-manager-plugin ()
+  "Return the built-in core plugin for the :SECURITY-MANAGER capability."
+  (%make-built-in-core-capability-plugin
+   :core/security-manager :security-manager "Core security manager capability plugin"
+   #'%default-security-manager-capability-factory))
+
+(defun make-core-execution-service-plugin ()
+  "Return the built-in core plugin for the :EXECUTION-SERVICE capability."
+  (%make-built-in-core-capability-plugin
+   :core/execution-service :execution-service "Core execution service capability plugin"
+   #'%default-execution-service-capability-factory))
+
+(defun make-core-execution-plugin ()
+  "Return the built-in core plugin for the :EXECUTION capability."
+  (%make-built-in-core-capability-plugin
+   :core/execution :execution "Core execution capability plugin"
+   #'%default-execution-capability-factory
+   :depends-on '(:core/security-manager :core/execution-service)))
+
+(defun make-core-tool-registry-plugin ()
+  "Return the built-in core plugin for the :TOOL-REGISTRY capability."
+  (%make-built-in-core-capability-plugin
+   :core/tool-registry :tool-registry "Core tool registry capability plugin"
+   #'%default-tool-registry-capability-factory))
+
+(defun make-core-tool-executor-plugin ()
+  "Return the built-in core plugin for the :TOOL-EXECUTOR capability."
+  (%make-built-in-core-capability-plugin
+   :core/tool-executor :tool-executor "Core tool executor capability plugin"
+   #'%default-tool-executor-capability-factory
+   :depends-on '(:core/tool-registry :core/security-manager
+                 :core/execution-service)))
+
+(defun make-core-model-gateway-plugin ()
+  "Return the built-in core plugin for the :MODEL-GATEWAY capability."
+  (%make-built-in-core-capability-plugin
+   :core/model-gateway :model-gateway "Core model gateway capability plugin"
+   #'%default-model-gateway-capability-factory))
+
+(defun make-core-agent-manager-plugin ()
+  "Return the built-in core plugin for the :AGENT-MANAGER capability."
+  (%make-built-in-core-capability-plugin
+   :core/agent-manager :agent-manager "Core agent manager capability plugin"
+   #'%default-agent-manager-capability-factory
+   :depends-on '(:core/model-gateway)))

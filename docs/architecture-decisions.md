@@ -7583,3 +7583,59 @@ becoming coupled to whichever layer happened to assemble the kernel.
 - `ailh-boot` remains intentionally small and capability-free; domain
   assembly stays in runtime/control/application layers until later AP tasks
   move capabilities behind plugin service contracts.
+
+## ADR-0158: Add a built-in core plugin catalog with explicit source types
+
+**Status:** Accepted (AP2-02)
+
+**Context:** AP2-01 gave the bootstrap host a plugin catalog populated from
+external `plugin.sexp` manifests, but built-in core plugins must be
+discoverable without user plugin directories and must be distinguishable from
+installed external plugins. Without a distinct source type and catalog
+diagnostics, an external plugin could silently collide with a built-in plugin
+id or an incompatible built-in manifest could fail only at load time.
+
+**Decision:**
+
+1. Add `plugin-descriptor-source-type` to `ailh-kernel` descriptors with
+   `:built-in` and `:external` values. External `load-plugin-descriptor`
+   manifests always produce `:external` descriptors and cannot declare a
+   built-in source type; built-in catalog manifests produce `:built-in`
+   descriptors. Both sources share compatibility checks and
+   `plugin-bundle-report`, with built-in descriptors reporting an implicit
+   manifest.
+2. Add the built-in core plugin catalog under `ailh-boot`
+   (`src/boot/core-catalog.lisp`): compiled-in built-in manifests/descriptors,
+   core bundles (`:core-base`, `:core-context`, `:core-tools`, `:core-execution`,
+   `:core-model`), duplicate validation, dependency-ordered bundle assembly, and
+   structured duplicate/conflict/incompatibility diagnostics
+   (`core-plugin-catalog-report`, `core-plugin-bundle-assembly`,
+   `assemble-core-plugin-bundles`).
+3. Seed the catalog with ten built-in core capability descriptors backed by
+   transitional `ailh-runtime` capability plugin factories (`make-core-*`).
+   These descriptors are discoverable and diagnostic-clean now; AP3/AP4 replace
+   the runtime bridge factories with domain core plugins without changing the
+   catalog composition surface.
+4. `bootstrap-host` owns a built-in catalog (`bootstrap-host-core-catalog`) and
+   `bootstrap-load-core-plugin-bundles` loads selected built-ins into the host
+   catalog/kernel without auto-starting them. An external descriptor with the
+   same id is rejected rather than silently shadowing a built-in descriptor.
+5. Management `plugin-why`/`plugin-doctor` accept an optional
+   `:builtin-catalog`; services `plugin list/why/doctor` and health reports
+   merge the host/default catalog with the external plugin store. Outputs are
+   additive (`:source-type`, `:built-in-p`, `:bundles`, `:builtin-plugin-ids`,
+   conflict/compatibility issues), so existing external store commands remain
+   compatible.
+
+**Consequences:**
+
+- Built-in plugins are discoverable from an empty user plugin directory and
+  `plugin list/why/doctor` surface source type, bundle membership, duplicate
+  conflicts, and incompatibility diagnostics without breaking existing fields.
+- External manifests remain compatible manifest-version 1 files and cannot
+  forge built-in provenance.
+- The production package graph becomes 38 packages/214 edges with the
+  `ailh-management -> ailh-boot` import edge; `ailh-kernel` exports grow from
+  408 to 411 (source-type constants and reader) and `ailh-runtime` exports grow
+  from 144 to 154 (built-in core capability plugin factories). Total exports
+  are 5530 across 415 source files.

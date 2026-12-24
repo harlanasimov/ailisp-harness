@@ -44,6 +44,8 @@
                 #:plugin-descriptor-factory
                 #:plugin-descriptor-description
                 #:plugin-descriptor-source
+                #:plugin-descriptor-source-type
+                #:+plugin-source-type-built-in+
                 #:plugin-descriptor-version
                 #:plugin-descriptor-runtime-min-version
                 #:plugin-descriptor-runtime-max-version
@@ -81,6 +83,12 @@
                 #:register-default-config-domain
                 #:resolve-config-layers
                 #:validate-config-plist)
+  (:import-from #:ailh-boot
+                #:core-plugin-catalog
+                #:core-plugin-catalog-descriptors
+                #:core-plugin-catalog-find-descriptor
+                #:core-plugin-catalog-plugin-ids
+                #:core-plugin-descriptor-bundle-ids)
   (:import-from #:ailh-runtime
                 #:+runtime-default-bundles+
                 #:runtime-bundle-definitions

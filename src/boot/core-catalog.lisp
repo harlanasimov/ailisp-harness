@@ -1,0 +1,569 @@
+(in-package #:ailh-boot)
+
+(defun default-core-plugin-bundles ()
+  "Return built-in core plugin bundle definitions."
+  (list
+   (list :id :core-base
+         :description "Base built-in core capability bundles for the runtime."
+         :plugin-ids '(:core/prompt-registry
+                       :core/content-store
+                       :core/attachment-store
+                       :core/security-manager
+                       :core/execution-service
+                       :core/execution
+                       :core/tool-registry
+                       :core/tool-executor
+                       :core/model-gateway
+                       :core/agent-manager)
+         :default-enabled-p t)
+   (list :id :core-context
+         :description "Prompt, content, and attachment store core plugins."
+         :plugin-ids '(:core/prompt-registry
+                       :core/content-store
+                       :core/attachment-store)
+         :default-enabled-p nil)
+   (list :id :core-tools
+         :description "Guarded tool registry/executor core plugins and their dependencies."
+         :plugin-ids '(:core/security-manager
+                       :core/execution-service
+                       :core/tool-registry
+                       :core/tool-executor)
+         :default-enabled-p nil)
+   (list :id :core-execution
+         :description "Security, execution service, and execution adapter core plugins."
+         :plugin-ids '(:core/security-manager
+                       :core/execution-service
+                       :core/execution)
+         :default-enabled-p nil)
+   (list :id :core-model
+         :description "Model gateway core plugin."
+         :plugin-ids '(:core/model-gateway)
+         :default-enabled-p nil)))
+
+(defun builtin-core-plugin-manifests ()
+  "Return fresh built-in core plugin manifest property lists.
+
+These manifests are compiled into the bootstrap host so built-in plugins are
+discoverable without user plugin directories. External manifests cannot claim
+the :BUILT-IN source type."
+  (flet ((manifest (id factory description &key depends-on)
+           (append
+            (list :id id
+                  :system "ailh-runtime"
+                  :factory factory
+                  :description description
+                  :version "1.0.0"
+                  :runtime-min-version +ailisp-harness-version+
+                  :manifest-version 1
+                  :source-type +plugin-source-type-built-in+)
+            (when depends-on
+              (list :depends-on (copy-list depends-on))))))
+    (list
+     (manifest :core/prompt-registry
+               "AILH-RUNTIME:MAKE-CORE-PROMPT-REGISTRY-PLUGIN"
+               "Built-in core prompt registry capability plugin.")
+     (manifest :core/content-store
+               "AILH-RUNTIME:MAKE-CORE-CONTENT-STORE-PLUGIN"
+               "Built-in core content store capability plugin.")
+     (manifest :core/attachment-store
+               "AILH-RUNTIME:MAKE-CORE-ATTACHMENT-STORE-PLUGIN"
+               "Built-in core attachment store capability plugin.")
+     (manifest :core/security-manager
+               "AILH-RUNTIME:MAKE-CORE-SECURITY-MANAGER-PLUGIN"
+               "Built-in core security manager capability plugin.")
+     (manifest :core/execution-service
+               "AILH-RUNTIME:MAKE-CORE-EXECUTION-SERVICE-PLUGIN"
+               "Built-in core execution service capability plugin.")
+     (manifest :core/execution
+               "AILH-RUNTIME:MAKE-CORE-EXECUTION-PLUGIN"
+               "Built-in core execution capability plugin."
+               :depends-on '(:core/security-manager :core/execution-service))
+     (manifest :core/tool-registry
+               "AILH-RUNTIME:MAKE-CORE-TOOL-REGISTRY-PLUGIN"
+               "Built-in core tool registry capability plugin.")
+     (manifest :core/tool-executor
+               "AILH-RUNTIME:MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
+               "Built-in core tool executor capability plugin."
+               :depends-on '(:core/tool-registry :core/security-manager
+                             :core/execution-service))
+     (manifest :core/model-gateway
+               "AILH-RUNTIME:MAKE-CORE-MODEL-GATEWAY-PLUGIN"
+               "Built-in core model gateway capability plugin.")
+     (manifest :core/agent-manager
+               "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"
+               "Built-in core agent manager capability plugin."
+               :depends-on '(:core/model-gateway)))))
+
+(defun %builtin-descriptor-from-manifest (manifest)
+  (unless (and (listp manifest) (evenp (length manifest)) manifest)
+    (error 'invalid-core-plugin-catalog
+           :reason (format nil "Built-in core plugin manifest must be a non-empty property list, got ~S."
+                           manifest)))
+  (let ((allowed '(:id :system :factory :description :version
+                   :runtime-min-version :runtime-max-version :manifest-version
+                   :depends-on :optional-dependencies :version-requirements
+                   :service-contracts :required-service-injections
+                   :optional-service-injections :source-type))
+        (seen '()))
+    (loop for (key nil) on manifest by #'cddr
+          do (unless (member key allowed :test #'eq)
+               (error 'invalid-core-plugin-catalog
+                      :plugin-id (getf manifest :id)
+                      :reason (format nil "Unknown built-in core plugin manifest key ~S." key)))
+             (when (member key seen :test #'eq)
+               (error 'invalid-core-plugin-catalog
+                      :plugin-id (getf manifest :id)
+                      :reason (format nil "Duplicate built-in core plugin manifest key ~S." key)))
+             (push key seen)))
+  (let ((source-type (getf manifest :source-type
+                           +plugin-source-type-built-in+)))
+    (unless (eq source-type +plugin-source-type-built-in+)
+      (error 'invalid-core-plugin-catalog
+             :plugin-id (getf manifest :id)
+             :reason (format nil "Built-in core plugin manifest must declare source type ~S, got ~S."
+                             +plugin-source-type-built-in+ source-type)))
+    (handler-case
+        (make-plugin-descriptor
+         :id (getf manifest :id)
+         :system (getf manifest :system)
+         :factory (getf manifest :factory)
+         :description (getf manifest :description)
+         :source nil
+         :source-type source-type
+         :version (getf manifest :version +ailisp-harness-version+)
+         :runtime-min-version (getf manifest :runtime-min-version)
+         :runtime-max-version (getf manifest :runtime-max-version)
+         :manifest-version (getf manifest :manifest-version 1)
+         :depends-on (getf manifest :depends-on)
+         :optional-dependencies (getf manifest :optional-dependencies)
+         :version-requirements (getf manifest :version-requirements)
+         :service-contracts (getf manifest :service-contracts)
+         :required-service-injections (getf manifest :required-service-injections)
+         :optional-service-injections (getf manifest :optional-service-injections))
+      (invalid-plugin-descriptor (condition)
+        (error 'invalid-core-plugin-catalog
+               :plugin-id (getf manifest :id)
+               :reason (format nil "Invalid built-in core plugin manifest: ~A"
+                               condition))))))
+
+(defun builtin-core-plugin-descriptors ()
+  "Return fresh built-in core plugin descriptors."
+  (mapcar #'%builtin-descriptor-from-manifest
+          (builtin-core-plugin-manifests)))
+
+(defclass core-plugin-catalog ()
+  ((descriptors :initarg :descriptors :initform '()
+                :reader %core-plugin-catalog-descriptors)
+   (bundles :initarg :bundles :initform '()
+            :reader %core-plugin-catalog-bundles))
+  (:documentation "Catalog of built-in core plugin descriptors and core bundles.
+
+Descriptors in this catalog have source type :BUILT-IN and are distinct from
+external plugin manifests discovered from user plugin directories."))
+
+(defun %normalize-core-plugin-id (value)
+  (cond
+    ((and value (symbolp value)) value)
+    ((and (stringp value) (plusp (length value)))
+     (intern (string-upcase (substitute #\- #\_ value)) :keyword))
+    (t value)))
+
+(defun %normalize-core-bundle-id (value)
+  (cond
+    ((keywordp value) value)
+    ((and value (symbolp value))
+     (intern (string-upcase (substitute #\- #\_ (symbol-name value))) :keyword))
+    ((and (stringp value) (plusp (length value)))
+     (intern (string-upcase (substitute #\- #\_ value)) :keyword))
+    (t value)))
+
+(defun %validate-core-descriptor (descriptor)
+  (unless (typep descriptor 'plugin-descriptor)
+    (error 'invalid-core-plugin-catalog
+           :reason (format nil "Core plugin catalog descriptor must be a PLUGIN-DESCRIPTOR, got ~S."
+                           descriptor)))
+  (unless (eq (plugin-descriptor-source-type descriptor)
+              +plugin-source-type-built-in+)
+    (error 'invalid-core-plugin-catalog
+           :plugin-id (plugin-descriptor-id descriptor)
+           :reason (format nil "Core plugin catalog descriptor ~S must have source type ~S, got ~S."
+                           (plugin-descriptor-id descriptor)
+                           +plugin-source-type-built-in+
+                           (plugin-descriptor-source-type descriptor))))
+  descriptor)
+
+(defun %normalize-core-plugin-bundle (bundle descriptor-ids)
+  (unless (and (listp bundle) (evenp (length bundle)) bundle)
+    (error 'invalid-core-plugin-catalog
+           :reason (format nil "Core plugin bundle must be a non-empty property list, got ~S."
+                           bundle)))
+  (let ((allowed '(:id :description :plugin-ids :default-enabled-p))
+        (seen '()))
+    (loop for (key nil) on bundle by #'cddr
+          do (unless (member key allowed :test #'eq)
+               (error 'invalid-core-plugin-catalog
+                      :bundle-id (getf bundle :id)
+                      :reason (format nil "Unknown core plugin bundle key ~S." key)))
+             (when (member key seen :test #'eq)
+               (error 'invalid-core-plugin-catalog
+                      :bundle-id (getf bundle :id)
+                      :reason (format nil "Duplicate core plugin bundle key ~S." key)))
+             (push key seen)))
+  (let* ((id (%normalize-core-bundle-id (getf bundle :id)))
+         (description (getf bundle :description))
+         (plugin-ids (getf bundle :plugin-ids))
+         (default-enabled-p (getf bundle :default-enabled-p)))
+    (unless (and id (symbolp id))
+      (error 'invalid-core-plugin-catalog
+             :bundle-id (getf bundle :id)
+             :reason "Core plugin bundle :ID must be a non-nil symbol."))
+    (unless (or (null description) (stringp description))
+      (error 'invalid-core-plugin-catalog
+             :bundle-id id
+             :reason "Core plugin bundle :DESCRIPTION must be NIL or a string."))
+    (unless (and (listp plugin-ids) plugin-ids)
+      (error 'invalid-core-plugin-catalog
+             :bundle-id id
+             :reason "Core plugin bundle :PLUGIN-IDS must be a non-empty list."))
+    (unless (member default-enabled-p '(t nil) :test #'eq)
+      (error 'invalid-core-plugin-catalog
+             :bundle-id id
+             :reason "Core plugin bundle :DEFAULT-ENABLED-P must be T or NIL."))
+    (let ((normalized-ids '())
+          (seen-ids '()))
+      (dolist (raw-id plugin-ids)
+        (let ((plugin-id (%normalize-core-plugin-id raw-id)))
+          (unless (and plugin-id (symbolp plugin-id))
+            (error 'invalid-core-plugin-catalog
+                   :bundle-id id
+                   :reason (format nil "Core plugin bundle plugin id must be a non-nil symbol, got ~S."
+                                   raw-id)))
+          (unless (gethash plugin-id descriptor-ids)
+            (error 'invalid-core-plugin-catalog
+                   :plugin-id plugin-id
+                   :bundle-id id
+                   :reason (format nil "Core plugin bundle ~S references unknown built-in plugin ~S."
+                                   id plugin-id)))
+          (when (member plugin-id seen-ids :test #'eq)
+            (error 'invalid-core-plugin-catalog
+                   :plugin-id plugin-id
+                   :bundle-id id
+                   :reason (format nil "Core plugin bundle ~S contains duplicate plugin ~S."
+                                   id plugin-id)))
+          (push plugin-id seen-ids)
+          (setf normalized-ids (append normalized-ids (list plugin-id)))))
+      (list :id id
+            :description description
+            :plugin-ids normalized-ids
+            :default-enabled-p (not (null default-enabled-p))))))
+
+(defun make-core-plugin-catalog (&key descriptors bundles)
+  "Create and return a validated built-in CORE-PLUGIN-CATALOG.
+
+DESCRIPTORS must all have source type :BUILT-IN and unique ids. BUNDLES are
+validated property lists referencing descriptor ids."
+  (unless (listp descriptors)
+    (error 'invalid-core-plugin-catalog
+           :reason "Core plugin catalog descriptors must be a list."))
+  (unless (listp bundles)
+    (error 'invalid-core-plugin-catalog
+           :reason "Core plugin catalog bundles must be a list."))
+  (let ((seen-descriptors (make-hash-table :test #'eq))
+        (normalized-descriptors '())
+        (seen-bundles (make-hash-table :test #'eq))
+        (normalized-bundles '()))
+    (dolist (descriptor descriptors)
+      (%validate-core-descriptor descriptor)
+      (let ((id (plugin-descriptor-id descriptor)))
+        (when (nth-value 1 (gethash id seen-descriptors))
+          (error 'invalid-core-plugin-catalog
+                 :plugin-id id
+                 :reason (format nil "Duplicate built-in core plugin id ~S in catalog." id)))
+        (setf (gethash id seen-descriptors) descriptor)
+        (setf normalized-descriptors
+              (append normalized-descriptors (list descriptor)))))
+    (dolist (bundle bundles)
+      (let* ((normalized (%normalize-core-plugin-bundle bundle seen-descriptors))
+             (id (getf normalized :id)))
+        (when (nth-value 1 (gethash id seen-bundles))
+          (error 'invalid-core-plugin-catalog
+                 :bundle-id id
+                 :reason (format nil "Duplicate built-in core plugin bundle ~S." id)))
+        (setf (gethash id seen-bundles) normalized)
+        (setf normalized-bundles
+              (append normalized-bundles (list normalized)))))
+    (make-instance 'core-plugin-catalog
+                   :descriptors normalized-descriptors
+                   :bundles normalized-bundles)))
+
+(defun default-core-plugin-catalog ()
+  "Return a fresh catalog of built-in core plugins and bundles."
+  (make-core-plugin-catalog
+   :descriptors (builtin-core-plugin-descriptors)
+   :bundles (default-core-plugin-bundles)))
+
+(defun core-plugin-catalog-descriptors (catalog)
+  "Return CATALOG's built-in descriptors in registration order."
+  (check-type catalog core-plugin-catalog)
+  (copy-list (%core-plugin-catalog-descriptors catalog)))
+
+(defun core-plugin-catalog-find-descriptor (catalog plugin-id)
+  "Return CATALOG's built-in descriptor for PLUGIN-ID, or NIL."
+  (check-type catalog core-plugin-catalog)
+  (let ((id (%normalize-core-plugin-id plugin-id)))
+    (find id (%core-plugin-catalog-descriptors catalog)
+          :key #'plugin-descriptor-id :test #'eq)))
+
+(defun core-plugin-catalog-plugin-ids (catalog)
+  "Return CATALOG's built-in plugin ids in registration order."
+  (mapcar #'plugin-descriptor-id (core-plugin-catalog-descriptors catalog)))
+
+(defun core-plugin-catalog-bundles (catalog)
+  "Return a detached copy of CATALOG's core bundle definitions."
+  (check-type catalog core-plugin-catalog)
+  (copy-tree (%core-plugin-catalog-bundles catalog)))
+
+(defun core-plugin-catalog-bundle-ids (catalog)
+  "Return CATALOG's core bundle ids in declaration order."
+  (mapcar (lambda (bundle) (getf bundle :id))
+          (core-plugin-catalog-bundles catalog)))
+
+(defun core-plugin-catalog-bundle (catalog bundle-id)
+  "Return CATALOG's core bundle definition for BUNDLE-ID, or NIL."
+  (check-type catalog core-plugin-catalog)
+  (let ((id (%normalize-core-bundle-id bundle-id)))
+    (find id (%core-plugin-catalog-bundles catalog)
+          :key (lambda (bundle) (getf bundle :id)) :test #'eq)))
+
+(defun core-plugin-descriptor-bundle-ids (catalog plugin-id)
+  "Return the core bundle ids in CATALOG that include PLUGIN-ID."
+  (check-type catalog core-plugin-catalog)
+  (let ((id (%normalize-core-plugin-id plugin-id)))
+    (loop for bundle in (%core-plugin-catalog-bundles catalog)
+          when (member id (getf bundle :plugin-ids) :test #'eq)
+            collect (getf bundle :id))))
+
+(defun %core-bundle-issue (kind message &key plugin-id bundle-id dependency)
+  (append (list :issue kind :message message)
+          (when plugin-id (list :plugin-id plugin-id))
+          (when bundle-id (list :bundle-id bundle-id))
+          (when dependency (list :dependency dependency))))
+
+(defun core-plugin-bundle-assembly
+    (catalog &key (bundles nil bundles-supplied-p) (disabled-bundles '()))
+  "Compute a core bundle selection and dependency-ordered assembly report.
+
+When BUNDLES is omitted, bundles with :DEFAULT-ENABLED-P true are selected.
+Returns a property list with :OK, :BUNDLES, :DISABLED-BUNDLES, :PLUGIN-IDS,
+:DESCRIPTORS, and :ISSUES."
+  (check-type catalog core-plugin-catalog)
+  (unless (listp disabled-bundles)
+    (error 'core-plugin-bundle-error
+           :reason "Disabled core plugin bundles must be a list."))
+  (let ((issues '())
+        (known-bundles (%core-plugin-catalog-bundles catalog)))
+    (flet ((bundle-known-p (id)
+             (find id known-bundles
+                   :key (lambda (bundle) (getf bundle :id))
+                   :test #'eq)))
+      (let* ((requested
+              (if bundles-supplied-p
+                  (progn
+                    (unless (listp bundles)
+                      (error 'core-plugin-bundle-error
+                             :reason "Core plugin bundles must be a list."))
+                    (let ((result '()))
+                      (dolist (raw bundles)
+                        (let ((id (%normalize-core-bundle-id raw)))
+                          (cond
+                            ((not (bundle-known-p id))
+                             (push (%core-bundle-issue
+                                    :unknown-bundle
+                                    (format nil "Unknown core plugin bundle ~S." raw)
+                                    :bundle-id id)
+                                   issues))
+                            ((not (member id result :test #'eq))
+                             (setf result (append result (list id)))))))
+                      result))
+                  (loop for bundle in known-bundles
+                        when (getf bundle :default-enabled-p)
+                          collect (getf bundle :id))))
+            (disabled (let ((result '()))
+                        (dolist (raw disabled-bundles)
+                          (let ((id (%normalize-core-bundle-id raw)))
+                            (cond
+                              ((not (bundle-known-p id))
+                               (push (%core-bundle-issue
+                                      :unknown-bundle
+                                      (format nil "Unknown disabled core plugin bundle ~S." raw)
+                                      :bundle-id id)
+                                     issues))
+                              ((not (member id result :test #'eq))
+                               (setf result (append result (list id)))))))
+                        result))
+            (selected (remove-if (lambda (id) (member id disabled :test #'eq))
+                                 requested))
+            (selected-plugin-ids '()))
+        (dolist (bundle-id selected)
+          (let ((bundle (core-plugin-catalog-bundle catalog bundle-id)))
+            (dolist (plugin-id (getf bundle :plugin-ids))
+              (unless (core-plugin-catalog-find-descriptor catalog plugin-id)
+                (push (%core-bundle-issue
+                       :unknown-plugin
+                       (format nil "Core plugin bundle ~S references missing built-in plugin ~S."
+                               bundle-id plugin-id)
+                       :plugin-id plugin-id :bundle-id bundle-id)
+                      issues))
+              (unless (member plugin-id selected-plugin-ids :test #'eq)
+                (setf selected-plugin-ids
+                      (append selected-plugin-ids (list plugin-id)))))))
+        (let ((selected-set (make-hash-table :test #'eq))
+              (state (make-hash-table :test #'eq))
+              (ordered '())
+              (visiting '()))
+          (dolist (id selected-plugin-ids)
+            (setf (gethash id selected-set) t))
+          (dolist (id selected-plugin-ids)
+            (let ((descriptor (core-plugin-catalog-find-descriptor catalog id)))
+              (when descriptor
+                (dolist (dependency (plugin-descriptor-depends-on descriptor))
+                  (cond
+                    ((not (core-plugin-catalog-find-descriptor catalog dependency))
+                     (push (%core-bundle-issue
+                            :missing-dependency
+                            (format nil "Built-in core plugin ~S depends on unknown plugin ~S."
+                                    id dependency)
+                            :plugin-id id :dependency dependency)
+                           issues))
+                    ((not (gethash dependency selected-set))
+                     (push (%core-bundle-issue
+                            :missing-dependency
+                            (format nil "Built-in core plugin ~S requires dependency ~S which is not included in the selected bundles."
+                                    id dependency)
+                            :plugin-id id :dependency dependency)
+                           issues)))))))
+          (labels ((visit (id)
+                     (case (gethash id state)
+                       (:done nil)
+                       (:visiting
+                        (let* ((position (position id visiting :test #'eq))
+                               (cycle (append (subseq visiting position) (list id))))
+                          (push (%core-bundle-issue
+                                 :dependency-cycle
+                                 (format nil "Built-in core plugin dependency cycle: ~{~A~^ -> ~}."
+                                         cycle)
+                                 :plugin-id id)
+                                issues)))
+                       (t
+                        (setf (gethash id state) :visiting)
+                        (setf visiting (append visiting (list id)))
+                        (let ((descriptor (core-plugin-catalog-find-descriptor catalog id)))
+                          (when descriptor
+                            (dolist (dependency (plugin-descriptor-depends-on descriptor))
+                              (when (gethash dependency selected-set)
+                                (visit dependency)))))
+                        (setf visiting (butlast visiting))
+                        (setf (gethash id state) :done)
+                        (unless (member id ordered :test #'eq)
+                          (setf ordered (append ordered (list id))))))))
+            (dolist (id selected-plugin-ids)
+              (visit id)))
+          (let ((descriptors
+                  (mapcar (lambda (id)
+                            (core-plugin-catalog-find-descriptor catalog id))
+                          ordered)))
+            (list :ok (null issues)
+                  :bundles selected
+                  :disabled-bundles disabled
+                  :plugin-ids ordered
+                  :descriptors descriptors
+                  :issues (nreverse issues))))))))
+
+(defun assemble-core-plugin-bundles
+    (catalog &key (bundles nil bundles-supplied-p) (disabled-bundles '()))
+  "Assemble and return dependency-ordered descriptors for CATALOG's bundles.
+
+Signals CORE-PLUGIN-BUNDLE-ERROR when the bundle selection has unknown
+bundles, missing plugins/dependencies, or dependency cycles."
+  (let* ((assembly (apply #'core-plugin-bundle-assembly
+                          catalog
+                          :disabled-bundles disabled-bundles
+                          (when bundles-supplied-p
+                            (list :bundles bundles))))
+         (issues (getf assembly :issues)))
+    (when issues
+      (let ((first-issue (first issues)))
+        (error 'core-plugin-bundle-error
+               :plugin-id (getf first-issue :plugin-id)
+               :bundle-id (getf first-issue :bundle-id)
+               :reason (getf first-issue :message))))
+    (getf assembly :descriptors)))
+
+(defun core-plugin-catalog-report
+    (catalog &key (runtime-version +ailisp-harness-version+)
+                   (external-descriptors '())
+                   (bundles nil bundles-supplied-p)
+                   (disabled-bundles '()))
+  "Return a compatibility, duplicate, and bundle diagnostic report for CATALOG.
+
+EXTERNAL-DESCRIPTORS are checked for duplicate ids against the built-in
+catalog. BUNDLES/DISABLED-BUNDLES are passed to CORE-PLUGIN-BUNDLE-ASSEMBLY."
+  (check-type catalog core-plugin-catalog)
+  (unless (listp external-descriptors)
+    (error 'invalid-core-plugin-catalog
+           :reason "External plugin descriptors must be a list."))
+  (let ((issues '())
+        (reports '()))
+    (dolist (descriptor (core-plugin-catalog-descriptors catalog))
+      (let* ((id (plugin-descriptor-id descriptor))
+             (compatibility
+               (plugin-descriptor-compatibility-report
+                descriptor :runtime-version runtime-version)))
+        (push (list :id id
+                    :source-type (plugin-descriptor-source-type descriptor)
+                    :version (plugin-descriptor-version descriptor)
+                    :bundles (core-plugin-descriptor-bundle-ids catalog id)
+                    :compatibility compatibility)
+              reports)
+        (dolist (issue (getf compatibility :issues))
+          (push (append (copy-tree issue)
+                        (list :plugin-id id
+                              :source-type (plugin-descriptor-source-type descriptor)))
+                issues))))
+    (dolist (external external-descriptors)
+      (unless (typep external 'plugin-descriptor)
+        (error 'invalid-core-plugin-catalog
+               :reason (format nil "External descriptor must be a PLUGIN-DESCRIPTOR, got ~S."
+                               external)))
+      (let ((builtin (core-plugin-catalog-find-descriptor
+                      catalog (plugin-descriptor-id external))))
+        (when builtin
+          (let* ((source (plugin-descriptor-source external))
+                 (source-text (and source
+                                   (handler-case (namestring source)
+                                     (error () (princ-to-string source))))))
+            (push (list :issue :duplicate-plugin-id
+                        :plugin-id (plugin-descriptor-id builtin)
+                        :message (format nil "Plugin ~S conflicts between the built-in core catalog and external source~@[ ~A~]."
+                                         (plugin-descriptor-id builtin) source-text)
+                        :sources (list :built-in source-text)
+                        :source-types
+                        (list (plugin-descriptor-source-type builtin)
+                              (plugin-descriptor-source-type external)))
+                  issues)))))
+    (let* ((assembly (apply #'core-plugin-bundle-assembly
+                            catalog
+                            :disabled-bundles disabled-bundles
+                            (when bundles-supplied-p
+                              (list :bundles bundles))))
+           (all-issues (append (nreverse issues)
+                               (copy-tree (getf assembly :issues)))))
+      (list :ok (null all-issues)
+            :source-type +plugin-source-type-built-in+
+            :plugins (nreverse reports)
+            :bundles (core-plugin-catalog-bundles catalog)
+            :bundle-selection
+            (list :bundles (getf assembly :bundles)
+                  :disabled-bundles (getf assembly :disabled-bundles)
+                  :plugin-ids (getf assembly :plugin-ids))
+            :issues all-issues))))

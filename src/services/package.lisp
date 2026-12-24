@@ -12,6 +12,7 @@
                 #:make-bootstrap-host
                 #:bootstrap-host-context
                 #:bootstrap-host-kernel
+                #:bootstrap-host-core-catalog
                 #:bootstrap-host-profile-path
                 #:bootstrap-host-composition
                 #:bootstrap-host-plugin-directories
@@ -24,7 +25,10 @@
                 #:bootstrap-shutdown-p
                 #:bootstrap-plugin-tree
                 #:bootstrap-host-health
-                #:bootstrap-launch-mode)
+                #:bootstrap-launch-mode
+                #:default-core-plugin-catalog
+                #:core-plugin-catalog-descriptors
+                #:core-plugin-catalog-plugin-ids)
   (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-universal-time
