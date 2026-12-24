@@ -44,8 +44,8 @@ introduction (ADR-0157), the built-in core plugin catalog (ADR-0158), the
 profile plugin tree (ADR-0159), host mode composition (ADR-0160), the
 protected service contracts (ADR-0161), fail-fast boot diagnostics
 (ADR-0162), the finalized canonical service contract inventory
-(ADR-0163), and the pilot core plugins/template (ADR-0164) from the current
-production tree:
+(ADR-0163), the pilot core plugins/template (ADR-0164), and scoped agent
+contribution resolution (ADR-0165) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
@@ -53,8 +53,8 @@ production tree:
 | Package dependency edges | 214 |
 | Package dependency cycles | 0 |
 | Total exported symbols | 5636 |
-| Production Lisp source files | 425 |
-| Production Lisp source | 115417 |
+| Production Lisp source files | 426 |
+| Production Lisp source | 115679 |
 
 ## 3. Per-package export counts
 
@@ -401,8 +401,8 @@ Latest baseline (refreshed at AP3-02; originally captured at AP0-03):
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
 | Total exported symbols | 5636 |
-| Production Lisp source files | 425 |
-| Production Lisp source lines | 115417 |
+| Production Lisp source files | 426 |
+| Production Lisp source lines | 115679 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -492,6 +492,14 @@ production source files and 115417 production lines (`ailh-observability` 89 to
 105, `ailh-llm` 421 to 428, `ailh-llm-providers` 49 to 56; `ailh-skills`
 remains 56), service contracts remain 28 with 18 active, 8 reserved, and 2
 planned, and boundary/service-contract violations remain 0.
+
+AP3-03 adds scoped agent contribution resolution in
+`src/runtime/agent-scope.lisp`, runtime/agent `:scope` support, and
+`t/plugins/contribution-e2e-tests.lisp`. No production packages, package edges,
+or exports change: 38 packages, 214 edges, 0 cycles, 5636 exports, 426
+production source files, and 115679 production lines; service contracts remain
+28 with 18 active, 8 reserved, and 2 planned; boundary and service-contract
+violations remain 0.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

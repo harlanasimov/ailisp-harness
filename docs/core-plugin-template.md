@@ -147,3 +147,8 @@ row without editing consumers.
 - Plugin stop/shutdown/rollback must remove or restore context bindings,
   services, provider registry entries, runtime capability bridges, and owned
   resources.
+- Runtime agents resolve scoped `:tool`, `:prompt`, `:skill`, and `:provider`
+  contributions through `make-runtime :scope` / `runtime-create-agent :scope`;
+  plugin contributions should target the kernel root scope for global
+  visibility or an agent scope for isolated overrides, and stop/restart
+  updates are expected to propagate without manual context injection.

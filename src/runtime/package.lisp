@@ -6,6 +6,9 @@
                 #:context
                 #:context-set
                 #:context-get
+                #:context-child
+                #:scope
+                #:scope-disposed-p
                 #:compare-versions
                 #:plugin
                 #:plugin-id
@@ -45,6 +48,7 @@
   (:import-from #:ailh-tools
                 #:tool-registry
                 #:make-tool-registry
+                #:tool-registry-definitions
                 #:tool-registry-ids
                 #:tool-registry-remove
                 #:tool-executor
@@ -57,6 +61,12 @@
                 #:make-user-message
                 #:make-assistant-message
                 #:make-completion-request
+                #:completion-request
+                #:completion-request-model
+                #:completion-request-messages
+                #:completion-request-temperature
+                #:completion-request-max-tokens
+                #:completion-request-tools
                 #:complete-once-with-context
                 #:message-role
                 #:message-content
@@ -64,14 +74,29 @@
                 #:completion-response-model
                 #:completion-response-finish-reason
                 #:context-provider-registry
-                #:model-gateway
-                #:make-model-gateway
-                #:install-model-gateway
-                #:gateway-health
-                #:gateway-close
+                #:+model-gateway-context-key+
+                #:+provider-registry-context-key+
+                #:provider-registry
+                #:make-provider-registry
+                #:provider-registry-providers
                 #:provider-registry-find
                 #:provider-registry-ids
                 #:provider-registry-missing
+                #:model-gateway
+                #:make-model-gateway
+                #:model-gateway-name
+                #:model-gateway-middleware
+                #:model-gateway-configuration
+                #:model-gateway-pricing
+                #:model-gateway-telemetry-collector
+                #:model-gateway-default-retry-policy
+                #:model-gateway-default-timeout
+                #:model-gateway-max-prompt-tokens
+                #:model-gateway-max-total-tokens
+                #:install-model-gateway
+                #:install-provider-registry
+                #:gateway-health
+                #:gateway-close
                 #:model-capability-plist
                 #:model-capability-model
                 #:model-capability-context-window
@@ -84,6 +109,13 @@
   (:import-from #:ailh-agent
                 #:agent
                 #:make-agent
+                #:make-agent-hooks
+                #:agent-hooks-pre-step
+                #:agent-hooks-prepare-request
+                #:agent-hooks-request-error
+                #:agent-hooks-assistant-stream
+                #:agent-hooks-tool-event
+                #:agent-hooks-turn-stopping
                 #:make-session-log
                 #:session-log-length
                 #:session-log-append
@@ -157,7 +189,10 @@
                 #:make-skill-catalog
                 #:make-skill-layer
                 #:skill-catalog
+                #:skill-catalog-layers
                 #:skill-catalog-registry
+                #:skill-catalog-skills
+                #:inject-skill-catalog
                 #:skill-registry
                 #:skill-registry-ids)
   (:import-from #:ailh-workflow

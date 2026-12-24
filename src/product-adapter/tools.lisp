@@ -28,15 +28,25 @@
 (defun %product-skill-handler (catalog)
   (check-type catalog skill-catalog)
   (lambda (arguments execution-context)
-    (declare (ignore execution-context))
-    (let ((raw (getf arguments :id)))
+    (let* ((context (and execution-context
+                         (tool-execution-context-context execution-context)))
+           (registry (and context
+                          (handler-case (context-skill-registry context)
+                            (skill-registry-missing () nil))))
+           (raw (getf arguments :id)))
       (unless (stringp raw)
         (error 'invalid-skill-selection
                :reason (format nil "Skill loader id must be a string, got ~S." raw)))
-      (let ((skill (find raw (skill-catalog-skills catalog)
-                         :key (lambda (candidate)
-                                (symbol-name (skill-id candidate)))
-                         :test #'string-equal)))
+      (let ((skill
+              (or (and registry
+                       (find raw (skill-registry-skills registry)
+                             :key (lambda (candidate)
+                                    (symbol-name (skill-id candidate)))
+                             :test #'string-equal))
+                  (find raw (skill-catalog-skills catalog)
+                        :key (lambda (candidate)
+                               (symbol-name (skill-id candidate)))
+                        :test #'string-equal))))
         (unless skill
           (error 'unknown-skill :skill-id raw))
         (format nil "Skill: ~A~%~A"

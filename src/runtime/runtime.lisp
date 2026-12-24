@@ -43,6 +43,7 @@
                         :reader runtime-capability-registry-of)
    (agent-manager :initarg :agent-manager :initform nil
                   :reader runtime-agent-manager)
+   (scope :initarg :scope :initform nil :reader %runtime-scope)
    (closed-p :initform nil :accessor %runtime-closed-p))
   (:documentation "Assembled default runtime shared by CLI/control agents."))
 
@@ -270,6 +271,7 @@
     (provider-registry-missing () nil)))
 
 (defun make-runtime (&key context
+                          scope
                           (config (make-runtime-config))
                           (start-managers t)
                           mcp-http-transport
@@ -292,6 +294,9 @@
   "Assemble and optionally start the default runtime for CONTEXT and CONFIG."
   (check-type context context)
   (check-type config runtime-configuration)
+  (when (and scope
+             (not (and (typep scope 'scope) (not (scope-disposed-p scope)))))
+    (%runtime-invalid "Scope must be NIL or a live SCOPE, got ~S." scope))
   (unless (member start-managers '(t nil) :test #'eq)
     (%runtime-invalid "Start-managers must be T or NIL, got ~S." start-managers))
   (when (and mcp-sampling-handler (not (functionp mcp-sampling-handler)))
@@ -556,7 +561,8 @@
                                  :orchestration-runtime orchestration-runtime
                                  :model-gateway model-gateway
                                  :capability-registry effective-capability-registry
-                                 :agent-manager effective-agent-manager)))
+                                 :agent-manager effective-agent-manager
+                                 :scope scope)))
             (when orchestration-runtime
               (setf (orchestration-runtime-workflow-agent-factory orchestration-runtime)
                     (lambda (&key provider-id model system-prompt max-turns event-log)

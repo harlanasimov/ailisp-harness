@@ -27,11 +27,15 @@
       (make-file-session-backend :directory directory)
       (make-memory-session-backend)))
 
-(defun compose-host-runtime (context &key config id
+(defun compose-host-runtime (context &key config id scope
                                        mcp-sampling-provider mcp-sampling-model)
-  "Create the runtime for CONTEXT from CONFIG or a default config named ID."
+  "Create the runtime for CONTEXT from CONFIG or a default config named ID.
+
+SCOPE optionally supplies the runtime root scope used to resolve scoped
+plugin contributions for agents created without an explicit agent scope."
   (apply #'make-runtime
          :context context
+         :scope scope
          :config (or config (make-runtime-config :id (or id "default")))
          (append (when mcp-sampling-provider
                    (list :mcp-sampling-provider mcp-sampling-provider))

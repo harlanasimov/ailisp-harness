@@ -5,6 +5,7 @@
                 #:+ailisp-harness-version+
                 #:+ailisp-harness-commit+
                 #:kernel
+                #:kernel-root-scope
                 #:context
                 #:plugin-descriptor-id)
   (:import-from #:ailh-boot

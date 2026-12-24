@@ -633,8 +633,27 @@ core plugins and reuse one template across capabilities.
 | --- | --- | --- | --- | --- | --- | --- |
 | AP3-01 | Audit and finalize service contracts: interface/system ownership, service IDs, contract versions, event names, required/optional dependencies, and consumer dependencies that avoid concrete implementation packages. | P1 | M | AP1, AP2 | A contract inventory exists; consumers depend only on protocol/interface systems; architecture guards verify no implementation edge. | Done |
 | AP3-02 | Implement pilot core plugins for observability, skills, and the LLM gateway, plus at least one provider plugin; use shared config specs, plugin scope/effects, health, and diagnostics. | P1 | L | AP3-01 | At least three capabilities are provided by built-in core plugins, can be disabled/replaced via profile, and preserve existing behavior. | Done |
-| AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Planned |
+| AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Planned |
+
+Delivered AP3-03:
+
+- Added optional `:scope` support to `make-runtime` and
+  `runtime-create-agent` (and `runtime-make-agent-factory` info forwarding).
+  Host profile composition passes the kernel root scope into the runtime, so
+  agents resolve root-scoped plugin contributions without callers manually
+  injecting registries into context; explicit agent scopes inherit root
+  contributions and isolate sibling overrides.
+- `runtime-create-agent` builds agent-local scoped overlays for tools, prompt
+  sections, skills, and providers (plus a scoped model gateway) in an isolated
+  child context. A prepare-request hook refreshes scoped prompt sections and
+  skill catalogs as plugin lifecycle changes, and the lazy skill loader resolves
+  the execution context's scoped skill registry before its base catalog.
+- Added `src/runtime/agent-scope.lisp` and
+  `t/plugins/contribution-e2e-tests.lisp` covering plugin start/stop/restart
+  visibility for all four contribution namespaces, direct skill loading,
+  provider resolution, prompt/tool-schema changes, and sibling agent-scope
+  isolation. Existing M19/M24 and full M0–M35 suites remain compatible.
 
 Delivered AP3-02:
 

@@ -2,20 +2,6 @@
 
 ;;; Runtime prompt, diagnostics, report, and reload helpers
 
-(defun %runtime-combine-system-prompt (runtime system-prompt)
-  (let* ((snapshot (assemble-prompt (runtime-prompt-registry runtime)
-                                    (runtime-context runtime)))
-         (prompt-text (prompt-snapshot-text snapshot))
-         (has-system (and (stringp system-prompt) (plusp (length system-prompt))))
-         (has-prompt (and (stringp prompt-text) (plusp (length prompt-text)))))
-    (cond
-      ((and has-system has-prompt)
-       (concatenate 'string system-prompt (string #\Newline)
-                    (string #\Newline) prompt-text))
-      (has-system system-prompt)
-      (has-prompt prompt-text)
-      (t nil))))
-
 (defun %runtime-prepare-system-prompt (log prompt)
   (cond
     ((null prompt) nil)
@@ -38,6 +24,7 @@
 (defun runtime-create-agent (runtime
                              &key
                                context
+                               scope
                                provider-id
                                model
                                event-log
@@ -49,16 +36,41 @@
   "Create an AGENT assembled from RUNTIME's tools, context, and managers.
 
 EVENT-LOG and SESSION-HANDLE are supplied by the control host so durable
-session creation/checkpointing remains host-owned."
+session creation/checkpointing remains host-owned. SCOPE, when supplied or
+configured on RUNTIME, layers scoped :TOOL, :PROMPT, :SKILL, and :PROVIDER
+plugin contributions over RUNTIME's base tools and prompt/skill/provider
+registries without requiring callers to inject them into context."
   (check-type runtime runtime)
   (when (%runtime-closed-p runtime)
     (error 'runtime-error :reason "Runtime has been closed."))
   (unless context
     (setf context (runtime-context runtime)))
   (check-type context context)
-  (let* ((log (or event-log (make-session-log)))
-         (effective-system (%runtime-combine-system-prompt runtime system-prompt))
+  (when (and scope
+             (not (and (typep scope 'scope) (not (scope-disposed-p scope)))))
+    (error 'invalid-runtime-config
+           :reason (format nil "Scope must be NIL or a live SCOPE, got ~S." scope)))
+  (let* ((effective-scope (or scope (%runtime-scope runtime)))
+         (agent-context (if effective-scope
+                            (context-child context)
+                            context))
+         (log (or event-log (make-session-log)))
+         (scope-state (when effective-scope
+                        (%runtime-prepare-agent-scope
+                         runtime agent-context effective-scope system-prompt)))
+         (prompt-registry (if scope-state
+                              (%agent-scope-state-prompt-registry scope-state)
+                              (runtime-prompt-registry runtime)))
+         (tool-registry (if scope-state
+                            (%agent-scope-state-tool-registry scope-state)
+                            (runtime-tool-registry runtime)))
+         (effective-system
+           (%runtime-combine-system-prompt runtime system-prompt
+                                           prompt-registry agent-context))
          (agent-system (%runtime-prepare-system-prompt log effective-system))
+         (effective-hooks (if scope-state
+                              (%runtime-merge-scope-hooks hooks scope-state log)
+                              hooks))
          (meter (make-token-meter
                  :model model
                  :budget (%runtime-context-budget-for-model
@@ -68,12 +80,13 @@ session creation/checkpointing remains host-owned."
                     :compaction-policy (runtime-compaction-policy runtime)
                     :spill-policy (runtime-spill-policy runtime)
                     :content-store (runtime-content-store runtime)))
-         (args (list :context context
+         (args (list :context agent-context
                      :provider-id provider-id
                      :model model
                      :system-prompt agent-system
                      :event-log log
-                     :tool-registry (runtime-tool-registry runtime)
+                     :scope effective-scope
+                     :tool-registry tool-registry
                      :tool-executor (runtime-tool-executor runtime)
                      :context-controller governor
                      :streaming-p streaming-p
@@ -82,14 +95,17 @@ session creation/checkpointing remains host-owned."
       (setf args (append args
                          (list :checkpoint-function
                                (make-session-checkpoint-function session-handle)))))
-    (when hooks
-      (setf args (append args (list :hooks hooks))))
+    (when effective-hooks
+      (setf args (append args (list :hooks effective-hooks))))
     (let ((agent (apply #'make-agent args)))
       (when (runtime-workspace-instruction-loader runtime)
         (sync-workspace-instructions
          (runtime-workspace-instruction-loader runtime) log))
-      (when (runtime-orchestration runtime)
-        (orchestration-inject-skill-catalog (runtime-orchestration runtime) log))
+      (cond
+        (scope-state
+         (%runtime-inject-scoped-skill-catalog scope-state log))
+        ((runtime-orchestration runtime)
+         (orchestration-inject-skill-catalog (runtime-orchestration runtime) log)))
       agent)))
 
 (defun runtime-make-agent-factory (runtime)
@@ -99,6 +115,7 @@ session creation/checkpointing remains host-owned."
     (runtime-create-agent
      runtime
      :context (getf info :context)
+     :scope (getf info :scope)
      :provider-id (getf info :provider-id)
      :model (getf info :model)
      :event-log (getf info :event-log)

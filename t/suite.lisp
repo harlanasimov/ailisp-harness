@@ -283,6 +283,10 @@
   :in :ailh
   :description "Pilot core plugins for observability, skills, model gateway, and providers.")
 
+(def-suite :ailh-plugin-contributions
+  :in :ailh
+  :description "End-to-end scoped plugin contributions resolved by runtime agents.")
+
 (def-suite :ailh-property
   :in :ailh
   :description "Deterministic property-style invariants for JSON, session serialization, and version comparison.")

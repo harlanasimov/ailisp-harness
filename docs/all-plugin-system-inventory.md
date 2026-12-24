@@ -320,6 +320,12 @@ adapter):
   `:skill-registry`, `:provider-registry`), scope effects, health,
   diagnostics, opt-in bundles, and profile disable/replace tests; see
   [Core Plugin Template](core-plugin-template.md).
+- [x] AP3-03 scoped plugin contribution resolution verified end to end: runtime
+  and agent scopes resolve `:tool`, `:prompt`, `:skill`, and `:provider`
+  contributions through agent-local overlays without manual context injection;
+  plugin start/stop/restart changes agent-visible inputs and sibling agent
+  scopes remain isolated (`src/runtime/agent-scope.lisp`,
+  `t/plugins/contribution-e2e-tests.lisp`).
 
 ## 6. Decisions carried into later tasks
 

@@ -112,7 +112,10 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
                  (and (null runtime-config) (context-runtime resolved-context))
                  (compose-host-runtime resolved-context
                                        :config runtime-config
-                                       :id id))))
+                                       :id id
+                                       :scope (and resolved-kernel
+                                                   (kernel-root-scope
+                                                    resolved-kernel))))))
       (check-type resolved-plane control-plane)
       (check-type resolved-session-backend session-backend)
       (check-type effective-runtime runtime)
@@ -260,6 +263,7 @@ falls back to memory when no user state directory is available."
                                            (namestring
                                             (profile-composition-path composition-object)))
                                       "effective profile"))
+                 :scope (and kernel (kernel-root-scope kernel))
                  :mcp-sampling-provider provider-id
                  :mcp-sampling-model model))
           (compose-host-profile-services boot-host

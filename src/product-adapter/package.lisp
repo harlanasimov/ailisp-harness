@@ -124,6 +124,7 @@
                 #:unknown-managed-subagent
                 #:write-todos)
   (:import-from #:ailh-skills
+                #:context-skill-registry
                 #:inject-skill-catalog
                 #:invalid-skill-selection
                 #:skill-catalog
@@ -141,6 +142,9 @@
                 #:skill-loader-tool-definition
                 #:skill-metadata
                 #:skill-name
+                #:skill-registry-find
+                #:skill-registry-missing
+                #:skill-registry-skills
                 #:unknown-skill)
   (:import-from #:ailh-workflow
                 #:invalid-workflow

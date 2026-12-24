@@ -8039,3 +8039,57 @@ specs, scope effects, health, diagnostics, or profile disable/replace semantics.
   425 production source files, and 115417 production lines; service contracts
   remain 28 with 18 active, 8 reserved, and 2 planned; boundary and service
   contract violations remain 0.
+
+## ADR-0165: Resolve scoped plugin contributions through runtime agent scopes
+
+**Status:** Accepted (AP3-03)
+
+**Context:** AP1-05 wired `plugin-contribute` namespaces into scoped
+`:tool`, `:prompt`, `:provider`, and `:skill` registries, but runtime agents
+only consumed a shared unscoped tool registry and shared prompt/skill/provider
+registries. Plugins contributing to a scope therefore required callers to
+manually install or mirror registries into context, and agents could not
+dynamically observe contributions appearing/disappearing across plugin
+start/stop. AP4-07 will own the full per-agent scope/context lifecycle and
+cleanup policy.
+
+**Decision:**
+
+1. Add optional `:scope` support to `make-runtime` (stored as the runtime's
+   default agent scope) and to `runtime-create-agent` (per-agent override).
+   Host profile composition supplies the kernel root scope to the runtime, so
+   agents resolve root-scoped plugin contributions without additional caller
+   wiring. Existing unscoped runtime/agent callers keep their current behavior.
+2. When a scope is effective, `runtime-create-agent` creates an agent-local
+   child context inheriting the runtime context and installs scoped overlays
+   for tools, prompt sections, skills, providers, and a cloned model gateway
+   whose provider registry is scope-aware. This isolates sibling agent scopes
+   while preserving base runtime registries as fallback.
+3. Add a runtime prepare-request hook that refreshes scoped prompt sections and
+   skill catalog instructions when plugin lifecycle changes occur; keep tool
+   schemas and provider lookups live through the scoped registries. The lazy
+   `:skill` tool handler resolves the execution context's scoped skill registry
+   before falling back to the runtime catalog.
+4. Verify end to end with `t/plugins/contribution-e2e-tests.lisp`: plugin
+   start/stop/restart updates all four contribution namespaces for an existing
+   agent, direct skill loading succeeds, provider calls use contributed
+   providers, and sibling agent scopes receive only their local contributions
+   plus inherited root contributions.
+
+**Consequences:**
+
+- Runtime agents automatically consume scoped plugin contributions across
+  tools, prompts, skills, and providers; callers no longer inject duplicate
+  registries into context. Host profile runtimes inherit the kernel root scope,
+  while explicit agent scopes remain isolated.
+- Plugin start/stop disposal remains governed by plugin-scope effects; the
+  runtime overlays read live scope state and refresh model-visible prompt/skill
+  state before requests.
+- This is a runtime-level resolution seam, not the final per-agent lifecycle:
+  agent-local child contexts and overlays are not yet disposed with an agent
+  disposal API or exposed in control diagnostics; AP4-07 owns per-agent
+  context/scope ownership, cleanup, preset overrides, and concurrent-agent
+  lifecycle tests.
+- No production packages, package edges, or exports change: the production
+  graph remains 38 packages, 214 edges, 0 cycles, 5636 exports, 426 source
+  files, and 115679 lines; service-contract and boundary violations remain 0.
