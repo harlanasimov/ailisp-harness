@@ -501,6 +501,14 @@ production source files, and 115679 production lines; service contracts remain
 28 with 18 active, 8 reserved, and 2 planned; boundary and service-contract
 violations remain 0.
 
+AP3-04 adds `t/plugins/replacement-rollback-tests.lisp` covering profile-patch
+replacement/disable/re-enable and dynamic replacement/rollback for the pilot
+provider, skills, and observability plugins. No production packages, package
+edges, or exports change: 38 packages, 214 edges, 0 cycles, 5636 exports, 426
+production source files, and 115679 production lines remain; service contracts
+remain 28 with 18 active, 8 reserved, and 2 planned; boundary and
+service-contract violations remain 0.
+
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin
 packages must not import them while AP4/AP5 move them into their target core

@@ -1585,7 +1585,10 @@ session, or workflow logic.
   (`ailh-llm`), and the DeepSeek/OpenAI-compatible provider plugins
   (`ailh-llm-providers`); `:core-base` stays at its original ten rows, while
   `:core-observability`, `:core-skills`, and `:core-providers` are opt-in
-  bundles (ADR-0164).
+  bundles (ADR-0164). AP3-04 verifies these pilot plugins across profile-patch
+  replacement, disable/re-enable, dynamic replacement/rollback, consumer
+  observation, diagnostics, and startup-failure cleanup in
+  `t/plugins/replacement-rollback-tests.lisp`.
 - Protected service contracts and trust metadata (ADR-0161) live in
   `src/boot/service-protection.lisp` for security, execution, approval,
   policy, and session persistence. Built-in core descriptors declare their

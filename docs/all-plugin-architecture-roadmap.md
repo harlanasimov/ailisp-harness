@@ -634,7 +634,28 @@ core plugins and reuse one template across capabilities.
 | AP3-01 | Audit and finalize service contracts: interface/system ownership, service IDs, contract versions, event names, required/optional dependencies, and consumer dependencies that avoid concrete implementation packages. | P1 | M | AP1, AP2 | A contract inventory exists; consumers depend only on protocol/interface systems; architecture guards verify no implementation edge. | Done |
 | AP3-02 | Implement pilot core plugins for observability, skills, and the LLM gateway, plus at least one provider plugin; use shared config specs, plugin scope/effects, health, and diagnostics. | P1 | L | AP3-01 | At least three capabilities are provided by built-in core plugins, can be disabled/replaced via profile, and preserve existing behavior. | Done |
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
-| AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Planned |
+| AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
+
+Delivered AP3-04:
+
+- Added `t/plugins/replacement-rollback-tests.lisp` (suite
+  `:ailh-plugin-replacement`) covering profile-patch replacement of the pilot
+  model provider (`:provider/deepseek` to `:provider/openai-compatible`),
+  skills (external descriptor plus alternate skill layer), and observability
+  hook service (alternate sink name, provenance setting, and OTLP endpoint),
+  plus profile-patch disable and re-enable paths.
+- Added dynamic `kernel-replace-plugin` coverage for the pilot provider, skills,
+  and observability services: successful replacements are observed by consumers
+  through service/context resolution and `runtime-model-report`, the replaced
+  provider id signals explicit `unknown-provider`, and failing replacements
+  roll back with `:rolled-back` transactions, restarted old plugins, restored
+  services/context keys/provider registrations, no leaked plugin context
+  effects, and provider diagnostics identifying the active provider.
+- Added profile activation failure coverage where conflicting provider plugins
+  fail during `bootstrap-start` after other pilot plugins start, verifying
+  `:bootstrap/partial-startup` fail-fast diagnostics, host failure cleanup,
+  stopped kernel state, and no leaked services/context keys. No production
+  source, package, export, or package-edge changes are required.
 
 Delivered AP3-03:
 

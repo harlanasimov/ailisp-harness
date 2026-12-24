@@ -326,6 +326,11 @@ adapter):
   plugin start/stop/restart changes agent-visible inputs and sibling agent
   scopes remain isolated (`src/runtime/agent-scope.lisp`,
   `t/plugins/contribution-e2e-tests.lisp`).
+- [x] AP3-04 pilot plugin replacement and rollback paths verified through
+  profile-patch swaps (provider, skills, observability), disable/re-enable,
+  dynamic `kernel-replace-plugin` success/explicit-error/rollback, provider
+  diagnostics, and startup-failure cleanup (`t/plugins/replacement-rollback-tests.lisp`,
+  suite `:ailh-plugin-replacement`).
 
 ## 6. Decisions carried into later tasks
 

@@ -160,7 +160,8 @@
     :serial t
     :components ((:file "hello-plugin-tests")
                  (:file "pilot-core-plugin-tests")
-                 (:file "contribution-e2e-tests")))
+                 (:file "contribution-e2e-tests")
+                 (:file "replacement-rollback-tests")))
    (:module "acceptance"
     :pathname "acceptance"
     :serial t

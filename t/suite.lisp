@@ -287,6 +287,10 @@
   :in :ailh
   :description "End-to-end scoped plugin contributions resolved by runtime agents.")
 
+(def-suite :ailh-plugin-replacement
+  :in :ailh
+  :description "Pilot plugin replacement, disable/re-enable, and rollback tests.")
+
 (def-suite :ailh-property
   :in :ailh
   :description "Deterministic property-style invariants for JSON, session serialization, and version comparison.")
