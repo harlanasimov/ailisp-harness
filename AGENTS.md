@@ -187,7 +187,7 @@ behavior rather than trivial accessors or constants.
 - Update documentation in the same change when public interfaces, CLI behavior,
   profile formats, protocols, session formats, or user workflows change.
 - Record durable architecture/layering/lifecycle decisions in
-  `docs/architecture.md` and, for significant tradeoffs, an ADR in
+  `docs/architecture.md` and, for significant tradeoffs, an architecture decision in
   `docs/architecture-decisions.md`.
 - Design proposals and cross-cutting protocol/semantic changes belong in
   `docs/rfcs/` as English `.md` documents; use

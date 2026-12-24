@@ -1,317 +1,96 @@
-# Cross-Domain Contract and Duplication Inventory (R0-04)
+# Cross-Domain Contract Inventory
 
-This document is the R0-04 contract inventory for the
-[Refactoring Roadmap (R0–R6)](refactoring-roadmap.md). It records the current
-cross-domain contracts, their current and target owners, producers, consumers,
-target protocols, and the duplicated paths that later milestones must remove.
-It is an inventory, not a runtime change: behavior and compatibility surfaces
-are unchanged by R0-04.
+This document records the cross-domain contracts owned by production modules
+under the All-Plugin architecture: event contracts, definition contracts,
+request/result models, security and approval decisions, configuration schemas,
+and persistence codecs/snapshots. It documents the current owners, producers,
+consumers, and public interfaces; ownership follows
+[Architecture](architecture.md#3-module-ownership-and-dependency-boundaries) and
+[Package Dependency Graph](package-dependencies.md).
 
-Scope: production source under `src/` at the R0-04 working tree. Test-only
-definitions, the isolated example plugin, and generated artifacts are excluded.
-Owners and dependency directions follow
-[ADR-0101](architecture-decisions.md#adr-0101-establish-target-module-ownership-and-dependency-direction-for-the-refactoring)
-and the [module ownership and dependency boundaries](architecture.md#module-ownership-and-dependency-boundaries).
-The package graph baseline and final dependency closeout (zero temporary
-exceptions) are in [Package Dependency Graph](package-dependencies.md). The R4-01 orchestration
-export mapping, approved facades, and per-package export budgets are in the
-[Orchestration Export Split Plan](orchestration-split-plan.md). Future M36–M40
-RFC owner modules, protocols, and dependency boundaries are mapped in the
-[Future RFC Module Map](future-module-map.md). The AP3-01 finalized canonical
-service contracts, ownership, dependency, and consumer rules are in
-[Service Contract Inventory](service-contract-inventory.md) /
-[`service-contracts.sexp`](service-contracts.sexp).
+Related documents:
 
-**Ownership terminology used below:**
-
-- **Current owner/source** identifies where the contract lives today.
-- **Producer** identifies modules that construct or emit the contract.
-- **Consumer** identifies modules that decode, project, validate, or act on it.
-- **Target owner/protocol** identifies the target module and protocol boundary
-  from ADR-0101; it does not imply an immediate rename.
-- **Migration task** is the roadmap task ID responsible for moving or removing
-  the path. R0-04 does not execute those migrations.
+- [Architecture](architecture.md)
+- [Package Dependency Graph](package-dependencies.md)
+- [Service Contract Inventory](service-contract-inventory.md) /
+  [`service-contracts.sexp`](service-contracts.sexp)
+- [Orchestration Export and Module Map](orchestration-export-map.md)
+- [Future RFC Module Map](future-module-map.md)
+- [Developer Guide](developer-guide.md)
 
 ## 1. Event contracts
 
-| Contract family | Current owner / source | Producers | Consumers | Target protocol / owner | Migration task |
-| --- | --- | --- | --- | --- | --- |
-| **Session event envelope and built-in event descriptors** | Event classes in `src/agent/event.lisp` and `event-governance.lisp`; owner-domain payload codecs, 23 built-in descriptors, and compatibility forms in `src/agent/codec/` (`ailh-agent-codec`); public session error wrappers in `src/session/event-serialization.lisp`; descriptors/handlers in `src/foundation/event-registry/` | Agent loop (`src/agent/loop-steps.lisp`, `log.lisp`, `trace.lisp`), tools pipeline, context governance, session migration | Session log/projections/replay/export/fixtures (`src/session/`), control event handlers (`src/control/event-handlers.lisp`), telemetry (`src/observability/telemetry.lisp`), CLI JSON/NDJSON (`src/cli/json.lisp`), orchestration projections (`src/orchestration/`) | Foundation `event-descriptor`/version/upcaster/codec contract plus owner-domain session-event codecs registered by `ailh-agent-codec`; session keeps the public error boundary; registry belongs to `foundation` (`ailh-event-registry`) | R1-01, R1-02 (codecs migrated) |
-| **Durable domain extension events** | Generic `extension-event` in `src/agent/event-governance.lisp` (`:kind`, `:data`, `:source`); kinds include `:task`, `:job`, `:subagent`, `:supervisor`, `:blackboard`, `:handoff`, `:agent-group`, `:todo-write`, `:plan-mode`, `:goal`, `:coordination-run` from orchestration, `:workflow`/`:workflow-version` from workflow (`src/workflow/`), `:persistence-event` from persistence, and `:human-command` from control | Orchestration (`src/orchestration/*`), workflow (`src/workflow/*`), persistence event store (`src/persistence/event-store.lisp`) and session adapter bridge (`src/session/persistence-bridge.lisp`), control host orchestration service (`src/control/host-orchestration.lisp`) | Orchestration projections/restores (`task.lisp`/`task-result.lisp`/`task-record.lisp`/`task-projection.lisp`, `blackboard.lisp`/`blackboard-projection.lisp`, `group.lisp`/`group-projection.lisp`, `supervisor.lisp`, `handoff.lisp`, `planning.lisp`), workflow projections/restores (`src/workflow/workflow-*.lisp`), product projections (`src/product-adapter/projection.lisp`), persistence recovery (`src/persistence/recovery*.lisp`), session export/replay, control/CLI event consumers | Versioned domain descriptors registered with `foundation/event-registry` by the owning domain; split owners `orchestration`, `workflow`, `skills`, `persistence`, `control`; no generic `:extension` passthrough for new domain contracts | R1-01, R1-02, R2-02, R4-02, R4-03 (done), R4-05 (done), R5-04 (done), R6-02 (done) |
-| **Kernel lifecycle and typed events** | Kernel event APIs in `src/kernel/events.lisp`, `typed-events.lisp`, `kernel-events.lisp` | Kernel lifecycle operations and plugins (`src/kernel/`) | Kernel observers, diagnostics, introspection, plugin/control diagnostics | Kernel-owned lifecycle/typed-event and observer protocol; separate from the versioned domain event registry in `foundation` (boundary documented in R1-01) | R1-01 |
-| **Control host event stream / NDJSON and wire events** | Control host event ring (`src/control/host.lisp`), hook-to-event mappings (`src/control/event-handlers.lisp`), control protocol envelopes (`src/control/protocol.lisp`), protocol NDJSON event envelope (`src/protocols/events.lisp`), CLI JSON delegate (`src/cli/json.lisp`) | Control host and event-hook mappings; application service events (`src/services/application-control.lisp`) | CLI/TUI, Emacs, ACP/SDK/wire adapters (`src/protocols/`), remote control client (`src/control/client.lisp`) | Control protocol event envelope owned by `control`/`protocols`; CLI JSON delegates to protocol helpers; wire adapters consume public services/control protocols, not capability internals | R5-04 (done), R5-06 (done), R6-03 (done) |
-| **Persistent event envelope and session event store adapter** | `persistent-event` in `src/persistence/event-store.lisp` using the persistence codec registry (`src/persistence/codecs.lisp`); `session-event-store` uses the pure persistence adapter protocol, with session/log specializations in `src/session/persistence-bridge.lisp` storing persistent events as `:persistence-event` extension events inside session logs | Persistence service and memory/file event stores (`src/persistence/service.lisp`, `event-store.lisp`); owning domains register payload codecs (`src/agent/lifecycle/persistence-codecs.lisp`, `src/orchestration/persistence-codecs.lisp`) | Persistence recovery, outbox/inbox/idempotency/reconciliation, session event adapter, orchestration projections via session logs | Persistence-owned event envelope plus domain-registered persistence event codecs (`register-persistence-event-codec`, `persistent-event-data`/`persistent-event-from-data`); R2-01 extracted pure `ailh-persistence` system (kernel/foundation only), R2-02 completed domain-owned codec registration and removed reverse imports | R1-02, R2-01 (extraction), R2-02 (codecs) |
-| **Telemetry records, event-derived observability, provenance, and cost** | Foundation telemetry records/context (`src/foundation/telemetry/`); observability event bridge, OTLP exporters, and provenance/cost hooks in `src/observability/telemetry.lisp`, `telemetry-bridge.lisp`, `otlp.lisp`, `provenance.lisp`, and `cost.lisp` (`ailh-observability`, extracted R5-01) | Domain instrumentation and event handlers registered on `:telemetry`; control host/agent/tool telemetry hooks; explicit provenance/cost hook callers | Telemetry collector, OTLP exporter, telemetry summary, diagnostics, provenance/cost records, run cost aggregation | Foundation telemetry context/correlation protocol plus observability-owned exporter/record/hook protocol; domain code depends on foundation telemetry, not exporter implementation; future evaluation/quality seams documented in [Architecture](architecture.md#future-evaluation-and-quality-extension-seams-r5-01) | R5-01, R1-02, R5-07 (done) |
+| Contract family | Owner / source | Producers | Consumers | Public interface |
+| --- | --- | --- | --- | --- |
+| Session event envelope and built-in descriptors | `ailh-agent-codec` codecs and `ailh-event-registry` descriptors | Agent loop, tools pipeline, context governance, session migration | Session log/projections/replay/export/fixtures, control event handlers, telemetry, CLI JSON/NDJSON, orchestration projections | `ailh-event-registry` descriptor/handler APIs and `ailh-agent-codec` session-event codecs; session keeps the public error boundary |
+| Durable domain extension events | Owning domain descriptors registered with `ailh-event-registry`; generic `extension-event` boundary in session/agent code | Orchestration (`:task`, `:job`, `:subagent`, `:supervisor`, `:blackboard`, `:handoff`, `:agent-group`, `:todo-write`, `:plan-mode`, `:goal`, `:coordination-run`), workflow, persistence (`:persistence-event`), control (`:human-command`) | Orchestration/workflow/product projections and recovery, session export/replay, control/CLI event consumers | Versioned domain descriptors; no generic passthrough for new domain contracts |
+| Kernel lifecycle/service events | `ailh-kernel` | Plugin lifecycle, kernel service registry | Observability, host diagnostics, management health, plugin tests | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound`; `:registered`, `:initialized`, `:waiting`, `:started`, `:degraded`, `:stopped`, `:failed`, `:unregistered` |
+| Control/command events | `ailh-control` and `ailh-protocols` | Control host, CLI, SDK/ACP adapters | Control clients, CLI renderers, session consumers | Control wire/JSON-RPC 2.0 codecs and public service facades |
 
-## 2. Definition contracts
+## 2. Definition and registry contracts
 
-| Contract family | Current owner / source | Producers | Consumers | Target protocol / owner | Migration task |
-| --- | --- | --- | --- | --- | --- |
-| **Agent definitions and dispatch descriptors** | `agent-definition` in `src/agent/lifecycle/definition.lisp`; `agent-descriptor` in `src/orchestration/agent-registry.lisp`; runtime `agent` in `src/agent/agent.lisp`; `subagent` in `src/orchestration/subagent.lisp`; descriptor adapters in `agent-lifecycle`/`orchestration`; shared contract in `src/foundation/definition-registry/` (`ailh-definition-registry`) | Agent lifecycle registry/manager; orchestration descriptor registry; runtime/control assembly; subagent tools/runtime | Agent lifecycle scheduler/manager, orchestration selection/supervisor/handoff, runtime composition, control services, shared registry | Shared definition descriptor/registry contract lives in `ailh-definition-registry`; `agent-definition` and `agent-descriptor` adapt through `definition-descriptor-of`; domain registries expose descriptor adapters over their existing semantics | R1-04 (adapters), R4-05 |
-| **Tool definitions and schemas** | Shared `tool-definition`/`tool-call`/`tool-parameter` IR in `src/foundation/ir/tool-schema.lisp`, including `definition-descriptor-of` adapter; validation in `src/tools/definition.lisp`; permissions in `src/tools/permissions.lisp` | Builtins, MCP/LSP managers, tool registry, runtime | LLM request encoding, tool registry/pipeline/executor, agent/session schema snapshot, control/telemetry, shared registry | Shared IR plus tools protocol owned by `tools` (`ailh-tools`); `tool-definition` adapts to `:tool`/`:tool-definition-v1`; permission/approval semantics owned by tools/security pipeline | R1-04 (adapter), R3-03 |
-| **Workflow definitions and versions** | Legacy `workflow`/`workflow-step` in `src/workflow/workflow-definition.lisp`; versioned `workflow-version`/`workflow-activity` in `src/workflow/workflow-version-definition.lisp`; both adapt to shared descriptors | Workflow registries, runtime/product workflow tools (`src/product-adapter/workflow-tools.lisp`) | Workflow run/resume, versioned workflow engine, product/orchestration projections, control services, shared registry | `workflow` domain owns one definition/version protocol with shared definition descriptor support; legacy and versioned definitions adapt as `:workflow` with explicit schemas | R1-04 (adapters), R4-02 (product adapter), R4-03 (done) |
-| **Skill and skill-catalog definitions** | `skill`/`skill-registry` in `src/skills/skill.lisp` (with shared descriptor adapter); `skill-layer`/`skill-catalog` in `src/skills/skill-catalog.lisp` | Skill files/catalog, runtime composition, orchestration skill selection | Agent context/skill rendering, workflow/agent execution, runtime/control, shared registry | `skills` domain owns skill definition/catalog/selection/loading protocol; `skill` adapts as `:skill`/`:skill-v1`; workflow/orchestration consume it through protocol | R1-04 (adapter), R4-04 (done) |
-| **Task, planning, group, supervisor, handoff, and blackboard definitions** | `task-record`/`task-result` (`task.lisp` classes/validation; `task-record.lisp`/`task-result.lisp` codecs; store in `task-store.lisp`/`task-store-actions.lisp`; R6-02 split), job/planning records (`planning.lisp`), `handoff-request`/`delegation-context` (`handoff.lisp`), `agent-group`/`agent-group-member` (`group-member.lisp`/`group.lisp`), `supervisor` (`supervisor.lisp`), `shared-artifact`/`blackboard` (`shared-artifact.lisp`/`blackboard.lisp`) | Orchestration APIs, coordinator (`coordinator.lisp`/`coordinator-selection.lisp`/`coordinator-dispatch.lisp`), group/blackboard/supervisor APIs, product adapter (`src/product-adapter/`) | Orchestration scheduler/projections/restore, control services, agent runtime | `orchestration` owns coordination/task protocols; workflow/skills move to their own domains in R4; definition descriptor support in R1-04 | R1-04, R4-02, R4-05, R6-02 (done) |
-| **Security policy, permission, and approval definitions** | `security-policy`/`security-request` (`src/security/model.lisp`, with shared descriptor adapter), unified `authorize-security-request`/`security-decision-pipeline` (`src/security/approval.lisp`, `pipeline.lisp`), `tool-permission` (`src/tools/permissions.lisp`), tool approval bridge (`src/tools/approval.lisp`, `pipeline.lisp`), control approval records (`src/control/host.lisp`), workflow approval events (`src/workflow/workflow-version-events.lisp`) | Security manager callers, tool registry/builtins/integrations, control host, workflow engine | Tool pipeline, execution service, control approval hook/client, workflow resume, audit/telemetry, shared registry | `security` owns decision/capability/policy/approval/governance pipeline and audit correlation in standalone `ailh-security`; `security-policy` adapts as `:policy`/`:security-policy-v1`; tools owns tool-permission declarations and approval-request shape; control/workflow/persistence own transport/durable adapters only | R1-04 (adapter), R3-01, R3-02 (done), R4-03 (done), R5-04 (done) |
-| **Plugin manifest and plugin configuration definitions** | `plugin`/manifest loading in `src/kernel/plugin.lisp`, `loader.lisp`; plugin config specs in `src/kernel/config.lisp`; management store in `src/management/plugins.lisp` | Plugin loader/catalog, management/plugin store, runtime composition | Kernel lifecycle/context, management health/reload, runtime assembly | Kernel owns plugin manifest/lifecycle definitions; management owns profiles/store operations; application config schema/layer protocol belongs to `foundation/config`; domain modules register schema metadata (R5-05 done) | R5-03 (done), R5-05 (done) |
-| **Persistence definition snapshots** | Generic `definition-snapshot` and `snapshot-data` in `src/persistence/snapshot.lisp`; shared normalization/hash contract in `src/foundation/definition-registry/` | Persistence service; agent/definition snapshot helpers (`agent-definition-snapshot-id`, orchestration descriptor data) | Definition snapshot store, recovery, agent manager/restore, shared registry | Persistence owns snapshot record/codec protocol; definition-normalization/hash contract comes from the shared definition descriptor established in R1-04 (descriptor data round-trip available for R2-02 migration) | R1-04 (contract), R2-02 |
+| Contract family | Owner / source | Producers | Consumers | Public interface |
+| --- | --- | --- | --- | --- |
+| Event descriptors and handlers | `ailh-event-registry` | Domains, session/agent codecs, orchestration/workflow | Session/event serialization, telemetry, control | `register-event-type`, `register-event-handler`, `encode-event-envelope` |
+| Versioned definition descriptors | `ailh-definition-registry` | Tools, skills, workflow, agent lifecycle, orchestration, security | Registry lookup/validation, protocol conformance | `definition-descriptor-of`, `definition-registry-register` |
+| Shared IR contracts | `ailh-ir` | LLM, content, agent, tools, orchestration | Provider adapters, codecs, projections | `ailh-ir` public value types and validation |
+| Configuration schemas | `ailh-config` and owning domains | Each domain registers its schema/domain | Bootstrap host, management, CLI/profile validation | `register-default-config-domain`, schema validation and safe reader helpers |
+| Persistence codecs and snapshots | `ailh-persistence` and owning domains | Domain codec/snapshot registration | Session/persistence stores, recovery, export/import | `register-persistence-event-codec`, `register-persistence-snapshot-codec` |
 
-### Shared definition descriptor/registry contract (R1-04)
+## 3. Model, security, and execution contracts
 
-`ailh-definition-registry` (`src/foundation/definition-registry/`) now owns the
-shared `definition-descriptor` (`id`, `kind`, `version`, `schema`, `source`,
-`owner`, `status`, `lifecycle`, `metadata`, `content`, `content-hash`),
-lifecycle/status transition validation, canonical FNV-1a content hashing, the
-`definition-descriptor-of` adaptation generic, and the versioned
-`definition-registry` keyed by `(kind id version)`.
+| Contract family | Owner / source | Producers | Consumers | Public interface |
+| --- | --- | --- | --- | --- |
+| Model messages, content blocks, stream events, token/cost usage | `ailh-llm` | Model gateway and provider plugins | Agent, context, session, observability, control | Provider-neutral `ailh-llm` protocols; provider payloads stay in `ailh-llm-providers` |
+| Completion/request and response results | `ailh-llm` and `ailh-agent-protocol` | Agent loop, model gateway, providers | Session traces, control, observability | `make-completion-request`, provider completion/stream generics, protocol run entry |
+| Security principal/request/capability/decision/audit | `ailh-security` | Security manager plugin and capability lifecycle | Tools, execution, workflow, orchestration, control | `security-manager`, `security-request`, `capability`, `authorize-security-request`, approval hooks |
+| Approval/question flows | `ailh-security` and `ailh-control` | Security manager, control host, tools/execution | CLI/TUI/control clients, workflow/agent loops | Approval policies/hooks, control question/approval methods |
+| Execution requests/results and permissions | `ailh-execution-core`, `ailh-tools` | Tool executor, execution service/backend providers | Builtins, integrations, agent loop, orchestration | Execution backend protocol, tool definitions/permissions, guarded pipeline |
 
-Existing domain registry semantics are mapped to shared descriptors as
-follows through domain adapters:
+## 4. Composition and protocol surfaces
 
-| Existing registry/model | Shared descriptor mapping | Duplicate semantics mapping | Consolidation task |
-| --- | --- | --- | --- |
-| `agent-registry` / `agent-definition` | `:agent`, schema `:agent-definition-v1`, owner `:agent-lifecycle`; preserves existing version and content identity | Shared registry is idempotent for identical content; different content at same id/version signals `duplicate-definition`; new version required for changes | R4-05 |
-| `agent-descriptor-registry` / `agent-descriptor` | `:agent`, schema `:agent-descriptor-v1`, owner `:orchestration` | Same id/version/content-hash semantics as `agent-registry`; separate schema marks a dispatch descriptor until convergence | R4-05 |
-| `tool-registry` / `tool-definition` | `:tool`, schema `:tool-definition-v1`, owner `:tools`, default version `0.1.0` | Existing id-only duplicate guard maps to kind/id/version registry; tool content hash includes parameters/output/execution metadata | R3-03 |
-| `workflow-registry` / legacy `workflow` | `:workflow`, schema `:workflow-definition-v1`, owner `:workflow`, default version `0.1.0` | ID-only registry maps to versioned descriptor key; legacy compatibility is explicit | R4-03 (done) |
-| `workflow-version-registry` / `workflow-version` | `:workflow`, schema `:workflow-version-v1`, owner `:workflow`; preserves version | Identical id/version/content is idempotent; different content signals conflict; latest lookup uses `compare-versions` | R4-03 (done) |
-| `security-manager` policies / `security-policy` | `:policy`, schema `:security-policy-v1`, owner `:security`, default version `0.1.0` | Policy list keyed by id maps to kind/id/version; enabled/disabled maps to `:active`/`:disabled` lifecycle status | R3-01 |
-| `skill-registry` / `skill-catalog` / `skill` | `:skill`, schema `:skill-v1`, owner `:skills`, default version `0.1.0` | ID-only skill registry maps to versioned descriptors; catalog remains a layered source resolver | R4-04 (done) |
+- **Bootstrap host / plugin composition:** `ailh-boot` composes the plugin tree
+  from profiles; plugin descriptors and service contracts declare composition
+  dependencies. Session plugin composition metadata records active plugin IDs,
+  versions, service providers, and contract versions.
+- **Application services:** `ailh-services`, `ailh-application`, and
+  `ailh-management` expose host-facing profile, session, diagnostics, health,
+  and plugin-management operations over public service APIs.
+- **Control / ACP / SDK / Emacs:** `ailh-protocols` and `ailh-control` expose
+  query/command methods and wire codecs; `ailh-cli` and Emacs consume public
+  service/protocol clients rather than capability internals.
+- **Orchestration boundary:** orchestration, workflow, skills, subagent,
+  product-adapter, and tool contributions are mapped in
+  [Orchestration Export and Module Map](orchestration-export-map.md); the
+  module dependency direction is enforced by architecture tests and
+  `./scripts/check-all-plugin-boundaries.sh`.
 
-### Context log/event protocol and agent bridge (R1-05)
+## 5. Contract rules
 
-`ailh-context` is now protocol-dependent only: it imports `ailh-kernel`,
-`ailh-ir`, `ailh-llm`, `ailh-content`, and `ailh-agent-protocol`, but no
-concrete `ailh-agent` symbols or tool-registry implementation. Its instruction,
-compaction, and artifact-to-event paths use the
-`agent-runtime-log`/`agent-runtime-event-*` generic protocol; artifact metadata,
-content stores, spill policy, and shared attachment contracts now live in the
-independent `ailh-content` package (`src/content/`).
+1. **One owner per contract.** Each domain owns its models, conditions,
+   validation, runtime protocol, and definition descriptors. Shared registries
+   stay in foundation modules.
+2. **Interface-only consumers.** Consumers depend on public protocol/interface
+   systems and must not import concrete provider or adapter implementation
+   systems.
+3. **Versioned changes.** Wire schemas, event/session formats, manifests, and
+   service contracts carry explicit versions; breaking changes require
+   versioned negotiation or migration, release notes, and updated documentation.
+4. **Explicit persistence registration.** Domain codecs and snapshots register
+   with `ailh-persistence`; persistence does not reach into domain internals.
+5. **Validation at boundaries.** Event, definition, configuration, stream, and
+   tool payloads are validated before execution or persistence; untrusted input
+   is never evaluated.
 
-`ailh-context-bridge` (`src/agent/context-bridge/`, package of the same name)
-owns the concrete `session-log`/event specializations and the
-`context-governor` context-controller implementation. `session-log` subclasses
-`agent-runtime-log`; the bridge maps log operations, event payload accessors,
-and compaction/instruction/artifact event constructors to the concrete agent
-classes. Runtime and tests import `context-governor` from the bridge; pure
-context tests remain unchanged and protocol delegation is covered by focused
-tests.
+## 6. Verification
 
-Architecture tests guard the boundary: `ailh-context` may depend only on the
-protocol/shared packages above (including `ailh-content`) and must not import
-`ailh-agent` or concrete runtime/application packages. `ailh-content` is
-guarded separately: it may depend only on config/kernel/LLM/platform shared
-layers and never on session, agent, persistence, or application packages.
-
-## 3. Request/result contracts
-
-| Contract family | Current owner / source | Producers | Consumers | Target protocol / owner | Migration task |
-| --- | --- | --- | --- | --- | --- |
-| **LLM messages, completion requests/responses, stream events, and content blocks** | `src/llm/model.lisp`, `blocks.lisp`, `stream-events.lisp`, `protocol.lisp` (`ailh-llm`) | Agent loop, model gateway/middleware, fake/recorded providers, session migration | Providers, agent thread state, session event serialization, control/CLI event rendering, telemetry/cost accounting | Provider-neutral LLM model/stream protocol owned by `llm`; shared event serialization via foundation event descriptors | R1-02, R1-03 |
-| **Tool call, tool result, and tool schema snapshot** | Shared IR in `src/foundation/ir/tool-schema.lisp`; validation/pipeline in `src/tools/`; event form `tool-call-event`/`tool-result-event` in `src/agent/event.lisp` | Agent/tool pipeline, builtins (`src/builtins/`), MCP/LSP integration tools | LLM message encoding, session log/projections, control/NDJSON, telemetry, orchestration tools | Shared IR + tools protocol; event payloads use the session event descriptor/codec contract; first-party builtins register through public tool registry/executor APIs | R1-02, R1-04, R3-03, R3-04 (done) |
-| **Built-in tool catalog, handlers, and web transport seam** | `src/builtins/package.lisp`, `conditions.lisp`, `util.lisp`, `web-config.lisp`, `filesystem.lisp`, `image.lisp`, `process.lisp`, `advanced.lisp`, `web.lisp`, `interaction.lisp`, `catalog.lisp` (`ailh-builtins`) | Runtime/profile web configuration, runtime assembly registration, `ailh-execution-core` advanced execution adapter port | Public tool registry/executor, runtime built-in wiring, CLI/control/agent tool loops | Standalone `ailh-builtins` system owns first-party definitions/handlers and permission defaults; registers through public tool APIs with no `ailh-control`/`ailh-runtime`/`ailh-execution-adapters` dependency; depends on tools/execution/content/config/security protocols and calls the execution-core advanced adapter port generics; registers `:web` schema metadata in `web-config.lisp` | R3-04 (done), R5-05 (done), R6-06 (done) |
-| **Execution request, result, profile, and usage ledger** | `src/execution/core/model.lisp`, `profile.lisp`, `service.lisp`, `ledger.lisp` (`ailh-execution-core`) | Tools pipeline, runtime/control assembly, execution adapters (`ailh-execution-adapters`) | Execution backends, execution service, ledger/budget selection, telemetry | `execution` owns request/result/profile/ledger protocol; execution adapters are a separate concrete system; security decision enters through the security protocol, not ad hoc fields | R3-02, R3-03 (done) |
-| **Execution adapter protocols and configuration (terminal, browser/computer-use, worktree, run-code)** | `src/execution/core/advanced.lisp` (`ailh-execution-core` adapter port conditions/generics); `src/execution/adapters/package.lisp`, `conditions.lisp`, `config.lisp`, `adapters.lisp`, `run-code.lisp`, `terminal.lisp`, `worktree.lisp`, `execution.lisp`, `advanced-protocol.lisp` (`ailh-execution-adapters`) | Runtime/profile configuration, execution-core port implementation, `advanced-execution` facade | Terminal/browser/computer/worktree/run_code builtins through the execution-core port, runtime diagnostics/close, control/runtime | `execution-core` owns the provider-neutral advanced adapter port and condition hierarchy; `execution-adapters` implements it with concrete protocols, validated configuration, and runtime managers in its own ASDF system above execution/tools/security protocols; `ailh-tools` and `ailh-builtins` depend only on the execution core protocol; registers `:terminal`/`:run-code`/`:worktree` schema metadata in `config.lisp` | R3-03 (done), R3-04 (done), R5-05 (done), R6-06 (done) |
-| **Agent runtime state, run result, and lifecycle run** | `agent`/`agent-run-result` (`src/agent/agent.lisp`), run state/transitions, context hooks, event query, tool dispatch, and lifecycle observations in `src/agent/protocol/` (`ailh-agent-protocol`), concrete protocol adapter in `src/agent/runtime-protocol.lisp`, `agent-run` (`src/agent/lifecycle/registry.lisp`) | Agent loop (protocol generic consumers), runtime-protocol adapter, hook/control layer, lifecycle manager, control host runs | Control host/CLI, session/trace projection, orchestration, context hook specializers, agent recovery | `ailh-agent-protocol` owns run state/transitions, context hooks, event query, tool dispatch, lifecycle observations, and run entry (implemented by `agent` in R1-03); `agent-run-result` remains concrete agent data until result extraction; lifecycle owns definition/instance/run lifecycle; control consumes public service protocol | R1-03 (protocol), R1-04, later context/control consumers |
-| **Context log/event and governance protocol** | Pure context primitives in `src/agent/context/` (`ailh-context`); protocol log/event generics in `src/agent/protocol/event-log.lisp` (`ailh-agent-protocol`); agent bridge specializations and `context-governor` in `src/agent/context-bridge/` (`ailh-context-bridge`) | Agent log/events (`ailh-agent`), context bridge event methods, context governor, runtime/caller orchestration | Prompt/instruction/compaction/artifact logic, context governor controller hooks, runtime and context tests | `ailh-agent-protocol` owns the context log/event protocol; `ailh-context` depends only on protocol/shared contracts; `ailh-context-bridge` owns concrete session-log/event specializations and governance integration | R1-05 (protocol + bridge) |
-| **Artifact, content-store, spill, and attachment identity/locator/media/digest contracts** | `src/content/contracts.lisp`, `conditions.lisp`, `content-store.lisp`, `attachment-store.lisp`, `base64.lisp`, `media.lisp` (`ailh-content`) | Content stores, spill policy/tool-output spill, attachment stores and content-block adapters, content digest/base64/media helpers | Context artifact-event bridge (`ailh-context`), context governor (`ailh-context-bridge`), builtins/services/runtime consumers, session multimodal tests/CLI ingestion | `ailh-content` owns shared content identity/locator/media-type/digest contracts, artifacts/content stores/spill, and bounded attachments; session/agent/control depend on it one way, corrupt/missing storage fails closed; the old attachment package was removed in ADR-0138 | R2-04 |
-| **Orchestration, task, workflow, and subagent results** | `agent-result` (`agent-result.lisp`), conflict resolution (`result-conflicts.lisp`), aggregation (`result-aggregation.lisp`), `task-result` (`task.lisp` class; `task-result.lisp` model/codec after R6-02), `workflow-step-result`/`workflow-run-result` (`src/workflow/workflow-definition.lisp`), `workflow-version-run-result`/`workflow-activity-result` (`src/workflow/workflow-version-events.lisp`), `subagent-run-result` (`subagent.lisp`) | Orchestration coordinators/supervisors/workflows/subagents, product adapter | Orchestration/product projections, aggregation/coordination, control services, CLI/control results | Split protocols: `orchestration` coordination/task results; `workflow` activity/run results; `skills` selection results; all cross-boundary results use definition/event descriptors | R4-02, R4-03 (done), R4-04 (done), R4-05 (done) |
-| **Control request/response/event envelopes and protocol adapter results** | Control protocol plists with disjoint query/command method sets (`src/control/protocol.lisp`), host dispatch (`host.lisp`, `host-*.lisp`), application service requests and control-client facade (`src/services/application.lisp`/`application-control.lisp`, `control-client.lisp`), ACP/SDK/wire adapters and default protocol call (`src/protocols/`) | CLI, Emacs, external ACP/SDK/control clients, control host | Control host/plane/client, protocol adapters, CLI/TUI/Emacs, automation | `protocols` owns wire adapters over public `services`/`control` protocol; result envelopes use versioned control protocol, not raw domain objects; CLI depends only on services/protocols and Emacs uses `protocol-control-default-call` | R5-04 (done), R5-06 (done), R5-07 (done), R6-03 (done) |
-| **Human commands and query/command boundary** | Human-command registry/parser (`src/control/human-command.lisp`), host dispatch (`src/control/host-human-command.lisp`), services facade (`src/services/human-commands.lisp`), CLI wiring (`src/cli/human-commands.lisp`), CLI report formatters (`src/cli/reports.lisp`) | CLI slash commands, plugins, control host | CLI/TUI, plugin extensions, control host events, future workbench | Human commands stay outside model messages and query/report paths; `control` exposes disjoint query/command method predicates; services and CLI keep dedicated human-command files so future workbench can call query services without command wiring | R5-06 (done) |
-| **Persistence state, event, checkpoint, recovery, and delivery results** | `state-repository`/`persistent-record` (`persistence/model.lisp`), `persistent-event`/`event-store` (`event-store.lisp`), `agent-checkpoint`/`definition-snapshot` (`snapshot.lisp`), `recovery-candidate`/`recovery-result` (`recovery*.lisp`), memory/file outbox/inbox/idempotency/reconciliation/lease stores | Persistence service, runtime/agent/orchestration callers, session event adapter | Recovery manager, runtime startup, session replay, outbox/inbox/idempotency/reconciliation consumers, orchestration projections | `persistence` owns backend-independent repository/event/checkpoint/snapshot/recovery/delivery protocols and codecs; memory/file conformance contracts are shared and reusable by future adapters; domain modules register snapshot/event codecs without importing persistence internals | R2-01, R2-02, R2-05 (file backends + conformance) |
-
-## 4. Security and approval decision contracts
-
-| Contract family | Current owner / source | Producers | Consumers | Target protocol / owner | Migration task |
-| --- | --- | --- | --- | --- | --- |
-| **Security evaluation request, principal, policy decision, capability** | `src/security/model.lisp`, `approval.lisp`, `pipeline.lisp`, and `capability.lisp` (`ailh-security`) | Tool pipeline and boundaries (`src/tools/pipeline.lisp`, `boundaries.lisp`), execution service (`execution-core/service.lisp`), orchestration selection and workflow approvals (`src/workflow/workflow-run.lisp`, `src/workflow/workflow-version-activity.lisp`) | Execution service/backends, tools pipeline, workflow/control adapters, audit/telemetry, control/runtime diagnostics | `security` owns principal/request/capability/policy-decision protocol and the single `authorize-security-request` authorization/governance/approval/constraint entry with correlated `security-audit-record` results in standalone `ailh-security`; execution/tools/agent/workflow depend on the security protocol, not concrete security internals or execution backends; R3-06 documents RFC-0017 identity/tenant/trust inputs and RFC-0018 governance/oversight hooks as extension seams attached here, separate from authorization and outside execution adapters | R3-01, R3-02 (done), R3-06 (documented) |
-| **Tool permission and approval request/hook** | `tool-permission` (`src/tools/permissions.lisp`), `approval-request`/`approval-hook` (`src/tools/approval.lisp`), unified security entry/bridge (`src/tools/pipeline.lisp`) | Tool registry, builtins, MCP/LSP managers, runtime/control setup | Tool guarded pipeline, control approval hook, telemetry/audit | `tools` owns tool permission declarations and tool approval request shape; authorization, governance guards/sandbox constraints, approval resolution, and correlated audit are delegated to `ailh-security:authorize-security-request`; adapter implementations live outside `ailh-tools` | R3-02 (done), R3-03 (done), R3-04 (done) |
-| **Control approval and question records** | `control-approval`/`control-question`/`control-host` (`src/control/host.lisp`), approval snapshot/hook (`src/control/host-approval.lisp`) | Control host, tool approval hook routing, user input | CLI/TUI/Emacs, protocol clients, tool pipeline caller | `control` owns human approval/question transport and durable host records including propagated `correlation-id`; policy and approval resolution belong to `authorize-security-request`; public protocol adapters only | R3-02 (done), R5-04 (done), R5-06 |
-| **Workflow approval decisions** | `workflow-version-approval-decision`/`workflow-version-decide` and `:approval-decided` extension data including correlation id (`src/workflow/workflow-version-events.lisp`), workflow approval hooks (`src/workflow/workflow-run.lisp`, `src/workflow/workflow-version-activity.lisp`) | Workflow engine/tools, control human commands | Workflow resume/deterministic projections, orchestration/control results | `workflow` owns durable approval state/event protocol; step/approval authorization and hooks route through `authorize-security-request` action `:workflow-approval` (`:force-approval-p`, `:defer` waits, durable `:resolved-approval`) | R3-02 (done), R4-03 (done) |
-| **Recovery approval/unknown-outcome policy** | `recovery-policy`/`recovery-candidate`/`recovery-result` (`src/persistence/recovery.lisp`; R6-01 split policy/manager state vs `recovery-scan.lisp` scanners and `recovery-handlers.lisp` handlers) | Persistence recovery manager and runtime startup | Persistence service, runtime recovery flow, orchestration/workflow recovery | `persistence` owns recovery classification/result protocol; pending approvals are classified/reported and actual approval decisions stay with workflow/control security pipeline adapters | R2-01, R2-05, R3-02 (routing), R4-03 (done) |
-| **Runtime approval policy configuration** | `:approval-policy` field in `src/runtime/config-normalize.lisp` `:runtime` schema registration; runtime/profile normalization in `src/runtime/config.lisp`, `config-normalize.lisp` | Profile/runtime configuration input | Runtime assembly, tool executor/pipeline, control host defaults | Foundation config schema supplies field metadata; runtime owns effective config; tools/security consume effective `:ask`/`:never` policy through the unified pipeline protocol; runtime error attribution includes layer/key/source | R3-02 (done), R5-05 (done) |
-
-## 5. Configuration schemas
-
-| Schema/domain family | Current owner / source | Producers | Consumers | Target protocol / owner | Migration task |
-| --- | --- | --- | --- | --- | --- |
-| **Canonical schema registry** | `src/foundation/config/schema.lisp`, `schema-normalizers.lisp`, `schema-validation.lisp`, `layers.lisp`, `domains.lisp`, `conditions.lisp` (`ailh-config`); domain declarations live with owners (`web-config`, `execution/adapters/config`, `*-config`/`mcp-auth`, `model-capability`, `attachment-store`, `runtime/config-normalize`, `runtime/time-context`, `management/profile`); 19 registered domains: `:runtime-context`, `:time-context`, `:web`, `:terminal`, `:run-code-language`, `:run-code`, `:worktree`, `:attachment`, `:mcp-authorization`, `:mcp-server`, `:lsp-server`, `:runtime`, `:profile-management`, `:profile-control`, `:profile`, `:provider`, `:model-capability`, `:model-route-target`, `:model-route` | Foundation schema/layer/safe-reader protocol; domain modules call `register-default-config-domain` and consume schema defaults/validation | Runtime/profile/management, provider config, integration configs, execution-adapter configs, builtins web config, attachment store, CLI profile/service | `foundation` owns declarative schema/validation/layer/effective-value protocol; domain modules register schema metadata and defaults; runtime/profile resolve effective values with layer/key/source errors | R5-05 (done), R6-03 (done) |
-| **Plugin-local configuration and minimal kernel config protocol** | `src/kernel/config.lisp` (`make-config-spec`, plugin config validation); `src/kernel/config-protocol.lisp` (`kernel-configuration-p`, `kernel-configuration-dump`) | Plugins, kernel loader, kernel startup diagnostics, control inspection | Kernel plugin initialization, plugin catalog/loader, capability/profile composition | Kernel owns only plugin-local config and an opaque config protocol; schema/layer/effective resolution is exclusively `ailh-config`-owned; `profile-composition` implements the protocol from foundation-resolved profile config (ADR-0139) | R5-03 (done), R5-05 (done), ADR-0139 |
-| **Runtime and profile configuration model** | `src/runtime/config.lisp` (`runtime-configuration`), `config-normalize.lisp`, `runtime-report.lisp`; `src/management/profile.lisp`; `src/services/profile.lisp`; `src/foundation/config/layers.lisp` | Profile files, layered profile composition, environment/defaults, CLI/service options | Runtime assembly, application service, CLI, control, diagnostics/effective config | `runtime` owns effective runtime config with schema defaults; `management` owns profile composition over shared `config-layer`/`resolve-config-layers`; foundation owns schema/validation/safe reader; duplicate normalization helpers delegated in R5-05 | R5-02 (done), R5-03 (done), R5-05 (done), R5-07 (done) |
-| **Provider and model capability/route configuration** | `src/llm/providers/config.lisp`, `src/llm/routing.lisp`, `src/llm/model-capability.lisp`; schema domains `:provider`, `:model-capability`, `:model-route-target`, `:model-route` | Profile/runtime provider config, provider registry, route selection | Provider construction, routing/fallback, runtime report/CLI diagnostics | `llm` registers schema metadata in `model-capability.lisp`; foundation owns schema validation/helpers; runtime resolves effective values | R5-05 (done) |
-| **Web configuration** | `src/builtins/web-config.lisp` (`ailh-builtins`); schema domain `:web` registered there | Runtime/profile web section, builtins catalog | Builtins web handlers, runtime effective config/diagnostics | Moved with builtins to `src/builtins/` in R3-04; schema/defaults/validation unified in R5-05 | R3-04 (done), R5-05 (done) |
-| **Execution-adapter configuration (terminal, run-code, worktree)** | `src/execution/adapters/config.lisp` (`ailh-execution-adapters`); schema domains `:terminal`, `:run-code-language`, `:run-code`, `:worktree` registered there | Runtime/profile execution sections, advanced execution facade | Terminal/run-code/worktree adapters and builtins advanced tools | Moved with execution adapters in R3-03; adapter module registers schema and consumes schema defaults/validation in R5-05 | R3-03 (done), R5-05 (done) |
-| **MCP/LSP integration configuration** | `src/integrations/mcp-config.lisp`, `lsp-config.lisp`, `mcp-auth.lisp`; schema domains `:mcp-authorization`, `:mcp-server`, `:lsp-server` registered there | Profile/runtime integration sections, MCP/LSP managers | MCP/LSP clients, managers, runtime installers | `integrations` owns integration config objects and schema declarations; foundation owns shared validation/normalization (R5-05 done); R6-01 MCP client split remains | R5-05 (done); R6-01 (MCP client split) |
-| **Attachment/content configuration** | `src/content/attachment-store.lisp` (`ailh-content`); schema domain `:attachment` registered there | Runtime/profile attachment section, CLI attachment options | Attachment store, builtins/services content usage, runtime effective config | Content module registers schema and owns attachment validation; defaults flow from schema (R5-05 done) | R2-04 (module move), R5-05 (done) |
-| **CLI/service and management configuration** | `src/services/conditions.lisp`, `profile.lisp`, `application-profile.lisp`, `application-recovery.lisp`, `src/management/profile.lisp`, `src/cli/parser.lisp`, `src/runtime/config-normalize.lisp` | CLI arguments, profile files, service options, service errors/reports | Headless profile/service, UI error classification, runtime config, diagnostics, startup recovery | Application services/management expose effective config and service-owned error/report/profile APIs (`service-error-kind`, `service-control-*`, `service-read-profile-file`, `service-format-*-report`); CLI only passes public inputs; R5-05 consolidated validation/helpers; R6-03 split application facade by responsibility; ADR-0141 removed lower-layer re-exports | R5-02 (done), R5-03 (done), R5-05 (done), R5-06 (done), R6-03 (done), ADR-0141 |
-
-## 6. Persistence codecs and serialization
-
-| Codec family | Current owner / source | Producers | Consumers | Target protocol / owner | Migration task |
-| --- | --- | --- | --- | --- | --- |
-| **Session event log codec** | `src/agent/codec/` payload/event codecs; public error wrappers in `src/session/event-serialization.lisp`; snapshot/migration/file backend in `src/session/serialization.lisp`, `migration.lisp`, `file-backend.lisp`, `store-util.lisp`; descriptors in `src/foundation/event-registry/` | Session log append, session generation/file backend, legacy snapshot migration | File/memory session backends, replay/export/fixtures, persistence session event-store adapter, projections | Foundation event descriptor/codec contract with agent-owned registered codecs plus session-owned public error/log persistence protocol and shared persistence-session adapter contract | R1-02, R2-01, R2-02, R2-03 |
-| **Persistent entity and event codecs** | `src/persistence/model.lisp` (`%entity-to-data`/`%data-to-entity`), `event-store.lisp` (`persistent-event-data`/`persistent-event-from-data` + payload codec dispatch), `codecs.lisp` (domain-owned codec registry), `util.lisp` (S-expression file helpers) | Memory/file state repositories and event stores, persistence service; agent-lifecycle/orchestration/session codec registrations | Recovery, outbox/inbox/idempotency/reconciliation, session event-store adapter, orchestration projections | Persistence-owned portable record/event envelope and registration protocol; owning domains register event payload codecs without persistence importing agent/session implementations | R2-01, R2-02 (registration) |
-| **Checkpoint and definition snapshot codecs** | `src/persistence/snapshot.lisp` (`agent-checkpoint`, `definition-snapshot`, `snapshot-data`, `%snapshot-from-data`, `encode-definition-snapshot-content`/`decode-definition-snapshot-content`/`create-definition-snapshot-for-value`); domain snapshot codecs in `session/persistence-codecs.lisp`, `agent-lifecycle/persistence-codecs.lisp`, `orchestration/persistence-codecs.lisp` | Checkpoint/definition snapshot stores, persistence service; owning-domain snapshot codecs | Recovery manager, agent-lifecycle manager restore, runtime startup, definition snapshot consumers | Persistence snapshot record protocol plus domain-registered snapshot content codecs (`register-persistence-snapshot-codec`) keyed by source reference; shared descriptor/hash contract remains from R1-04 | R1-04, R2-01, R2-02 (codecs) |
-| **Delivery, idempotency, and reconciliation record codecs** | `src/persistence/delivery.lisp`, `idempotency.lisp`, `reconciliation.lisp` (memory and file stores) | Outbox/inbox stores, idempotency store, reconciliation service, persistence service | Persistence service, recovery/reconciliation callers, runtime orchestration, conformance suite | Persistence messaging/idempotency/reconciliation protocols; memory/file implementations share portable S-expression record envelopes and one reusable contract suite | R2-01, R2-05 (file backends + conformance) |
-| **Legacy session snapshot/generation and fixture codecs** | `src/session/migration.lisp`, `file-backend.lisp`, `store-util.lisp`, `fixture.lisp`, `serialization.lisp` | Legacy session upgrade, durable file backend and handles, deterministic fixtures | Session backend loading, `session-backend-import-session`, replay/fixture readers, compatibility tests | Session-owned migration codecs; legacy `<id>.sexp` snapshot files remain readable and migrate to `<id>/genN.sexp` on save; the old `session-store` facade was removed in ADR-0138 | R2-02, R2-03 |
-| **Extension-event payload and safe data codecs** | Orchestration/workflow `%safe-data-p`/`%copy-extension-data`/plist payload builders (`src/orchestration/util.lisp`, `src/workflow/support.lisp`, and domain files) plus registered orchestration and workflow persistence event/snapshot codecs (`src/orchestration/persistence-codecs.lisp`, `src/workflow/persistence-codecs.lisp`); persistence `persistent-event` payloads with registered codec dispatch; control `control-message-safe-p`/`%control-data` (`src/control/protocol.lisp`) | Orchestration domains, persistence adapter, control host | Orchestration/workflow projections/restore, persistence recovery, control wire/NDJSON clients | Foundation event descriptor/codec contract for durable domain events; persistence event codec registry for stored payloads; control wire has its own bounded transport codec; no generic domain payload silos | R1-02, R2-02 (persistence codecs), R4-03 (done), R4-05, R5-04 (done) |
-
-## 7. Duplication register
-
-Every duplicated config, policy, or event path identified by R0-04 must have a
-target owner and a migration task. The following register is normative for
-R1–R5; no entry is an allowed permanent exception.
-
-| ID | Area | Duplicated current paths | Current owners | Target owner | Migration task | Required outcome |
-| --- | --- | --- | --- | --- | --- | --- |
-| DUP-EVT-01 | Session event model/codec/registry split | Event classes in `agent/event.lisp`/`event-governance.lisp`; codecs/descriptor registration in `agent/codec/` (`ailh-agent-codec`) with public session error wrappers in `session/event-serialization.lisp`; descriptor storage in `foundation/event-registry/` | `agent`, `session`, `foundation` | Session event protocol + `foundation/event-registry` | R1-01, R1-02 | One versioned event envelope/descriptor contract; codecs registered by owning domain; serializers/persistence no longer import concrete event classes |
-| DUP-EVT-02 | Durable domain extension events and projections | Generic `extension-event` kinds and plist payloads across orchestration (`task`, `job`, `subagent`, `supervisor`, `blackboard`, `handoff`, `agent-group`, planning, coordination), workflow (`workflow`, `workflow-version`), persistence (`:persistence-event`), control (`:human-command`) and projections in `agent`, `session`, `control`, `cli` | `agent`, `orchestration`, `workflow`, `persistence`, `control`, `session` | Owning domains (`orchestration`, `workflow`, `skills`, `persistence`, `control`) + `foundation/event-registry` | R1-02, R2-02, R4-03 (done), R4-05, R5-04 (done) | Each durable domain contract has typed/versioned descriptors and a single projection/consumer boundary; `:extension` is compatibility transport, not new schema home |
-| DUP-EVT-03 | Persistent event vs session event envelopes | `persistent-event` in `src/persistence/event-store.lisp`; `session-event` in `agent/event.lisp`; `session-event-store` wraps persistent events as `:persistence-event` `extension-event`; event payload codecs registered in `src/persistence/codecs.lisp` registry by owning domains | `persistence`, `agent`, `agent-lifecycle`, `orchestration`, `session` | `persistence` event protocol + registered payload codec registry + foundation event contract | R1-02, R2-01, R2-02 | Persistence record has its own typed descriptor/codec; session adapter is an explicit compatibility bridge with no persistence→agent/session dependency; domain codecs register without reverse imports (done) |
-| DUP-EVT-04 | Event consumers and projection handlers spread across modules | Projection handlers in `agent/log.lisp`, `session/projections.lisp`, `control/event-handlers.lisp`, `observability/telemetry.lisp`, `cli/json.lisp`; orchestration projections in domain files and product projections in `product-adapter/projection.lisp` | `agent`, `session`, `observability`, `control`, `cli`, `orchestration`, `product-adapter` | `foundation/event-registry` handler registry + domain projection owners | R1-02, R4-02, R5-01 | Consumers register typed handlers; no duplicated switch tables over concrete event classes where descriptors suffice |
-| DUP-DEF-01 | Agent definition models and hashing | `agent-definition` (`agent-lifecycle/definition.lisp`), `agent-descriptor` (`orchestration/agent-registry.lisp`), runtime `agent` (`agent/agent.lisp`), `subagent` (`orchestration/subagent.lisp`); both agent models now expose shared descriptor adapters | `agent-lifecycle`, `orchestration`, `agent` | `agent-lifecycle` definition protocol + `foundation/definition-registry` | R1-04 (adapters), R4-05 | Shared definition descriptor/registry identity/version/schema/content-hash contract; orchestration adapts descriptors through protocol; domain registries remain mapped facades until R4-05 |
-| DUP-DEF-02 | Legacy and versioned workflow definitions | `workflow`/`workflow-step` (`src/workflow/workflow-definition.lisp`) vs `workflow-version`/`workflow-activity` (`src/workflow/workflow-version-definition.lisp`); both adapt to shared descriptors | `workflow` | `workflow` | R1-04 (adapters), R4-03 (done) | One workflow definition/version model inside `workflow`; shared descriptor adapters provide a common identity/version/hash contract and legacy compatibility stays explicit |
-| DUP-DEF-03 | Skill and catalog definitions | `skill`/`skill-registry` (`src/skills/skill.lisp`) vs `skill-layer`/`skill-catalog` (`src/skills/skill-catalog.lisp`); `skill` adapts to shared descriptors | `skills` | `skills` | R1-04 (adapter), R4-04 (done) | Skill definition/catalog/selection/loading protocol owned by `skills`; shared descriptor adapter supplies identity/version/hash mapping; consumers use protocol |
-| DUP-DEF-04 | Orchestration task/planning/group/supervisor/blackboard/handoff definitions | Separate records, metadata helpers, and plist serializers across `task.lisp`/`task-result.lisp`/`task-record.lisp`, `planning.lisp`, `group-member.lisp`/`group.lisp`, `supervisor.lisp`, `shared-artifact.lisp`/`blackboard.lisp`, `handoff.lisp` | `orchestration` | `orchestration` | R1-04, R4-05, R6-02 | Definition/result schemas share descriptor conventions and live behind orchestration protocols |
-| DUP-DEF-05 | Tool definitions vs tool validation/permission/snapshot | Shared `tool-definition` in `foundation/ir/tool-schema.lisp` (with shared descriptor adapter); validation in `tools/definition.lisp`; permission in `tools/permissions.lisp`; schema snapshot event in `agent/event.lisp` | `foundation`, `tools`, `agent` | `foundation/ir` + `tools` | R1-04 (adapter), R3-03 | Shared IR is the sole tool-definition schema; tools owns validation/execution behavior; event uses registered descriptor; descriptor adapter maps to kind `:tool` |
-| DUP-DEC-01 | Security, permission, and approval decision paths | `policy-decision`/security manager (`src/security/`), `tool-permission`/`approval-request` (`tools/permissions.lisp`, `approval.lisp`, `pipeline.lisp`), `control-approval` (`control/host.lisp`), workflow `:approval-decided` (`src/workflow/workflow-version-events.lisp`), recovery `:approval` policy (`src/persistence/recovery.lisp`), runtime `:approval-policy` config | `security`, `execution`, `tools`, `control`, `orchestration`, `persistence`, `foundation` | `security` unified pipeline (`authorize-security-request` + `security-audit-record`); `tools` permission/request shape; `control`/`workflow`/`persistence` transport/durable adapters | R3-01, R3-02 (done), R4-03 (done), R5-04 (done), R5-05, R2-05 | One `authorize-security-request` entry for authorization, governance hooks, approval, constraints, and correlated audit; adapters own only transport/durable state; duplicate `evaluate-policy` checks removed from tool/execution/workflow paths (selection remains a pure policy decision; recovery only classifies pending approvals) |
-| DUP-CFG-01 | Configuration schema validation and normalization | Domain schema registrations in owner modules (`web-config.lisp`, `execution/adapters/config.lisp`, `integrations/*`, `model-capability.lisp`, `attachment-store.lisp`, `runtime/config-normalize.lisp`, `management/profile.lisp`); shared schema/layers/safe reader in `foundation/config/{schema,layers,domains,conditions}.lisp`; plugin specs in `kernel/config.lisp` | `foundation`, `runtime`, `management`, `services`, `builtins`, `execution-adapters`, `integrations`, `llm`, `content`, `kernel` | `foundation` owns schema/layer/safe-reader protocol; domain modules register metadata/defaults/validation; runtime/profile consume effective values with layer/key/source errors | R5-05 (done) (with R2-04 done, R3-03 done, R3-04 done, R5-02 done, R5-03 done; R5-06 keeps module moves) | Single schema/validation/normalization/layer path; duplicate profile and runtime normalize helpers delegated/removed; plugin-local config boundary documented and tested |
-| DUP-CFG-02 | Domain config ownership scattered in monolithic/control modules | Web config in `builtins/web-config.lisp`, execution adapter config in `execution/adapters/config.lisp`, attachment config in `content/attachment-store.lisp`, profile/service config in `management/profile.lisp`/`services/profile.lisp`, provider config in `llm/` | `control`, `tools`, `content`, `llm` | `builtins`, `execution-adapters`, `content`, `management`/`services`, `llm` per target ownership matrix | R2-04 (done), R3-03 (done), R3-04 (done), R5-02 (done), R5-03 (done), R5-05 (done) | Config models and schema declarations live with their owning domain; foundation holds only generic schema/layer protocol; no control-owned domain config |
-| DUP-COD-01 | Session event/snapshot codec locations | Owner-domain event/payload codecs in `agent/codec/`; session error wrappers and snapshot/migration/fixture codecs in `session/serialization.lisp`, `session/event-serialization.lisp`, `session/migration.lisp`, `session/file-backend.lisp`, `session/store-util.lisp`, `session/fixture.lisp`; session snapshot codec registration in `session/persistence-codecs.lisp`; persistence adapter protocol in `src/persistence/protocol.lisp` and `src/persistence/event-store.lisp` with shared adapter bridge in `src/session/persistence-bridge.lisp` | `agent`, `session`, `persistence` | Foundation event descriptor/codec + shared persistence-session adapter contract + persistence codec registry | R1-02, R2-02, R2-03 | Event codecs register by descriptor in the owning domain; persistence codecs live in persistence and domain snapshot/event codecs register from their owner; memory/file backends implement the shared adapter contract; formats/migrations are explicit and tested |
-| DUP-COD-02 | Persistent record/event/checkpoint/delivery/recovery codecs and file layouts | `persistence/model.lisp` entity/lease codec, `event-store.lisp` event envelope with registered payload codecs, `codecs.lisp` registry, `snapshot.lisp` checkpoint/definition codec with registered snapshot content codecs, `delivery.lisp`, `idempotency.lisp`, `reconciliation.lisp` memory/file S-expression layouts; `t/session/persistence-conformance-tests.lisp` reusable contract suite | `persistence` | `persistence` + domain codec registrations | R2-01, R2-02, R2-05 (done) | One portable record/codec protocol with conformance tests for memory/file backends; no session-specific serialization or domain imports inside persistence |
-| DUP-COD-03 | Definition canonicalization and digest duplication | `agent-lifecycle/definition.lisp` canonical data/digest, `orchestration/agent-registry.lisp` descriptor canonical data/digest, `src/workflow/workflow-version-definition.lisp` version canonical data, persistence definition snapshots with owner-registered snapshot codecs; shared `definition-descriptor-canonical-data`/`definition-digest` in foundation | `agent-lifecycle`, `orchestration`, `workflow`, `persistence`, `foundation` | Shared definition descriptor/canonicalization protocol + persistence snapshot codec registration protocol | R1-04 (shared canonicalization), R2-02 (registered snapshot codecs), R4-03 (done) | One canonical definition identity/version/content-hash convention; adapters expose it and definition snapshots use owner-domain registered codecs (normalized descriptor data migration continues with domain splits) |
-
-## 8. Open boundaries and handoff notes for later milestones
-
-- **R1** publishes the shared event/definition/runtime protocol contracts
-  before moving persistence, orchestration, or control code. R1-01 added the
-  domain-neutral envelope/upcasting protocol; R1-02 moved session event and
-  shared payload codecs to the agent-owned `ailh-agent-codec` package while
-  keeping the session public error boundary and wire format compatible; R1-03
-  added the agent runtime protocol; R1-04 added the shared definition
-  descriptor/registry contract and domain adapters for agent, tool, workflow,
-  policy, and skill definitions; R1-05 decoupled pure `ailh-context` from the
-  concrete agent through `ailh-agent-protocol` and isolated governance/event
-  integration in `ailh-context-bridge`; R1-06 added the offline
-  `:ailh-protocol-conformance` suite and `ailh-conformance-sample` fixture
-  demonstrating event codecs, definition registries, and the agent runtime
-  protocol end-to-end, plus the developer-guide new-module registration
-  checklist; R2-01 extracted the pure `ailh-persistence` system under
-  `src/persistence/` and moved the session-specific adapter to
-  `src/session/persistence-bridge.lisp`; R2-02 added domain-owned persistence
-  codec/snapshot registration; R2-03 consolidated session stores onto durable
-  backends and the shared persistence adapter contract; R2-04 extracted shared
-  content identity/locator/media/digest contracts, artifacts, content stores,
-  spill policy, and attachments into `ailh-content` (`src/content/`) with
-  fail-closed missing/corrupt handling; the temporary `ailh-attachments`
-  compatibility package was removed in ADR-0138; R2-05 added file-backed outbox/inbox/idempotency/lease/reconciliation
-  stores, normalized file-path digests with legacy fallback, and the reusable
-  `:ailh-persistence-conformance` memory/file contract and recovery suite.
-  Extension-event kinds remain generic compatibility transport until their
-  owning domains register versioned descriptors in R2/R4/R5.
-- **R2** owns persistence extraction and codec independence; it must preserve
-  the existing session storage format/version (`+session-storage-format-version+`
-  = 2 and legacy snapshot v1) or add explicit tested migrations.
-- **R3** owns security/execution/tools/builtins boundary extraction; R3-01
-  extracted `ailh-security` and R3-02 made `authorize-security-request` the
-  single authorization/governance/approval/constraint/audit seam routed by tool
-  pipeline, execution service, workflow approvals, and control approval
-  bridges; R3-03 moved terminal/browser/worktree/run-code adapters and their
-  configuration to `src/execution/adapters/` (`ailh-execution-adapters`) with
-  tools depending only on execution protocol; R3-04 extracted first-party
-  builtins into standalone `ailh-builtins` (`src/builtins/`) registered through
-  public tool registry/executor APIs with no control/runtime dependency;
-  R3-05 added the `:ailh-security-execution-conformance` suite
-  (`t/execution/security-execution-conformance-tests.lisp`) covering no-bypass
-  policy convergence, timeout/cancel, sandbox/quota/isolation policy, audit
-  correlation, external adapter errors, and host-extension containment;
-  R3-06 documented RFC-0017 identity/authorization/trust and RFC-0018
-  governance/oversight extension seams in architecture/developer docs and
-  security/execution protocol comments, keeping authorization and governance
-  separate, fail-closed, and outside execution adapters without adding feature
-  code.
-- **R4** owns splitting orchestration/workflow/skills and moving product glue;
-  R4-01 audited all 673 unique orchestration exports, mapped them to the seven
-  ownership groups, and approved facade/package budgets in the
-  [Orchestration Export Split Plan](orchestration-split-plan.md); R4-02 moved
-  the product runtime, model-tool wiring, and product projections into
-  `src/product-adapter/` (`ailh-product-adapter`), removed product and
-  control glue from orchestration core, and updated the approved facade/budget
-  to 474 orchestration / 667 total target exports; R4-03 extracted workflow
-  definitions, versioned execution, durable projections, conditions, and
-  persistence codecs into `src/workflow/` (`ailh-workflow`, 102 exports),
-  reducing orchestration to 538 current exports; R4-04 extracted skill
-  definitions, selection, descriptor loading, layered catalogs, lazy loader
-  binding, conditions, and definition adapter into `src/skills/`
-  (`ailh-skills`, 56 exports), reducing orchestration to 476 current exports
-  and decoupling skills from orchestration; R4-05 split the large
-  orchestration files by responsibility and made the final two excluded
-  helpers internal, reducing orchestration to its approved 474-export facade;
-  R4-06 added the offline `:ailh-orchestration-conformance` suite covering
-  deterministic scheduling, task/workflow DAG validation, durable recovery,
-  approval boundaries, skill selection, and cross-module dependency guards.
-  R5-01 extracted observability into the standalone `ailh-observability` system
-  (`src/observability/`) with the event/span/metric bridge, OTLP exporters,
-  provenance/cost record and hook contracts, and documented future
-  evaluation/quality seams, while keeping generic telemetry in foundation and
-  making control depend on observability rather than hosting it. R5-02
-  extracted the runtime composition root into the standalone `ailh-runtime`
-  system (`src/runtime/`) and promoted `ailh-product-adapter` to its own ASDF
-  system so runtime and control depend on it one-way; capability modules remain
-  free of runtime imports. R5-03 extracted the management plane into the
-  standalone `ailh-management` system (`src/management/`), depending only on
-  kernel/foundation plus public runtime APIs, with profile/plugin-store/health
-  errors and tests under `t/management/`. R5-04 split the application facade
-  into `ailh-services` (`src/services/`) and adapters into `ailh-protocols`
-  (`src/protocols/`), moved `ailh-product-adapter` to `src/product-adapter/`,
-  kept `src/control/` as the host/plane/client/transport/inspect/human-command
-  system, and made protocol adapters consume public service APIs only. R5-06
-  adapted CLI and Emacs to public application services/protocol clients only:
-  `ailh-cli` depends only on `ailh-services`/`ailh-protocols`, JSON/event
-  envelopes and console helpers delegate to protocols/services, reports and
-  human commands are split, control protocol methods are classified into
-  disjoint query/command sets, host human-command dispatch moved to
-  `src/control/host-human-command.lisp`, and Emacs uses protocol methods plus
-  `protocol-control-default-call` instead of `ailh-control` render forms. R5-07
-  added the offline `:ailh-application-control-observability-contract` suite
-  (`t/conformance/application-control-observability-contract-tests.lisp`)
-  covering profile precedence, control lifecycle, query/command separation,
-  and span/event correlation; it adds no production dependencies or behavior
-  changes.
-- **R5** owns configuration schema/normalization consolidation; R5-06 and
-  R5-07 established and verified the CLI/Emacs/control public-service/protocol
-  boundary, query/command separation, and profile/observability contracts for
-  future workbench use.
-- **Dependency closeout (R6-06):** no legacy dependency exceptions remain.
-  Builtins consume the execution-core advanced adapter port instead of
-  `ailh-execution-adapters`, and integrations consume shared HTTP transport and
-  redaction helpers from `ailh-transport` instead of `ailh-llm-providers` (see
-  [Package Dependency Graph](package-dependencies.md)).
-
-## 9. Verification of this inventory
-
-- The inventory covers event, definition, request/result,
-  security/approval, configuration schema, and persistence codec families.
-- Every duplication register row has a target owner and a migration task ID.
-- The inventory is linked from [Architecture](architecture.md) and the
-  [Refactoring Roadmap](refactoring-roadmap.md); no runtime code or
-  compatibility surface is changed by R0-04.
-- R1-06 protocol conformance fixtures cover event codecs, definition
-  registries, runtime protocol, and the end-to-end sample module in the
-  offline `:ailh-protocol-conformance` suite; the event/definition/runtime
-  contract rows above map to those registration points. R2-04 adds
-  `:ailh-content` contract tests covering artifact/attachment identity,
-  locator, media-type, digest, storage/resolution, missing/corrupt conditions,
-  and cleanup. R2-05 adds reusable persistence contract checks applied to
-  memory/file stores plus recovery, session replay/export/fork, and file-reopen
-  coverage; future relational adapters reuse those checkers. R4-06 adds the
-  offline `:ailh-orchestration-conformance` suite covering deterministic
-  scheduling, DAG validation, durable recovery, approvals, skill selection, and
-  orchestration/workflow/skills dependency boundaries. R5-07 adds the offline
-  `:ailh-application-control-observability-contract` suite
-  (`t/conformance/application-control-observability-contract-tests.lisp`)
-  covering layered profile precedence/attribution, control lifecycle and
-  approval/question flows, query/command separation, and span/event/OTLP
-  correlation. R6-06 adds the execution-core advanced adapter port and adapter method
-implementation, moves shared HTTP secret redaction into `ailh-transport`, and
-removes both temporary legacy dependency exceptions so the package graph has
-zero forbidden-edge exceptions.
+- `t/conformance/protocol-conformance-tests.lisp` — event codecs, definition
+  registries, runtime protocol, and the end-to-end sample module.
+- `t/architecture/package-graph-tests.lisp`, `system-boundary-tests.lisp`, and
+  `all-plugin-boundary-tests.lisp` — dependency, system, manifest, and service
+  contract boundaries.
+- `t/architecture/orchestration-export-budget-tests.lisp` — orchestration,
+  workflow, skills, and product-adapter export budgets and facades.
+- `t/architecture/compliance-tests.lisp` — repository layout, package
+  documentation, and future-module map consistency.
+- `./scripts/check.sh` — full quality gate.

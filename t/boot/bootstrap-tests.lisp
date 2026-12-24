@@ -1459,10 +1459,8 @@
              "examples/profiles/live-acceptance-deepseek.sexp.example"
              "examples/profiles/live-acceptance-openai.sexp.example"
              "examples/profiles/market-mcp.sexp.example"
-             "examples/profiles/plugin-tree.sexp.example"))
-         (all-examples
-           (append migrated-examples
-                   '("examples/profiles/profile.sexp.example"))))
+             "examples/profiles/profile.sexp.example"))
+         (all-examples migrated-examples))
     (dolist (relative all-examples)
       (let* ((path (merge-pathnames relative root))
              (form (ailh-boot:read-safe-bootstrap-profile-file path))
@@ -1500,7 +1498,7 @@
         (when (search "mcp" relative)
           (is (member :core/mcp plugins)))))
     (let* ((path (merge-pathnames
-                  "examples/profiles/plugin-tree.sexp.example" root))
+                  "examples/profiles/profile.sexp.example" root))
            (profile (ailh-boot:compose-bootstrap-profile
                      :profile-path path :base-directory root
                      :schema-domain :profile))

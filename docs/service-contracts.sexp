@@ -1,4 +1,4 @@
-;;; Canonical All-Plugin service contract inventory (AP3-01).
+;;; Canonical All-Plugin service contract inventory.
 ;;; Read by scripts/all-plugin-boundary-check.lisp and validated by
 ;;; t/architecture/architecture-tests.lisp. Keep in sync with
 ;;; docs/service-contract-inventory.md and runtime/core-catalog/protected
@@ -50,7 +50,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Workspace instruction loader core plugin service; runtime resolves matching configured loaders and falls back to direct construction until AP5-01.")
+   :notes "Workspace instruction loader core plugin service; runtime resolves matching configured loaders and uses the configured default when absent.")
   (:id :context-budgets
    :contract-version "1.0"
    :status :active
@@ -146,7 +146,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Content/artifact store core plugin service; resolves an active backend provider plugin and bridges the runtime capability.")
+   :notes "Content/artifact store core plugin service; resolves an active backend provider plugin.")
   (:id :content-store-backend
    :contract-version "1.0"
    :status :active
@@ -186,7 +186,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Attachment store core plugin service; resolves an active storage backend provider plugin and bridges the runtime capability.")
+   :notes "Attachment store core plugin service; resolves an active storage backend provider plugin.")
   (:id :attachment-store-backend
    :contract-version "1.0"
    :status :active
@@ -573,7 +573,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Scope-aware tool definition registry served by :core/tool-registry with kernel root-scope :TOOL contributions and a compatibility runtime bridge.")
+   :notes "Scope-aware tool definition registry served by :core/tool-registry with kernel root-scope :TOOL contributions.")
   (:id :tool-executor
    :contract-version "1.0"
    :status :active
@@ -1085,4 +1085,4 @@
             :kernel/service-unavailable :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Reference external plugin service contract; preserved by the hello example and compatibility tests.")))
+   :notes "Reference external plugin service contract; used by the hello example and tests.")))

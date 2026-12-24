@@ -689,7 +689,7 @@
 (test all-plugin-compliance-tree-boot-matrix-shipped-profiles
   (%ap6-with-temp-dir (directory)
     (let ((examples (%ap6-profile-example-files)))
-      (is (= 6 (length examples)))
+      (is (= 5 (length examples)))
       (dolist (example examples)
         (let* ((form (ailh-boot:read-safe-bootstrap-profile-file example))
                (sanitized (%ap6-sanitize-profile-form form directory))

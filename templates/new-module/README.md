@@ -1,4 +1,4 @@
-# New-Module Template (R6-04)
+# New-Module Template
 
 Copy this directory when adding a production module. It is a minimal,
 self-contained example (`ailh-template-example`) that demonstrates the

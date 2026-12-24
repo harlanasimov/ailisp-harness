@@ -8,7 +8,7 @@ Observability must use the injected interfaces and must not introduce unbounded
 global logs or leak secrets into logs. OTLP export, signals, and derived
 trace/metric semantics must follow the documented restrictions.
 
-## System ownership (R5-01)
+## System ownership
 
 Observability is split between generic telemetry infrastructure and the
 standalone `ailh-observability` system (`src/observability/`):
@@ -99,7 +99,7 @@ RFC-0011 cost/resource accounting lives in `cost.lisp`:
   contribute; missing currency groups under `""`), and `:count-by-type`, sorted
   by currency/type symbol name, optionally filtered by `:run-id`.
 
-## Future evaluation and quality extension seams (R5-01)
+## Future evaluation and quality extension seams
 
 Evaluation and quality are documented seams, not implemented engines:
 
@@ -117,7 +117,7 @@ Evaluation and quality are documented seams, not implemented engines:
   execution adapters and capability internals; any score/quality schema change
   requires versioned serialization or migrations.
 
-## Contract tests (R5-07)
+## Contract tests
 
 The offline `:ailh-application-control-observability-contract` suite
 (`t/conformance/application-control-observability-contract-tests.lisp`)

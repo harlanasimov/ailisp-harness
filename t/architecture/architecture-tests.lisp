@@ -2710,7 +2710,7 @@
          (cli-reports (%m29-read-file "src/cli/reports.lisp"))
          (configuration (%m29-read-file "docs/configuration.md"))
          (example (%m29-read-file
-                   "examples/profiles/plugin-tree.sexp.example")))
+                   "examples/profiles/profile.sexp.example")))
     (dolist (removed '("src/boot/deprecation.lisp"
                        "src/runtime/capabilities.lisp"
                        "src/application/providers.lisp"))
@@ -2763,7 +2763,7 @@
                       ":bundles" ":plugin-directory"))
       (is (not (search legacy example))
           "plugin-tree example must not use legacy field ~A" legacy))
-    (is (probe-file (merge-pathnames "examples/profiles/plugin-tree.sexp.example"
+    (is (probe-file (merge-pathnames "examples/profiles/profile.sexp.example"
                                      root)))))
 
 

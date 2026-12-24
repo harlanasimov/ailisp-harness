@@ -145,7 +145,7 @@
 
 (test orchestration-export-mapping-is-exhaustive-and-disjoint
   (let ((mapping-region
-          (%r401-region (%r401-read-relative "docs/orchestration-split-plan.md")
+          (%r401-region (%r401-read-relative "docs/orchestration-export-map.md")
                         "<!-- r401-mapping:start -->"
                         "<!-- r401-mapping:end -->")))
     (is (not (null mapping-region))
@@ -210,7 +210,7 @@
             "skills package export entries must match its external symbols")))))
 
 (test orchestration-export-facades-match-approved-budgets
-  (let* ((plan (%r401-read-relative "docs/orchestration-split-plan.md"))
+  (let* ((plan (%r401-read-relative "docs/orchestration-export-map.md"))
          (mapping-region (%r401-region plan
                                        "<!-- r401-mapping:start -->"
                                        "<!-- r401-mapping:end -->"))
@@ -295,16 +295,19 @@
                (sort (getf (%r401-section facades "skills") :symbols)
                      #'string<))))))))
 
-(test orchestration-split-plan-is-linked-and-records-migration
-  (let ((plan (%r401-read-relative "docs/orchestration-split-plan.md")))
-    (dolist (step '("R4-02" "R4-03" "R4-04" "R4-05" "R4-06"))
-      (is (not (null (search step plan)))
-          "split plan must record migration step ~A" step)))
-  (dolist (document '("docs/refactoring-roadmap.md"
-                      "docs/architecture.md"
-                      "docs/architecture-baseline.md"
+(test orchestration-export-map-is-linked-and-current
+  (let ((plan (%r401-read-relative "docs/orchestration-export-map.md")))
+    (dolist (token '("## 1. Module ownership"
+                     "## 2. Package export budgets"
+                     "## 3. Export ownership mapping"
+                     "## 4. Approved facade and export budgets"
+                     "<!-- r401-mapping:start -->"
+                     "<!-- r401-facade:start -->"))
+      (is (not (null (search token plan)))
+          "orchestration export map must contain ~A" token)))
+  (dolist (document '("docs/architecture.md"
                       "docs/contract-inventory.md"
                       "docs/developer-guide.md"))
-    (is (not (null (search "orchestration-split-plan.md"
+    (is (not (null (search "orchestration-export-map.md"
                            (%r401-read-relative document))))
-        "~A must link to the orchestration split plan" document)))
+        "~A must link to the orchestration export map" document)))

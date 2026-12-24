@@ -531,9 +531,6 @@
          (architecture
            (uiop:read-file-string (%compliance-file "docs/architecture.md")))
          (roadmap (uiop:read-file-string (%compliance-file "docs/roadmap.md")))
-         (refactoring-roadmap
-           (uiop:read-file-string
-            (%compliance-file "docs/refactoring-roadmap.md")))
          (developer-guide
            (uiop:read-file-string
             (%compliance-file "docs/developer-guide.md"))))
@@ -548,7 +545,6 @@
           "future RFC module map must assign token ~A" token))
     (is (search "future-module-map.md" architecture))
     (is (search "future-module-map.md" roadmap))
-    (is (search "future-module-map.md" refactoring-roadmap))
     (is (search "future-module-map.md" developer-guide))
     (is (>= (%compliance-count-occurrences "future-module-map.md" roadmap) 5)
         "each M36–M40 roadmap section must reference the future module map")

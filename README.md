@@ -7,32 +7,30 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.3.1` (with subsequent work tracked in [CHANGELOG.md](CHANGELOG.md)
-and [Release notes](docs/release-notes.md)). Milestones M0–M35 are complete,
-and the All-Plugin Architecture migration **AP0–AP6 is complete**: the
-capability-free bootstrap host composes layered profiles into a service-driven
-plugin tree, 44 built-in core plugin descriptors and 11 core bundles provide
-replaceable capabilities behind 55 active service contracts (23 protected), and
-every shipped example profile uses `:plugin-bundles`/`:plugins` rows. The
-All-Plugin work also adds protected-service enforcement, session plugin
-composition recording/replay validation, lifecycle fault-injection coverage,
-deterministic performance baselines and scoped service caching, and consolidated
-architecture compliance gates (dependency/host allowlists, direct-constructor
-check, core plugin contract matrix, and tree boot matrix). See
-[Roadmap](docs/roadmap.md), [All-Plugin Architecture Roadmap](docs/all-plugin-architecture-roadmap.md),
-and [Release notes](docs/release-notes.md) for details.
+Version `0.3.1` (with notable changes tracked in [CHANGELOG.md](CHANGELOG.md)
+and [Release notes](docs/release-notes.md)). AILisp Harness uses the All-Plugin
+architecture: a capability-free bootstrap host composes layered profiles into a
+service-driven plugin tree, built-in core plugin descriptors and core bundles
+provide replaceable capabilities behind versioned service contracts, and every
+shipped example profile uses `:plugin-bundles`/`:plugins` rows. The architecture
+includes protected-service enforcement, session plugin-composition recording
+and replay validation, lifecycle fault-injection coverage, deterministic
+performance baselines with scoped service caching, and architecture compliance
+gates (dependency/host allowlists, direct-constructor checks, core plugin
+contract matrix, and tree boot matrix). See
+[Architecture](docs/architecture.md) and [Release notes](docs/release-notes.md).
+
 ## Product scope
 
 This is an early-version personal Agent platform focused on session-level chat.
-Context is an independent runtime capability, while Session is the sole business
-persistence core: durable messages, turns, tool calls, trace/history, recovery,
+Context is a core plugin service, while Session is the sole business persistence
+core: durable messages, turns, tool calls, trace/history, recovery,
 projections, fork/export/replay, and fixtures. Cross-session memory, long-term
 project management, and personal knowledge bases are intentionally deferred to
-later RFCs (for example RFC-0007 / M36).
+later RFCs (for example RFC-0007).
 
-The core capabilities of RFC-0001 through RFC-0006 are implemented with
-documented partial and deferred areas; see
-[RFC-0001–RFC-0006 core status](docs/rfc-0001-0006-core-status.md).
+The capabilities of RFC-0001 through RFC-0006 are implemented with documented
+partial and deferred areas.
 
 ## Highlights
 
@@ -70,7 +68,7 @@ documented partial and deferred areas; see
   core plugin catalog and bundles, layered profile plugin tree, service-driven
   activation/replacement/disable/rollback, protected contracts, session
   composition recording, plugin contributions scoped per agent, and direct
-  plugin-tree composition with no compatibility adapters.
+  plugin-tree composition through kernel service contracts.
 - **Interfaces:** headless CLI, interactive TUI/REPL, Emacs interface, stdio/
   loopback TCP control services, ACP and SDK JSON-RPC stdio adapters, and a
   single-user remote control client.
@@ -157,10 +155,10 @@ catalog-only output and `--refresh` requires a successful remote query.
 
 For an OpenAI-compatible endpoint, use a `:provider/openai-compatible` plugin row
 with `:base-url`/`:endpoint` and the `OPENAI_API_KEY` credential environment
-variable. Profiles use `:plugin-bundles` and `:plugins` rows; legacy flat
-composition fields are rejected by the profile schema. See the
-[User guide](docs/user-guide.md) and [Configuration](docs/configuration.md) for
-the full CLI and profile reference.
+variable. Profiles compose capabilities only through `:plugin-bundles` and
+`:plugins` rows; flat composition fields are not part of the profile schema.
+See the [User guide](docs/user-guide.md) and
+[Configuration](docs/configuration.md) for the full CLI and profile reference.
 Build a standalone executable with:
 
 ```sh
@@ -209,7 +207,7 @@ file exists; a missing file keeps the no-profile path unchanged, while an
 existing invalid file fails with exit code 4. Use `--profile` together with
 discovery to keep explicit-file precedence.
 
-Start from the generic secret-free template:
+Start from the secret-free plugin-row template:
 
 ```sh
 mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
@@ -218,7 +216,7 @@ cp examples/profiles/profile.sexp.example \
 # Or use the legacy default location:
 # mkdir -p "$HOME/.ailisp-harness"
 # cp examples/profiles/profile.sexp.example "$HOME/.ailisp-harness/profile.sexp"
-# Edit /path/to/... placeholders and uncomment one provider example.
+# Edit /path/to/... placeholders and export the provider credential environment variable.
 ```
 
 See [Configuration](docs/configuration.md) and the
@@ -329,7 +327,7 @@ skip conditions, options, and outputs.
   `inspect plugin-tree|plugin-composition|service-providers|waiting-reasons|effective-config|health`
   and `diagnostics` expose bootstrap-host composition and health; profiles use
   `:plugin-bundles`/`:plugins` rows such as
-  `examples/profiles/plugin-tree.sexp.example`. Durable sessions record their
+  `examples/profiles/profile.sexp.example`. Durable sessions record their
   effective plugin composition (plugin IDs/versions/service providers/contract
   versions) in `:plugin-composition` metadata; replay/fork/export/import
   validate or migrate it and fail clearly on incompatible composition. Emacs default bridge calls can
@@ -384,13 +382,14 @@ keys in the profile or wrapper file.
 ./scripts/check.sh              # Full quality gate
 ```
 
-Current baseline: `./scripts/check.sh` passes with zero compiler warnings and
-32734 FiveAM checks (32732 pass, 2 opt-in live-provider skips, 0 fail), 7 Emacs ERT tests, coverage gate (67.7%), benchmark/stability, and reproducible release checks. The suite includes focused acceptance, live-acceptance,
-market-MCP health, docs consistency, repository compliance, property,
-portability, stress, M32–M35, security review, lifecycle fault-injection,
-performance caching, and AP6-05 consolidated compliance checks. Test reports are
-written to `build/reports/` and coverage reports to `coverage/`; CI uploads them
-as `test-reports` and `coverage-report` artifacts.
+Current baseline: `./scripts/check.sh` passes with zero compiler warnings,
+FiveAM tests, Emacs ERT tests, coverage gate, benchmark/stability, and
+reproducible release checks. The suite includes focused acceptance,
+live-acceptance, market-MCP health, docs consistency, repository compliance,
+property, portability, stress, security review, lifecycle fault-injection,
+performance caching, and All-Plugin compliance checks. Test reports are written
+to `build/reports/` and coverage reports to `coverage/`; CI uploads them as
+`test-reports` and `coverage-report` artifacts.
 Details: [Performance](docs/performance.md) and
 [Release notes](docs/release-notes.md).
 
@@ -434,12 +433,11 @@ ailisp-harness/
 | [Changelog](CHANGELOG.md) | Notable project changes and release history |
 | [User guide](docs/user-guide.md) | CLI, profile reference, Lisp API, workflows, limits |
 | [Architecture](docs/architecture.md) | Current layers, module responsibilities, boundaries, contracts, package map, and subsystem reference |
-| [Security review and threat model](docs/security-review.md) | AP6-03 assets, trust boundaries, protected services, plugin trust, manifest safety, redaction, profile overrides, and tool/execution boundaries |
-| [Architecture history](docs/architecture-history.md) | Historical M0–M35 milestone notes and R1–R6 refactoring/cleanup logs |
-| [All-Plugin Architecture Roadmap](docs/all-plugin-architecture-roadmap.md) | AP0–AP6 architecture migration delivery record and exit gates |
-| [All-Plugin System Inventory](docs/all-plugin-system-inventory.md) | System/package roles, service contracts, and compatibility boundaries |
-| [All-Plugin Compatibility Matrix](docs/all-plugin-compatibility-matrix.md) | Frozen compatibility/adaptation decisions and migration policy |
-| [RFC-0001–RFC-0006 core status](docs/rfc-0001-0006-core-status.md) | Current code audit: implemented core, partial and deferred RFC areas |
+| [Security review and threat model](docs/security-review.md) | Assets, trust boundaries, protected services, plugin trust, manifest safety, redaction, profile overrides, and tool/execution boundaries |
+| [All-Plugin System Inventory](docs/all-plugin-system-inventory.md) | System/package roles and service contracts |
+| [Service contract inventory](docs/service-contract-inventory.md) | Service IDs, contract versions, providers, and consumer rules |
+| [Orchestration export map](docs/orchestration-export-map.md) | Orchestration/workflow/skills/product-adapter module ownership and export budgets |
+| [All-Plugin Compatibility Matrix](docs/all-plugin-compatibility-matrix.md) | Architecture surface contracts and compatibility rules |
 | [Persistence backends](docs/persistence-backends.md) | Optional SQLite/PostgreSQL storage plan |
 | [Architecture decisions](docs/architecture-decisions.md) | Design rationale and trade-offs |
 | [Acceptance guide](docs/acceptance.md) | Automated/manual acceptance, MCP health, live acceptance |
@@ -448,7 +446,7 @@ ailisp-harness/
 | [Observability](docs/observability.md) | Projections, diagnostics, OTLP export |
 | [JSON events](docs/json-events.md) | Headless NDJSON event schema |
 | [Release notes](docs/release-notes.md) | Release history and known changes |
-| [Roadmap](docs/roadmap.md) | Completed milestones and next work |
+| [Roadmap](docs/roadmap.md) | Long-term roadmap and future RFC modules |
 | [RFC index](docs/rfcs/README.md) | RFC-0001–RFC-0018 |
 | [RFC glossary](docs/rfcs/glossary.md) | Canonical RFC terminology |
 | [Development rules](AGENTS.md) | Coding-agent development rules |
@@ -465,9 +463,9 @@ ailisp-harness/
 - MCP HTTP server-initiated callbacks are unsupported/fail closed; notifications
   are read/ping-poll only; OAuth is configured-token/environment only; LSP is
   stdio/UTF-16 with no push diagnostics or workspace file create/rename/delete.
-- The legacy single-factory workflow API remains sequential; M35 adds
-  versioned DAG workflows (branching, bounded parallel waves, retries, timers,
-  signals, approvals, compensation), and RFC-0005 adds in-process agent groups,
+- The sequential workflow API remains available alongside versioned DAG
+  workflows (branching, bounded parallel waves, retries, timers, signals,
+  approvals, compensation). RFC-0005 adds in-process agent groups,
   unified coordination strategies, result aggregation/conflict resolution, and
   versioned shared blackboards. Agent/coordinator selection evaluates Security
   Manager policies and execution-budget feedback (including the execution usage
@@ -481,20 +479,18 @@ ailisp-harness/
   on the configured session backend.
 - This early version focuses on session-level chat: cross-session memory,
   long-term project management, and personal knowledge bases are not implemented
-  (planned for RFC-0007 / M36). RFC-0001–RFC-0006 core paths are implemented
-  with partial/deferred areas such as per-request tool-choice control,
+  (planned for RFC-0007). RFC-0001–RFC-0006 capabilities are implemented with
+  partial/deferred areas such as per-request tool-choice control,
   Anthropic/Gemini adapters, distributed/multi-process coordination, shared
   execution ledgers, signed remote capabilities, container/remote-worker
-  backends, and relational persistence; see the
-  [RFC core status](docs/rfc-0001-0006-core-status.md).
+  backends, and relational persistence.
 - Local auth is a single-user bearer token; there is no TLS, multi-user
   authorization, or Web Remote API (ACP/SDK adapters are local stdio only).
-- This internal prototype maintains no compatibility adapters: legacy flat
-  profile composition keys, profile plugin-directory discovery,
-  `runtime-capability-registry`/`runtime-capability-plugin`, and deprecation
-  diagnostics were removed (ADR-0184). Profiles must use
-  `:plugin-bundles`/`:plugins` rows; programmatic `make-runtime` without a
-  service registry retains direct default constructors for tests/embedding.
+- Profiles compose capabilities only through `:plugin-bundles`/`:plugins` rows
+  and kernel service contracts; flat composition fields and profile
+  plugin-directory discovery are not part of the profile schema. Programmatic
+  `make-runtime` without a service registry retains direct default constructors
+  for tests and embedding.
 - Live acceptance is opt-in, needs user credentials and a user-configured
   market-data MCP; no vendor market-data adapter is bundled, and price estimates
   are local estimates rather than provider invoices. Never put secrets in

@@ -6,34 +6,31 @@ The default runtime does not require a relational database; the existing memory/
 
 ## Session backend contract and migration
 
-The durable `session-backend` API in `ailh-session` is the only session storage
-contract. The old M5 `session-store` compatibility facade, its snapshot
-capability generics, and its context helpers were removed by the post-R6
-compatibility cleanup (ADR-0138). `memory-session-backend` and
-`file-session-backend` implement the shared domain-neutral
-`persistence-session-adapter-*` and event-backend protocols in
-`ailh-persistence`.
+The durable `session-backend` API in `ailh-session` is the only session
+storage contract. `memory-session-backend` and `file-session-backend` implement
+the shared domain-neutral `persistence-session-adapter-*` and event-backend
+protocols in `ailh-persistence`.
 
 File format migration:
 
 - `file-session-backend` keeps the M9 format: one `<session-id>/` directory per
   session containing immutable `genN.sexp` generation files plus an append-only
   checksummed `journal.sexp`.
-- New saves write the M9 generation/journal format. Legacy M5
+- New saves write the generation/journal format. Existing
   `<session-id>.sexp` version-1 snapshot files remain readable through
-  `file-session-backend`; saving that session replaces the legacy file with
+  `file-session-backend`; saving that session replaces the old file with
   generation storage.
 - `session-backend-import-session` imports snapshot sessions into a backend
   with duplicate/overwrite semantics. `migrate-session-data` converts
   version-1 snapshot S-expressions to version-2 event generations, and opening
-  a legacy session through a file backend for write materializes `gen1.sexp`.
-- Compatibility tests cover legacy snapshot reads, save-time replacement with
-  generation storage, legacy backend write-open import, and malformed/trailing
+  a prior session through a file backend for write materializes `gen1.sexp`.
+- Tests cover prior snapshot reads, save-time replacement with
+  generation storage, prior backend write-open import, and malformed/trailing
   version handling.
 
-## Memory/file persistence backend matrix (R2-05)
+## Memory/file persistence backend matrix
 
-R2-05 added file-backed implementations for the remaining persistence stores
+File-backed implementations cover the remaining persistence stores
 and one reusable conformance suite for all memory/file backends:
 
 | Store/family | Memory implementation | File implementation |
@@ -52,7 +49,7 @@ File stores use validated absolute directories, portable S-expression plists,
 atomic temporary-file replacement (`rename-file-overwriting-target`), and
 digest-derived record filenames. Path digests normalize string internal
 representations so the same logical key resolves identically whether supplied
-as a literal or formatted string; legacy path digests remain resolvable for
+as a literal or formatted string; prior path digests remain resolvable for
 existing files. File-backed outbox/inbox/idempotency/reconciliation/lease stores
 persist delivery attempts, claims, results, side-effect evidence, and lease
 epochs across reopening.

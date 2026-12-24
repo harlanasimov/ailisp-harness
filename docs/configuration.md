@@ -38,9 +38,9 @@ Configuration uses one schema and resolution path:
 - **Kernel configuration is an opaque protocol view**: `src/kernel/config-protocol.lisp`
   defines only `kernel-configuration-p` and `kernel-configuration-dump`.
   Schema, layer, and effective-value resolution live exclusively in
-  `ailh-config`; the composition root (management profile composition)
-  implements the protocol so kernel startup diagnostics and control inspection
-  can display the single foundation-resolved profile configuration.
+  `ailh-config`; management profile composition implements the protocol so
+  kernel startup diagnostics and control inspection can display the single
+  foundation-resolved profile configuration.
 
 ## Layer precedence and merging
 
@@ -70,9 +70,9 @@ explicit composition override is supplied.
 
 Profiles and patches describe the plugin tree additively through
 `:plugin-bundles`, `:disabled-plugin-bundles`, `:trusted-plugins`, and
-`:plugins`; flat legacy composition fields are rejected by the `:profile`
-schema. All shipped examples in `examples/profiles/` use plugin rows;
-`plugin-tree.sexp.example` is the smallest complete provider example and
+`:plugins`; flat composition fields are not part of the `:profile` schema.
+All shipped examples in `examples/profiles/` use plugin rows;
+`profile.sexp.example` is the smallest complete provider example and
 `equity-research.sexp.example` combines provider, web, MCP, and context plugin
 rows. A minimal shape is:
 
@@ -131,23 +131,22 @@ explicit tree are discovered from the default per-user plugin store
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
   applied. Built-in bundles are `:core-base` (default twenty-nine core rows,
-  including storage core/provider rows, the AP4-02 protected security,
-  execution usage-ledger, execution-service, and execution backend provider
-  rows, the AP4-03 prompt/workspace/budget/compaction/artifact/context
-  controller rows, and the AP4-05 agent registry, loop, and lifecycle manager
-  rows), `:core-context` (ten prompt/context/content/attachment
-  rows), `:core-storage` (`:core/content-store`,
-  `:core/attachment-store`, `:core/session`, `:core/persistence` plus memory
-  providers), `:core-tools` (security, ledger, execution service/backend
-  providers, tool registry/executor, and `:core/builtin-tools`),
-  `:core-integrations` (optional two-row MCP/LSP bundle), `:core-execution` (security, ledger,
-  execution service/backend providers, and advanced execution), `:core-model`,
-  and the AP3-02 pilot bundles `:core-observability` (`:core/observability`),
-  `:core-skills` (`:core/skills`), `:core-orchestration` (ten rows: security,
-  execution ledger/service, tool registry/executor, skills, workflow,
-  scheduler, subagent manager, and orchestration runtime), and `:core-providers`
-  (`:core/model-gateway`, `:provider/deepseek`,
-  `:provider/openai-compatible`). Selecting `:core-providers` or
+  including storage core/provider rows, protected security, execution
+  usage-ledger, execution-service, and execution backend provider rows,
+  prompt/workspace/budget/compaction/artifact/context controller rows, and agent
+  registry, loop, and lifecycle manager rows), `:core-context` (ten
+  prompt/context/content/attachment rows), `:core-storage`
+  (`:core/content-store`, `:core/attachment-store`, `:core/session`,
+  `:core/persistence` plus memory providers), `:core-tools` (security, ledger,
+  execution service/backend providers, tool registry/executor, and
+  `:core/builtin-tools`), `:core-integrations` (optional two-row MCP/LSP
+  bundle), `:core-execution` (security, ledger, execution service/backend
+  providers, and advanced execution), `:core-model`, `:core-observability`
+  (`:core/observability`), `:core-skills` (`:core/skills`),
+  `:core-orchestration` (ten rows: security, execution ledger/service, tool
+  registry/executor, skills, workflow, scheduler, subagent manager, and
+  orchestration runtime), and `:core-providers` (`:core/model-gateway`,
+  `:provider/deepseek`, `:provider/openai-compatible`). Selecting `:core-providers` or
   `:core-storage` together with `:core-base` merges duplicate rows by plugin
   id. Default storage provider rows use the memory backends; replace them in a
   profile or patch with `:replace t` and an absolute
@@ -383,9 +382,9 @@ no-profile behavior is unchanged and no error is raised. If it exists but is
 invalid, profile validation fails closed with a profile/configuration error
 (CLI exit code 4). Explicit `--profile` always wins over discovery. No profile
 is loaded by default without opt-in. `examples/profiles/profile.sexp.example` is
-a generic secret-free starting point for this file; copy it to the XDG or
-legacy default location, replace the `/path/to/...` placeholders, and uncomment
-one provider example. For stock research with web search/fetch and a read-only
+a secret-free plugin-row starting point for this file; copy it to the XDG or
+legacy default location, replace the `/path/to/...` placeholders, and export
+the provider credential environment variable. For stock research with web search/fetch and a read-only
 market-data MCP server, start from
 `examples/profiles/equity-research.sexp.example` and install the bundled
 `examples/skills/equity-research/` skill into the user skills directory (or

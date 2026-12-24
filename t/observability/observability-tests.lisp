@@ -383,7 +383,7 @@
                  (merge-pathnames "docs/developer-guide.md" root)))
          (observability (uiop:read-file-string
                          (merge-pathnames "docs/observability.md" root))))
-    (is (search "Future evaluation and quality extension seams (R5-01)"
+    (is (search "Future evaluation and quality extension seams"
                 architecture))
     (dolist (token '("ailh-observability"
                      "ailh-telemetry"

@@ -34,7 +34,7 @@
                   (equal (getf contract :version) version)))
            (ailh-kernel:plugin-descriptor-service-contracts descriptor)))
 
-(test ap3-service-contract-inventory-matches-runtime-catalog-and-protected
+(test service-contract-inventory-matches-runtime-catalog-and-protected
   (let* ((data (%service-contract-data))
          (contracts (getf data :contracts))
          (ids (mapcar (lambda (contract) (getf contract :id)) contracts)))
@@ -118,11 +118,11 @@
         (is (equal (getf hello :contract-version)
                    +greeting-service-contract-version+)))))))
 
-(test ap3-service-contract-boundary-guards-and-docs
+(test service-contract-boundary-guards-and-docs
   (let ((guard-source (%m29-read-file "scripts/all-plugin-boundary-check.lisp"))
         (inventory-doc (%m29-read-file "docs/service-contract-inventory.md"))
         (system-inventory (%m29-read-file "docs/all-plugin-system-inventory.md"))
-        (roadmap (%m29-read-file "docs/all-plugin-architecture-roadmap.md")))
+        (architecture (%m29-read-file "docs/architecture.md")))
     (dolist (token '("%validate-service-contract-inventory"
                      "docs/service-contracts.sexp"
                      ":service-contract-implementation-boundary"
@@ -135,5 +135,5 @@
           "service contract guard must contain ~A" token))
     (is (search "service-contract-inventory.md" system-inventory))
     (is (search "service-contracts.sexp" inventory-doc))
-    (is (search "AP3-01" inventory-doc))
-    (is (search "Delivered AP3-01" roadmap))))
+    (is (search "All-Plugin Service Contract Inventory" inventory-doc))
+    (is (search "service-contract-inventory.md" architecture))))

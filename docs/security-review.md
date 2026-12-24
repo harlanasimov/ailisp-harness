@@ -1,9 +1,9 @@
-# Security Review and Threat Model (AP6-03)
+# Security Review and Threat Model
 
 This document is the security review and threat model for AILisp Harness,
-covering the All-Plugin architecture surfaces required by AP6-03: protected
-services, external plugin trust, manifest parsing safety, secret redaction,
-profile overrides, and tool/execution boundaries. It describes assets, trust
+covering the All-Plugin architecture surfaces: protected services, external
+plugin trust, manifest parsing safety, secret redaction, profile overrides,
+and tool/execution boundaries. It describes assets, trust
 boundaries, mitigations, verification, residual risks, and review rules. The
 implementation and tests remain the source of truth; update this document with
 any security-relevant behavior change.
@@ -11,9 +11,9 @@ any security-relevant behavior change.
 Related documents: [Architecture](architecture.md),
 [Developer guide](developer-guide.md), [Configuration](configuration.md),
 [User guide](user-guide.md), [Error codes](error-codes.md),
-[All-Plugin Architecture Roadmap](all-plugin-architecture-roadmap.md),
-[All-Plugin Compatibility Matrix](all-plugin-compatibility-matrix.md), and
-[All-Plugin System Inventory](all-plugin-system-inventory.md).
+[All-Plugin Compatibility Matrix](all-plugin-compatibility-matrix.md),
+[All-Plugin System Inventory](all-plugin-system-inventory.md), and
+[Service Contract Inventory](service-contract-inventory.md).
 
 ## 1. Scope, assets, and trust boundaries
 
@@ -114,7 +114,7 @@ Treat these as untrusted data and validate at the boundary:
   and direct registration outside/inside a lifecycle therefore fail closed for
   protected contracts (including spoofed `:owner` values) because the plugin
   identity comes from the kernel binding, not caller metadata.
-- Profile rows and legacy activation validate protected service contracts
+- Profile rows and plugin-tree activation validate protected service contracts
   against explicit profile `:trusted-plugins` and manifest permissions in
   `src/boot/plugin-tree.lisp` / `src/boot/bootstrap.lisp`; built-in plugins are
   trusted by construction but must still declare permissions.
@@ -122,7 +122,7 @@ Treat these as untrusted data and validate at the boundary:
 **Evidence:** `t/plugins/security-review-tests.lisp` (direct registry/out-of-
 lifecycle protected attempts fail, untrusted lifecycle scope override fails),
 `t/kernel/loader-tests.lisp` (trusted/permission/built-in/scope cases),
-`t/boot/bootstrap-tests.lisp` (profile trust, activation, legacy load), and
+`t/boot/bootstrap-tests.lisp` (profile trust, activation, plugin-tree startup), and
 `t/plugins/security-execution-plugin-tests.lisp` (protected security/execution
 plugins and untrusted backend provider rejection).
 
@@ -297,7 +297,7 @@ tests.lisp` (layers, patches, cycles/depth, plugin rows, trust), and
   (no silent fallback), and provider stop/restart/disposal cleans up scopes,
   context bindings, and processed resources. OS sandbox backends wrap child
   processes with platform-specific fail-closed behavior.
-- Plugin lifecycle failures dispose owned scopes/effects/resources (AP6-02);
+- Plugin lifecycle failures dispose owned scopes/effects/resources;
   `run_code`/advanced adapters require explicit execution policy/approval and
   stay behind external process boundaries rather than executing model code in
   the main Lisp process.
@@ -339,11 +339,11 @@ security-relevant change is complete.
 - **No plugin store signatures, marketplace verification, or supply-chain
   attestation.** Plugin management is local copy/manifest based; operators are
   responsible for plugin provenance and file permissions.
-- **No compatibility adapter paths exist.** The internal prototype removed
-  legacy profile field parsing and profile plugin-directory discovery
-  (ADR-0184); legacy flat keys are rejected by schema and explicit plugin rows
-  are authoritative. Loading any explicit external plugin still executes
-  trusted ASDF plugin code; review plugin provenance before installation.
+- **Profile composition is explicit plugin rows only.** Flat composition
+  keys are rejected by schema; explicit `:plugin-bundles`/`:plugins` rows and
+  profile `:trusted-plugins` are authoritative. Loading any explicit external
+  plugin still executes trusted ASDF plugin code; review plugin provenance
+  before installation.
 - **Redaction is schema/heuristic based at known output boundaries.** Known
   schema secrets and `:headers`/`:environment` collections are redacted, but a
   custom plugin config containing an undocumented secret key value or an
