@@ -636,6 +636,38 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP5-04:
+
+- Added capability-free deprecation diagnostics/policy in
+  `src/boot/deprecation.lisp`: stable warning codes
+  (`:deprecation/profile-field`, `:deprecation/plugin-directory`,
+  `:deprecation/runtime-capability-plugin`), per-field replacement/migration
+  guidance, `bootstrap-deprecation-policy` (migration window AP5-04 through
+  AP6-06 plus one minor release, removal conditions), profile/host
+  deprecation accessors, and warning-only diagnostics that preserve
+  boot/fail-fast behavior.
+- Extended `bootstrap-host-diagnostics` with `:warnings`/`:deprecations`,
+  `:warning-summary`, and `:deprecation-policy`; included `:deprecations` in
+  profile/composition dumps and warnings in health, plugin doctor, CLI
+  `diagnostics summary`, and `--dump-config`.
+- Marked `runtime-capability-plugin`/`make-runtime-capability-plugin`
+  deprecated with the `runtime-capability-plugin-deprecated` warning condition
+  and the new kernel `plugin-deprecation-diagnostics` hook (export budget
+  420 to 421); bootstrap diagnostics include legacy capability plugin
+  warnings.
+- Added `examples/profiles/plugin-tree.sexp.example` using `:plugins` rows and
+  `:plugin-bundles` with zero deprecation warnings; legacy examples still boot
+  and report migration guidance (AP5-05 migrates them). Documented the
+  deprecation path in configuration/user/architecture/developer docs and
+  ADR-0176.
+- Focused tests cover policy/removal conditions, legacy field and
+  plugin-directory warnings, shipped-example guidance, clean plugin-row
+  profiles, CLI/dump diagnostics, and runtime-capability-plugin host
+  diagnostics. Metrics: 39 packages, 217 edges, 5908 exports (`ailh-boot`
+  138 to 146, `ailh-kernel` 420 to 421, `ailh-runtime` 177 to 180,
+  `ailh-management` 61 to 62), 451 source files, 125210 lines; service
+  contracts remain 55 (55 active, 23 protected).
+
 Delivered AP5-03:
 
 - `application-service` construction and `ensure-application-service` accept a
@@ -1150,7 +1182,7 @@ bootstrap host plus plugin tree the default runtime path.
 | AP5-01 | Decide whether runtime is a host assembly coordinator or a core runtime plugin; remove hardwired `make-runtime` construction of replaceable core components from production paths; keep `runtime-capability-registry` only as a compatibility bridge. | P0 | L | AP4 | Production boot no longer directly constructs all core services; consumers resolve services through contracts; legacy profile behavior stays compatible. | Done |
 | AP5-02 | Split `ailh-services` responsibilities into host-facing application services and/or application plugins; preserve public service APIs while removing dependencies on concrete capability classes. | P1 | L | AP5-01 | CLI/control calls use host/service resolution; architecture guards show no forbidden edges; public behavior and errors remain compatible. | Done |
 | AP5-03 | Route control, ACP, Emacs, and CLI entrypoints through the bootstrap host; expose plugin tree, service providers, waiting reasons, effective config, and health through public inspect/diagnostics. | P1 | L | AP5-02 | `run`, `chat`, `serve`, control, and Emacs workflows pass; existing wire schemas remain compatible; `--dump-config` shows the effective tree. | Done |
-| AP5-04 | Add compatibility adapters and deprecation diagnostics for old profile fields, `plugin-directory`, and `runtime-capability-plugin`; define removal conditions and a migration window. | P1 | M | AP5-03 | Existing examples boot and report migration guidance; new examples use plugin rows/tree; docs define the deprecation path. | Planned |
+| AP5-04 | Add compatibility adapters and deprecation diagnostics for old profile fields, `plugin-directory`, and `runtime-capability-plugin`; define removal conditions and a migration window. | P1 | M | AP5-03 | Existing examples boot and report migration guidance; new examples use plugin rows/tree; docs define the deprecation path. | Done |
 | AP5-05 | Migrate examples and user/developer docs to the new composition model, including equity-research, market-mcp, live-acceptance-deepseek, and hello plugin examples. | P1 | M | AP5-04 | Profile examples and plugin docs use the new tree; docs check passes; developers can add core and extension plugins from the guide. | Planned |
 
 Exit gate AP5:

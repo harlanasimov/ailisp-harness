@@ -3,7 +3,8 @@
 
 (defun make-bootstrap-host
     (&key context kernel config profile effective-profile profile-path composition
-          profile-plugin-tree (plugin-directories '()) catalog core-catalog)
+          profile-plugin-tree (plugin-directories '()) catalog core-catalog
+          (deprecations nil deprecations-supplied-p))
   "Create and return a BOOTSTRAP-HOST.
 
 When PROFILE is a BOOTSTRAP-PROFILE its effective values, path, composition,
@@ -41,7 +42,13 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
          (trusted-plugins
            (if raw-trusted
                (%normalize-trusted-plugin-ids raw-trusted nil nil)
-               '())))
+               '()))
+         (resolved-deprecations
+           (cond
+             (deprecations-supplied-p (copy-tree deprecations))
+             (boot-profile-p (bootstrap-profile-deprecations profile))
+             (effective (%bootstrap-plist-profile-deprecations effective))
+             (t nil))))
     (when (and kernel (not (eq resolved-context (kernel-context kernel))))
       (error 'bootstrap-error
              :reason "Bootstrap host CONTEXT must match the supplied KERNEL context."))
@@ -63,6 +70,7 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
                    :effective-profile effective
                    :profile-plugin-tree (and profile-plugin-tree
                                              (copy-tree profile-plugin-tree))
+                   :deprecations resolved-deprecations
                    :trusted-plugins trusted-plugins
                    :profile-path path
                    :composition composition-name
@@ -522,7 +530,9 @@ state is marked shut down."
           :start-order (copy-list (kernel-snapshot-start-order
                                    (make-kernel-snapshot kernel)))
           :diagnostics diagnostics
-          :issues (copy-tree (getf diagnostics :issues)))))
+          :issues (copy-tree (getf diagnostics :issues))
+          :warnings (copy-tree (getf diagnostics :warnings))
+          :warning-summary (copy-tree (getf diagnostics :warning-summary)))))
 
 (defun bootstrap-host-health (host)
   "Return bootstrap host state, plugin tree, diagnostics, and kernel health for HOST."
@@ -537,7 +547,9 @@ state is marked shut down."
           :plugin-tree (bootstrap-plugin-tree host)
           :kernel-health kernel-health
           :diagnostics diagnostics
-          :issues (copy-tree (getf diagnostics :issues)))))
+          :issues (copy-tree (getf diagnostics :issues))
+          :warnings (copy-tree (getf diagnostics :warnings))
+          :warning-summary (copy-tree (getf diagnostics :warning-summary)))))
 
 (defun %normalize-bootstrap-service-specs (services)
   "Normalize SERVICE specifications into (:ID ... :CONTRACT-VERSION ...) entries.

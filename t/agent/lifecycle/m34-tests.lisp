@@ -687,13 +687,15 @@
     (install-runtime-capability-registry context registry)
     (is (eq registry (context-runtime-capability-registry context)))
     (let* ((plugin
-             (make-runtime-capability-plugin
-              :id :gateway-plugin
-              :capability-id :model-gateway
-              :factory (lambda (build-context)
-                         (make-model-gateway
-                          :name "plugin-gateway"
-                          :context (getf build-context :context)))))
+             (handler-bind
+                 ((ailh-runtime:runtime-capability-plugin-deprecated #'muffle-warning))
+               (make-runtime-capability-plugin
+                :id :gateway-plugin
+                :capability-id :model-gateway
+                :factory (lambda (build-context)
+                           (make-model-gateway
+                            :name "plugin-gateway"
+                            :context (getf build-context :context))))))
            (kernel (make-kernel :context context)))
       (is (eq plugin (kernel-install-plugin kernel plugin)))
       (is (eq kernel (kernel-start kernel)))

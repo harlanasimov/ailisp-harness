@@ -578,19 +578,25 @@ incompatibility, bundle errors, and partial startup."
                            :stage stage
                            :reason :host-failed))))))
            (normalized (%bootstrap-normalize-diagnostic-issues issues))
+           (warnings (bootstrap-host-deprecations host))
            (summary
              (loop for code in +bootstrap-diagnostic-codes+
                    for count = (count code normalized
                                       :key (lambda (issue)
                                              (getf issue :code)))
                    when (plusp count)
-                     append (list code count))))
+                     append (list code count)))
+           (warning-summary (%bootstrap-deprecation-summary warnings)))
       (list :ok (null normalized)
             :stage stage
             :state (bootstrap-host-state host)
             :code (getf (first normalized) :code)
             :issues normalized
-            :summary summary))))
+            :summary summary
+            :warnings warnings
+            :deprecations warnings
+            :warning-summary warning-summary
+            :deprecation-policy (bootstrap-deprecation-policy)))))
 
 (defun %bootstrap-ensure-diagnostics-ok (host &key (stage :start))
   (let* ((report (bootstrap-host-diagnostics host :stage stage))

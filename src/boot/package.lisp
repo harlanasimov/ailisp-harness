@@ -60,6 +60,7 @@
                 #:plugin-id
                 #:plugin-status
                 #:plugin-version
+                #:plugin-deprecation-diagnostics
                 #:plugin-depends-on
                 #:plugin-required-service-injections
                 #:plugin-optional-service-injections
@@ -154,6 +155,15 @@
    #:+bootstrap-diagnostic-codes+
    #:bootstrap-diagnostic-code-p
    #:bootstrap-host-diagnostics
+   ;; Deprecation diagnostics and migration policy
+   #:+bootstrap-deprecation-codes+
+   #:bootstrap-deprecation-code-p
+   #:+bootstrap-deprecation-migration-window+
+   #:+bootstrap-deprecation-removal-conditions+
+   #:+bootstrap-deprecation-policy+
+   #:bootstrap-deprecation-policy
+   #:bootstrap-profile-deprecations
+   #:bootstrap-host-deprecations
    ;; Protected/trusted service contracts and plugin permissions
    #:+protected-plugin-permissions+
    #:+protected-service-contracts+

@@ -21,6 +21,7 @@
                 #:plugin-start
                 #:plugin-stop
                 #:plugin-health
+                #:plugin-deprecation-diagnostics
                 #:service-registry
                 #:service-registry-find
                 #:service-registry-resolve
@@ -525,6 +526,9 @@
    #:install-runtime-capability-registry
    #:context-runtime-capability-registry
    #:runtime-capability-plugin
+   #:runtime-capability-plugin-deprecated
+   #:runtime-capability-plugin-deprecated-plugin-id
+   #:runtime-capability-plugin-deprecated-capability-id
    #:make-runtime-capability-plugin
    #:runtime-capability-plugin-id
    #:runtime-capability-plugin-contract-version

@@ -53,17 +53,18 @@ workflow/orchestration/skills/scheduler/subagent core plugins (ADR-0171), and
 per-agent scope/context isolation, presets, and disposal (ADR-0172), the
 host runtime composition/service-resolution cutover (ADR-0173), and the
 application service facade/adapter split (ADR-0174), and the bootstrap-host
-entrypoints and public inspect/diagnostics change (ADR-0175) from the current
-production tree:
+entrypoints and public inspect/diagnostics change (ADR-0175), and the
+compatibility deprecation diagnostics/migration policy change (ADR-0176) from
+the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 39 |
 | Package dependency edges | 217 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5888 |
-| Production Lisp source files | 450 |
-| Production Lisp source | 124452 |
+| Total exported symbols | 5908 |
+| Production Lisp source files | 451 |
+| Production Lisp source | 125210 |
 
 ## 3. Per-package export counts
 
@@ -74,7 +75,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | --- | --- |
 | `ailh-orchestration` | 482 |
 | `ailh-llm` | 428 |
-| `ailh-kernel` | 420 |
+| `ailh-kernel` | 421 |
 | `ailh-persistence` | 390 |
 | `ailh-execution-core` | 372 |
 | `ailh-agent` | 282 |
@@ -83,14 +84,14 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-services` | 190 |
 | `ailh-integrations` | 187 |
 | `ailh-platform` | 180 |
-| `ailh-runtime` | 177 |
+| `ailh-runtime` | 180 |
 | `ailh-security` | 175 |
 | `ailh-agent-lifecycle` | 172 |
 | `ailh-session` | 167 |
 | `ailh-context` | 155 |
 | `ailh-transport` | 151 |
 | `ailh-execution-adapters` | 149 |
-| `ailh-boot` | 138 |
+| `ailh-boot` | 146 |
 | `ailh-content` | 130 |
 | `ailh-workflow` | 106 |
 | `ailh-observability` | 105 |
@@ -100,7 +101,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-cli` | 64 |
 | `ailh-event-registry` | 64 |
 | `ailh-definition-registry` | 61 |
-| `ailh-management` | 61 |
+| `ailh-management` | 62 |
 | `ailh-builtins` | 59 |
 | `ailh-skills` | 58 |
 | `ailh-llm-providers` | 56 |
@@ -265,7 +266,7 @@ external-symbol drift, or foreign re-exports:
 
 | Package | Current exports | Reviewed ceiling |
 | --- | ---: | ---: |
-| `ailh-kernel` | 420 | 420 |
+| `ailh-kernel` | 421 | 421 |
 | `ailh-services` | 190 | 190 |
 
 The ceilings are upper bounds: a later reduction is allowed, while any new
@@ -410,9 +411,9 @@ Latest baseline (refreshed at AP5-02; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5895 |
-| Production Lisp source files | 450 |
-| Production Lisp source lines | 124782 |
+| Total exported symbols | 5908 |
+| Production Lisp source files | 451 |
+| Production Lisp source lines | 125210 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -695,6 +696,30 @@ boundary/service-contract violations. Focused tests cover bootstrap-host
 service resolution, inspect/diagnostics fields, effective-tree dump, CLI
 run/chat/serve mode routing, protocol entrypoints/default bridge, and the
 entrypoint architecture guard.
+
+AP5-04 adds compatibility deprecation diagnostics and a documented migration
+policy for legacy profile fields, plugin directories, and
+`runtime-capability-plugin`. `ailh-boot` gains
+`src/boot/deprecation.lisp` with stable warning codes, per-field migration
+guidance, `bootstrap-deprecation-policy` (migration window through AP6-06 and
+removal conditions), profile/host deprecation accessors, and bootstrap
+diagnostics `:warnings`/`:deprecations`/`:warning-summary`/
+`:deprecation-policy` fields while leaving `:ok`, fatal issues, fail-fast, and
+existing keys unchanged. Profile/management dumps include `:deprecations`;
+health, plugin doctor, CLI `diagnostics summary`, and `--dump-config` surface
+warnings; `runtime-capability-plugin` construction warns through
+`runtime-capability-plugin-deprecated` and implements the new kernel
+`plugin-deprecation-diagnostics` hook (kernel budget reviewed 420 to 421).
+`ailh-boot` grows from 138 to 146 exports, `ailh-runtime` from 177 to 180
+(condition + two readers), and `ailh-management` from 61 to 62
+(`profile-composition-deprecations`); `ailh-services` remains 190. The graph
+remains 39 packages, 217 edges, and 0 cycles with 5908 exports across 451
+production source files and 125210 production lines; service contracts remain
+55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
+boundary/service-contract violations. Focused tests cover policy/removal
+conditions, legacy profile/plugin-directory warnings, shipped-example
+migration guidance, clean plugin-row profiles, CLI/dump/health diagnostics,
+and runtime-capability-plugin host diagnostics.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

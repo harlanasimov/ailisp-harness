@@ -1453,3 +1453,151 @@
       (is (not (getf health :ok)))
       (is (eq :bootstrap/partial-startup
               (getf (getf health :diagnostics) :code))))))
+
+;;; AP5-04 compatibility adapters and deprecation diagnostics
+
+(test ap5-deprecation-diagnostics-compatibility-adapters-and-policy
+  (let ((policy (ailh-boot:bootstrap-deprecation-policy)))
+    (is (= 1 (getf policy :version)))
+    (is (eq :deprecated (getf policy :status)))
+    (is (eq :ap5-04 (getf policy :starts-at)))
+    (is (eq :ap6-06 (getf policy :earliest-removal)))
+    (is (search "AP5-04 through AP6-06" (getf policy :migration-window)))
+    (is (>= (length (getf policy :removal-conditions)) 4))
+    (is (search "docs/configuration.md" (getf policy :documentation))))
+  (dolist (code '(:deprecation/profile-field
+                  :deprecation/plugin-directory
+                  :deprecation/runtime-capability-plugin))
+    (is (ailh-boot:bootstrap-deprecation-code-p code))
+    (is (not (ailh-boot:bootstrap-diagnostic-code-p code))))
+  (is (not (ailh-boot:bootstrap-deprecation-code-p :bootstrap/missing-service)))
+  (m24-with-temp-dir (directory)
+    (let* ((policy (ailh-boot:bootstrap-deprecation-policy))
+           (legacy (merge-pathnames "legacy.sexp" directory))
+           (clean (merge-pathnames "clean.sexp" directory))
+           (plugin-dir (merge-pathnames "plugins/" directory)))
+      (ensure-directories-exist plugin-dir)
+      (m24-write-file
+       legacy
+       (format nil "(:id \"legacy\" :plugin-directory ~S :bundles (:builtin-tools) :providers ((:kind :deepseek :id :deepseek :model \"deepseek-chat\" :credential-env \"DEEPSEEK_API_KEY\")) :provider-id :deepseek :model \"deepseek-chat\" :mcp-servers ((:id \"market\" :transport :stdio :command \"/bin/true\")) :context (:context-window 4096 :output-reserve 1024 :pressure-threshold 0.75 :critical-threshold 0.9))~%"
+               (namestring plugin-dir)))
+      (m24-write-file
+       clean
+       "(:id \"clean\" :plugin-bundles (:core-base) :plugins ((:id :core/tool-executor :plugin :core/tool-executor :config (:approval-policy :never))))")
+      (let* ((legacy-profile
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path legacy :base-directory directory
+                :schema-domain :profile))
+             (warnings (ailh-boot:bootstrap-profile-deprecations legacy-profile))
+             (dump (ailh-boot:bootstrap-profile-dump legacy-profile))
+             (codes (mapcar (lambda (warning) (getf warning :code)) warnings))
+             (fields (mapcar (lambda (warning) (getf warning :field)) warnings)))
+        (is (not (null warnings)))
+        (is (member :deprecation/profile-field codes))
+        (is (member :deprecation/plugin-directory codes))
+        (dolist (field '(:providers :mcp-servers :context :bundles
+                         :plugin-directory))
+          (is (member field fields)
+              "Expected deprecation warning for legacy field ~S." field))
+        (dolist (warning warnings)
+          (is (eq :warning (getf warning :severity)))
+          (is (eq :deprecated (getf warning :status)))
+          (is (eq :ap6-06 (getf warning :removal-task)))
+          (is (search "AP5-04 through AP6-06"
+                      (getf warning :migration-window)))
+          (is (plusp (length (getf warning :message))))
+          (is (plusp (length (getf warning :replacement))))
+          (is (plusp (length (getf warning :migration)))))
+        (is (equal warnings (getf dump :deprecations)))
+        (let ((host (ailh-boot:make-bootstrap-host :profile legacy-profile)))
+          (unwind-protect
+               (let* ((report
+                        (ailh-boot:bootstrap-host-diagnostics
+                         host :stage :inspect))
+                      (host-warnings (getf report :warnings)))
+                 (is (getf report :ok))
+                 (is (null (getf report :issues)))
+                 (is (null (getf report :summary)))
+                 (is (null (getf report :code)))
+                 (is (equal host-warnings (getf report :deprecations)))
+                 (is (equal warnings host-warnings))
+                 (is (member :deprecation/profile-field
+                             (getf report :warning-summary)))
+                 (is (member :deprecation/plugin-directory
+                             (getf report :warning-summary)))
+                 (is (equal policy (getf report :deprecation-policy)))
+                 (let ((health (ailh-boot:bootstrap-host-health host)))
+                   (is (getf health :ok))
+                   (is (equal host-warnings (getf health :warnings)))))
+            (ailh-boot:bootstrap-shutdown host)))
+        (let* ((clean-profile
+                 (ailh-boot:compose-bootstrap-profile
+                  :profile-path clean :base-directory directory
+                  :schema-domain :profile))
+               (host (ailh-boot:make-bootstrap-host :profile clean-profile)))
+          (is (null (ailh-boot:bootstrap-profile-deprecations clean-profile)))
+          (unwind-protect
+               (let ((report
+                       (ailh-boot:bootstrap-host-diagnostics
+                        host :stage :inspect)))
+                 (is (getf report :ok))
+                 (is (null (getf report :warnings)))
+                 (is (null (getf report :deprecations))))
+            (ailh-boot:bootstrap-shutdown host))))
+      ;; Host-level plugin directories without profile fields still warn.
+      (let ((host (ailh-boot:make-bootstrap-host
+                   :plugin-directories (list (namestring plugin-dir)))))
+        (unwind-protect
+             (let* ((report
+                      (ailh-boot:bootstrap-host-diagnostics host :stage :inspect))
+                    (warning (first (getf report :warnings))))
+               (is (getf report :ok))
+               (is (eq :deprecation/plugin-directory (getf warning :code)))
+               (is (eq :plugin-directories (getf warning :field))))
+          (ailh-boot:bootstrap-shutdown host)))))
+  ;; Shipped legacy examples compose with migration guidance; the new
+  ;; plugin-tree example uses rows/bundles and produces no deprecation warnings.
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (legacy-examples
+           '("examples/profiles/equity-research.sexp.example"
+             "examples/profiles/live-acceptance-deepseek.sexp.example"
+             "examples/profiles/live-acceptance-openai.sexp.example"
+             "examples/profiles/market-mcp.sexp.example"))
+         (clean-examples
+           '("examples/profiles/profile.sexp.example"
+             "examples/profiles/plugin-tree.sexp.example")))
+    (dolist (relative legacy-examples)
+      (let* ((path (merge-pathnames relative root))
+             (profile
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path path :base-directory root
+                :schema-domain :profile))
+             (warnings (ailh-boot:bootstrap-profile-deprecations profile)))
+        (is (not (null warnings))
+            "Expected migration diagnostics for shipped example ~A." relative)
+        (dolist (warning warnings)
+          (is (ailh-boot:bootstrap-deprecation-code-p
+               (getf warning :code)))
+          (is (plusp (length (getf warning :replacement))))
+          (is (plusp (length (getf warning :migration)))))))
+    (dolist (relative clean-examples)
+      (let* ((path (merge-pathnames relative root))
+             (profile
+               (ailh-boot:compose-bootstrap-profile
+                :profile-path path :base-directory root
+                :schema-domain :profile))
+             (warnings (ailh-boot:bootstrap-profile-deprecations profile)))
+        (is (null warnings)
+            "Expected no deprecation warnings for example ~A: ~S"
+            relative warnings)))
+    (let* ((path (merge-pathnames
+                  "examples/profiles/plugin-tree.sexp.example" root))
+           (profile (ailh-boot:compose-bootstrap-profile
+                     :profile-path path :base-directory root
+                     :schema-domain :profile))
+           (tree (ailh-boot:bootstrap-profile-plugin-tree profile)))
+      (is (ailh-boot:bootstrap-profile-plugin-tree-explicit-p profile))
+      (is (member :core-base (getf tree :plugin-bundles)))
+      (is (some (lambda (row)
+                  (eq :provider/deepseek (getf row :plugin)))
+                (getf tree :rows))))))

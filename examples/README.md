@@ -7,9 +7,12 @@ configuration templates, grouped by purpose:
   generic `profile.sexp.example` (copy it to
   `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or
   `$HOME/.ailisp-harness/profile.sexp` for opt-in default profile discovery),
-  use `equity-research.sexp.example` for LLM + web search/fetch + read-only
+  use `plugin-tree.sexp.example` for the all-plugin `:plugins`/
+  `:plugin-bundles` composition form without deprecated fields, use
+  `equity-research.sexp.example` for LLM + web search/fetch + read-only
   market-data MCP research, or use the live-acceptance and market-data MCP
-  templates. Copy templates to a private location before editing; never store
+  templates (which report deprecation migration guidance until AP5-05 updates
+  them). Copy templates to a private location before editing; never store
   credentials in profiles.
 - `skills/` — copyable skill directories using the `skill.sexp` descriptor
   format. `skills/equity-research/` provides the structured equity-research

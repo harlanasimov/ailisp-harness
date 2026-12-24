@@ -40,7 +40,9 @@
                 :reader %bootstrap-profile-plugin-tree)
    (plugin-tree-explicit-p :initarg :plugin-tree-explicit-p
                            :initform nil
-                           :reader %bootstrap-profile-plugin-tree-explicit-p))
+                           :reader %bootstrap-profile-plugin-tree-explicit-p)
+   (deprecations :initarg :deprecations :initform nil
+                 :reader %bootstrap-profile-deprecations))
   (:documentation "Resolved layered bootstrap profile with effective values and provenance."))
 
 (defmethod kernel-configuration-p ((profile bootstrap-profile))
@@ -77,6 +79,11 @@
   "Return true when PROFILE explicitly configured plugin rows or plugin bundles."
   (check-type profile bootstrap-profile)
   (not (null (%bootstrap-profile-plugin-tree-explicit-p profile))))
+
+(defun bootstrap-profile-deprecations (profile)
+  "Return deprecation diagnostics detected while composing PROFILE layers."
+  (check-type profile bootstrap-profile)
+  (copy-tree (%bootstrap-profile-deprecations profile)))
 
 (defun shipped-bootstrap-compositions ()
   "Return shipped profile composition definitions as fresh plists."
@@ -459,7 +466,10 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                          :name composition-name
                          :patch-paths patch-paths
                          :plugin-tree plugin-tree
-                         :plugin-tree-explicit-p explicit-p))))))
+                         :plugin-tree-explicit-p explicit-p
+                         :deprecations
+                         (%bootstrap-normalize-deprecation-warnings
+                          (%bootstrap-layer-profile-deprecations ordered))))))))
 
 (defun bootstrap-profile-dump (profile)
   "Return a safe deterministic dump of PROFILE layers and effective values."
@@ -476,7 +486,8 @@ comes from COMPOSITION, then profile :COMPOSITION, then :HEADLESS."
                                 :values (copy-tree (config-layer-values layer))))
                         (bootstrap-profile-layers profile))
         :plugin-tree (bootstrap-profile-plugin-tree profile)
-        :effective (bootstrap-profile-effective profile)))
+        :effective (bootstrap-profile-effective profile)
+        :deprecations (bootstrap-profile-deprecations profile)))
 
 (defun bootstrap-profile-plugin-directories (profile)
   "Return configured plugin directories resolved against PROFILE's base."

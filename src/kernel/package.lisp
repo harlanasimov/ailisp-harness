@@ -58,6 +58,7 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-install-resources
    #:plugin-dispose
    #:plugin-health
+   #:plugin-deprecation-diagnostics
    #:plugin-migrate
    #:plugin-upgrade-instance
    #:kernel-resolve-plugin

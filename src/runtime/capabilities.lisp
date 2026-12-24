@@ -174,6 +174,24 @@ this host package."
   (let ((registry (context-get context +runtime-capability-registry-context-key+ nil)))
     (and (typep registry 'runtime-capability-registry) registry)))
 
+(define-condition runtime-capability-plugin-deprecated (warning)
+  ((plugin-id :initarg :plugin-id :reader runtime-capability-plugin-deprecated-plugin-id)
+   (capability-id :initarg :capability-id
+                  :reader runtime-capability-plugin-deprecated-capability-id))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Runtime capability plugin ~S (capability ~S) is deprecated: ~A Migration window: AP5-04 through AP6-06; removal conditions are documented in docs/configuration.md#deprecations-and-migration-window."
+                     (runtime-capability-plugin-deprecated-plugin-id condition)
+                     (runtime-capability-plugin-deprecated-capability-id condition)
+                     "provide a versioned kernel service contract or :plugins row instead of the runtime-capability-plugin compatibility bridge.")))
+  (:documentation "Signaled when the deprecated runtime-capability-plugin compatibility bridge is constructed."))
+
+(defparameter +runtime-capability-plugin-deprecation-replacement+
+  "Provide a domain core plugin or :plugins row publishing a versioned kernel service contract (for example :prompt-registry, :model-gateway, or :tool-executor) instead of registering a runtime capability through runtime-capability-plugin.")
+
+(defparameter +runtime-capability-plugin-deprecation-migration+
+  "Move the capability provider into a core/domain plugin that declares :service-contracts and required service injections, select it through :plugin-bundles/:plugins rows, and remove the legacy runtime capability registration once consumers resolve the kernel service contract.")
+
 (defclass runtime-capability-plugin (plugin)
   ((capability-id :initarg :capability-id :reader runtime-capability-plugin-id)
    (capability-contract-version :initarg :capability-contract-version
@@ -204,6 +222,9 @@ this host package."
   (unless (functionp factory)
     (error 'invalid-runtime-config
            :reason "Runtime capability plugin requires a function :FACTORY."))
+  (warn 'runtime-capability-plugin-deprecated
+        :plugin-id id
+        :capability-id capability-id)
   (make-instance 'runtime-capability-plugin
                  :id id
                  :name (or name (format nil "Runtime capability ~S" capability-id))
@@ -248,6 +269,23 @@ this host package."
                        registry (runtime-capability-plugin-id plugin)))
         :healthy
         :unhealthy)))
+
+(defmethod plugin-deprecation-diagnostics ((plugin runtime-capability-plugin))
+  (list (list :code :deprecation/runtime-capability-plugin
+              :issue :deprecated-runtime-capability-plugin
+              :severity :warning
+              :status :deprecated
+              :plugin-id (plugin-id plugin)
+              :capability-id (runtime-capability-plugin-id plugin)
+              :replacement +runtime-capability-plugin-deprecation-replacement+
+              :migration +runtime-capability-plugin-deprecation-migration+
+              :migration-window "AP5-04 through AP6-06"
+              :removal-task :ap6-06
+              :message
+              (format nil
+                      "Runtime capability plugin ~S uses the deprecated runtime-capability-plugin compatibility bridge for capability ~S."
+                      (plugin-id plugin)
+                      (runtime-capability-plugin-id plugin)))))
 
 (defun %default-prompt-registry-capability-factory (context)
   (declare (ignore context))

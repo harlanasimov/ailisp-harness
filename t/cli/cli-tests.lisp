@@ -540,3 +540,39 @@
                            (ailh-boot:bootstrap-host-mode-history host)))))
         (ignore-errors (runtime-close (headless-profile-runtime profile)))
         (ignore-errors (ailh-boot:bootstrap-shutdown host))))))
+
+;;; AP5-04 deprecation diagnostics in CLI surfaces
+
+(test ap5-cli-reports-deprecation-warnings-and-dumps-profile-deprecations
+  (cli-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile (merge-pathnames "deprecated.sexp" directory)))
+      (ensure-directories-exist workspace)
+      (cli-write-profile
+       profile
+       (list :id "deprecated-cli"
+             :workspace-root (namestring workspace)
+             :workspace-directory (namestring workspace)
+             :session-directory nil
+             :bundles '(:builtin-tools)
+             :context '(:context-window 4096
+                        :output-reserve 1024
+                        :pressure-threshold 0.75
+                        :critical-threshold 0.9)))
+      (multiple-value-bind (code output error)
+          (cli-run (list "--profile" (namestring profile)
+                         "diagnostics" "summary"))
+        (is (zerop code) "diagnostics summary failed: ~A" error)
+        (is (search "Deprecation warnings" output))
+        (is (search "[deprecation/profile-field]" output))
+        (is (search "Profile field :CONTEXT is deprecated" output))
+        (is (search "replacement:" output))
+        (is (search "migration:" output))
+        (is (search "removal: AP6-06" output))
+        (is (search "Deprecation policy:" output)))
+      (multiple-value-bind (code output error)
+          (cli-run (list "--profile" (namestring profile) "--dump-config"))
+        (is (zerop code) "dump-config failed: ~A" error)
+        (is (search "DEPRECATIONS" output))
+        (is (search "DEPRECATION/PROFILE-FIELD" output))
+        (is (search "MIGRATION-WINDOW" output))))))

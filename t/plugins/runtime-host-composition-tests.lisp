@@ -300,3 +300,96 @@
         (when runtime
           (ailh-kernel:with-cleanup-errors-ignored
             (runtime-close runtime)))))))
+
+;;; AP5-04 runtime-capability-plugin deprecation diagnostics
+
+(test ap5-runtime-capability-plugin-warning-and-host-diagnostics
+  (let ((condition nil)
+        (plugin nil))
+    (handler-bind
+        ((ailh-runtime:runtime-capability-plugin-deprecated
+           (lambda (warning)
+             (setf condition warning)
+             (muffle-warning warning))))
+      (setf plugin
+            (ailh-runtime:make-runtime-capability-plugin
+             :id :ap504/legacy-capability
+             :capability-id :ap504/legacy
+             :factory (lambda (context)
+                        (declare (ignore context))
+                        :ready))))
+    (is (typep condition
+               'ailh-runtime:runtime-capability-plugin-deprecated))
+    (is (eq :ap504/legacy-capability
+            (ailh-runtime:runtime-capability-plugin-deprecated-plugin-id
+             condition)))
+    (is (eq :ap504/legacy
+            (ailh-runtime:runtime-capability-plugin-deprecated-capability-id
+             condition)))
+    (let* ((warnings (ailh-kernel:plugin-deprecation-diagnostics plugin))
+           (warning (first warnings)))
+      (is (= 1 (length warnings)))
+      (is (eq :deprecation/runtime-capability-plugin (getf warning :code)))
+      (is (eq :deprecated-runtime-capability-plugin (getf warning :issue)))
+      (is (eq :warning (getf warning :severity)))
+      (is (eq :ap6-06 (getf warning :removal-task)))
+      (is (eq :ap504/legacy-capability (getf warning :plugin-id)))
+      (is (eq :ap504/legacy (getf warning :capability-id)))
+      (is (search "kernel service contract" (getf warning :replacement)))
+      (is (search "AP5-04 through AP6-06"
+                  (getf warning :migration-window))))
+    (let* ((descriptor
+             (ailh-kernel:make-plugin-descriptor
+              :id :ap504/legacy-capability
+              :system "ailh-runtime"
+              :factory
+              (lambda (&rest initargs)
+                (declare (ignore initargs))
+                (handler-bind
+                    ((ailh-runtime:runtime-capability-plugin-deprecated
+                       #'muffle-warning))
+                  (ailh-runtime:make-runtime-capability-plugin
+                   :id :ap504/legacy-capability
+                   :capability-id :ap504/legacy
+                   :factory (lambda (context)
+                              (declare (ignore context))
+                              :ready))))))
+           (tree
+             (list :schema-version 1
+                   :plugin-bundles '()
+                   :disabled-plugin-bundles '()
+                   :trusted-plugins '()
+                   :rows
+                   (list (list :id :ap504/legacy-row
+                               :plugin :ap504/legacy-capability
+                               :config nil
+                               :disabled nil
+                               :replace nil
+                               :active-p t
+                               :bundles '()
+                               :sources '()))
+                   :issues nil))
+           (host
+             (ailh-boot:make-bootstrap-host
+              :catalog (ailh-kernel:make-plugin-catalog
+                        :descriptors (list descriptor))
+              :profile-plugin-tree tree)))
+      (unwind-protect
+           (progn
+             (ailh-boot:bootstrap-activate-plugin-tree host :start nil)
+             (let* ((report
+                      (ailh-boot:bootstrap-host-diagnostics
+                       host :stage :inspect))
+                    (warnings (getf report :warnings))
+                    (warning
+                      (find :deprecation/runtime-capability-plugin warnings
+                            :key (lambda (entry) (getf entry :code))
+                            :test #'eq)))
+               (is (getf report :ok))
+               (is (null (getf report :issues)))
+               (is (not (null warning)))
+               (is (eq :ap504/legacy-capability (getf warning :plugin-id)))
+               (is (member :deprecation/runtime-capability-plugin
+                           (getf report :warning-summary)))
+               (is (equal warnings (getf report :deprecations)))))
+        (ailh-boot:bootstrap-shutdown host)))))

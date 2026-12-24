@@ -8940,3 +8940,69 @@ health.
   edges, 0 cycles, 55 contracts (23 protected). Exports grow by 7 (control
   224 to 229; protocols 45 to 47; total 5895) across 450 source files and
   124782 production lines, with 0 boundary/service-contract violations.
+
+
+## ADR-0176: Compatibility adapters emit deprecation diagnostics with a defined migration window
+
+**Status:** Accepted (AP5-04)
+
+**Context:** The All-Plugin migration keeps legacy profiles, plugin-directory
+auto-loading, and the runtime capability bridge compatible through AP5, but
+operators and plugin authors need actionable warnings, stable diagnostic codes,
+and explicit removal criteria instead of silent legacy behavior or surprise
+breakage. The compatibility matrix already classifies these surfaces as
+Adapted and allows warning-only deprecation diagnostics without failing boot.
+
+**Decision:**
+
+1. Add capability-free deprecation support in `ailh-boot`
+   (`src/boot/deprecation.lisp`) with stable warning codes
+   `:deprecation/profile-field`, `:deprecation/plugin-directory`, and
+   `:deprecation/runtime-capability-plugin`, per-field replacement/migration
+   guidance (`+bootstrap-legacy-profile-field-migrations+`), and an exported
+   `bootstrap-deprecation-policy` (status `:deprecated`, starts at AP5-04,
+   earliest removal at AP6-06, migration window through AP6-06 plus one minor
+   release, removal conditions, documentation link).
+2. Profile composition records warnings from non-default explicit layers only
+   (so default `:bundles` does not produce false positives) on
+   `bootstrap-profile` and management `profile-composition`; dumps include
+   `:deprecations`. Host construction carries profile deprecations, detects
+   host plugin-directory compatibility use, and includes plugin-supplied
+   deprecation diagnostics from the new kernel extension point
+   `plugin-deprecation-diagnostics`. `bootstrap-host-diagnostics` adds
+   `:warnings`/`:deprecations`, `:warning-summary`, and `:deprecation-policy`
+   while keeping `:ok`, `:code`, `:issues`, `:summary`, and fail-fast behavior
+   driven only by fatal issues. Health reports, plugin doctor reports, CLI
+   `diagnostics summary`, and `--dump-config` surface the same warning
+   guidance; legacy inputs continue to boot and translate through the existing
+   compatibility adapters.
+3. Mark `runtime-capability-plugin`/`make-runtime-capability-plugin` deprecated
+   in place: construction signals the structured warning condition
+   `runtime-capability-plugin-deprecated` (with `muffle-warning` recovery) and
+   the plugin implements `plugin-deprecation-diagnostics` with service-contract
+   migration guidance. Kernel export budget increases by one (420 to 421) for
+   the generic function; services budget remains 190.
+4. Add `examples/profiles/plugin-tree.sexp.example` as the new-composition
+   template and preserve shipped examples during the migration window; AP5-05
+   migrates the remaining examples/docs. Tests cover legacy profile guidance,
+   policy/removal conditions, host/health/CLI surfaces, zero warnings for
+   `:plugins` profiles, shipped-example diagnostics, and runtime capability
+   plugin warnings.
+5. Removal requires all policy conditions: examples/docs migrated, every
+   legacy field has a tested replacement, service-contract replacement for the
+   capability bridge, zero warnings for shipped examples, no dependence on
+   legacy plugin-directory loading, and recorded ADR/matrix/release/migration
+   plus a versioned breaking change.
+
+**Consequences:**
+
+- Existing profiles and plugins still boot; deprecation guidance is visible and
+  machine-readable without changing existing fatal diagnostics or exit codes.
+- Metadata is additive: new profile/host diagnostics fields, one kernel
+  generic export, and runtime condition accessors; no package edges or service
+  contracts change. Metrics become 39 packages, 217 edges, 0 cycles, 5908
+  exports (`ailh-boot` 146, `ailh-kernel` 421, `ailh-runtime` 180,
+  `ailh-management` 62), 451 source files, and 125210 lines; service contracts
+  remain 55 (55 active, 23 protected).
+- Users get a concrete migration template and replacement snippets; future
+  removal is gated on explicit criteria rather than ad hoc deletion.

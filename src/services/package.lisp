@@ -81,6 +81,7 @@
                 #:profile-composition-effective
                 #:profile-composition-plugin-tree
                 #:profile-composition-plugin-tree-explicit-p
+                #:profile-composition-deprecations
                 #:profile-composition-path
                 #:profile-composition-base-directory
                 #:read-safe-profile-file

@@ -105,7 +105,9 @@
          (builtin-catalog (%service-core-plugin-catalog service))
          (bootstrap-diagnostics
            (%service-bootstrap-host-diagnostics service :doctor))
-         (bootstrap-issues (%service-bootstrap-issues bootstrap-diagnostics)))
+         (bootstrap-issues (%service-bootstrap-issues bootstrap-diagnostics))
+         (bootstrap-warnings
+           (copy-tree (getf bootstrap-diagnostics :warnings))))
     (if id
         (let* ((why (plugin-why store id :kernel kernel
                                 :builtin-catalog builtin-catalog))
@@ -117,12 +119,14 @@
           (list :ok (null issues)
                 :plugins (list why)
                 :issues issues
+                :warnings bootstrap-warnings
                 :bootstrap-diagnostics bootstrap-diagnostics))
         (let* ((report (plugin-doctor store :kernel kernel
                                       :builtin-catalog builtin-catalog))
                (issues (append (getf report :issues) bootstrap-issues)))
           (setf (getf report :ok) (null issues)
                 (getf report :issues) issues
+                (getf report :warnings) bootstrap-warnings
                 (getf report :bootstrap-diagnostics) bootstrap-diagnostics)
           report))))
 

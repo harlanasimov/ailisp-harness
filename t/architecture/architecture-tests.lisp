@@ -2666,3 +2666,66 @@
     (is (search "application-service-bootstrap-host" services-management))
     (is (search "plugin-tree" services-management))
     (is (probe-file (merge-pathnames "docs/architecture-decisions.md" root)))))
+
+(test ap5-compatibility-deprecation-boundaries
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (boot-asd (%m29-read-file "ailh-boot.asd"))
+         (boot-package (%m29-read-file "src/boot/package.lisp"))
+         (boot-deprecation (%m29-read-file "src/boot/deprecation.lisp"))
+         (boot-diagnostics (%m29-read-file "src/boot/diagnostics.lisp"))
+         (boot-profile (%m29-read-file "src/boot/profile.lisp"))
+         (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
+         (kernel-plugin (%m29-read-file "src/kernel/plugin.lisp"))
+         (kernel-package (%m29-read-file "src/kernel/package.lisp"))
+         (runtime-capabilities (%m29-read-file "src/runtime/capabilities.lisp"))
+         (management-profile (%m29-read-file "src/management/profile.lisp"))
+         (management-health (%m29-read-file "src/management/health.lisp"))
+         (services-profile (%m29-read-file "src/services/profile.lisp"))
+         (cli-reports (%m29-read-file "src/cli/reports.lisp"))
+         (configuration (%m29-read-file "docs/configuration.md"))
+         (example (%m29-read-file
+                   "examples/profiles/plugin-tree.sexp.example")))
+    (is (search "\"deprecation\"" boot-asd))
+    (dolist (symbol '("#:+bootstrap-deprecation-codes+"
+                      "#:bootstrap-deprecation-code-p"
+                      "#:+bootstrap-deprecation-migration-window+"
+                      "#:+bootstrap-deprecation-removal-conditions+"
+                      "#:+bootstrap-deprecation-policy+"
+                      "#:bootstrap-deprecation-policy"
+                      "#:bootstrap-profile-deprecations"
+                      "#:bootstrap-host-deprecations"))
+      (is (search symbol boot-package)
+          "boot package must export deprecation API ~A" symbol))
+    (dolist (code '(":deprecation/profile-field"
+                    ":deprecation/plugin-directory"
+                    ":deprecation/runtime-capability-plugin"))
+      (is (search code boot-deprecation)
+          "boot deprecation diagnostics must define ~A" code))
+    (is (search "+bootstrap-legacy-profile-field-migrations+" boot-deprecation))
+    (is (search "removal-conditions" boot-deprecation))
+    (is (search "migration-window" boot-deprecation))
+    (is (search ":warnings" boot-diagnostics))
+    (is (search ":deprecation-policy" boot-diagnostics))
+    (is (search "bootstrap-host-deprecations" boot-diagnostics))
+    (is (search ":deprecations" boot-profile))
+    (is (search "resolved-deprecations" boot-bootstrap))
+    (is (search "plugin-deprecation-diagnostics" kernel-plugin))
+    (is (search "#:plugin-deprecation-diagnostics" kernel-package))
+    (is (search "runtime-capability-plugin-deprecated" runtime-capabilities))
+    (is (search "plugin-deprecation-diagnostics" runtime-capabilities))
+    (is (search "profile-composition-deprecations" management-profile))
+    (is (search ":deprecations" management-profile))
+    (is (search ":warnings" management-health))
+    (is (search "profile-composition-deprecations" services-profile))
+    (is (search "Deprecation warnings" cli-reports))
+    (is (search "## Deprecations and migration window" configuration))
+    (is (search "runtime-capability-plugin" configuration))
+    (is (search "Removal conditions" configuration))
+    (is (search ":plugins" example))
+    (is (search ":plugin-bundles" example))
+    (dolist (legacy '(":providers" ":mcp-servers" ":context"
+                      ":bundles" ":plugin-directory"))
+      (is (not (search legacy example))
+          "new plugin-tree example must not use legacy field ~A" legacy))
+    (is (probe-file (merge-pathnames "examples/profiles/plugin-tree.sexp.example"
+                                     root)))))

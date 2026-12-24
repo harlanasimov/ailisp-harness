@@ -200,6 +200,8 @@ falls back to memory when no user state directory is available."
          (plugin-tree (profile-composition-plugin-tree composition-object))
          (explicit-plugin-tree-p
            (profile-composition-plugin-tree-explicit-p composition-object))
+         (profile-deprecations
+           (profile-composition-deprecations composition-object))
          (boot-host
            (make-bootstrap-host
             :config composition-object
@@ -207,7 +209,8 @@ falls back to memory when no user state directory is available."
             :profile-path (profile-composition-path composition-object)
             :composition (profile-composition-name composition-object)
             :profile-plugin-tree plugin-tree
-            :plugin-directories plugin-directories))
+            :plugin-directories plugin-directories
+            :deprecations profile-deprecations))
          (context (bootstrap-host-context boot-host))
          (kernel (bootstrap-host-kernel boot-host))
          (plane (compose-host-control-plane))

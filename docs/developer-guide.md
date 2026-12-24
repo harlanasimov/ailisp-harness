@@ -264,7 +264,7 @@ native compatibility tests may use implementation-specific helpers directly.
   `kernel-and-services-export-budgets` in
   `t/architecture/system-boundary-tests.lisp` enforce this, including reviewed
   export ceilings of 420 symbols for `ailh-kernel` and 190 for `ailh-services`
-  (`ailh-boot` currently exports 138 symbols).
+  (`ailh-boot` currently exports 146 symbols).
 - Keep `package.lisp` definitions duplicate-free and canonically formatted:
   `production-package-definitions-are-duplicate-free-and-well-formed` in
   `t/architecture/compliance-tests.lisp` rejects duplicate imports or exports,
@@ -718,6 +718,16 @@ authorization, and management diagnostics. AP2-06 fail-fast changes must cover
 missing services, disabled required plugins/providers, provider/runtime
 incompatibility, bundle errors, partial startup cleanup, and health/doctor/
 config-dump integration in boot, management, and services suites.
+
+Compatibility adapters for legacy profiles, plugin directories, and
+`runtime-capability-plugin` must emit structured deprecation diagnostics
+through `ailh-boot` (`+bootstrap-deprecation-codes+`,
+`bootstrap-deprecation-policy`) or `plugin-deprecation-diagnostics` without
+failing boot. Keep field replacements in
+`src/boot/deprecation.lisp:+bootstrap-legacy-profile-field-migrations+`, update
+the policy/removal conditions and docs in the same change, and add tests
+proving legacy inputs still boot with guidance while new plugin-row profiles
+emit zero warnings.
 
 Services host composition changes must extend `t/services/m29-tests.lisp`
 (`:ailh-services`), covering profile host-service registration and resolution,

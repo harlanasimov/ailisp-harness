@@ -141,7 +141,8 @@
     (when bootstrap-diagnostics
       (dolist (issue (getf bootstrap-diagnostics :issues))
         (push (append (list :kind :bootstrap) (copy-tree issue)) issues)))
-    (let ((sorted (nreverse issues)))
+    (let ((sorted (nreverse issues))
+          (warnings (copy-tree (getf bootstrap-diagnostics :warnings))))
       (list :ok (null sorted)
             :status (if (null sorted) :healthy :degraded)
             :runtime runtime-report
@@ -150,6 +151,11 @@
             :bootstrap bootstrap-diagnostics
             :composition (%composition-health-summary composition)
             :bundles (runtime-bundle-report runtime)
+            :warnings warnings
+            :warning-summary
+            (copy-tree (getf bootstrap-diagnostics :warning-summary))
+            :deprecation-policy
+            (copy-tree (getf bootstrap-diagnostics :deprecation-policy))
             :issues sorted))))
 
 (defun runtime-reload-all (runtime &key (skills t) (mcp t) (lsp t))
@@ -277,9 +283,20 @@
                 (getf (getf report :composition) :composition)
                 (length (getf (getf report :composition) :layers))))
       (when (getf report :bootstrap)
-        (format stream "Bootstrap diagnostics: ~A (~D issue~:P)~%"
+        (format stream "Bootstrap diagnostics: ~A (~D issue~:P, ~D deprecation warning~:P)~%"
                 (if (getf (getf report :bootstrap) :ok) "ok" "failed")
-                (length (getf (getf report :bootstrap) :issues))))
+                (length (getf (getf report :bootstrap) :issues))
+                (length (getf (getf report :bootstrap) :warnings))))
+      (let ((warnings (or (getf report :warnings)
+                          (getf (getf report :bootstrap) :warnings))))
+        (when warnings
+          (format stream "Deprecation warnings (~D):~%" (length warnings))
+          (dolist (warning warnings)
+            (format stream "  - [~(~A~)] ~A~@[ replacement: ~A~]~@[ removal: ~A~]~%"
+                    (getf warning :code)
+                    (getf warning :message)
+                    (getf warning :replacement)
+                    (getf warning :removal-task)))))
       (if (null (getf report :issues))
           (format stream "Issues: none~%")
           (progn
@@ -342,4 +359,13 @@
                (getf report :replaced-p) (getf report :status)
                (getf report :transaction-status)))
       (t
-       (format stream "~S~%" report)))))
+       (format stream "~S~%" report)))
+    (let ((warnings (and (listp report) (getf report :warnings))))
+      (when warnings
+        (format stream "Deprecation warnings (~D):~%" (length warnings))
+        (dolist (warning warnings)
+          (format stream "  - [~(~A~)] ~A~@[ replacement: ~A~]~@[ removal: ~A~]~%"
+                  (getf warning :code)
+                  (getf warning :message)
+                  (getf warning :replacement)
+                  (getf warning :removal-task)))))))

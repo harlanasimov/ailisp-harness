@@ -91,7 +91,9 @@
                 :reader %profile-plugin-tree)
    (plugin-tree-explicit-p :initarg :plugin-tree-explicit-p
                            :initform nil
-                           :reader %profile-plugin-tree-explicit-p))
+                           :reader %profile-plugin-tree-explicit-p)
+   (deprecations :initarg :deprecations :initform nil
+                 :reader %profile-deprecations))
   (:documentation "Resolved layered profile with effective plist, plugin tree, and provenance."))
 
 (defmethod kernel-configuration-p ((composition profile-composition))
@@ -212,7 +214,14 @@ used by application/profile diagnostics."
                      (ailh-boot:bootstrap-profile-plugin-tree resolved)
                      :plugin-tree-explicit-p
                      (ailh-boot:bootstrap-profile-plugin-tree-explicit-p
-                      resolved)))))
+                      resolved)
+                     :deprecations
+                     (ailh-boot:bootstrap-profile-deprecations resolved)))))
+
+(defun profile-composition-deprecations (composition)
+  "Return deprecation diagnostics detected while composing COMPOSITION."
+  (check-type composition profile-composition)
+  (copy-tree (%profile-deprecations composition)))
 
 (defun profile-composition-dump (composition)
   "Return a safe deterministic dump of COMPOSITION layers and effective values."
@@ -230,7 +239,8 @@ used by application/profile diagnostics."
                                 :values (profile-layer-values layer)))
                         (profile-composition-layers composition))
         :plugin-tree (profile-composition-plugin-tree composition)
-        :effective (profile-composition-effective composition)))
+        :effective (profile-composition-effective composition)
+        :deprecations (profile-composition-deprecations composition)))
 
 (defun default-profile-config-dump (&key (composition :headless))
   "Return the shipped default profile composition dump."

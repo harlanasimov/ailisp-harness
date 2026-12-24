@@ -356,7 +356,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, XDG Base Directory resolution, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, plugin-local config and minimal configuration protocol, events, diagnostics, effects, scopes, services, typed events, transactions, introspection, loader, conditions, error-policy restarts |
-| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, fail-fast boot diagnostics with stable codes, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
+| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, fail-fast boot diagnostics with stable codes, AP5-04 compatibility deprecation diagnostics/migration policy for legacy profile fields, plugin directories, and runtime-capability-plugin, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
@@ -679,7 +679,7 @@ cannot satisfy or pollute a system.
 | --- | --- | --- |
 | `ailh-platform` | `src/kernel/platform/` | Standalone platform system (`ailh-platform.asd`, no ASDF dependencies): injectable platform protocol, native SBCL runtime adapter, fake runtime adapter, clocks/deadlines, locks/atomics/threads, scheduler, cancellation, XDG Base Directory resolution (`xdg.lisp`), and host helper facade |
 | `ailh-kernel` | `src/kernel/` | Standalone minimal plugin kernel depending only on `ailh-platform`: lifecycle, effects/scopes, services, typed events, plugin-local config and minimal configuration protocol, transactions, introspection, loader |
-| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `service-protection`, `core-catalog`, `plugin-tree`, `host`, `diagnostics`, `profile`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, built-in core plugin catalog/manifests/core bundles, protected service contracts/plugin trust validation, fail-fast boot diagnostics, context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
+| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `service-protection`, `core-catalog`, `plugin-tree`, `host`, `deprecation`, `diagnostics`, `profile`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, built-in core plugin catalog/manifests/core bundles, protected service contracts/plugin trust validation, fail-fast boot diagnostics, compatibility deprecation diagnostics and migration policy (AP5-04), context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
 | `ailh-foundation` | `src/foundation/` | Shared contract bundle depending on `ailh-kernel` and `ailh-platform`: Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
 | `ailh-llm-providers` | `src/llm/providers/` | Standalone concrete-adapter system (`ailh-llm-providers.asd`) depending on `ailh-llm`/foundation/kernel/platform: DeepSeek/OpenAI-compatible HTTP/SSE adapters, credential resolution, provider config/factory, capabilities, diagnostics |
@@ -5363,7 +5363,12 @@ runtime, and capability modules never import it.
   `runtime-capability-registry` and context bindings remain a compatibility
   bridge and fallback for legacy/standalone callers; direct construction
   fallback is used only when a service is absent (explicit partial/empty trees
-  or callers without a service registry). It derives MCP/LSP manager behavior
+  or callers without a service registry). AP5-04 marks
+  `runtime-capability-plugin`/`make-runtime-capability-plugin` deprecated:
+  construction signals the warning condition
+  `runtime-capability-plugin-deprecated`, and
+  `plugin-deprecation-diagnostics` exposes structured warning guidance that
+  bootstrap host diagnostics include for loaded legacy capability plugins. It derives MCP/LSP manager behavior
   and skill/workflow/orchestration wiring from resolved services and starts
   compatibility MCP/LSP managers only when no plugin manager is present.
   Per-server manager errors are isolated and reported by `runtime-diagnostics`;
@@ -5724,7 +5729,17 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   order) with row `:config` as factory initargs and delegates start ordering to
   kernel service/dependency activation. Profiles with explicit plugin-tree keys
   treat that tree as authoritative; older profiles without them keep legacy
-  plugin-directory discovery/loading.
+  plugin-directory discovery/loading and emit warning-only deprecation
+  diagnostics. AP5-04 adds `src/boot/deprecation.lisp` with stable warning
+  codes (`:deprecation/profile-field`, `:deprecation/plugin-directory`,
+  `:deprecation/runtime-capability-plugin`), per-field replacement/migration
+  guidance, `bootstrap-deprecation-policy` (migration window AP5-04 through
+  AP6-06 and removal conditions), profile/host deprecation accessors, and
+  `bootstrap-host-diagnostics` `:warnings`/`:deprecations`/`:warning-summary`/
+  `:deprecation-policy` fields. Warnings do not affect `:ok`, fail-fast, or
+  existing JSON/text diagnostics keys; `--dump-config`, `diagnostics summary`,
+  `health`, and `plugin doctor` surface the guidance without changing legacy
+  input semantics.
 - **Host mode composition and service resolution:** every host mode
   (`:headless`, `:tui`, `:serve`, `:control`, `:socket`, `:acp`, `:sdk`, and
   Emacs/control clients using the control transports) launches through

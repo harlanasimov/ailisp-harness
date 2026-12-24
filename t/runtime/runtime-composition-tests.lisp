@@ -74,13 +74,16 @@
            (let* ((config (r502-runtime-config workspace workspace
                                                :id "r502-plugin"))
                   (context (make-context))
-                  (plugin (make-runtime-capability-plugin
-                           :id :r502-capability-plugin
-                           :name "R5-02 capability plugin"
-                           :capability-id :r502-plugin-capability
-                           :factory (lambda (plugin-context)
-                                      (declare (ignore plugin-context))
-                                      :plugin-ready))))
+                  (plugin (handler-bind
+                              ((ailh-runtime:runtime-capability-plugin-deprecated
+                                 #'muffle-warning))
+                            (make-runtime-capability-plugin
+                             :id :r502-capability-plugin
+                             :name "R5-02 capability plugin"
+                             :capability-id :r502-plugin-capability
+                             :factory (lambda (plugin-context)
+                                        (declare (ignore plugin-context))
+                                        :plugin-ready)))))
              (setf runtime (make-runtime :context context
                                          :config config
                                          :start-managers nil))

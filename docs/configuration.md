@@ -70,7 +70,8 @@ explicit composition override is supplied.
 
 Profiles and patches can describe the plugin tree additively; profiles that do
 not use these keys keep the legacy `:plugin-directory`/
-`:plugin-directories` discovery/loading behavior.
+`:plugin-directories` discovery/loading behavior and emit deprecation warnings
+(see [Deprecations and migration window](#deprecations-and-migration-window)).
 
 - `:plugins` is a list of plugin rows. Row keys:
   `:id` (row id, required; stable merge key), `:plugin` (plugin descriptor id;
@@ -185,6 +186,51 @@ not use these keys keep the legacy `:plugin-directory`/
   configuration keeps precedence over matching plugin defaults through AP5-01;
   when values match, runtime consumes the plugin service objects and otherwise
   retains the direct compatibility fallback.
+
+## Deprecations and migration window
+
+AP5-04 adds compatibility adapters and warning-only deprecation diagnostics
+for legacy composition inputs; existing profiles still boot and keep their
+semantics, but diagnostics report migration guidance. The machine-readable
+policy is exposed by `ailh-boot:bootstrap-deprecation-policy` and attached to
+bootstrap diagnostics as `:deprecation-policy`.
+
+- **Status/migration window:** `:deprecated`, starting at AP5-04, with earliest
+  removal at AP6-06 and at least one published minor release after AP5-04.
+- **Removal conditions:** all shipped examples/templates/docs use `:plugins`
+  rows and `:plugin-bundles`/`:disabled-plugin-bundles`; every legacy field has
+  a tested replacement; a versioned replacement exists for
+  `runtime-capability-plugin`; shipped examples report zero deprecation
+  warnings; no supported workflow depends on legacy plugin-directory
+  auto-loading; removal is recorded in an ADR, compatibility matrix, release
+  notes, migration guide, and versioned breaking change.
+- **Warning codes:** `:deprecation/profile-field`,
+  `:deprecation/plugin-directory`, `:deprecation/runtime-capability-plugin`.
+  Warnings carry `:severity :warning`, `:status :deprecated`, `:field` or
+  `:plugin-id`, `:replacement`, `:migration`, `:migration-window`, and
+  `:removal-task :ap6-06`. Warnings never make diagnostics `:ok` false and never
+  trigger fail-fast startup.
+
+| Legacy input | Deprecation code | Replacement guidance |
+| --- | --- | --- |
+| `:providers`, `:model-routes` | `:deprecation/profile-field` | Provider plugin rows (`:provider/deepseek` / `:provider/openai-compatible`) under `:plugins` with `:plugin-bundles (:core-base :core-providers)`; credential env references only. |
+| `:mcp-servers`, `:lsp-servers` | `:deprecation/profile-field` | `:core/mcp` or `:core/lsp` row with `:config (:servers (...))`, or `:plugin-bundles (:core-base :core-integrations)`. |
+| `:skill-directories`, `:workflow-directories` | `:deprecation/profile-field` | `:core/skills` / `:core/workflow` row `:config` with matching directories. |
+| `:context` | `:deprecation/profile-field` | `:core/context-budgets` and `:core/context-compaction` row configs. |
+| `:web` | `:deprecation/profile-field` | `:core/builtin-tools` row config (the compatibility adapter continues translating `:web` during the migration window). |
+| `:bundles`, `:disabled-bundles` | `:deprecation/profile-field` | `:plugin-bundles`, `:disabled-plugin-bundles`, or disabled `:plugins` rows. |
+| `:plugin-directory`, `:plugin-directories` | `:deprecation/plugin-directory` | Explicit `:plugins` rows (with `:trusted-plugins` for protected services); directories remain only for descriptor discovery during migration. |
+| `runtime-capability-plugin` / `make-runtime-capability-plugin` | `:deprecation/runtime-capability-plugin` | Domain core plugin/`:plugins` row publishing a versioned kernel service contract; construction signals `runtime-capability-plugin-deprecated` warning and host diagnostics report `plugin-deprecation-diagnostics`. |
+
+Deprecation diagnostics are visible in `bootstrap-profile-dump`
+(`:deprecations`), `profile-composition-dump` (`:deprecations`),
+`--dump-config` (`:deprecations` and `:diagnostics :warnings`),
+`bootstrap-host-diagnostics` (`:warnings`/`:deprecations`,
+`:warning-summary`, `:deprecation-policy`), `diagnostics`/`diagnostics summary`,
+`health`, and `plugin doctor`. Per-field replacements are defined in
+`src/boot/deprecation.lisp` (`+bootstrap-legacy-profile-field-migrations+`);
+new profiles should use `examples/profiles/plugin-tree.sexp.example` as the
+starting template.
 
 ## Boot diagnostics and fail-fast output
 

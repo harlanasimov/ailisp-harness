@@ -91,7 +91,8 @@
                 #:core-plugin-catalog-plugin-ids
                 #:core-plugin-descriptor-bundle-ids
                 #:plugin-descriptor-protected-services
-                #:plugin-permission-satisfies-p)
+                #:plugin-permission-satisfies-p
+                #:bootstrap-profile-deprecations)
   (:import-from #:ailh-runtime
                 #:+runtime-default-bundles+
                 #:runtime-bundle-definitions
@@ -130,6 +131,7 @@
    #:profile-composition-effective
    #:profile-composition-plugin-tree
    #:profile-composition-plugin-tree-explicit-p
+   #:profile-composition-deprecations
    #:profile-composition-path
    #:profile-composition-base-directory
    #:profile-composition-name
