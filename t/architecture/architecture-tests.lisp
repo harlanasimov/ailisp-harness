@@ -2030,6 +2030,7 @@
     (dolist (path '("src/foundation/config/schema.lisp"
                     "src/foundation/config/schema-normalizers.lisp"
                     "src/foundation/config/schema-validation.lisp"
+                    "src/services/host-composition.lisp"
                     "src/services/application.lisp"
                     "src/services/application-profile.lisp"
                     "src/services/application-control.lisp"
@@ -2055,6 +2056,8 @@
       (is (> layers-index validation-index))
       (is (> domains-index layers-index)))
     (let ((package-index (search "(:file \"package\")" services-asd))
+          (host-composition-index
+            (search "(:file \"host-composition\")" services-asd))
           (profile-index (search "(:file \"profile\")" services-asd))
           (app-profile-index
             (search "(:file \"application-profile\")" services-asd))
@@ -2072,7 +2075,8 @@
           (human-commands-index
             (search "(:file \"human-commands\")" services-asd)))
       (is (not (null package-index)))
-      (is (> profile-index package-index))
+      (is (> host-composition-index package-index))
+      (is (> profile-index host-composition-index))
       (is (> app-profile-index profile-index))
       (is (> attachments-index app-profile-index))
       (is (> app-index attachments-index))
@@ -2279,6 +2283,93 @@
                                "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"))
       (is (search descriptor-call boot-catalog)
           "built-in catalog must reference the exported factory ~A" descriptor-call))))
+
+(test ap2-host-mode-composition-boundaries
+  (let ((boot-package (%m29-read-file "src/boot/package.lisp"))
+        (boot-conditions (%m29-read-file "src/boot/conditions.lisp"))
+        (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
+        (services-asd (%m29-read-file "ailh-services.asd"))
+        (services-package (%m29-read-file "src/services/package.lisp"))
+        (services-profile (%m29-read-file "src/services/profile.lisp"))
+        (services-application (%m29-read-file "src/services/application.lisp"))
+        (services-application-profile
+          (%m29-read-file "src/services/application-profile.lisp"))
+        (host-composition (%m29-read-file "src/services/host-composition.lisp"))
+        (cli-package (%m29-read-file "src/cli/package.lisp"))
+        (cli-context (%m29-read-file "src/cli/context.lisp"))
+        (cli-source (%m29-read-file "src/cli/cli.lisp")))
+    (dolist (symbol '("#:bootstrap-service-error"
+                      "#:bootstrap-register-service"
+                      "#:bootstrap-unregister-service"
+                      "#:bootstrap-resolve-service"
+                      "#:bootstrap-resolve-services"
+                      "#:bootstrap-service-bound-p"
+                      "#:bootstrap-host-service-ids"
+                      "#:bootstrap-host-mode-services"
+                      "#:bootstrap-mode-required-services"))
+      (is (search symbol boot-package)
+          "boot package must export host service API ~A" symbol))
+    (is (search "bootstrap-service-error" boot-conditions))
+    (is (search "(defun bootstrap-register-service" boot-bootstrap))
+    (is (search "(defun bootstrap-resolve-service" boot-bootstrap))
+    (is (search "(defun bootstrap-launch-mode" boot-bootstrap))
+    (is (search "bootstrap-host-mode-services" boot-bootstrap))
+    (is (search "dispose-effects" boot-bootstrap))
+    (is (search "host-composition" services-asd))
+    (dolist (symbol '("#:close-service-hosts"
+                      "#:application-mode-required-services"
+                      "#:application-service-mode-services"
+                      "#:application-service-resolve-host-service"))
+      (is (search symbol services-package)
+          "services package must export host composition API ~A" symbol))
+    (is (search "bootstrap-register-service" host-composition))
+    (is (search "bootstrap-resolve-service" host-composition))
+    (is (search "(make-control-host" host-composition))
+    (is (search "(defun compose-host-profile-services" host-composition))
+    (is (search "compose-host-profile-services" services-profile))
+    (is (search "compose-host-control-plane" services-profile))
+    (is (search "compose-host-session-backend" services-profile))
+    (is (search "compose-host-runtime" services-profile))
+    (dolist (direct '("(make-control-plane"
+                      "(make-control-host"
+                      "(make-runtime"
+                      "(make-runtime-config"
+                      "(make-file-session-backend"
+                      "(make-memory-session-backend"))
+      (is (not (search direct services-profile))
+          "services/profile must not directly assemble ~A" direct)
+      (is (not (search direct services-application))
+          "services/application must not directly assemble ~A" direct)
+      (is (not (search direct services-application-profile))
+          "services/application-profile must not directly assemble ~A" direct))
+    (is (search "(defun make-profile-control-host" services-application))
+    (is (search "bootstrap-resolve-service" services-application))
+    (is (search "application-mode-required-services" services-application))
+    (is (search "bootstrap-host-mode-services" services-application))
+    (is (search "(apply #'load-headless-profile nil" services-application-profile))
+    (is (search ":composition :headless" services-application-profile))
+    (is (search "#:close-service-hosts" cli-package))
+    (is (search "#:headless-profile-bootstrap-host" cli-package))
+    (is (search "cli-context-owned-hosts" cli-context))
+    (is (search "headless-profile-bootstrap-host" cli-context))
+    (is (search "close-service-hosts" cli-source))
+    (dolist (cli-file '("src/cli/context.lisp"
+                        "src/cli/cli.lisp"
+                        "src/cli/agent-handlers.lisp"
+                        "src/cli/transport-handlers.lisp"))
+      (let ((source (%m29-read-file cli-file)))
+        (dolist (direct '("(make-control-host"
+                          "(make-context"
+                          "(make-kernel"
+                          "(make-runtime"
+                          "(make-headless-profile"))
+          (is (not (search direct source))
+              "CLI entrypoint ~A must not directly assemble ~A"
+              cli-file direct))))
+    (is (search "application-service-launch-mode" (%m29-read-file
+                                                   "src/cli/agent-handlers.lisp")))
+    (is (search "application-service-launch-mode" (%m29-read-file
+                                                   "src/cli/transport-handlers.lisp")))))
 
 (test ap2-plugin-tree-profile-boundaries
   (let ((boot-asd (%m29-read-file "ailh-boot.asd"))

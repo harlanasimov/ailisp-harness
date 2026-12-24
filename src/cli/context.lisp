@@ -17,6 +17,8 @@
    (error-output :initarg :error-output :reader cli-context-error-output)
    (owned-runtimes :initarg :owned-runtimes :initform nil
                    :accessor cli-context-owned-runtimes)
+   (owned-hosts :initarg :owned-hosts :initform nil
+                :accessor cli-context-owned-hosts)
    (track-runtimes-p :initarg :track-runtimes-p :initform t
                      :reader cli-context-track-runtimes-p)
    (interactive-p :initarg :interactive-p :initform nil
@@ -30,7 +32,7 @@
   (:documentation "Explicit execution context for one CLI invocation."))
 
 (defun make-cli-context (&key options profile-override input output error-output
-                              owned-runtimes (track-runtimes-p t)
+                              owned-runtimes owned-hosts (track-runtimes-p t)
                               interactive-p tty-p on-event workspace-root
                               json-mode-p)
   "Create a CLI execution context with the given options."
@@ -41,6 +43,7 @@
                  :output output
                  :error-output error-output
                  :owned-runtimes owned-runtimes
+                 :owned-hosts owned-hosts
                  :track-runtimes-p track-runtimes-p
                  :interactive-p interactive-p
                  :tty-p tty-p
@@ -49,11 +52,18 @@
                  :workspace-root workspace-root))
 
 (defun %resolve-cli-profile (context options)
-  (multiple-value-bind (profile owned-runtime)
-      (resolve-service-profile options (cli-context-profile-override context))
-    (when (and owned-runtime context (cli-context-track-runtimes-p context))
-      (pushnew owned-runtime (cli-context-owned-runtimes context) :test #'eq))
-    profile))
+  (let ((supplied-profile (cli-context-profile-override context)))
+    (multiple-value-bind (profile owned-runtime)
+        (resolve-service-profile options supplied-profile)
+      (when (and owned-runtime context (cli-context-track-runtimes-p context))
+        (pushnew owned-runtime (cli-context-owned-runtimes context) :test #'eq))
+      (when (and context
+                 (null supplied-profile)
+                 (headless-profile-bootstrap-host profile))
+        (pushnew (headless-profile-bootstrap-host profile)
+                 (cli-context-owned-hosts context)
+                 :test #'eq))
+      profile)))
 
 (defun %make-cli-service (context profile &key require-auth)
   (let ((token (or (getf (cli-context-options context) :auth-token)

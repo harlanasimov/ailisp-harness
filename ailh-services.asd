@@ -9,6 +9,7 @@
   :components (
    (:file "package")
    (:file "conditions")
+   (:file "host-composition")
    (:file "profile")
    (:file "application-profile")
    (:file "attachments")

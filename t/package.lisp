@@ -739,7 +739,9 @@
                 #:headless-profile-kernel #:headless-profile-max-turns #:headless-profile-model
                 #:headless-profile-plane #:headless-profile-provider-id #:headless-profile-runtime #:headless-profile-bootstrap-host
                 #:headless-profile-session-backend #:invalid-cli-arguments #:invalid-headless-profile
-                #:load-headless-profile #:make-headless-profile)
+                #:load-headless-profile #:make-headless-profile
+                #:close-service-hosts #:application-mode-required-services
+                #:application-service-mode-services #:application-service-resolve-host-service)
   (:import-from #:ailh-transport
                 #:http-header-value #:http-request-body #:http-request-headers #:http-request-method
                 #:http-request-url #:http-response #:http-transport #:http-transport-error #:http-transport-send

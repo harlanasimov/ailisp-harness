@@ -47,9 +47,9 @@ the current production tree:
 | Production packages | 38 |
 | Package dependency edges | 214 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5547 |
-| Production Lisp source files | 416 |
-| Production Lisp source | 111638 |
+| Total exported symbols | 5564 |
+| Production Lisp source files | 417 |
+| Production Lisp source | 112865 |
 
 ## 3. Per-package export counts
 
@@ -66,7 +66,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-agent` | 266 |
 | `ailh-control` | 224 |
 | `ailh-tools` | 218 |
-| `ailh-services` | 186 |
+| `ailh-services` | 190 |
 | `ailh-platform` | 180 |
 | `ailh-integrations` | 175 |
 | `ailh-security` | 159 |
@@ -250,8 +250,8 @@ external-symbol drift, or foreign re-exports:
 
 | Package | Current exports | Reviewed ceiling |
 | --- | ---: | ---: |
-| `ailh-kernel` | 365 | 365 |
-| `ailh-services` | 183 | 183 |
+| `ailh-kernel` | 411 | 411 |
+| `ailh-services` | 190 | 190 |
 
 The ceilings are upper bounds: a later reduction is allowed, while any new
 export requires an explicit budget review and architecture-test update.
@@ -372,7 +372,7 @@ fails when:
 - the production/example package graph or plugin-manifest dependency graph
   contains a cycle.
 
-Latest baseline (refreshed at AP2-03; originally captured at AP0-03):
+Latest baseline (refreshed at AP2-04; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -388,9 +388,9 @@ Latest baseline (refreshed at AP2-03; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Total exported symbols | 5530 |
-| Production Lisp source files | 415 |
-| Production Lisp source lines | 112400 |
+| Total exported symbols | 5564 |
+| Production Lisp source files | 417 |
+| Production Lisp source lines | 112865 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -435,6 +435,15 @@ profile plugin-row/bundle composition and effective plugin-tree APIs plus
 profile dump/schema integration in management/services: 38 packages, 214 edges,
 0 cycles, 5547 exports, 416 production source files, and 112400 production
 lines; boundary violations remain 0.
+
+AP2-04 adds host service registration/resolution/mode-service APIs to
+`ailh-boot` (exports grow from 91 to 104 across `bootstrap.lisp`,
+`conditions.lisp`, and `package.lisp`), adds `src/services/host-composition.lisp`
+and four `ailh-services` host-composition APIs (exports grow from 186 to 190,
+reviewed ceiling updated to 190), and routes host modes through host service
+resolution with owned-host shutdown cleanup: 38 packages, 214 edges, 0 cycles,
+5564 exports, 417 production source files, and 112865 production lines;
+boundary violations remain 0.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

@@ -4,6 +4,7 @@
                 #:service-error-kind
                 #:service-unknown-session
                 #:+cli-version+
+                #:headless-profile-bootstrap-host
                 #:headless-profile-provider-id
                 #:headless-profile-model
                 #:headless-profile-system-prompt
@@ -15,6 +16,7 @@
                 #:invalid-headless-profile
                 #:resolve-service-profile
                 #:close-service-runtimes
+                #:close-service-hosts
                 #:make-profile-application-service
                 #:application-service-launch-mode
                 #:ensure-application-service

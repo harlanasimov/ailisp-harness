@@ -36,6 +36,27 @@
                      (bootstrap-error-reason condition))))
   (:documentation "Signaled for invalid or unregistered bootstrap host modes."))
 
+(define-condition bootstrap-service-error (bootstrap-error)
+  ((service-id :initarg :service-id :initform nil
+               :reader bootstrap-service-error-service-id)
+   (required-contract-version :initarg :required-contract-version :initform nil
+                              :reader bootstrap-service-error-required-contract-version)
+   (available-contract-version :initarg :available-contract-version :initform nil
+                               :reader bootstrap-service-error-available-contract-version)
+   (mode :initarg :mode :initform nil
+         :reader bootstrap-service-error-mode))
+  (:report (lambda (condition stream)
+             (format stream "Bootstrap host service~@[ ~S~]~@[ for mode ~S~]: ~A"
+                     (bootstrap-service-error-service-id condition)
+                     (bootstrap-service-error-mode condition)
+                     (bootstrap-error-reason condition))
+             (when (or (bootstrap-service-error-required-contract-version condition)
+                       (bootstrap-service-error-available-contract-version condition))
+               (format stream " (required contract ~A, available ~A)"
+                       (bootstrap-service-error-required-contract-version condition)
+                       (bootstrap-service-error-available-contract-version condition)))))
+  (:documentation "Signaled when a bootstrap host service is missing, incompatible, or cannot be resolved."))
+
 (define-condition core-plugin-catalog-error (bootstrap-error)
   ((plugin-id :initarg :plugin-id :initform nil
               :reader core-plugin-catalog-error-plugin-id)

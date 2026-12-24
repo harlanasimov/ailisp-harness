@@ -15,6 +15,7 @@
                 #:kernel-start
                 #:kernel-stop
                 #:kernel-plugins
+                #:kernel-service-registry
                 #:make-kernel-snapshot
                 #:kernel-snapshot-start-order
                 #:kernel-health-check
@@ -51,7 +52,15 @@
                 #:plugin-id
                 #:plugin-status
                 #:plugin-version
-                #:plugin-depends-on)
+                #:plugin-depends-on
+                #:service-registry-register
+                #:service-registry-find
+                #:service-registry-resolve
+                #:service-definition-contract-version
+                #:compare-versions
+                #:effect
+                #:effect-dispose
+                #:dispose-effects)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -92,6 +101,11 @@
    #:bootstrap-state-error-state
    #:bootstrap-mode-error
    #:bootstrap-mode-error-mode
+   #:bootstrap-service-error
+   #:bootstrap-service-error-service-id
+   #:bootstrap-service-error-required-contract-version
+   #:bootstrap-service-error-available-contract-version
+   #:bootstrap-service-error-mode
    #:core-plugin-catalog-error
    #:core-plugin-catalog-error-plugin-id
    #:core-plugin-catalog-error-bundle-id
@@ -164,6 +178,7 @@
    #:bootstrap-host-state
    #:bootstrap-host-mode
    #:bootstrap-host-mode-history
+   #:bootstrap-host-mode-services
    #:bootstrap-load-plugins
    #:bootstrap-load-core-plugin-bundles
    #:bootstrap-activate-plugin-tree
@@ -172,7 +187,14 @@
    #:bootstrap-shutdown-p
    #:bootstrap-plugin-tree
    #:bootstrap-host-health
+   #:bootstrap-register-service
+   #:bootstrap-unregister-service
+   #:bootstrap-resolve-service
+   #:bootstrap-resolve-services
+   #:bootstrap-service-bound-p
+   #:bootstrap-host-service-ids
    #:bootstrap-register-mode
    #:bootstrap-unregister-mode
    #:bootstrap-mode-registered-p
+   #:bootstrap-mode-required-services
    #:bootstrap-launch-mode))

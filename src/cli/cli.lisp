@@ -404,6 +404,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                 (format error-output "ailisp-harness: unexpected error: ~A~%" condition)
                 (finish-output error-output)
                 +exit-error+))))
+      (close-service-hosts (cli-context-owned-hosts context))
       (close-service-runtimes (cli-context-owned-runtimes context)))))
 
 (defun cli-main (&optional arguments)

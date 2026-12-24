@@ -22,8 +22,12 @@
    (state :initform :created :accessor bootstrap-host-state)
    (mode :initform nil :accessor bootstrap-host-mode)
    (mode-history :initform '() :accessor %bootstrap-host-mode-history)
+   (mode-services :initform nil :accessor %bootstrap-host-mode-services)
+   (mode-requirements :initform (make-hash-table :test #'eq)
+                      :reader %bootstrap-host-mode-requirements)
    (mode-launchers :initform (make-hash-table :test #'eq)
                    :reader %bootstrap-host-mode-launchers)
+   (host-services :initform '() :accessor %bootstrap-host-host-services)
    (lock :initform (make-lock :name "bootstrap-host")
          :reader %bootstrap-host-lock))
   (:documentation "Capability-free bootstrap host owning a context, kernel, plugin catalog, plugin tree lifecycle, and host-mode launchers.
@@ -346,9 +350,14 @@ state is marked shut down."
                      (kernel-stop kernel)))
                (error (condition)
                  (setf error-condition condition)))
+          (let ((entries (%bootstrap-host-host-services host)))
+            (setf (%bootstrap-host-host-services host) nil)
+            (dispose-effects
+             (mapcar (lambda (entry) (getf entry :effect)) entries)))
           (with-lock ((%bootstrap-host-lock host))
             (setf (bootstrap-host-state host) :shutdown
-                  (bootstrap-host-mode host) nil)))
+                  (bootstrap-host-mode host) nil
+                  (%bootstrap-host-mode-services host) nil)))
         (if error-condition
             (error error-condition)
             host))))
@@ -402,6 +411,204 @@ state is marked shut down."
         :plugin-tree (bootstrap-plugin-tree host)
         :kernel-health (kernel-health-check (bootstrap-host-kernel host))))
 
+(defun %bootstrap-service-contract-version-compatible-p (available required)
+  (and (stringp available)
+       (stringp required)
+       (%valid-dotted-version-p available)
+       (%valid-dotted-version-p required)
+       (let* ((available-dot (position #\. available))
+              (required-dot (position #\. required))
+              (available-major (parse-integer
+                                (if available-dot
+                                    (subseq available 0 available-dot)
+                                    available)))
+              (required-major (parse-integer
+                               (if required-dot
+                                   (subseq required 0 required-dot)
+                                   required))))
+         (and (= available-major required-major)
+              (>= (compare-versions available required) 0)))))
+
+(defun %normalize-bootstrap-service-specs (services)
+  "Normalize SERVICE specifications into (:ID ... :CONTRACT-VERSION ...) entries.
+
+SERVICES may be NIL or a list of service id symbols optionally followed by a
+required contract version string (for example (:HOST/RUNTIME \"1.0\"
+:HOST/SESSION-BACKEND)). Version NIL or omitted accepts any contract version."
+  (unless (or (null services) (listp services))
+    (error 'bootstrap-service-error
+           :reason (format nil "Service specifications must be a list, got ~S."
+                           services)))
+  (let ((remaining (copy-list services))
+        (seen '())
+        (specs '()))
+    (loop while remaining
+          for id = (pop remaining)
+          do (unless (and id (symbolp id))
+               (error 'bootstrap-service-error
+                      :reason (format nil "Service specification id must be a non-nil symbol, got ~S."
+                                      id)))
+             (when (member id seen :test #'eq)
+               (error 'bootstrap-service-error
+                      :service-id id
+                      :reason "Duplicate service specification."))
+             (push id seen)
+             (let ((version nil))
+               (when (and remaining
+                          (or (stringp (first remaining))
+                              (null (first remaining))))
+                 (setf version (pop remaining)))
+               (push (list :id id :contract-version version) specs)))
+    (nreverse specs)))
+
+(defun %bootstrap-host-service-entry (host service-id)
+  (find service-id (%bootstrap-host-host-services host)
+        :key (lambda (entry) (getf entry :id))
+        :test #'eq))
+
+(defun bootstrap-host-service-ids (host)
+  "Return service ids registered on HOST through the bootstrap service API."
+  (check-type host bootstrap-host)
+  (mapcar (lambda (entry) (getf entry :id))
+          (copy-list (%bootstrap-host-host-services host))))
+
+(defun bootstrap-service-bound-p (host service-id)
+  "Return true when SERVICE-ID is bound in HOST's kernel service registry."
+  (check-type host bootstrap-host)
+  (not (null (service-registry-find (kernel-service-registry
+                                     (bootstrap-host-kernel host))
+                                    service-id))))
+
+(defun bootstrap-register-service
+    (host service-id &key (value nil value-supplied-p)
+                         factory dependencies inject
+                         (scope :singleton) (contract-version "1.0")
+                         owner replace)
+  "Register SERVICE-ID in HOST's kernel service registry and return its effect.
+
+The service definition is resolved through the kernel service registry, so
+mode launchers and plugins can inject it. VALUE supplies a constant service;
+FACTORY is called with (DEPENDENCY-PLIST CONTEXT). Exactly one is required,
+matching SERVICE-REGISTRY-REGISTER. REPLACE true replaces a service previously
+registered through this bootstrap host API; replacing a service owned by a
+plugin is rejected."
+  (check-type host bootstrap-host)
+  (%bootstrap-require-active host 'bootstrap-register-service)
+  (%bootstrap-require-not-failed host 'bootstrap-register-service)
+  (unless (and service-id (symbolp service-id))
+    (error 'bootstrap-service-error
+           :service-id service-id
+           :reason "Bootstrap host service id must be a non-nil symbol."))
+  (unless (%valid-dotted-version-p contract-version)
+    (error 'bootstrap-service-error
+           :service-id service-id
+           :reason (format nil "Service contract version must be a dotted numeric string, got ~S."
+                           contract-version)))
+  (let* ((registry (kernel-service-registry (bootstrap-host-kernel host)))
+         (existing (service-registry-find registry service-id))
+         (entry (%bootstrap-host-service-entry host service-id)))
+    (when existing
+      (unless replace
+        (error 'bootstrap-service-error
+               :service-id service-id
+               :reason "Service is already bound in the bootstrap host kernel registry."))
+      (unless entry
+        (error 'bootstrap-service-error
+               :service-id service-id
+               :reason "Cannot replace a service not registered through the bootstrap host."))
+      (setf (%bootstrap-host-host-services host)
+            (remove entry (%bootstrap-host-host-services host) :test #'eq))
+      (effect-dispose (getf entry :effect)))
+    (let* ((arguments
+             (append (list :dependencies dependencies
+                           :inject inject
+                           :factory factory
+                           :scope scope
+                           :owner owner
+                           :contract-version contract-version)
+                     (when value-supplied-p
+                       (list :value value))))
+           (effect
+             (apply #'service-registry-register registry service-id arguments)))
+      (setf (%bootstrap-host-host-services host)
+            (append (%bootstrap-host-host-services host)
+                    (list (list :id service-id :effect effect))))
+      effect)))
+
+(defun bootstrap-unregister-service (host service-id)
+  "Unregister a host-registered service SERVICE-ID from HOST and return true when removed."
+  (check-type host bootstrap-host)
+  (%bootstrap-require-active host 'bootstrap-unregister-service)
+  (let ((entry (%bootstrap-host-service-entry host service-id)))
+    (when entry
+      (setf (%bootstrap-host-host-services host)
+            (remove entry (%bootstrap-host-host-services host) :test #'eq))
+      (effect-dispose (getf entry :effect))
+      t)))
+
+(defun %bootstrap-resolve-service-or-error
+    (host service-id contract-version mode)
+  (let* ((registry (kernel-service-registry (bootstrap-host-kernel host)))
+         (definition (service-registry-find registry service-id)))
+    (unless definition
+      (error 'bootstrap-service-error
+             :service-id service-id
+             :required-contract-version contract-version
+             :mode mode
+             :reason "Service is not registered."))
+    (let ((available (service-definition-contract-version definition)))
+      (when (and contract-version
+                 (not (%bootstrap-service-contract-version-compatible-p
+                       available contract-version)))
+        (error 'bootstrap-service-error
+               :service-id service-id
+               :required-contract-version contract-version
+               :available-contract-version available
+               :mode mode
+               :reason "Service contract version is incompatible.")))
+    (handler-case
+        (service-registry-resolve registry service-id
+                                  :context (bootstrap-host-context host))
+      (bootstrap-service-error (condition)
+        (error condition))
+      (error (condition)
+        (error 'bootstrap-service-error
+               :service-id service-id
+               :required-contract-version contract-version
+               :mode mode
+               :reason (format nil "Service resolution failed: ~A" condition))))))
+
+(defun bootstrap-resolve-service (host service-id &key contract-version)
+  "Resolve SERVICE-ID from HOST's kernel service registry.
+
+Signals BOOTSTRAP-SERVICE-ERROR when missing, contract-incompatible, or when
+resolution fails."
+  (check-type host bootstrap-host)
+  (%bootstrap-require-active host 'bootstrap-resolve-service)
+  (%bootstrap-require-not-failed host 'bootstrap-resolve-service)
+  (%bootstrap-resolve-service-or-error host service-id contract-version nil))
+
+(defun %bootstrap-resolve-normalized-services (host specs mode)
+  (loop for spec in specs
+        append (list (getf spec :id)
+                     (%bootstrap-resolve-service-or-error
+                      host (getf spec :id)
+                      (getf spec :contract-version)
+                      mode))))
+
+(defun bootstrap-resolve-services (host services &key mode)
+  "Resolve SERVICES specifications through HOST and return a service-id/value plist."
+  (check-type host bootstrap-host)
+  (%bootstrap-require-active host 'bootstrap-resolve-services)
+  (%bootstrap-require-not-failed host 'bootstrap-resolve-services)
+  (%bootstrap-resolve-normalized-services
+   host (%normalize-bootstrap-service-specs services) mode))
+
+(defun bootstrap-host-mode-services (host)
+  "Return the service plist resolved for HOST's most recent mode launch."
+  (check-type host bootstrap-host)
+  (copy-tree (%bootstrap-host-mode-services host)))
+
 (defun %normalize-bootstrap-mode (mode)
   (cond
     ((keywordp mode) mode)
@@ -414,14 +621,17 @@ state is marked shut down."
             :mode mode
             :reason "Mode must be a non-nil symbol, keyword, or non-empty string."))))
 
-(defun bootstrap-register-mode (host mode launcher &key replace)
+(defun bootstrap-register-mode (host mode launcher &key replace services)
   "Register LAUNCHER for MODE on HOST and return LAUNCHER.
 
-LAUNCHER is called as (LAUNCHER HOST ARGUMENTS). Existing registrations signal
-BOOTSTRAP-MODE-ERROR unless REPLACE is true."
+LAUNCHER is called as (LAUNCHER HOST ARGUMENTS). SERVICES declares service
+specifications resolved through the host before the launcher runs. Existing
+registrations signal BOOTSTRAP-MODE-ERROR unless REPLACE is true."
   (check-type host bootstrap-host)
   (%bootstrap-require-active host 'bootstrap-register-mode)
-  (let ((normalized (%normalize-bootstrap-mode mode)))
+  (let ((normalized (%normalize-bootstrap-mode mode))
+        (normalized-services
+          (%normalize-bootstrap-service-specs services)))
     (unless (or (functionp launcher)
                 (and (symbolp launcher) (fboundp launcher)))
       (error 'bootstrap-mode-error
@@ -435,17 +645,28 @@ BOOTSTRAP-MODE-ERROR unless REPLACE is true."
                  :mode normalized
                  :reason "Mode is already registered."))
         (setf (gethash normalized (%bootstrap-host-mode-launchers host))
-              launcher)))
+              launcher
+              (gethash normalized (%bootstrap-host-mode-requirements host))
+              normalized-services)))
     launcher))
 
-(defun bootstrap-unregister-mode (host mode)
-  "Remove MODE from HOST's mode launchers, returning true when removed."
+(defun bootstrap-mode-required-services (host mode)
+  "Return MODE's registered service specifications on HOST."
   (check-type host bootstrap-host)
   (let ((normalized (%normalize-bootstrap-mode mode)))
     (with-lock ((%bootstrap-host-lock host))
-      (let ((launchers (%bootstrap-host-mode-launchers host)))
+      (copy-tree (gethash normalized (%bootstrap-host-mode-requirements host))))))
+
+(defun bootstrap-unregister-mode (host mode)
+  "Remove MODE from HOST's mode launchers and requirements, returning true when removed."
+  (check-type host bootstrap-host)
+  (let ((normalized (%normalize-bootstrap-mode mode)))
+    (with-lock ((%bootstrap-host-lock host))
+      (let ((launchers (%bootstrap-host-mode-launchers host))
+            (requirements (%bootstrap-host-mode-requirements host)))
         (when (nth-value 1 (gethash normalized launchers))
           (remhash normalized launchers)
+          (remhash normalized requirements)
           t)))))
 
 (defun bootstrap-mode-registered-p (host mode)
@@ -455,13 +676,17 @@ BOOTSTRAP-MODE-ERROR unless REPLACE is true."
     (with-lock ((%bootstrap-host-lock host))
       (and (gethash normalized (%bootstrap-host-mode-launchers host)) t))))
 
-(defun bootstrap-launch-mode (host mode &key launcher arguments)
+(defun bootstrap-launch-mode
+    (host mode &key launcher arguments (services nil services-supplied-p))
   "Launch host MODE through HOST and return the launcher's values.
 
 LAUNCHER defaults to the mode registered with BOOTSTRAP-REGISTER-MODE and is
-called as (LAUNCHER HOST ARGUMENTS). HOST's current mode and chronological
-mode history are updated for the duration of the launch; a failing launcher
-restores the previous mode before re-signaling."
+called as (LAUNCHER HOST ARGUMENTS). SERVICES overrides the mode's registered
+service specifications; each service is resolved through the host and exposed
+via BOOTSTRAP-HOST-MODE-SERVICES while the launcher runs. HOST's current mode
+and chronological mode history are updated for the duration of the launch; a
+failing launcher or service resolution restores the previous mode before
+re-signaling."
   (check-type host bootstrap-host)
   (%bootstrap-require-active host 'bootstrap-launch-mode)
   (%bootstrap-require-not-failed host 'bootstrap-launch-mode)
@@ -470,7 +695,16 @@ restores the previous mode before re-signaling."
            (or launcher
                (with-lock ((%bootstrap-host-lock host))
                  (gethash normalized (%bootstrap-host-mode-launchers host)))))
-         (previous-mode nil))
+         (service-specs
+           (if services-supplied-p
+               (%normalize-bootstrap-service-specs services)
+               (bootstrap-mode-required-services host normalized)))
+         (resolved-services
+           (when service-specs
+             (%bootstrap-resolve-normalized-services
+              host service-specs normalized)))
+         (previous-mode nil)
+         (previous-services nil))
     (unless (or (functionp effective-launcher)
                 (and (symbolp effective-launcher)
                      (fboundp effective-launcher)))
@@ -479,13 +713,16 @@ restores the previous mode before re-signaling."
              :reason "No mode launcher is registered or supplied."))
     (with-lock ((%bootstrap-host-lock host))
       (setf previous-mode (bootstrap-host-mode host)
-            (bootstrap-host-mode host) normalized)
+            previous-services (%bootstrap-host-mode-services host)
+            (bootstrap-host-mode host) normalized
+            (%bootstrap-host-mode-services host) resolved-services)
       (push normalized (%bootstrap-host-mode-history host)))
     (handler-case
         (funcall effective-launcher host arguments)
       (error (condition)
         (with-lock ((%bootstrap-host-lock host))
-          (setf (bootstrap-host-mode host) previous-mode)
+          (setf (bootstrap-host-mode host) previous-mode
+                (%bootstrap-host-mode-services host) previous-services)
           (setf (%bootstrap-host-mode-history host)
                 (rest (%bootstrap-host-mode-history host))))
         (error condition)))))

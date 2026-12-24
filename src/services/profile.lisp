@@ -32,8 +32,8 @@
                                    context
                                    kernel
                                    bootstrap-host
-                                   (plane (make-control-plane))
-                                   (session-backend (make-memory-session-backend))
+                                   (plane nil plane-supplied-p)
+                                   (session-backend nil session-backend-supplied-p)
                                    runtime
                                    runtime-config
                                    auth-token
@@ -56,8 +56,6 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
   (when bootstrap-host (check-type bootstrap-host bootstrap-host))
   (when context (check-type context context))
   (when kernel (check-type kernel kernel))
-  (check-type plane control-plane)
-  (check-type session-backend session-backend)
   (when (and auth-token (not (stringp auth-token)))
     (error 'invalid-headless-profile
            :reason "Headless profile auth token must be NIL or a string."))
@@ -103,22 +101,34 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
     (when (and kernel (not (eq kernel resolved-kernel)))
       (error 'invalid-headless-profile
              :reason "Headless profile kernel must match its bootstrap host kernel."))
-    (when (and resolved-kernel (null (control-kernel-ids plane)))
-      (control-kernel-register plane :main resolved-kernel))
-    (let* ((effective-runtime
+    (let* ((resolved-plane
+             (if plane-supplied-p plane (compose-host-control-plane)))
+           (resolved-session-backend
+             (if session-backend-supplied-p
+                 session-backend
+                 (compose-host-session-backend nil)))
+           (effective-runtime
              (or runtime
                  (and (null runtime-config) (context-runtime resolved-context))
-                 (make-runtime :context resolved-context
-                               :config (or runtime-config
-                                           (make-runtime-config :id id))))))
+                 (compose-host-runtime resolved-context
+                                       :config runtime-config
+                                       :id id))))
+      (check-type resolved-plane control-plane)
+      (check-type resolved-session-backend session-backend)
       (check-type effective-runtime runtime)
+      (when (and resolved-kernel (null (control-kernel-ids resolved-plane)))
+        (control-kernel-register resolved-plane :main resolved-kernel))
+      (compose-host-profile-services host
+                                     :runtime effective-runtime
+                                     :session-backend resolved-session-backend
+                                     :control-plane resolved-plane)
       (make-instance 'headless-profile
                      :id id
                      :context resolved-context
                      :kernel resolved-kernel
                      :bootstrap-host host
-                     :plane plane
-                     :session-backend session-backend
+                     :plane resolved-plane
+                     :session-backend resolved-session-backend
                      :runtime effective-runtime
                      :auth-token auth-token
                      :provider-id provider-id
@@ -196,7 +206,7 @@ falls back to memory when no user state directory is available."
             :plugin-directories plugin-directories))
          (context (bootstrap-host-context boot-host))
          (kernel (bootstrap-host-kernel boot-host))
-         (plane (make-control-plane))
+         (plane (compose-host-control-plane))
          (form-session-directory-p
            (%profile-key-present-p form :session-directory))
          (session-dir
@@ -205,12 +215,11 @@ falls back to memory when no user state directory is available."
              (form-session-directory-p (getf form :session-directory))
              (t (%default-session-directory))))
          (session-backend
-           (if session-dir
-               (make-file-session-backend
-                :directory (if (or session-directory-p form-session-directory-p)
-                               (%resolve-profile-directory session-dir base)
-                               session-dir))
-               (make-memory-session-backend)))
+           (compose-host-session-backend
+            (and session-dir
+                 (if (or session-directory-p form-session-directory-p)
+                     (%resolve-profile-directory session-dir base)
+                     session-dir))))
          (providers (getf form :providers))
          (model-routes (getf form :model-routes))
          (provider-id (getf form :provider-id))
@@ -243,8 +252,8 @@ falls back to memory when no user state directory is available."
           (when (null model)
             (setf model (and first-provider (getf first-provider :model))))
           (setf runtime
-                (make-runtime
-                 :context context
+                (compose-host-runtime
+                 context
                  :config (runtime-config-from-profile-plist
                           form :base-directory base :id id
                           :source (or (and (profile-composition-path composition-object)
@@ -253,6 +262,10 @@ falls back to memory when no user state directory is available."
                                       "effective profile"))
                  :mcp-sampling-provider provider-id
                  :mcp-sampling-model model))
+          (compose-host-profile-services boot-host
+                                         :runtime runtime
+                                         :session-backend session-backend
+                                         :control-plane plane)
           (if explicit-plugin-tree-p
               (bootstrap-activate-plugin-tree boot-host :start nil)
               (when plugin-directories

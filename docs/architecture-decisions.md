@@ -7703,3 +7703,74 @@ driven by kernel dependencies/services rather than row order.
 - The production package graph remains 38 packages/214 edges/0 cycles; total
   exports grow to 5547 (91 `ailh-boot` exports) across 416 source files and
   112400 production lines.
+
+
+## ADR-0160: Route host modes through bootstrap host service resolution
+
+**Status:** Accepted (AP2-04)
+
+**Context:** AP2-01 introduced the capability-free bootstrap host and host mode
+registry, and AP2-03 made the effective plugin tree profile-driven. However,
+host modes still assembled control planes, session backends, runtimes, and
+control hosts directly in service entrypoints, CLI fallback profiles bypassed
+layered profile composition, host modes had no declared service requirements
+or host-service resolution path, and CLI cleanup closed runtimes without
+shutting down CLI-owned bootstrap hosts/plugin trees. To complete AP2 host
+composition, modes need to resolve their host capabilities through a stable
+service contract while entrypoints stop constructing capability components
+directly.
+
+**Decision:**
+
+1. Add generic host service APIs to `ailh-boot`
+   (`bootstrap-register-service`, `bootstrap-unregister-service`,
+   `bootstrap-resolve-service`, `bootstrap-resolve-services`,
+   `bootstrap-service-bound-p`, `bootstrap-host-service-ids`) that register
+   services in the kernel service registry with contract-version validation,
+   structured `bootstrap-service-error` diagnostics, duplicate/plugin-ownership
+   rejection, and host-tracked effects. `bootstrap-shutdown` disposes host
+   service effects in reverse registration order after stopping the kernel
+   plugin tree.
+2. Extend host mode registration/launch with service requirements
+   (`bootstrap-register-mode :services`, `bootstrap-mode-required-services`,
+   `bootstrap-host-mode-services`). `bootstrap-launch-mode` resolves declared
+   or overridden service specifications through the host before calling the
+   launcher, exposes the resolved service plist for the active launch, and
+   restores previous mode/history/services on resolution or launcher failure.
+   The boot layer stays capability-free and knows only service ids/contract
+   versions.
+3. Add `src/services/host-composition.lisp` as the single host capability
+   composition module before `services/profile`: it owns control-plane,
+   session-backend, runtime, control-host construction, and idempotent
+   registration of the standard services (`:host/control-plane`,
+   `:host/session-backend`, `:host/runtime`, `:host/control-host-factory`).
+   `make-headless-profile`/`load-headless-profile` compose through these
+   helpers and register host services before plugin-tree activation;
+   `services/application` resolves the control-host factory service instead of
+   calling `make-control-host`, and `application-service-launch-mode` resolves
+   mode requirements through `application-mode-required-services`.
+   `application-service-mode-services`/`application-service-resolve-host-service`
+   expose the resolved services; `close-service-hosts` performs host cleanup.
+4. Route the CLI no-profile fallback through
+   `load-headless-profile nil :composition :headless`, track CLI-owned
+   bootstrap hosts separately from caller-supplied profiles, and shut down
+   owned hosts (reverse-order plugin-tree stop plus host service disposal)
+   before closing owned runtimes. CLI flags, mode names, and exit codes remain
+   unchanged; supplied profile ownership/reuse remains unchanged.
+
+**Consequences:**
+
+- All shipped host modes (headless, TUI, serve, control, socket, ACP, SDK, and
+  Emacs/control clients connected to those control transports) launch through
+  bootstrap host composition and resolved host services.
+- Capability assembly is centralized in `services/host-composition`; CLI and
+  service entrypoints no longer directly construct control hosts, control
+  planes, runtimes, or session backends. `ailh-boot` remains capability-free
+  and depends only on kernel/platform/foundation contracts.
+- Host service effects and the plugin tree are disposed deterministically on
+  shutdown; duplicate service registration or replacing plugin-owned services
+  fails closed.
+- Production package graph remains 38 packages/214 edges/0 cycles;
+  `ailh-boot` exports grow from 91 to 104, `ailh-services` exports grow from
+  186 to 190 (budget updated), total exports are 5564 across 417 source files
+  and 112865 production lines.

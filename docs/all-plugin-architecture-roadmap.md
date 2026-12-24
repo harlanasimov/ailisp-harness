@@ -382,7 +382,7 @@ catalog, then express profile/bundle composition as an inspectable plugin tree.
 | AP2-01 | Introduce a bootstrap host system (working name `ailh-boot`): resolve profiles/bundles/patches, create kernel/context/catalog, boot/shut down the plugin tree, and launch host modes without capability-specific logic. Move bootstrap duties out of `services/profile`. | P0 | L | AP1 | Host depends only on kernel/platform/foundation/protocols; CLI/headless/TUI/control/ACP start through it; capability modules never depend on the host. | Done |
 | AP2-02 | Add a built-in core plugin catalog: built-in descriptors/manifests, source type distinct from external plugin store, duplicate detection, compatibility checks, and core bundle assembly. | P0 | M | AP2-01 | Built-in plugins are discoverable without user plugin directories; conflicts and incompatibilities produce diagnostics; `plugin list/why/doctor` remain compatible. | Done |
 | AP2-03 | Extend the M24 layered profile/bundle/patch model with plugin rows: id, plugin, config, disabled, replace, and service binding; activation is service-driven rather than row-order-driven; `--dump-config` shows the effective plugin tree. | P0 | L | AP2-02, AP1-01 | Profile patches can disable/replace/override core rows; dump output is traceable; existing profiles parse or produce a migration diagnostic. | Done |
-| AP2-04 | Route all host modes (`headless`, `tui`, `serve`, `acp`, Emacs/control) through bootstrap host composition and service resolution; remove direct assembly from entrypoints. | P0 | M | AP2-03 | All shipped modes start; CLI flags and exit codes remain compatible; shutdown disposes the tree in reverse dependency order. | Planned |
+| AP2-04 | Route all host modes (`headless`, `tui`, `serve`, `acp`, Emacs/control) through bootstrap host composition and service resolution; remove direct assembly from entrypoints. | P0 | M | AP2-03 | All shipped modes start; CLI flags and exit codes remain compatible; shutdown disposes the tree in reverse dependency order. | Done |
 | AP2-05 | Define protected/trusted service contracts and plugin permissions for security, execution, approval, policy, and session persistence; require explicit profile authorization for external replacement. | P0 | M | AP2-02 | An untrusted external plugin cannot silently provide or override a protected service; denied attempts fail closed with diagnostics; security tests pass. | Planned |
 | AP2-06 | Add boot fail-fast diagnostics for missing services, disabled required plugins, provider incompatibility, bundle errors, and partial startup; connect them to health/doctor/config dumps with stable error output. | P1 | S | AP2-04 | Failure cases produce deterministic codes and messages; no processes, threads, or scopes leak after failure. | Planned |
 
@@ -490,6 +490,52 @@ Delivered AP2-03:
   dependency-driven start order independent of row order, disabled/excluded
   rows, and explicit-tree precedence; architecture guards enforce the new
   boundaries.
+
+Delivered AP2-04:
+
+- Added generic host service registration/resolution to the capability-free
+  bootstrap host: `bootstrap-register-service`, `bootstrap-unregister-service`,
+  `bootstrap-resolve-service`, `bootstrap-resolve-services`,
+  `bootstrap-service-bound-p`, and `bootstrap-host-service-ids`. Host services
+  live in the kernel service registry with contract-version validation
+  (`bootstrap-service-error` carries service id, required/available contract
+  versions, and mode); duplicate registration and plugin-owned replacement
+  fail closed; host-tracked effects are disposed in reverse order during
+  `bootstrap-shutdown` after the kernel stops the plugin tree.
+- Extended mode launch with service resolution: modes can declare required
+  host services (`bootstrap-register-mode :services`), requirements are
+  inspectable via `bootstrap-mode-required-services`, and
+  `bootstrap-launch-mode` resolves them before invoking the launcher and
+  exposes the resolved plist via `bootstrap-host-mode-services`. Service
+  resolution or launcher failure restores the previous mode, mode history, and
+  mode services.
+- Added `src/services/host-composition.lisp` before `services/profile` to own
+  host capability composition: `compose-host-control-plane`,
+  `compose-host-session-backend`, `compose-host-runtime`,
+  `compose-host-control-host`, and `compose-host-profile-services`.
+  `make-headless-profile`/`load-headless-profile` register standard host
+  services (`:host/control-plane`, `:host/session-backend`, `:host/runtime`,
+  `:host/control-host-factory`) before explicit plugin-tree activation;
+  control host construction is resolved through the factory service.
+- `make-profile-control-host`/`make-profile-application-service` resolve the
+  control-host factory service from the profile host instead of assembling
+  control hosts in `services/application`; `application-service-launch-mode`
+  resolves mode requirements and exposes
+  `application-mode-required-services`, `application-service-mode-services`,
+  and `application-service-resolve-host-service`. The CLI fallback profile now
+  composes through `load-headless-profile nil :composition :headless` instead
+  of directly constructing a headless profile.
+- CLI tracks bootstrap hosts owned by CLI-created profiles separately from
+  supplied profile objects; cleanup shuts down owned hosts (stopping the plugin
+  tree in reverse dependency order and disposing host services) before closing
+  owned runtimes. Supplied profile ownership and repeated CLI invocations
+  remain unchanged.
+- Tests cover host service registration/injection/replacement/contract
+  failures/disposal, mode service resolution overrides and rollback, profile
+  host service resolution across all host modes (`:headless`, `:tui`,
+  `:serve`, `:control`, `:socket`, `:acp`, `:sdk`), reverse dependency-order
+  plugin shutdown, and owned-host cleanup; architecture guards enforce the
+  composition and entrypoint boundaries.
 
 Exit gate AP2:
 

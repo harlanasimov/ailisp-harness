@@ -208,7 +208,7 @@
 
 (defparameter *reviewed-export-budgets*
   '((:ailh-kernel "src/kernel/package.lisp" . 411)
-    (:ailh-services "src/services/package.lisp" . 186)))
+    (:ailh-services "src/services/package.lisp" . 190)))
 
 (test kernel-and-services-export-budgets
   (let ((root (asdf:system-source-directory "ailh")))

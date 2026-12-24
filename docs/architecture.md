@@ -60,9 +60,12 @@ function, or macro. During AP0–AP6, existing layered modules remain valid
 implementation libraries behind plugin wrappers; new code must not add direct
 capability construction in `runtime`, `services`, or consumers. AP2-01
 introduces the capability-free `ailh-boot` bootstrap host system
-(ADR-0157); `services/profile` and CLI mode entry points now launch host modes
+(ADR-0157); `services/profile` and CLI mode entry points launch host modes
 through it. AP2-02 adds the built-in core plugin catalog, descriptor source
-types, duplicate/conflict diagnostics, and core bundle assembly (ADR-0158). Protected
+types, duplicate/conflict diagnostics, and core bundle assembly (ADR-0158).
+AP2-03 adds layered profile plugin rows and the effective plugin tree
+(ADR-0159); AP2-04 routes all host modes through bootstrap host composition and
+host-service resolution with owned-host shutdown cleanup (ADR-0160). Protected
 security/execution/approval/policy/session-persistence contracts and durable
 session composition recording are mandatory target constraints; compatibility
 surfaces remain preserved unless an ADR and migration path change them.
@@ -5461,6 +5464,18 @@ extracted from `ailh-control` in R5-03) plus runtime config/CLI seams:
   kernel service/dependency activation. Profiles with explicit plugin-tree keys
   treat that tree as authoritative; older profiles without them keep legacy
   plugin-directory discovery/loading.
+- **Host mode composition and service resolution:** every host mode
+  (`:headless`, `:tui`, `:serve`, `:control`, `:socket`, `:acp`, `:sdk`, and
+  Emacs/control clients using the control transports) launches through
+  `bootstrap-launch-mode`, which resolves the mode's required host services
+  (`application-mode-required-services`) from the bootstrap host kernel service
+  registry before invoking the mode launcher and exposes them via
+  `bootstrap-host-mode-services`. `services/host-composition.lisp` is the only
+  service module assembling control plane, session backend, runtime, and
+  control host (`compose-host-profile-services`, `compose-host-control-host`);
+  entrypoints delegate to it. CLI profiles created by the CLI own their
+  bootstrap hosts and shut them down before closing owned runtimes on exit;
+  supplied profile objects retain caller-owned lifecycle.
 - **Bundles:** runtime config adds `:bundles`/`:disabled-bundles` with default
   definitions `(:builtin-tools :workspace-instructions :orchestration :mcp :lsp)`. `make-runtime` consults `runtime-config-bundle-enabled-p` before
   registering built-in tools, loading workspace instructions, building

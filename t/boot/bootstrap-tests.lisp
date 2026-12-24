@@ -589,3 +589,148 @@
         (is (eq :missing/plugin
                 (ailh-boot:bootstrap-plugin-tree-error-plugin-id condition)))))
     (ignore-errors (ailh-boot:bootstrap-shutdown host))))
+
+(test bootstrap-host-services-resolve-inject-replace-and-dispose
+  (let ((host (ailh-boot:make-bootstrap-host)))
+    (ailh-boot:bootstrap-register-service
+     host :host/alpha :value 41 :contract-version "1.2")
+    (ailh-boot:bootstrap-register-service
+     host :host/beta
+     :dependencies '(:host/alpha)
+     :inject '(:answer :host/alpha)
+     :factory (lambda (dependencies context)
+                (declare (ignore context))
+                (1+ (getf dependencies :answer)))
+     :scope :transient)
+    (is (equal '(:host/alpha :host/beta)
+               (ailh-boot:bootstrap-host-service-ids host)))
+    (is (ailh-boot:bootstrap-service-bound-p host :host/alpha))
+    (is (= 41 (ailh-boot:bootstrap-resolve-service
+               host :host/alpha :contract-version "1.2")))
+    (is (= 42 (ailh-boot:bootstrap-resolve-service
+               host :host/beta :contract-version "1.0")))
+    (is (equal '(:host/alpha 41 :host/beta 42)
+               (ailh-boot:bootstrap-resolve-services
+                host '(:host/alpha :host/beta))))
+    (is (equal '(:host/alpha 41)
+               (ailh-boot:bootstrap-resolve-services
+                host '(:host/alpha "1.2"))))
+    (signals ailh-boot:bootstrap-service-error
+      (ailh-boot:bootstrap-register-service
+       host :host/alpha :value 99))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-resolve-service
+           host :host/alpha :contract-version "2.0")
+          (fail "Expected contract mismatch."))
+      (ailh-boot:bootstrap-service-error (condition)
+        (is (eq :host/alpha
+                (ailh-boot:bootstrap-service-error-service-id condition)))
+        (is (string= "2.0"
+                     (ailh-boot:bootstrap-service-error-required-contract-version
+                      condition)))
+        (is (string= "1.2"
+                     (ailh-boot:bootstrap-service-error-available-contract-version
+                      condition)))))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-resolve-service host :host/missing)
+          (fail "Expected missing service error."))
+      (ailh-boot:bootstrap-service-error (condition)
+        (is (eq :host/missing
+                (ailh-boot:bootstrap-service-error-service-id condition)))))
+    (ailh-boot:bootstrap-register-service
+     host :host/alpha :value 50 :contract-version "1.2" :replace t)
+    (is (= 50 (ailh-boot:bootstrap-resolve-service host :host/alpha)))
+    (is (ailh-boot:bootstrap-unregister-service host :host/beta))
+    (is (not (ailh-boot:bootstrap-service-bound-p host :host/beta)))
+    (is (null (ailh-boot:bootstrap-unregister-service host :host/beta)))
+    (ailh-boot:bootstrap-shutdown host)
+    (is (null (ailh-boot:bootstrap-host-service-ids host)))
+    (is (null (service-registry-find
+               (kernel-service-registry (ailh-boot:bootstrap-host-kernel host))
+               :host/alpha)))))
+
+(test bootstrap-host-modes-resolve-services-and-roll-back
+  (let* ((host (ailh-boot:make-bootstrap-host))
+         (observed nil))
+    (ailh-boot:bootstrap-register-service
+     host :host/alpha :value :alpha-value :contract-version "1.2")
+    (ailh-boot:bootstrap-register-service
+     host :host/beta :value :beta-value :contract-version "1.0")
+    (ailh-boot:bootstrap-register-mode
+     host :serve
+     (lambda (boot-host arguments)
+       (declare (ignore boot-host arguments))
+       (setf observed (ailh-boot:bootstrap-host-mode-services host))
+       :served)
+     :services '(:host/alpha "1.2" :host/beta))
+    (is (equal '((:id :host/alpha :contract-version "1.2")
+                 (:id :host/beta :contract-version nil))
+               (ailh-boot:bootstrap-mode-required-services host :serve)))
+    (is (eq :served (ailh-boot:bootstrap-launch-mode host :serve)))
+    (is (equal '(:host/alpha :alpha-value :host/beta :beta-value) observed))
+    (is (equal observed (ailh-boot:bootstrap-host-mode-services host)))
+    ;; Explicit :SERVICES overrides the registered requirements.
+    (setf observed nil)
+    (ailh-boot:bootstrap-launch-mode
+     host :serve
+     :services '(:host/beta)
+     :launcher (lambda (boot-host arguments)
+                 (declare (ignore boot-host arguments))
+                 (setf observed (ailh-boot:bootstrap-host-mode-services host))
+                 :override))
+    (is (equal '(:host/beta :beta-value) observed))
+    ;; Missing service resolution fails before changing the current mode.
+    (let ((history (ailh-boot:bootstrap-host-mode-history host)))
+      (handler-case
+          (progn
+            (ailh-boot:bootstrap-launch-mode
+             host :serve :services '(:host/missing))
+            (fail "Expected missing mode service."))
+        (ailh-boot:bootstrap-service-error (condition)
+          (is (eq :host/missing
+                  (ailh-boot:bootstrap-service-error-service-id condition)))
+          (is (eq :serve (ailh-boot:bootstrap-service-error-mode condition)))))
+      (is (equal history (ailh-boot:bootstrap-host-mode-history host)))
+      (is (eq :serve (ailh-boot:bootstrap-host-mode host))))
+    ;; A failing launcher restores mode, history, and resolved mode services.
+    (let ((history (ailh-boot:bootstrap-host-mode-history host))
+          (services (ailh-boot:bootstrap-host-mode-services host)))
+      (signals error
+        (ailh-boot:bootstrap-launch-mode
+         host :broken
+         :services '(:host/alpha)
+         :launcher (lambda (boot-host arguments)
+                     (declare (ignore boot-host arguments))
+                     (error "synthetic mode failure"))))
+      (is (eq :serve (ailh-boot:bootstrap-host-mode host)))
+      (is (equal history (ailh-boot:bootstrap-host-mode-history host)))
+      (is (equal services (ailh-boot:bootstrap-host-mode-services host))))
+    (ailh-boot:bootstrap-shutdown host)))
+
+(test bootstrap-host-shutdown-disposes-plugin-tree-in-reverse-dependency-order
+  (let* ((host (ailh-boot:make-bootstrap-host))
+         (kernel (ailh-boot:bootstrap-host-kernel host))
+         (events (make-event-log))
+         (provider (make-recording-plugin :provider :events events))
+         (consumer (make-recording-plugin :consumer
+                                          :depends-on '(:provider)
+                                          :events events)))
+    (kernel-register-plugin kernel consumer)
+    (kernel-register-plugin kernel provider)
+    (ailh-boot:bootstrap-register-service
+     host :host/plugin-host-service :value :available)
+    (ailh-boot:bootstrap-start host)
+    (is (equal '((:provider . :initialize)
+                 (:provider . :start)
+                 (:consumer . :initialize)
+                 (:consumer . :start))
+               (coerce events 'list)))
+    (setf (fill-pointer events) 0)
+    (ailh-boot:bootstrap-shutdown host)
+    (is (equal '((:consumer . :stop) (:provider . :stop))
+               (coerce events 'list)))
+    (is (null (service-registry-find (kernel-service-registry kernel)
+                                     :host/plugin-host-service)))
+    (is (eq :shutdown (ailh-boot:bootstrap-host-state host)))))

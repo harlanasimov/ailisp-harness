@@ -19,6 +19,7 @@
                 #:bootstrap-host-state
                 #:bootstrap-host-mode
                 #:bootstrap-host-mode-history
+                #:bootstrap-host-mode-services
                 #:bootstrap-load-plugins
                 #:bootstrap-activate-plugin-tree
                 #:bootstrap-start
@@ -26,6 +27,9 @@
                 #:bootstrap-shutdown-p
                 #:bootstrap-plugin-tree
                 #:bootstrap-host-health
+                #:bootstrap-register-service
+                #:bootstrap-resolve-service
+                #:bootstrap-service-bound-p
                 #:bootstrap-launch-mode
                 #:default-core-plugin-catalog
                 #:core-plugin-catalog-descriptors
@@ -293,6 +297,10 @@
    #:resolve-service-profile
    #:resolve-service-session-backend
    #:close-service-runtimes
+   #:close-service-hosts
+   #:application-mode-required-services
+   #:application-service-mode-services
+   #:application-service-resolve-host-service
    ;; Application service facade
    #:application-service
    #:make-application-service

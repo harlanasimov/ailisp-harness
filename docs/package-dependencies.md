@@ -205,7 +205,7 @@ then pruned unused imports and duplicate package definitions, removed the three
 stale package edges above, flattened the control host service files into
 `src/control/host-*.lisp` to eliminate the package-boundary exception, and
 froze the `ailh-kernel` and `ailh-services` export surfaces at 365 and 183
-symbols. The graph now is 38 packages, 214 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution, AP2-01 adds the boot package and services -> boot edge, and AP2-02 adds the management -> boot edge (the kernel/services budget is now 411/186 exports).
+symbols. The graph now is 38 packages, 214 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution, AP2-01 adds the boot package and services -> boot edge, and AP2-02 adds the management -> boot edge (the kernel/services budget is now 411/190 exports).
 
 ## Related documents
 

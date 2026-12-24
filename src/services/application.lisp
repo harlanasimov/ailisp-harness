@@ -72,18 +72,14 @@
     (when (and require-auth (or (null token) (zerop (length token))))
       (error 'invalid-cli-arguments
              :reason "serve requires --auth-token or AILISP_HARNESS_CONTROL_TOKEN."))
-    (let* ((runtime (and profile (headless-profile-runtime profile)))
-           (factory (and runtime (runtime-make-agent-factory runtime))))
-      (if token
-          (make-control-host :plane (headless-profile-plane profile)
-                             :session-backend (headless-profile-session-backend profile)
-                             :context (headless-profile-context profile)
-                             :agent-factory factory
-                             :auth-token token)
-          (make-control-host :plane (headless-profile-plane profile)
-                             :session-backend (headless-profile-session-backend profile)
-                             :context (headless-profile-context profile)
-                             :agent-factory factory)))))
+    (let ((host (and profile (headless-profile-bootstrap-host profile))))
+      (unless host
+        (error 'invalid-headless-profile
+               :reason "A headless profile with a bootstrap host is required to compose a control host."))
+      (let ((builder (bootstrap-resolve-service
+                      host +host-control-host-factory-service-id+
+                      :contract-version +host-service-contract-version+)))
+        (funcall builder :auth-token token)))))
 
 (defun make-profile-application-service (profile &key require-auth auth-token)
   "Build an application service using PROFILE's context, kernel, plane, backend and runtime."
@@ -103,18 +99,40 @@
          (profile (application-service-profile service)))
     (and profile (headless-profile-bootstrap-host profile))))
 
-(defun application-service-launch-mode (service mode &key launcher arguments)
+(defun application-service-launch-mode
+    (service mode &key launcher arguments (services nil services-supplied-p))
   "Launch host MODE for SERVICE through its bootstrap host.
 
 LAUNCHER is called as (LAUNCHER BOOTSTRAP-HOST ARGUMENTS); when omitted, a
-launcher registered on the bootstrap host with BOOTSTRAP-REGISTER-MODE is used."
+launcher registered on the bootstrap host with BOOTSTRAP-REGISTER-MODE is used.
+Required host services for MODE are resolved through the bootstrap host unless
+SERVICES overrides the service specification plist."
   (let ((host (application-service-bootstrap-host service)))
     (unless host
       (error 'invalid-cli-arguments
              :reason "Application service has no bootstrap host for mode launch."))
     (bootstrap-launch-mode host mode
                            :launcher launcher
-                           :arguments arguments)))
+                           :arguments arguments
+                           :services (if services-supplied-p
+                                         services
+                                         (application-mode-required-services
+                                          mode)))))
+
+(defun application-service-resolve-host-service
+    (service service-id &key contract-version)
+  "Resolve SERVICE-ID from SERVICE's bootstrap host kernel service registry."
+  (let ((host (application-service-bootstrap-host service)))
+    (unless host
+      (error 'invalid-cli-arguments
+             :reason "Application service has no bootstrap host for service resolution."))
+    (bootstrap-resolve-service host service-id
+                               :contract-version contract-version)))
+
+(defun application-service-mode-services (service)
+  "Return the resolved host service plist for SERVICE's current/last mode launch."
+  (let ((host (application-service-bootstrap-host service)))
+    (and host (bootstrap-host-mode-services host))))
 
 (defun ensure-application-service (value)
   "Coerce VALUE (an application service, profile, or control host) to an application service."

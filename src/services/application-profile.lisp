@@ -11,12 +11,11 @@
 Uses SESSION-DIRECTORY when supplied, otherwise the user state sessions
 directory, and falls back to the memory backend when no directory is available."
   (let ((directory (or session-directory (%default-session-directory))))
-    (if directory
-        (make-file-session-backend
-         :directory (if session-directory
-                        (%resolve-profile-directory session-directory (uiop:getcwd))
-                        directory))
-        (make-memory-session-backend))))
+    (compose-host-session-backend
+     (and directory
+          (if session-directory
+              (%resolve-profile-directory session-directory (uiop:getcwd))
+              directory)))))
 
 (defun %runtime-overrides-present-p (options)
   (or (getf options :permission-mode)
@@ -108,14 +107,10 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
                        (when (getf options :session-dir)
                          (list :session-directory session-dir))))
                (t
-                (make-headless-profile :id "cli"
-                                       :session-backend
-                                       (resolve-service-session-backend session-dir)
-                                       :auth-token auth-token
-                                       :provider-id provider-id
-                                       :model model
-                                       :system-prompt system-prompt
-                                       :max-turns (or max-turns 24))))))
+                (apply #'load-headless-profile nil
+                       :composition :headless
+                       (when (getf options :session-dir)
+                         (list :session-directory session-dir)))))))
          (any-override-p
            (or provider-id model system-prompt max-turns auth-token runtime-overrides-p)))
     (if (not any-override-p)
@@ -125,10 +120,10 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
         (let* ((old-runtime (headless-profile-runtime base))
                (new-runtime
                  (if runtime-overrides-p
-                     (make-runtime
-                      :context (headless-profile-context base)
-                      :config (%service-runtime-config-for-options
-                               (runtime-config old-runtime) options))
+                     (compose-host-runtime-for-overrides
+                      (headless-profile-context base)
+                      (%service-runtime-config-for-options
+                       (runtime-config old-runtime) options))
                      old-runtime))
                (profile
                  (%clone-headless-profile

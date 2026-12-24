@@ -47,3 +47,106 @@
     (is (typep acp 'acp-server))
     (let ((capabilities (control-adapter-result adapter :capabilities)))
       (is (listp (getf capabilities :methods))))))
+
+(test ap2-host-profile-services-and-mode-resolution
+  (let* ((profile (make-headless-profile :id "ap2-host-services"
+                                         :auth-token "host-service-token"))
+         (host (headless-profile-bootstrap-host profile))
+         (service (ailh-services:make-profile-application-service profile))
+         (control-host (ailh-services:application-service-host service)))
+    (unwind-protect
+         (progn
+           (is (equal (list :host/control-plane :host/session-backend
+                            :host/runtime :host/control-host-factory)
+                      (ailh-boot:bootstrap-host-service-ids host)))
+           (is (eq (headless-profile-runtime profile)
+                   (application-service-resolve-host-service
+                    service :host/runtime)))
+           (is (eq (headless-profile-session-backend profile)
+                   (application-service-resolve-host-service
+                    service :host/session-backend)))
+           (is (eq (headless-profile-plane profile)
+                   (application-service-resolve-host-service
+                    service :host/control-plane)))
+           (is (typep control-host 'control-host))
+           (is (string= "host-service-token"
+                        (ailh-services:application-service-auth-token service)))
+           (is (eq (headless-profile-context profile)
+                   (ailh-control:control-host-context control-host)))
+           (let ((override (ailh-services:make-profile-application-service
+                            profile :auth-token "override-token")))
+             (is (string= "override-token"
+                          (ailh-services:application-service-auth-token
+                           override))))
+           (let ((observed '()))
+             (dolist (mode '(:headless :tui :serve :control :socket :acp :sdk))
+               (let ((result
+                       (ailh-services:application-service-launch-mode
+                        service mode
+                        :launcher
+                        (lambda (boot-host arguments)
+                          (declare (ignore arguments))
+                          (setf observed
+                                (list mode
+                                      (eq boot-host host)
+                                      (ailh-services:application-service-mode-services
+                                       service)))
+                          mode))))
+                 (is (eq mode result))
+                 (is (eq mode (nth 0 observed)))
+                 (is (nth 1 observed))
+                 (let ((resolved (nth 2 observed)))
+                   (is (eq (headless-profile-runtime profile)
+                           (getf resolved :host/runtime)))
+                   (is (eq (headless-profile-session-backend profile)
+                           (getf resolved :host/session-backend)))
+                   (when (member mode '(:serve :control :socket :acp :sdk))
+                     (is (eq (headless-profile-plane profile)
+                             (getf resolved :host/control-plane)))
+                     (is (functionp
+                          (getf resolved :host/control-host-factory))))))
+               (is (eq mode (ailh-boot:bootstrap-host-mode host))))
+             (is (equal '(:headless :tui :serve :control :socket :acp :sdk)
+                        (ailh-boot:bootstrap-host-mode-history host))))
+           (let ((resolved
+                   (ailh-services:application-service-launch-mode
+                    service :headless
+                    :services '(:host/session-backend)
+                    :launcher (lambda (boot-host arguments)
+                                (declare (ignore boot-host arguments))
+                                (ailh-services:application-service-mode-services
+                                 service)))))
+             (is (equal (list :host/session-backend
+                              (headless-profile-session-backend profile))
+                        resolved)))
+           (is (equal '(:host/runtime "1.0" :host/session-backend "1.0")
+                      (application-mode-required-services :headless)))
+           (is (member :host/control-host-factory
+                       (application-mode-required-services :acp)))
+           (handler-case
+               (progn
+                 (ailh-services:application-service-launch-mode
+                  service :headless
+                  :services '(:host/missing)
+                  :launcher (lambda (boot-host arguments)
+                              (declare (ignore boot-host arguments))
+                              :unused))
+                 (fail "Expected missing host service error."))
+             (ailh-boot:bootstrap-service-error (condition)
+               (is (eq :host/missing
+                       (ailh-boot:bootstrap-service-error-service-id condition)))
+               (is (eq :headless
+                       (ailh-boot:bootstrap-service-error-mode condition))))))
+      (ignore-errors (runtime-close (headless-profile-runtime profile)))
+      (ailh-boot:bootstrap-shutdown host))))
+
+(test ap2-close-service-hosts-shuts-down-owned-hosts
+  (let* ((host (ailh-boot:make-bootstrap-host))
+         (other (ailh-boot:make-bootstrap-host)))
+    (ailh-boot:bootstrap-register-service host :host/owned :value :value)
+    (ailh-boot:bootstrap-start host)
+    (is (eq :started (ailh-boot:bootstrap-host-state host)))
+    (close-service-hosts (list host other))
+    (is (ailh-boot:bootstrap-shutdown-p host))
+    (is (ailh-boot:bootstrap-shutdown-p other))
+    (is (null (ailh-boot:bootstrap-host-service-ids host)))))
