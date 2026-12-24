@@ -78,7 +78,7 @@
             catalog :core/builtin-tools))
          (mcp (ailh-boot:core-plugin-catalog-find-descriptor catalog :core/mcp))
          (lsp (ailh-boot:core-plugin-catalog-find-descriptor catalog :core/lsp)))
-    (is (= 38 (length descriptor-ids)))
+    (is (= 40 (length descriptor-ids)))
     (dolist (id '(:core/tool-registry :core/tool-executor
                   :core/builtin-tools :core/mcp :core/lsp))
       (is (member id descriptor-ids :test #'eq)))

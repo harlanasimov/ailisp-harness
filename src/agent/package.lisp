@@ -1,10 +1,31 @@
 (defpackage #:ailh-agent
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:+ailisp-harness-version+
                 #:harness-error
                 #:context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p
                 #:scope
-                #:scope-disposed-p)
+                #:scope-disposed-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-agent-protocol
                 #:invalid-agent-runtime-transition
                 #:agent-run-state
@@ -406,6 +427,18 @@
    #:agent-run-result-turns
    #:agent-run-result-last-response
    #:run-agent
+   ;; Agent loop service and core plugin
+   #:+agent-loop-service-contract-version+
+   #:+agent-loop-context-key+
+   #:agent-loop
+   #:default-agent-loop
+   #:make-default-agent-loop
+   #:default-agent-loop-max-turns
+   #:agent-loop-build-runtime
+   #:agent-loop-run
+   #:agent-loop-core-plugin
+   #:make-agent-loop-core-plugin
+   #:agent-loop-plugin-loop
    ;; Conditions
    #:agent-error
    #:invalid-agent-configuration

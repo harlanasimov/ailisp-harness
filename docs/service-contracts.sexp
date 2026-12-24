@@ -694,6 +694,44 @@
    :protected nil
    :permissions ()
    :notes "Provider registration/selection contract served by the built-in :core/model-gateway plugin; concrete provider plugins consume ailh-llm only.")
+  (:id :agent-registry
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-agent-lifecycle"
+   :interface-system "ailh-agent-lifecycle"
+   :implementation-systems ()
+   :provider-plugin :core/agent-registry
+   :context-key :ailh-agent-lifecycle/agent-registry
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Agent definition/instance/run registry core plugin contract; shared by the :core/agent-manager lifecycle plugin.")
+  (:id :agent-loop
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-agent"
+   :interface-system "ailh-agent"
+   :implementation-systems ()
+   :provider-plugin :core/agent-loop
+   :context-key :ailh-agent/agent-loop
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-agent-lifecycle" "ailh-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Replaceable agent loop service; default implementation builds AGENT runtimes and delegates run entry to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
   (:id :agent-manager
    :contract-version "1.0"
    :status :active
@@ -704,7 +742,7 @@
    :implementation-systems ()
    :provider-plugin :core/agent-manager
    :context-key :ailh-runtime/agent-manager
-   :required-services (:model-gateway)
+   :required-services (:agent-registry :agent-loop :model-gateway)
    :optional-services (:persistence-service)
    :consumer-systems ("ailh-runtime")
    :composition-systems ()
@@ -712,7 +750,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Managed agent definition/instance/run manager contract.")
+   :notes "Agent lifecycle service core plugin covering definitions/instances/runs, pause/resume, checkpoints, and recovery; consumes :agent-registry, :agent-loop, and optional persistence.")
   (:id :context-controller
    :contract-version "1.0"
    :status :active

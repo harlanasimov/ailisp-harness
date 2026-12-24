@@ -636,6 +636,42 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP4-05:
+
+- Added the core agent loop service in `ailh-agent` (`src/agent/plugin.lisp`):
+  `:core/agent-loop` publishes `:agent-loop` (context key
+  `:ailh-agent/agent-loop`) with `agent-loop`, `default-agent-loop`,
+  `agent-loop-build-runtime`, and `agent-loop-run` protocol objects. The
+  default build delegates to `make-agent`, while default run entry calls the
+  stable `ailh-agent-protocol` `agent-runtime-run` generic; alternate loop
+  plugins can return any protocol-only runtime and override run behavior.
+- Added core agent registry and lifecycle manager plugins in
+  `ailh-agent-lifecycle` (`src/agent/lifecycle/plugin.lisp`):
+  `:core/agent-registry` publishes `:agent-registry` (context key
+  `:ailh-agent-lifecycle/agent-registry`); `:core/agent-manager` requires
+  `:agent-registry`, `:agent-loop`, and `:model-gateway`, optionally resolves
+  `:persistence-service`, reuses/creates `agent-manager` with injected registry
+  and loop, publishes `:agent-manager`, installs the compatibility context key
+  `:ailh-runtime/agent-manager`, and bridges the runtime capability. Lifecycle
+  runs, pause/resume, checkpoints, and recovery now flow through plugin
+  services; `make-agent-manager` accepts `:registry` and `:agent-loop` with
+  existing defaults preserved for compatibility.
+- Kept `ailh-agent-protocol` unchanged and stable: lifecycle execution uses the
+  configured `:agent-loop` service and its default run path delegates to
+  `agent-runtime-run`. `run.lisp` accepts protocol-only runtimes returned by an
+  alternate loop, handles their checkpoint/event-position fallbacks, and still
+  falls back to concrete `make-agent`/`run-agent` only when no loop service is
+  injected. Runtime capability resolution prefers the plugin manager and context
+  keys; `runtime-create-agent` builds through the active `:agent-loop` service
+  when present. The catalog grows to 40 descriptors, `:core-base` to 29 rows
+  (adding `:core/agent-registry` and `:core/agent-loop`), and the inventory to
+  52 contracts (51 active, 0 reserved, 1 planned) with 23 protected contracts.
+  Added `t/plugins/agent-core-plugin-tests.lisp` (suite
+  `:ailh-agent-plugins`) covering catalog/config validation, service and
+  runtime bridge publication, managed lifecycle/pause/resume/checkpoint/recovery,
+  disabled-manager fallback, stable protocol delegation, alternate loop mount,
+  and clean shutdown.
+
 Delivered AP4-04:
 
 - Added tool core plugins in `ailh-tools` (`src/tools/plugin.lisp`):
@@ -932,7 +968,7 @@ Recommended migration waves:
 | AP4-02 | Wrap security and execution as protected core plugins: policy, approval, capability tokens, audit, usage ledger, and execution backend providers; preserve fail-closed behavior. | P0 | L | AP3 | Untrusted plugins cannot bypass approval, sandbox, capability, or execution boundaries; security and execution suites pass. | Done |
 | AP4-03 | Wrap context and system-prompt assembly as core plugins: prompt section registry, workspace instructions, token budgets, compaction, and artifacts with scoped contributions. | P1 | M | AP4-01, AP2 | Existing context tests pass; agent-scoped prompt contributions apply and unwind; effective prompt diagnostics remain compatible. | Done |
 | AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Done |
-| AP4-05 | Wrap agent registry, agent loop, agent lifecycle, pause/resume, checkpoints, and recovery as core plugins while keeping `agent-protocol` stable for consumers. | P1 | L | AP4-01, AP4-02, AP4-03, AP4-04 | Agent lifecycle tests pass; a mock/alternate agent loop can be mounted; consumers do not construct concrete agent classes directly. | Planned |
+| AP4-05 | Wrap agent registry, agent loop, agent lifecycle, pause/resume, checkpoints, and recovery as core plugins while keeping `agent-protocol` stable for consumers. | P1 | L | AP4-01, AP4-02, AP4-03, AP4-04 | Agent lifecycle tests pass; a mock/alternate agent loop can be mounted; consumers do not construct concrete agent classes directly. | Done |
 | AP4-06 | Wrap workflow, orchestration, skills, scheduler, and subagent/coordination services as core plugins while preserving durable events and projections. | P1 | L | AP4-05 | Existing M15/M23/M35 tests pass; optional orchestration capabilities can be disabled; durable event schemas remain compatible. | Planned |
 | AP4-07 | Implement per-agent context/scope and isolation: child scope/context per agent, preset overrides, scoped tools/prompts/skills/providers, and cleanup on agent disposal. | P0 | M | AP4-05, AP1-04 | One agent's contributions cannot leak into another; preset overrides and disposal are tested with concurrent agents. | Planned |
 

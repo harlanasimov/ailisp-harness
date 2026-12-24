@@ -16,5 +16,6 @@
    (:file "registry")
    (:file "manager")
    (:file "run")
+   (:file "plugin")
   )
 )

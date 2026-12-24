@@ -2284,7 +2284,9 @@
                                "AILH-BUILTINS:MAKE-BUILTIN-TOOLS-CORE-PLUGIN"
                                "AILH-INTEGRATIONS:MAKE-MCP-CORE-PLUGIN"
                                "AILH-INTEGRATIONS:MAKE-LSP-CORE-PLUGIN"
-                               "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"))
+                               "AILH-AGENT-LIFECYCLE:MAKE-AGENT-REGISTRY-CORE-PLUGIN"
+                               "AILH-AGENT:MAKE-AGENT-LOOP-CORE-PLUGIN"
+                               "AILH-AGENT-LIFECYCLE:MAKE-AGENT-MANAGER-CORE-PLUGIN"))
       (is (search descriptor-call boot-catalog)
           "built-in catalog must reference the exported factory ~A" descriptor-call))))
 

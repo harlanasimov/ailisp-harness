@@ -25,8 +25,11 @@
                 #:user-cache-directory)
   (:import-from #:ailh-agent-lifecycle
                 #:agent-manager
+                #:agent-registry
                 #:make-agent-manager
-                #:agent-manager-report)
+                #:agent-manager-report
+                #:+agent-registry-context-key+
+                #:+agent-manager-context-key+)
   (:import-from #:ailh-config
                 #:config-current-error-context
                 #:config-error-reason
@@ -110,6 +113,9 @@
   (:import-from #:ailh-agent
                 #:agent
                 #:make-agent
+                #:agent-loop
+                #:agent-loop-build-runtime
+                #:+agent-loop-context-key+
                 #:make-agent-hooks
                 #:agent-hooks-pre-step
                 #:agent-hooks-prepare-request

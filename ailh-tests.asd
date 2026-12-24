@@ -165,7 +165,8 @@
                  (:file "storage-core-plugin-tests")
                  (:file "security-execution-plugin-tests")
                  (:file "context-core-plugin-tests")
-                 (:file "tools-integration-plugin-tests")))
+                 (:file "tools-integration-plugin-tests")
+                 (:file "agent-core-plugin-tests")))
    (:module "acceptance"
     :pathname "acceptance"
     :serial t

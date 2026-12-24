@@ -195,8 +195,8 @@ ADR-0101; historical extraction stages are documented in
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
 | L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, durable memory/file session backends and handles, and the shared persistence adapter bridge; attachments live in the shared content module |
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
-| L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Five standalone ASDF systems since ADR-0140: protocol depends only on kernel; `agent` implements protocol; codec depends on agent; context depends on protocol/content/foundation/kernel/LLM/platform; context-bridge depends on agent/protocol/content/context/kernel/LLM |
-| L2 Capability domain | `agent-lifecycle` | `src/agent/lifecycle/` (`ailh-agent-lifecycle`) | Co-located under `src/agent/` as a separate L2 system: definition/instance/run lifecycle and scheduling |
+| L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Five standalone ASDF systems since ADR-0140: protocol depends only on kernel and stays stable; `agent` implements protocol and AP4-05 adds `:core/agent-loop`; codec depends on agent; context depends on protocol/content/foundation/kernel/LLM/platform; context-bridge depends on agent/protocol/content/context/kernel/LLM |
+| L2 Capability domain | `agent-lifecycle` | `src/agent/lifecycle/` (`ailh-agent-lifecycle`) | Co-located under `src/agent/` as a separate L2 system: definition/instance/run lifecycle and scheduling; AP4-05 adds `:core/agent-registry` and `:core/agent-manager` services with pause/resume, checkpoint, and recovery coverage |
 | L2 Capability domain | `orchestration` | `src/orchestration/` (`ailh-orchestration`) | Slimmed in R4-05 to protocol, task/registry, coordination, and retained subagent responsibilities with the approved 474-export facade (386 core + 88 retained subagent) and responsibility-split source modules; product glue moved to `ailh-product-adapter` in R4-02; workflow extracted to `ailh-workflow` in R4-03; skills extracted to `ailh-skills` in R4-04; see [Orchestration Export Split Plan](orchestration-split-plan.md) |
 | L2 Capability domain | `workflow` | `src/workflow/` (`ailh-workflow`) | Extracted in R4-03 with the approved 102-export facade: definitions, versioned DAG execution, durable state/projections, approvals, timers/signals, retry/compensation, and persistence codecs; imports capability protocols, public orchestration budget contracts, and the `ailh-skills` facade |
 | L2 Capability domain | `skills` | `src/skills/` (`ailh-skills`) | Extracted in R4-04 with the approved 56-export facade: skill model/registry, deterministic selection, descriptor loading, layered catalogs, lazy loader tool binding, and skill definition adapter; imports kernel/foundation, LLM, tools, agent, and session protocols only |
@@ -367,7 +367,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | `ailh-llm-providers` | Concrete DeepSeek/OpenAI-compatible HTTP/SSE adapters, provider config/factory, capabilities, diagnostics |
 | `ailh-content` | Shared content identity/locator/media-type/digest contracts, artifact metadata, memory/file content stores, spill policy, base64/media helpers, immutable attachments, bounded attachment store, and content-block adapters |
 | `ailh-security` | Security principal/request model, policy decisions with audit levels, policy manager and evaluation, capability lifecycle, unified decision/approval/governance pipeline and audit records, context injection, and policy definition descriptor adapter |
-| `ailh-agent` | Conversation, session and context-governance events/logs, registered projections, scoped agent configuration, bounded loop, step trace, runtime protocol implementation |
+| `ailh-agent` | Conversation, session and context-governance events/logs, registered projections, scoped agent configuration, bounded loop, step trace, runtime protocol implementation; AP4-05 adds `:core/agent-loop` (`plugin.lisp`) publishing the replaceable `:agent-loop` service with stable `agent-runtime-run` delegation |
 | `ailh-agent-protocol` | Provider/session/control-independent runtime protocol: run state/transitions, context hooks, event query, tool dispatch, lifecycle observations, and run entry |
 | `ailh-agent-codec` | Owner-domain payload codecs and descriptor-backed session event codecs; registers built-in descriptors, upcasters, and compatibility forms with `ailh-event-registry` |
 | `ailh-persistence` | Persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, recovery manager, and domain adapter protocol |
@@ -687,13 +687,13 @@ cannot satisfy or pollute a system.
 | `ailh-tools` | `src/tools/` | Tool contracts, permissions, approvals, sandbox policy/backends, guarded execution pipeline, local-process execution backend boundary; depends only on the execution protocol (`ailh-execution-core`), not adapter implementations; AP4-04 core plugins (`plugin.lisp`) publish `:tool-registry` and `:tool-executor` with root-scope `:TOOL` attachment and runtime bridges |
 | `ailh-builtins` | `src/builtins/` | First-party built-in tool definitions/handlers (`filesystem`, `image`, `process`, `advanced`, `web`, `interaction`), advanced execution through the `ailh-execution-core` adapter port, web configuration/transport seam, catalog registration and permission defaults through public tool registry/executor APIs; AP4-04 core plugin (`plugin.lisp`) publishes `:builtin-tools` and contributes scoped definitions/handlers/permissions; standalone ASDF system with no control, runtime, or concrete-adapter dependency |
 | `ailh-agent-protocol` | `src/agent/protocol/` | Standalone protocol system (`ailh-agent-protocol.asd`, depends only on kernel): run state/transitions, context hooks, event query, context log/event contracts, tool dispatch, lifecycle observations, and run entry |
-| `ailh-agent` | `src/agent/` | Standalone agent runtime (`ailh-agent.asd`): event-sourced agent, hooks, controls, turn/step state machine, trace, and protocol implementation; no longer hosts the separately extracted protocol/codec/context/context-bridge/lifecycle systems |
+| `ailh-agent` | `src/agent/` | Standalone agent runtime (`ailh-agent.asd`): event-sourced agent, hooks, controls, turn/step state machine, trace, protocol implementation, and AP4-05 `:core/agent-loop` plugin (`plugin.lisp`) publishing `:agent-loop`/context binding with `agent-loop`/`default-agent-loop` protocol objects and default `agent-runtime-run` delegation |
 | `ailh-agent-codec` | `src/agent/codec/` | Standalone codec system (`ailh-agent-codec.asd`, depends on `ailh-agent` and shared contracts): owner-domain shared payload codecs and descriptor-backed session event/log codecs registered with `ailh-event-registry` |
 | `ailh-context` | `src/agent/context/` | Standalone pure context system (`ailh-context.asd`, depends on protocol/content/foundation/kernel/LLM/platform): prompt sections/registry, instructions, token meter/budgets, compaction, overflow, artifact-to-event bridge, and AP4-03 core plugins (`plugin.lisp`) for prompt registry, workspace instructions, context budgets, compaction/spill policies, and artifacts |
 | `ailh-context-bridge` | `src/agent/context-bridge/` | Standalone agent bridge system (`ailh-context-bridge.asd`, depends on agent/protocol/content/context/kernel/LLM): concrete session-log/event protocol specializations, `context-governor`, and the AP4-03 `:core/context` controller plugin (`plugin.lisp`) |
 | `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, split recovery state/scanners/handlers, session adapter protocol, and domain-owned codec/snapshot registry |
 | `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
-| `ailh-agent-lifecycle` | `src/agent/lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery |
+| `ailh-agent-lifecycle` | `src/agent/lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery; AP4-05 plugins (`plugin.lisp`) publish `:core/agent-registry` (`:agent-registry`) and `:core/agent-manager` (`:agent-manager`, context `:ailh-runtime/agent-manager`, runtime bridge) with injected registry/loop/model-gateway and optional persistence |
 | `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, and retained subagents (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools; AP4-04 plugins (`plugin.lisp`) publish `:mcp-manager` (root-scoped MCP tools/instructions) and `:lsp-manager` with failed-server isolation and manager-close cleanup |
 | `ailh-observability` | `src/observability/` | Standalone observability system (`package`, `conditions`, `support`, `otlp`, `telemetry`, `telemetry-bridge`, `provenance`, `cost`): session-event telemetry bridge, OTLP/HTTP JSON logs/traces/metrics, provenance and cost records with injected hooks, and documented future evaluation/quality seams |
@@ -1017,6 +1017,9 @@ loads first as a separate ASDF component). Its own serial load order is:
 13. `loop.lisp` — steer/followup draining, turn orchestration, and `run-agent`.
 14. `runtime-protocol.lisp` — agent implementations of runtime event query,
     tool definition/dispatch, lifecycle observations, and `agent-runtime-run`.
+15. `plugin.lisp` — AP4-05 agent loop protocol objects, default loop, and
+    `:core/agent-loop` core plugin publishing `:agent-loop` with context
+    binding, config validation, health, diagnostics, and cleanup.
 
 Load order inside `ailh-agent-codec` (`src/agent/codec/`) is serial:
 
@@ -1588,8 +1591,9 @@ session, or workflow logic.
   (distinct from external `plugin.sexp` descriptors), core bundles
   (`:core-base`, `:core-context`, `:core-storage`, `:core-tools`,
   `:core-integrations`, `:core-execution`, `:core-model`, `:core-observability`,
-  `:core-skills`, `:core-providers`; `:core-base` has twenty-seven rows,
-  `:core-context` has ten rows, and `:core-tools` has eleven rows after AP4-04),
+  `:core-skills`, `:core-providers`; `:core-base` has twenty-nine rows,
+  `:core-context` has ten rows, and `:core-tools` has eleven rows after AP4-04,
+  including AP4-05 agent registry/loop/lifecycle rows),
   dependency-ordered bundle assembly
   (`core-plugin-bundle-assembly`/`assemble-core-plugin-bundles`), duplicate
   detection, and `core-plugin-catalog-report` compatibility/conflict
@@ -1657,10 +1661,18 @@ session, or workflow logic.
   registration, owned-entry cleanup), and adds `:core/mcp`/`:core/lsp` in
   `ailh-integrations` (`:mcp-manager`/`:lsp-manager`, root-scoped tools and
   instructions, failed-server isolation/degraded health, config matching, and
-  manager close cleanup). The catalog has 38 descriptors, `:core-base` remains
-  27 rows, `:core-tools` has 11 rows, and the opt-in `:core-integrations`
-  bundle has 2 rows; service contracts total 50 (49 active, 0 reserved,
-  1 planned) with protected contracts unchanged at 23.
+  manager close cleanup). AP4-05 (ADR-0170) adds `:core/agent-loop` in
+  `ailh-agent` (`:agent-loop`, context `:ailh-agent/agent-loop`, replaceable
+  `agent-loop`/`default-agent-loop` protocol service delegates run entry to
+  stable `agent-runtime-run`) and moves `:core/agent-manager` to
+  `ailh-agent-lifecycle` with `:core/agent-registry`: the manager requires
+  `:agent-registry`, `:agent-loop`, and `:model-gateway`, optionally resolves
+  persistence, publishes `:agent-manager`, keeps the
+  `:ailh-runtime/agent-manager` compatibility key/runtime bridge, and covers
+  lifecycle runs, pause/resume, checkpoints, and recovery. The catalog has 40
+  descriptors, `:core-base` has 29 rows, `:core-tools` has 11 rows, and the
+  opt-in `:core-integrations` bundle has 2 rows; service contracts total 52
+  (51 active, 0 reserved, 1 planned) with protected contracts unchanged at 23.
 - Protected service contracts and trust metadata (ADR-0161) live in
   `src/boot/service-protection.lisp` for security, execution, approval,
   policy, and session persistence. Built-in core descriptors declare their
@@ -3062,6 +3074,15 @@ reentrancy guard and drives an explicit `agent-run-state` through phases
 `:idle → :turn-start → :model-step → :tool-step → :turn-end` and terminal
 `:completed`, `:max-turns`, `:cancelled`, or `:error`.
 
+AP4-05 exposes loop construction/execution through the `:core/agent-loop`
+plugin (`:agent-loop` service, context key `:ailh-agent/agent-loop`).
+`agent-loop-build-runtime` and `agent-loop-run` are CLOS generics; the default
+loop builds through `make-agent` and delegates run entry to the stable
+`ailh-agent-protocol` generic `agent-runtime-run`. `:core/agent-manager`
+injects the active loop and registry services, so alternate loop plugins can
+return protocol-only runtimes and mount without changing protocol consumers;
+direct `run-agent` remains the fallback when no loop service is installed.
+
 Each bounded turn:
 
 1. Logs `turn-start-event` and drains queued `:steer` messages into message
@@ -4383,14 +4404,19 @@ construction behind a versioned capability registry.
   original index. `agent-scheduler` defines schedule/await/cancel seams with a
   synchronous reference scheduler and `run-with-agent-scheduler`.
 - `agent-manager` combines an agent registry, optional persistence service
-  (defaults to memory stores), scheduler, middleware, agent builder, and runtime
-  id. It persists definition snapshots, instance/run state records, and run
-  events; exposes managed definition registration/restoration, instance/run
-  creation, run execution, pause/resume, checkpointing, and recovery. Run
-  checkpoints carry the definition snapshot id and portable message plists,
-  next-turn, and remaining turns; `recover-managed-agent-run` restores a
-  persisted definition snapshot when absent from the registry and resumes the
-  run through the agent loop.
+  (defaults to memory stores), scheduler, middleware, agent builder, optional
+  `:agent-loop` service, and runtime id. AP4-05 wraps the registry and manager
+  as `:core/agent-registry`/`:core/agent-manager` plugins: the manager plugin
+  injects the registry/loop services and optional persistence, publishes
+  `:agent-manager`, and retains the `:ailh-runtime/agent-manager` runtime
+  bridge; direct `make-agent-manager` fallback keeps memory stores when run
+  without plugins. It persists definition snapshots, instance/run state records,
+  and run events; exposes managed definition registration/restoration,
+  instance/run creation, run execution, pause/resume, checkpointing, and
+  recovery. Run checkpoints carry the definition snapshot id and portable
+  message plists, next-turn, and remaining turns; `recover-managed-agent-run`
+  restores a persisted definition snapshot when absent from the registry and
+  resumes the run through the agent loop.
 - The agent loop adds `agent-paused` plus pause-check invocation at turn
   boundaries (checkpoint function receives `:pause`), run-state turn limits,
   `:paused` phase, and `:initial-turn` continuation. `pause-agent-run` records
@@ -4444,7 +4470,10 @@ construction behind a versioned capability registry.
 - `register-default-runtime-capabilities` registers defaults for prompt
   registry, content store, attachment store, security manager, execution
   service, execution runtime, tool registry, tool executor, model gateway, and
-  agent manager without overriding existing providers.
+  agent manager without overriding existing providers; `:core/agent-manager`
+  bridges `:agent-manager` and runtime agent creation prefers the active
+  `:agent-loop` service/context binding, falling back to concrete `make-agent`
+  only when no loop service is installed.
 - `make-runtime` accepts a capability registry, agent manager, and persistence
   service; resolves runtime subsystems through the registry (so plugins or
   custom providers can replace defaults), passes effective security/execution

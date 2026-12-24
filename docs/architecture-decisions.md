@@ -8482,3 +8482,99 @@ diagnostics.
   to 227, `ailh-integrations` 175 to 187, `ailh-builtins` 44 to 59); service
   contracts become 50 (49 active, 0 reserved, 1 planned) with 23 protected
   contracts and 0 boundary/service-contract violations.
+
+## ADR-0170: Wrap agent registry, loop, and lifecycle as core plugins
+
+**Status:** Accepted (AP4-05)
+
+**Context:** The agent runtime protocol (`ailh-agent-protocol`) is the stable
+consumer contract for run state/transitions, context hooks, event query, tool
+dispatch, lifecycle observations, and run entry. However the agent loop,
+registry, and lifecycle manager were still constructed directly: `:core/agent-manager`
+was a transitional runtime capability wrapper, `make-agent`/`run-agent` were
+called directly by lifecycle/runtime paths, `agent-manager` always created its
+own registry, and pause/resume, checkpoints, and recovery were not exposed
+through core plugin services. AP4-05 must move these capabilities behind core
+plugins while keeping `ailh-agent-protocol` unchanged and preserving all
+existing lifecycle/recovery semantics and compatibility keys.
+
+**Decision:**
+
+1. Add the core agent loop service and plugin in `ailh-agent`
+   (`src/agent/plugin.lisp`): `:core/agent-loop` (`:agent-loop`, context key
+   `:ailh-agent/agent-loop`) publishes an `agent-loop` protocol object with
+   `default-agent-loop`, `agent-loop-build-runtime`, and `agent-loop-run`.
+   The default build applies `make-agent`; default run calls the stable
+   `ailh-agent-protocol` generic `agent-runtime-run`. Plugin config validates
+   `:default-max-turns`, health verifies live loop/service/context binding, and
+   stop/dispose remove the binding with scope-owned cleanup.
+2. Add core registry and lifecycle manager plugins in `ailh-agent-lifecycle`
+   (`src/agent/lifecycle/plugin.lisp`):
+   - `:core/agent-registry` (`:agent-registry`, context key
+     `:ailh-agent-lifecycle/agent-registry`) reuses or creates an
+     `agent-registry`, publishes the service, and reports registry counts.
+   - `:core/agent-manager` requires `:agent-registry`, `:agent-loop`, and
+     `:model-gateway`, optionally resolves `:persistence-service`, constructs
+     or reuses an `agent-manager` with injected registry/loop and configured
+     `:runtime-id`/`:persist-p`, publishes `:agent-manager`, installs the
+     `:ailh-runtime/agent-manager` compatibility binding, and bridges the
+     runtime `:agent-manager` capability. Lifecycle functions
+     (`run-agent-run`, `pause-agent-run`, `resume-agent-run`,
+     `checkpoint-agent-run`, `recover-managed-agent-run`) continue to operate
+     through the service manager without changing their public contracts.
+   - `make-agent-manager` gains additive `:registry` and `:agent-loop` keyword
+     arguments; existing defaults (`make-agent-registry`, in-memory stores,
+     direct `make-agent`/`run-agent` fallbacks) remain when not supplied.
+3. Keep `ailh-agent-protocol` stable and extend lifecycle/runtime consumers
+   through service resolution:
+   - `run.lisp` builds through `agent-loop-build-runtime` when the manager has
+     a loop service and runs through `agent-loop-run`; the default loop
+     delegates to `agent-runtime-run`. Alternate loop plugins may return any
+     protocol-only runtime; checkpoint message/event-position helpers safely
+     handle non-concrete runtimes, and concrete `make-agent`/`run-agent`
+     fallbacks remain only when no loop is injected. `run.lisp` also passes
+     `:agent-loop` in custom builder info and skips concrete
+     `agent-set-pause-check` for protocol-only runtimes.
+   - Runtime capability fallback (`src/runtime/capabilities.lisp`) prefers a
+     plugin context manager and plugin registry/loop context keys;
+     `runtime-create-agent` builds through the active `:agent-loop` service when
+     present and falls back to `make-agent` otherwise.
+4. Expand the built-in catalog to 40 descriptors and `:core-base` to 29 rows
+   by adding `:core/agent-registry` and `:core/agent-loop` before
+   `:core/agent-manager`; update the agent-manager manifest to the
+   `ailh-agent-lifecycle` system/factory with required service injections.
+   Add active service contracts `:agent-registry` and `:agent-loop` and update
+   `:agent-manager` required services to include both, growing the inventory to
+   52 contracts (51 active, 0 reserved, 1 planned) with 23 protected contracts
+   unchanged.
+5. Add `t/plugins/agent-core-plugin-tests.lisp` (suite `:ailh-agent-plugins`)
+   covering catalog/config validation, service/context/runtime bridge
+   publication, managed lifecycle runs, pause/resume/checkpoint/recovery through
+   plugins, disabled-manager runtime fallback with plugin registry/loop reuse,
+   stable protocol delegation, alternate loop mount with a protocol-only
+   runtime, stop/restart cleanup, and shutdown. Update bootstrap, plugin,
+   M24, and architecture expectations.
+
+**Consequences:**
+
+- Agent loop construction/execution, registry management, and lifecycle manager
+  operations now resolve through built-in core plugin services with explicit
+  contracts, config specs, context bindings, health, diagnostics, scope-owned
+  cleanup, and a legacy runtime manager bridge. `ailh-agent-protocol` exports
+  and generic semantics remain unchanged.
+- An alternate loop plugin can mount a mock/specialized loop through
+  `:core/agent-loop`/`:agent-loop` and return a protocol-only runtime; managed
+  runs, pause/resume, checkpoints, and recovery still complete via the
+  lifecycle service. Default plugin paths use the loop service, while concrete
+  `make-agent`/`run-agent` remain compatibility fallbacks for non-plugin
+  callers (including orchestration/control paths owned by AP4-06/AP5-03) until
+  AP5-01.
+- Disabling `:core/agent-manager` leaves the runtime fallback factory able to
+  reuse the plugin registry/loop context bindings; runtime direct construction
+  and runtime capability factories remain transitional compatibility paths
+  until AP5-01.
+- Production metrics become 38 packages, 216 edges, 0 cycles, 5816 exports, 439
+  production source files, and 121945 production lines (`ailh-agent` 266 to
+  277, `ailh-agent-lifecycle` 158 to 169); service contracts become 52 (51
+  active, 0 reserved, 1 planned) with 23 protected contracts and 0
+  boundary/service-contract violations.

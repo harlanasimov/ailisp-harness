@@ -81,10 +81,16 @@
     (when (agent-run-pause-requested-p run)
       (or (agent-run-pause-reason run) "Pause requested."))))
 
-(defun %run-conversation-messages (agent)
-  (and agent
-       (agent-conversation agent)
-       (conversation-messages (agent-conversation agent))))
+(defun %run-conversation-messages (runtime)
+  (when (typep runtime 'agent)
+    (let ((conversation (agent-conversation runtime)))
+      (when conversation
+        (conversation-messages conversation)))))
+
+(defun %run-event-position (runtime)
+  (if (typep runtime 'agent)
+      (session-log-length (agent-event-log runtime))
+      0))
 
 (defun %run-checkpoint-payload (run agent &key extra)
   (append
@@ -113,8 +119,10 @@
                                   &key prompt event-log messages
                                     provider-id model system-prompt max-turns hooks
                                     pause-check checkpoint-function)
-  "Build the default AGENT for INSTANCE and RUN."
-  (declare (ignore manager))
+  "Build the default runtime for INSTANCE and RUN.
+
+Uses MANAGER's :AGENT-LOOP service when installed, otherwise falls back to the
+concrete MAKE-AGENT compatibility path."
   (let* ((definition (agent-instance-definition instance))
          (model-policy (agent-definition-model-policy definition))
          (effective-system-prompt
@@ -142,18 +150,23 @@
     (unless effective-provider
       (error 'invalid-agent-definition
              :reason "Default agent builder requires a provider id in the call or definition model policy."))
-    (apply #'make-agent
-           (append
-            (list :context (or (agent-instance-runtime-context instance)
-                               (make-context))
-                  :provider-id effective-provider
-                  :model effective-model
-                  :conversation conversation
-                  :event-log log
-                  :max-turns (or max-turns (max 1 (agent-run-remaining-turns run)))
-                  :pause-check pause-check
-                  :checkpoint-function checkpoint-function)
-            (when hooks (list :hooks hooks))))))
+    (let ((arguments
+            (append
+             (list :context (or (agent-instance-runtime-context instance)
+                                (make-context))
+                   :provider-id effective-provider
+                   :model effective-model
+                   :conversation conversation
+                   :event-log log
+                   :max-turns (or max-turns
+                                  (max 1 (agent-run-remaining-turns run)))
+                   :pause-check pause-check
+                   :checkpoint-function checkpoint-function)
+             (when hooks (list :hooks hooks))))
+          (loop (and manager (agent-manager-agent-loop manager))))
+      (if loop
+          (apply #'agent-loop-build-runtime loop arguments)
+          (apply #'make-agent arguments)))))
 
 (defun %build-run-agent (manager instance run
                          &key prompt event-log messages provider-id model
@@ -162,6 +175,7 @@
          (pause-check (%agent-run-pause-check run))
          (checkpoint-function (%make-checkpoint-function manager run agent-holder))
          (builder (agent-manager-agent-builder manager))
+         (loop (agent-manager-agent-loop manager))
          (agent
            (if builder
                (funcall builder
@@ -179,7 +193,8 @@
                                              (max 1 (agent-run-remaining-turns run)))
                               :hooks hooks
                               :pause-check pause-check
-                              :checkpoint-function checkpoint-function))
+                              :checkpoint-function checkpoint-function
+                              :agent-loop loop))
                (agent-lifecycle-build-agent
                 manager instance run
                 :prompt prompt :event-log event-log :messages messages
@@ -187,10 +202,12 @@
                 :system-prompt system-prompt :max-turns max-turns
                 :hooks hooks :pause-check pause-check
                 :checkpoint-function checkpoint-function))))
-    (unless (typep agent 'agent)
+    (unless (or (typep agent 'agent)
+                (and loop (not (typep loop 'default-agent-loop))))
       (error 'invalid-agent-definition
              :reason (format nil "Agent builder returned ~S, not an AGENT." agent)))
-    (agent-set-pause-check agent pause-check)
+    (when (typep agent 'agent)
+      (agent-set-pause-check agent pause-check))
     (setf (car agent-holder) agent)
     agent))
 
@@ -231,7 +248,7 @@
        (let ((payload (%run-checkpoint-payload
                        run agent
                        :extra (list :event-position
-                                    (session-log-length (agent-event-log agent))))))
+                                    (%run-event-position agent)))))
          (checkpoint-agent-run manager run :reason :pause :payload payload))
        (%persist-agent-run manager run)
        (%persist-entity manager :agent-instance (agent-instance-id instance)
@@ -248,7 +265,7 @@
        (let ((payload (%run-checkpoint-payload
                        run agent
                        :extra (list :event-position
-                                    (session-log-length (agent-event-log agent))))))
+                                    (%run-event-position agent)))))
          (checkpoint-agent-run manager run :reason :completion :payload payload))
        (%persist-agent-run manager run)
        (%persist-entity manager :agent-instance (agent-instance-id instance)
@@ -295,12 +312,21 @@
                           :system-prompt system-prompt
                           :max-turns (or max-turns (max 1 (agent-run-remaining-turns run)))
                           :hooks hooks))
-                   (let ((result
-                           (run-agent agent
-                                      :max-turns (or max-turns
-                                                     (max 1 (agent-run-remaining-turns run)))
-                                      :initial-turn (agent-run-next-turn run)
-                                      :hooks hooks)))
+                   (let* ((loop (agent-manager-agent-loop manager))
+                          (result
+                            (if loop
+                                (agent-loop-run
+                                 loop agent
+                                 :max-turns (or max-turns
+                                                (max 1 (agent-run-remaining-turns run)))
+                                 :initial-turn (agent-run-next-turn run)
+                                 :hooks hooks)
+                                (run-agent
+                                 agent
+                                 :max-turns (or max-turns
+                                                (max 1 (agent-run-remaining-turns run)))
+                                 :initial-turn (agent-run-next-turn run)
+                                 :hooks hooks))))
                      (%apply-run-result manager run instance agent result)))
                (agent-paused (condition)
                  (declare (ignore condition))

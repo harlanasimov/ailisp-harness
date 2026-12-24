@@ -476,3 +476,7 @@ Return true when all tests pass."
 (def-suite :ailh-tools-integration-plugins
   :in :ailh
   :description "AP4-04 tools, guarded executor, built-in tools, and MCP/LSP integration plugin tests.")
+
+(def-suite :ailh-agent-plugins
+  :in :ailh
+  :description "AP4-05 agent registry, loop, and lifecycle core plugin tests.")

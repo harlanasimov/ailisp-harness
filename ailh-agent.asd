@@ -21,5 +21,6 @@
    (:file "loop-steps")
    (:file "loop")
    (:file "runtime-protocol")
+   (:file "plugin")
   )
 )

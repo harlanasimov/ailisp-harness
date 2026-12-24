@@ -314,11 +314,21 @@ this host package."
                       :context (getf context :context)))
 
 (defun %default-agent-manager-capability-factory (context)
-  (let ((config (getf context :config)))
-    (make-agent-manager
-     :runtime-id (or (getf context :runtime-id)
-                     (runtime-config-id config))
-     :persistence-service (getf context :persistence-service))))
+  (let* ((config (getf context :config))
+         (app-context (getf context :context))
+         (existing (and (typep app-context 'context)
+                        (context-get app-context +agent-manager-context-key+ nil)))
+         (registry (and (typep app-context 'context)
+                        (context-get app-context +agent-registry-context-key+ nil)))
+         (loop (and (typep app-context 'context)
+                    (context-get app-context +agent-loop-context-key+ nil))))
+    (or (and (typep existing 'agent-manager) existing)
+        (make-agent-manager
+         :registry (and (typep registry 'agent-registry) registry)
+         :agent-loop (and (typep loop 'agent-loop) loop)
+         :runtime-id (or (getf context :runtime-id)
+                         (runtime-config-id config))
+         :persistence-service (getf context :persistence-service)))))
 
 (defun register-default-runtime-capabilities (registry)
   "Register default runtime capability providers not already present in REGISTRY."

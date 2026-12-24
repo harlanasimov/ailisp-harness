@@ -31,6 +31,8 @@
                        :core/tool-registry
                        :core/tool-executor
                        :core/model-gateway
+                       :core/agent-registry
+                       :core/agent-loop
                        :core/agent-manager)
          :default-enabled-p t)
    (list :id :core-context
@@ -394,10 +396,26 @@ the :BUILT-IN source type."
                :system "ailh-llm"
                :service-contracts '((:id :model-gateway :version "1.0")
                                     (:id :provider-registry :version "1.0")))
+     (manifest :core/agent-registry
+               "AILH-AGENT-LIFECYCLE:MAKE-AGENT-REGISTRY-CORE-PLUGIN"
+               "Built-in core agent definition/instance/run registry plugin."
+               :system "ailh-agent-lifecycle"
+               :service-contracts '((:id :agent-registry :version "1.0")))
+     (manifest :core/agent-loop
+               "AILH-AGENT:MAKE-AGENT-LOOP-CORE-PLUGIN"
+               "Built-in core agent loop service plugin."
+               :system "ailh-agent"
+               :service-contracts '((:id :agent-loop :version "1.0")))
      (manifest :core/agent-manager
-               "AILH-RUNTIME:MAKE-CORE-AGENT-MANAGER-PLUGIN"
-               "Built-in core agent manager capability plugin."
-               :depends-on '(:core/model-gateway)
+               "AILH-AGENT-LIFECYCLE:MAKE-AGENT-MANAGER-CORE-PLUGIN"
+               "Built-in core agent manager/lifecycle plugin."
+               :system "ailh-agent-lifecycle"
+               :depends-on '(:core/model-gateway :core/agent-registry
+                             :core/agent-loop)
+               :required-service-injections
+               '((:id :agent-registry :contract-version "1.0")
+                 (:id :agent-loop :contract-version "1.0")
+                 (:id :model-gateway :contract-version "1.0"))
                :service-contracts '((:id :agent-manager :version "1.0")))
      (manifest :core/observability
                "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"

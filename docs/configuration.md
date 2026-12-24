@@ -83,11 +83,12 @@ not use these keys keep the legacy `:plugin-directory`/
 - `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
-  applied. Built-in bundles are `:core-base` (default twenty-seven core rows,
+  applied. Built-in bundles are `:core-base` (default twenty-nine core rows,
   including storage core/provider rows, the AP4-02 protected security,
   execution usage-ledger, execution-service, and execution backend provider
-  rows, and the AP4-03 prompt/workspace/budget/compaction/artifact/context
-  controller rows), `:core-context` (ten prompt/context/content/attachment
+  rows, the AP4-03 prompt/workspace/budget/compaction/artifact/context
+  controller rows, and the AP4-05 agent registry, loop, and lifecycle manager
+  rows), `:core-context` (ten prompt/context/content/attachment
   rows), `:core-storage` (`:core/content-store`,
   `:core/attachment-store`, `:core/session`, `:core/persistence` plus memory
   providers), `:core-tools` (security, ledger, execution service/backend
@@ -107,7 +108,11 @@ not use these keys keep the legacy `:plugin-directory`/
   persistence, and execution backend providers are protected and require the
   built-in `:session-persistence` or `:execution` permission (or explicit
   external `:trusted-plugins` authorization); disabling a backend provider
-  makes the corresponding backend unavailable fail-closed.
+  makes the corresponding backend unavailable fail-closed. Agent plugin rows
+  accept `:core/agent-loop` `:config (:default-max-turns N)` and
+  `:core/agent-manager` `:config (:runtime-id "...":persist-p t|nil)`; disabling
+  `:core/agent-manager` leaves the runtime fallback factory able to reuse the
+  plugin registry/loop context bindings.
 - `:trusted-plugins` is an optional list of external plugin ids explicitly
   trusted to provide or replace protected services (security, execution,
   approval, policy, capability, audit, execution usage ledger, execution

@@ -45,6 +45,9 @@ Related documents:
 | Built-in tools | `ailh-builtins` | `builtin-tools-core-plugin` / `make-builtin-tools-core-plugin` | `:core/builtin-tools` | `:core-tools` | `:builtin-tools` | `:ailh-builtins/builtin-tools`; scoped `:TOOL` contributions | `:workspace-root`, `:workspace-directory`, `:additional-roots`, `:shell-executable`, `:auto-register-p` |
 | MCP integration | `ailh-integrations` | `mcp-core-plugin` / `make-mcp-core-plugin` | `:core/mcp` | `:core-integrations` | `:mcp-manager` | `:ailh-integrations/mcp-manager`; root-scoped MCP tools/prompt instructions | `:servers`, `:start-p` |
 | LSP integration | `ailh-integrations` | `lsp-core-plugin` / `make-lsp-core-plugin` | `:core/lsp` | `:core-integrations` | `:lsp-manager` | `:ailh-integrations/lsp-manager`; root-scoped LSP tools | `:servers`, `:start-p` |
+| Agent registry | `ailh-agent-lifecycle` | `agent-registry-core-plugin` / `make-agent-registry-core-plugin` | `:core/agent-registry` | `:core-base` | `:agent-registry` | `:ailh-agent-lifecycle/agent-registry` | — |
+| Agent loop | `ailh-agent` | `agent-loop-core-plugin` / `make-agent-loop-core-plugin` | `:core/agent-loop` | `:core-base` | `:agent-loop` | `:ailh-agent/agent-loop` | `:default-max-turns` |
+| Agent lifecycle manager | `ailh-agent-lifecycle` | `agent-manager-core-plugin` / `make-agent-manager-core-plugin` | `:core/agent-manager` | `:core-base` | `:agent-manager` | `:ailh-runtime/agent-manager` (plus runtime `:agent-manager` bridge) | `:runtime-id`, `:persist-p` (requires `:agent-registry`, `:agent-loop`, `:model-gateway`; optional `:persistence-service`) |
 
 AP3-02 preserved the original ten `:core-base` rows at delivery. AP4-01 extends
 `:core-base` to sixteen rows by replacing the content/attachment descriptors
@@ -56,7 +59,10 @@ backend provider plugins. AP4-03 extends `:core-base` to twenty-seven rows and
 context budgets, compaction/spill, context artifacts, and context controller
 plugins. AP4-04 keeps `:core-base` at twenty-seven rows, expands `:core-tools`
 to eleven rows with `:core/builtin-tools`, adds the opt-in `:core-integrations`
-bundle (`:core/mcp`, `:core/lsp`), and grows the catalog to 38 descriptors.
+bundle (`:core/mcp`, `:core/lsp`). AP4-05 expands `:core-base` to twenty-nine
+rows with `:core/agent-registry` and `:core/agent-loop`, moving
+`:core/agent-manager` to the real lifecycle plugin, and grows the catalog to 40
+descriptors.
 Pilot bundles remain opt-in (`:core-observability`, `:core-skills`,
 `:core-providers`), and storage-only composition is available through
 `:core-storage`. Rows can be disabled (`:disabled t`) or replaced (`:replace t`)
@@ -136,6 +142,30 @@ MCP allow/deny filtering and LSP edit approval/workspace guards, and close
 managers on stop/rollback to remove tools, handlers, permissions, and
 instructions. Matching plugin managers are reused by runtime when the `:mcp` or
 `:lsp` bundle is enabled; direct fallback/reload remains until AP5-01.
+
+### 1.4 Agent registry, loop, and lifecycle plugin pattern (AP4-05)
+
+`ailh-agent` owns `:core/agent-loop` (`:agent-loop` service): the plugin
+reuses a supplied/context `agent-loop` or creates a `default-agent-loop`,
+publishes the service and context binding with scope-owned cleanup, and validates
+`:default-max-turns`. `agent-loop-build-runtime` and `agent-loop-run` are stable
+CLOS generics; the default implementation builds through `make-agent` and
+delegates run entry to the unchanged `ailh-agent-protocol` generic
+`agent-runtime-run`. Alternate loop plugins can subclass `agent-loop`, return
+protocol-only runtimes, and participate in the manager lifecycle without
+changing protocol consumers.
+
+`ailh-agent-lifecycle` owns the agent registry and manager plugins:
+`:core/agent-registry` publishes the shared `:agent-registry` service;
+`:core/agent-manager` requires `:agent-registry`, `:agent-loop`, and
+`:model-gateway`, optionally resolves `:persistence-service`, constructs or
+reuses `agent-manager` with injected registry/loop, publishes `:agent-manager`,
+installs `:ailh-runtime/agent-manager`, and bridges the runtime capability.
+Definitions/instances/runs, pause/resume, checkpoint creation, and recovery
+continue to use existing lifecycle functions; direct `make-agent`/`run-agent`
+fallbacks remain only when no plugin loop is injected. `runtime-create-agent`
+prefers the active `:agent-loop` service and runtime capability resolution
+prefers the plugin manager.
 
 ## 2. Implementation checklist
 
@@ -253,8 +283,10 @@ row without editing consumers.
   expanded it with the storage core/provider rows (sixteen rows), AP4-02
   expanded it with protected security/execution core and backend provider rows
   (twenty-two rows), AP4-03 expanded it with context/system-prompt rows
-  (twenty-seven rows), and AP4-04 kept `:core-base` unchanged while adding
-  `:core/builtin-tools` to `:core-tools` and optional `:core-integrations`.
+  (twenty-seven rows), AP4-04 kept `:core-base` unchanged while adding
+  `:core/builtin-tools` to `:core-tools` and optional `:core-integrations`, and
+  AP4-05 expanded it to twenty-nine rows with `:core/agent-registry` and
+  `:core/agent-loop` (moving `:core/agent-manager` to the lifecycle plugin).
   Opt-in bundles remain additive and can be selected alongside `:core-base`
   without duplicate rows.
 - External replacement of a built-in row requires `:replace t`; protected

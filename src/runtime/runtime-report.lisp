@@ -97,7 +97,10 @@ registries without requiring callers to inject them into context."
                                (make-session-checkpoint-function session-handle)))))
     (when effective-hooks
       (setf args (append args (list :hooks effective-hooks))))
-    (let ((agent (apply #'make-agent args)))
+    (let* ((loop (context-get agent-context +agent-loop-context-key+ nil))
+           (agent (if (typep loop 'agent-loop)
+                      (apply #'agent-loop-build-runtime loop args)
+                      (apply #'make-agent args))))
       (when (runtime-workspace-instruction-loader runtime)
         (sync-workspace-instructions
          (runtime-workspace-instruction-loader runtime) log))

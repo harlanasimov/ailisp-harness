@@ -85,7 +85,7 @@
     (is (search "Roles: protocol=10 host/application=8 core=18 protocol/provider=2 plugin=1" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
-    (is (search "Service contracts: 50 (active=49, reserved=0, planned=1)" output))
+    (is (search "Service contracts: 52 (active=51, reserved=0, planned=1)" output))
     (is (search "Service contract dependency cycles: none" output))
     (is (search "Violations: none" output))
     (is (string= "" error-output))))

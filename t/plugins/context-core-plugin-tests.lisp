@@ -67,7 +67,7 @@
          (context-bundle
            (ailh-boot:core-plugin-bundle-assembly catalog
                                                   :bundles '(:core-context))))
-    (is (= 38 (length descriptor-ids)))
+    (is (= 40 (length descriptor-ids)))
     (dolist (id '(:core/prompt-registry
                   :core/workspace-instructions
                   :core/context-budgets
@@ -75,7 +75,7 @@
                   :core/context-artifacts
                   :core/context))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 27 (length (getf base :plugin-ids))))
+    (is (= 29 (length (getf base :plugin-ids))))
     (is (= 10 (length (getf context-bundle :plugin-ids))))
     (dolist (bundle (list base context-bundle))
       (dolist (id '(:core/prompt-registry

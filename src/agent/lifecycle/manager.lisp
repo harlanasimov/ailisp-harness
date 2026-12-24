@@ -2,6 +2,8 @@
 
 (defclass agent-manager ()
   ((registry :initarg :registry :initform nil :reader agent-manager-registry)
+   (agent-loop :initarg :agent-loop :initform nil
+               :reader agent-manager-agent-loop)
    (checkpoint-store :initarg :checkpoint-store
                      :reader agent-manager-checkpoint-store)
    (definition-store :initarg :definition-store
@@ -24,6 +26,8 @@
   (:documentation "Coordinates immutable agent definitions, instances, runs, middleware, scheduling, and persistence."))
 
 (defun make-agent-manager (&key
+                             registry
+                             agent-loop
                              checkpoint-store
                              definition-store
                              state-repository
@@ -64,6 +68,12 @@ explicitly provided."
            (or event-store
                (and persistence-service
                     (persistence-service-event-store persistence-service)))))
+    (when (and registry (not (typep registry 'agent-registry)))
+      (error 'invalid-agent-definition
+             :reason "Agent registry must be NIL or an AGENT-REGISTRY."))
+    (when (and agent-loop (not (typep agent-loop 'agent-loop)))
+      (error 'invalid-agent-definition
+             :reason "Agent loop must be NIL or an AGENT-LOOP."))
     (unless (typep effective-checkpoint 'checkpoint-store)
       (error 'invalid-agent-definition
              :reason "Checkpoint store must satisfy CHECKPOINT-STORE."))
@@ -84,7 +94,8 @@ explicitly provided."
       (error 'invalid-agent-definition
              :reason "Agent builder must be NIL or a function."))
     (make-instance 'agent-manager
-                   :registry (make-agent-registry)
+                   :registry (or registry (make-agent-registry))
+                   :agent-loop agent-loop
                    :checkpoint-store effective-checkpoint
                    :definition-store effective-definition
                    :state-repository effective-repository

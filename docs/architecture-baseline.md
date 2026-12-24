@@ -47,17 +47,18 @@ protected service contracts (ADR-0161), fail-fast boot diagnostics
 (ADR-0163), the pilot core plugins/template (ADR-0164), scoped agent
 contribution resolution (ADR-0165), storage core plugins/provider backends
 (ADR-0166), protected security/execution core plugins (ADR-0167),
-context/system-prompt core plugins (ADR-0168), and tools/built-ins/MCP-LSP core
-plugins (ADR-0169) from the current production tree:
+context/system-prompt core plugins (ADR-0168), tools/built-ins/MCP-LSP core
+plugins (ADR-0169), and agent registry/loop/lifecycle core plugins (ADR-0170)
+from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
 | Package dependency edges | 216 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5794 |
-| Production Lisp source files | 437 |
-| Production Lisp source | 121257 |
+| Total exported symbols | 5816 |
+| Production Lisp source files | 439 |
+| Production Lisp source | 121945 |
 
 ## 3. Per-package export counts
 
@@ -71,15 +72,15 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-kernel` | 420 |
 | `ailh-persistence` | 390 |
 | `ailh-execution-core` | 372 |
-| `ailh-agent` | 266 |
+| `ailh-agent` | 277 |
 | `ailh-tools` | 227 |
 | `ailh-control` | 224 |
 | `ailh-services` | 190 |
 | `ailh-integrations` | 187 |
 | `ailh-platform` | 180 |
 | `ailh-security` | 175 |
+| `ailh-agent-lifecycle` | 169 |
 | `ailh-session` | 167 |
-| `ailh-agent-lifecycle` | 158 |
 | `ailh-context` | 155 |
 | `ailh-runtime` | 154 |
 | `ailh-transport` | 151 |
@@ -266,13 +267,13 @@ export requires an explicit budget review and architecture-test update.
 
 ## 4. Large-file hotspots
 
-Top 15 production Lisp files by line count (refreshed at AP4-04):
+Top 15 production Lisp files by line count (refreshed at AP4-05):
 
 | File | Lines |
 | --- | ---: |
 | `src/kernel/kernel.lisp` | 937 |
+| `src/boot/core-catalog.lisp` | 927 |
 | `src/llm/providers/openai-compatible.lisp` | 926 |
-| `src/boot/core-catalog.lisp` | 909 |
 | `src/integrations/mcp-manager.lisp` | 879 |
 | `src/agent/loop-steps.lisp` | 872 |
 | `src/llm/providers/deepseek.lisp` | 851 |
@@ -280,7 +281,7 @@ Top 15 production Lisp files by line count (refreshed at AP4-04):
 | `src/integrations/lsp-manager.lisp` | 848 |
 | `src/agent/event.lisp` | 846 |
 | `src/builtins/web.lisp` | 828 |
-| `src/runtime/runtime-report.lisp` | 823 |
+| `src/runtime/runtime-report.lisp` | 826 |
 | `src/security/capability.lisp` | 811 |
 | `src/llm/providers/provider-base.lisp` | 805 |
 | `src/agent/context/plugin.lisp` | 801 |
@@ -384,7 +385,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP4-04; originally captured at AP0-03):
+Latest baseline (refreshed at AP4-05; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -400,12 +401,12 @@ Latest baseline (refreshed at AP4-04; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Service contracts | 50 (49 active, 0 reserved, 1 planned) |
+| Service contracts | 52 (51 active, 0 reserved, 1 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5794 |
-| Production Lisp source files | 437 |
-| Production Lisp source lines | 121257 |
+| Total exported symbols | 5816 |
+| Production Lisp source files | 439 |
+| Production Lisp source lines | 121945 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -582,6 +583,26 @@ failed-server isolation, LSP tool guards, runtime manager reuse, and clean
 shutdown are covered by `t/plugins/tools-integration-plugin-tests.lisp` (suite
 `:ailh-tools-integration-plugins`); runtime direct tool/built-in/MCP/LSP
 construction and reload remain compatibility fallbacks until AP5-01.
+
+AP4-05 adds `src/agent/plugin.lisp`, `src/agent/lifecycle/plugin.lisp`, and
+`t/plugins/agent-core-plugin-tests.lisp` (suite `:ailh-agent-plugins`). Agent
+loop, registry, and manager/lifecycle services are now built-in core plugins:
+`:core/agent-loop` publishes `:agent-loop` with stable `agent-runtime-run`
+delegation, `:core/agent-registry` publishes `:agent-registry`, and
+`:core/agent-manager` publishes `:agent-manager` with injected registry/loop/
+model-gateway and optional persistence covering lifecycle runs, pause/resume,
+checkpoints, and recovery while `ailh-agent-protocol` remains unchanged.
+`:core-base` expands to 29 rows and the catalog grows to 40 descriptors; service
+contracts grow to 52 (51 active, 0 reserved, 1 planned) with protected contracts
+remaining 23. The production graph remains 38 packages and 216 edges with 5816
+exports across 439 production source files and 121945 production lines
+(`ailh-agent` 266 to 277, `ailh-agent-lifecycle` 158 to 169). Boundary and
+service-contract violations remain 0. Stable protocol delegation, alternate
+loop mount with a protocol-only runtime, service/context/runtime bridge
+publication, managed lifecycle/pause/resume/checkpoint/recovery,
+disabled-manager fallback, and clean shutdown are covered by the new suite;
+concrete `make-agent`/`run-agent` and direct manager/registry fallbacks remain
+compatibility paths until AP5-01.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

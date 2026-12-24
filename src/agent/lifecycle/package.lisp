@@ -5,7 +5,27 @@
                 #:+ailisp-harness-version+
                 #:compare-versions
                 #:context
-                #:make-context)
+                #:make-context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock)
@@ -30,6 +50,10 @@
                 #:agent
                 #:make-agent
                 #:run-agent
+                #:agent-loop
+                #:default-agent-loop
+                #:agent-loop-build-runtime
+                #:agent-loop-run
                 #:agent-conversation
                 #:agent-event-log
                 #:agent-paused
@@ -224,6 +248,7 @@
    #:agent-manager-scheduler
    #:agent-manager-middleware
    #:agent-manager-agent-builder
+   #:agent-manager-agent-loop
    #:agent-manager-runtime-id
    #:register-managed-agent-definition
    #:find-managed-agent-definition
@@ -247,4 +272,15 @@
    #:agent-lifecycle-messages-data
    #:agent-lifecycle-messages-from-data
    #:agent-lifecycle-build-agent
-   #:agent-lifecycle-build-resume-log))
+   #:agent-lifecycle-build-resume-log
+   ;; Core agent registry and manager plugins
+   #:+agent-registry-service-contract-version+
+   #:+agent-manager-service-contract-version+
+   #:+agent-registry-context-key+
+   #:+agent-manager-context-key+
+   #:agent-registry-core-plugin
+   #:make-agent-registry-core-plugin
+   #:agent-registry-plugin-registry
+   #:agent-manager-core-plugin
+   #:make-agent-manager-core-plugin
+   #:agent-manager-plugin-manager))
