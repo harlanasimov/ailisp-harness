@@ -291,6 +291,10 @@
   :in :ailh
   :description "Pilot plugin replacement, disable/re-enable, and rollback tests.")
 
+(def-suite :ailh-storage-plugins
+  :in :ailh
+  :description "Session, persistence, content, and attachment core plugins with replaceable storage providers.")
+
 (def-suite :ailh-property
   :in :ailh
   :description "Deterministic property-style invariants for JSON, session serialization, and version comparison.")

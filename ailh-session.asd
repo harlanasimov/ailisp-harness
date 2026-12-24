@@ -25,5 +25,6 @@
    (:file "query")
    (:file "export")
    (:file "fixture")
+   (:file "plugin")
   )
 )

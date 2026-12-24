@@ -13,4 +13,5 @@
    (:file "base64")
    (:file "media")
    (:file "content-store")
-   (:file "attachment-store")))
+   (:file "attachment-store")
+   (:file "plugin")))

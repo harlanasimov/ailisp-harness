@@ -7,7 +7,29 @@
                 #:config-field-spec
                 #:register-default-config-domain)
   (:import-from #:ailh-kernel
-                #:harness-error)
+                #:harness-error
+                #:+ailisp-harness-version+
+                #:context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-llm
                 #:make-image-block
                 #:make-file-block)
@@ -137,4 +159,21 @@
    #:attachment-store-ingest-file
    #:attachment-store-clear
    #:attachment-to-image-block
-   #:attachment-to-file-block))
+   #:attachment-to-file-block
+   ;; Core plugins and backend provider contracts
+   #:+content-store-service-contract-version+
+   #:+content-store-backend-service-contract-version+
+   #:+attachment-store-service-contract-version+
+   #:+attachment-store-backend-service-contract-version+
+   #:+content-store-context-key+
+   #:+attachment-store-context-key+
+   #:content-store-core-plugin
+   #:make-content-store-core-plugin
+   #:content-store-backend-provider-plugin
+   #:make-content-memory-backend-plugin
+   #:make-content-file-backend-plugin
+   #:attachment-store-core-plugin
+   #:make-attachment-store-core-plugin
+   #:attachment-store-backend-provider-plugin
+   #:make-attachment-memory-backend-plugin
+   #:make-attachment-file-backend-plugin))

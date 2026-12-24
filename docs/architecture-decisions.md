@@ -8093,3 +8093,99 @@ cleanup policy.
 - No production packages, package edges, or exports change: the production
   graph remains 38 packages, 214 edges, 0 cycles, 5636 exports, 426 source
   files, and 115679 lines; service-contract and boundary violations remain 0.
+
+## ADR-0166: Wrap storage capabilities as core plugins with replaceable backend providers
+
+**Status:** Accepted (AP4-01)
+
+**Context:** Session, persistence, projection, replay, export, and
+content/attachment stores were implemented in domain packages but not yet
+provided as core plugin services. Host and runtime code still constructed
+memory/file session backends, persistence services, and content/attachment
+stores directly, so storage backends could not be selected, disabled, replaced,
+or rolled back through the profile plugin tree, and consumers had no protected
+storage service contracts to resolve. AP4-01 must preserve session formats,
+replay/fork/export behavior, persistence record formats, existing memory
+defaults, and current profile compatibility while making backends replaceable
+provider plugins.
+
+**Decision:**
+
+1. Add domain core plugins in `ailh-content`, `ailh-session`, and
+   `ailh-persistence` that publish the existing public service IDs and
+   compatibility context keys: `:core/content-store` (`:content-store`,
+   `:ailh-content/content-store`), `:core/attachment-store`
+   (`:attachment-store`, `:ailh-content/attachment-store`), `:core/session`
+   (`:session-persistence`, `:session-backend`, `:ailh-session/service`,
+   `:ailh-session/backend`), and `:core/persistence` (`:persistence-service`,
+   `:ailh-persistence/service`). Core plugins install/restore context keys and
+   runtime capability bridges through scope effects, report health, and emit
+   structured diagnostics with service identity.
+2. Separate public storage services from backend providers through shared
+   backend service contracts: `:content-store-backend`,
+   `:attachment-store-backend`, `:session-backend-provider`, and
+   `:persistence-backend-provider`. Each core plugin declares a required service
+   injection for its backend contract and publishes the resolved backend
+   object/value directly; exactly one active provider plugin per backend
+   contract is selected by the plugin tree, and missing/disabled providers fail
+   fast during bootstrap activation and roll back cleanly.
+3. Register built-in memory and file provider plugins for every backend
+   contract. File providers validate config specs requiring an absolute
+   `:directory` (session file provider also accepts `:checksum-p`), create
+   required directories on start, and expose persistence across restarts.
+   Profiles swap providers through normal rows with `:replace t`; dynamic
+   replacement stops consumers, swaps providers, and restarts/rebinds them.
+4. Protect `:session-backend-provider` and `:persistence-backend-provider`
+   under the `:session-persistence` category/permission (protected contracts
+   11 -> 13). Core and provider descriptors declare the required permission and
+   built-in factories are trusted; external implementations require explicit
+   profile `:trusted-plugins` authorization.
+5. Preserve session and persistence compatibility by wrapping existing APIs and
+   formats rather than changing them: `session-service` exposes import, query,
+   projection, replay, fork, and export operations over existing session
+   handles/backends, keyed by `:ailh-session/backend`; `:session-persistence`
+   publishes the session service. The persistence file provider composes the
+   existing file implementation for state repository, checkpoint, definition,
+   outbox, inbox, idempotency, and reconciliation stores; the event store
+   remains memory-backed until a file event store is introduced (documented
+   limitation).
+6. Expand `:core-base` from ten to sixteen rows by replacing the transitional
+   content/attachment descriptors with domain plugins and adding session/
+   persistence core plugins plus memory provider plugins; add the opt-in
+   `:core-storage` bundle. Runtime/host direct storage composition remains as a
+   compatibility fallback until AP5-01; existing runtime `:content-store` and
+   `:attachment-store` capability resolution continues through the runtime
+   bridge.
+7. Extend the service-contract inventory and boundary guard with an additive
+   `:provider-plugins` list for replaceable-provider contracts (32 contracts:
+   25 active, 5 reserved, 2 planned). Update bootstrap, pilot, manager, and
+   architecture fixtures, and add `t/plugins/storage-core-plugin-tests.lisp`
+   (suite `:ailh-storage-plugins`) covering catalog/config validation, memory
+   services and session format/projection/replay/fork/export operations, file
+   provider swaps with persistence across host restarts, clean shutdown
+   disposal, and disabled-provider fail-fast cleanup.
+
+**Consequences:**
+
+- Storage capabilities are now selected, disabled, replaced, and rolled back
+  through the same built-in core plugin tree and protected-service rules as the
+  AP3 pilot plugins, while existing profile keys, session files, replay/fork/
+  export, persistence formats, context keys, and memory defaults remain
+  compatible.
+- Profiles that previously relied on implicit defaults now receive the expanded
+  `:core-base` storage rows; disabling or replacing provider rows produces
+  actionable bootstrap diagnostics (`:bootstrap/disabled-required-plugin` or
+  `:bootstrap/missing-service`) and cleans up already-started services.
+- Session and persistence backend providers cannot be replaced by untrusted
+  external plugins without explicit `:trusted-plugins` authorization and the
+  `:session-persistence` permission.
+- Known limitations: the file persistence provider's event store remains
+  memory-backed; runtime/host direct storage construction and legacy capability
+  factories remain transitional until AP5-01; content/attachment provider
+  contracts are replaceable but not protected because content stores are not
+  part of the protected persistence contract category.
+- Production metrics become 38 packages, 214 edges, 0 cycles, 5683 exports, 429
+  production source files, and 117083 production lines (matching
+  `ailh-content` 130, `ailh-session` 167, `ailh-persistence` 390 exports);
+  service contracts become 32 (25 active, 5 reserved, 2 planned) with 13
+  protected contracts and 0 boundary/service-contract violations.

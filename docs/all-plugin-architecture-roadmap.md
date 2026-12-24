@@ -636,6 +636,43 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP4-01:
+
+- Added domain core plugins and service contracts for content/artifact stores
+  (`:core/content-store`, `:core/attachment-store`), sessions and projections
+  (`:core/session` exposing `session-service` plus protected
+  `:session-persistence`/`:session-backend`), and persistence
+  (`:core/persistence` exposing protected `:persistence-service`). Core plugins
+  resolve backend provider plugins, install/restore compatibility context keys,
+  bridge legacy runtime `:content-store`/`:attachment-store` capabilities,
+  report health, and emit structured diagnostics; plugin scope effects clean up
+  context bindings, services, and bridges on stop/rollback.
+- Added replaceable built-in storage provider plugins for memory and file
+  backends: `:provider/content-memory`/`:provider/content-file`,
+  `:provider/attachment-memory`/`:provider/attachment-file`,
+  `:provider/session-memory`/`:provider/session-file`, and
+  `:provider/persistence-memory`/`:provider/persistence-file`. Provider plugins
+  declare backend contracts (`:content-store-backend`,
+  `:attachment-store-backend`, protected `:session-backend-provider`, and
+  protected `:persistence-backend-provider`), validate file config specs, and
+  are selected/disabled via profile plugin rows. The file persistence provider
+  uses file-backed state/checkpoint/definition/outbox/inbox/idempotency/
+  reconciliation stores; the event store remains memory-backed.
+- Expanded the built-in catalog to 24 descriptors and 9 bundles: `:core-base`
+  now contains sixteen rows (storage core plugins plus memory providers),
+  `:core-context` includes content/attachment memory providers, and the new
+  opt-in `:core-storage` bundle assembles the storage subset. Updated service
+  contract inventory/guard with additive `:provider-plugins` support (32
+  contracts: 25 active, 5 reserved, 2 planned; 13 protected contracts).
+- Added `t/plugins/storage-core-plugin-tests.lisp` (suite
+  `:ailh-storage-plugins`) covering catalog/config validation, memory services
+  and session lifecycle/projection/replay/fork/export operations, file provider
+  profile swaps with persistence across host restarts, clean shutdown resource
+  disposal, and disabled-provider fail-fast cleanup. Existing session,
+  persistence, replay/fork/export, runtime, and M0–M35 suites remain
+  compatible; runtime/host direct composition remains transitional until
+  AP5-01.
+
 Delivered AP3-04:
 
 - Added `t/plugins/replacement-rollback-tests.lisp` (suite
@@ -755,7 +792,7 @@ Recommended migration waves:
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| AP4-01 | Wrap session, persistence, projections, and content/artifact stores as core plugins and services; make storage backends replaceable provider plugins; preserve session format, replay, fork, and export. | P1 | L | AP3 | Session lifecycle and replay tests pass; at least memory/file/provider backends can be selected in a tree; resources dispose cleanly. | Planned |
+| AP4-01 | Wrap session, persistence, projections, and content/artifact stores as core plugins and services; make storage backends replaceable provider plugins; preserve session format, replay, fork, and export. | P1 | L | AP3 | Session lifecycle and replay tests pass; at least memory/file/provider backends can be selected in a tree; resources dispose cleanly. | Done |
 | AP4-02 | Wrap security and execution as protected core plugins: policy, approval, capability tokens, audit, usage ledger, and execution backend providers; preserve fail-closed behavior. | P0 | L | AP3 | Untrusted plugins cannot bypass approval, sandbox, capability, or execution boundaries; security and execution suites pass. | Planned |
 | AP4-03 | Wrap context and system-prompt assembly as core plugins: prompt section registry, workspace instructions, token budgets, compaction, and artifacts with scoped contributions. | P1 | M | AP4-01, AP2 | Existing context tests pass; agent-scoped prompt contributions apply and unwind; effective prompt diagnostics remain compatible. | Planned |
 | AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Planned |

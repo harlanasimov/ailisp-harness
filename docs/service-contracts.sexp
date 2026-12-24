@@ -41,8 +41,8 @@
    :interface-system "ailh-content"
    :implementation-systems ()
    :provider-plugin :core/content-store
-   :context-key nil
-   :required-services ()
+   :context-key :ailh-content/content-store
+   :required-services (:content-store-backend)
    :optional-services ()
    :consumer-systems ("ailh-builtins" "ailh-context" "ailh-context-bridge"
                       "ailh-runtime" "ailh-services")
@@ -51,7 +51,27 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Content/artifact store; resolved through runtime capabilities and runtime accessors.")
+   :notes "Content/artifact store core plugin service; resolves an active backend provider plugin and bridges the runtime capability.")
+  (:id :content-store-backend
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-content"
+   :interface-system "ailh-content"
+   :implementation-systems ()
+   :provider-plugin :provider/content-memory
+   :provider-plugins (:provider/content-memory :provider/content-file)
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Replaceable content/artifact storage backend provider contract; exactly one active provider plugin supplies the concrete store to :core/content-store.")
   (:id :attachment-store
    :contract-version "1.0"
    :status :active
@@ -61,8 +81,8 @@
    :interface-system "ailh-content"
    :implementation-systems ()
    :provider-plugin :core/attachment-store
-   :context-key nil
-   :required-services ()
+   :context-key :ailh-content/attachment-store
+   :required-services (:attachment-store-backend)
    :optional-services ()
    :consumer-systems ("ailh-builtins" "ailh-context" "ailh-runtime"
                       "ailh-services")
@@ -71,7 +91,27 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Attachment store; attachment limits are provided by runtime config.")
+   :notes "Attachment store core plugin service; resolves an active storage backend provider plugin and bridges the runtime capability.")
+  (:id :attachment-store-backend
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-content"
+   :interface-system "ailh-content"
+   :implementation-systems ()
+   :provider-plugin :provider/attachment-memory
+   :provider-plugins (:provider/attachment-memory :provider/attachment-file)
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Replaceable attachment storage backend provider contract; exactly one active provider plugin supplies the concrete store to :core/attachment-store.")
   (:id :security-manager
    :contract-version "1.0"
    :status :active
@@ -352,15 +392,15 @@
    :notes "Context controller protocol is in ailh-agent-protocol; context-bridge is the concrete governor implementation.")
   (:id :session-persistence
    :contract-version "1.0"
-   :status :reserved
+   :status :active
    :kind :core-service
    :category :session-persistence
    :owner-system "ailh-session"
    :interface-system "ailh-session"
    :implementation-systems ()
    :provider-plugin :core/session
-   :context-key nil
-   :required-services ()
+   :context-key :ailh-session/service
+   :required-services (:session-backend-provider)
    :optional-services (:persistence-service)
    :consumer-systems ("ailh-control" "ailh-observability"
                       "ailh-orchestration" "ailh-product-adapter"
@@ -371,18 +411,18 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:session-persistence)
-   :notes "Protected durable session persistence contract.")
+   :notes "Protected durable session persistence/projection/replay/export service contract.")
   (:id :session-backend
    :contract-version "1.0"
-   :status :reserved
+   :status :active
    :kind :core-service
    :category :session-persistence
    :owner-system "ailh-session"
    :interface-system "ailh-session"
    :implementation-systems ()
    :provider-plugin :core/session
-   :context-key nil
-   :required-services ()
+   :context-key :ailh-session/backend
+   :required-services (:session-backend-provider)
    :optional-services ()
    :consumer-systems ("ailh-control" "ailh-orchestration"
                       "ailh-product-adapter" "ailh-runtime"
@@ -393,9 +433,29 @@
    :protected t
    :permissions (:session-persistence)
    :notes "Protected session backend/handle protocol contract.")
+  (:id :session-backend-provider
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :session-persistence
+   :owner-system "ailh-session"
+   :interface-system "ailh-session"
+   :implementation-systems ()
+   :provider-plugin :provider/session-memory
+   :provider-plugins (:provider/session-memory :provider/session-file)
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:session-persistence)
+   :notes "Protected replaceable session storage provider contract; exactly one active provider plugin supplies the durable backend to :core/session.")
   (:id :persistence-service
    :contract-version "1.0"
-   :status :reserved
+   :status :active
    :kind :core-service
    :category :session-persistence
    :owner-system "ailh-persistence"
@@ -403,7 +463,7 @@
    :implementation-systems ()
    :provider-plugin :core/persistence
    :context-key :ailh-persistence/service
-   :required-services ()
+   :required-services (:persistence-backend-provider)
    :optional-services ()
    :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-services" "ailh-session" "ailh-workflow")
@@ -413,6 +473,27 @@
    :protected t
    :permissions (:session-persistence)
    :notes "Protected persistence service contract; concrete backends must pass persistence conformance tests.")
+  (:id :persistence-backend-provider
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :session-persistence
+   :owner-system "ailh-persistence"
+   :interface-system "ailh-persistence"
+   :implementation-systems ()
+   :provider-plugin :provider/persistence-memory
+   :provider-plugins (:provider/persistence-memory
+                      :provider/persistence-file)
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:session-persistence)
+   :notes "Protected replaceable persistence storage provider contract; exactly one active provider plugin supplies the concrete stores to :core/persistence.")
   (:id :observability-hooks
    :contract-version "1.0"
    :status :active

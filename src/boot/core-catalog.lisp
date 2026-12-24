@@ -7,7 +7,13 @@
          :description "Base built-in core capability bundles for the runtime."
          :plugin-ids '(:core/prompt-registry
                        :core/content-store
+                       :provider/content-memory
                        :core/attachment-store
+                       :provider/attachment-memory
+                       :core/session
+                       :provider/session-memory
+                       :core/persistence
+                       :provider/persistence-memory
                        :core/security-manager
                        :core/execution-service
                        :core/execution
@@ -20,7 +26,20 @@
          :description "Prompt, content, and attachment store core plugins."
          :plugin-ids '(:core/prompt-registry
                        :core/content-store
-                       :core/attachment-store)
+                       :provider/content-memory
+                       :core/attachment-store
+                       :provider/attachment-memory)
+         :default-enabled-p nil)
+   (list :id :core-storage
+         :description "Session, persistence, projections, and content/artifact store core plugins."
+         :plugin-ids '(:core/content-store
+                       :provider/content-memory
+                       :core/attachment-store
+                       :provider/attachment-memory
+                       :core/session
+                       :provider/session-memory
+                       :core/persistence
+                       :provider/persistence-memory)
          :default-enabled-p nil)
    (list :id :core-tools
          :description "Guarded tool registry/executor core plugins and their dependencies."
@@ -91,13 +110,86 @@ the :BUILT-IN source type."
                "Built-in core prompt registry capability plugin."
                :service-contracts '((:id :prompt-registry :version "1.0")))
      (manifest :core/content-store
-               "AILH-RUNTIME:MAKE-CORE-CONTENT-STORE-PLUGIN"
+               "AILH-CONTENT:MAKE-CONTENT-STORE-CORE-PLUGIN"
                "Built-in core content store capability plugin."
-               :service-contracts '((:id :content-store :version "1.0")))
+               :system "ailh-content"
+               :service-contracts '((:id :content-store :version "1.0"))
+               :required-service-injections
+               '((:id :content-store-backend :contract-version "1.0")))
+     (manifest :provider/content-memory
+               "AILH-CONTENT:MAKE-CONTENT-MEMORY-BACKEND-PLUGIN"
+               "Built-in in-memory content store backend provider plugin."
+               :system "ailh-content"
+               :service-contracts '((:id :content-store-backend :version "1.0")))
+     (manifest :provider/content-file
+               "AILH-CONTENT:MAKE-CONTENT-FILE-BACKEND-PLUGIN"
+               "Built-in file-backed content store backend provider plugin."
+               :system "ailh-content"
+               :service-contracts '((:id :content-store-backend :version "1.0")))
      (manifest :core/attachment-store
-               "AILH-RUNTIME:MAKE-CORE-ATTACHMENT-STORE-PLUGIN"
+               "AILH-CONTENT:MAKE-ATTACHMENT-STORE-CORE-PLUGIN"
                "Built-in core attachment store capability plugin."
-               :service-contracts '((:id :attachment-store :version "1.0")))
+               :system "ailh-content"
+               :service-contracts '((:id :attachment-store :version "1.0"))
+               :required-service-injections
+               '((:id :attachment-store-backend :contract-version "1.0")))
+     (manifest :provider/attachment-memory
+               "AILH-CONTENT:MAKE-ATTACHMENT-MEMORY-BACKEND-PLUGIN"
+               "Built-in in-memory attachment store backend provider plugin."
+               :system "ailh-content"
+               :service-contracts
+               '((:id :attachment-store-backend :version "1.0")))
+     (manifest :provider/attachment-file
+               "AILH-CONTENT:MAKE-ATTACHMENT-FILE-BACKEND-PLUGIN"
+               "Built-in file-backed attachment store backend provider plugin."
+               :system "ailh-content"
+               :service-contracts
+               '((:id :attachment-store-backend :version "1.0")))
+     (manifest :core/session
+               "AILH-SESSION:MAKE-SESSION-CORE-PLUGIN"
+               "Built-in core session and projections capability plugin."
+               :system "ailh-session"
+               :service-contracts '((:id :session-persistence :version "1.0")
+                                    (:id :session-backend :version "1.0"))
+               :permissions '(:session-persistence)
+               :required-service-injections
+               '((:id :session-backend-provider :contract-version "1.0")))
+     (manifest :provider/session-memory
+               "AILH-SESSION:MAKE-SESSION-MEMORY-BACKEND-PLUGIN"
+               "Built-in in-memory session backend provider plugin."
+               :system "ailh-session"
+               :service-contracts
+               '((:id :session-backend-provider :version "1.0"))
+               :permissions '(:session-persistence))
+     (manifest :provider/session-file
+               "AILH-SESSION:MAKE-SESSION-FILE-BACKEND-PLUGIN"
+               "Built-in file-backed session backend provider plugin."
+               :system "ailh-session"
+               :service-contracts
+               '((:id :session-backend-provider :version "1.0"))
+               :permissions '(:session-persistence))
+     (manifest :core/persistence
+               "AILH-PERSISTENCE:MAKE-PERSISTENCE-CORE-PLUGIN"
+               "Built-in core persistence service capability plugin."
+               :system "ailh-persistence"
+               :service-contracts '((:id :persistence-service :version "1.0"))
+               :permissions '(:session-persistence)
+               :required-service-injections
+               '((:id :persistence-backend-provider :contract-version "1.0")))
+     (manifest :provider/persistence-memory
+               "AILH-PERSISTENCE:MAKE-PERSISTENCE-MEMORY-BACKEND-PLUGIN"
+               "Built-in in-memory persistence backend provider plugin."
+               :system "ailh-persistence"
+               :service-contracts
+               '((:id :persistence-backend-provider :version "1.0"))
+               :permissions '(:session-persistence))
+     (manifest :provider/persistence-file
+               "AILH-PERSISTENCE:MAKE-PERSISTENCE-FILE-BACKEND-PLUGIN"
+               "Built-in file-backed persistence backend provider plugin."
+               :system "ailh-persistence"
+               :service-contracts
+               '((:id :persistence-backend-provider :version "1.0"))
+               :permissions '(:session-persistence))
      (manifest :core/security-manager
                "AILH-RUNTIME:MAKE-CORE-SECURITY-MANAGER-PLUGIN"
                "Built-in core security manager capability plugin."

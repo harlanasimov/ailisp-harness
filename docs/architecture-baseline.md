@@ -44,17 +44,18 @@ introduction (ADR-0157), the built-in core plugin catalog (ADR-0158), the
 profile plugin tree (ADR-0159), host mode composition (ADR-0160), the
 protected service contracts (ADR-0161), fail-fast boot diagnostics
 (ADR-0162), the finalized canonical service contract inventory
-(ADR-0163), the pilot core plugins/template (ADR-0164), and scoped agent
-contribution resolution (ADR-0165) from the current production tree:
+(ADR-0163), the pilot core plugins/template (ADR-0164), scoped agent
+contribution resolution (ADR-0165), and storage core plugins/provider backends
+(ADR-0166) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
 | Package dependency edges | 214 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5636 |
-| Production Lisp source files | 426 |
-| Production Lisp source | 115679 |
+| Total exported symbols | 5683 |
+| Production Lisp source files | 429 |
+| Production Lisp source | 117083 |
 
 ## 3. Per-package export counts
 
@@ -66,7 +67,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-orchestration` | 474 |
 | `ailh-llm` | 428 |
 | `ailh-kernel` | 420 |
-| `ailh-persistence` | 382 |
+| `ailh-persistence` | 390 |
 | `ailh-execution-core` | 365 |
 | `ailh-agent` | 266 |
 | `ailh-control` | 224 |
@@ -74,15 +75,15 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-services` | 190 |
 | `ailh-platform` | 180 |
 | `ailh-integrations` | 175 |
+| `ailh-session` | 167 |
 | `ailh-security` | 159 |
 | `ailh-agent-lifecycle` | 158 |
 | `ailh-runtime` | 154 |
 | `ailh-transport` | 151 |
-| `ailh-session` | 144 |
 | `ailh-boot` | 137 |
+| `ailh-content` | 130 |
 | `ailh-execution-adapters` | 130 |
 | `ailh-context` | 125 |
-| `ailh-content` | 114 |
 | `ailh-observability` | 105 |
 | `ailh-workflow` | 102 |
 | `ailh-telemetry` | 91 |
@@ -381,7 +382,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP3-02; originally captured at AP0-03):
+Latest baseline (refreshed at AP4-01; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -397,12 +398,12 @@ Latest baseline (refreshed at AP3-02; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Service contracts | 28 (18 active, 8 reserved, 2 planned) |
+| Service contracts | 32 (25 active, 5 reserved, 2 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5636 |
-| Production Lisp source files | 426 |
-| Production Lisp source lines | 115679 |
+| Total exported symbols | 5683 |
+| Production Lisp source files | 429 |
+| Production Lisp source lines | 117083 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -508,6 +509,23 @@ edges, or exports change: 38 packages, 214 edges, 0 cycles, 5636 exports, 426
 production source files, and 115679 production lines remain; service contracts
 remain 28 with 18 active, 8 reserved, and 2 planned; boundary and
 service-contract violations remain 0.
+
+AP4-01 adds `src/content/plugin.lisp`, `src/session/plugin.lisp`, and
+`src/persistence/plugin.lisp` plus `t/plugins/storage-core-plugin-tests.lisp`
+(suite `:ailh-storage-plugins`). Content/store, attachment/store, session, and
+persistence services are now published by domain core plugins resolving
+replaceable memory/file backend provider services; `:core-base` expands to
+sixteen rows, a `:core-storage` bundle is added, and protected contracts add
+`:session-backend-provider` and `:persistence-backend-provider` (thirteen
+protected contracts). The production graph remains 38 packages, 214 edges, 0
+cycles; exports grow to 5683 across 429 production source files and 117083
+production lines (`ailh-persistence` 382 to 390, `ailh-session` 144 to 167,
+`ailh-content` 114 to 130). Service contracts grow to 32 with 25 active, 5
+reserved, and 2 planned; boundary and service-contract violations remain 0.
+The file persistence provider uses file-backed state/checkpoint/definition/
+outbox/inbox/idempotency/reconciliation stores while its event store remains
+memory-backed; runtime/host direct storage construction remains a transitional
+compatibility fallback until AP5-01.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

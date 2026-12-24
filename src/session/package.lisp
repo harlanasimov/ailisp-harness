@@ -1,7 +1,29 @@
 (defpackage #:ailh-session
   (:use #:cl)
   (:import-from #:ailh-kernel
-                #:harness-error)
+                #:harness-error
+                #:+ailisp-harness-version+
+                #:context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-persistence
                 #:persistence-session-adapter-p
                 #:persistence-session-adapter-kind
@@ -258,6 +280,30 @@ with in-memory and S-expression file implementations.")
    #:session-fixture-id
    #:session-fixture-metadata
    #:session-fixture-log
+   ;; Core plugins, session service, and backend providers
+   #:+session-service-contract-version+
+   #:+session-backend-service-contract-version+
+   #:+session-backend-provider-service-contract-version+
+   #:+session-backend-context-key+
+   #:+session-service-context-key+
+   #:session-service
+   #:make-session-service
+   #:session-service-backend
+   #:session-service-report
+   #:session-service-open-handle
+   #:session-service-query
+   #:session-service-import
+   #:session-service-fork
+   #:session-service-project
+   #:session-service-replay-log
+   #:session-service-export-data
+   #:session-service-export-markdown
+   #:session-backend-kind
+   #:session-core-plugin
+   #:make-session-core-plugin
+   #:session-backend-provider-plugin
+   #:make-session-memory-backend-plugin
+   #:make-session-file-backend-plugin
    #:session-fixture-provider-fixture
    #:capture-session-fixture
    #:capture-agent-session-fixture

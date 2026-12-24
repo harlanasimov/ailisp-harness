@@ -2,9 +2,28 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
+                #:+ailisp-harness-version+
                 #:context
                 #:context-get
-                #:context-set)
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -350,6 +369,15 @@
    #:+persistence-service-context-key+
    #:install-persistence-service
    #:context-persistence-service
+   ;; Core persistence plugin and storage backend providers
+   #:+persistence-service-contract-version+
+   #:+persistence-backend-provider-service-contract-version+
+   #:persistence-service-report
+   #:persistence-core-plugin
+   #:make-persistence-core-plugin
+   #:persistence-backend-provider-plugin
+   #:make-persistence-memory-backend-plugin
+   #:make-persistence-file-backend-plugin
    ;; Recovery
    #:recovery-policy
    #:make-recovery-policy

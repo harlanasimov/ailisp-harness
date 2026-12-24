@@ -82,9 +82,9 @@ listed in the table.
 | `ailh-security` | `ailh-security` | `core plugin` (protected) | Protected security/policy/approval/capability plugin | AP2-05, AP3-01, AP4-02, AP6-03 | Security manager, policy decisions, capability lifecycle, approval pipeline/audit. Provides `:security-manager`; default manager constructors at `src/security/model.lisp:594,598,618`. |
 | `ailh-execution-core` | `ailh-execution-core` | `core plugin` (protected) | Protected execution service/core plugin plus execution protocol library | AP4-02 | Execution backend protocol, profiles, usage ledger, isolation/quota boundaries. Provides `:execution-service`; fallback service construction at `src/execution/core/service.lisp:604`. |
 | `ailh-execution-adapters` | `ailh-execution-adapters` | `protocol/provider` | Execution backend provider plugins and advanced-execution provider | AP4-02 | Terminal, browser/computer-use, worktree, run-code adapters and advanced execution facade; direct service/backend construction at `src/execution/adapters/execution.lisp:395,659`. |
-| `ailh-content` | `ailh-content` | `core plugin` | Content/artifact/attachment store plugin | AP4-01, AP3-01 | Content identity/locator/media contracts, memory/file stores, spill policy, attachments. Provides `:content-store` and `:attachment-store`. |
-| `ailh-persistence` | `ailh-persistence` | `core plugin` | Persistence service/backend plugin | AP4-01 | Repositories, event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, leases, recovery; context key `:ailh-persistence/service`. |
-| `ailh-session` | `ailh-session` | `core plugin` | Session service/backend plugin | AP4-01 | Session snapshots, durable backends/handles, projections, replay/query/export, persistence bridge. Session-backend protocol remains a stable contract; backend providers become plugins/providers. |
+| `ailh-content` | `ailh-content` | `core plugin` | Content/artifact/attachment store plugin | AP4-01, AP3-01 | Content identity/locator/media contracts, memory/file stores, spill policy, attachments. AP4-01 adds `:core/content-store`/`:core/attachment-store` core plugins and memory/file backend provider plugins; provides `:content-store`/`:attachment-store` with runtime capability bridges and context keys. |
+| `ailh-persistence` | `ailh-persistence` | `core plugin` | Persistence service/backend plugin | AP4-01 | Repositories, event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, leases, recovery; context key `:ailh-persistence/service`. AP4-01 adds `:core/persistence` and memory/file `:persistence-backend-provider` plugins (file provider uses file stores except memory event store). |
+| `ailh-session` | `ailh-session` | `core plugin` | Session service/backend plugin | AP4-01 | Session snapshots, durable backends/handles, projections, replay/query/export, persistence bridge. Session-backend protocol remains a stable contract; AP4-01 adds `:core/session` and memory/file `:session-backend-provider` plugins, protected session services, and a `session-service` facade preserving format/replay/fork/export. |
 | `ailh-orchestration` | `ailh-orchestration` | `core plugin` | Orchestration/task/subagent plugin | AP4-06 | Durable task DAG, planning/jobs, subagents, coordination and durable records; direct default tool/provider/backend constructions in `src/orchestration/subagent*.lisp`. |
 | `ailh-skills` | `ailh-skills` | `core plugin` | Skills plugin (AP3 pilot) | AP3-02, AP4-06 | AP3-02 adds the built-in `:core/skills` plugin and `:skill-registry` service with configurable skill directories/priority and scope cleanup while preserving the 56-export budget; skill definitions/registries, selection, rendering, safe `skill.sexp` loading, layered catalogs, lazy loader binding remain. Context key `:ailh-orchestration/skill-registry`. |
 | `ailh-workflow` | `ailh-workflow` | `core plugin` | Workflow plugin | AP4-06 | Durable sequential/versioned DAG workflows, templates, approvals, cancellation, timers/signals, retries/compensation, projections/codecs. |
@@ -128,8 +128,8 @@ must become kernel services provided by core plugins.
 | Capability ID | Current provider/system | Current construction/resolution | Target owner/plugin | Migration tasks |
 | --- | --- | --- | --- | --- |
 | `:prompt-registry` (`1.0`) | `ailh-context` | `register-default-runtime-capabilities` factory `make-prompt-section-registry`; context key `:prompt-registry` | Context/system-prompt core plugin | AP4-03 |
-| `:content-store` (`1.0`) | `ailh-content` | default factory selecting `make-file-content-store`/`make-memory-content-store` | Content/artifact core plugin | AP4-01 |
-| `:attachment-store` (`1.0`) | `ailh-content` | default factory `make-attachment-store` | Content/attachment core plugin | AP4-01 |
+| `:content-store` (`1.0`) | `ailh-content` | `:core/content-store` domain plugin resolving memory/file `:content-store-backend` providers; transitional runtime bridge/factory fallback remains | Content/artifact core plugin + backend providers | AP4-01, AP5-01 |
+| `:attachment-store` (`1.0`) | `ailh-content` | `:core/attachment-store` domain plugin resolving memory/file `:attachment-store-backend` providers; transitional runtime bridge/factory fallback remains | Content/attachment core plugin + backend providers | AP4-01, AP5-01 |
 | `:security-manager` (`1.0`) | `ailh-security` | default factory `default-security-manager`; context key `:ailh-security/manager` | Protected security core plugin | AP4-02 |
 | `:execution-service` (`1.0`) | `ailh-execution-core` | default factory resolving context value/`execution-service`; context key `:ailh-execution-core/service` | Protected execution core plugin | AP4-02 |
 | `:execution` (`1.0`) | `ailh-execution-adapters` | default factory `make-advanced-execution` | Protected execution core plugin plus execution provider plugins | AP4-02 |
@@ -153,8 +153,8 @@ must become kernel services provided by core plugins.
 | Context governor/controller (`context-controller` protocol) | `ailh-context-bridge` | Agent loop, runtime agent factory | Context bridge/context core plugin | AP4-03, AP4-05 |
 | Security manager/policy/approval/capability contracts | `ailh-security` | `ailh-tools`, `ailh-execution-core`, runtime, control approval hooks | Protected security core plugin | AP2-05, AP4-02, AP6-03 |
 | Execution service/backend/ledger contracts | `ailh-execution-core`, `ailh-execution-adapters` | `ailh-tools`, runtime, security, control | Protected execution core plugin + execution provider plugins | AP4-02 |
-| Persistence service (`:ailh-persistence/service`) | `ailh-persistence` | runtime, agent-lifecycle, orchestration, session bridge | Persistence core plugin + backend providers | AP4-01 |
-| Session backend/handle protocol (`session-backend`, `open-session-handle`, projections/replay/export) | `ailh-session` | profiles, control host, runtime, orchestration subagents | Session core plugin + backend providers | AP4-01 |
+| Persistence service (`:ailh-persistence/service`, service `:persistence-service`, backend `:persistence-backend-provider`) | `ailh-persistence` | runtime, agent-lifecycle, orchestration, session bridge | Persistence core plugin + protected memory/file backend providers | AP4-01 |
+| Session backend/handle protocol and service (`session-backend`, `open-session-handle`, projections/replay/export; `:session-persistence`/`:session-backend`, context keys `:ailh-session/service`/`:ailh-session/backend`) | `ailh-session` | profiles, control host, runtime, orchestration subagents | Session core plugin + protected memory/file backend providers | AP4-01 |
 | Agent protocol (run state/transitions, context hooks, event query, tool dispatch, lifecycle observations) | `ailh-agent-protocol` | `ailh-agent`, context bridge, lifecycle, orchestration | Stable non-plugin agent contract; agent plugin implements it | AP3-01, AP4-05 |
 | Agent manager/registry/scheduler contracts | `ailh-agent-lifecycle` | runtime, control, orchestration | Agent-manager core plugin | AP4-05 |
 | Tool permission/approval/sandbox/execution pipeline contracts | `ailh-tools` | builtins, agent, orchestration, control | Tool runtime core plugin | AP4-04 |
@@ -164,7 +164,7 @@ must become kernel services provided by core plugins.
 | Observability hooks (`apply-provenance-hook`, `apply-cost-hook`, OTLP exporter) | `ailh-observability` | runtime/session telemetry | Observability core plugin | AP3-02 |
 | MCP/LSP manager and tool-install protocol | `ailh-integrations` | runtime, diagnostics/reload, control | Optional MCP/LSP integration plugin/bundle | AP4-04, AP5-05 |
 | Control host/plane/client protocol and SDK/ACP JSON-RPC adapters | `ailh-control`, `ailh-protocols` | `ailh-cli`, `ailh-services`, Emacs/protocol clients | Control core plugin service + host protocol adapters | AP5-02, AP5-03 |
-| Plugin manifest/service-contract descriptors (`plugin.sexp`, `:service-contracts`, additive `:permissions`) and protected service contracts (`:security-manager`, `:security-policy`, `:execution-service`, `:execution`, `:approval-service`, `:approval`, `:policy-service`, `:policy`, `:session-persistence`, `:session-backend`, `:persistence-service`) | `ailh-kernel`, `ailh-boot` (`service-protection.lisp`), `ailh-management` | catalog/loader, bootstrap host, plugin tree/profile composition, plugin store/doctor | Kernel/host manifest and catalog protocol with boot-owned protected contract catalog and explicit profile `:trusted-plugins` authorization | AP1-01, AP2-02, AP2-03, AP2-05 |
+| Plugin manifest/service-contract descriptors (`plugin.sexp`, `:service-contracts`, additive `:permissions`) and protected service contracts (`:security-manager`, `:security-policy`, `:execution-service`, `:execution`, `:approval-service`, `:approval`, `:policy-service`, `:policy`, `:session-persistence`, `:session-backend`, `:session-backend-provider`, `:persistence-service`, `:persistence-backend-provider`) | `ailh-kernel`, `ailh-boot` (`service-protection.lisp`), `ailh-management` | catalog/loader, bootstrap host, plugin tree/profile composition, plugin store/doctor | Kernel/host manifest and catalog protocol with boot-owned protected contract catalog and explicit profile `:trusted-plugins` authorization | AP1-01, AP2-02, AP2-03, AP2-05 |
 | Runtime configuration/profile/bundle composition (`:bundles`, `:disabled-bundles`, `:plugins` rows, `:plugin-bundles`, `:trusted-plugins`, patches) and host mode service resolution | `ailh-management`, `ailh-runtime`, `ailh-boot`, `ailh-services` | profiles, runtime config validation, mode launchers | Host layered profile/plugin-tree composition, `:host/*` service resolution, mode requirements, and protected-service trust authorization | AP2-03, AP2-04, AP2-05, AP5-04 |
 | Boot fail-fast diagnostic codes/reports (`bootstrap-host-diagnostics`, `bootstrap-fail-fast-error`, health/doctor/`--dump-config` `:diagnostics`/`:bootstrap`) | `ailh-boot` diagnostics, `ailh-management` health/plugin reports, `ailh-services` health/doctor/config dump facades | bootstrap host operations, CLI health/plugin/doctor/config dump | Boot host diagnostic protocol with deterministic codes, rollback cleanup, and additive health/doctor/config-dump fields | AP2-06, AP5-04 |
 
@@ -312,7 +312,7 @@ adapter):
 - [x] AP3-01 finalized canonical service contract inventory recorded in
   [Service Contract Inventory](service-contract-inventory.md) /
   [`service-contracts.sexp`](service-contracts.sexp), validated by the
-  all-plugin boundary guard (28 contracts, 0 implementation-boundary
+  all-plugin boundary guard (32 contracts, 0 implementation-boundary
   violations).
 - [x] AP3-02 pilot core plugins delivered (`:core/observability`, `:core/skills`,
   `:core/model-gateway`, `:provider/deepseek`, `:provider/openai-compatible`)
@@ -331,6 +331,14 @@ adapter):
   dynamic `kernel-replace-plugin` success/explicit-error/rollback, provider
   diagnostics, and startup-failure cleanup (`t/plugins/replacement-rollback-tests.lisp`,
   suite `:ailh-plugin-replacement`).
+- [x] AP4-01 storage core plugins and replaceable backend providers delivered:
+  `:core/content-store`, `:core/attachment-store`, `:core/session`, and
+  `:core/persistence` resolve memory/file provider plugins, publish services and
+  compatibility context keys, and preserve session format/replay/fork/export
+  and persistence formats; `:core-base` expanded to sixteen rows with opt-in
+  `:core-storage`; protected contracts expanded to thirteen; `t/plugins/storage-core-plugin-tests.lisp`
+  (suite `:ailh-storage-plugins`) covers validation, services, restart
+  persistence, and fail-fast cleanup.
 
 ## 6. Decisions carried into later tasks
 

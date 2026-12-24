@@ -23,6 +23,11 @@
         :key (lambda (contract) (getf contract :id))
         :test #'eq))
 
+(defun %service-contract-provider-plugins (entry)
+  (or (getf entry :provider-plugins)
+      (let ((provider (getf entry :provider-plugin)))
+        (and provider (list provider)))))
+
 (defun %service-contract-descriptor-declares-p (descriptor id version)
   (find-if (lambda (contract)
              (and (eq (getf contract :id) id)
@@ -74,24 +79,26 @@
             (when entry
               (is (eq (getf entry :status) :active))
               (is (equal (getf entry :contract-version) version))
-              (is (eq (getf entry :provider-plugin)
-                      (ailh-kernel:plugin-descriptor-id descriptor))))))
+              (is (member (ailh-kernel:plugin-descriptor-id descriptor)
+                          (%service-contract-provider-plugins entry)
+                          :test #'eq)))))
       (dolist (entry contracts)
         (when (and (eq (getf entry :status) :active)
                    (eq (getf entry :kind) :core-service))
-          (let* ((provider (getf entry :provider-plugin))
-                 (descriptor
-                   (ailh-boot:core-plugin-catalog-find-descriptor catalog provider)))
-            (is (not (null descriptor))
-                "active core service ~S provider plugin ~S must be built in"
-                (getf entry :id) provider)
-            (when descriptor
-              (is (%service-contract-descriptor-declares-p
-                   descriptor
-                   (getf entry :id)
-                   (getf entry :contract-version))))))))
+          (dolist (provider (%service-contract-provider-plugins entry))
+            (let ((descriptor
+                    (ailh-boot:core-plugin-catalog-find-descriptor
+                     catalog provider)))
+              (is (not (null descriptor))
+                  "active core service ~S provider plugin ~S must be built in"
+                  (getf entry :id) provider)
+              (when descriptor
+                (is (%service-contract-descriptor-declares-p
+                     descriptor
+                     (getf entry :id)
+                     (getf entry :contract-version)))))))))
     (let ((protected-contracts (ailh-boot:protected-service-contracts)))
-      (is (= 11 (length protected-contracts)))
+      (is (= 13 (length protected-contracts)))
       (dolist (protected protected-contracts)
         (let ((entry (%service-contract-entry (getf protected :id))))
           (is (not (null entry)) "protected service ~S must be inventoried"

@@ -1569,8 +1569,9 @@ session, or workflow logic.
 - The built-in core plugin catalog (`src/boot/core-catalog.lisp`, ADR-0158)
   provides compiled-in manifests/descriptors with source type `:built-in`
   (distinct from external `plugin.sexp` descriptors), core bundles
-  (`:core-base`, `:core-context`, `:core-tools`, `:core-execution`,
-  `:core-model`, `:core-observability`, `:core-skills`, `:core-providers`),
+  (`:core-base`, `:core-context`, `:core-storage`, `:core-tools`,
+  `:core-execution`, `:core-model`, `:core-observability`, `:core-skills`,
+  `:core-providers`),
   dependency-ordered bundle assembly
   (`core-plugin-bundle-assembly`/`assemble-core-plugin-bundles`), duplicate
   detection, and `core-plugin-catalog-report` compatibility/conflict
@@ -1583,18 +1584,38 @@ session, or workflow logic.
   AP3-02 pilot built-ins provide `:observability-hooks` (`ailh-observability`),
   `:skill-registry` (`ailh-skills`), `:model-gateway` + `:provider-registry`
   (`ailh-llm`), and the DeepSeek/OpenAI-compatible provider plugins
-  (`ailh-llm-providers`); `:core-base` stays at its original ten rows, while
-  `:core-observability`, `:core-skills`, and `:core-providers` are opt-in
-  bundles (ADR-0164). AP3-04 verifies these pilot plugins across profile-patch
-  replacement, disable/re-enable, dynamic replacement/rollback, consumer
-  observation, diagnostics, and startup-failure cleanup in
+  (`ailh-llm-providers`); at AP3-02 delivery `:core-base` kept its original ten
+  rows while `:core-observability`, `:core-skills`, and `:core-providers` were
+  opt-in bundles (ADR-0164). AP3-04 verifies these pilot plugins across
+  profile-patch replacement, disable/re-enable, dynamic replacement/rollback,
+  consumer observation, diagnostics, and startup-failure cleanup in
   `t/plugins/replacement-rollback-tests.lisp`.
+  AP4-01 (ADR-0166) replaces the transitional content/attachment capability
+  rows with domain core plugins in `ailh-content` and activates the
+  session/persistence core plugins, and expands `:core-base` to sixteen rows by
+  adding memory storage provider rows; `:core-storage` is an opt-in storage
+  subset. `:core/content-store` and `:core/attachment-store` resolve
+  `:content-store-backend`/`:attachment-store-backend` provider plugins and
+  bridge the legacy runtime capabilities; `:core/session` resolves
+  `:session-backend-provider`, publishes protected `:session-persistence` and
+  `:session-backend` services plus a `session-service` facade for
+  projection/replay/fork/export, and installs `:ailh-session/service` and
+  `:ailh-session/backend`; `:core/persistence` resolves
+  `:persistence-backend-provider` and publishes protected
+  `:persistence-service`/`:ailh-persistence/service`. Built-in memory/file
+  provider plugins declare the backend contracts, can be swapped through
+  profile rows with `:replace t`, and protected session/persistence backend
+  providers require `:session-persistence` permission and explicit
+  `:trusted-plugins` authorization for external implementations.
 - Protected service contracts and trust metadata (ADR-0161) live in
   `src/boot/service-protection.lisp` for security, execution, approval,
   policy, and session persistence. Built-in core descriptors declare their
   service contracts and required permissions; external providers require both
   a declared permission and explicit additive profile `:trusted-plugins`
-  authorization. Profile composition, `bootstrap-activate-plugin-tree`, and
+  authorization. AP4-01 adds protected storage provider contracts
+  `:session-backend-provider` and `:persistence-backend-provider` under the
+  same category/permission; the protected catalog now contains thirteen
+  contracts. Profile composition, `bootstrap-activate-plugin-tree`, and
   legacy `bootstrap-load-plugins` validate protected contracts/row bindings
   before loading, pass `:trusted-p` to the loader, expose `:trusted-plugins`
   and service-binding `:protected-p`/`:required-permission` in tree/effective
@@ -3078,7 +3099,12 @@ runtime and does not alter the agent loop or provider protocol.
 - `session-backend` defines the durable session storage contract: opening
   read/write session handles, event append/read, backend ids/existence/deletion,
   and snapshot import (`session-backend-import-session`). Memory and file
-  backends implement the shared persistence backend adapter protocol.
+  backends implement the shared persistence backend adapter protocol. The
+  `:core/session` plugin resolves `:session-backend-provider` (built-in memory
+  or file provider plugins), publishes protected `:session-backend` and
+  `:session-persistence` services, and exposes a `session-service` facade
+  covering import, query, projection, replay, fork, and export while preserving
+  session formats and existing direct backend classes.
 - `memory-session-backend` keeps per-session event generations and metadata in
   memory and supports snapshot seeding via `make-memory-session-backend :sessions`; it is the single in-memory storage layer for tests and embedded
   runs without filesystem state.
@@ -4130,7 +4156,13 @@ without persistence importing any domain implementation.
   outbox/inbox, idempotency, reconciliation, and registered state repositories.
   `commit-state-transition` persists state, appends an event, and enqueues an
   outbox record; on failure after the state write it restores the previous
-  repository state (and file repository writes are atomic).
+  repository state (and file repository writes are atomic). The
+  `:core/persistence` plugin publishes the service and resolves
+  `:persistence-backend-provider`; `:provider/persistence-memory` and
+  `:provider/persistence-file` build the concrete service (the file provider
+  uses file-backed state/checkpoint/definition/outbox/inbox/idempotency/
+  reconciliation stores while the event store remains in-memory until a file
+  event store is introduced).
 
 #### Event stores and session compatibility (`src/persistence/event-store.lisp`, `src/session/persistence-bridge.lisp`)
 

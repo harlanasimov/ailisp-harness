@@ -19,6 +19,7 @@
    (:file "idempotency")
    (:file "reconciliation")
    (:file "service")
+   (:file "plugin")
    (:file "recovery")
    (:file "recovery-scan")
    (:file "recovery-handlers")))

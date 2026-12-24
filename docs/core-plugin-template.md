@@ -21,11 +21,38 @@ Related documents:
 | Skills | `ailh-skills` | internal `skills-plugin` / internal `make-skills-core-plugin` (preserves the 56-export budget) | `:core/skills` | `:core-skills` | `:skill-registry` | `:ailh-orchestration/skill-registry` | `:skill-directories`, `:layer-name`, `:priority` |
 | Model gateway | `ailh-llm` | `model-gateway-core-plugin` / `make-model-gateway-core-plugin` | `:core/model-gateway` | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry` | `:ailh-llm/model-gateway`, `:ailh-llm/provider-registry` (plus legacy runtime `:model-gateway` bridge) | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
 | Provider | `ailh-llm-providers` | `deepseek-provider-plugin` / `make-deepseek-provider-plugin`; `openai-compatible-provider-plugin` / `make-openai-compatible-provider-plugin` | `:provider/deepseek`, `:provider/openai-compatible` | `:core-providers` | registers in `:provider-registry` (required injection) | — | `:provider-id`, `:base-url`, `:endpoint`, `:model`, `:timeout`, `:idle-timeout`, `:credential-env`, `:default-max-tokens`, `:replace-provider`, plus API-specific keys |
+| Content store | `ailh-content` | `content-store-core-plugin` / `make-content-store-core-plugin` | `:core/content-store` | `:core-base`, `:core-context`, `:core-storage` | `:content-store` | `:ailh-content/content-store` (plus runtime `:content-store` bridge) | — |
+| Content backend provider | `ailh-content` | `content-memory-backend-plugin` / `make-content-memory-backend-plugin`; `content-file-backend-plugin` / `make-content-file-backend-plugin` | `:provider/content-memory`, `:provider/content-file` | `:core-base`, `:core-context`, `:core-storage` | `:content-store-backend` | — | `:directory` (file provider) |
+| Attachment store | `ailh-content` | `attachment-store-core-plugin` / `make-attachment-store-core-plugin` | `:core/attachment-store` | `:core-base`, `:core-context`, `:core-storage` | `:attachment-store` | `:ailh-content/attachment-store` (plus runtime `:attachment-store` bridge) | — |
+| Attachment backend provider | `ailh-content` | `attachment-memory-backend-plugin` / `make-attachment-memory-backend-plugin`; `attachment-file-backend-plugin` / `make-attachment-file-backend-plugin` | `:provider/attachment-memory`, `:provider/attachment-file` | `:core-base`, `:core-context`, `:core-storage` | `:attachment-store-backend` | — | `:directory` (file provider) |
+| Session service | `ailh-session` | `session-core-plugin` / `make-session-core-plugin` | `:core/session` | `:core-base`, `:core-storage` | `:session-persistence`, `:session-backend` | `:ailh-session/service`, `:ailh-session/backend` | — |
+| Session backend provider | `ailh-session` | `session-memory-backend-plugin` / `make-session-memory-backend-plugin`; `session-file-backend-plugin` / `make-session-file-backend-plugin` | `:provider/session-memory`, `:provider/session-file` | `:core-base`, `:core-storage` | `:session-backend-provider` (protected) | — | `:directory`, `:checksum-p` (file provider) |
+| Persistence service | `ailh-persistence` | `persistence-core-plugin` / `make-persistence-core-plugin` | `:core/persistence` | `:core-base`, `:core-storage` | `:persistence-service` | `:ailh-persistence/service` | — |
+| Persistence backend provider | `ailh-persistence` | `persistence-memory-backend-plugin` / `make-persistence-memory-backend-plugin`; `persistence-file-backend-plugin` / `make-persistence-file-backend-plugin` | `:provider/persistence-memory`, `:provider/persistence-file` | `:core-base`, `:core-storage` | `:persistence-backend-provider` (protected) | — | `:directory` (file provider) |
 
-`:core-base` deliberately keeps its original ten rows. Pilot plugins are opt-in
-through `:core-observability`, `:core-skills`, or `:core-providers`, or explicit
-profile `:plugins` rows, and can be disabled (`:disabled t`) or replaced
-(`:replace t`) using normal profile/patch rules.
+AP3-02 preserved the original ten `:core-base` rows at delivery. AP4-01 extends
+`:core-base` to sixteen rows by replacing the content/attachment descriptors
+with domain plugins and adding session/persistence core plugins and memory
+backend providers. Pilot bundles remain opt-in (`:core-observability`,
+`:core-skills`, `:core-providers`), and storage-only composition is available
+through `:core-storage`. Rows can be disabled (`:disabled t`) or replaced
+(`:replace t`) using normal profile/patch rules; replace a memory provider row
+with its file provider row and an absolute `:directory` to select file storage.
+
+### 1.1 Replaceable storage backend pattern (AP4-01)
+
+Storage core plugins declare the public domain service (`:content-store`,
+`:attachment-store`, `:session-persistence`/`:session-backend`,
+`:persistence-service`) and require an internal `*-backend` provider contract
+(`:content-store-backend`, `:attachment-store-backend`,
+`:session-backend-provider`, `:persistence-backend-provider`). Provider plugins
+declare that backend contract and publish the concrete store/backend/service
+from `plugin-start`; exactly one active provider plugin per backend contract is
+selected by the plugin tree. Backend provider plugins verify file directories
+through config specs and fail closed when a required directory is absent;
+session/persistence backend provider contracts are protected with the
+`:session-persistence` permission. Core plugin scope effects restore context
+keys and unregister runtime capability bridges on stop/rollback.
 
 ## 2. Implementation checklist
 
@@ -139,8 +166,9 @@ row without editing consumers.
 - Preserve existing service IDs, contract versions, context keys, runtime
   capability IDs, and error/diagnostic fields; add compatibility bridges rather
   than reverse dependencies.
-- `:core-base` remains the default bundle with its original ten rows; new pilot
-  bundles are additive and opt-in.
+- `:core-base` is the default bundle; AP3-02 kept its original ten rows and
+  AP4-01 expanded it with the storage core/provider rows. Opt-in bundles remain
+  additive and can be selected alongside `:core-base` without duplicate rows.
 - External replacement of a built-in row requires `:replace t`; protected
   contracts additionally require manifest permissions and explicit profile
   `:trusted-plugins` authorization (ADR-0161).

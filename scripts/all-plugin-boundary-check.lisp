@@ -180,6 +180,10 @@ core plugins until AP4/AP5 splits them.")
     :required-services :optional-services :consumer-systems
     :composition-systems :events :protected :permissions :notes))
 
+(defparameter *optional-contract-keys*
+  '(:provider-plugins)
+  "Optional additive service contract fields.")
+
 (defun %contract-violation (rule contract from to &key from-role to-role detail)
   (list :rule rule
         :contract contract
@@ -269,6 +273,7 @@ core plugins until AP4/AP5 splits them.")
                  (interface (getf contract :interface-system))
                  (implementations (getf contract :implementation-systems))
                  (provider-plugin (getf contract :provider-plugin))
+                 (provider-plugins (getf contract :provider-plugins))
                  (context-key (getf contract :context-key))
                  (required (getf contract :required-services))
                  (optional (getf contract :optional-services))
@@ -286,7 +291,9 @@ core plugins until AP4/AP5 splits them.")
                                            :detail required-key)
                       violations)))
             (dolist (key keys)
-              (unless (member key *contract-keys* :test #'eq)
+              (unless (member key (append *contract-keys*
+                                         *optional-contract-keys*)
+                              :test #'eq)
                 (push (%contract-violation :unknown-service-contract-field
                                            id nil nil
                                            :detail key)
@@ -366,6 +373,24 @@ core plugins until AP4/AP5 splits them.")
               (push (%contract-violation :invalid-service-contract-provider
                                          id "provider-plugin" provider-plugin)
                     violations))
+            (when provider-plugins
+              (unless (%symbol-list-p provider-plugins)
+                (push (%contract-violation :invalid-service-contract-providers
+                                           id "provider-plugins" provider-plugins)
+                      violations))
+              (when (and (%symbol-list-p provider-plugins)
+                         (not (= (length provider-plugins)
+                                 (length (remove-duplicates
+                                          provider-plugins :test #'eq)))))
+                (push (%contract-violation :duplicate-service-contract-providers
+                                           id "provider-plugins" provider-plugins)
+                      violations))
+              (when (and (%symbol-list-p provider-plugins)
+                         provider-plugin
+                         (not (member provider-plugin provider-plugins :test #'eq)))
+                (push (%contract-violation :service-contract-provider-not-listed
+                                           id provider-plugin provider-plugins)
+                      violations)))
             (unless (or (null context-key) (symbolp context-key))
               (push (%contract-violation :invalid-service-contract-context-key
                                          id "context-key" context-key)

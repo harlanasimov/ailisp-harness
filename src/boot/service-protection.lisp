@@ -56,11 +56,21 @@
          :category :session-persistence
          :permission :session-persistence
          :description "Protected session backend persistence contract.")
+   (list :id :session-backend-provider
+         :contract-version "1.0"
+         :category :session-persistence
+         :permission :session-persistence
+         :description "Protected session backend storage provider contract.")
    (list :id :persistence-service
          :contract-version "1.0"
          :category :session-persistence
          :permission :session-persistence
-         :description "Protected persistence service contract."))
+         :description "Protected persistence service contract.")
+   (list :id :persistence-backend-provider
+         :contract-version "1.0"
+         :category :session-persistence
+         :permission :session-persistence
+         :description "Protected persistence storage provider contract."))
   "Protected/trusted service contracts that require explicit trust and permission.")
 
 (defun protected-service-contracts ()
