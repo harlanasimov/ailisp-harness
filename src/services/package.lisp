@@ -4,17 +4,27 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:+ailisp-harness-commit+
-                #:make-context
-                #:make-kernel
                 #:kernel
                 #:context
-                #:kernel-start
-                #:make-plugin-catalog
-                #:discover-plugin-descriptors
-                #:catalog-register-descriptor
-                #:catalog-descriptors
-                #:catalog-load-plugin
                 #:plugin-descriptor-id)
+  (:import-from #:ailh-boot
+                #:bootstrap-host
+                #:make-bootstrap-host
+                #:bootstrap-host-context
+                #:bootstrap-host-kernel
+                #:bootstrap-host-profile-path
+                #:bootstrap-host-composition
+                #:bootstrap-host-plugin-directories
+                #:bootstrap-host-state
+                #:bootstrap-host-mode
+                #:bootstrap-host-mode-history
+                #:bootstrap-load-plugins
+                #:bootstrap-start
+                #:bootstrap-shutdown
+                #:bootstrap-shutdown-p
+                #:bootstrap-plugin-tree
+                #:bootstrap-host-health
+                #:bootstrap-launch-mode)
   (:import-from #:ailh-platform
                 #:platform-sleep
                 #:platform-universal-time
@@ -64,6 +74,7 @@
                 #:invalid-management-profile
                 #:management-error-reason
                 #:profile-composition
+                #:profile-composition-name
                 #:profile-composition-effective
                 #:profile-composition-path
                 #:profile-composition-base-directory
@@ -251,6 +262,7 @@
    #:headless-profile-id
    #:headless-profile-context
    #:headless-profile-kernel
+   #:headless-profile-bootstrap-host
    #:headless-profile-plane
    #:headless-profile-session-backend
    #:headless-profile-runtime
@@ -283,6 +295,8 @@
    #:application-service-auth-token
    #:application-service-control-protocol-version
    #:application-service-profile
+   #:application-service-bootstrap-host
+   #:application-service-launch-mode
    #:application-service-runtime
    #:application-service-session
    #:application-service-agent

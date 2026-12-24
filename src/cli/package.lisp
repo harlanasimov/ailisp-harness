@@ -16,6 +16,7 @@
                 #:resolve-service-profile
                 #:close-service-runtimes
                 #:make-profile-application-service
+                #:application-service-launch-mode
                 #:ensure-application-service
                 #:application-service-emit
                 #:application-service-follow

@@ -102,33 +102,44 @@
                                          :test #'string=)))
          (input (cli-context-input context))
          (output (cli-context-output context)))
-    (cond
-      ((member mode '("control" "sexp") :test #'string=)
-       (application-service-serve-control-stream service :input input :output output))
-      ((string= mode "socket")
-       (let* ((port (or (getf options :port) 0))
-              (server (application-service-start-control-socket-server service :port port)))
-         (unwind-protect
-              (progn
-                (format output
-                        "ailisp-harness control socket listening on 127.0.0.1:~D~%"
-                        (application-service-control-socket-server-port server))
-                (finish-output output)
-                (loop while (application-service-control-socket-server-running-p server)
-                      do (application-service-sleep 0.2)))
-           (application-service-stop-control-socket-server server))))
-      ((string= mode "acp")
-       (acp-serve-stream
-        (make-acp-server :service service
-                         :provider-id (headless-profile-provider-id profile)
-                         :model (headless-profile-model profile)
-                         :system-prompt (headless-profile-system-prompt profile)
-                         :max-turns (headless-profile-max-turns profile))
-        :input input :output output))
-      ((string= mode "sdk")
-       (sdk-serve-stream
-        (make-sdk-server :service service)
-        :input input :output output))
-      (t
-       (%usage-error (format nil "Unknown serve transport ~A; expected control, socket, acp, or sdk." mode)))))
+    (application-service-launch-mode
+     service
+     (cond
+       ((member mode '("control" "sexp") :test #'string=) :control)
+       ((string= mode "socket") :socket)
+       ((string= mode "acp") :acp)
+       ((string= mode "sdk") :sdk)
+       (t :serve))
+     :launcher
+     (lambda (host arguments)
+       (declare (ignore host arguments))
+       (cond
+         ((member mode '("control" "sexp") :test #'string=)
+          (application-service-serve-control-stream service :input input :output output))
+         ((string= mode "socket")
+          (let* ((port (or (getf options :port) 0))
+                 (server (application-service-start-control-socket-server service :port port)))
+            (unwind-protect
+                 (progn
+                   (format output
+                           "ailisp-harness control socket listening on 127.0.0.1:~D~%"
+                           (application-service-control-socket-server-port server))
+                   (finish-output output)
+                   (loop while (application-service-control-socket-server-running-p server)
+                         do (application-service-sleep 0.2)))
+              (application-service-stop-control-socket-server server))))
+         ((string= mode "acp")
+          (acp-serve-stream
+           (make-acp-server :service service
+                            :provider-id (headless-profile-provider-id profile)
+                            :model (headless-profile-model profile)
+                            :system-prompt (headless-profile-system-prompt profile)
+                            :max-turns (headless-profile-max-turns profile))
+           :input input :output output))
+         ((string= mode "sdk")
+          (sdk-serve-stream
+           (make-sdk-server :service service)
+           :input input :output output))
+         (t
+          (%usage-error (format nil "Unknown serve transport ~A; expected control, socket, acp, or sdk." mode)))))))
   +exit-ok+)

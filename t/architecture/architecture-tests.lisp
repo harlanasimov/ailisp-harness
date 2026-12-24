@@ -1583,6 +1583,8 @@
                                  (merge-pathnames "src/runtime/config.lisp" root)))
          (management-source (uiop:read-file-string
                              (merge-pathnames "src/management/profile.lisp" root)))
+         (boot-profile-source (uiop:read-file-string
+                                (merge-pathnames "src/boot/profile.lisp" root)))
          (services-source (uiop:read-file-string
                            (merge-pathnames "src/services/profile.lisp" root))))
     (dolist (token '("config-normalize-keyword" "config-normalize-boolean"
@@ -1601,12 +1603,14 @@
         "runtime schema-default lookup must use foundation config metadata")
     (is (search "(defclass profile-layer (config-layer)" management-source)
         "profile layers must reuse the shared foundation config-layer type")
-    (is (search "resolve-config-layers" management-source)
-        "profile composition must use the shared layered resolver")
-    (is (search "read-safe-config-sexp-file" management-source)
-        "profile reading must use the shared safe config reader")
-    (is (search "config-safe-value-p" management-source)
-        "profile validation must use the shared safe value predicate")
+    (is (search "resolve-config-layers" boot-profile-source)
+        "bootstrap profile composition must use the shared layered resolver")
+    (is (search "read-safe-config-sexp-file" boot-profile-source)
+        "bootstrap profile reading must use the shared safe config reader")
+    (is (search "config-safe-value-p" boot-profile-source)
+        "bootstrap profile validation must use the shared safe value predicate")
+    (is (search "ailh-boot:compose-bootstrap-profile" management-source)
+        "management profile composition must delegate to the bootstrap host")
     (dolist (removed '("(defun %profile-safe-p" "(defun %merge-layer-values"
                        "(defun %plist-merge"))
       (is (not (search removed management-source))
@@ -2184,3 +2188,49 @@
             (find-symbol "REDACT-SECRET" :ailh-llm-providers))))
   (let ((package-source (%m29-read-file "src/execution/core/package.lisp")))
     (is (search "#:advanced-execution-error" package-source))))
+
+(test ap2-bootstrap-host-boundaries
+  (let ((boot-deps (%direct-system-dependencies "ailh-boot"))
+        (boot-package (%m29-read-file "src/boot/package.lisp")))
+    (is (equal '("ailh-foundation" "ailh-kernel" "ailh-platform")
+               (sort (copy-list boot-deps) #'string<))
+        "ailh-boot must depend only on kernel/platform/foundation")
+    (dolist (forbidden
+             '("ailh-runtime" "ailh-services" "ailh-management" "ailh-control"
+               "ailh-protocols" "ailh-cli" "ailh-product" "ailh-agent"
+               "ailh-tools" "ailh-session" "ailh-llm"))
+      (is (not (member forbidden boot-deps :test #'string=))
+          "ailh-boot must stay capability-free (~A)" forbidden))
+    (dolist (package '("ailh-runtime" "ailh-services" "ailh-management"
+                       "ailh-control" "ailh-protocols" "ailh-cli"
+                       "ailh-product" "ailh-agent" "ailh-tools" "ailh-session"
+                       "ailh-llm"))
+      (is (not (search (concatenate 'string "#:" package) boot-package))
+          "ailh-boot package must not import ~A" package))
+    (dolist (source '("src/boot/package.lisp" "src/boot/conditions.lisp"
+                      "src/boot/profile.lisp" "src/boot/bootstrap.lisp"))
+      (let ((text (%m29-read-file source)))
+        (dolist (package '("ailh-runtime" "ailh-services" "ailh-management"
+                           "ailh-control" "ailh-protocols" "ailh-cli"
+                           "ailh-product" "ailh-agent" "ailh-tools"
+                           "ailh-session" "ailh-llm"))
+          (is (not (search (concatenate 'string package ":") text))
+              "~A must not reference capability package ~A" source package)))))
+  (let ((services-source (%m29-read-file "src/services/profile.lisp"))
+        (cli-agent-source (%m29-read-file "src/cli/agent-handlers.lisp"))
+        (cli-transport-source (%m29-read-file "src/cli/transport-handlers.lisp"))
+        (management-source (%m29-read-file "src/management/profile.lisp")))
+    (is (search "(make-bootstrap-host" services-source))
+    (is (search "bootstrap-load-plugins" services-source))
+    (is (search "bootstrap-start" services-source))
+    (is (search "bootstrap-shutdown" services-source))
+    (is (not (search "(make-context" services-source)))
+    (is (not (search "(make-kernel" services-source)))
+    (is (not (search "(make-plugin-catalog" services-source)))
+    (is (not (search "catalog-load-plugin" services-source)))
+    (is (not (search "(kernel-start" services-source)))
+    (is (search "application-service-launch-mode" cli-agent-source))
+    (is (search "application-service-launch-mode" cli-transport-source))
+    (is (search "ailh-boot:compose-bootstrap-profile" management-source))
+    (is (search "ailh-boot:read-safe-bootstrap-profile-file"
+                management-source))))

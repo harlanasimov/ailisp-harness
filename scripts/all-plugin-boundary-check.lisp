@@ -26,7 +26,8 @@
   "Non-plugin kernel, platform, foundation, and stable protocol libraries.")
 
 (defparameter *host-application-packages*
-  '("ailh-cli"
+  '("ailh-boot"
+    "ailh-cli"
     "ailh-control"
     "ailh-management"
     "ailh-product-adapter"

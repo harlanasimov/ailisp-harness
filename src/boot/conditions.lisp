@@ -1,0 +1,37 @@
+(in-package #:ailh-boot)
+
+(define-condition bootstrap-error (harness-error)
+  ((reason :initarg :reason :reader bootstrap-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "~A" (bootstrap-error-reason condition))))
+  (:documentation "Base condition for bootstrap profile and host errors."))
+
+(define-condition invalid-bootstrap-profile (bootstrap-error)
+  ((layer :initarg :layer :initform nil
+          :reader invalid-bootstrap-profile-layer)
+   (key :initarg :key :initform nil
+        :reader invalid-bootstrap-profile-key)
+   (source :initarg :source :initform nil
+           :reader invalid-bootstrap-profile-source))
+  (:documentation "Signaled for malformed, unsafe, or inconsistent bootstrap profile layers."))
+
+(define-condition bootstrap-state-error (bootstrap-error)
+  ((operation :initarg :operation :initform nil
+              :reader bootstrap-state-error-operation)
+   (state :initarg :state :initform nil
+          :reader bootstrap-state-error-state))
+  (:report (lambda (condition stream)
+             (format stream "Cannot perform ~S on bootstrap host in state ~S: ~A"
+                     (bootstrap-state-error-operation condition)
+                     (bootstrap-state-error-state condition)
+                     (bootstrap-error-reason condition))))
+  (:documentation "Signaled when a bootstrap host operation is invalid for its current state."))
+
+(define-condition bootstrap-mode-error (bootstrap-error)
+  ((mode :initarg :mode :initform nil
+         :reader bootstrap-mode-error-mode))
+  (:report (lambda (condition stream)
+             (format stream "Bootstrap host mode ~S: ~A"
+                     (bootstrap-mode-error-mode condition)
+                     (bootstrap-error-reason condition))))
+  (:documentation "Signaled for invalid or unregistered bootstrap host modes."))

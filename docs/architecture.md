@@ -58,7 +58,10 @@ boundaries are:
 A plugin is a runtime composition and lifecycle unit, not every ASDF system,
 function, or macro. During AP0–AP6, existing layered modules remain valid
 implementation libraries behind plugin wrappers; new code must not add direct
-capability construction in `runtime`, `services`, or consumers. Protected
+capability construction in `runtime`, `services`, or consumers. AP2-01
+introduces the capability-free `ailh-boot` bootstrap host system
+(ADR-0157); `services/profile` and CLI mode entry points now launch host modes
+through it. Protected
 security/execution/approval/policy/session-persistence contracts and durable
 session composition recording are mandatory target constraints; compatibility
 surfaces remain preserved unless an ADR and migration path change them.
@@ -339,6 +342,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, XDG Base Directory resolution, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, plugin-local config and minimal configuration protocol, events, diagnostics, effects, scopes, services, typed events, transactions, introspection, loader, conditions, error-policy restarts |
+| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
@@ -644,7 +648,7 @@ are standalone `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`,
 `ailh-context-bridge`, and `ailh-agent-lifecycle` systems. `ailh.asd` defines
 the product entry point (`ailh`) and loads the sibling system definitions;
 `ailh-product` depends on
-all 31 production module systems. Source files stay below 1000 lines and
+all 32 production module systems. Source files stay below 1000 lines and
 package definitions below 600 lines; larger modules are split into same-package
 companion files registered in the owning `.asd` system.
 
@@ -660,6 +664,7 @@ cannot satisfy or pollute a system.
 | --- | --- | --- |
 | `ailh-platform` | `src/kernel/platform/` | Standalone platform system (`ailh-platform.asd`, no ASDF dependencies): injectable platform protocol, native SBCL runtime adapter, fake runtime adapter, clocks/deadlines, locks/atomics/threads, scheduler, cancellation, XDG Base Directory resolution (`xdg.lisp`), and host helper facade |
 | `ailh-kernel` | `src/kernel/` | Standalone minimal plugin kernel depending only on `ailh-platform`: lifecycle, effects/scopes, services, typed events, plugin-local config and minimal configuration protocol, transactions, introspection, loader |
+| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `profile`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
 | `ailh-foundation` | `src/foundation/` | Shared contract bundle depending on `ailh-kernel` and `ailh-platform`: Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
 | `ailh-llm-providers` | `src/llm/providers/` | Standalone concrete-adapter system (`ailh-llm-providers.asd`) depending on `ailh-llm`/foundation/kernel/platform: DeepSeek/OpenAI-compatible HTTP/SSE adapters, credential resolution, provider config/factory, capabilities, diagnostics |
@@ -686,7 +691,7 @@ cannot satisfy or pollute a system.
 | `ailh-services` | `src/services/` | Standalone application facade (`package`, `conditions`, `profile`, `attachments`, `application`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management/observability/product-adapter, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports |
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade |
 | `ailh-cli` | `src/cli/` | Headless CLI, TUI/REPL, streaming renderers, reports, human commands, handlers, and transports; depends only on `ailh-services` and `ailh-protocols` |
-| `ailh-product` | all production module systems | Complete product umbrella depending exactly on all 31 production module systems above |
+| `ailh-product` | all production module systems | Complete product umbrella depending exactly on all 32 production module systems above |
 | `ailh-tests` | `t/` | Module-organized FiveAM tests, shared test support, protocol and orchestration/workflow/skills conformance suites, property/portability/stress suites, and deterministic fixtures; depends on `ailh-product`, `ailh-plugin-hello`, and FiveAM |
 | `ailh-plugin-hello` | `examples/plugins/hello/` | Loadable reference plugin (`package`, `hello`) |
 | `emacs/ailisp-harness.el` | `emacs/` | Protocol-backed Emacs inspection, snapshot/events/approval buffers (not an ASDF system) |
@@ -1521,6 +1526,39 @@ or `AILISP_HARNESS_DISCOVER_PROFILE=1`. Missing discovery files leave the
 existing no-profile behavior unchanged, explicit `--profile` always wins, and
 an invalid discovered file fails closed (ADR-0145). No capability module should
 construct user-scoped `~/.ailisp-harness` defaults directly (ADR-0144).
+
+### Bootstrap host
+
+`ailh-boot` (`src/boot/`, ADR-0157) is the capability-free bootstrap host
+introduced by AP2-01. It depends only on `ailh-kernel`, `ailh-platform`, and
+`ailh-foundation` (`ailh-config`) and contains no agent, provider, tool,
+session, or workflow logic.
+
+- `compose-bootstrap-profile` resolves layered profile files, `:extends`
+  chains, composition names, `:patches` overlays, default bundles, and plugin
+  directories through the shared safe config reader, validator, and layered
+  resolver. It validates profile plists when a schema domain is available and
+  signals `invalid-bootstrap-profile` with layer/key/source attribution.
+- `make-bootstrap-host` creates or adopts a context, kernel, and plugin catalog,
+  and holds the resolved profile, composition, plugin directories, lifecycle
+  state, current mode, and mode history. `bootstrap-load-plugins` discovers and
+  loads descriptors idempotently into the catalog/kernel; `bootstrap-start`
+  starts the kernel plugin tree; `bootstrap-shutdown` stops it in reverse
+  dependency order and is idempotent. Start/load failures mark the host
+  `:failed`; operations after shutdown signal `bootstrap-state-error`.
+- `bootstrap-plugin-tree` and `bootstrap-host-health` expose the catalog,
+  plugin statuses, start order, and kernel health. Mode launchers registered
+  with `bootstrap-register-mode` are invoked by `bootstrap-launch-mode` as
+  `(launcher host arguments)`, update mode/history, and restore the previous
+  mode when a launcher fails.
+- `ailh-services` owns `headless-profile` bootstrap-host attachment,
+  `application-service-bootstrap-host`, and
+  `application-service-launch-mode`; CLI `run`/`chat`/`serve` routes the
+  headless, TUI, control, socket, ACP, and SDK modes through the host. The
+  management profile API keeps its public classes, schema domains, and
+  conditions as compatibility wrappers that delegate composition to
+  `ailh-boot`. Capability modules never depend on `ailh-boot`, and architecture
+  guards classify it as a host/application package.
 
 ### Kernel
 

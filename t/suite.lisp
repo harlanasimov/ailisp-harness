@@ -3,6 +3,10 @@
 (def-suite :ailh
   :description "Root test suite for ailh.")
 
+(def-suite :ailh-boot
+  :in :ailh
+  :description "Bootstrap host profile composition, plugin-tree lifecycle, and host-mode launch tests.")
+
 (def-suite :ailh-context
   :in :ailh
   :description "Context dependency-injection container tests.")

@@ -218,7 +218,7 @@
                                     (getf summary :status)))
                 :exit-code +exit-error+))))))
 
-(defun %handle-chat (context service profile options)
+(defun %handle-chat-body (context service profile options)
   (let* ((session-id (getf options :session))
          (provider-id (or (%symbol-from-option (getf options :provider-id))
                           (headless-profile-provider-id profile)))
@@ -350,7 +350,7 @@
           (application-service-unregister-agent service agent-id)
         (error () nil)))))
 
-(defun %handle-run (context service profile options positional)
+(defun %handle-run-body (context service profile options positional)
   (let* ((args (cdr positional))
          (prompt-text
            (cond
@@ -499,3 +499,18 @@
   (let* ((target (string-downcase (or (second positional) "all")))
          (result (application-service-reload service target)))
     (%cli-write-json-or-text context result #'%format-reload-result)))
+
+(defun %handle-chat (context service profile options)
+  (application-service-launch-mode
+   service
+   (if (%cli-tui-enabled-p context) :tui :headless)
+   :launcher (lambda (host arguments)
+               (declare (ignore host arguments))
+               (%handle-chat-body context service profile options))))
+
+(defun %handle-run (context service profile options positional)
+  (application-service-launch-mode
+   service :headless
+   :launcher (lambda (host arguments)
+               (declare (ignore host arguments))
+               (%handle-run-body context service profile options positional))))

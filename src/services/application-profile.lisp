@@ -51,6 +51,7 @@ directory, and falls back to the memory backend when no directory is available."
    :id (headless-profile-id profile)
    :context (headless-profile-context profile)
    :kernel (headless-profile-kernel profile)
+   :bootstrap-host (headless-profile-bootstrap-host profile)
    :plane (headless-profile-plane profile)
    :session-backend (headless-profile-session-backend profile)
    :runtime (or runtime (headless-profile-runtime profile))

@@ -7528,3 +7528,58 @@ stop, unload, or failed start.
 - Existing contribution and registry calls remain valid; the new arguments,
   condition, and generic function are additive under the AP1 compatibility
   matrix.
+
+## ADR-0157: Introduce a capability-free bootstrap host system
+
+**Status:** Accepted (AP2-01)
+
+**Context:** AP1 added service injection, scoped contributions, diagnostics,
+and service-driven plugin activation, but profile resolution, kernel/context/
+plugin-catalog creation, plugin-tree lifecycle, and host-mode launch were still
+split between `ailh-management` and `ailh-services`. Both layers mixed generic
+bootstrap duties with capability-specific runtime/control setup, so host modes
+could not share one inspectable bootstrap path and capability modules risked
+becoming coupled to whichever layer happened to assemble the kernel.
+
+**Decision:**
+
+1. Introduce the `ailh-boot` ASDF system and `ailh-boot` package under
+   `src/boot/` as the capability-free bootstrap host. Its direct dependencies
+   are exactly `ailh-kernel`, `ailh-platform`, and `ailh-foundation`
+   (`ailh-config`); it contains no agent, provider, tool, session, workflow,
+   control, or CLI logic.
+2. `ailh-boot` owns layered profile/composition/patch resolution and the safe
+   profile reader via the shared foundation config contracts
+   (`compose-bootstrap-profile`, `bootstrap-profile`), kernel/context/plugin
+   catalog creation (`bootstrap-host`, `make-bootstrap-host`), idempotent
+   plugin discovery/load, plugin-tree start, reverse-order shutdown
+   (`bootstrap-load-plugins`, `bootstrap-start`, `bootstrap-shutdown`),
+   inspectable tree/health output, and host-mode registration/launch with mode
+   history and rollback on launcher failure.
+3. `ailh-management` keeps its public `profile-layer`/`profile-composition`
+   classes, schema domains, accessors, dump/plugin-directory APIs, and
+   `invalid-management-profile` condition as compatibility wrappers that
+   delegate profile composition/reading to `ailh-boot` and translate
+   `invalid-bootstrap-profile` errors with layer/key/source attribution.
+4. `ailh-services` headless profiles own a `bootstrap-host`.
+   `application-service-bootstrap-host` and
+   `application-service-launch-mode` route CLI/headless/TUI/control/socket/
+   ACP/SDK mode entry points through the host without exposing `ailh-boot` to
+   CLI packages. Capability modules must never depend on `ailh-boot`; the
+   all-plugin boundary guard classifies it as a host/application package and
+   architecture tests enforce the exact dependency set and delegation points.
+
+**Consequences:**
+
+- Bootstrap responsibilities move out of `services/profile` while preserving
+  CLI flags, profile syntax and layering, management conditions, and all
+  existing mode entry points.
+- Host modes share one lifecycle/mode-launch path that later AP2 tasks can
+  extend with a built-in core plugin catalog, plugin rows, and fail-fast
+  diagnostics.
+- The production package graph grows to 38 packages/213 edges with no cycles;
+  `ailh-services` exports grow to 186 with the two new bootstrap-host service
+  helpers, and `ailh-product` depends on 32 production module systems.
+- `ailh-boot` remains intentionally small and capability-free; domain
+  assembly stays in runtime/control/application layers until later AP tasks
+  move capabilities behind plugin service contracts.

@@ -22,6 +22,10 @@
                  (:file "cli-test-helpers")
                  (:file "control-test-helpers")
                  (:file "conformance-sample-module")))
+   (:module "boot"
+    :pathname "boot"
+    :serial t
+    :components ((:file "bootstrap-tests")))
    (:module "kernel"
     :pathname "kernel"
     :serial t

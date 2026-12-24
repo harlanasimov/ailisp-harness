@@ -100,14 +100,15 @@ edges, and no cycles, with no temporary dependency exceptions. The stale-import
 and package-hygiene cleanup (ADR-0142) removed the unused whole-package edges
 `ailh-control -> ailh-orchestration` (control now uses `ailh-product-adapter`),
 `ailh-agent-lifecycle -> ailh-agent-protocol`, and `ailh-builtins -> ailh-telemetry`, producing the current graph of 37 packages, 208 edges, and no
-cycles. The XDG Base Directory compliance change (ADR-0144) adds the `ailh-management -> ailh-platform` package edge for XDG default plugin-store resolution, producing the current graph of 37 packages, 209 edges, and no cycles.
+cycles. The XDG Base Directory compliance change (ADR-0144) adds the `ailh-management -> ailh-platform` package edge for XDG default plugin-store resolution, producing the current graph of 37 packages, 209 edges, and no cycles. AP2-01 adds the capability-free `ailh-boot` package (edges to `ailh-config`, `ailh-kernel`, and `ailh-platform`) and the `ailh-services -> ailh-boot` package import edge, producing 38 packages, 213 edges, and no cycles; `ailh-management` also depends on `ailh-boot` at the ASDF/qualified-symbol level for profile composition delegation.
 
 ```text
-Package dependency graph: 37 packages, 209 edges
+Package dependency graph: 38 packages, 213 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
+  ailh-boot -> ailh-config, ailh-kernel, ailh-platform
   ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
   ailh-config -> ailh-kernel
@@ -134,7 +135,7 @@ Package dependency graph: 37 packages, 209 edges
   ailh-protocols -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-context-bridge, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
-  ailh-services -> ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-platform, ailh-product-adapter, ailh-runtime, ailh-session
+  ailh-services -> ailh-boot, ailh-content, ailh-context, ailh-control, ailh-kernel, ailh-llm, ailh-llm-providers, ailh-management, ailh-observability, ailh-orchestration, ailh-persistence, ailh-platform, ailh-product-adapter, ailh-runtime, ailh-session
   ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-skills -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-session, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
@@ -160,7 +161,7 @@ The architecture tests enforce four rule families:
 
 1. **Capability/application boundary:** capability packages cannot import
    `ailh-control`, `ailh-runtime`, `ailh-services`, `ailh-protocols`,
-   `ailh-management`, `ailh-cli`, or `ailh-product`.
+   `ailh-management`, `ailh-cli`, `ailh-boot`, or `ailh-product`.
 2. **Core/concrete-adapter boundary:** core packages (kernel, foundation, and
    capability modules outside the concrete adapter packages) cannot import
    `ailh-llm-providers` or `ailh-execution-adapters` (and future packages added
@@ -197,14 +198,14 @@ above, so the system check scans source text for them as well). The
 `:components`, checks every direct `:depends-on` set in both directions, rejects
 system cycles, enforces one package per system (except the seven-package
 `ailh-foundation` shared bundle), and requires `ailh-product` to depend on all
-31 production module systems. The package graph was 37 packages, 211 edges, and
+32 production module systems. The package graph was 37 packages, 211 edges, and
 0 cycles at the end of ADR-0141. ADR-0141 replaced 12 lower-layer re-exports in
 `ailh-services` with service-owned APIs without changing package edges; ADR-0142
 then pruned unused imports and duplicate package definitions, removed the three
 stale package edges above, flattened the control host service files into
 `src/control/host-*.lisp` to eliminate the package-boundary exception, and
 froze the `ailh-kernel` and `ailh-services` export surfaces at 365 and 183
-symbols. The graph now remains 37 packages, 209 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution.
+symbols. The graph now is 38 packages, 213 edges, and 0 cycles after ADR-0144 adds the management -> platform edge for XDG path resolution and AP2-01 adds the boot package and services -> boot edge (the kernel/services budget is now 365/186 exports).
 
 ## Related documents
 

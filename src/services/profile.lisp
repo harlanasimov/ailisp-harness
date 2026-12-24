@@ -24,12 +24,14 @@
    (plugin-directories :initarg :plugin-directories :initform '()
                        :reader headless-profile-plugin-directories)
    (effective-plist :initarg :effective-plist :initform nil
-                    :reader headless-profile-effective-plist))
+                    :reader headless-profile-effective-plist)
+   (bootstrap-host :initarg :bootstrap-host :reader headless-profile-bootstrap-host))
   (:documentation "Immutable headless runtime profile assembled from Lisp values or a safe profile file."))
 
 (defun make-headless-profile (&key (id "default")
-                                   (context (make-context))
+                                   context
                                    kernel
+                                   bootstrap-host
                                    (plane (make-control-plane))
                                    (session-backend (make-memory-session-backend))
                                    runtime
@@ -43,14 +45,19 @@
                                    composition
                                    (plugin-directories '())
                                    effective-plist)
-  "Create a validated HEADLESS-PROFILE."
+  "Create a validated HEADLESS-PROFILE.
+
+The profile retains a capability-free BOOTSTRAP-HOST owning its context,
+kernel, plugin catalog, and plugin-tree lifecycle. When no bootstrap host is
+supplied one is created around the supplied context/kernel (or fresh ones)."
   (unless (and (stringp id) (plusp (length id)))
     (error 'invalid-headless-profile
            :reason "Headless profile id must be a non-empty string."))
-  (check-type context context)
+  (when bootstrap-host (check-type bootstrap-host bootstrap-host))
+  (when context (check-type context context))
+  (when kernel (check-type kernel kernel))
   (check-type plane control-plane)
   (check-type session-backend session-backend)
-  (when kernel (check-type kernel kernel))
   (when (and auth-token (not (stringp auth-token)))
     (error 'invalid-headless-profile
            :reason "Headless profile auth token must be NIL or a string."))
@@ -72,34 +79,57 @@
   (unless (listp plugin-directories)
     (error 'invalid-headless-profile
            :reason "Headless profile plugin directories must be a list."))
-  (when (and kernel (null (control-kernel-ids plane)))
-    (control-kernel-register plane :main kernel))
   (when (and runtime runtime-config)
     (error 'invalid-headless-profile
            :reason "Specify either :RUNTIME or :RUNTIME-CONFIG, not both."))
-  (let* ((effective-runtime
-           (or runtime
-               (and (null runtime-config) (context-runtime context))
-               (make-runtime :context context
-                             :config (or runtime-config
-                                         (make-runtime-config :id id))))))
-    (check-type effective-runtime runtime)
-    (make-instance 'headless-profile
-                   :id id
-                   :context context
-                   :kernel kernel
-                   :plane plane
-                   :session-backend session-backend
-                   :runtime effective-runtime
-                   :auth-token auth-token
-                   :provider-id provider-id
-                   :model model
-                   :system-prompt system-prompt
-                   :max-turns max-turns
-                   :path path
-                   :composition composition
-                   :plugin-directories (copy-list plugin-directories)
-                   :effective-plist (and effective-plist (copy-tree effective-plist)))))
+  (let* ((host
+           (or bootstrap-host
+               (make-bootstrap-host
+                :context context
+                :kernel kernel
+                :effective-profile effective-plist
+                :profile-path path
+                :composition (and composition
+                                  (profile-composition-name composition))
+                :plugin-directories plugin-directories)))
+         (resolved-context (bootstrap-host-context host))
+         (resolved-kernel (bootstrap-host-kernel host))
+         (resolved-plugin-directories
+           (or plugin-directories
+               (bootstrap-host-plugin-directories host))))
+    (when (and context (not (eq context resolved-context)))
+      (error 'invalid-headless-profile
+             :reason "Headless profile context must match its bootstrap host context."))
+    (when (and kernel (not (eq kernel resolved-kernel)))
+      (error 'invalid-headless-profile
+             :reason "Headless profile kernel must match its bootstrap host kernel."))
+    (when (and resolved-kernel (null (control-kernel-ids plane)))
+      (control-kernel-register plane :main resolved-kernel))
+    (let* ((effective-runtime
+             (or runtime
+                 (and (null runtime-config) (context-runtime resolved-context))
+                 (make-runtime :context resolved-context
+                               :config (or runtime-config
+                                           (make-runtime-config :id id))))))
+      (check-type effective-runtime runtime)
+      (make-instance 'headless-profile
+                     :id id
+                     :context resolved-context
+                     :kernel resolved-kernel
+                     :bootstrap-host host
+                     :plane plane
+                     :session-backend session-backend
+                     :runtime effective-runtime
+                     :auth-token auth-token
+                     :provider-id provider-id
+                     :model model
+                     :system-prompt system-prompt
+                     :max-turns max-turns
+                     :path path
+                     :composition composition
+                     :plugin-directories (copy-list resolved-plugin-directories)
+                     :effective-plist
+                     (and effective-plist (copy-tree effective-plist))))))
 
 (defun %resolve-profile-directory (value base)
   (handler-case
@@ -152,8 +182,16 @@ falls back to memory when no user state directory is available."
          (form (profile-composition-effective composition-object))
          (base (profile-composition-base-directory composition-object))
          (id (or (getf form :id) "default"))
-         (context (make-context))
-         (kernel (make-kernel :context context :config composition-object))
+         (plugin-directories (profile-plugin-directories composition-object))
+         (boot-host
+           (make-bootstrap-host
+            :config composition-object
+            :effective-profile form
+            :profile-path (profile-composition-path composition-object)
+            :composition (profile-composition-name composition-object)
+            :plugin-directories plugin-directories))
+         (context (bootstrap-host-context boot-host))
+         (kernel (bootstrap-host-kernel boot-host))
          (plane (make-control-plane))
          (form-session-directory-p
            (%profile-key-present-p form :session-directory))
@@ -178,8 +216,7 @@ falls back to memory when no user state directory is available."
          (auth-token (getf form :auth-token))
          (start-plugins (%profile-boolean form :start-plugins nil))
          (first-provider (and (listp providers) (first providers)))
-         (runtime nil)
-         (plugin-directories '()))
+         (runtime nil))
     (unless (or (null providers) (listp providers))
       (error 'invalid-headless-profile
              :reason "Profile :PROVIDERS must be a list of provider config plists."))
@@ -212,21 +249,14 @@ falls back to memory when no user state directory is available."
                                       "effective profile"))
                  :mcp-sampling-provider provider-id
                  :mcp-sampling-model model))
-          (setf plugin-directories
-                (profile-plugin-directories composition-object))
           (when plugin-directories
-            (let ((catalog (make-plugin-catalog)))
-              (dolist (directory plugin-directories)
-                (dolist (descriptor (discover-plugin-descriptors directory))
-                  (catalog-register-descriptor catalog descriptor)))
-              (dolist (descriptor (catalog-descriptors catalog))
-                (catalog-load-plugin catalog (plugin-descriptor-id descriptor)
-                                     :kernel kernel))
-              (when start-plugins
-                (kernel-start kernel))))
+            (bootstrap-load-plugins boot-host :directories plugin-directories)
+            (when start-plugins
+              (bootstrap-start boot-host)))
           (make-headless-profile :id id
                                  :context context
                                  :kernel kernel
+                                 :bootstrap-host boot-host
                                  :plane plane
                                  :session-backend session-backend
                                  :runtime runtime
@@ -241,10 +271,14 @@ falls back to memory when no user state directory is available."
                                  :effective-plist form))
       (invalid-headless-profile (condition)
         (when runtime (ailh-kernel:with-cleanup-errors-ignored
-       (runtime-close runtime)))
+                        (runtime-close runtime)))
+        (when boot-host (ailh-kernel:with-cleanup-errors-ignored
+                          (bootstrap-shutdown boot-host)))
         (error condition))
       (error (condition)
         (when runtime (ailh-kernel:with-cleanup-errors-ignored
-       (runtime-close runtime)))
+                        (runtime-close runtime)))
+        (when boot-host (ailh-kernel:with-cleanup-errors-ignored
+                          (bootstrap-shutdown boot-host)))
         (error 'invalid-headless-profile
                :reason (format nil "Could not initialize headless profile: ~A" condition))))))

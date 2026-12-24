@@ -21,13 +21,13 @@ Related documents:
 The inventory covers the current production tree and its build/example
 surfaces:
 
-- **36 ASDF files**: 31 production module systems, the `ailh` and
+- **37 ASDF files**: 32 production module systems, the `ailh` and
   `ailh-product` umbrellas, `ailh-plugin-hello`, `ailh-tests`, and the
   `templates/new-module/ailh-template-example.asd` compliance fixture.
-- **41 packages**: 37 production packages, `ailh-plugin-hello`, `ailh-tests`,
+- **42 packages**: 38 production packages, `ailh-plugin-hello`, `ailh-tests`,
   and the template fixture packages `ailh-template-example` and
   `ailh-template-example-tests`. `ailh` and `ailh-product` have no packages.
-- Current package graph: 37 packages, 209 edges, 0 cycles (see
+- Current package graph: 38 packages, 213 edges, 0 cycles (see
   [Package Dependency Graph](package-dependencies.md)).
 - All current runtime capability IDs, context-installed service keys, plugin
   lifecycle/service/protocol contracts, and direct constructors of replaceable
@@ -66,6 +66,7 @@ listed in the table.
 | --- | --- | --- | --- | --- | --- |
 | `ailh-platform` | `ailh-platform` | `protocol` | Non-plugin platform runtime primitives and host adapters | AP0-03, AP6-05 | Clocks, locks, scheduler, cancellation, process/filesystem, XDG, native/fake adapters; no capability knowledge. |
 | `ailh-kernel` | `ailh-kernel` | `protocol` | Non-plugin kernel/plugin runtime | AP1-01–AP1-06, AP2-05, AP6-05 | Owns plugin lifecycle, services, effects/scopes, typed events, loader, transactions, introspection; target service injection/activation is added here. |
+| `ailh-boot` | `ailh-boot` | `host` | Non-plugin capability-free bootstrap host | AP2-01, AP2-02, AP2-03 | Introduced by AP2-01: layered profile/bundle/patch composition, context/kernel/plugin-catalog creation, plugin-tree load/start/shutdown, and host-mode launch; depends only on kernel/platform/foundation. |
 | `ailh-foundation` | `ailh-config`, `ailh-definition-registry`, `ailh-event-registry`, `ailh-ir`, `ailh-json`, `ailh-telemetry`, `ailh-transport` | `protocol` | Non-plugin shared contract bundle | AP0-03, AP6-05 | Shared config/definition/event/IR/JSON/transport/telemetry contracts. Domain codec/event registration moves under owning core plugins; libraries remain non-plugin. |
 | `ailh-agent-protocol` | `ailh-agent-protocol` | `protocol` | Non-plugin agent runtime service contract | AP3-01, AP4-05 | Run state/transitions, context hooks, event query, tool dispatch, lifecycle observations; stable contract for the agent plugin. |
 | `ailh-agent` | `ailh-agent` | `core plugin` | Agent runtime/agent-loop core plugin | AP4-05, AP4-04, AP4-07 | Event-sourced agent, hooks, loop, trace, protocol implementation. Direct default tool components at `src/agent/agent.lisp:205,249`; route through services/scope. |
@@ -96,12 +97,12 @@ listed in the table.
 | `ailh-protocols` | `ailh-protocols` | `host` (protocol mode adapters) | Non-plugin host protocol adapters (SDK JSON-RPC, ACP, control wire) | AP5-03, AP5-04 | Concrete protocol servers/adapters over public `ailh-services`; not core capability implementations. |
 | `ailh-cli` | `ailh-cli` | `host` (UI/mode front-end) | Non-plugin CLI/TUI/REPL mode launcher | AP5-03, AP5-04, AP5-05 | Depends only on `ailh-services` and `ailh-protocols`; starts through bootstrap host and resolves mode services. |
 | `ailh-plugin-hello` | `ailh-plugin-hello` | `optional plugin` | Reference extension plugin | AP3-02, AP5-05 | Existing `plugin.sexp` + lifecycle/service/scope/event example; template for extension plugins and docs. |
-| `ailh-product` | — (no package) | `host` (umbrella aggregator) | Non-plugin product ASDF umbrella | AP5-01, AP6-06 | Depends on all 31 production module systems; updated as systems split/rename; remains product dependency aggregator. |
+| `ailh-product` | — (no package) | `host` (umbrella aggregator) | Non-plugin product ASDF umbrella | AP5-01, AP6-06 | Depends on all 32 production module systems; updated as systems split/rename; remains product dependency aggregator. |
 | `ailh` | — (no package) | `host` (root entry umbrella) | Non-plugin root entry/test delegate | AP5-01, AP6-06 | Depends on `ailh-product`; delegates `test-op` to `ailh-tests`; no runtime capability logic. |
 | `ailh-tests` | `ailh-tests` | `test` | N/A (test-only; not a plugin) | AP0-03, AP6-05, AP6-06 | FiveAM suites and fixtures; updated per migration task; architecture/conformance guards live here. |
 | `templates/new-module/ailh-template-example.asd` | `ailh-template-example`, `ailh-template-example-tests` | `test` (template fixture) | N/A (compliance fixture; not a runtime plugin) | AP6-05 | New-module template fixture checked by compliance tests; not loaded into the product runtime. |
 
-Coverage check: 36/36 ASDF files and 41/41 packages are mapped; 31/31
+Coverage check: 37/37 ASDF files and 42/42 packages are mapped; 32/32
 production module systems have a target role and at least one migration task.
 
 ## 3. Service contract inventory
@@ -206,10 +207,11 @@ runtime composition path after the owning domain plugin is available.
 | --- | --- | --- | --- |
 | `src/services/profile.lisp:33-34` | `make-control-plane`, `make-memory-session-backend` defaults | Host bootstrap + session/control plugins | AP2-01, AP5-02 |
 | `src/services/profile.lisp:83-85` | `make-runtime`, `make-runtime-config` | Runtime assembly host | AP5-01 |
-| `src/services/profile.lisp:156-171` | `make-context`, `make-kernel`, `make-control-plane`, file/memory session backend | Bootstrap host + session plugin | AP2-01, AP5-02 |
+| `src/boot/bootstrap.lisp` | `make-context`, `make-kernel`, `make-plugin-catalog`, `catalog-load-plugin`, `kernel-start`/`kernel-stop` (moved out of `services/profile` by AP2-01) | Bootstrap host | AP2-01, AP2-02, AP5-02 |
+| `src/services/profile.lisp` | `make-bootstrap-host`, `bootstrap-load-plugins`, `bootstrap-start`, `bootstrap-shutdown` delegation; remaining `make-control-plane`, file/memory session backend | Bootstrap host + session/control plugin | AP2-01, AP5-02 |
 | `src/services/profile.lisp:189-190` | `install-provider-from-config`, `install-model-routes-from-config` | Provider/model-gateway plugins | AP3-02 |
 | `src/services/profile.lisp:205-214` | `make-runtime` | Runtime assembly host | AP5-01 |
-| `src/services/profile.lisp:218-225` | `make-plugin-catalog`, `discover-plugin-descriptors`, `catalog-load-plugin` | Host built-in/external catalog (reuse M24) | AP2-02, AP2-03 |
+| `src/services/profile.lisp` boot plugin loading | delegates discovery/load to `bootstrap-load-plugins` over M24 descriptors | Host built-in/external catalog (reuse M24) | AP2-02, AP2-03 |
 | `src/services/application-profile.lisp:15,19` | file/memory session backend resolution | Session plugin | AP4-01, AP5-02 |
 | `src/services/application-profile.lisp:127-130` | `make-runtime` for runtime overrides | Runtime assembly host | AP5-01 |
 | `src/services/application.lisp:42,45,68,78,83,88,93,96,104-105` | `make-application-service`, `make-profile-control-host`, `make-control-host`, `make-profile-application-service`, component coercion | Host/application plugin architecture | AP5-02 |
@@ -266,9 +268,9 @@ adapter):
 
 ## 5. Verification checklist
 
-- [x] All 36 ASDF files classified; 31 production systems have a target
+- [x] All 37 ASDF files classified; 32 production systems have a target
   owner/plugin and migration tasks.
-- [x] All 41 packages mapped to their owning system (37 production, example
+- [x] All 42 packages mapped to their owning system (38 production, example
   plugin, test package, and template fixture packages).
 - [x] All 10 current runtime capability IDs mapped to target plugins and AP
   tasks.

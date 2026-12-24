@@ -97,6 +97,25 @@
                               :profile profile
                               :runtime (headless-profile-runtime profile))))
 
+(defun application-service-bootstrap-host (service)
+  "Return SERVICE's capability-free BOOTSTRAP-HOST, or NIL when unavailable."
+  (let* ((service (ensure-application-service service))
+         (profile (application-service-profile service)))
+    (and profile (headless-profile-bootstrap-host profile))))
+
+(defun application-service-launch-mode (service mode &key launcher arguments)
+  "Launch host MODE for SERVICE through its bootstrap host.
+
+LAUNCHER is called as (LAUNCHER BOOTSTRAP-HOST ARGUMENTS); when omitted, a
+launcher registered on the bootstrap host with BOOTSTRAP-REGISTER-MODE is used."
+  (let ((host (application-service-bootstrap-host service)))
+    (unless host
+      (error 'invalid-cli-arguments
+             :reason "Application service has no bootstrap host for mode launch."))
+    (bootstrap-launch-mode host mode
+                           :launcher launcher
+                           :arguments arguments)))
+
 (defun ensure-application-service (value)
   "Coerce VALUE (an application service, profile, or control host) to an application service."
   (cond
