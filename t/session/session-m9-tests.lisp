@@ -625,7 +625,12 @@
         (is (equal (list :note "child"
                          :forked-from "fork-src"
                          :fork-sequence 4)
-                   (session-handle-metadata forked)))
+                   (session-test-metadata-without-plugin-composition
+                    (session-handle-metadata forked))))
+        (is (eq :legacy-unrecorded
+                (getf (getf (session-handle-metadata forked)
+                            +session-plugin-composition-metadata-key+)
+                      :status)))
         (is (equal (list :forked-from "fork-src" :fork-sequence 4)
                    (session-lineage forked)))
         (let* ((events (session-log-events (session-handle-log forked)))

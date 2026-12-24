@@ -274,6 +274,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
            (let* ((target (string-downcase (or (second positional) "plugin-tree")))
                   (method (cdr (assoc target
                                       '(("plugin-tree" . :inspect/plugin-tree)
+                                        ("plugin-composition" . :inspect/plugin-composition)
                                         ("service-providers" . :inspect/service-providers)
                                         ("waiting-reasons" . :inspect/waiting-reasons)
                                         ("effective-config" . :inspect/effective-config)
@@ -281,7 +282,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                       :test #'string=))))
              (unless method
                (%usage-error
-                (format nil "inspect supports plugin-tree, service-providers, waiting-reasons, effective-config, or health; got ~A."
+                (format nil "inspect supports plugin-tree, plugin-composition, service-providers, waiting-reasons, effective-config, or health; got ~A."
                         target)))
              (%print-data output
                           (%cli-request service method nil

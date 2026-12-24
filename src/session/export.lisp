@@ -40,6 +40,7 @@ Events are preserved while the session is rematerialized."
       (setf updated (%remove-plist-key updated :title))
       (when (and (stringp title) (plusp (length title)))
         (setf updated (append updated (list :title title)))))
+    (%validate-session-metadata-composition updated)
     (session-handle-materialize handle :metadata updated)
     (session-handle-metadata handle)))
 
@@ -68,34 +69,55 @@ Events are preserved while the session is rematerialized."
         :content-block-kinds (mapcar #'content-block-kind
                                     (message-content-blocks message))))
 
-(defun session-handle-export-data (handle &key cut-sequence)
-  "Return a safe transcript export plist for HANDLE preserving event-log provenance."
+(defun %session-export-composition-state (metadata plugin-composition)
+  "Return (values effective-composition report) for export metadata."
+  (let* ((recorded (getf metadata +session-plugin-composition-metadata-key+))
+         (report (session-plugin-composition-report
+                  recorded :current plugin-composition))
+         (legacy-migration-p (eq (getf report :migration) :legacy-unrecorded))
+         (effective
+           (if (and legacy-migration-p plugin-composition)
+               (validate-session-plugin-composition plugin-composition)
+               (getf report :recorded))))
+    (values effective report)))
+
+(defun session-handle-export-data (handle &key cut-sequence plugin-composition)
+  "Return a safe transcript export plist for HANDLE preserving event-log provenance.
+
+Recorded plugin composition is validated and migrated; when
+PLUGIN-COMPOSITION is supplied the current composition is included in the
+compatibility report and used to migrate legacy-unrecorded sessions."
   (check-type handle session-handle)
   (multiple-value-bind (selected cut total)
       (%session-export-selected-events handle cut-sequence)
-    (let* ((log (make-session-log :events (copy-list selected)))
-           (projection (project-session-log
-                        log :metadata (session-handle-metadata handle)))
-           (metadata (session-handle-metadata handle))
-           (messages (getf projection :messages)))
-      (list :schema "ailisp-harness.session.transcript"
-            :version 1
-            :id (session-handle-id handle)
-            :title (getf metadata :title)
-            :metadata metadata
-            :lineage (session-lineage metadata)
-            :generation (session-handle-generation handle)
-            :event-count (length selected)
-            :source-event-count total
-            :last-sequence (if selected
-                               (session-event-sequence (car (last selected)))
-                               0)
-            :cut-sequence cut
-            :token-usage (copy-tree (getf projection :token-usage))
-            :tool-usage (copy-tree (getf projection :tool-usage))
-            :compaction-state (copy-tree (getf projection :compaction-state))
-            :messages (mapcar #'%export-message-data messages)
-            :events (mapcar #'encode-session-event selected)))))
+    (let ((stored-metadata (session-handle-metadata handle)))
+      (multiple-value-bind (effective-composition report)
+          (%session-export-composition-state stored-metadata plugin-composition)
+        (let* ((metadata (session-metadata-with-plugin-composition
+                          stored-metadata effective-composition))
+               (log (make-session-log :events (copy-list selected)))
+               (projection (project-session-log log :metadata metadata))
+               (messages (getf projection :messages)))
+          (list :schema "ailisp-harness.session.transcript"
+                :version 1
+                :id (session-handle-id handle)
+                :title (getf metadata :title)
+                :metadata metadata
+                :lineage (session-lineage metadata)
+                :generation (session-handle-generation handle)
+                :event-count (length selected)
+                :source-event-count total
+                :last-sequence (if selected
+                                   (session-event-sequence (car (last selected)))
+                                   0)
+                :cut-sequence cut
+                :plugin-composition (copy-tree effective-composition)
+                :plugin-composition-report (copy-tree report)
+                :token-usage (copy-tree (getf projection :token-usage))
+                :tool-usage (copy-tree (getf projection :tool-usage))
+                :compaction-state (copy-tree (getf projection :compaction-state))
+                :messages (mapcar #'%export-message-data messages)
+                :events (mapcar #'encode-session-event selected)))))))
 
 (defun %markdown-fence (text)
   (format nil "```text~%~A~%```" (or text "")))
@@ -167,38 +189,53 @@ Events are preserved while the session is rematerialized."
              (turn-end-event-status event) (turn-end-event-stop-reason event)))
     (t nil)))
 
-(defun session-handle-export-markdown (handle &key cut-sequence)
-  "Return a Markdown transcript for HANDLE with sequence-level provenance."
+(defun session-handle-export-markdown (handle &key cut-sequence plugin-composition)
+  "Return a Markdown transcript for HANDLE with sequence-level provenance.
+
+Recorded plugin composition is validated and migrated; when
+PLUGIN-COMPOSITION is supplied it participates in the compatibility report."
   (check-type handle session-handle)
   (multiple-value-bind (selected cut total)
       (%session-export-selected-events handle cut-sequence)
-    (let ((metadata (session-handle-metadata handle)))
-      (with-output-to-string (stream)
-        (format stream "# Session ~A~%~%" (session-handle-id handle))
-        (when (getf metadata :title)
-          (format stream "**Title:** ~A~%~%" (getf metadata :title)))
-        (format stream "- Generation: ~D~%- Events: ~D/~D (cut ~D)~%- Last sequence: ~D~%"
-                (session-handle-generation handle)
-                (length selected) total cut
-                (if selected (session-event-sequence (car (last selected))) 0))
-        (when metadata
-          (format stream "- Metadata: `~A`~%"
-                  (with-standard-io-syntax
-                    (let ((*print-readably* nil) (*print-pretty* nil))
-                      (prin1-to-string metadata)))))
-        (let ((lineage (session-lineage metadata)))
-          (when lineage
-            (format stream "- Forked from: ~A at sequence ~D~%"
-                    (getf lineage :forked-from) (getf lineage :fork-sequence))))
-        (terpri stream)
-        (dolist (event selected)
-          (let ((body (%markdown-event-body event)))
-            (when body (write-string body stream))))
-        (write-line "## Event log provenance" stream)
-        (terpri stream)
-        (dolist (event selected)
-          (format stream "- #~D ~A (turn ~A, step ~A)~%"
-                  (session-event-sequence event)
-                  (session-event-type event)
-                  (session-event-turn event)
-                  (session-event-step event)))))))
+    (let ((stored-metadata (session-handle-metadata handle)))
+      (multiple-value-bind (effective-composition report)
+          (%session-export-composition-state stored-metadata plugin-composition)
+        (let ((metadata (session-metadata-with-plugin-composition
+                         stored-metadata effective-composition)))
+          (with-output-to-string (stream)
+            (format stream "# Session ~A~%~%" (session-handle-id handle))
+            (when (getf metadata :title)
+              (format stream "**Title:** ~A~%~%" (getf metadata :title)))
+            (format stream "- Generation: ~D~%- Events: ~D/~D (cut ~D)~%- Last sequence: ~D~%"
+                    (session-handle-generation handle)
+                    (length selected) total cut
+                    (if selected (session-event-sequence (car (last selected))) 0))
+            (format stream "- Plugin composition: schema ~D, ~A, ~D plugin(s), ~D service provider(s), ~A~%"
+                    (getf effective-composition :schema-version)
+                    (getf report :status)
+                    (length (getf effective-composition :plugins))
+                    (length (getf effective-composition :service-providers))
+                    (if (getf report :compatible-p)
+                        "compatible"
+                        "incompatible"))
+            (when metadata
+              (format stream "- Metadata: `~A`~%"
+                      (with-standard-io-syntax
+                        (let ((*print-readably* nil) (*print-pretty* nil))
+                          (prin1-to-string metadata)))))
+            (let ((lineage (session-lineage metadata)))
+              (when lineage
+                (format stream "- Forked from: ~A at sequence ~D~%"
+                        (getf lineage :forked-from) (getf lineage :fork-sequence))))
+            (terpri stream)
+            (dolist (event selected)
+              (let ((body (%markdown-event-body event)))
+                (when body (write-string body stream))))
+            (write-line "## Event log provenance" stream)
+            (terpri stream)
+            (dolist (event selected)
+              (format stream "- #~D ~A (turn ~A, step ~A)~%"
+                      (session-event-sequence event)
+                      (session-event-type event)
+                      (session-event-turn event)
+                      (session-event-step event)))))))))

@@ -23,7 +23,8 @@
                 #:diagnostics-emit
                 #:current-kernel
                 #:kernel-service-registry
-                #:service-registry-resolve)
+                #:service-registry-resolve
+                #:compare-versions)
   (:import-from #:ailh-persistence
                 #:persistence-session-adapter-p
                 #:persistence-session-adapter-kind
@@ -191,6 +192,7 @@ with in-memory and S-expression file implementations.")
    #:session-replay-metadata
    #:session-replay-conversation
    #:session-replay-trace
+   #:session-replay-plugin-composition-report
    ;; Stores and context resolution
    ;; Session event serialization
    #:encode-session-event
@@ -240,6 +242,16 @@ with in-memory and S-expression file implementations.")
    #:session-handle-fork
    #:session-fork
    #:session-lineage
+   ;; Plugin composition metadata, validation, and migration
+   #:+session-plugin-composition-schema-version+
+   #:+session-plugin-composition-metadata-key+
+   #:session-plugin-composition-p
+   #:validate-session-plugin-composition
+   #:migrate-session-plugin-composition
+   #:session-metadata-plugin-composition
+   #:session-metadata-with-plugin-composition
+   #:session-plugin-composition-report
+   #:assert-session-plugin-composition-compatible
    #:memory-session-backend
    #:make-memory-session-backend
    #:file-session-backend
@@ -346,4 +358,11 @@ with in-memory and S-expression file implementations.")
    #:invalid-session-query
    #:invalid-session-query-reason
    #:invalid-session-fixture
-   #:invalid-session-fixture-reason))
+   #:invalid-session-fixture-reason
+   #:invalid-session-plugin-composition
+   #:invalid-session-plugin-composition-reason
+   #:session-plugin-composition-incompatible
+   #:session-plugin-composition-incompatible-reason
+   #:session-plugin-composition-incompatible-recorded
+   #:session-plugin-composition-incompatible-current
+   #:session-plugin-composition-incompatible-mismatches))

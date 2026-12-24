@@ -62,7 +62,7 @@ the current production tree:
 | Production packages | 39 |
 | Package dependency edges | 217 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5911 |
+| Total exported symbols | 5930 |
 | Production Lisp source files | 451 |
 | Production Lisp source | 125210 |
 
@@ -392,7 +392,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP5-05; originally captured at AP0-03):
+Latest baseline (refreshed at AP6-01; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -411,9 +411,9 @@ Latest baseline (refreshed at AP5-05; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5911 |
+| Total exported symbols | 5930 |
 | Production Lisp source files | 451 |
-| Production Lisp source lines | 125327 |
+| Production Lisp source lines | 126056 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -743,6 +743,23 @@ contracts and 0 boundary/service-contract violations. Focused tests cover the
 migrated examples (zero deprecation warnings, composition and boot), row-based
 web/provider/MCP behavior, explicit-tree default-store discovery, and script
 helpers.
+
+AP6-01 records effective plugin composition in session metadata and validates or
+migrates it on replay/fork/export/import. `ailh-boot` adds
+`src/boot/composition.lisp` (`bootstrap-host-plugin-composition`) and grows from
+147 to 148 exports; `ailh-session` adds `src/session/composition.lisp` plus
+schema/validation/migration/report APIs, replay report accessor, and conditions,
+growing from 167 to 184 exports; `ailh-control` grows from 229 to 230 exports
+(`control-host-plugin-composition`) and adds `:inspect/plugin-composition` plus
+`:composition-incompatible` error mapping; `ailh-services` remains 190. Session
+storage format version 1/2, event schemas, and service contracts are unchanged.
+The graph remains 39 packages, 217 edges, and 0 cycles with 5930 exports across
+453 production source files and 126056 production lines; service contracts
+remain 55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
+boundary/service-contract violations. Focused tests cover composition schema
+validation, legacy migration, compatible/incompatible comparisons, import/fork/
+export/replay behavior, control error mapping, real profile composition
+inspection, and architecture guards.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

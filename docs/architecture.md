@@ -193,7 +193,7 @@ ADR-0101; historical extraction stages are documented in
 | L2 Capability domain | `tools` | `src/tools/` (`ailh-tools`) | Definitions/guarded pipeline plus AP4-04 `:core/tool-registry`/`:core/tool-executor` core plugins; since R3-03 `ailh-tools` depends on the execution protocol, not execution adapter implementations |
 | L2 Capability domain | `builtins` | `src/builtins/` (`ailh-builtins`) | Extracted in R3-04 as a standalone system; first-party tool definitions/handlers and web config register only through public tool registry/executor APIs with no control/runtime import; AP4-04 adds the `:core/builtin-tools` core plugin |
 | L2 Capability domain | `persistence` | `src/persistence/` (`ailh-persistence`) | Extracted in R2-01; depends on kernel/foundation protocols only; event payload and definition snapshot codecs are registered by owning domains |
-| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, durable memory/file session backends and handles, and the shared persistence adapter bridge; attachments live in the shared content module |
+| L2 Capability domain | `session` | `src/session/` (`ailh-session`) | Keep session model/log/projection/replay, durable memory/file session backends and handles, the shared persistence adapter bridge, and AP6-01 recorded plugin-composition validation/migration; attachments live in the shared content module |
 | L2 Capability domain | `content` | `src/content/` (`ailh-content`) | Extracted in R2-04: shared content identity/locator/media-type/digest contracts, artifact metadata and content stores, spill policy, and bounded local attachment storage/store adapters |
 | L2 Capability domain | `agent` | `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`, `src/agent/context/`, `src/agent/context-bridge/` (`ailh-agent`, `ailh-agent-protocol`, `ailh-agent-codec`, `ailh-context`, `ailh-context-bridge`) | Five standalone ASDF systems since ADR-0140: protocol depends only on kernel and stays stable; `agent` implements protocol and AP4-05 adds `:core/agent-loop`; codec depends on agent; context depends on protocol/content/foundation/kernel/LLM/platform; context-bridge depends on agent/protocol/content/context/kernel/LLM |
 | L2 Capability domain | `agent-lifecycle` | `src/agent/lifecycle/` (`ailh-agent-lifecycle`) | Co-located under `src/agent/` as a separate L2 system: definition/instance/run lifecycle and scheduling; AP4-05 adds `:core/agent-registry` and `:core/agent-manager` services with pause/resume, checkpoint, and recovery coverage; AP4-07 adds per-instance child scope/context ownership and `dispose-agent-instance` cleanup |
@@ -212,7 +212,7 @@ ADR-0101; historical extraction stages are documented in
 | L3 Application and control | `application` | `src/application/` (`ailh-application`) | AP5-02 application service implementation adapter layer: owns concrete capability/provider wiring for profiles, session backends, context budgets, attachments, orchestration helpers, diagnostics/OTLP export, and recovery so `ailh-services` remains a host-facing public facade; depends on capability/provider packages only and never on services/control/runtime/CLI/product |
 | L3 Application and control | `services` | `src/services/` (`ailh-services`) | Extracted in R5-04: headless profile/attachment loading and the host-facing application service facade over control host, runtime, management, and `ailh-application`; R5-06 adds the public human-command, control-client/query-command, and console facades; AP5-02 removes direct concrete capability/pkg imports from services while preserving public APIs and error translation; R5-06/ADR-0141 owns the UI-facing error classification, control condition translation, report formatters, and safe profile reader as service APIs instead of re-exporting lower layers; depends one-way on control/application and never on protocols/CLI/product |
 | L3 Application and control | `protocols` | `src/protocols/` (`ailh-protocols`) | Extracted in R5-04: control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapter over the public `ailh-services` facade; R5-06 adds protocol event-envelope helpers and the public `protocol-control-default-call` client bridge; AP5-03 adds `:bootstrap-host` adapter/server entrypoints and `protocol-install-bootstrap-host`/`protocol-clear-bootstrap-host` for the Emacs/SLY default bridge; no direct `ailh-control` or capability internals |
-| L3 Application and control | `control` | `src/control/` (`ailh-control`) | Extracted services/protocols/product-adapter/management/runtime in R5; retains host/plane/client/transport/inspect/human-command and event handlers, plus host service modules `host-session.lisp`, `host-approval.lisp`, `host-agent.lisp`, `host-human-command.lisp`, `host-orchestration.lisp`, `host-management.lisp`, `host-diagnostics.lisp`, and `host-protocol.lisp`; R5-06 classifies protocol query/command methods and isolates human-command host dispatch in `host-human-command.lisp`; AP5-03 adds optional environment-provider composition and public `:inspect/plugin-tree`/`:inspect/service-providers`/`:inspect/waiting-reasons`/`:inspect/effective-config`/`:inspect/health` methods plus diagnostics fields |
+| L3 Application and control | `control` | `src/control/` (`ailh-control`) | Extracted services/protocols/product-adapter/management/runtime in R5; retains host/plane/client/transport/inspect/human-command and event handlers, plus host service modules `host-session.lisp`, `host-approval.lisp`, `host-agent.lisp`, `host-human-command.lisp`, `host-orchestration.lisp`, `host-management.lisp`, `host-diagnostics.lisp`, and `host-protocol.lisp`; R5-06 classifies protocol query/command methods and isolates human-command host dispatch in `host-human-command.lisp`; AP5-03 adds optional environment-provider composition and public `:inspect/plugin-tree`/`:inspect/service-providers`/`:inspect/waiting-reasons`/`:inspect/effective-config`/`:inspect/health` methods plus diagnostics fields; AP6-01 adds `:inspect/plugin-composition`, `control-host-plugin-composition`, session creation/replay/export/fork composition validation/migration, and `:composition-incompatible` error mapping |
 | L4 Experience and operations | `cli` / `emacs` / `devtools` / `testing` | `src/cli/`, `emacs/`, future `src/devtools/` (`ailh-devtools`), future `src/testing/` (`ailh-testing`) | R5-06: `ailh-cli` depends only on `ailh-services` and `ailh-protocols`; reports/queries stay separate from human commands, Emacs consumes the public protocol client; M38 workbench/testing consume public services/protocols and read APIs; see [Future RFC Module Map](future-module-map.md) |
 | L4 Experience and operations | tests and operations | `t/`, `scripts/` | Mirror target modules in tests; keep tooling offline and deterministic |
 | Product umbrella | `product` | `ailh.asd`, `ailh-product` | Umbrella only; no business logic |
@@ -356,7 +356,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, XDG Base Directory resolution, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, plugin-local config and minimal configuration protocol, events, diagnostics, effects, scopes, services, typed events, transactions, introspection, loader, conditions, error-policy restarts |
-| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, fail-fast boot diagnostics with stable codes, AP5-04 compatibility deprecation diagnostics/migration policy for legacy profile fields, plugin directories, and runtime-capability-plugin, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
+| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, fail-fast boot diagnostics with stable codes, AP5-04 compatibility deprecation diagnostics/migration policy for legacy profile fields, plugin directories, and runtime-capability-plugin, AP6-01 `bootstrap-host-plugin-composition` effective composition snapshots, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
@@ -694,7 +694,7 @@ cannot satisfy or pollute a system.
 | `ailh-context` | `src/agent/context/` | Standalone pure context system (`ailh-context.asd`, depends on protocol/content/foundation/kernel/LLM/platform): prompt sections/registry, instructions, token meter/budgets, compaction, overflow, artifact-to-event bridge, and AP4-03 core plugins (`plugin.lisp`) for prompt registry, workspace instructions, context budgets, compaction/spill policies, and artifacts |
 | `ailh-context-bridge` | `src/agent/context-bridge/` | Standalone agent bridge system (`ailh-context-bridge.asd`, depends on agent/protocol/content/context/kernel/LLM): concrete session-log/event protocol specializations, `context-governor`, and the AP4-03 `:core/context` controller plugin (`plugin.lisp`) |
 | `ailh-persistence` | `src/persistence/` | Protocol-independent persistence layer: persistent entities/state repositories, event stores, checkpoints, definition snapshots, outbox/inbox, idempotency, reconciliation, runtime leases, split recovery state/scanners/handlers, session adapter protocol, and domain-owned codec/snapshot registry |
-| `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, and public session error boundary over registered event codecs |
+| `ailh-session` | `src/session/` | Session snapshots, stores, durable handles/backends, migrations, projections, replay, attachments (`attachments/`), session-side persistence protocol adapter (`persistence-bridge.lisp`), session snapshot codec registration, AP6-01 recorded plugin-composition metadata validation/migration/compatibility reports, and public session error boundary over registered event codecs |
 | `ailh-agent-lifecycle` | `src/agent/lifecycle/` | Agent definition/instance/run lifecycle, registry, middleware, scheduler, manager, checkpoint and recovery; AP4-05 plugins (`plugin.lisp`) publish `:core/agent-registry` (`:agent-registry`) and `:core/agent-manager` (`:agent-manager`, context `:ailh-runtime/agent-manager`, runtime bridge) with injected registry/loop/model-gateway and optional persistence; AP4-07 gives instances owned child scopes/contexts (`ensure-agent-instance-scope`, `dispose-agent-instance`) |
 | `ailh-orchestration` | `src/orchestration/` | Protocol/result/blackboard contracts, durable task graphs, scheduling, handoffs, supervisors, role groups, coordination strategies, retained subagents, and AP4-06 `plugin.lisp` scheduler/subagent-manager core plugins (workflow, skills, and product wiring extracted; modules split by responsibility in R4-05) |
 | `ailh-integrations` | `src/integrations/` | MCP stdio/HTTP clients (state, server-request handlers, transport, requests split) and manager, LSP client/manager, and guarded integration tools; AP4-04 plugins (`plugin.lisp`) publish `:mcp-manager` (root-scoped MCP tools/instructions) and `:lsp-manager` with failed-server isolation and manager-close cleanup |
@@ -702,7 +702,7 @@ cannot satisfy or pollute a system.
 | `ailh-product-adapter` | `src/product-adapter/` | Standalone application-layer orchestration product adapter (`package`, `support`, `runtime`, planning/job-task/subagent/workflow tool wrappers, `tools`, `projection`, AP4-06 `plugin` orchestration runtime/tool plugin); moved out of orchestration in R4-02 and extracted into its own ASDF system in R5-02 for the runtime dependency edge |
 | `ailh-runtime` | `src/runtime/` | Standalone runtime host assembly coordinator (`package`, `conditions`, `config-normalize`, `time-context`, `config`, `capabilities`, `runtime`, `agent-preset`, `agent-scope`, `runtime-report`): Profile v2 runtime config/schema, current date/time prompt context, compatibility capability bridge, kernel service-registry resolution (`:service-registry`), system assembly, built-in/MCP/LSP tool and context wiring, default agent factory, per-agent presets and owned child scope/context overlays, agent tracking/disposal, effective config, and reports |
 | `ailh-management` | `src/management/` | Standalone management plane (`package`, `conditions`, `profile`, `plugins`, `health`): layered safe profile composition, `default-profile-path`/`default-profile-paths` under XDG config or legacy `$HOME/.ailisp-harness/`, bundle/health reporting, local plugin store install/remove/why/doctor/reload/upgrade (default XDG data directory `$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy `$HOME/.ailisp-harness/plugins/`), runtime reload orchestration, and health error conditions |
-| `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers, and AP5-03 environment-provider hooks exposing plugin tree/service providers/waiting reasons/effective config/health through public inspect/diagnostics; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
+| `ailh-control` | `src/control/` | Standalone control system (`package`, `conditions`, `protocol`, `errors`, `plane`, `inspect`, `human-command`, `host`, `host-*` domain modules, `event-handlers`, `transport`, `client`): control-plane registry, versioned control protocol/host with explicit query/command method sets, sessions/agents/runs/approvals/questions/orchestration host services, separate human-command host dispatch, event handlers, stdio/socket transports, client, inspection data/renderers, AP5-03 environment-provider hooks exposing plugin tree/service providers/waiting reasons/effective config/health through public inspect/diagnostics, and AP6-01 plugin-composition inspect/diagnostics/session metadata recording plus composition validation/migration; consumes orchestration through `ailh-product-adapter`; no services/protocols modules |
 | `ailh-application` | `src/application/` | Standalone application implementation adapters (`package`, `conditions`, `providers`, `sessions`, `attachments`, `orchestration`, `recovery`): concrete capability/provider wiring for profile providers, session backend factories and metrics/OTLP export, multimodal attachment ingestion, orchestration helpers, and recovery; raises internal adapter errors translated at the `ailh-services` boundary |
 | `ailh-services` | `src/services/` | Standalone host-facing application facade (`package`, `conditions`, `host-composition`, `profile`, `application-profile`, `application`, `application-control`, `application-diagnostics`, `application-management`, `application-orchestration`, `application-recovery`, `human-commands`, `control-client`, `console`): service-owned conditions and UI error classification, safe headless profile loading and `service-read-profile-file`, CLI attachment policy, `application-service` and component services over control/runtime/management and `ailh-application`, auth-token/protocol-version helpers, human-command and control-client/query-command facades, `service-format-health-report`/`service-format-plugin-report`, console helpers, export/reload/report/plugin facades; no lower-layer re-exports or concrete capability/provider imports |
 | `ailh-protocols` | `src/protocols/` | Standalone protocol adapter system (`package`, `conditions`, `wire`, `events`, `json-rpc`, `adapter`, `sdk`, `acp`): JSON/control wire conversion and NDJSON event envelopes, JSON-RPC 2.0 codec/client, control adapter and public default control client call, SDK JSON-RPC stdio server, and ACP stdio server over the public `ailh-services` facade; AP5-03 entrypoints accept `:bootstrap-host` and install/clear the default bootstrap-host bridge for Emacs/SLY |
@@ -1041,28 +1041,29 @@ Load order inside `ailh-session` is serial:
 1. `package.lisp` — exports the public session API.
 2. `conditions.lisp` — session/store/handle/migration/query/condition conditions.
 3. `model.lisp` — `session`, id/metadata validation, accessors.
-4. `checksum.lisp` — canonical S-expression printing and checksum helpers.
-5. `serialization.lisp` — legacy snapshot S-expression encoding/decoding over
+4. `composition.lisp` — AP6-01 plugin-composition schema, validation, migration, compatibility reports, and metadata helpers.
+5. `checksum.lisp` — canonical S-expression printing and checksum helpers.
+6. `serialization.lisp` — legacy snapshot S-expression encoding/decoding over
    shared `ailh-agent-codec` payload codecs.
-6. `store-util.lisp` — shared canonical store-directory validation, I/O error
+7. `store-util.lisp` — shared canonical store-directory validation, I/O error
    wrapping, and safe session S-expression file reading.
-7. `event-serialization.lisp` — public session error boundary over
+8. `event-serialization.lisp` — public session error boundary over
    `ailh-agent-codec` event/log forms, preserving `invalid-session-data`
    semantics and the existing wire format.
-8. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
-9. `migration.lisp` — storage format versions, `session-generation`, migration.
-10. `persistence.lisp` — backend seam, `session-handle`, fork/import helpers.
-11. `memory-backend.lisp` — in-memory durable backend.
-12. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
-13. `persistence-codecs.lisp` — session snapshot codec registration
+9. `replay.lisp` — agent snapshots, replay, summaries, descriptions.
+10. `migration.lisp` — storage format versions, `session-generation`, migration.
+11. `persistence.lisp` — backend seam, `session-handle`, fork/import helpers.
+12. `memory-backend.lisp` — in-memory durable backend.
+13. `file-backend.lisp` — journal/generation file backend, torn-tail recovery.
+14. `persistence-codecs.lisp` — session snapshot codec registration
     (`register-session-persistence-codecs`) in `ailh-persistence`.
-14. `persistence-bridge.lisp` — shared persistence adapter contract
+15. `persistence-bridge.lisp` — shared persistence adapter contract
     specializations for session event backends.
-15. `projections.lisp` — registered projection handlers/runners for tool usage,
+16. `projections.lisp` — registered projection handlers/runners for tool usage,
     token usage, and compaction state.
-16. `query.lisp` — event search and backend metadata/id queries.
-17. `export.lisp` — session export/import and markdown/structured data helpers.
-18. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
+17. `query.lisp` — event search and backend metadata/id queries.
+18. `export.lisp` — session export/import and markdown/structured data helpers.
+19. `fixture.lisp` — deterministic session fixtures and replay provider helpers.
 
 Load order inside `ailh-persistence` is serial:
 
@@ -3205,6 +3206,44 @@ runtime and does not alter the agent loop or provider protocol.
   `(agent-trace agent)` steps without modifying the agent; later agent activity
   does not mutate the captured session.
 
+#### Recorded plugin composition (AP6-01)
+
+- `src/session/composition.lisp` defines schema-version-1 session metadata
+  under `+session-plugin-composition-metadata-key+` (`:plugin-composition`):
+  `:schema-version`, `:status` (`:recorded`/`:legacy-unrecorded`), `:plugins`
+  (plugin id, version, status, declared service contracts with service ids and
+  contract versions), and `:service-providers` (service id, provider plugin id,
+  contract version, optional scope/protected flag). `validate-session-plugin-composition`
+  rejects malformed/unknown fields, unsupported versions, and duplicate/invalid
+  entries; readers normalize deterministically by id.
+- `migrate-session-plugin-composition` migrates missing legacy metadata to a
+  version-1 `:legacy-unrecorded` record. `session-plugin-composition-report`
+  validates/migrates recorded composition and optionally compares it with the
+  current host composition: missing recorded plugins/services or incompatible
+  major/older contract versions are fatal `:incompatible` mismatches; plugin
+  version changes, extra current plugins/services, and provider replacements
+  with compatible contracts are non-fatal. `assert-session-plugin-composition-compatible`
+  signals `session-plugin-composition-incompatible` with recorded/current/
+  mismatches; `invalid-session-plugin-composition` reports malformed metadata.
+- Session creation through the control host/agent factory records the current
+  composition from the bootstrap-host environment provider
+  (`bootstrap-host-plugin-composition`). `open-session-handle` validates stored
+  composition and migrates legacy-file writes; `session-backend-import-session`
+  / `session-service-import`, `session-fork`/`session-handle-fork`, and
+  `session-service-fork` validate/migrate composition, optionally compare
+  against a supplied current composition, and fail clearly on incompatible
+  input before creating target state. `session-handle-export-data` (and
+  Markdown export) validates/migrates composition, includes
+  `:plugin-composition` + `:plugin-composition-report` (and a Markdown summary),
+  while still allowing export of historical sessions with a non-compatible
+  current composition. `replay-session` exposes a composition report via
+  `session-replay-plugin-composition-report`; control `:session/replay` asserts
+  compatibility with the current host, returns `:plugin-composition` and
+  `:plugin-composition-report`, and signals control `:composition-incompatible`
+  on failure. `bootstrap-host-plugin-composition` and control
+  `:inspect/plugin-composition`/`control-host-plugin-composition` expose the
+  same snapshot for inspection/diagnostics.
+
 #### Backends and serialization
 
 - `session-backend` defines the durable session storage contract: opening
@@ -3248,8 +3287,9 @@ runtime and does not alter the agent loop or provider protocol.
   messages; `restore-session-trace` clones steps into a fresh `agent-trace-log`
   with chronological indexes.
 - `replay-session` returns a `session-replay` containing session id,
-  metadata, the restored conversation, and the restored trace. Repeated replays
-  are isolated from each other and from the session snapshot.
+  metadata, the restored conversation, the restored trace, and the validated/
+  migrated plugin-composition report (`session-replay-plugin-composition-report`).
+  Repeated replays are isolated from each other and from the session snapshot.
 - `session-summary` returns a deterministic plist of counts (messages, steps,
   model steps, tool steps, error steps, metadata); `describe-session` writes a
   human-readable summary to a stream and returns the session.
@@ -3277,8 +3317,12 @@ runtime and does not alter the agent loop or provider protocol.
   `session-log-search`/`session-handle-search` scan canonical event text.
 - `session-fork`/`session-handle-fork` copy events through a cut sequence, run
   `session-log-recover` so incomplete turn/step/tool facts receive synthetic
-  closers, record `:forked-from`/`:fork-sequence` lineage, and leave the source
-  unchanged. `session-lineage` reads that lineage metadata.
+  closers, record `:forked-from`/`:fork-sequence` lineage, validate/migrate
+  plugin composition (optionally against a supplied current composition, with
+  `:legacy-unrecorded` migration for legacy sources), and leave the source
+  unchanged. `session-lineage` reads that lineage metadata. `session-backend-import-session`
+  likewise validates/migrates composition and can record a supplied current
+  composition.
 - `make-session-checkpoint-function` adapts a handle into the agent
   `checkpoint-function` callback. The agent calls it before each model attempt
   and before a top-level tool side-effect handler, prompting a durable flush.

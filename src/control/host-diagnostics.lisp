@@ -14,6 +14,7 @@
           :diagnostics diagnostics
           :health (getf diagnostics :health)
           :plugin-tree (copy-tree (getf diagnostics :plugin-tree))
+          :plugin-composition (copy-tree (getf diagnostics :plugin-composition))
           :service-providers (copy-tree (getf diagnostics :service-providers))
           :waiting-reasons (copy-tree (getf diagnostics :waiting-reasons))
           :effective-config (copy-tree (getf diagnostics :effective-config))

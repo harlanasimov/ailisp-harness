@@ -33,7 +33,7 @@
 (defun make-session-generation (&key id metadata (number 0) log)
   "Create a validated SESSION-GENERATION."
   (%validate-session-id id)
-  (%validate-session-metadata metadata)
+  (%validate-session-metadata-composition metadata)
   (unless (and (integerp number) (>= number 0))
     (error 'invalid-session
            :reason (format nil "Session generation must be a non-negative integer, got ~S."

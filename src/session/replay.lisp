@@ -53,17 +53,28 @@ Steps are cloned and assigned chronological 1-based indexes by the trace."
    (conversation :initarg :conversation
                  :reader %session-replay-conversation)
    (trace :initarg :trace
-          :reader %session-replay-trace))
+          :reader %session-replay-trace)
+   (plugin-composition-report :initarg :plugin-composition-report
+                              :initform nil
+                              :reader %session-replay-plugin-composition-report))
   (:documentation "Reconstructed agent state from a persisted session."))
 
 (defun replay-session (session)
-  "Replay SESSION into a fresh SESSION-REPLAY with conversation and trace."
+  "Replay SESSION into a fresh SESSION-REPLAY with conversation and trace.
+
+Recorded plugin composition metadata is validated/migrated; malformed
+composition signals INVALID-SESSION-PLUGIN-COMPOSITION and missing legacy
+metadata is reported as a legacy-unrecorded migration."
   (check-type session session)
-  (make-instance 'session-replay
-                 :session-id (session-id session)
-                 :metadata (session-metadata session)
-                 :conversation (restore-session-conversation session)
-                 :trace (restore-session-trace session)))
+  (let* ((metadata (session-metadata session))
+         (report (session-plugin-composition-report
+                  (getf metadata +session-plugin-composition-metadata-key+))))
+    (make-instance 'session-replay
+                   :session-id (session-id session)
+                   :metadata metadata
+                   :conversation (restore-session-conversation session)
+                   :trace (restore-session-trace session)
+                   :plugin-composition-report report)))
 
 (defun session-replay-session-id (replay)
   "Return the id of the session replayed in REPLAY."
@@ -74,6 +85,11 @@ Steps are cloned and assigned chronological 1-based indexes by the trace."
   "Return a fresh copy of REPLAY's session metadata."
   (check-type replay session-replay)
   (copy-list (%session-replay-metadata replay)))
+
+(defun session-replay-plugin-composition-report (replay)
+  "Return REPLAY's plugin composition validation/migration report."
+  (check-type replay session-replay)
+  (copy-tree (%session-replay-plugin-composition-report replay)))
 
 (defun session-replay-conversation (replay)
   "Return REPLAY's reconstructed CONVERSATION."

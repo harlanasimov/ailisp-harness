@@ -218,7 +218,8 @@
              (is (= +control-protocol-version+
                     (ailh-services:application-service-control-protocol-version
                      direct))))
-           (dolist (method '(:inspect/plugin-tree :inspect/service-providers
+           (dolist (method '(:inspect/plugin-tree :inspect/plugin-composition
+                             :inspect/service-providers
                              :inspect/waiting-reasons :inspect/effective-config
                              :inspect/health))
              (let ((response (ailh-services:application-service-request
@@ -235,6 +236,7 @@
                   (dump (ailh-services:application-service-dump-config-data service))
                   (health (ailh-services:application-service-health-report service)))
              (is (getf diagnostics :plugin-tree))
+             (is (getf diagnostics :plugin-composition))
              (is (listp (getf diagnostics :service-providers)))
              (is (listp (getf diagnostics :waiting-reasons)))
              (is (getf diagnostics :effective-config))
@@ -242,6 +244,8 @@
              (is (getf diagnostics :bootstrap-diagnostics))
              (is (equal (getf diagnostics :plugin-tree)
                         (getf report :plugin-tree)))
+             (is (equal (getf diagnostics :plugin-composition)
+                        (getf report :plugin-composition)))
              (is (equal (getf diagnostics :service-providers)
                         (getf report :service-providers)))
              (is (equal (getf diagnostics :waiting-reasons)
@@ -259,6 +263,40 @@
                          rows))
                (is (equal tree (getf (getf dump :effective-config)
                                      :plugin-tree))))
+             (let* ((composition (getf diagnostics :plugin-composition))
+                    (plugins (getf composition :plugins))
+                    (providers (getf composition :service-providers))
+                    (session-plugin
+                      (find :core/session plugins
+                            :key (lambda (plugin) (getf plugin :plugin-id))
+                            :test #'eq))
+                    (session-service
+                      (find :session-persistence providers
+                            :key (lambda (provider) (getf provider :service-id))
+                            :test #'eq))
+                    (host-runtime
+                      (find :host/runtime providers
+                            :key (lambda (provider) (getf provider :service-id))
+                            :test #'eq)))
+               (is (= +session-plugin-composition-schema-version+
+                      (getf composition :schema-version)))
+               (is (eq :recorded (getf composition :status)))
+               (is (not (null session-plugin)))
+               (is (stringp (getf session-plugin :version)))
+               (is (find :session-persistence
+                         (getf session-plugin :service-contracts)
+                         :key (lambda (contract) (getf contract :service-id))
+                         :test #'eq))
+               (is (not (null session-service)))
+               (is (eq :core/session (getf session-service :plugin-id)))
+               (is (string= "1.0" (getf session-service :contract-version)))
+               (is (eq t (getf session-service :protected-p)))
+               (is (not (null host-runtime)))
+               (is (string= "1.0" (getf host-runtime :contract-version)))
+               (is (equal composition (getf dump :plugin-composition)))
+               (is (equal composition
+                          (getf (getf dump :effective-config)
+                                :plugin-composition))))
              (is (getf dump :effective-config))
              (is (equal (getf diagnostics :plugin-tree)
                         (getf health :plugin-tree)))

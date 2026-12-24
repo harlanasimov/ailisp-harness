@@ -259,6 +259,8 @@
                        (control-host-plane host)))
     (:inspect/plugin-tree
      (control-host-plugin-tree host))
+    (:inspect/plugin-composition
+     (control-host-plugin-composition host))
     (:inspect/service-providers
      (control-host-service-providers host))
     (:inspect/waiting-reasons

@@ -57,6 +57,11 @@
   (check-type host control-host)
   (copy-tree (getf (%control-host-environment-data host) :effective-config)))
 
+(defun control-host-plugin-composition (host)
+  "Return the effective plugin composition exposed through HOST, if any."
+  (check-type host control-host)
+  (copy-tree (getf (%control-host-environment-data host) :plugin-composition)))
+
 (defun control-host-health (host)
   "Return combined kernel and bootstrap-host health for HOST."
   (check-type host control-host)
@@ -180,6 +185,7 @@ The structured result includes :PLUGINS, :PLUGIN-STATES, :SERVICE-GRAPH,
             :issues issues
             :config config
             :plugin-tree (copy-tree (getf environment :plugin-tree))
+            :plugin-composition (copy-tree (getf environment :plugin-composition))
             :service-providers (copy-tree service-providers)
             :waiting-reasons (copy-tree waiting-reasons)
             :effective-config (copy-tree (getf environment :effective-config))

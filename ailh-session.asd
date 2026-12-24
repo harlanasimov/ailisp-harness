@@ -10,6 +10,7 @@
    (:file "package")
    (:file "conditions")
    (:file "model")
+   (:file "composition")
    (:file "checksum")
    (:file "serialization")
    (:file "store-util")

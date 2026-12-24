@@ -15,6 +15,7 @@
    (:file "host")
    (:file "deprecation")
    (:file "diagnostics")
+   (:file "composition")
    (:file "profile")
    (:file "bootstrap")
   )

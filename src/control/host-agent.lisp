@@ -150,13 +150,16 @@ requests. SESSION-ID records optional session association for diagnostics."
         (let ((backend (control-host-session-backend host)))
           (unless (session-backend-exists-p backend session-id)
             (setf created-session-p t))
-          (setf handle (open-session-handle backend session-id
-                                            :mode :write
-                                            :metadata (when created-session-p
-                                                        (append (list :control-agent id)
-                                                                (when (and (stringp title)
-                                                                           (plusp (length title)))
-                                                                  (list :title title))))))
+          (setf handle (open-session-handle
+                        backend session-id
+                        :mode :write
+                        :metadata (when created-session-p
+                                    (%host-metadata-with-composition
+                                     host
+                                     (append (list :control-agent id)
+                                             (when (and (stringp title)
+                                                        (plusp (length title)))
+                                               (list :title title)))))))
           (when (and handle (not created-session-p)
                      (stringp title) (plusp (length title)))
             (session-handle-update-metadata handle :title title)))))

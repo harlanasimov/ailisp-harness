@@ -157,7 +157,9 @@
       (session-test-backend-save-snapshot store updated)
       (is (equal '("first-session") (session-backend-ids store)))
       (is (equal '(:version 2)
-                 (session-metadata (session-test-backend-load-snapshot store "first-session")))))
+                 (session-test-metadata-without-plugin-composition
+                  (session-metadata
+                   (session-test-backend-load-snapshot store "first-session"))))))
     (session-test-backend-save-snapshot store second)
     (is (equal '("first-session" "second-session")
                (session-backend-ids store)))
@@ -200,7 +202,9 @@
       (let ((loaded (session-test-backend-load-snapshot store "agent-run")))
         (is (not (eq original loaded)))
         (is (string= "agent-run" (session-id loaded)))
-        (is (equal '(:provider :fake :model "test-model") (session-metadata loaded)))
+        (is (equal '(:provider :fake :model "test-model")
+                   (session-test-metadata-without-plugin-composition
+                    (session-metadata loaded))))
         (let ((original-messages (session-messages original))
               (loaded-messages (session-messages loaded)))
           (is (= 5 (length loaded-messages)))
@@ -283,7 +287,9 @@
         (session-test-backend-save-snapshot store updated)
         (let ((loaded (session-test-backend-load-snapshot store "agent-run")))
           (is (= 1 (session-message-count loaded)))
-          (is (equal '(:version 2) (session-metadata loaded)))))
+          (is (equal '(:version 2)
+                     (session-test-metadata-without-plugin-composition
+                      (session-metadata loaded))))))
       (let ((alpha (make-session :id "alpha" :messages (list (make-user-message "a"))))
             (beta (make-session :id "beta" :messages (list (make-user-message "b")))))
         (session-test-backend-save-snapshot store beta)
@@ -420,3 +426,217 @@
                                             (session-replay-trace replay))))))
     (is (= 3 (agent-trace-length
               (session-replay-trace (replay-session session)))))))
+
+
+(test session-plugin-composition-validation-migration-and-report
+  (let* ((composition (session-test-plugin-composition))
+         (normalized (validate-session-plugin-composition composition))
+         (legacy (migrate-session-plugin-composition nil))
+         (metadata (list :owner "team"))
+         (with-composition
+           (session-metadata-with-plugin-composition metadata composition)))
+    (is (session-plugin-composition-p composition))
+    (is (equal normalized composition))
+    (is (equal legacy
+               (list :schema-version +session-plugin-composition-schema-version+
+                     :status :legacy-unrecorded
+                     :plugins nil
+                     :service-providers nil)))
+    (is (equal normalized (session-metadata-plugin-composition with-composition)))
+    (is (equal legacy
+               (session-metadata-plugin-composition metadata :migrate t)))
+    (is (null (session-metadata-plugin-composition metadata)))
+    (is (equal "team" (getf with-composition :owner)))
+    (is (= 1 (loop for (key nil) on with-composition by #'cddr
+                   count (eq key +session-plugin-composition-metadata-key+))))
+    (let ((replaced
+            (session-metadata-with-plugin-composition
+             with-composition
+             (session-test-plugin-composition
+              :status :legacy-unrecorded
+              :plugins nil
+              :service-providers nil))))
+      (is (= 1 (loop for (key nil) on replaced by #'cddr
+                     count (eq key +session-plugin-composition-metadata-key+))))
+      (is (equal :legacy-unrecorded
+                 (getf (getf replaced +session-plugin-composition-metadata-key+)
+                       :status))))
+    (signals invalid-session-plugin-composition
+      (validate-session-plugin-composition
+       (list :schema-version 2 :plugins nil :service-providers nil)))
+    (signals invalid-session-plugin-composition
+      (validate-session-plugin-composition
+       (list :schema-version 1
+             :plugins (list (list :plugin-id :bad :version 42))
+             :service-providers nil)))
+    (signals invalid-session-plugin-composition
+      (validate-session-plugin-composition
+       (list :schema-version 1
+             :plugins nil
+             :service-providers
+             (list (list :service-id :svc
+                         :plugin-id :plugin
+                         :contract-version "1.0"
+                         :unknown-key t)))))
+    (let ((report (session-plugin-composition-report nil :current composition)))
+      (is (getf report :compatible-p))
+      (is (eq :migrated (getf report :status)))
+      (is (eq :legacy-unrecorded (getf report :migration)))
+      (is (null (getf report :mismatches))))
+    (let ((report (session-plugin-composition-report composition :current composition)))
+      (is (getf report :compatible-p))
+      (is (eq :compatible (getf report :status)))
+      (is (eq :none (getf report :migration)))
+      (is (null (getf report :mismatches))))
+    (let* ((changed
+             (session-test-plugin-composition
+              :plugins '((:plugin-id :core/example
+                          :version "0.3.2"
+                          :status :started
+                          :service-contracts
+                          ((:service-id :example-service
+                            :contract-version "1.0")))
+                         (:plugin-id :core/extra
+                          :version "1.0.0"
+                          :status :started
+                          :service-contracts nil))
+              :service-providers
+              '((:service-id :example-service
+                 :plugin-id :core/other
+                 :contract-version "1.0"
+                 :protected-p nil))))
+           (report
+             (session-plugin-composition-report composition :current changed))
+           (kinds (mapcar (lambda (mismatch) (getf mismatch :kind))
+                          (getf report :mismatches))))
+      (is (getf report :compatible-p))
+      (is (eq :compatible (getf report :status)))
+      (is (member :plugin-version-changed kinds))
+      (is (member :service-provider-changed kinds)))
+    (let* ((incompatible
+             (session-test-plugin-composition
+              :plugins '((:plugin-id :core/other
+                          :version "0.3.1"
+                          :status :started
+                          :service-contracts nil))
+              :service-providers
+              '((:service-id :example-service
+                 :plugin-id :core/other
+                 :contract-version "2.0"
+                 :protected-p nil))))
+           (report
+             (session-plugin-composition-report composition :current incompatible))
+           (kinds (mapcar (lambda (mismatch) (getf mismatch :kind))
+                          (getf report :mismatches))))
+      (is (not (getf report :compatible-p)))
+      (is (eq :incompatible (getf report :status)))
+      (is (member :missing-plugin kinds))
+      (is (member :contract-version-incompatible kinds))
+      (signals session-plugin-composition-incompatible
+        (assert-session-plugin-composition-compatible
+         composition :current incompatible)))))
+
+(test session-plugin-composition-import-fork-export-and-replay
+  (let* ((backend (make-memory-session-backend))
+         (composition (session-test-plugin-composition))
+         (changed
+           (session-test-plugin-composition
+            :plugins '((:plugin-id :core/example
+                        :version "0.3.2"
+                        :status :started
+                        :service-contracts
+                        ((:service-id :example-service
+                          :contract-version "1.0"))))
+            :service-providers
+            '((:service-id :example-service
+               :plugin-id :core/example
+               :contract-version "1.0"
+               :protected-p nil))))
+         (incompatible
+           (session-test-plugin-composition :plugins nil :service-providers nil)))
+    (session-backend-import-session
+     backend
+     (make-session :id "ap6-legacy" :metadata (list :owner "team")))
+    (let ((handle (open-session-handle backend "ap6-legacy" :mode :read)))
+      (unwind-protect
+           (let* ((metadata (session-handle-metadata handle))
+                  (recorded
+                    (getf metadata +session-plugin-composition-metadata-key+))
+                  (export-data
+                    (session-handle-export-data handle :plugin-composition composition))
+                  (markdown
+                    (session-handle-export-markdown handle :plugin-composition composition)))
+             (is (eq :legacy-unrecorded (getf recorded :status)))
+             (is (equal composition (getf export-data :plugin-composition)))
+             (is (eq :migrated
+                     (getf (getf export-data :plugin-composition-report)
+                           :status)))
+             (is (equal composition
+                        (getf (getf export-data :metadata)
+                              +session-plugin-composition-metadata-key+)))
+             (is (search "Plugin composition:" markdown)))
+        (session-handle-close handle)))
+    (let ((fork (session-fork backend "ap6-legacy" "ap6-legacy-fork"
+                              :plugin-composition changed)))
+      (unwind-protect
+           (progn
+             (is (equal changed
+                        (getf (session-handle-metadata fork)
+                              +session-plugin-composition-metadata-key+)))
+             (is (equal (list :forked-from "ap6-legacy" :fork-sequence 0)
+                        (session-lineage fork))))
+        (session-handle-close fork)))
+    (let ((source
+            (make-session
+             :id "ap6-recorded"
+             :metadata (session-metadata-with-plugin-composition
+                        nil composition))))
+      (is (string= "ap6-recorded"
+                   (session-backend-import-session
+                    backend source :plugin-composition changed)))
+      (let ((handle (open-session-handle backend "ap6-recorded" :mode :read)))
+        (unwind-protect
+             (is (equal changed
+                        (getf (session-handle-metadata handle)
+                              +session-plugin-composition-metadata-key+)))
+          (session-handle-close handle)))
+      (signals session-plugin-composition-incompatible
+        (session-backend-import-session
+         backend
+         (make-session
+          :id "ap6-bad-import"
+          :metadata (session-metadata-with-plugin-composition nil composition))
+         :plugin-composition incompatible))
+      (is (not (session-backend-exists-p backend "ap6-bad-import")))
+      (signals session-plugin-composition-incompatible
+        (session-backend-import-session
+         backend
+         (make-session
+          :id "ap6-recorded"
+          :metadata (session-metadata-with-plugin-composition nil composition))
+         :overwrite t
+         :plugin-composition incompatible))
+      (is (session-backend-exists-p backend "ap6-recorded")))
+    (let* ((session
+             (make-session
+              :id "ap6-replay"
+              :metadata (session-metadata-with-plugin-composition nil composition)))
+           (replay (replay-session session))
+           (report (session-replay-plugin-composition-report replay)))
+      (is (eq :validated (getf report :status)))
+      (is (equal composition (getf report :recorded))))
+    (signals invalid-session-plugin-composition
+      (replay-session
+       (make-session
+        :id "ap6-bad-replay"
+        :metadata (list +session-plugin-composition-metadata-key+
+                        (list :schema-version 99)))))
+    (let ((handle (open-session-handle backend "ap6-recorded" :mode :read)))
+      (unwind-protect
+           (let* ((export-data
+                    (session-handle-export-data
+                     handle :plugin-composition incompatible))
+                  (report (getf export-data :plugin-composition-report)))
+             (is (not (getf report :compatible-p)))
+             (is (eq :incompatible (getf report :status))))
+        (session-handle-close handle)))))

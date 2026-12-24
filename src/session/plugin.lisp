@@ -68,18 +68,27 @@ implementations directly."))
   (session-backend-query (session-service-backend service)
                          :id id :metadata metadata :limit limit))
 
-(defun session-service-import (service session &key (overwrite nil))
-  "Import SESSION snapshot through SERVICE's backend."
+(defun session-service-import (service session &key (overwrite nil) plugin-composition)
+  "Import SESSION snapshot through SERVICE's backend.
+
+PLUGIN-COMPOSITION optionally supplies the current composition for
+compatibility validation and recording."
   (check-type service session-service)
   (session-backend-import-session (session-service-backend service)
-                                  session :overwrite overwrite))
+                                  session
+                                  :overwrite overwrite
+                                  :plugin-composition plugin-composition))
 
-(defun session-service-fork (service source-id new-id &key cut-sequence metadata)
-  "Fork SOURCE-ID into NEW-ID through SERVICE's backend."
+(defun session-service-fork (service source-id new-id &key cut-sequence metadata plugin-composition)
+  "Fork SOURCE-ID into NEW-ID through SERVICE's backend.
+
+PLUGIN-COMPOSITION optionally supplies the current composition for
+compatibility validation and recording."
   (check-type service session-service)
   (session-fork (session-service-backend service) source-id new-id
                 :cut-sequence cut-sequence
-                :metadata metadata))
+                :metadata metadata
+                :plugin-composition plugin-composition))
 
 (defun session-service-project
     (service session-id &key (include-messages t) (include-trace t))
@@ -100,20 +109,24 @@ implementations directly."))
          (session-fixture-replay (capture-session-fixture handle))
       (session-handle-close handle))))
 
-(defun session-service-export-data (service session-id &key cut-sequence)
+(defun session-service-export-data (service session-id &key cut-sequence plugin-composition)
   "Return a safe transcript export plist for SESSION-ID through SERVICE."
   (check-type service session-service)
   (let ((handle (session-service-open-handle service session-id :mode :read)))
     (unwind-protect
-         (session-handle-export-data handle :cut-sequence cut-sequence)
+         (session-handle-export-data handle
+                                     :cut-sequence cut-sequence
+                                     :plugin-composition plugin-composition)
       (session-handle-close handle))))
 
-(defun session-service-export-markdown (service session-id &key cut-sequence)
+(defun session-service-export-markdown (service session-id &key cut-sequence plugin-composition)
   "Return a Markdown transcript for SESSION-ID through SERVICE."
   (check-type service session-service)
   (let ((handle (session-service-open-handle service session-id :mode :read)))
     (unwind-protect
-         (session-handle-export-markdown handle :cut-sequence cut-sequence)
+         (session-handle-export-markdown handle
+                                         :cut-sequence cut-sequence
+                                         :plugin-composition plugin-composition)
       (session-handle-close handle))))
 
 (defun %session-plugin-install-context (context key value description)

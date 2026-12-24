@@ -165,7 +165,7 @@
                 #:control-host-session-backend #:control-host-capabilities #:control-host-register-human-command #:control-host-dispatch-human-command #:control-host-snapshot #:control-host-current-cursor
                 #:control-host-follow #:control-host-subscribe #:control-subscription-cursor #:control-subscription-poll #:control-subscription-close #:control-host-dispatch
                 #:control-host-request #:control-host-call #:control-host-result #:control-host-session-summaries #:control-host-session-detail #:control-host-session-projection
-                #:control-host-session-create #:control-host-orchestration #:control-host-reload-skills #:control-host-session-resume #:control-host-session-query #:control-host-register-agent
+                #:control-host-plugin-composition #:control-host-session-create #:control-host-orchestration #:control-host-reload-skills #:control-host-session-resume #:control-host-session-query #:control-host-register-agent
                 #:control-host-unregister-agent #:control-host-create-agent #:control-host-start-agent-prompt #:control-host-prompt #:control-host-wait-for-run #:control-host-cancel-agent
                 #:control-host-approvals #:control-host-questions #:control-host-ask-question #:control-host-answer-question #:control-host-wait-for-question #:control-host-cancel-subagent #:make-human-command-registry
                 #:register-human-command #:human-command-names #:parse-human-command #:dispatch-human-command #:control-serve-stream #:start-control-socket-server
@@ -691,6 +691,19 @@
                 #:session-persistence-error #:session-not-writable #:session-handle-closed #:session-write-locked
                 #:session-already-exists #:unsupported-session-version #:invalid-session-migration
                 #:invalid-session-query #:invalid-session-fixture
+                #:session-replay-plugin-composition-report
+                #:+session-plugin-composition-schema-version+
+                #:+session-plugin-composition-metadata-key+
+                #:session-plugin-composition-p #:validate-session-plugin-composition
+                #:migrate-session-plugin-composition
+                #:session-metadata-plugin-composition
+                #:session-metadata-with-plugin-composition
+                #:session-plugin-composition-report
+                #:assert-session-plugin-composition-compatible
+                #:invalid-session-plugin-composition
+                #:session-plugin-composition-incompatible
+                #:session-plugin-composition-incompatible-reason
+                #:session-plugin-composition-incompatible-mismatches
                 #:file-session-backend-directory
                 #:session-backend-delete)
   (:import-from #:ailh-telemetry

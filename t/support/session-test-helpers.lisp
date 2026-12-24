@@ -80,3 +80,25 @@
      (make-provider-registry :providers (list provider)))
     (run-agent agent)
     agent))
+
+(defun session-test-metadata-without-plugin-composition (metadata)
+  (loop for (key value) on metadata by #'cddr
+        unless (eq key +session-plugin-composition-metadata-key+)
+          append (list key value)))
+
+(defun session-test-plugin-composition
+    (&key (status :recorded)
+          (plugins '((:plugin-id :core/example
+                      :version "0.3.1"
+                      :status :started
+                      :service-contracts
+                      ((:service-id :example-service :contract-version "1.0")))))
+          (service-providers '((:service-id :example-service
+                               :plugin-id :core/example
+                               :contract-version "1.0"
+                               :protected-p nil))))
+  (validate-session-plugin-composition
+   (list :schema-version +session-plugin-composition-schema-version+
+         :status status
+         :plugins (copy-tree plugins)
+         :service-providers (copy-tree service-providers))))

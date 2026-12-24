@@ -250,6 +250,7 @@
    #:bootstrap-shutdown-p
    #:bootstrap-plugin-tree
    #:bootstrap-host-health
+   #:bootstrap-host-plugin-composition
    #:bootstrap-register-service
    #:bootstrap-unregister-service
    #:bootstrap-resolve-service

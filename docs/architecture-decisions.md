@@ -9070,3 +9070,73 @@ auto-loading.
   (`ailh-boot` 147, `ailh-builtins` 60, `ailh-runtime` 181, `ailh-services`
   190), 451 source files, and 125327 lines; service contracts remain 55 (55
   active, 23 protected) with zero boundary/service-contract violations.
+
+## ADR-0178: Record effective plugin composition in session metadata and validate/migrate on replay/fork/export/import
+
+**Status:** Accepted (AP6-01)
+
+**Context:** AP5 moved production boot and sessions onto the bootstrap-host
+plugin tree, but durable sessions did not record which plugin versions and
+service-provider contracts produced their history. Replay, fork, export, and
+snapshot import therefore could not explain a session's effective composition
+or fail clearly when a current host removed a plugin/service or changed a
+contract incompatibly. Legacy sessions also have no recorded composition and
+must remain readable.
+
+**Decision:**
+
+1. Define session plugin-composition metadata schema version 1 in
+   `ailh-session` (`src/session/composition.lisp`) under the
+   `:plugin-composition` metadata key. A record contains `:schema-version`,
+   `:status` (`:recorded` or `:legacy-unrecorded`), `:plugins` entries
+   (`:plugin-id`, `:version`, `:status`, declared `:service-contracts` with
+   service ids/contract versions), and `:service-providers` entries
+   (`:service-id`, `:plugin-id`, `:contract-version`, optional scope/protected
+   flag). Validation rejects malformed/unsupported/unknown/duplicate entries;
+   normalization sorts deterministically by id.
+2. Add capability-free `bootstrap-host-plugin-composition` in `ailh-boot` to
+   snapshot active kernel plugins and registered service-provider contract
+   versions/protection. Services host composition exposes it through the
+   bootstrap-host environment (`:plugin-composition`, inspect/diagnostics/dump
+   config); control adds `control-host-plugin-composition` and
+   `:inspect/plugin-composition` (additive control query method/capability).
+3. Record current composition when control hosts create sessions or
+   agent-bound sessions. Add optional `:plugin-composition` keywords to
+   session import/fork/export APIs and keep direct session-layer usage
+   compatible.
+4. Define migration/compatibility semantics:
+   - Missing legacy metadata migrates to a version-1 `:legacy-unrecorded`
+     record (or current composition when supplied on fork/import/legacy-file
+     write open).
+   - `session-plugin-composition-report` validates/migrates recorded
+     composition and optionally compares with current composition: missing
+     recorded plugins/services or incompatible major/older contract versions
+     are fatal `:incompatible` mismatches; plugin-version changes,
+     provider replacements with compatible contracts, and extra current
+     plugins/services are non-fatal.
+   - Replay/fork/import signal `session-plugin-composition-incompatible` with
+     recorded/current/mismatch details when incompatible (control error
+     `:composition-incompatible`); malformed metadata signals
+     `invalid-session-plugin-composition`.
+   - Export validates/migrates recorded metadata, includes
+     `:plugin-composition` + `:plugin-composition-report`, and still allows
+     exporting historical sessions when the current composition differs.
+   - Session snapshots retain format version 1; the new metadata key is
+     optional/additive, so old sessions remain readable without a storage
+     format bump.
+5. Add focused session/control/services/CLI tests and an architecture guard;
+   document the schema, migration/error codes, and inspection surfaces in user,
+   architecture, error-code, roadmap, inventory, compatibility, and release
+   docs.
+
+**Consequences:**
+
+- Sessions can explain their effective plugin composition and replay/fork/
+  import failures are explicit and structured rather than opaque.
+- Old sessions remain compatible and migrate explicitly; existing session
+  storage formats and core event schemas are unchanged.
+- No package edges or service contracts change. Metrics become 39 packages,
+  217 edges, 0 cycles, 5930 exports (`ailh-session` 184, `ailh-boot` 148,
+  `ailh-control` 230, `ailh-services` 190), 453 source files, and 126056 lines;
+  service contracts remain 55 (55 active, 23 protected) with zero boundary/
+  service-contract violations.

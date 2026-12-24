@@ -41,7 +41,7 @@ are absent."
       (error 'invalid-session-fixture
              :reason "Session fixture requires an :ID or :SESSION."))
     (%validate-session-id resolved-id)
-    (%validate-session-metadata resolved-metadata)
+    (%validate-session-metadata-composition resolved-metadata)
     (%validate-provider-fixture provider-fixture)
     (check-type resolved-log session-log)
     (make-instance 'session-fixture

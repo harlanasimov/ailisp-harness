@@ -106,8 +106,10 @@ memory addresses so repeated inspect calls remain equal and serializable."
                      :contract-version +host-service-contract-version+)))
          (effective-profile (copy-tree (bootstrap-host-effective-profile host)))
          (effective-runtime (and runtime
-                                 (copy-tree (runtime-effective-config runtime)))))
+                                 (copy-tree (runtime-effective-config runtime))))
+         (plugin-composition (bootstrap-host-plugin-composition host)))
     (list :plugin-tree (%inspect-safe-value plugin-tree)
+          :plugin-composition (%inspect-safe-value plugin-composition)
           :service-providers
           (%inspect-safe-value (%host-service-provider-rows plugin-states))
           :waiting-reasons

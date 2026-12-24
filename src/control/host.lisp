@@ -337,7 +337,7 @@ A closed subscription signals INVALID-CONTROL-REQUEST."
                     :diagnostics-report
                     :live-events :streaming :human-commands :interactive-control
                     :session-update :session-fork :session-export :session-replay
-                    :context-reports :agent-compaction
+                    :plugin-composition :context-reports :agent-compaction
                     :orchestration :skill-catalog :tasks :jobs :subagents
                     :workflows :workflow-runs :remote-control :socket-client
                     :model-routing :provider-capability-catalog)

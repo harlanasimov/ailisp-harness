@@ -215,7 +215,16 @@
                 #:session-lineage
                 #:session-handle-update-metadata
                 #:session-handle-export-data
-                #:session-handle-export-markdown)
+                #:session-handle-export-markdown
+                #:+session-plugin-composition-metadata-key+
+                #:session-metadata-with-plugin-composition
+                #:session-plugin-composition-report
+                #:assert-session-plugin-composition-compatible
+                #:session-plugin-composition-incompatible
+                #:session-plugin-composition-incompatible-reason
+                #:session-plugin-composition-incompatible-recorded
+                #:session-plugin-composition-incompatible-current
+                #:session-plugin-composition-incompatible-mismatches)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -400,6 +409,7 @@
    #:control-host-waiting-reasons
    #:control-host-effective-config
    #:control-host-health
+   #:control-host-plugin-composition
    #:make-control-approval-hook
    #:control-approval-hook
    ;; Human command registry

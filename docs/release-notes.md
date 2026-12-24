@@ -1,5 +1,39 @@
 # Release Notes
 
+## Unreleased — Session plugin composition recording (AP6-01)
+
+### Added
+
+- Durable sessions created through the CLI/control host now record effective
+  plugin composition under `:plugin-composition` metadata (schema version 1):
+  plugin IDs, versions, statuses, declared service contracts, and service
+  providers with contract versions and protected flags.
+- `bootstrap-host-plugin-composition` captures the active bootstrap-host
+  composition; control exposes `control-host-plugin-composition` and
+  `:inspect/plugin-composition`, and diagnostics/`--dump-config` include
+  `:plugin-composition`.
+- Session composition APIs (`validate-session-plugin-composition`,
+  `migrate-session-plugin-composition`, `session-metadata-plugin-composition`,
+  `session-metadata-with-plugin-composition`, `session-plugin-composition-report`,
+  `assert-session-plugin-composition-compatible`,
+  `session-replay-plugin-composition-report`) validate/migrate recorded
+  composition and compare it with current host composition.
+- Replay/fork/export/import now validate or migrate composition: legacy
+  sessions without metadata migrate to `:legacy-unrecorded` (or current
+  composition where supplied); incompatible replay/fork/import fails clearly
+  with `session-plugin-composition-incompatible` / control error
+  `:composition-incompatible`; JSON export and control replay include
+  `:plugin-composition` and `:plugin-composition-report`, and Markdown export
+  prints a composition summary.
+
+### Verification
+
+- Focused session, control, services, CLI, and architecture tests cover schema
+  validation, legacy migration, compatible/incompatible comparisons, import/
+  fork/export/replay behavior, control error mapping, real profile composition
+  (plugin versions, service providers, contract versions), and inspect/dump
+  surfaces. `./scripts/check.sh` passes with zero compiler warnings.
+
 ## Unreleased — All-plugin examples and documentation migration (AP5-05)
 
 ### Changed

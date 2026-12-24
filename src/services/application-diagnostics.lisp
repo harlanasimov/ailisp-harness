@@ -99,19 +99,26 @@ is available so --dump-config reflects runtime row translation and activation."
                                   (bootstrap-host-profile-plugin-tree host))
                              (getf base :plugin-tree)))
          (effective-profile (or (and host (bootstrap-host-effective-profile host))
-                                (getf base :effective))))
+                                (getf base :effective)))
+         (plugin-composition (and host
+                                  (%inspect-safe-value
+                                   (bootstrap-host-plugin-composition host)))))
     (let ((safe-tree (%inspect-safe-value effective-tree))
           (safe-profile (%inspect-safe-value effective-profile)))
       (setf (getf base :plugin-tree) safe-tree
             (getf base :effective) safe-profile)
       (append base
               (list :runtime runtime-config)
+              (when plugin-composition
+                (list :plugin-composition plugin-composition))
               (when diagnostics
                 (list :diagnostics (%inspect-safe-value diagnostics)))
               (list :effective-config
-                    (list :profile safe-profile
-                          :runtime runtime-config
-                          :plugin-tree safe-tree))))))
+                    (append (list :profile safe-profile
+                                  :runtime runtime-config
+                                  :plugin-tree safe-tree)
+                            (when plugin-composition
+                              (list :plugin-composition plugin-composition))))))))
 
 (defun application-service-dump-schema-data (service)
   "Return the runtime configuration schema data for SERVICE."

@@ -231,7 +231,7 @@ true."
   (%validate-session-id session-id)
   (%validate-handle-options mode max-pending-events auto-flush recover)
   (when metadata
-    (%validate-session-metadata metadata))
+    (%validate-session-metadata-composition metadata))
   (let ((writable (eq mode :write))
         (claimed nil))
     (when writable
@@ -256,7 +256,18 @@ true."
                                        :legacy-p nil
                                        :created-p t)))
                              (error condition))))))
-               (let* ((stored-metadata (getf loaded :metadata))
+               (let* ((raw-stored-metadata (getf loaded :metadata))
+                      (stored-metadata
+                        (if (and writable (getf loaded :legacy-p))
+                            (multiple-value-bind (migrated metadata-report)
+                                (%session-metadata-with-migrated-composition
+                                 raw-stored-metadata)
+                              (declare (ignore metadata-report))
+                              migrated)
+                            (progn
+                              (%validate-session-metadata-composition
+                               raw-stored-metadata)
+                              raw-stored-metadata)))
                       (events (getf loaded :events))
                       (generation (getf loaded :generation))
                       (torn-tail-p (getf loaded :torn-tail-p))
@@ -382,7 +393,7 @@ HANDLE with an incremented generation number."
   (%flush-session-handle handle)
   (let ((effective-metadata
           (if metadata-supplied-p
-              (progn (%validate-session-metadata metadata) metadata)
+              (progn (%validate-session-metadata-composition metadata) metadata)
               (session-handle-metadata handle))))
     (let ((new-generation
             (%backend-materialize-generation
@@ -454,34 +465,42 @@ caps the result count. Invalid bounds signal INVALID-SESSION-QUERY."
 
 ;;; Snapshot import
 
-(defgeneric session-backend-import-session (backend session &key overwrite)
+(defgeneric session-backend-import-session (backend session &key overwrite plugin-composition)
   (:documentation "Import a SESSION snapshot into BACKEND as an event session.
 
 Returns the imported session id. Signals SESSION-ALREADY-EXISTS when the id is
-present and OVERWRITE is NIL."))
+present and OVERWRITE is NIL. Recorded plugin composition is validated and
+migrated; when PLUGIN-COMPOSITION is supplied it is compared and the current
+composition is recorded."))
 
 (defmethod session-backend-import-session ((backend session-backend) session
-                                          &key (overwrite nil))
+                                          &key (overwrite nil) plugin-composition)
   "Import a SESSION snapshot as a durable event session.
 
 Returns the imported session id. Signals SESSION-ALREADY-EXISTS when the id is
-present and OVERWRITE is NIL."
+present and OVERWRITE is NIL. Signals SESSION-PLUGIN-COMPOSITION-INCOMPATIBLE
+when recorded composition conflicts with PLUGIN-COMPOSITION."
   (check-type session session)
-  (let ((id (session-id session)))
-    (when (session-backend-exists-p backend id)
-      (if overwrite
-          (session-backend-delete backend id)
-          (error 'session-already-exists :session-id id)))
-    (%claim-backend-writer backend id)
-    (unwind-protect
-         (let* ((log (session-log-from-snapshot session))
-                (generation
-                  (%backend-materialize-generation
-                   backend id (session-metadata session) 0
-                   (session-log-events log))))
-           (declare (ignore generation))
-           id)
-      (%release-backend-writer backend id))))
+  (multiple-value-bind (metadata report)
+      (%session-metadata-with-migrated-composition
+       (session-metadata session)
+       :plugin-composition plugin-composition)
+    (declare (ignore report))
+    (let ((id (session-id session)))
+      (when (session-backend-exists-p backend id)
+        (if overwrite
+            (session-backend-delete backend id)
+            (error 'session-already-exists :session-id id)))
+      (%claim-backend-writer backend id)
+      (unwind-protect
+           (let* ((log (session-log-from-snapshot session))
+                  (generation
+                    (%backend-materialize-generation
+                     backend id metadata 0
+                     (session-log-events log))))
+             (declare (ignore generation))
+             id)
+        (%release-backend-writer backend id)))))
 
 ;;; Forking
 
@@ -496,13 +515,16 @@ present and OVERWRITE is NIL."
             (list :forked-from source-id
                   :fork-sequence cut-sequence))))
 
-(defun session-fork (backend source-id new-id &key cut-sequence metadata)
+(defun session-fork (backend source-id new-id &key cut-sequence metadata plugin-composition)
   "Fork SOURCE-ID into NEW-ID under BACKEND at CUT-SEQUENCE.
 
 Events up to and including CUT-SEQUENCE (default: all events) are copied. The
 forked log is balanced with synthetic unknown closers before being persisted,
-and metadata receives :FORKED-FROM and :FORK-SEQUENCE lineage keys. The source
-session is not modified. Returns the new open write SESSION-HANDLE."
+and metadata receives :FORKED-FROM and :FORK-SEQUENCE lineage keys. Recorded
+plugin composition is validated/migrated; when PLUGIN-COMPOSITION is supplied
+it is compared and recorded on the fork. Signals
+SESSION-PLUGIN-COMPOSITION-INCOMPATIBLE when the source is incompatible. The
+source session is not modified. Returns the new open write SESSION-HANDLE."
   (%validate-session-id source-id)
   (%validate-session-id new-id)
   (when (string= source-id new-id)
@@ -512,7 +534,16 @@ session is not modified. Returns the new open write SESSION-HANDLE."
     (error 'session-already-exists :session-id new-id))
   (let ((source (open-session-handle backend source-id :mode :read)))
     (unwind-protect
-         (let* ((events (session-log-events (session-handle-log source)))
+         (let* ((source-metadata (session-handle-metadata source))
+                (composition-report
+                  (assert-session-plugin-composition-compatible
+                   (getf source-metadata +session-plugin-composition-metadata-key+)
+                   :current plugin-composition))
+                (target-composition
+                  (if plugin-composition
+                      (validate-session-plugin-composition plugin-composition)
+                      (getf composition-report :recorded)))
+                (events (session-log-events (session-handle-log source)))
                 (total (length events))
                 (cut (or cut-sequence total)))
            (unless (and (integerp cut) (>= cut 0) (<= cut total))
@@ -521,7 +552,10 @@ session is not modified. Returns the new open write SESSION-HANDLE."
                                     cut-sequence total)))
            (let* ((selected (subseq events 0 cut))
                   (fork-log (make-session-log :events (copy-list selected)))
-                  (merged-metadata (%fork-metadata metadata source-id cut)))
+                  (merged-metadata
+                    (session-metadata-with-plugin-composition
+                     (%fork-metadata metadata source-id cut)
+                     target-composition)))
              (session-log-recover
               fork-log
               :reason (format nil "Forked from ~A at sequence ~D." source-id cut))
@@ -541,14 +575,15 @@ session is not modified. Returns the new open write SESSION-HANDLE."
                    (error condition))))))
       (session-handle-close source))))
 
-(defun session-handle-fork (handle new-id &key cut-sequence metadata)
+(defun session-handle-fork (handle new-id &key cut-sequence metadata plugin-composition)
   "Fork HANDLE's session into NEW-ID on its backend and return the new handle."
   (check-type handle session-handle)
   (session-fork (session-handle-backend handle)
                 (session-handle-id handle)
                 new-id
                 :cut-sequence cut-sequence
-                :metadata metadata))
+                :metadata metadata
+                :plugin-composition plugin-composition))
 
 (defun session-lineage (handle-or-metadata)
   "Return (:FORKED-FROM id :FORK-SEQUENCE n) lineage when present, else NIL."

@@ -37,7 +37,7 @@ Constants live in `src/cli/context.lisp`:
 | Exit code | Constant | Meaning | Typical causes |
 | --- | --- | --- | --- |
 | `0` | `+exit-ok+` | Success | Normal command completion, `help`, `version`, `errors`, read/inspect commands, and clean interactive exit. |
-| `1` | `+exit-error+` | Runtime error | Agent run failure or cancellation (`run`/`chat`), OTLP export failure, control request failure without a more specific mapping, unexpected exceptions, generic `cli-error` with default exit code. |
+| `1` | `+exit-error+` | Runtime error | Agent run failure or cancellation (`run`/`chat`), OTLP export failure, session plugin-composition incompatibility, control request failure without a more specific mapping, unexpected exceptions, generic `cli-error` with default exit code. |
 | `2` | `+exit-usage+` | Usage/argument error | Unknown command or option, missing option value, invalid option value or conflicting options, missing required positional arguments (for example `run` without a prompt), `invalid-cli-arguments`, and remote control codes `:invalid-request`, `:unsupported-version`, `:unknown-method`, `:invalid-cursor`, `:resync-required`. |
 | `3` | `+exit-not-found+` | Not found | Missing/unknown durable session, agent, kernel/store entry, approval or question id; `--continue` with no durable session; `sessions pick` with no sessions; `models`/`model` with an unknown provider id; remote codes `:not-found`, `:unknown-approval`, `:unknown-question`, `:no-host`; service conditions classified as `:not-found`. |
 | `4` | `+exit-config+` | Profile/configuration error | Missing, malformed, or invalid profile; unknown profile keys; invalid profile composition or patch; management/profile validation failure; missing provider id or model for `run`/`chat`; invalid runtime permission/approval overrides; plugin/provider setup failures during profile loading; `config dump`, `schema dump`, and `diagnostics` control failures that are not `:not-found` or `:invalid-request`. |
@@ -98,6 +98,7 @@ The control protocol (`+control-protocol-version+` = `1`) uses versioned line-de
 | `unknown-control-entry` | `:not-found` | Condition report; `:details` includes `:kind` and `:id`. |
 | `unknown-session` | `:not-found` | Condition report; `:details` includes `:session-id`. |
 | `agent-already-running` | `:agent-busy` | Condition report; `:details` is `NIL`. |
+| `session-plugin-composition-incompatible` | `:composition-incompatible` | Condition report; `:details` includes `:condition-type`, `:reason`, `:recorded`, `:current`, and `:mismatches`. |
 | Other `harness-error` | `:failed` | Condition report; `:details` includes `:condition-type`. |
 | Any other error | `:internal-error` | Fixed message `"Internal control error."`; `:details` includes only `:condition-type` (no raw exception payload). |
 
@@ -130,6 +131,7 @@ All entries below are returned by `control-error-code-reference`; `—` in the r
 | `:invalid-response-id` | `:protocol` | Control client received a response whose id did not match the request. | `CONTROL-CLIENT-ERROR` | no | — |
 | `:no-host` | `:not-found` | No default control host is installed. | `CONTROL-HOST-MISSING` | no | 3 |
 | `:not-found` | `:not-found` | Requested session, agent, kernel, or store entry was not found. | `UNKNOWN-SESSION`, `UNKNOWN-CONTROL-ENTRY` | no | 3 |
+| `:composition-incompatible` | `:conflict` | Session recorded plugin composition conflicts with the current host composition. | `SESSION-PLUGIN-COMPOSITION-INCOMPATIBLE` | no | — |
 | `:failed` | `:runtime` | A harness domain error occurred while handling the request. | `HARNESS-ERROR` | no | — |
 | `:internal-error` | `:runtime` | Unexpected internal error while handling the request. | `ERROR` | no | — |
 

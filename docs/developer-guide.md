@@ -673,14 +673,27 @@ preserves module boundaries:
      `:sandbox-mode`, `:approval-policy`, `:allow-network-p`, workspace paths)
      at profile top level.
 
-Tooling for verification: CLI `inspect plugin-tree|service-providers|
-waiting-reasons|effective-config|health` and `diagnostics` show effective
-rows, service providers, waiting reasons, and deprecation warnings. New
-profiles should start from `examples/profiles/plugin-tree.sexp.example` (or
+Tooling for verification: CLI `inspect plugin-tree|plugin-composition|
+service-providers|waiting-reasons|effective-config|health` and `diagnostics`
+show effective rows, effective plugin composition, service providers, waiting
+reasons, and deprecation warnings. New profiles should start from
+`examples/profiles/plugin-tree.sexp.example` (or
 `equity-research.sexp.example` for research). Do not rely on legacy
 `:plugin-directory` auto-loading or flat composition keys in new profiles;
 they remain compatibility inputs with a documented migration window through
 AP6-06.
+
+Plugin/service compatibility note (AP6-01): durable sessions record schema-
+version-1 `:plugin-composition` metadata containing plugin IDs, versions,
+service providers, and contract versions. Replay/fork/import compare recorded
+composition against the current host and fail with
+`session-plugin-composition-incompatible` when recorded plugins/services are
+missing or contract versions are incompatible; legacy sessions migrate to
+`:legacy-unrecorded`. When changing plugin IDs, removing providers, or
+changing service contract versions, update the session composition tests and
+document any explicit migration path. Use `bootstrap-host-plugin-composition`
+or `ailh-session:session-plugin-composition-report` to inspect/validate a
+composition in tests.
 
 ## 5. Common modification entrances
 

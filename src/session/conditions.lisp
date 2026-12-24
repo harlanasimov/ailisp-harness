@@ -123,3 +123,25 @@
              (format stream "Invalid session fixture: ~A"
                      (invalid-session-fixture-reason condition))))
   (:documentation "Signaled when a replay fixture is malformed or unsupported."))
+
+(define-condition invalid-session-plugin-composition (session-error)
+  ((reason :initarg :reason
+           :reader invalid-session-plugin-composition-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid session plugin composition: ~A"
+                     (invalid-session-plugin-composition-reason condition))))
+  (:documentation "Signaled when recorded session plugin composition metadata is malformed or unsupported."))
+
+(define-condition session-plugin-composition-incompatible (session-error)
+  ((reason :initarg :reason
+           :reader session-plugin-composition-incompatible-reason)
+   (recorded :initarg :recorded
+             :reader session-plugin-composition-incompatible-recorded)
+   (current :initarg :current
+            :reader session-plugin-composition-incompatible-current)
+   (mismatches :initarg :mismatches
+               :reader session-plugin-composition-incompatible-mismatches))
+  (:report (lambda (condition stream)
+             (format stream "Session plugin composition is incompatible: ~A"
+                     (session-plugin-composition-incompatible-reason condition))))
+  (:documentation "Signaled when replay, fork, or import cannot validate a session's recorded plugin composition against the current composition."))

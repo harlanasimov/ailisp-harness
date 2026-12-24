@@ -27,7 +27,8 @@
     :inspect/kernel-contributions
     :inspect/kernel-transactions :inspect/store-sessions
     :inspect/store-session :inspect/agents :inspect/agent-trace
-    :inspect/plugin-tree :inspect/service-providers :inspect/waiting-reasons
+    :inspect/plugin-tree :inspect/plugin-composition
+    :inspect/service-providers :inspect/waiting-reasons
     :inspect/effective-config :inspect/health
     :orchestration/get :orchestration/subagents)
   "Read-only control protocol methods returning snapshots, projections, or diagnostics.")
@@ -242,6 +243,20 @@ structures, and oversized values are rejected."
      (list :code :agent-busy
            :message (princ-to-string condition)
            :details nil))
+    ((typep condition 'session-plugin-composition-incompatible)
+     (list :code :composition-incompatible
+           :message (princ-to-string condition)
+           :details (%control-data
+                     (list :condition-type (prin1-to-string (type-of condition))
+                           :reason
+                           (session-plugin-composition-incompatible-reason condition)
+                           :recorded
+                           (session-plugin-composition-incompatible-recorded condition)
+                           :current
+                           (session-plugin-composition-incompatible-current condition)
+                           :mismatches
+                           (session-plugin-composition-incompatible-mismatches
+                            condition)))))
     ((typep condition 'harness-error)
      (list :code :failed
            :message (princ-to-string condition)

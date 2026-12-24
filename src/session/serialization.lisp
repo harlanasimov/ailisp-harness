@@ -110,10 +110,12 @@
           (unless (%proper-list-p steps-form)
             (%invalid-data (format nil "Session :STEPS must be a list, got ~S."
                                    steps-form)))
-          (make-session :id (getf plist :id)
-                        :metadata (getf plist :metadata)
-                        :messages (mapcar #'decode-message-data messages-form)
-                        :steps (mapcar #'%decode-step steps-form))))
+          (let ((metadata (getf plist :metadata)))
+            (%validate-session-metadata-composition metadata)
+            (make-session :id (getf plist :id)
+                          :metadata metadata
+                          :messages (mapcar #'decode-message-data messages-form)
+                          :steps (mapcar #'%decode-step steps-form)))))
     (invalid-session-data (condition)
       (error condition))
     (error (condition)

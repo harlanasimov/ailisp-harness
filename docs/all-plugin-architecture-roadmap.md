@@ -636,6 +636,31 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP6-01:
+
+- Added versioned session metadata `:plugin-composition` (schema version 1)
+  recording plugin IDs, versions, statuses, declared service contracts, and
+  effective service providers with contract versions and protected flags.
+  `bootstrap-host-plugin-composition` captures the active bootstrap-host
+  composition; services expose it through inspect/diagnostics/dump-config, and
+  control adds `:inspect/plugin-composition` plus
+  `control-host-plugin-composition`.
+- Session create/agent-bound session creation records current composition;
+  `validate-session-plugin-composition`, `migrate-session-plugin-composition`,
+  `session-plugin-composition-report`, and
+  `assert-session-plugin-composition-compatible` define schema validation,
+  legacy-unrecorded migration, and compatibility comparison (fatal for missing
+  plugins/services or incompatible contract versions; non-fatal for compatible
+  version/provider changes). Replay/fork/export/import validate or migrate,
+  control `:session/replay` fails with `:composition-incompatible` on
+  incompatible hosts, and export/replay return composition plus report.
+- Added focused session/control/services/CLI/architecture tests, ADR-0178,
+  error-code docs, and refreshed baseline/package/inventory/compatibility/
+  release documentation.
+- Production metrics are 39 packages, 217 edges, 0 cycles, 5930 exports, 453
+  source files, and 126056 lines; service contracts remain 55 active with 23
+  protected.
+
 Delivered AP5-05:
 - Migrated all shipped profile templates (`profile.sexp.example`,
   `plugin-tree.sexp.example`, `equity-research.sexp.example`,
@@ -1224,7 +1249,7 @@ Goal: make the all-plugin architecture production-ready and enforceable.
 
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| AP6-01 | Record effective plugin composition in session metadata and control/replay surfaces: plugin IDs, versions, service providers, and contract versions; validate or migrate on replay/fork/export/import. | P0 | M | AP5 | A session can explain its plugin composition; incompatible replay fails clearly or uses a defined migration; schema compatibility is documented. | Planned |
+| AP6-01 | Record effective plugin composition in session metadata and control/replay surfaces: plugin IDs, versions, service providers, and contract versions; validate or migrate on replay/fork/export/import. | P0 | M | AP5 | A session can explain its plugin composition; incompatible replay fails clearly or uses a defined migration; schema compatibility is documented. | Done |
 | AP6-02 | Add lifecycle fault-injection tests for startup failure, stop/replace failure, service disappearance, leaked threads/processes/scopes, rollback, and degraded health. | P0 | M | AP5 | Every failure path cleans resources or reaches a safe stopped state; health/doctor reports the actual cause; no leaks. | Planned |
 | AP6-03 | Complete the security review and threat model: protected services, external plugin trust, manifest parsing safety, secret redaction, profile overrides, and tool/execution boundaries. | P0 | M | AP4, AP5 | Security review exists; malicious or misconfigured plugin tests fail closed; no untrusted bypass of protected contracts. | Planned |
 | AP6-04 | Establish performance baselines and caching strategy for startup, plugin-tree resolution, scoped service lookup, and agent hot paths; ensure no significant regression. | P1 | S | AP5 | `./scripts/bench.sh` baseline exists; service-resolution caching is tested for replacement/disposal; benchmark gate passes. | Planned |

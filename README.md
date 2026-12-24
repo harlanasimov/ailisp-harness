@@ -328,11 +328,14 @@ skip conditions, options, and outputs.
   boundary; see [User guide](docs/user-guide.md).
 - Control services: `serve` (stdio control), `serve socket`, `serve acp`,
   `serve sdk`; connect over loopback with `remote ...` when needed. CLI
-  `inspect plugin-tree|service-providers|waiting-reasons|effective-config|health`
+  `inspect plugin-tree|plugin-composition|service-providers|waiting-reasons|effective-config|health`
   and `diagnostics` expose bootstrap-host composition, health, and deprecation
   warnings/migration guidance for legacy profile, plugin-directory, and
   runtime-capability-plugin inputs; new profiles can start from
-  `examples/profiles/plugin-tree.sexp.example`. Emacs default bridge calls can
+  `examples/profiles/plugin-tree.sexp.example`. Durable sessions record their
+  effective plugin composition (plugin IDs/versions/service providers/contract
+  versions) in `:plugin-composition` metadata; replay/fork/export/import
+  validate or migrate it and fail clearly on incompatible composition. Emacs default bridge calls can
   install a bootstrap host with
   `ailh-protocols:protocol-install-bootstrap-host`.
 - Details and limitations: [Architecture](docs/architecture.md),

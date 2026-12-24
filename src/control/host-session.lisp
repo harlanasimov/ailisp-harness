@@ -4,6 +4,17 @@
   (handler-case (funcall function)
     (error () nil)))
 
+(defun %host-plugin-composition (host)
+  (let* ((provider (%control-host-environment-provider host))
+         (environment (and provider (funcall provider))))
+    (copy-tree (getf environment :plugin-composition))))
+
+(defun %host-metadata-with-composition (host metadata)
+  (let ((composition (%host-plugin-composition host)))
+    (if composition
+        (session-metadata-with-plugin-composition metadata composition)
+        metadata)))
+
 (defun %host-session-summaries-locked (host &key id metadata limit)
   (session-backend-query (control-host-session-backend host)
                          :id id
@@ -146,9 +157,11 @@ projections are returned."
       (when (and title (not (stringp title)))
         (error 'invalid-control-request
                :reason "Session :TITLE must be NIL or a string."))
-      (let* ((effective-metadata (if (and (stringp title) (plusp (length title)))
-                                     (append (copy-list metadata) (list :title title))
-                                     metadata))
+      (let* ((titled-metadata (if (and (stringp title) (plusp (length title)))
+                                  (append (copy-list metadata) (list :title title))
+                                  (copy-list metadata)))
+             (effective-metadata
+               (%host-metadata-with-composition host titled-metadata))
              (handle (open-session-handle backend session-id
                                           :mode :write
                                           :metadata effective-metadata)))
@@ -193,7 +206,9 @@ projections are returned."
            (handle (session-fork (control-host-session-backend host)
                                  source-id new-id
                                  :cut-sequence cut-sequence
-                                 :metadata effective-metadata)))
+                                 :metadata effective-metadata
+                                 :plugin-composition
+                                 (%host-plugin-composition host))))
       (unwind-protect
            (let ((summary (%host-session-summary host new-id)))
              (let ((result (append summary
@@ -217,13 +232,20 @@ projections are returned."
                                (t (error 'invalid-control-request
                                          :reason (format nil "Export format must be :JSON or :MARKDOWN, got ~S."
                                                          format))))))
-             (if (eq normalized :json)
-                 (list :id session-id
-                       :format :json
-                       :data (session-handle-export-data handle :cut-sequence cut-sequence))
-                 (list :id session-id
-                       :format :markdown
-                       :markdown (session-handle-export-markdown handle :cut-sequence cut-sequence))))
+             (let ((current-composition (%host-plugin-composition host)))
+               (if (eq normalized :json)
+                   (list :id session-id
+                         :format :json
+                         :data (session-handle-export-data
+                                handle
+                                :cut-sequence cut-sequence
+                                :plugin-composition current-composition))
+                   (list :id session-id
+                         :format :markdown
+                         :markdown (session-handle-export-markdown
+                                    handle
+                                    :cut-sequence cut-sequence
+                                    :plugin-composition current-composition)))))
         (session-handle-close handle)))))
 
 (defun control-host-session-replay (host session-id)
@@ -233,7 +255,18 @@ projections are returned."
     (let ((handle (open-session-handle (control-host-session-backend host)
                                        session-id :mode :read)))
       (unwind-protect
-           (let* ((log (session-handle-log handle))
+           (let* ((metadata (session-handle-metadata handle))
+                  (composition-report
+                    (assert-session-plugin-composition-compatible
+                     (getf metadata +session-plugin-composition-metadata-key+)
+                     :current (%host-plugin-composition host)))
+                  (effective-composition
+                    (if (and (eq (getf composition-report :migration)
+                                 :legacy-unrecorded)
+                             (getf composition-report :current))
+                        (getf composition-report :current)
+                        (getf composition-report :recorded)))
+                  (log (session-handle-log handle))
                   (replay (replay-session-log log))
                   (conversation (session-log-replay-conversation replay))
                   (trace (session-log-project-trace log))
@@ -242,8 +275,10 @@ projections are returned."
                                                       :include-trace nil)))
              (list :id session-id
                    :replayed-p t
-                   :metadata (session-handle-metadata handle)
-                   :lineage (session-lineage (session-handle-metadata handle))
+                   :metadata metadata
+                   :plugin-composition (copy-tree effective-composition)
+                   :plugin-composition-report (copy-tree composition-report)
+                   :lineage (session-lineage metadata)
                    :generation (session-handle-generation handle)
                    :event-count (session-log-length log)
                    :message-count (length (conversation-messages conversation))

@@ -78,6 +78,21 @@ Use the persistent session directory (you can also use `--session-dir DIR` direc
 ./scripts/ailisp-harness --profile profile.sexp sessions pick
 ```
 
+Sessions created through the CLI/control host record the effective plugin
+composition in `:PLUGIN-COMPOSITION` metadata (plugin IDs, versions, statuses,
+declared service contracts, and effective service providers with contract
+versions and protected flags). `replay`, `fork`, `export`, and snapshot
+`import` validate and migrate this record: old sessions without it migrate to a
+`:LEGACY-UNRECORDED` record (or the current composition when the host supplies
+one on fork/import), compatible plugin-version or provider replacements are
+reported as non-fatal mismatches, and missing plugins/services or incompatible
+major contract versions fail clearly with
+`session-plugin-composition-incompatible` (control error code
+`:composition-incompatible`). Exported JSON data and control replay results
+include `:PLUGIN-COMPOSITION` and `:PLUGIN-COMPOSITION-REPORT`; Markdown export
+prints a composition summary. Use `ailisp-harness --profile ... inspect
+plugin-composition` to inspect the current host composition.
+
 ### 1.3 Configure LLM provider and run
 
 Provider credentials can only be provided through environment variables or named references, not written into the profile:
@@ -400,6 +415,7 @@ ailisp-harness --profile profile.sexp diagnostics
 ailisp-harness --profile profile.sexp diagnostics report
 ailisp-harness --profile profile.sexp diagnostics summary
 ailisp-harness --profile profile.sexp inspect plugin-tree
+ailisp-harness --profile profile.sexp inspect plugin-composition
 ailisp-harness --profile profile.sexp inspect service-providers
 ailisp-harness --profile profile.sexp inspect waiting-reasons
 ailisp-harness --profile profile.sexp inspect effective-config
@@ -526,9 +542,9 @@ Note:
   And keep the exit code consistent. `--json` mode forces non-interaction (automatic rejection of approval, question holder answer). complete schema
   See [json-events.md](./json-events.md). `run -` Read task from stdin (1 MiB limit).
 
-- Session life cycle: `sessions list/detail` summary contains title and fork lineage; `sessions update`
-  Merge metadata/titles and preserve events; `sessions fork` supports `--cut-sequence` with titles; `sessions export` outputs `ailisp-harness.session.transcript` v1 JSON or with event log provenance
-  Markdown; `sessions replay` replay verification; `sessions pick` and `chat --pick-session`
+- Session life cycle: `sessions list/detail` summary contains title, fork lineage, and `:plugin-composition` metadata; `sessions update`
+  Merge metadata/titles and preserve events; `sessions fork` supports `--cut-sequence` with titles and validates/migrates composition to the current host (or records `:legacy-unrecorded`); `sessions export` outputs `ailisp-harness.session.transcript` v1 JSON (including `:plugin-composition` and `:plugin-composition-report`) or Markdown with event log provenance and a composition summary;
+  `sessions replay` validates/migrates recorded composition and fails clearly on incompatible hosts (control error `:composition-incompatible`); `sessions pick` and `chat --pick-session`
   Provides a number selector (can be by number or id); `run`/`chat --continue` resumes the
   most recently active durable session, while `--session ID` resumes an explicit one.
 
@@ -859,7 +875,7 @@ Description:
     (ailh-session:session-handle-close handle)))
 ```
 
-Available session capabilities include: `session-handle-append-event(s)`, `session-handle-flush`, `session-handle-checkpoint`, `session-handle-materialize`, `session-handle-read-events`, `session-handle-fork`, `session-handle-search`, `session-handle-projection`, `session-log-recover`, `session-log-model-messages`, `session-log-project-trace`, session fixtures Record/playback. M9 file backend uses immutable generation + journal, checksums, torn-tail recovery and v1→v2 migration. Session is currently the only persistent business core; Context is an independent runtime capability that obtains history through session event projection, rather than building a separate persistent business data model.
+Available session capabilities include: `session-handle-append-event(s)`, `session-handle-flush`, `session-handle-checkpoint`, `session-handle-materialize`, `session-handle-read-events`, `session-handle-fork`, `session-handle-search`, `session-handle-projection`, `session-log-recover`, `session-log-model-messages`, `session-log-project-trace`, plugin-composition helpers (`+session-plugin-composition-metadata-key+`, `validate-session-plugin-composition`, `migrate-session-plugin-composition`, `session-metadata-plugin-composition`, `session-metadata-with-plugin-composition`, `session-plugin-composition-report`, `assert-session-plugin-composition-compatible`, `session-replay-plugin-composition-report`; `ailh-boot:bootstrap-host-plugin-composition` captures the active host composition), and session fixtures Record/playback. `session-fork`, `session-service-fork`, `session-service-import`, `session-handle-export-data`/`session-handle-export-markdown`, and `session-service-export-*` accept optional `:plugin-composition` to validate against and migrate to the current host composition. M9 file backend uses immutable generation + journal, checksums, torn-tail recovery and v1→v2 migration. Session is currently the only persistent business core; Context is an independent runtime capability that obtains history through session event projection, rather than building a separate persistent business data model.
 
 ### 5.4 Skill, task, Workflow, Subagent
 
@@ -1273,12 +1289,12 @@ Requests and responses use a list of properties that can be safely serialized. I
 `serve` reads and writes stdio with one S-expression request per line and one response per line. Main methods:
 
 - `:ping`, `:capabilities`, `:snapshot`, `:follow`, `:diagnostics`, `:diagnostics/report`, `:errors`, `:inspect/error-codes`
-- `:session/create/list/get/resume/query/delete/projection/search`
+- `:session/create/list/get/resume/query/delete/projection/search/export/fork/update/replay` (`replay` validates recorded plugin composition against the host and returns `:plugin-composition`/`:plugin-composition-report`; incompatible composition returns `:composition-incompatible`)
 
 - `:agent/create/list/get/remove/prompt/steer/followup/cancel`
 - `:approval/list/decide`, `:question/ask/list/answer`
 - `:inspect/kernel`, `:inspect/plugins`, `:inspect/kernel-config`, `:inspect/kernel-config-schema`, `:inspect/kernel-services`, `:inspect/kernel-plugin-states`, `:inspect/kernel-service-graph`, `:inspect/kernel-contributions`, `:inspect/kernel-transactions`, `:inspect/store-sessions`, `:inspect/store-session`, `:inspect/agents`, `:inspect/agent-trace`
-- `:inspect/plugin-tree`, `:inspect/service-providers`, `:inspect/waiting-reasons`, `:inspect/effective-config`, `:inspect/health` (bootstrap-host plugin tree, provider diagnostics, waiting/degraded reasons, effective profile/runtime/tree config, and combined kernel/bootstrap health; also included in `:diagnostics`/`:diagnostics/report`)
+- `:inspect/plugin-tree`, `:inspect/plugin-composition`, `:inspect/service-providers`, `:inspect/waiting-reasons`, `:inspect/effective-config`, `:inspect/health` (bootstrap-host plugin tree, effective plugin composition snapshot with plugin IDs/versions/service providers/contract versions, provider diagnostics, waiting/degraded reasons, effective profile/runtime/tree config, and combined kernel/bootstrap health; also included in `:diagnostics`/`:diagnostics/report`)
 
 Protocol features: local bearer token, event ring buffer and cursor reconnection (if it falls behind, `resync-required` will be returned and the snapshot needs to be taken again), asynchronous operation, approval/question and answer waiting, stdio and TCP transmission that only binds `127.0.0.1`. Can be used directly in Lisp:
 
@@ -1317,7 +1333,7 @@ By default, the public `ailh-protocols:protocol-control-default-call` bridge is 
 
 - **Search**: Linear search for text in a single session event. The default is case insensitivity. `--case-sensitive` and `--limit` are available.
 - **Error code**: `ailisp-harness errors` or control methods `:errors` / `:inspect/error-codes` return a structured reference of control/provider/CLI exit codes; see [error-codes.md](./error-codes.md) for a full description.
-- **Diagnostics report**: `ailisp-harness --profile ... diagnostics report` summarizes runtime/implementation version, protocol version, health status, capabilities, diagnostic summary and error codes; `diagnostics summary` shows MCP server readiness and web fetch/search readiness/degradation reasons in readable text, and `run`/`chat` print startup `[diagnostic]` warnings for degraded components. Diagnostics and `inspect` expose the bootstrap-host plugin tree, service providers, waiting/degraded reasons, effective config, and combined health without breaking existing wire keys. `diagnostics summary`, `health`, `plugin doctor`, `--dump-config`, and bootstrap diagnostics also report warning-only deprecation diagnostics (`:deprecation/profile-field`, `:deprecation/plugin-directory`, `:deprecation/runtime-capability-plugin`) with replacement guidance, migration window, and removal task; legacy profiles still boot. See [configuration.md](./configuration.md#deprecations-and-migration-window) and `examples/profiles/plugin-tree.sexp.example`.
+- **Diagnostics report**: `ailisp-harness --profile ... diagnostics report` summarizes runtime/implementation version, protocol version, health status, capabilities, diagnostic summary and error codes; `diagnostics summary` shows MCP server readiness and web fetch/search readiness/degradation reasons in readable text, and `run`/`chat` print startup `[diagnostic]` warnings for degraded components. Diagnostics and `inspect` expose the bootstrap-host plugin tree, effective plugin composition (plugin IDs, versions, service providers, and contract versions), service providers, waiting/degraded reasons, effective config, and combined health without breaking existing wire keys; `--dump-config` and session creation/replay/export/fork/import surfaces include composition metadata. `diagnostics summary`, `health`, `plugin doctor`, `--dump-config`, and bootstrap diagnostics also report warning-only deprecation diagnostics (`:deprecation/profile-field`, `:deprecation/plugin-directory`, `:deprecation/runtime-capability-plugin`) with replacement guidance, migration window, and removal task; legacy profiles still boot. See [configuration.md](./configuration.md#deprecations-and-migration-window) and `examples/profiles/plugin-tree.sexp.example`.
 - **OTLP export**: `export otlp` or `otlp-export-session-handle` sends the event log to the OTLP/HTTP JSON endpoint in batches (resource/scope/logRecords, the event body is a standard S-expression, with event type/serial number/session/turn/step attributes); 2xx is considered successful, and `otlp-export-error` is thrown on failure. By default curl is used, which injects `http-transport`.
 - See [observability.md](./observability.md) for detailed instructions.
 

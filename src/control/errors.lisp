@@ -92,6 +92,10 @@
     '("UNKNOWN-SESSION" "UNKNOWN-CONTROL-ENTRY")
     :cli-exit-code 3)
    (%error-code-entry
+    :composition-incompatible :control :conflict
+    "Session recorded plugin composition is incompatible with current host composition."
+    '("SESSION-PLUGIN-COMPOSITION-INCOMPATIBLE"))
+   (%error-code-entry
     :failed :control :runtime
     "A harness domain error occurred while handling the request."
     '("HARNESS-ERROR"))

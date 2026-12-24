@@ -2627,9 +2627,12 @@
                 services-host-composition))
     (is (search "bootstrap-host-effective-profile"
                 services-host-composition))
+    (is (search "bootstrap-host-plugin-composition"
+                services-host-composition))
     (is (search "environment-provider" control-host))
     (is (search "control-host-environment-provider" control-host))
-    (dolist (method '(":inspect/plugin-tree" ":inspect/service-providers"
+    (dolist (method '(":inspect/plugin-tree" ":inspect/plugin-composition"
+                      ":inspect/service-providers"
                       ":inspect/waiting-reasons" ":inspect/effective-config"
                       ":inspect/health"))
       (is (search method control-protocol)
@@ -2637,6 +2640,7 @@
       (is (search method control-host-protocol)
           "control dispatch must expose ~A" method))
     (dolist (function '("control-host-plugin-tree"
+                        "control-host-plugin-composition"
                         "control-host-service-providers"
                         "control-host-waiting-reasons"
                         "control-host-effective-config"
@@ -2646,11 +2650,13 @@
       (is (search function control-package)
           "control package must export ~A" function))
     (is (search ":plugin-tree" control-host-management))
+    (is (search ":plugin-composition" control-host-management))
     (is (search ":service-providers" control-host-management))
     (is (search ":waiting-reasons" control-host-management))
     (is (search ":effective-config" control-host-management))
     (is (search ":bootstrap-health" control-host-management))
     (is (search ":plugin-tree" control-host-diagnostics))
+    (is (search ":plugin-composition" control-host-diagnostics))
     (is (search ":bootstrap-health" control-host-diagnostics))
     (dolist (source (list protocol-adapter protocol-sdk protocol-acp))
       (is (search "bootstrap-host" source)
@@ -2729,3 +2735,57 @@
           "new plugin-tree example must not use legacy field ~A" legacy))
     (is (probe-file (merge-pathnames "examples/profiles/plugin-tree.sexp.example"
                                      root)))))
+
+
+(test ap6-plugin-composition-session-surfaces
+  (let ((session-asd (%m29-read-file "ailh-session.asd"))
+        (session-composition (%m29-read-file "src/session/composition.lisp"))
+        (session-package (%m29-read-file "src/session/package.lisp"))
+        (session-persistence (%m29-read-file "src/session/persistence.lisp"))
+        (session-export (%m29-read-file "src/session/export.lisp"))
+        (session-replay (%m29-read-file "src/session/replay.lisp"))
+        (boot-composition (%m29-read-file "src/boot/composition.lisp"))
+        (boot-package (%m29-read-file "src/boot/package.lisp"))
+        (services-host-composition (%m29-read-file "src/services/host-composition.lisp"))
+        (services-diagnostics (%m29-read-file "src/services/application-diagnostics.lisp"))
+        (control-host-session (%m29-read-file "src/control/host-session.lisp"))
+        (control-host-protocol (%m29-read-file "src/control/host-protocol.lisp"))
+        (control-protocol (%m29-read-file "src/control/protocol.lisp"))
+        (control-package (%m29-read-file "src/control/package.lisp"))
+        (control-errors (%m29-read-file "src/control/errors.lisp"))
+        (cli (%m29-read-file "src/cli/cli.lisp"))
+        (error-docs (%m29-read-file "docs/error-codes.md")))
+    (is (search "\"composition\"" session-asd))
+    (dolist (symbol '("#:+session-plugin-composition-schema-version+"
+                      "#:validate-session-plugin-composition"
+                      "#:migrate-session-plugin-composition"
+                      "#:session-plugin-composition-report"
+                      "#:assert-session-plugin-composition-compatible"
+                      "#:session-plugin-composition-incompatible"))
+      (is (search symbol session-package)
+          "session package must export composition API ~A" symbol))
+    (is (search "migrate-session-plugin-composition" session-composition))
+    (is (search "%session-metadata-with-migrated-composition"
+                session-persistence))
+    (is (search ":plugin-composition" session-export))
+    (is (search "session-plugin-composition-report" session-replay))
+    (is (search "bootstrap-host-plugin-composition" boot-composition))
+    (is (search "#:bootstrap-host-plugin-composition" boot-package))
+    (is (search "bootstrap-host-plugin-composition"
+                services-host-composition))
+    (is (search ":plugin-composition" services-host-composition))
+    (is (search "bootstrap-host-plugin-composition" services-diagnostics))
+    (is (search "session-metadata-with-plugin-composition"
+                control-host-session))
+    (is (search "assert-session-plugin-composition-compatible"
+                control-host-session))
+    (is (search ":plugin-composition" control-host-session))
+    (is (search "control-host-plugin-composition" control-host-protocol))
+    (is (search ":inspect/plugin-composition" control-protocol)
+        "control query methods must expose :inspect/plugin-composition")
+    (is (search ":inspect/plugin-composition" control-host-protocol))
+    (is (search "#:control-host-plugin-composition" control-package))
+    (is (search ":composition-incompatible" control-errors))
+    (is (search "plugin-composition" cli))
+    (is (search ":composition-incompatible" error-docs))
+    (is (search "plugin-composition" error-docs))))

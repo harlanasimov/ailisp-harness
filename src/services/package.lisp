@@ -36,6 +36,7 @@
                 #:bootstrap-plugin-tree
                 #:bootstrap-plugin-tree-rows
                 #:bootstrap-host-health
+                #:bootstrap-host-plugin-composition
                 #:bootstrap-host-diagnostics
                 #:bootstrap-register-service
                 #:bootstrap-resolve-service
