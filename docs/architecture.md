@@ -346,7 +346,7 @@ The project uses explicit package definitions and avoids accidental exports.
 | --- | --- |
 | `ailh-platform` | Injectable clocks, deadlines, sleepers, locks, atomics, cancellation tokens, workers/schedulers, process/filesystem operations, host runtime adapter protocol, XDG Base Directory resolution, native SBCL adapter, and recording mock adapter |
 | `ailh-kernel` | Kernel, context, plugin protocol, plugin-local config and minimal configuration protocol, events, diagnostics, effects, scopes, services, typed events, transactions, introspection, loader, conditions, error-policy restarts |
-| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
+| `ailh-boot` | Capability-free bootstrap host (`ailh-boot.asd`, `src/boot/`): layered profile/bundle/patch composition over shared config contracts, built-in core plugin catalog/manifests/source types/core bundle assembly, protected service contracts and plugin trust/permission validation, fail-fast boot diagnostics with stable codes, kernel/context/plugin-catalog creation, plugin-tree load/start/shutdown, host-mode registration/launch, and bootstrap host conditions |
 | `ailh-event-registry` | Shared event envelope, versioned descriptors, metadata/versioning, payload codecs/upcasters, and registered consumer handler dispatch |
 | `ailh-definition-registry` | Shared definition descriptor, adaptation protocol (`definition-descriptor-of`), lifecycle/status and SemVer validation, canonical content hash, and versioned registry contract |
 | `ailh-config` | Declarative configuration schema registry, domain/field metadata, bounds/types/enums/defaults/normalizers/validators/merge policies, layered resolution, safe config reader, validation/effective dumps, and layer/key/source error attribution |
@@ -668,7 +668,7 @@ cannot satisfy or pollute a system.
 | --- | --- | --- |
 | `ailh-platform` | `src/kernel/platform/` | Standalone platform system (`ailh-platform.asd`, no ASDF dependencies): injectable platform protocol, native SBCL runtime adapter, fake runtime adapter, clocks/deadlines, locks/atomics/threads, scheduler, cancellation, XDG Base Directory resolution (`xdg.lisp`), and host helper facade |
 | `ailh-kernel` | `src/kernel/` | Standalone minimal plugin kernel depending only on `ailh-platform`: lifecycle, effects/scopes, services, typed events, plugin-local config and minimal configuration protocol, transactions, introspection, loader |
-| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `service-protection`, `core-catalog`, `profile`, `plugin-tree`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, built-in core plugin catalog/manifests/core bundles, protected service contracts/plugin trust validation, context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
+| `ailh-boot` | `src/boot/` | Capability-free bootstrap host (`package`, `conditions`, `service-protection`, `core-catalog`, `plugin-tree`, `host`, `diagnostics`, `profile`, `bootstrap`) depending only on `ailh-kernel`, `ailh-platform`, and `ailh-foundation`: safe profile/bundle/patch composition, built-in core plugin catalog/manifests/core bundles, protected service contracts/plugin trust validation, fail-fast boot diagnostics, context/kernel/plugin-catalog creation, plugin-tree boot/shutdown, and host-mode launch |
 | `ailh-foundation` | `src/foundation/` | Shared contract bundle depending on `ailh-kernel` and `ailh-platform`: Config (`config/`), definition registry (`definition-registry/`), event registry (`event-registry/`), JSON (`json/`), IR (`ir/`), transport and socket adapter (`transport/`), and telemetry (`telemetry/`) |
 | `ailh-llm` | `src/llm/` | Provider-neutral model gateway, content blocks, streaming, routing, retries; standalone gateway system with no concrete-provider dependency |
 | `ailh-llm-providers` | `src/llm/providers/` | Standalone concrete-adapter system (`ailh-llm-providers.asd`) depending on `ailh-llm`/foundation/kernel/platform: DeepSeek/OpenAI-compatible HTTP/SSE adapters, credential resolution, provider config/factory, capabilities, diagnostics |
@@ -1582,6 +1582,21 @@ session, or workflow logic.
   profile dumps, and signal `bootstrap-protected-service-error` on denial.
   `make-bootstrap-host` registers the protected contracts on the host kernel so
   runtime provision is enforced fail-closed.
+- Fail-fast diagnostics (`src/boot/diagnostics.lisp`, ADR-0162) classify
+  missing services, disabled required plugins/providers, provider
+  incompatibility, bundle errors, missing required plugins, and partial startup
+  into deterministic issue plists with stable `:code` keywords
+  (`:bootstrap/missing-service`, `:bootstrap/disabled-required-plugin`,
+  `:bootstrap/provider-incompatible`, `:bootstrap/bundle-error`,
+  `:bootstrap/partial-startup`, `:bootstrap/missing-required-plugin`) and
+  `:stage`/context fields. `bootstrap-host-diagnostics` returns
+  `:ok`/`:code`/`:issues`/`:summary`; `bootstrap-start`,
+  `bootstrap-activate-plugin-tree`, and `bootstrap-load-core-plugin-bundles`
+  fail closed with `bootstrap-fail-fast-error` (code/stage/issues/readers).
+  Failure cleanup stops running kernels (stopping plugins and disposing
+  scopes), disposes host service effects, marks the host `:failed`, and retains
+  failure diagnostics for `bootstrap-plugin-tree`, `bootstrap-host-health`,
+  management/service health reports, `plugin doctor`, and CLI `--dump-config`.
 - `ailh-services` owns `headless-profile` bootstrap-host attachment,
   `application-service-bootstrap-host`, and
   `application-service-launch-mode`; CLI `run`/`chat`/`serve` routes the

@@ -15,6 +15,7 @@
                 #:kernel-start
                 #:kernel-stop
                 #:kernel-plugins
+                #:kernel-find-plugin
                 #:kernel-service-registry
                 #:kernel-register-protected-service
                 #:make-kernel-snapshot
@@ -32,6 +33,11 @@
                 #:plugin-descriptor
                 #:make-plugin-descriptor
                 #:invalid-plugin-descriptor
+                #:plugin-compatibility-error
+                #:plugin-compatibility-error-plugin-id
+                #:plugin-compatibility-error-reason
+                #:plugin-compatibility-error-required-version
+                #:plugin-compatibility-error-actual-version
                 #:plugin-descriptor-id
                 #:plugin-descriptor-system
                 #:plugin-descriptor-factory
@@ -55,6 +61,14 @@
                 #:plugin-status
                 #:plugin-version
                 #:plugin-depends-on
+                #:plugin-required-service-injections
+                #:plugin-optional-service-injections
+                #:plugin-service-contracts
+                #:make-plugin-info
+                #:plugin-info-waiting-reasons
+                #:plugin-info-degraded-reasons
+                #:service-registry-ids
+                #:service-definition-owner
                 #:service-registry-register
                 #:service-registry-find
                 #:service-registry-resolve
@@ -94,6 +108,8 @@
    ;; Conditions
    #:bootstrap-error
    #:bootstrap-error-reason
+   #:bootstrap-error-code
+   #:bootstrap-error-issues
    #:invalid-bootstrap-profile
    #:invalid-bootstrap-profile-layer
    #:invalid-bootstrap-profile-key
@@ -123,6 +139,21 @@
    #:bootstrap-protected-service-error-category
    #:bootstrap-protected-service-error-required-permission
    #:bootstrap-protected-service-error-trusted-p
+   #:bootstrap-fail-fast-error
+   #:bootstrap-fail-fast-error-code
+   #:bootstrap-fail-fast-error-issues
+   #:bootstrap-fail-fast-error-stage
+   #:bootstrap-fail-fast-error-plugin-id
+   #:bootstrap-fail-fast-error-service-id
+   #:bootstrap-fail-fast-error-bundle-id
+   #:bootstrap-fail-fast-error-row-id
+   #:bootstrap-fail-fast-error-dependency
+   #:bootstrap-fail-fast-error-required-contract-version
+   #:bootstrap-fail-fast-error-available-contract-version
+   ;; Fail-fast diagnostics
+   #:+bootstrap-diagnostic-codes+
+   #:bootstrap-diagnostic-code-p
+   #:bootstrap-host-diagnostics
    ;; Protected/trusted service contracts and plugin permissions
    #:+protected-plugin-permissions+
    #:+protected-service-contracts+

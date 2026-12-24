@@ -83,12 +83,17 @@ endpoint."
         data)))
 
 (defun application-service-dump-config-data (service)
-  "Return the effective configuration data dump for SERVICE."
+  "Return the effective configuration data dump for SERVICE with bootstrap diagnostics."
   (let* ((profile (application-service-profile service))
          (composition (or (and profile (headless-profile-composition profile))
-                          (compose-profile :composition :headless))))
+                          (compose-profile :composition :headless)))
+         (host (and profile (headless-profile-bootstrap-host profile)))
+         (diagnostics (and host
+                           (bootstrap-host-diagnostics host :stage :config-dump))))
     (append (profile-composition-dump composition)
-            (list :runtime (application-service-runtime-effective-config service)))))
+            (list :runtime (application-service-runtime-effective-config service))
+            (when diagnostics
+              (list :diagnostics diagnostics)))))
 
 (defun application-service-dump-schema-data (service)
   "Return the runtime configuration schema data for SERVICE."

@@ -150,3 +150,68 @@
     (is (ailh-boot:bootstrap-shutdown-p host))
     (is (ailh-boot:bootstrap-shutdown-p other))
     (is (null (ailh-boot:bootstrap-host-service-ids host)))))
+
+(test ap2-bootstrap-diagnostics-health-doctor-and-config-dump
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile-file (merge-pathnames "diagnostics.sexp" directory)))
+      (ensure-directories-exist workspace)
+      (m24-write-file
+       profile-file
+       (format nil "(:id \"diag-profile\" :workspace-root ~S :workspace-directory ~S)~%"
+               (namestring workspace) (namestring workspace)))
+      (let ((loaded (load-headless-profile profile-file)))
+        (unwind-protect
+             (let* ((kernel (headless-profile-kernel loaded))
+                    (service (ailh-services:make-profile-application-service loaded))
+                    (initial-dump
+                      (ailh-services:application-service-dump-config-data service)))
+               (is (getf initial-dump :diagnostics))
+               (is (getf (getf initial-dump :diagnostics) :ok))
+               (kernel-register-plugin
+                kernel
+                (make-recording-plugin
+                 :diag/missing
+                 :required-service-injections
+                 '((:id :diag/missing-service :contract-version "1.0"))))
+               (let* ((health (ailh-services:application-service-health-report service))
+                      (health-text
+                        (ailh-services:service-format-health-report health))
+                      (doctor (ailh-services:application-service-plugin-doctor service))
+                      (doctor-text
+                        (ailh-services:service-format-plugin-report doctor))
+                      (dump
+                        (ailh-services:application-service-dump-config-data service))
+                      (diagnostics (getf dump :diagnostics)))
+                 (is (not (getf health :ok)))
+                 (is (eq :degraded (getf health :status)))
+                 (is (getf health :bootstrap))
+                 (is (eq :bootstrap/missing-service
+                         (getf (getf health :bootstrap) :code)))
+                 (is (some (lambda (issue)
+                             (and (eq :bootstrap (getf issue :kind))
+                                  (eq :bootstrap/missing-service
+                                      (getf issue :code))))
+                           (getf health :issues)))
+                 (is (search "Bootstrap diagnostics: failed" health-text))
+                 (is (search "bootstrap/missing-service" health-text))
+                 (is (not (getf doctor :ok)))
+                 (is (some (lambda (issue)
+                             (eq :bootstrap/missing-service
+                                 (getf issue :code)))
+                           (getf doctor :issues)))
+                 (is (getf doctor :bootstrap-diagnostics))
+                 (is (search "bootstrap/missing-service" doctor-text))
+                 (is (eq :bootstrap/missing-service
+                         (getf diagnostics :code)))
+                 (is (some (lambda (issue)
+                             (and (eq :bootstrap/missing-service
+                                      (getf issue :code))
+                                  (eq :diag/missing
+                                      (getf issue :plugin-id))))
+                           (getf diagnostics :issues)))))
+          (ignore-errors
+           (runtime-close (headless-profile-runtime loaded)))
+          (ignore-errors
+           (ailh-boot:bootstrap-shutdown
+            (headless-profile-bootstrap-host loaded))))))))

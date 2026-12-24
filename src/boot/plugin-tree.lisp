@@ -24,11 +24,16 @@
          (every (lambda (part) (plusp (length part))) parts))))
 
 (defun %plugin-row-error (row-id reason &key layer key source)
-  (error 'invalid-bootstrap-profile
-         :reason (format nil "~@[Plugin row ~S: ~]~A" row-id reason)
-         :layer layer
-         :key (or key :plugins)
-         :source source))
+  (let ((key (or key :plugins)))
+    (error 'invalid-bootstrap-profile
+           :reason (format nil "~@[Plugin row ~S: ~]~A" row-id reason)
+           :code (when (member key
+                               '(:plugin-bundles :disabled-plugin-bundles)
+                               :test #'eq)
+                   :bootstrap/bundle-error)
+           :layer layer
+           :key key
+           :source source)))
 
 (defun %normalize-trusted-plugin-ids (value layer source)
   (unless (or (null value) (listp value))

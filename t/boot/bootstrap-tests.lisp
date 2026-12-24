@@ -631,14 +631,18 @@
                       condition)))
         (is (string= "1.2"
                      (ailh-boot:bootstrap-service-error-available-contract-version
-                      condition)))))
+                      condition)))
+        (is (eq :bootstrap/provider-incompatible
+                (ailh-boot:bootstrap-error-code condition)))))
     (handler-case
         (progn
           (ailh-boot:bootstrap-resolve-service host :host/missing)
           (fail "Expected missing service error."))
       (ailh-boot:bootstrap-service-error (condition)
         (is (eq :host/missing
-                (ailh-boot:bootstrap-service-error-service-id condition)))))
+                (ailh-boot:bootstrap-service-error-service-id condition)))
+        (is (eq :bootstrap/missing-service
+                (ailh-boot:bootstrap-error-code condition)))))
     (ailh-boot:bootstrap-register-service
      host :host/alpha :value 50 :contract-version "1.2" :replace t)
     (is (= 50 (ailh-boot:bootstrap-resolve-service host :host/alpha)))
@@ -691,7 +695,9 @@
         (ailh-boot:bootstrap-service-error (condition)
           (is (eq :host/missing
                   (ailh-boot:bootstrap-service-error-service-id condition)))
-          (is (eq :serve (ailh-boot:bootstrap-service-error-mode condition)))))
+          (is (eq :serve (ailh-boot:bootstrap-service-error-mode condition)))
+          (is (eq :bootstrap/missing-service
+                  (ailh-boot:bootstrap-error-code condition)))))
       (is (equal history (ailh-boot:bootstrap-host-mode-history host)))
       (is (eq :serve (ailh-boot:bootstrap-host-mode host))))
     ;; A failing launcher restores mode, history, and resolved mode services.
@@ -1031,3 +1037,308 @@
               (is (not (ailh-boot:bootstrap-protected-service-error-trusted-p
                         condition)))))
           (ignore-errors (ailh-boot:bootstrap-shutdown host)))))))
+
+(defun %diagnostic-test-row (id plugin &key disabled)
+  (list :id id
+        :plugin plugin
+        :config nil
+        :disabled disabled
+        :replace nil
+        :service-binding nil
+        :active-p (not disabled)
+        :status (if disabled :disabled :enabled)
+        :bundles nil
+        :sources nil))
+
+(defun %diagnostic-test-tree (rows)
+  (list :schema-version 1
+        :plugin-bundles '()
+        :disabled-plugin-bundles '()
+        :trusted-plugins nil
+        :rows rows
+        :active-p-ids (mapcar (lambda (row) (getf row :id))
+                              (remove-if (lambda (row) (getf row :disabled)) rows))
+        :issues nil))
+
+(defun %diagnostic-test-descriptor
+    (id &key depends-on service-contracts required-service-injections
+              runtime-min-version fail-on provided-service)
+  (let ((plugin-args
+          (list :depends-on depends-on
+                :required-service-injections required-service-injections
+                :fail-on fail-on
+                :provided-service provided-service)))
+    (ailh-kernel:make-plugin-descriptor
+     :id id
+     :system "ailh-runtime"
+     :factory (lambda (&rest initargs)
+                (declare (ignore initargs))
+                (apply #'make-recording-plugin id plugin-args))
+     :depends-on depends-on
+     :service-contracts service-contracts
+     :required-service-injections required-service-injections
+     :runtime-min-version runtime-min-version)))
+
+(defun %diagnostic-test-host (descriptors tree)
+  (ailh-boot:make-bootstrap-host
+   :catalog (ailh-kernel:make-plugin-catalog :descriptors descriptors)
+   :profile-plugin-tree tree))
+
+(test bootstrap-diagnostics-missing-service-and-disabled-required-plugin
+  (let* ((consumer-descriptor
+           (%diagnostic-test-descriptor
+            :diag/consumer
+            :required-service-injections '((:id :diag/service
+                                                   :contract-version "1.0"))))
+         (host (%diagnostic-test-host
+                (list consumer-descriptor)
+                (%diagnostic-test-tree
+                 (list (%diagnostic-test-row :consumer-row :diag/consumer))))))
+    (let ((report (ailh-boot:bootstrap-host-diagnostics host :stage :activation)))
+      (is (not (getf report :ok)))
+      (is (eq :bootstrap/missing-service (getf report :code)))
+      (let ((issue (first (getf report :issues))))
+        (is (eq :bootstrap/missing-service (getf issue :code)))
+        (is (eq :missing-service (getf issue :issue)))
+        (is (eq :diag/consumer (getf issue :plugin-id)))
+        (is (eq :diag/service (getf issue :service-id)))
+        (is (string= "1.0" (getf issue :required-contract-version))))
+      (is (equal (list :bootstrap/missing-service 1)
+                 (getf report :summary))))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-activate-plugin-tree host)
+          (fail "Expected missing-service fail-fast error."))
+      (ailh-boot:bootstrap-fail-fast-error (condition)
+        (is (eq :bootstrap/missing-service
+                (ailh-boot:bootstrap-fail-fast-error-code condition)))
+        (is (eq :bootstrap/missing-service
+                (ailh-boot:bootstrap-error-code condition)))
+        (is (eq :diag/consumer
+                (ailh-boot:bootstrap-fail-fast-error-plugin-id condition)))
+        (is (eq :diag/service
+                (ailh-boot:bootstrap-fail-fast-error-service-id condition)))
+        (is (member :bootstrap/missing-service
+                    (mapcar (lambda (issue) (getf issue :code))
+                            (ailh-boot:bootstrap-fail-fast-error-issues condition))))))
+    (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+    (is (eq :created
+            (ailh-kernel:kernel-state (ailh-boot:bootstrap-host-kernel host))))
+    (is (null (ailh-kernel:kernel-plugins (ailh-boot:bootstrap-host-kernel host)))))
+  ;; Disabled required plugin dependency and disabled service provider.
+  (let* ((consumer-descriptor
+           (%diagnostic-test-descriptor
+            :diag/consumer
+            :depends-on '(:diag/provider)))
+         (provider-descriptor
+           (%diagnostic-test-descriptor :diag/provider))
+         (host (%diagnostic-test-host
+                (list consumer-descriptor provider-descriptor)
+                (%diagnostic-test-tree
+                 (list (%diagnostic-test-row :consumer-row :diag/consumer)
+                       (%diagnostic-test-row :provider-row :diag/provider
+                                             :disabled t))))))
+    (let* ((report (ailh-boot:bootstrap-host-diagnostics host :stage :activation))
+           (issue (first (getf report :issues))))
+      (is (not (getf report :ok)))
+      (is (eq :bootstrap/disabled-required-plugin (getf report :code)))
+      (is (eq :diag/provider (getf issue :dependency)))
+      (is (eq :provider-row (getf issue :row-id))))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-activate-plugin-tree host)
+          (fail "Expected disabled-required-plugin fail-fast error."))
+      (ailh-boot:bootstrap-fail-fast-error (condition)
+        (is (eq :bootstrap/disabled-required-plugin
+                (ailh-boot:bootstrap-fail-fast-error-code condition)))
+        (is (eq :diag/provider
+                (ailh-boot:bootstrap-fail-fast-error-dependency condition)))))
+    (is (eq :failed (ailh-boot:bootstrap-host-state host))))
+  (let* ((consumer-descriptor
+           (%diagnostic-test-descriptor
+            :diag/consumer
+            :required-service-injections '((:id :diag/service))))
+         (provider-descriptor
+           (%diagnostic-test-descriptor
+            :diag/provider
+            :service-contracts '((:id :diag/service :version "1.0"))))
+         (host (%diagnostic-test-host
+                (list consumer-descriptor provider-descriptor)
+                (%diagnostic-test-tree
+                 (list (%diagnostic-test-row :consumer-row :diag/consumer)
+                       (%diagnostic-test-row :provider-row :diag/provider
+                                             :disabled t))))))
+    (let ((report (ailh-boot:bootstrap-host-diagnostics host :stage :activation)))
+      (is (eq :bootstrap/disabled-required-plugin (getf report :code)))
+      (is (eq :diag/service
+              (getf (first (getf report :issues)) :service-id)))
+      (is (eq :service-provider-disabled
+              (getf (first (getf report :issues)) :reason))))))
+
+(test bootstrap-diagnostics-provider-incompatibility-and-runtime-waiting
+  (let* ((consumer-descriptor
+           (%diagnostic-test-descriptor
+            :diag/consumer
+            :required-service-injections '((:id :diag/service
+                                                   :contract-version "1.0"))))
+         (provider-descriptor
+           (%diagnostic-test-descriptor
+            :diag/provider
+            :service-contracts '((:id :diag/service :version "2.0"))))
+         (host (%diagnostic-test-host
+                (list consumer-descriptor provider-descriptor)
+                (%diagnostic-test-tree
+                 (list (%diagnostic-test-row :consumer-row :diag/consumer)
+                       (%diagnostic-test-row :provider-row :diag/provider))))))
+    (let* ((report (ailh-boot:bootstrap-host-diagnostics host :stage :activation))
+           (issue (first (getf report :issues))))
+      (is (eq :bootstrap/provider-incompatible (getf report :code)))
+      (is (eq :contract-version-incompatible (getf issue :reason)))
+      (is (string= "1.0" (getf issue :required-contract-version)))
+      (is (string= "2.0" (getf issue :available-contract-version)))
+      (is (eq :diag/provider (getf issue :provider-id))))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-start host)
+          (fail "Expected provider-incompatible fail-fast error."))
+      (ailh-boot:bootstrap-fail-fast-error (condition)
+        (is (eq :bootstrap/provider-incompatible
+                (ailh-boot:bootstrap-fail-fast-error-code condition))))))
+  ;; Descriptor runtime incompatibility fails fast as provider-incompatible.
+  (let* ((descriptor
+           (%diagnostic-test-descriptor
+            :diag/future :runtime-min-version "999.0.0"))
+         (host (%diagnostic-test-host
+                (list descriptor)
+                (%diagnostic-test-tree
+                 (list (%diagnostic-test-row :future-row :diag/future))))))
+    (let ((report (ailh-boot:bootstrap-host-diagnostics host :stage :load)))
+      (is (eq :bootstrap/provider-incompatible (getf report :code)))
+      (is (eq :runtime-too-old
+              (getf (first (getf report :issues)) :reason)))))
+  ;; A declared provider that does not register its service is detected at
+  ;; runtime after kernel start, with partial-startup diagnostics and cleanup.
+  (let* ((consumer-descriptor
+           (%diagnostic-test-descriptor
+            :diag/consumer
+            :required-service-injections '((:id :diag/service
+                                                   :contract-version "1.0"))))
+         (provider-descriptor
+           (%diagnostic-test-descriptor
+            :diag/provider
+            :service-contracts '((:id :diag/service :version "1.0"))))
+         (host (%diagnostic-test-host
+                (list consumer-descriptor provider-descriptor)
+                (%diagnostic-test-tree
+                 (list (%diagnostic-test-row :consumer-row :diag/consumer)
+                       (%diagnostic-test-row :provider-row :diag/provider))))))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-activate-plugin-tree host)
+          (fail "Expected runtime missing-service fail-fast error."))
+      (ailh-boot:bootstrap-fail-fast-error (condition)
+        (is (eq :bootstrap/missing-service
+                (ailh-boot:bootstrap-fail-fast-error-code condition)))
+        (is (some (lambda (issue)
+                    (and (eq :bootstrap/missing-service (getf issue :code))
+                         (eq :diag/service (getf issue :service-id))))
+                  (ailh-boot:bootstrap-fail-fast-error-issues condition)))
+        (is (some (lambda (issue)
+                    (eq :bootstrap/partial-startup (getf issue :code)))
+                  (ailh-boot:bootstrap-fail-fast-error-issues condition)))))
+    (let ((kernel (ailh-boot:bootstrap-host-kernel host)))
+      (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+      (is (eq :stopped (ailh-kernel:kernel-state kernel)))
+      (is (null (ailh-kernel:kernel-plugin-scope kernel :diag/consumer)))
+      (is (null (ailh-kernel:kernel-plugin-scope kernel :diag/provider))))))
+
+(test bootstrap-diagnostics-bundle-errors-and-partial-startup
+  (let* ((host (ailh-boot:make-bootstrap-host
+                :profile-plugin-tree
+                (list :schema-version 1
+                      :plugin-bundles '(:missing-bundle)
+                      :disabled-plugin-bundles '()
+                      :rows nil
+                      :issues nil))))
+    (let* ((report (ailh-boot:bootstrap-host-diagnostics host :stage :activation))
+           (issue (first (getf report :issues))))
+      (is (eq :bootstrap/bundle-error (getf report :code)))
+      (is (eq :unknown-bundle (getf issue :reason)))
+      (is (eq :missing-bundle (getf issue :bundle-id))))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-start host)
+          (fail "Expected bundle-error fail-fast error."))
+      (ailh-boot:bootstrap-fail-fast-error (condition)
+        (is (eq :bootstrap/bundle-error
+                (ailh-boot:bootstrap-fail-fast-error-code condition)))
+        (is (eq :missing-bundle
+                (ailh-boot:bootstrap-fail-fast-error-bundle-id condition))))))
+  ;; Bundle assembly errors carry stable code/issues and retained diagnostics.
+  (let ((host (ailh-boot:make-bootstrap-host)))
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-load-core-plugin-bundles
+           host :bundles '(:missing-bundle))
+          (fail "Expected core bundle error."))
+      (ailh-boot:core-plugin-bundle-error (condition)
+        (is (eq :bootstrap/bundle-error
+                (ailh-boot:bootstrap-error-code condition)))
+        (is (eq :unknown-bundle
+                (getf (first (ailh-boot:bootstrap-error-issues condition))
+                      :issue)))))
+    (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+    (let ((report (ailh-boot:bootstrap-host-diagnostics host :stage :health)))
+      (is (eq :bootstrap/bundle-error (getf report :code)))
+      (is (not (getf report :ok)))))
+  ;; Profile bundle selection error carries the same stable code.
+  (m24-with-temp-dir (directory)
+    (let ((profile (merge-pathnames "bad-bundle.sexp" directory)))
+      (m24-write-file profile
+                      "(:id \"bad-bundle\" :plugin-bundles (:missing-bundle))")
+      (handler-case
+          (progn
+            (ailh-boot:compose-bootstrap-profile
+             :profile-path profile
+             :base-directory directory
+             :schema-domain :profile)
+            (fail "Expected invalid bundle profile."))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (is (eq :bootstrap/bundle-error
+                  (ailh-boot:bootstrap-error-code condition)))
+          (is (eq :plugin-bundles
+                  (ailh-boot:invalid-bootstrap-profile-key condition)))))))
+  ;; Partial startup from a failure during kernel start is wrapped and cleaned.
+  (let* ((descriptor
+           (%diagnostic-test-descriptor :diag/failing :fail-on :start))
+         (host (%diagnostic-test-host
+                (list descriptor)
+                (%diagnostic-test-tree
+                 (list (%diagnostic-test-row :failing-row :diag/failing)))))
+         (events (make-event-log)))
+    (declare (ignore events))
+    (ailh-boot:bootstrap-register-service host :host/diag :value :present)
+    (handler-case
+        (progn
+          (ailh-boot:bootstrap-activate-plugin-tree host)
+          (fail "Expected partial-startup fail-fast error."))
+      (ailh-boot:bootstrap-fail-fast-error (condition)
+        (is (eq :bootstrap/partial-startup
+                (ailh-boot:bootstrap-fail-fast-error-code condition)))
+        (is (eq :start
+                (ailh-boot:bootstrap-fail-fast-error-stage condition)))
+        (is (some (lambda (issue)
+                    (eq :bootstrap/partial-startup (getf issue :code)))
+                  (ailh-boot:bootstrap-fail-fast-error-issues condition)))))
+    (let ((kernel (ailh-boot:bootstrap-host-kernel host))
+          (health (ailh-boot:bootstrap-host-health host)))
+      (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+      (is (eq :stopped (ailh-kernel:kernel-state kernel)))
+      (is (null (ailh-kernel:kernel-plugin-scope kernel :diag/failing)))
+      (is (null (ailh-boot:bootstrap-host-service-ids host)))
+      (is (null (ailh-kernel:service-registry-find
+                  (ailh-kernel:kernel-service-registry kernel)
+                  :host/diag)))
+      (is (not (getf health :ok)))
+      (is (eq :bootstrap/partial-startup
+              (getf (getf health :diagnostics) :code))))))

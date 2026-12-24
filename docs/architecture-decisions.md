@@ -7841,3 +7841,67 @@ not trust, permission, or protected contract compatibility.
   exports grow from 104 to 121, `ailh-kernel` grows from 411 to 420 (reviewed
   budget updated to 420), `ailh-services` remains 190, total exports are 5590
   across 419 source files and 113445 production lines.
+
+## ADR-0162: Fail fast with deterministic bootstrap diagnostics
+
+**Status:** Accepted (AP2-06)
+
+**Context:** AP2-01 through AP2-05 made bootstrap composition, plugin trees,
+host services, and protected contracts explicit, but boot failures could still
+surface as heterogeneous loader/kernel errors or leave a host running in a
+partial or waiting state. Profile bundle errors, disabled required plugins,
+missing or incompatible service providers, runtime waiting states, and partial
+kernel startup needed one deterministic diagnostic model that health, doctor,
+and config dumps could report with stable codes and that cleans up resources on
+failure.
+
+**Decision:**
+
+1. Extract the `bootstrap-host` class into `src/boot/host.lisp` and add
+   `src/boot/diagnostics.lisp` with `bootstrap-host-diagnostics`,
+   `bootstrap-diagnostic-code-p`, and
+   `+bootstrap-diagnostic-codes+`. Stable codes are
+   `:bootstrap/missing-service`, `:bootstrap/disabled-required-plugin`,
+   `:bootstrap/provider-incompatible`, `:bootstrap/bundle-error`,
+   `:bootstrap/partial-startup`, and `:bootstrap/missing-required-plugin`.
+   Reports contain `:ok`, `:stage`, `:state`, `:code`, normalized `:issues`, and
+   `:summary` counts; issues carry structured plugin, service, bundle, row,
+   dependency, provider, contract-version, reason, and stage context.
+2. Add fail-fast checks to `bootstrap-activate-plugin-tree` and
+   `bootstrap-start` (preflight and post-start runtime checks), and make
+   `bootstrap-load-core-plugin-bundles` classify bundle assembly failures.
+   Static checks inspect active/disabled plugin rows, descriptor/runtime and
+   dependency-version compatibility, required service providers declared by
+   active or disabled descriptors, bound kernel services, and core bundle
+   assembly; runtime checks integrate kernel waiting reasons and partial
+   startup. `bootstrap-fail-fast-error` reports code, stage, issues, and stable
+   context readers; `bootstrap-error` carries `:code`/`:issues` for related
+   conditions, including `bootstrap-service-error` resolution failures and
+   `core-plugin-bundle-error`.
+3. On failure, stop a running kernel in reverse dependency order (disposing
+   plugin scopes), dispose host service effects, mark the host failed, and
+   retain failure diagnostics so no processes, threads, or scopes leak and
+   health/doctor/config dumps still explain the failure.
+4. Surface diagnostics through `bootstrap-plugin-tree` and
+   `bootstrap-host-health` (`:diagnostics`/`:issues`), management health
+   reports (`:bootstrap` and top-level `:kind :bootstrap` issues),
+   service `plugin doctor` (`:bootstrap-diagnostics` and merged issues), and
+   CLI `--dump-config` (`:diagnostics`). Text formatters print stable lowercase
+   diagnostic codes; condition reports include codes and issues.
+
+**Consequences:**
+
+- Missing services, disabled required plugins/providers, provider and runtime
+  incompatibility, bundle errors, and partial startup fail fast with
+  deterministic codes/messages and rollback cleanup instead of ambiguous
+  loader/kernel errors or partially started hosts.
+- Existing successful boot flows, deferred waiting/degraded kernel states
+  outside bootstrap, CLI outputs, and command exit codes remain compatible;
+  health/doctor/config dump fields are additive.
+- Diagnostics cover process/service/scope cleanup and structured failure
+  reporting; they do not replace kernel activation reconciliation or plugin
+  manifest compatibility validation.
+- Production package graph remains 38 packages/214 edges/0 cycles;
+  `ailh-boot` exports grow from 121 to 137, `ailh-kernel` remains 420,
+  `ailh-services` remains 190; total exports are 5606 across 421 source files
+  and 114338 production lines.

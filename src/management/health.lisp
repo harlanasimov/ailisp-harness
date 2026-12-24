@@ -2,6 +2,11 @@
 
 ;;; Health reporting and manual reload/restart diagnostics
 
+(defun %health-format-code (code)
+  (if (keywordp code)
+      (string-downcase (symbol-name code))
+      code))
+
 (defun %ensure-health-runtime (runtime)
   (unless (typep runtime 'runtime)
     (error 'management-health-error
@@ -118,8 +123,9 @@
 
 (defun management-health-report (runtime &key kernel control-diagnostics
                                             plugin-store composition
-                                            builtin-catalog)
-  "Return a combined health report for runtime, kernel/plugins, and profile."
+                                            builtin-catalog
+                                            bootstrap-diagnostics)
+  "Return a combined health report for runtime, kernel/plugins, profile, and bootstrap diagnostics."
   (%ensure-health-runtime runtime)
   (let* ((runtime-report (runtime-health-report runtime))
          (kernel-summary (%kernel-health-summary kernel control-diagnostics))
@@ -132,12 +138,16 @@
       (push (append (list :kind :plugin) (copy-tree issue)) issues))
     (dolist (issue (getf plugin-report :issues))
       (push (append (list :kind :plugin-store) (copy-tree issue)) issues))
+    (when bootstrap-diagnostics
+      (dolist (issue (getf bootstrap-diagnostics :issues))
+        (push (append (list :kind :bootstrap) (copy-tree issue)) issues)))
     (let ((sorted (nreverse issues)))
       (list :ok (null sorted)
             :status (if (null sorted) :healthy :degraded)
             :runtime runtime-report
             :kernel kernel-summary
             :plugins plugin-report
+            :bootstrap bootstrap-diagnostics
             :composition (%composition-health-summary composition)
             :bundles (runtime-bundle-report runtime)
             :issues sorted))))
@@ -266,17 +276,22 @@
         (format stream "Profile composition: ~A layers=~D~%"
                 (getf (getf report :composition) :composition)
                 (length (getf (getf report :composition) :layers))))
+      (when (getf report :bootstrap)
+        (format stream "Bootstrap diagnostics: ~A (~D issue~:P)~%"
+                (if (getf (getf report :bootstrap) :ok) "ok" "failed")
+                (length (getf (getf report :bootstrap) :issues))))
       (if (null (getf report :issues))
           (format stream "Issues: none~%")
           (progn
             (format stream "Issues (~D):~%" (length (getf report :issues)))
             (dolist (issue (getf report :issues))
-              (format stream "  - [~A] ~A~@[ (~A)~] ~@[~A~]~%"
+              (format stream "  - [~A] ~A~@[ (~A)~]~@[ [~A]~] ~@[~A~]~%"
                       (getf issue :kind)
                       (or (getf issue :plugin-id)
                           (getf issue :id)
                           (getf issue :issue))
                       (getf issue :issue)
+                      (%health-format-code (getf issue :code))
                       (getf issue :message))))))))
 
 (defun format-plugin-report (report)
@@ -293,8 +308,9 @@
        (unless (getf report :ok)
          (format stream "Plugin issues:~%")
          (dolist (issue (getf report :issues))
-           (format stream "  - ~A: ~A~@[ (~A)~]~%"
+           (format stream "  - ~A: ~A~@[ [~A]~]~@[ (~A)~]~%"
                    (getf issue :plugin-id) (getf issue :issue)
+                   (%health-format-code (getf issue :code))
                    (getf issue :message)))))
       ((and (listp report) (getf report :id))
        (format stream "Plugin ~A~%  source: ~A~%  system: ~A~%  factory: ~A (~A)~%  manifest: ~A~%  system-available: ~A~%  system-loaded: ~A~%  registered: ~A~%  status: ~A~%"

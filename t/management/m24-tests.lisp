@@ -94,7 +94,9 @@
             (is (= 20 (getf (getf data :effective) :max-turns)))
             (is (not (null (getf data :runtime))))
             (is (= 8192 (getf (getf (getf data :runtime) :context)
-                              :context-window)))))
+                              :context-window)))
+            (is (not (null (getf data :diagnostics))))
+            (is (getf (getf data :diagnostics) :ok))))
         (multiple-value-bind (code output error)
             (m21-cli-run (list "--composition" "serve" "--dump-default-config")
                          :interactive-p nil)
@@ -798,3 +800,53 @@
             (ignore-errors
              (ailh-boot:bootstrap-shutdown
               (headless-profile-bootstrap-host loaded)))))))))
+
+(test m24-bootstrap-diagnostics-health-report-and-format
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (runtime nil)
+           (bootstrap-diagnostics
+             (list :ok nil
+                   :stage :health
+                   :state :failed
+                   :code :bootstrap/missing-service
+                   :issues
+                   (list (list :code :bootstrap/missing-service
+                               :issue :missing-service
+                               :severity :error
+                               :stage :health
+                               :message "Plugin :demo requires missing service :demo/service."
+                               :plugin-id :demo
+                               :service-id :demo/service))
+                   :summary '(:bootstrap/missing-service 1))))
+      (ensure-directories-exist workspace)
+      (unwind-protect
+           (let* ((config (make-runtime-config
+                           :id "diag-health"
+                           :workspace-root (namestring workspace)
+                           :workspace-directory (namestring workspace)
+                           :bundles '(:builtin-tools)
+                           :disabled-bundles
+                           '(:workspace-instructions :orchestration :mcp :lsp)))
+                  (runtime (setf runtime
+                                 (make-runtime :context (make-context)
+                                               :config config
+                                               :start-managers nil)))
+                  (report (management-health-report
+                           runtime
+                           :bootstrap-diagnostics bootstrap-diagnostics))
+                  (text (format-health-report report)))
+             (is (not (getf report :ok)))
+             (is (eq :degraded (getf report :status)))
+             (is (equal bootstrap-diagnostics (getf report :bootstrap)))
+             (is (some (lambda (issue)
+                         (and (eq :bootstrap (getf issue :kind))
+                              (eq :bootstrap/missing-service
+                                  (getf issue :code))))
+                       (getf report :issues)))
+             (is (search "Bootstrap diagnostics: failed" text))
+             (is (search "bootstrap/missing-service" text))
+             (is (search "missing service :demo/service" text)))
+        (when runtime
+          (ailh-kernel:with-cleanup-errors-ignored
+            (runtime-close runtime)))))))

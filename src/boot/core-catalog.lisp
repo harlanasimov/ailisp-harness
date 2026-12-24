@@ -520,6 +520,8 @@ bundles, missing plugins/dependencies, or dependency cycles."
     (when issues
       (let ((first-issue (first issues)))
         (error 'core-plugin-bundle-error
+               :code :bootstrap/bundle-error
+               :issues (copy-tree issues)
                :plugin-id (getf first-issue :plugin-id)
                :bundle-id (getf first-issue :bundle-id)
                :reason (getf first-issue :message))))

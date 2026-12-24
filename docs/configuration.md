@@ -111,6 +111,35 @@ not use these keys keep the legacy `:plugin-directory`/
   tree is authoritative over plugin-directory auto-loading. Row `:config` is
   passed as factory initargs; factories that do not accept them fail closed.
 
+## Boot diagnostics and fail-fast output
+
+Bootstrap host operations expose deterministic fail-fast diagnostics through
+`bootstrap-host-diagnostics` and the `bootstrap-fail-fast-error` condition.
+Reports contain `:ok`, `:stage`, `:state`, `:code`, `:issues`, and `:summary`;
+each issue carries a stable `:code` keyword (also present after a failed boot
+in health, doctor, and `--dump-config` output):
+
+- `:bootstrap/missing-service` — active plugin required service has no active
+  provider.
+- `:bootstrap/disabled-required-plugin` — active plugin depends on a disabled
+  plugin row or a required service whose provider is disabled.
+- `:bootstrap/provider-incompatible` — descriptor/runtime/version-requirement
+  incompatibility or contract-version mismatch/provider conflict.
+- `:bootstrap/bundle-error` — invalid/unknown core bundle selection,
+  unresolved bundle dependency, or bundle assembly error.
+- `:bootstrap/partial-startup` — kernel start failed/rolled back or a plugin
+  did not reach `:started`/`:degraded` while the kernel is running.
+- `:bootstrap/missing-required-plugin` — required plugin dependency is absent
+  rather than disabled.
+
+`bootstrap-start`, `bootstrap-activate-plugin-tree`, and
+`bootstrap-load-core-plugin-bundles` fail closed on fatal diagnostics. On
+failure they stop started plugins in reverse dependency order (disposing
+scopes), dispose host service effects, mark the host `:failed`, and retain the
+failure issues. `bootstrap-host-health`, management/service health reports,
+`plugin doctor`, and CLI `--dump-config` include the diagnostic report; text
+formatters print the lowercase stable code for each issue.
+
 ## Error attribution and safety
 
 Validation failures identify **layer, key, and source**:

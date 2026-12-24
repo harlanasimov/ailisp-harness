@@ -384,7 +384,7 @@ catalog, then express profile/bundle composition as an inspectable plugin tree.
 | AP2-03 | Extend the M24 layered profile/bundle/patch model with plugin rows: id, plugin, config, disabled, replace, and service binding; activation is service-driven rather than row-order-driven; `--dump-config` shows the effective plugin tree. | P0 | L | AP2-02, AP1-01 | Profile patches can disable/replace/override core rows; dump output is traceable; existing profiles parse or produce a migration diagnostic. | Done |
 | AP2-04 | Route all host modes (`headless`, `tui`, `serve`, `acp`, Emacs/control) through bootstrap host composition and service resolution; remove direct assembly from entrypoints. | P0 | M | AP2-03 | All shipped modes start; CLI flags and exit codes remain compatible; shutdown disposes the tree in reverse dependency order. | Done |
 | AP2-05 | Define protected/trusted service contracts and plugin permissions for security, execution, approval, policy, and session persistence; require explicit profile authorization for external replacement. | P0 | M | AP2-02 | An untrusted external plugin cannot silently provide or override a protected service; denied attempts fail closed with diagnostics; security tests pass. | Done |
-| AP2-06 | Add boot fail-fast diagnostics for missing services, disabled required plugins, provider incompatibility, bundle errors, and partial startup; connect them to health/doctor/config dumps with stable error output. | P1 | S | AP2-04 | Failure cases produce deterministic codes and messages; no processes, threads, or scopes leak after failure. | Planned |
+| AP2-06 | Add boot fail-fast diagnostics for missing services, disabled required plugins, provider incompatibility, bundle errors, and partial startup; connect them to health/doctor/config dumps with stable error output. | P1 | S | AP2-04 | Failure cases produce deterministic codes and messages; no processes, threads, or scopes leak after failure. | Done |
 
 Delivered AP2-01:
 
@@ -579,6 +579,41 @@ Delivered AP2-05:
   the kernel, profile validation/trust authorization, tree/effective-profile
   dump fields, activation and legacy-load trust behavior, and management
   diagnostics; architecture guards enforce the protected-service boundaries.
+
+Delivered AP2-06:
+
+- Added `src/boot/diagnostics.lisp` and extracted the bootstrap host class into
+  `src/boot/host.lisp`. `bootstrap-host-diagnostics` returns deterministic
+  reports (`:ok`, `:stage`, `:state`, `:code`, `:issues`, `:summary`) with
+  stable `:code` keywords for missing services, disabled required plugins,
+  provider incompatibility, bundle errors, partial startup, and missing
+  required plugins. Issues include structured context (plugin/service/bundle/
+  row/dependency/provider ids, contract versions, reasons, stages, messages)
+  and normalized ordering.
+- Added fail-fast checks to `bootstrap-activate-plugin-tree`,
+  `bootstrap-start`, and `bootstrap-load-core-plugin-bundles`, plus
+  `bootstrap-fail-fast-error` (code/stage/issues/context readers) and
+  `bootstrap-error-code`/`bootstrap-error-issues` on the bootstrap error
+  hierarchy. `bootstrap-service-error` missing/incompatible resolutions and
+  core bundle errors carry the same stable codes.
+- Static diagnostics inspect active/disabled plugin tree rows, descriptor and
+  dependency version compatibility, required service provider contracts,
+  disabled providers/dependencies, and core bundle assembly; runtime diagnostics
+  add kernel waiting reasons and partial-startup detection after kernel start.
+  Failures roll back running kernels (stopping started plugins and disposing
+  scopes), dispose host service effects, mark the host failed, and retain
+  failure diagnostics for later inspection.
+- Connected diagnostics to health/doctor/config dumps: `bootstrap-plugin-tree`
+  and `bootstrap-host-health` expose `:diagnostics`/`:issues`; management and
+  services health reports merge bootstrap issues and format stable codes;
+  `plugin doctor` appends bootstrap issues and reports; CLI `--dump-config`
+  includes the `:diagnostics` report. Text formatters print lowercase stable
+  codes, and condition reports include codes and issue details.
+- Tests cover missing services, disabled required plugin dependencies and
+  service providers, provider/contract/runtime incompatibility, runtime waiting
+  detection, bundle/profile/bundle-load errors, partial startup cleanup,
+  health/doctor/config-dump integration, CLI dump diagnostics, and architecture
+  boundary guards.
 
 Exit gate AP2:
 

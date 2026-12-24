@@ -88,22 +88,44 @@
          (builtin-catalog (%service-core-plugin-catalog service)))
     (plugin-why store id :kernel kernel :builtin-catalog builtin-catalog)))
 
+(defun %service-bootstrap-host-diagnostics (service stage)
+  (let* ((profile (application-service-profile service))
+         (host (and profile (headless-profile-bootstrap-host profile))))
+    (and host (bootstrap-host-diagnostics host :stage stage))))
+
+(defun %service-bootstrap-issues (diagnostics)
+  (mapcar (lambda (issue)
+            (append (list :kind :bootstrap) (copy-tree issue)))
+          (getf diagnostics :issues)))
+
 (defun application-service-plugin-doctor (service &key id plugin-dir)
-  "Return plugin diagnostics for SERVICE."
+  "Return plugin diagnostics for SERVICE, including bootstrap fail-fast issues."
   (let* ((store (%service-plugin-store service :plugin-dir plugin-dir))
-         (kernel (let ((profile (application-service-profile service)))
-                   (and profile (headless-profile-kernel profile))))
-         (builtin-catalog (%service-core-plugin-catalog service)))
+         (profile (application-service-profile service))
+         (kernel (and profile (headless-profile-kernel profile)))
+         (builtin-catalog (%service-core-plugin-catalog service))
+         (bootstrap-diagnostics
+           (%service-bootstrap-host-diagnostics service :doctor))
+         (bootstrap-issues (%service-bootstrap-issues bootstrap-diagnostics)))
     (if id
         (let* ((why (plugin-why store id :kernel kernel
                                 :builtin-catalog builtin-catalog))
-               (issues (mapcar (lambda (issue)
-                                 (append (list :plugin-id (getf why :id)) issue))
-                               (getf why :issues))))
+               (issues (append
+                        (mapcar (lambda (issue)
+                                  (append (list :plugin-id (getf why :id)) issue))
+                                (getf why :issues))
+                        bootstrap-issues)))
           (list :ok (null issues)
                 :plugins (list why)
-                :issues issues))
-        (plugin-doctor store :kernel kernel :builtin-catalog builtin-catalog))))
+                :issues issues
+                :bootstrap-diagnostics bootstrap-diagnostics))
+        (let* ((report (plugin-doctor store :kernel kernel
+                                      :builtin-catalog builtin-catalog))
+               (issues (append (getf report :issues) bootstrap-issues)))
+          (setf (getf report :ok) (null issues)
+                (getf report :issues) issues
+                (getf report :bootstrap-diagnostics) bootstrap-diagnostics)
+          report))))
 
 (defun application-service-plugin-reload (service id &key plugin-dir)
   "Reload a plugin through SERVICE."
@@ -122,20 +144,23 @@
     (append (list :ok t) (plugin-restart kernel id))))
 
 (defun application-service-health-report (service &key plugin-dir)
-  "Return the management health report for SERVICE."
+  "Return the management health report for SERVICE including bootstrap diagnostics."
   (let* ((host (%service-host service))
          (profile (application-service-profile service))
          (runtime (application-service-runtime service))
          (diagnostics (control-host-diagnostics host))
          (store (%service-plugin-store service :plugin-dir plugin-dir))
-         (builtin-catalog (%service-core-plugin-catalog service)))
+         (builtin-catalog (%service-core-plugin-catalog service))
+         (bootstrap-diagnostics
+           (%service-bootstrap-host-diagnostics service :health)))
     (management-health-report
      runtime
      :kernel (and profile (headless-profile-kernel profile))
      :control-diagnostics diagnostics
      :plugin-store store
      :composition (and profile (headless-profile-composition profile))
-     :builtin-catalog builtin-catalog)))
+     :builtin-catalog builtin-catalog
+     :bootstrap-diagnostics bootstrap-diagnostics)))
 
 (defun service-format-health-report (report)
   "Format a service health REPORT for UI consumers."

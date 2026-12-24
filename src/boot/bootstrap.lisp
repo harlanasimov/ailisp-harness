@@ -1,43 +1,5 @@
 (in-package #:ailh-boot)
 
-(defclass bootstrap-host ()
-  ((context :initarg :context :reader bootstrap-host-context)
-   (kernel :initarg :kernel :reader bootstrap-host-kernel)
-   (catalog :initarg :catalog :accessor bootstrap-host-catalog)
-   (core-catalog :initarg :core-catalog :initform nil
-                 :reader bootstrap-host-core-catalog)
-   (profile :initarg :profile :initform nil :reader bootstrap-host-profile)
-   (effective-profile :initarg :effective-profile :initform nil
-                      :reader bootstrap-host-effective-profile)
-   (profile-plugin-tree :initarg :profile-plugin-tree :initform nil
-                        :reader bootstrap-host-profile-plugin-tree)
-   (profile-path :initarg :profile-path :initform nil
-                 :reader bootstrap-host-profile-path)
-   (composition :initarg :composition :initform nil
-                :reader bootstrap-host-composition)
-   (plugin-directories :initarg :plugin-directories :initform '()
-                       :accessor bootstrap-host-plugin-directories)
-   (loaded-plugin-ids :initform '()
-                      :accessor %bootstrap-host-loaded-plugin-ids)
-   (state :initform :created :accessor bootstrap-host-state)
-   (mode :initform nil :accessor bootstrap-host-mode)
-   (mode-history :initform '() :accessor %bootstrap-host-mode-history)
-   (mode-services :initform nil :accessor %bootstrap-host-mode-services)
-   (mode-requirements :initform (make-hash-table :test #'eq)
-                      :reader %bootstrap-host-mode-requirements)
-   (mode-launchers :initform (make-hash-table :test #'eq)
-                   :reader %bootstrap-host-mode-launchers)
-   (host-services :initform '() :accessor %bootstrap-host-host-services)
-   (trusted-plugins :initarg :trusted-plugins :initform '()
-                    :reader %bootstrap-host-trusted-plugins)
-   (lock :initform (make-lock :name "bootstrap-host")
-         :reader %bootstrap-host-lock))
-  (:documentation "Capability-free bootstrap host owning a context, kernel, plugin catalog, plugin tree lifecycle, and host-mode launchers.
-
-Capability-specific runtime, session, control, and protocol objects are
-attached by outer host layers; this class only creates the kernel/context/
-catalog, resolves profiles/bundles/patches, boots/shuts down plugins in
-dependency order, and launches registered host modes."))
 
 (defun make-bootstrap-host
     (&key context kernel config profile effective-profile profile-path composition
@@ -127,6 +89,26 @@ context and a kernel bound to it; CATALOG defaults to an empty plugin catalog."
            :reason "Bootstrap host is in a failed state."))
   host)
 
+(defun %bootstrap-dispose-host-services (host)
+  (let ((entries (%bootstrap-host-host-services host)))
+    (setf (%bootstrap-host-host-services host) nil)
+    (dolist (entry entries)
+      (handler-case
+          (effect-dispose (getf entry :effect))
+        (error () nil)))))
+
+(defun %bootstrap-cleanup-failed-host (host &optional issues)
+  (let ((kernel (bootstrap-host-kernel host)))
+    (when (kernel-running-p kernel)
+      (handler-case
+          (kernel-stop kernel)
+        (error () nil))))
+  (%bootstrap-dispose-host-services host)
+  (setf (bootstrap-host-state host) :failed)
+  (when issues
+    (%bootstrap-record-failure-diagnostics host issues))
+  host)
+
 (defun bootstrap-host-trusted-plugin-ids (host)
   "Return plugin ids explicitly trusted for protected services on HOST."
   (check-type host bootstrap-host)
@@ -212,8 +194,9 @@ is idempotent for already loaded plugin ids. Returns HOST."
                                    :trusted-p trusted-external-p)
               (push id loaded))))
       (error (condition)
-        (setf (%bootstrap-host-loaded-plugin-ids host) loaded
-              (bootstrap-host-state host) :failed)
+        (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
+        (%bootstrap-cleanup-failed-host
+         host (%bootstrap-condition-issues condition :load))
         (error condition)))
     (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
     (when (member (bootstrap-host-state host) '(:created :plugins-loaded)
@@ -234,41 +217,43 @@ assembled descriptors."
   (%bootstrap-require-active host 'bootstrap-load-core-plugin-bundles)
   (%bootstrap-require-not-failed host 'bootstrap-load-core-plugin-bundles)
   (let* ((core-catalog (bootstrap-host-core-catalog host))
-         (descriptors
-           (apply #'assemble-core-plugin-bundles
-                  core-catalog
-                  :disabled-bundles disabled-bundles
-                  (when bundles-supplied-p
-                    (list :bundles bundles))))
          (catalog (bootstrap-host-catalog host))
          (kernel (bootstrap-host-kernel host))
          (loaded (%bootstrap-host-loaded-plugin-ids host)))
     (handler-case
-        (dolist (descriptor descriptors)
-          (let* ((id (plugin-descriptor-id descriptor))
-                 (existing (catalog-find-descriptor catalog id)))
-            (cond
-              ((and existing
-                    (not (eq (plugin-descriptor-source-type existing)
-                             +plugin-source-type-built-in+)))
-               (error 'invalid-core-plugin-catalog
-                      :plugin-id id
-                      :reason (format nil "Built-in core plugin ~S conflicts with external descriptor in the host catalog." id)))
-              ((null existing)
-               (catalog-register-descriptor catalog descriptor)))
-            (%validate-descriptor-protected-services descriptor nil)
-            (unless (member id loaded :test #'eq)
-              (catalog-load-plugin catalog id :kernel kernel)
-              (push id loaded))))
+        (let ((descriptors
+                (apply #'assemble-core-plugin-bundles
+                       core-catalog
+                       :disabled-bundles disabled-bundles
+                       (when bundles-supplied-p
+                         (list :bundles bundles)))))
+          (dolist (descriptor descriptors)
+            (let* ((id (plugin-descriptor-id descriptor))
+                   (existing (catalog-find-descriptor catalog id)))
+              (cond
+                ((and existing
+                      (not (eq (plugin-descriptor-source-type existing)
+                               +plugin-source-type-built-in+)))
+                 (error 'invalid-core-plugin-catalog
+                        :code :bootstrap/bundle-error
+                        :plugin-id id
+                        :reason (format nil "Built-in core plugin ~S conflicts with external descriptor in the host catalog." id)))
+                ((null existing)
+                 (catalog-register-descriptor catalog descriptor)))
+              (%validate-descriptor-protected-services descriptor nil)
+              (unless (member id loaded :test #'eq)
+                (catalog-load-plugin catalog id :kernel kernel)
+                (push id loaded))))
+          (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
+          (when (member (bootstrap-host-state host) '(:created :plugins-loaded)
+                        :test #'eq)
+            (setf (bootstrap-host-state host) :plugins-loaded))
+          descriptors)
       (error (condition)
-        (setf (%bootstrap-host-loaded-plugin-ids host) loaded
-              (bootstrap-host-state host) :failed)
-        (error condition)))
-    (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
-    (when (member (bootstrap-host-state host) '(:created :plugins-loaded)
-                  :test #'eq)
-      (setf (bootstrap-host-state host) :plugins-loaded))
-    descriptors))
+        (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
+        (%bootstrap-cleanup-failed-host
+         host (%bootstrap-condition-issues condition :bundle-load))
+        (error condition)))))
 
 (defun %bootstrap-register-external-descriptors (host)
   (let ((catalog (bootstrap-host-catalog host)))
@@ -317,6 +302,7 @@ state."
       (handler-case
           (progn
             (%bootstrap-register-external-descriptors host)
+            (%bootstrap-ensure-diagnostics-ok host :stage :activation)
             (dolist (row ordered-rows)
               (let* ((row-id (getf row :id))
                      (plugin-id (getf row :plugin))
@@ -398,8 +384,9 @@ state."
                     :degraded-plugin-ids degraded
                     :plugin-tree (copy-tree tree))))
         (error (condition)
-          (setf (%bootstrap-host-loaded-plugin-ids host) loaded
-                (bootstrap-host-state host) :failed)
+          (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
+          (%bootstrap-cleanup-failed-host
+           host (%bootstrap-condition-issues condition :activation))
           (error condition))))))
 
 (defun bootstrap-start (host)
@@ -417,13 +404,33 @@ failed."
      (let ((kernel (bootstrap-host-kernel host)))
        (handler-case
            (progn
+             (%bootstrap-ensure-diagnostics-ok host :stage :start)
              (unless (kernel-running-p kernel)
                (kernel-start kernel))
+             (%bootstrap-ensure-diagnostics-ok host :stage :start)
              (setf (bootstrap-host-state host) :started)
              host)
+         (bootstrap-fail-fast-error (condition)
+           (%bootstrap-cleanup-failed-host
+            host (bootstrap-error-issues condition))
+           (error condition))
          (error (condition)
-           (setf (bootstrap-host-state host) :failed)
-           (error condition)))))
+           (let ((issue
+                   (%bootstrap-diagnostic-issue
+                    :bootstrap/partial-startup
+                    (format nil "Bootstrap startup failed and was rolled back: ~A"
+                            condition)
+                    :stage :start
+                    :reason :start-failed
+                    :detail (princ-to-string condition))))
+             (%bootstrap-cleanup-failed-host host (list issue))
+             (error 'bootstrap-fail-fast-error
+                    :code :bootstrap/partial-startup
+                    :stage :start
+                    :issues (list issue)
+                    :reason (format nil "~A: ~A"
+                                    :bootstrap/partial-startup
+                                    (getf issue :message))))))))
     (otherwise
      (error 'bootstrap-state-error
             :operation 'bootstrap-start
@@ -467,7 +474,8 @@ state is marked shut down."
   "Return a detached inspectable description of HOST's plugin tree."
   (check-type host bootstrap-host)
   (let ((kernel (bootstrap-host-kernel host))
-        (catalog (bootstrap-host-catalog host)))
+        (catalog (bootstrap-host-catalog host))
+        (diagnostics (bootstrap-host-diagnostics host :stage :inspect)))
     (list :state (bootstrap-host-state host)
           :mode (bootstrap-host-mode host)
           :mode-history (bootstrap-host-mode-history host)
@@ -497,33 +505,24 @@ state is marked shut down."
                           :dependencies (copy-list (plugin-depends-on plugin))))
                   (kernel-plugins kernel))
           :start-order (copy-list (kernel-snapshot-start-order
-                                   (make-kernel-snapshot kernel))))))
+                                   (make-kernel-snapshot kernel)))
+          :diagnostics diagnostics
+          :issues (copy-tree (getf diagnostics :issues)))))
 
 (defun bootstrap-host-health (host)
-  "Return bootstrap host state, plugin tree, and kernel health for HOST."
+  "Return bootstrap host state, plugin tree, diagnostics, and kernel health for HOST."
   (check-type host bootstrap-host)
-  (list :bootstrap-state (bootstrap-host-state host)
-        :mode (bootstrap-host-mode host)
-        :plugin-tree (bootstrap-plugin-tree host)
-        :kernel-health (kernel-health-check (bootstrap-host-kernel host))))
-
-(defun %bootstrap-service-contract-version-compatible-p (available required)
-  (and (stringp available)
-       (stringp required)
-       (%valid-dotted-version-p available)
-       (%valid-dotted-version-p required)
-       (let* ((available-dot (position #\. available))
-              (required-dot (position #\. required))
-              (available-major (parse-integer
-                                (if available-dot
-                                    (subseq available 0 available-dot)
-                                    available)))
-              (required-major (parse-integer
-                               (if required-dot
-                                   (subseq required 0 required-dot)
-                                   required))))
-         (and (= available-major required-major)
-              (>= (compare-versions available required) 0)))))
+  (let* ((diagnostics (bootstrap-host-diagnostics host :stage :health))
+         (kernel-health (kernel-health-check (bootstrap-host-kernel host))))
+    (list :ok (and (not (eq (bootstrap-host-state host) :failed))
+                   (getf diagnostics :ok)
+                   (getf kernel-health :ok))
+          :bootstrap-state (bootstrap-host-state host)
+          :mode (bootstrap-host-mode host)
+          :plugin-tree (bootstrap-plugin-tree host)
+          :kernel-health kernel-health
+          :diagnostics diagnostics
+          :issues (copy-tree (getf diagnostics :issues)))))
 
 (defun %normalize-bootstrap-service-specs (services)
   "Normalize SERVICE specifications into (:ID ... :CONTRACT-VERSION ...) entries.
@@ -648,6 +647,13 @@ plugin is rejected."
          (definition (service-registry-find registry service-id)))
     (unless definition
       (error 'bootstrap-service-error
+             :code :bootstrap/missing-service
+             :issues (list (%bootstrap-diagnostic-issue
+                            :bootstrap/missing-service
+                            (format nil "Service ~S is not registered." service-id)
+                            :service-id service-id
+                            :required-contract-version contract-version
+                            :reason :provider-missing))
              :service-id service-id
              :required-contract-version contract-version
              :mode mode
@@ -657,6 +663,15 @@ plugin is rejected."
                  (not (%bootstrap-service-contract-version-compatible-p
                        available contract-version)))
         (error 'bootstrap-service-error
+               :code :bootstrap/provider-incompatible
+               :issues (list (%bootstrap-diagnostic-issue
+                              :bootstrap/provider-incompatible
+                              (format nil "Service ~S contract ~A is incompatible with required ~A."
+                                      service-id available contract-version)
+                              :service-id service-id
+                              :available-contract-version available
+                              :required-contract-version contract-version
+                              :reason :contract-version-incompatible))
                :service-id service-id
                :required-contract-version contract-version
                :available-contract-version available
@@ -669,6 +684,15 @@ plugin is rejected."
         (error condition))
       (error (condition)
         (error 'bootstrap-service-error
+               :code :bootstrap/missing-service
+               :issues (list (%bootstrap-diagnostic-issue
+                              :bootstrap/missing-service
+                              (format nil "Service ~S resolution failed: ~A"
+                                      service-id condition)
+                              :service-id service-id
+                              :required-contract-version contract-version
+                              :reason :resolution-failed
+                              :detail (princ-to-string condition)))
                :service-id service-id
                :required-contract-version contract-version
                :mode mode

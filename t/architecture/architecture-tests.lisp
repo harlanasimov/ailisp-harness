@@ -2479,3 +2479,60 @@
     (is (search ":protected-services" management-plugins))
     (is (search ":missing-protected-service-permission" management-plugins))
     (is (search ":protected-service-authorization-required" management-plugins))))
+
+(test ap2-fail-fast-diagnostics-boundaries
+  (let ((boot-asd (%m29-read-file "ailh-boot.asd"))
+        (boot-package (%m29-read-file "src/boot/package.lisp"))
+        (boot-conditions (%m29-read-file "src/boot/conditions.lisp"))
+        (boot-host (%m29-read-file "src/boot/host.lisp"))
+        (boot-diagnostics (%m29-read-file "src/boot/diagnostics.lisp"))
+        (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
+        (boot-core-catalog (%m29-read-file "src/boot/core-catalog.lisp"))
+        (boot-plugin-tree (%m29-read-file "src/boot/plugin-tree.lisp"))
+        (management-health (%m29-read-file "src/management/health.lisp"))
+        (services-package (%m29-read-file "src/services/package.lisp"))
+        (services-management (%m29-read-file "src/services/application-management.lisp"))
+        (services-diagnostics (%m29-read-file "src/services/application-diagnostics.lisp")))
+    (dolist (component '("\"host\"" "\"diagnostics\""))
+      (is (search component boot-asd)
+          "ailh-boot.asd must include ~A" component))
+    (is (search "defclass bootstrap-host" boot-host))
+    (is (search "bootstrap-host-diagnostics" boot-diagnostics))
+    (is (search "bootstrap-fail-fast-error" boot-conditions))
+    (dolist (symbol '("#:bootstrap-error-code"
+                      "#:bootstrap-error-issues"
+                      "#:bootstrap-fail-fast-error"
+                      "#:bootstrap-fail-fast-error-code"
+                      "#:bootstrap-fail-fast-error-issues"
+                      "#:bootstrap-fail-fast-error-stage"
+                      "#:bootstrap-fail-fast-error-plugin-id"
+                      "#:bootstrap-fail-fast-error-service-id"
+                      "#:bootstrap-fail-fast-error-bundle-id"
+                      "#:bootstrap-fail-fast-error-row-id"
+                      "#:bootstrap-fail-fast-error-dependency"
+                      "#:bootstrap-fail-fast-error-required-contract-version"
+                      "#:bootstrap-fail-fast-error-available-contract-version"
+                      "#:+bootstrap-diagnostic-codes+"
+                      "#:bootstrap-diagnostic-code-p"
+                      "#:bootstrap-host-diagnostics"))
+      (is (search symbol boot-package)
+          "boot package must export fail-fast diagnostics API ~A" symbol))
+    (dolist (code '(":bootstrap/missing-service"
+                    ":bootstrap/disabled-required-plugin"
+                    ":bootstrap/provider-incompatible"
+                    ":bootstrap/bundle-error"
+                    ":bootstrap/partial-startup"))
+      (is (search code boot-diagnostics)
+          "diagnostics module must define stable code ~A" code))
+    (is (search "%bootstrap-ensure-diagnostics-ok" boot-bootstrap))
+    (is (search "%bootstrap-cleanup-failed-host" boot-bootstrap))
+    (is (search "%bootstrap-dispose-host-services" boot-bootstrap))
+    (is (search "bootstrap-host-diagnostics" boot-bootstrap))
+    (is (search ":bootstrap/bundle-error" boot-core-catalog))
+    (is (search ":bootstrap/bundle-error" boot-plugin-tree))
+    (is (search ":bootstrap" management-health))
+    (is (search "bootstrap-diagnostics" management-health))
+    (is (search "#:bootstrap-host-diagnostics" services-package))
+    (is (search "%service-bootstrap-host-diagnostics" services-management))
+    (is (search "bootstrap-diagnostics" services-management))
+    (is (search "bootstrap-host-diagnostics" services-diagnostics))))

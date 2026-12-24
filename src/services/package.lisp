@@ -27,6 +27,7 @@
                 #:bootstrap-shutdown-p
                 #:bootstrap-plugin-tree
                 #:bootstrap-host-health
+                #:bootstrap-host-diagnostics
                 #:bootstrap-register-service
                 #:bootstrap-resolve-service
                 #:bootstrap-service-bound-p

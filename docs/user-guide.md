@@ -953,6 +953,14 @@ Local plug-in repository (M24, default `$XDG_DATA_HOME/ailisp-harness/plugins/`,
    runtime :kernel kernel :plugin-store store))
 ```
 
+Boot failures fail fast with stable diagnostic codes
+(`:bootstrap/missing-service`, `:bootstrap/disabled-required-plugin`,
+`:bootstrap/provider-incompatible`, `:bootstrap/bundle-error`,
+`:bootstrap/partial-startup`, `:bootstrap/missing-required-plugin`) and clean
+up started plugins/scopes and host services. The same issues appear in
+`health`, `plugin doctor`, and `--dump-config` output under diagnostic/issue
+fields and readable text with lowercase codes.
+
 `plugin-install` transactionally copies the local directory containing `plugin.sexp` to the repository (`plugin-install-system` writes a manifest for an existing ASDF system); `plugin-reload` uses transactional replacement for registered kernel plug-ins, otherwise the plug-in is registered; `plugin-restart` only starts stopped kernel plug-ins. `plugin why/doctor` reports manifest/ASDF/factory/dependencies/loading/registration/status, permissions/protected-service diagnostics and issues; ASDF/factory checks dependencies on the current Lisp image.
 
 ### 5.6 MCP and LSP

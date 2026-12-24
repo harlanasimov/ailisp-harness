@@ -1,8 +1,19 @@
 (in-package #:ailh-boot)
 
+(defun %bootstrap-report-code (code)
+  (if (keywordp code)
+      (string-downcase (symbol-name code))
+      code))
+
 (define-condition bootstrap-error (harness-error)
-  ((reason :initarg :reason :reader bootstrap-error-reason))
+  ((reason :initarg :reason :reader bootstrap-error-reason)
+   (code :initarg :code :initform nil :reader bootstrap-error-code)
+   (issues :initarg :issues :initform nil :reader bootstrap-error-issues))
   (:report (lambda (condition stream)
+             (when (bootstrap-error-code condition)
+               (format stream "[~A] "
+                       (%bootstrap-report-code
+                        (bootstrap-error-code condition))))
              (format stream "~A" (bootstrap-error-reason condition))))
   (:documentation "Base condition for bootstrap profile and host errors."))
 
@@ -50,6 +61,10 @@
                      (bootstrap-service-error-service-id condition)
                      (bootstrap-service-error-mode condition)
                      (bootstrap-error-reason condition))
+             (when (bootstrap-error-code condition)
+               (format stream " [~A]"
+                       (%bootstrap-report-code
+                        (bootstrap-error-code condition))))
              (when (or (bootstrap-service-error-required-contract-version condition)
                        (bootstrap-service-error-available-contract-version condition))
                (format stream " (required contract ~A, available ~A)"
@@ -70,6 +85,12 @@
 
 (define-condition core-plugin-bundle-error (core-plugin-catalog-error)
   ()
+  (:report (lambda (condition stream)
+             (format stream "Bootstrap core plugin bundle error~@[ [~A]~]~@[ (bundle ~S)~]~@[ (plugin ~S)~]: ~A"
+                     (%bootstrap-report-code (bootstrap-error-code condition))
+                     (core-plugin-catalog-error-bundle-id condition)
+                     (core-plugin-catalog-error-plugin-id condition)
+                     (bootstrap-error-reason condition))))
   (:documentation "Signaled when a core plugin bundle selection or assembly cannot be completed."))
 
 (define-condition bootstrap-plugin-tree-error (bootstrap-error)
@@ -103,3 +124,41 @@
                      (bootstrap-protected-service-error-plugin-id condition)
                      (bootstrap-error-reason condition))))
   (:documentation "Signaled when an external or unauthorized plugin attempts to provide or replace a protected service."))
+
+(define-condition bootstrap-fail-fast-error (bootstrap-error)
+  ((stage :initarg :stage :initform nil
+          :reader bootstrap-fail-fast-error-stage)
+   (plugin-id :initarg :plugin-id :initform nil
+              :reader bootstrap-fail-fast-error-plugin-id)
+   (service-id :initarg :service-id :initform nil
+               :reader bootstrap-fail-fast-error-service-id)
+   (bundle-id :initarg :bundle-id :initform nil
+              :reader bootstrap-fail-fast-error-bundle-id)
+   (row-id :initarg :row-id :initform nil
+           :reader bootstrap-fail-fast-error-row-id)
+   (dependency :initarg :dependency :initform nil
+               :reader bootstrap-fail-fast-error-dependency)
+   (required-contract-version :initarg :required-contract-version :initform nil
+                              :reader bootstrap-fail-fast-error-required-contract-version)
+   (available-contract-version :initarg :available-contract-version :initform nil
+                               :reader bootstrap-fail-fast-error-available-contract-version))
+  (:report (lambda (condition stream)
+             (format stream "Bootstrap fail-fast~@[ [~A]~]~@[ at ~S~]: ~A"
+                     (%bootstrap-report-code (bootstrap-error-code condition))
+                     (bootstrap-fail-fast-error-stage condition)
+                     (bootstrap-error-reason condition))
+             (dolist (issue (bootstrap-error-issues condition))
+               (format stream "~%  - [~A] ~A"
+                       (%bootstrap-report-code (getf issue :code))
+                       (or (getf issue :message) "")))))
+  (:documentation "Signaled when bootstrap diagnostics detect a fatal boot/startup problem and fail closed."))
+
+(defun bootstrap-fail-fast-error-code (condition)
+  "Return the primary diagnostic code for fail-fast CONDITION."
+  (check-type condition bootstrap-fail-fast-error)
+  (bootstrap-error-code condition))
+
+(defun bootstrap-fail-fast-error-issues (condition)
+  "Return the copied diagnostic issues for fail-fast CONDITION."
+  (check-type condition bootstrap-fail-fast-error)
+  (copy-tree (bootstrap-error-issues condition)))
