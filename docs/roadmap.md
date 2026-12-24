@@ -3,8 +3,11 @@
 The roadmap is organized into milestones. Each milestone is bounded so it can
 be planned, implemented, tested, and reviewed independently. The execution plan
 for the architecture refactoring workstream is in the
-[Refactoring Roadmap (R0–R6)](refactoring-roadmap.md); product milestones that
-depend on refactored boundaries must wait for the corresponding gate.
+[Refactoring Roadmap (R0–R6)](refactoring-roadmap.md); the plan for the
+All-Plugin Architecture migration is in the
+[All-Plugin Architecture Roadmap (AP0–AP6)](all-plugin-architecture-roadmap.md).
+Product milestones that depend on refactored boundaries must wait for the
+corresponding gate.
 
 ## Current product scope
 

@@ -1,0 +1,354 @@
+# All-Plugin Architecture Roadmap (AP0–AP6)
+
+This document is the implementation milestone and task plan for moving AILisp
+Harness from a layered modular monolith with optional plugins to an
+All-Plugin Architecture. It adds no runtime code, packages, schemas, or
+dependencies; it defines the execution boundaries and gates for the
+architecture migration.
+
+Related documents:
+
+- [Roadmap](roadmap.md)
+- [Refactoring Roadmap (R0–R6)](refactoring-roadmap.md)
+- [Architecture](architecture.md) and [Architecture decisions](architecture-decisions.md)
+- [RFC-0001: AILisp Harness Architecture](rfcs/RFC-0001-ailisp-harness-architecture.md)
+- [RFC-0004: Plugin Packaging and Lifecycle](rfcs/RFC-0004-plugin-lifecycle.md)
+- [Future RFC Module Map](future-module-map.md)
+- [Developer Guide](developer-guide.md)
+- [Architecture Baseline Metrics](architecture-baseline.md)
+
+## 1. Purpose and scope
+
+AILisp Harness already has a substantial plugin foundation: explicit plugin
+lifecycle, manifests, dependency/version validation, services, effects, scopes,
+typed events, layered profiles, a local plugin store, and runtime capability
+registration. The remaining architectural gap is composition:
+
+- `services` and `runtime` still act as the fixed composition root;
+- `agent`, `tools`, `session`, `persistence`, `security`, `execution`, and
+  `workflow` are ordinary ASDF modules rather than core plugins;
+- plugin activation is based on plugin IDs rather than service availability;
+- plugin contributions are not yet visible to all scoped runtime registries;
+- profiles select runtime settings and plugin directories, but do not express
+  the complete effective plugin tree.
+
+The target architecture is:
+
+> Except for the minimal bootstrap host, protocol/service-definition libraries,
+> kernel/platform/foundation code, every product capability is provided by a
+> plugin in a service-driven plugin tree.
+
+This document uses the provisional workstream identifiers **AP0–AP6** so it
+does not consume or renumber the existing product milestones M36–M40. If the
+workstream is later promoted to the main roadmap, its identifiers may be
+mapped to M41+ without changing task intent.
+
+### Reused foundations
+
+The plan builds on existing completed work and must not duplicate it:
+
+- **M14**: plugin kernel 2.0 — services, effects, scopes, typed events, and
+  layered configuration.
+- **M24**: layered profiles, bundles, patches, plugin store, CLI plugin
+  management, health/reload diagnostics, and configuration dumps.
+- **M34**: explicit plugin resolve/install/dispose/health/upgrade lifecycle,
+  versioned service contracts, and the `runtime-capability-plugin` bridge.
+- Existing CLOS/generic-function protocols, context injection, event
+  dispatch modes (`emit`, `waterfall`, `parallel`, `serial`, `bail`), and
+  per-plugin cleanup scopes.
+
+### Compatibility surfaces
+
+Unless an explicit ADR and migration path are added, every AP task preserves:
+
+- CLI flags, commands, exit codes, and human/JSON output;
+- profile formats, layered configuration precedence, and `--dump-config`
+  compatibility;
+- control, ACP, and SDK JSON-RPC schemas;
+- session files, event schemas, projections, replay, fork, export, and
+  recovery semantics;
+- MCP/LSP integration and plugin manifest/contract compatibility;
+- existing profile examples and plugin examples through a migration window.
+
+### Non-goals for the initial migration
+
+- Code-level hot module replacement (HMR) in the Common Lisp image. The first
+  target is composition-time plugin trees with explicit reload/restart;
+  HMR requires separate class-redefinition, instance-migration, thread, and
+  package-lock design.
+- Turning kernel, platform, foundation, protocol libraries, or the bootstrap
+  host into plugins.
+- Replacing S-expression configuration and ASDF with YAML, Node.js, or pnpm;
+  the design borrows Cordis-style composition semantics, not its ecosystem.
+- Rewriting existing domain algorithms. Internal implementations remain in
+  their modules and are wrapped by core plugins through stable contracts.
+- Making every function, macro, or protocol library a plugin. A plugin is a
+  runtime composition and lifecycle unit.
+
+## 2. Target boundaries
+
+| Role | Examples | Plugin? | Responsibility |
+| --- | --- | --- | --- |
+| Bootstrap host | future `ailh-boot` or host entry system | No | Create kernel/context/catalog, resolve profile/bundle/patch, boot plugin tree, launch CLI/TUI/control/ACP/Emacs modes, handle shutdown. |
+| Kernel and platform | `ailh-kernel`, `ailh-platform`, foundation contracts | No | Plugin runtime, service/event/scope/effect primitives, OS/runtime adaptation, shared IR/JSON/transport/config primitives. |
+| Protocol/service-definition libraries | agent, LLM, security, execution, session, tool protocols | No | Stable CLOS generic functions, service contracts, event names, value objects, conditions, and versioned interfaces. |
+| Built-in core plugins | security, execution, model gateway, tools, session, context, agent, workflow, observability, control | Yes | Register services and scoped contributions, validate config, expose health, own lifecycle resources, and allow profile disable/replace. |
+| Extension plugins | providers, MCP/LSP integrations, skills, `hello` and third-party plugins | Yes | Extend or replace capability contracts through the same kernel plugin lifecycle. |
+
+Consumers depend on service contracts and scoped context lookups, not on
+concrete core plugin classes. The bootstrap host is the only place allowed to
+know how to start a tree; it must not contain capability-specific business
+logic.
+
+## 3. Execution rules
+
+### Task metadata
+
+- **Priority P0**: required architecture foundation; blocks dependent tasks.
+- **Priority P1**: core migration work after P0 foundations.
+- **Priority P2**: follow-up optimization or hardening.
+- **Size S**: local documentation, tests, or small contract changes.
+- **Size M**: one boundary/protocol or a focused module migration.
+- **Size L**: cross-module or cross-system migration; split it if it cannot be
+  reviewed as one change.
+- **Status**: `Planned`, `In progress`, `Blocked`, or `Done`.
+
+### Definition of done for every task
+
+1. The change is focused on the named boundary; unrelated modules are not
+   rewritten.
+2. Focused FiveAM tests fail without the change and cover edge, error, policy,
+   and compatibility behavior.
+3. Compilation produces zero new warnings.
+4. Architecture dependency and compliance tests pass without new forbidden
+   edges or cycles.
+5. Affected documentation is updated in the same change.
+6. Compatibility surfaces are preserved or an ADR and migration path are
+   included.
+7. `git diff` is reviewed; temporary files and generated artifacts are removed.
+8. The smallest relevant validation command passes; full `./scripts/check.sh`
+   runs at milestone gates.
+
+### Milestone gates and freeze rule
+
+Each milestone ends with an explicit exit gate. Do not start a task whose
+dependency is not `Done`. During AP0–AP6, new product behavior must not be
+added by directly constructing capability implementations in `runtime`,
+`services`, or other consumers; new wiring goes through the kernel service,
+plugin tree, or an explicit compatibility adapter.
+
+## 4. Milestone overview
+
+| Milestone | Goal | Priority | Depends on | Exit gate |
+| --- | --- | --- | --- | --- |
+| **AP0** | Architecture decision, system inventory, baseline and compliance guards | P0 | — | ADR and target inventory approved; dependency guards active; compatibility matrix recorded. |
+| **AP1** | Kernel service-driven activation and scoped runtime primitives | P0 | AP0 | `inject` activates plugins on service availability; scoped contributions reach consumers and unwind cleanly. |
+| **AP2** | Bootstrap host, built-in core catalog, and plugin-tree profile composition | P0 | AP1 | Minimal host boots a core bundle tree; profiles can disable/replace rows; protected services fail closed. |
+| **AP3** | Service-contract cleanup and pilot core plugins | P1 | AP1, AP2 | Three capability plugins are provided, discoverable, replaceable, and roll back cleanly. |
+| **AP4** | Core subsystem pluginization | P1 | AP3 | Core domains are built-in plugins in the base bundle; per-agent scopes work; existing behavior passes. |
+| **AP5** | Runtime/services/control/CLI cutover and legacy path removal | P1 | AP4 | All shipped profiles boot through host + plugin tree; no direct capability construction outside bootstrap. |
+| **AP6** | Security, replay, fault injection, performance, and cleanup | P0/P1 | AP5 | Full quality gate, architecture compliance, security, replay, fault, and performance gates pass. |
+
+## 5. AP0 — Architecture decision, inventory, and guardrails
+
+Goal: establish terminology, module ownership, compatibility rules, and
+enforceable guardrails before moving code.
+
+| ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| AP0-01 | Publish an ADR for All-Plugin Architecture: define bootstrap host, protocol library, built-in core plugin, and extension plugin; state why kernel/platform/foundation are not plugins; record security, replay, and compatibility constraints. | P0 | S | — | ADR is accepted; architecture and RFC-0004 wording are reconciled; no runtime code changes. | Planned |
+| AP0-02 | Inventory every ASDF system, package, service contract, and direct construction site; classify each system as host, protocol, core plugin, protocol/provider, or optional plugin. | P0 | M | AP0-01 | A system-to-target matrix exists; every direct constructor of a replaceable core component has a migration task ID; no core system is omitted. | Planned |
+| AP0-03 | Add architecture dependency guards for host/protocol/capability/plugin boundaries; fail on forbidden imports and cycles; record baseline metrics. | P0 | M | AP0-02 | Seeded violations fail; architecture tests run in the quality gate; baseline is recorded; existing tests stay green. | Planned |
+| AP0-04 | Freeze the compatibility matrix for CLI, profiles, control/ACP, session/event schemas, MCP/LSP, plugin manifests, and examples; classify each surface as preserved, adapted, or versioned breaking change. | P0 | S | AP0-01 | Matrix is linked from developer documentation and referenced by every migration task. | Planned |
+
+Exit gate AP0:
+
+- ADR, system-to-target matrix, and compatibility matrix are reviewed.
+- Dependency guards and baseline metrics are integrated into the repo's
+  architecture checks.
+- No user-visible behavior changes are required by this milestone.
+
+## 6. AP1 — Kernel service-driven activation and scoped runtime
+
+Goal: extend the existing plugin kernel so service availability drives plugin
+activation and scoped contributions resolve through consumers.
+
+| ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| AP1-01 | Extend plugin manifest, descriptor, and plugin class with service injection declarations: required/optional service IDs, contract versions, conflict/duplicate validation, and backward-compatible handling of `depends-on`. | P0 | M | AP0 | New manifests can declare service injection; old manifests behave unchanged; invalid declarations fail with structured conditions before startup side effects. | Planned |
+| AP1-02 | Implement service-driven activation in the kernel: waiting/degraded states, service availability notifications, dependency-cycle/conflict detection, transactional start/stop, and rollback on failure. | P0 | L | AP1-01 | A plugin activates only when required services exist; service removal triggers defined stop behavior; no half-initialized state or leaked scope effects. | Planned |
+| AP1-03 | Integrate dynamic lifecycle operations (`start`, `stop`, `unload`, `replace`, `upgrade`) with service dependencies and consumer notification; expose waiting/provider reasons in snapshot and health output. | P0 | M | AP1-02 | Dynamic replacement either rebinds consumers or fails explicitly; health/doctor explains waiting or degradation; existing lifecycle tests pass. | Planned |
+| AP1-04 | Add child context/scope support with parent lookup, local service override, and deterministic scope disposal; preserve current root context behavior. | P0 | L | AP1-02 | Child-scope overrides affect only that scope and unwind to parent state; concurrent access and failure cleanup are tested. | Planned |
+| AP1-05 | Wire `plugin-contribute` namespaces (`:tool`, `:prompt`, `:provider`, `:skill`) into scoped registry resolution with explicit precedence, conflict, replace, and disposal semantics. | P0 | M | AP1-04 | Contributions are visible in the owning scope, invisible elsewhere, and removed on stop/unload; M19/M24/M34 behavior remains compatible. | Planned |
+| AP1-06 | Extend kernel introspection/control diagnostics with effective service graph, plugin states, waiting reasons, scoped contributions, and degraded health details. | P1 | S | AP1-03, AP1-05 | CLI/control can read structured data and explain actionable failures. | Planned |
+
+Exit gate AP1:
+
+- A plugin declaring service injection starts only after all required services
+  are published.
+- Missing services, conflicts, and cycles fail closed and roll back cleanly.
+- Tool/prompt/provider/skill registry consumers can resolve scoped plugin
+  contributions automatically.
+- Existing plugin/kernel/M19/M24/M34 tests pass with zero new warnings.
+
+## 7. AP2 — Bootstrap host, built-in catalog, and plugin-tree composition
+
+Goal: introduce a capability-free bootstrap host and a built-in core plugin
+catalog, then express profile/bundle composition as an inspectable plugin tree.
+
+| ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| AP2-01 | Introduce a bootstrap host system (working name `ailh-boot`): resolve profiles/bundles/patches, create kernel/context/catalog, boot/shut down the plugin tree, and launch host modes without capability-specific logic. Move bootstrap duties out of `services/profile`. | P0 | L | AP1 | Host depends only on kernel/platform/foundation/protocols; CLI/headless/TUI/control/ACP start through it; capability modules never depend on the host. | Planned |
+| AP2-02 | Add a built-in core plugin catalog: built-in descriptors/manifests, source type distinct from external plugin store, duplicate detection, compatibility checks, and core bundle assembly. | P0 | M | AP2-01 | Built-in plugins are discoverable without user plugin directories; conflicts and incompatibilities produce diagnostics; `plugin list/why/doctor` remain compatible. | Planned |
+| AP2-03 | Extend the M24 layered profile/bundle/patch model with plugin rows: id, plugin, config, disabled, replace, and service binding; activation is service-driven rather than row-order-driven; `--dump-config` shows the effective plugin tree. | P0 | L | AP2-02, AP1-01 | Profile patches can disable/replace/override core rows; dump output is traceable; existing profiles parse or produce a migration diagnostic. | Planned |
+| AP2-04 | Route all host modes (`headless`, `tui`, `serve`, `acp`, Emacs/control) through bootstrap host composition and service resolution; remove direct assembly from entrypoints. | P0 | M | AP2-03 | All shipped modes start; CLI flags and exit codes remain compatible; shutdown disposes the tree in reverse dependency order. | Planned |
+| AP2-05 | Define protected/trusted service contracts and plugin permissions for security, execution, approval, policy, and session persistence; require explicit profile authorization for external replacement. | P0 | M | AP2-02 | An untrusted external plugin cannot silently provide or override a protected service; denied attempts fail closed with diagnostics; security tests pass. | Planned |
+| AP2-06 | Add boot fail-fast diagnostics for missing services, disabled required plugins, provider incompatibility, bundle errors, and partial startup; connect them to health/doctor/config dumps with stable error output. | P1 | S | AP2-04 | Failure cases produce deterministic codes and messages; no processes, threads, or scopes leak after failure. | Planned |
+
+Exit gate AP2:
+
+- Minimal host plus a base bundle boots a working minimal runtime.
+- Existing example profiles boot through a compatibility path and dump a
+  plugin tree.
+- An optional core plugin can be disabled or replaced without breaking the
+  kernel; protected-service bypass attempts fail closed.
+- Existing M24 profile/bundle/patch/plugin-store tests remain green.
+
+## 8. AP3 — Service contracts and pilot core plugins
+
+Goal: prove the protocol-library plus provider-plugin model with a small set of
+core plugins and reuse one template across capabilities.
+
+| ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| AP3-01 | Audit and finalize service contracts: interface/system ownership, service IDs, contract versions, event names, required/optional dependencies, and consumer dependencies that avoid concrete implementation packages. | P1 | M | AP1, AP2 | A contract inventory exists; consumers depend only on protocol/interface systems; architecture guards verify no implementation edge. | Planned |
+| AP3-02 | Implement pilot core plugins for observability, skills, and the LLM gateway, plus at least one provider plugin; use shared config specs, plugin scope/effects, health, and diagnostics. | P1 | L | AP3-01 | At least three capabilities are provided by built-in core plugins, can be disabled/replaced via profile, and preserve existing behavior. | Planned |
+| AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Planned |
+| AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Planned |
+
+Exit gate AP3:
+
+- A reusable core-plugin template exists: package, plugin class, manifest,
+  config spec, service contract, tests, and docs.
+- At least three pilot capabilities are controlled through the plugin tree and
+  can be disabled or replaced without modifying consumers.
+- Existing M0–M35 tests and CLI/profile behavior remain compatible.
+
+## 9. AP4 — Core subsystem pluginization
+
+Goal: package core product domains as built-in plugins in dependency order,
+keeping their internal algorithms and external contracts where practical.
+
+Recommended migration waves:
+
+1. Foundation services: session/persistence/content, security/execution,
+   context/system prompt.
+2. Execution and tools: tools/MCP/builtins, agent/agent-loop/agent-lifecycle.
+3. Coordination: skills, workflow, orchestration, subagents.
+4. Application composition is handled in AP5.
+
+| ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| AP4-01 | Wrap session, persistence, projections, and content/artifact stores as core plugins and services; make storage backends replaceable provider plugins; preserve session format, replay, fork, and export. | P1 | L | AP3 | Session lifecycle and replay tests pass; at least memory/file/provider backends can be selected in a tree; resources dispose cleanly. | Planned |
+| AP4-02 | Wrap security and execution as protected core plugins: policy, approval, capability tokens, audit, usage ledger, and execution backend providers; preserve fail-closed behavior. | P0 | L | AP3 | Untrusted plugins cannot bypass approval, sandbox, capability, or execution boundaries; security and execution suites pass. | Planned |
+| AP4-03 | Wrap context and system-prompt assembly as core plugins: prompt section registry, workspace instructions, token budgets, compaction, and artifacts with scoped contributions. | P1 | M | AP4-01, AP2 | Existing context tests pass; agent-scoped prompt contributions apply and unwind; effective prompt diagnostics remain compatible. | Planned |
+| AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Planned |
+| AP4-05 | Wrap agent registry, agent loop, agent lifecycle, pause/resume, checkpoints, and recovery as core plugins while keeping `agent-protocol` stable for consumers. | P1 | L | AP4-01, AP4-02, AP4-03, AP4-04 | Agent lifecycle tests pass; a mock/alternate agent loop can be mounted; consumers do not construct concrete agent classes directly. | Planned |
+| AP4-06 | Wrap workflow, orchestration, skills, scheduler, and subagent/coordination services as core plugins while preserving durable events and projections. | P1 | L | AP4-05 | Existing M15/M23/M35 tests pass; optional orchestration capabilities can be disabled; durable event schemas remain compatible. | Planned |
+| AP4-07 | Implement per-agent context/scope and isolation: child scope/context per agent, preset overrides, scoped tools/prompts/skills/providers, and cleanup on agent disposal. | P0 | M | AP4-05, AP1-04 | One agent's contributions cannot leak into another; preset overrides and disposal are tested with concurrent agents. | Planned |
+
+Exit gate AP4:
+
+- The base bundle assembles a complete agent runtime from core plugins.
+- Each core domain has a service contract, manifest, config spec, health, and
+  stop/rollback behavior.
+- Security/execution/session protection tests pass; non-protected domains are
+  demonstrably replaceable or disableable.
+- Existing M0–M35 behavior tests and the new architecture compliance suite pass.
+
+## 10. AP5 — Runtime, services, control, and CLI cutover
+
+Goal: remove the fixed composition root from product paths and make the
+bootstrap host plus plugin tree the default runtime path.
+
+| ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| AP5-01 | Decide whether runtime is a host assembly coordinator or a core runtime plugin; remove hardwired `make-runtime` construction of replaceable core components from production paths; keep `runtime-capability-registry` only as a compatibility bridge. | P0 | L | AP4 | Production boot no longer directly constructs all core services; consumers resolve services through contracts; legacy profile behavior stays compatible. | Planned |
+| AP5-02 | Split `ailh-services` responsibilities into host-facing application services and/or application plugins; preserve public service APIs while removing dependencies on concrete capability classes. | P1 | L | AP5-01 | CLI/control calls use host/service resolution; architecture guards show no forbidden edges; public behavior and errors remain compatible. | Planned |
+| AP5-03 | Route control, ACP, Emacs, and CLI entrypoints through the bootstrap host; expose plugin tree, service providers, waiting reasons, effective config, and health through public inspect/diagnostics. | P1 | L | AP5-02 | `run`, `chat`, `serve`, control, and Emacs workflows pass; existing wire schemas remain compatible; `--dump-config` shows the effective tree. | Planned |
+| AP5-04 | Add compatibility adapters and deprecation diagnostics for old profile fields, `plugin-directory`, and `runtime-capability-plugin`; define removal conditions and a migration window. | P1 | M | AP5-03 | Existing examples boot and report migration guidance; new examples use plugin rows/tree; docs define the deprecation path. | Planned |
+| AP5-05 | Migrate examples and user/developer docs to the new composition model, including equity-research, market-mcp, live-acceptance-deepseek, and hello plugin examples. | P1 | M | AP5-04 | Profile examples and plugin docs use the new tree; docs check passes; developers can add core and extension plugins from the guide. | Planned |
+
+Exit gate AP5:
+
+- Every shipped profile boots through the bootstrap host and plugin tree.
+- Outside bootstrap/compatibility adapters, production code no longer constructs
+  replaceable core components directly.
+- CLI, control, ACP, Emacs, plugin management, session/replay, and existing
+  profiles remain compatible or have clear migration diagnostics.
+
+## 11. AP6 — Security, replay, resilience, performance, and cleanup
+
+Goal: make the all-plugin architecture production-ready and enforceable.
+
+| ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| AP6-01 | Record effective plugin composition in session metadata and control/replay surfaces: plugin IDs, versions, service providers, and contract versions; validate or migrate on replay/fork/export/import. | P0 | M | AP5 | A session can explain its plugin composition; incompatible replay fails clearly or uses a defined migration; schema compatibility is documented. | Planned |
+| AP6-02 | Add lifecycle fault-injection tests for startup failure, stop/replace failure, service disappearance, leaked threads/processes/scopes, rollback, and degraded health. | P0 | M | AP5 | Every failure path cleans resources or reaches a safe stopped state; health/doctor reports the actual cause; no leaks. | Planned |
+| AP6-03 | Complete the security review and threat model: protected services, external plugin trust, manifest parsing safety, secret redaction, profile overrides, and tool/execution boundaries. | P0 | M | AP4, AP5 | Security review exists; malicious or misconfigured plugin tests fail closed; no untrusted bypass of protected contracts. | Planned |
+| AP6-04 | Establish performance baselines and caching strategy for startup, plugin-tree resolution, scoped service lookup, and agent hot paths; ensure no significant regression. | P1 | S | AP5 | `./scripts/bench.sh` baseline exists; service-resolution caching is tested for replacement/disposal; benchmark gate passes. | Planned |
+| AP6-05 | Consolidate architecture compliance tests: dependency guards, host allowlist, no-direct-constructor checks, plugin/service contract compliance, and tree boot matrix. | P0 | S | AP5 | Violations fail automatically in `./scripts/check.sh`; all core plugins have contract tests. | Planned |
+| AP6-06 | Remove dead legacy paths and TODOs; update roadmap, release notes, changelog, architecture, RFC status, and developer/user documentation; run the full quality gate. | P1 | M | AP6-01, AP6-02, AP6-03, AP6-04, AP6-05 | Zero compiler warnings; FiveAM, Emacs, CLI, docs, coverage, benchmark, and release checks pass; no stale architecture claims remain. | Planned |
+
+Exit gate AP6:
+
+- Full `./scripts/check.sh` passes.
+- Architecture compliance, security, fault-injection, replay, and performance
+  gates pass.
+- Every shipped profile and documented workflow uses the plugin tree without
+  hidden composition roots.
+- Documentation and roadmap accurately describe the delivered architecture.
+
+## 12. Execution order and parallel tracks
+
+```text
+AP0 (decision and guardrails)
+  -> AP1 (kernel activation and scoped runtime)
+      -> AP2 (host, catalog, plugin tree)
+          -> AP3 (service contracts and pilots)
+              -> AP4 (core subsystem plugins)
+                  -> AP5 (runtime/services/control/CLI cutover)
+                      -> AP6 (security, replay, resilience, cleanup)
+```
+
+Parallel opportunities:
+
+- After AP0, AP0-02 protocol inventory and AP3-01 contract audit can be
+  prepared in parallel, but AP2-03 must wait for AP1-01/AP1-02.
+- After AP2, low-coupling pilots in AP3 can proceed while AP4-01 session and
+  AP4-02 security service contracts are drafted; contract-owning changes land
+  first.
+- AP4-07 per-agent scope can proceed after AP1-04/AP1-05 and AP4-05.
+- AP6 tasks can start after their AP5 dependency is green; do not defer
+  security/trust work to only the end, since AP2-05 defines protected services.
+
+Suggested release trains:
+
+1. **Foundation preview**: AP0 + AP1.
+2. **Plugin-tree preview**: AP2 + AP3.
+3. **Core-plugin cutover**: AP4 + AP5.
+4. **Production hardening**: AP6.
+
+## 13. Recommended first implementation slice
+
+The smallest useful first slice is:
+
+1. AP0-01, AP0-02, AP0-03: ADR, system inventory, and dependency guardrails.
+2. AP1-01, AP1-02: plugin service injection and service-driven activation.
+3. AP1-04, AP1-05: scoped context and registry contribution wiring.
+4. AP2-01, AP2-02: bootstrap host and built-in core plugin catalog.
+5. One AP3-02 pilot (`observability-plugin` or `llm-gateway/provider`) tested
+   end to end through disable, replace, and rollback.
+
+This slice establishes the minimum runtime needed to migrate core domains
+without breaking the existing CLI, profiles, or test baseline.
