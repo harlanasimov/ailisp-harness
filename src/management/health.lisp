@@ -46,15 +46,28 @@
                                                     (plugin-info-dependencies info))
                                      :optional-dependencies
                                      (copy-list
-                                      (plugin-info-optional-dependencies info))))
+                                      (plugin-info-optional-dependencies info))
+                                     :waiting-reasons
+                                     (copy-tree
+                                      (plugin-info-waiting-reasons info))
+                                     :degraded-reasons
+                                     (copy-tree
+                                      (plugin-info-degraded-reasons info))
+                                     :service-providers
+                                     (copy-tree
+                                      (plugin-info-service-providers info))))
                              (kernel-snapshot-plugins snapshot)))
             (issues '()))
        (when (eq (kernel-snapshot-state snapshot) :running)
          (dolist (plugin plugins)
            (unless (eq (getf plugin :status) :started)
-             (push (list :plugin-id (getf plugin :id)
-                         :issue :not-started
-                         :status (getf plugin :status))
+             (push (append
+                    (list :plugin-id (getf plugin :id))
+                    (%plugin-state-issue
+                     (getf plugin :id)
+                     (getf plugin :status)
+                     :waiting-reasons (getf plugin :waiting-reasons)
+                     :degraded-reasons (getf plugin :degraded-reasons)))
                    issues))))
        (list :available-p t
              :state (kernel-snapshot-state snapshot)

@@ -305,6 +305,71 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
           (error ()
             (values :invalid nil))))))
 
+(defun %format-plugin-reasons (reasons)
+  (format nil "~{~A~^, ~}"
+          (mapcar
+           (lambda (reason)
+             (cond
+               ((getf reason :service-id)
+                (let ((provider-id (getf reason :provider-id))
+                      (provider-status (getf reason :provider-status))
+                      (service-id (getf reason :service-id))
+                      (reason-kind (or (getf reason :reason) :unavailable)))
+                  (cond
+                    ((and provider-id provider-status)
+                     (format nil "service ~S ~A (provider ~S status=~S)"
+                             service-id reason-kind provider-id provider-status))
+                    (provider-id
+                     (format nil "service ~S ~A (provider ~S)"
+                             service-id reason-kind provider-id))
+                    (t
+                     (format nil "service ~S ~A" service-id reason-kind)))))
+               ((getf reason :plugin-id)
+                (let ((status (getf reason :dependency-status)))
+                  (if status
+                      (format nil "dependency ~S ~A (status ~S)"
+                              (getf reason :plugin-id)
+                              (or (getf reason :kind) :unavailable)
+                              status)
+                      (format nil "dependency ~S ~A"
+                              (getf reason :plugin-id)
+                              (or (getf reason :kind) :unavailable)))))
+               (t (format nil "~S" reason))))
+           reasons)))
+
+(defun %plugin-state-issue (plugin-id status &key waiting-reasons degraded-reasons)
+  (let* ((reasons (if (eq status :waiting)
+                      waiting-reasons
+                      degraded-reasons))
+         (reason-text (and reasons (%format-plugin-reasons reasons)))
+         (base
+           (cond
+             ((eq status :waiting)
+              (list :issue :waiting-for-services
+                    :message
+                    (if reason-text
+                        (format nil "Kernel is running but plugin ~S is ~S waiting for required services/dependencies (~A)."
+                                plugin-id status reason-text)
+                        (format nil "Kernel is running but plugin ~S is ~S waiting for required services/dependencies."
+                                plugin-id status))))
+             ((eq status :degraded)
+              (list :issue :degraded-services
+                    :message
+                    (if reason-text
+                        (format nil "Kernel is running but plugin ~S is ~S due to missing optional services (~A)."
+                                plugin-id status reason-text)
+                        (format nil "Kernel is running but plugin ~S is ~S due to missing optional services."
+                                plugin-id status))))
+             (t
+              (list :issue :not-started
+                    :message
+                    (format nil "Kernel is running but plugin ~S is ~S."
+                            plugin-id status))))))
+    (append base
+            (list :status status)
+            (when (and reasons (member status '(:waiting :degraded) :test #'eq))
+              (list :reasons (copy-tree reasons))))))
+
 (defun plugin-why (store id &key kernel)
   "Explain descriptor/system/factory/runtime status for plugin ID in STORE."
   (check-type store plugin-store)
@@ -322,7 +387,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
       (let* ((kernel-plugin (and kernel
                                  (kernel-find-plugin
                                   kernel (plugin-descriptor-id descriptor))))
-             (kernel-info (and kernel-plugin (make-plugin-info kernel-plugin)))
+             (kernel-info (and kernel-plugin (make-plugin-info kernel-plugin kernel)))
              (compatibility (plugin-descriptor-compatibility-report descriptor))
              (bundle (plugin-bundle-report descriptor))
              (issues '()))
@@ -346,10 +411,11 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                 issues))
         (when (and kernel-plugin (kernel-running-p kernel)
                    (not (eq (plugin-info-status kernel-info) :started)))
-          (push (list :issue :not-started
-                      :message (format nil "Kernel is running but plugin ~S is ~S."
-                                       (plugin-info-id kernel-info)
-                                       (plugin-info-status kernel-info)))
+          (push (%plugin-state-issue
+                 (plugin-info-id kernel-info)
+                 (plugin-info-status kernel-info)
+                 :waiting-reasons (plugin-info-waiting-reasons kernel-info)
+                 :degraded-reasons (plugin-info-degraded-reasons kernel-info))
                 issues))
         (let ((dependencies (if kernel-info
                                 (copy-list (plugin-info-dependencies kernel-info))
@@ -400,6 +466,12 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               :registered-p (not (null kernel-plugin))
               :status (and kernel-info (plugin-info-status kernel-info))
               :version (and kernel-info (plugin-info-version kernel-info))
+              :waiting-reasons
+              (and kernel-info (copy-tree (plugin-info-waiting-reasons kernel-info)))
+              :degraded-reasons
+              (and kernel-info (copy-tree (plugin-info-degraded-reasons kernel-info)))
+              :service-providers
+              (and kernel-info (copy-tree (plugin-info-service-providers kernel-info)))
               :dependencies (and kernel-info
                                  (copy-list (plugin-info-dependencies kernel-info)))
               :optional-dependencies
@@ -425,14 +497,16 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
     ;; Kernel plugins registered but not present in the store are still health-relevant.
     (when kernel
       (dolist (plugin (kernel-plugins kernel))
-        (let ((info (make-plugin-info plugin)))
+        (let ((info (make-plugin-info plugin kernel)))
           (when (and (kernel-running-p kernel)
                      (not (eq (plugin-info-status info) :started)))
-            (push (list :plugin-id (plugin-info-id info)
-                        :issue :not-started
-                        :message (format nil "Kernel plugin ~S is ~S."
-                                         (plugin-info-id info)
-                                         (plugin-info-status info)))
+            (push (append
+                   (list :plugin-id (plugin-info-id info))
+                   (%plugin-state-issue
+                    (plugin-info-id info)
+                    (plugin-info-status info)
+                    :waiting-reasons (plugin-info-waiting-reasons info)
+                    :degraded-reasons (plugin-info-degraded-reasons info)))
                   issues)))))
     (let ((sorted (nreverse issues)))
       (list :ok (null sorted)
@@ -490,14 +564,14 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                             :plugin-id plugin-id
                             :reason (format nil "Plugin ~S is not registered in the kernel."
                                             plugin-id)))))
-    (let* ((info (make-plugin-info plugin))
+    (let* ((info (make-plugin-info plugin kernel))
            (status (plugin-info-status info))
            (stopped-p nil))
-      (when (eq status :started)
+      (when (member status '(:started :degraded) :test #'eq)
         (kernel-stop-plugin kernel (plugin-info-id info))
         (setf stopped-p t))
       (kernel-start-plugin kernel (plugin-info-id info))
-      (let ((after (make-plugin-info plugin)))
+      (let ((after (make-plugin-info plugin kernel)))
         (list :restarted-p t
               :stopped-p stopped-p
               :plugin-id (plugin-info-id after)

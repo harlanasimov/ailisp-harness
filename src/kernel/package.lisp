@@ -117,6 +117,9 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-info-version-requirements
    #:plugin-info-required-service-injections
    #:plugin-info-optional-service-injections
+   #:plugin-info-waiting-reasons
+   #:plugin-info-degraded-reasons
+   #:plugin-info-service-providers
    #:plugin-info-config
    #:plugin-info-class-name
    #:kernel-snapshot
@@ -304,6 +307,10 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-service-cycle
    #:plugin-service-cycle-plugin-ids
    #:plugin-service-cycle-service-ids
+   #:plugin-service-rebind-error
+   #:plugin-service-rebind-error-service-ids
+   #:plugin-service-rebind-error-consumer-ids
+   #:plugin-service-rebind-error-reason
    #:plugin-id-mismatch
    #:plugin-id-mismatch-expected-id
    #:invalid-version-string

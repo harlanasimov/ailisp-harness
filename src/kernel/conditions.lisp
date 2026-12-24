@@ -170,6 +170,23 @@
                      (plugin-service-cycle-service-ids condition))))
   (:documentation "Signaled when required/optional service injections form a cycle."))
 
+(define-condition plugin-service-rebind-error (plugin-error)
+  ((service-ids :initarg :service-ids
+                :reader plugin-service-rebind-error-service-ids)
+   (consumer-ids :initarg :consumer-ids
+                 :initform nil
+                 :reader plugin-service-rebind-error-consumer-ids)
+   (reason :initarg :reason
+           :reader plugin-service-rebind-error-reason))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Replacement plugin ~S does not provide required services ~{~S~^, ~} for active consumers ~{~S~^, ~}: ~A"
+                     (plugin-id (plugin-error-plugin condition))
+                     (plugin-service-rebind-error-service-ids condition)
+                     (plugin-service-rebind-error-consumer-ids condition)
+                     (plugin-service-rebind-error-reason condition))))
+  (:documentation "Signaled when a replacement fails to keep active service consumers bound."))
+
 (define-condition plugin-id-mismatch (plugin-error)
   ((expected-id :initarg :expected-id
                 :reader plugin-id-mismatch-expected-id))

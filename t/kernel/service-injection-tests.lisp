@@ -199,10 +199,11 @@
 
 (defun make-service-activation-plugin
     (id &key depends-on required-service-injections optional-service-injections
-                provided-services service-contracts events fail-on published-key)
+                provided-services service-contracts events fail-on published-key
+                (version "0.2.0"))
   (make-instance 'service-activation-test-plugin
                  :id id
-                 :version "0.2.0"
+                 :version version
                  :depends-on depends-on
                  :required-service-injections required-service-injections
                  :optional-service-injections optional-service-injections
@@ -614,3 +615,306 @@
     (is (null (service-registry-find
                (kernel-service-registry kernel) :unload/service)))
     (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))))
+
+;;; AP1-03: dynamic service replacement/upgrade and diagnostics
+
+(test dynamic-replace-rebinds-service-consumers-and-notifies
+  (let* ((kernel (make-kernel))
+         (rebound-events '())
+         (old-provider (make-service-activation-plugin
+                        :provider
+                        :provided-services
+                        '((:id :replace/service :value :old))))
+         (consumer (make-service-activation-plugin
+                    :consumer
+                    :required-service-injections '(:replace/service)))
+         (new-provider (make-service-activation-plugin
+                        :provider
+                        :provided-services
+                        '((:id :replace/service :value :new)))))
+    (event-registry-register
+     (kernel-event-registry kernel) :kernel/service-rebound
+     (lambda (event-context)
+       (push (runtime-event-data (event-context-event event-context))
+             rebound-events)))
+    (kernel-register-plugin kernel old-provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (is (eq :old (service-registry-resolve
+                  (kernel-service-registry kernel) :replace/service)))
+    (is (eq new-provider (kernel-replace-plugin kernel :provider new-provider)))
+    (is (eq :started (plugin-status new-provider)))
+    (is (eq :started (plugin-status consumer)))
+    (is (= 0 (service-activation-plugin-stop-attempts consumer)))
+    (is (eq :new (service-registry-resolve
+                  (kernel-service-registry kernel) :replace/service)))
+    (is (equal '(:provider :consumer)
+               (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
+    (let ((data (first rebound-events)))
+      (is (eq :replace/service (getf data :service-id)))
+      (is (string= "1.0" (getf data :contract-version)))
+      (is (eq :provider (getf data :previous-provider)))
+      (is (eq :provider (getf data :provider)))
+      (is (equal '(:consumer) (getf data :consumer-ids))))
+    (let* ((snapshot (make-kernel-snapshot kernel))
+           (info (find :consumer (kernel-snapshot-plugins snapshot)
+                       :key #'plugin-info-id))
+           (provider-info
+             (find :replace/service (plugin-info-service-providers info)
+                   :key (lambda (entry) (getf entry :service-id)))))
+      (is (getf provider-info :available-p))
+      (is (eq :provider (getf provider-info :provider-id)))
+      (is (null (plugin-info-waiting-reasons info))))
+    (let ((transaction (car (last (kernel-transactions kernel)))))
+      (is (eq :replace (plugin-transaction-operation transaction)))
+      (is (eq :committed (plugin-transaction-status transaction))))))
+
+(test dynamic-replace-fails-explicitly-when-service-not-rebound
+  (let* ((kernel (make-kernel))
+         (old-provider (make-service-activation-plugin
+                        :provider
+                        :provided-services
+                        '((:id :rebind/service :value :old))))
+         (consumer (make-service-activation-plugin
+                    :consumer
+                    :required-service-injections '(:rebind/service)))
+         (broken (make-service-activation-plugin :provider)))
+    (kernel-register-plugin kernel old-provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (handler-case
+        (progn
+          (kernel-replace-plugin kernel :provider broken)
+          (fail "Expected PLUGIN-REPLACE-ERROR."))
+      (plugin-replace-error (condition)
+        (is (eq :replace (plugin-transaction-error-operation condition)))
+        (is (eq :provider (plugin-transaction-error-plugin-id condition)))
+        (is (null (plugin-transaction-error-rollback-errors condition)))
+        (let ((cause (plugin-transaction-error-cause condition)))
+          (is (typep cause 'plugin-service-rebind-error))
+          (is (equal '(:rebind/service)
+                     (plugin-service-rebind-error-service-ids cause)))
+          (is (equal '(:consumer)
+                     (plugin-service-rebind-error-consumer-ids cause)))
+          (is (stringp (plugin-service-rebind-error-reason cause))))))
+    (is (eq :failed (plugin-status broken)))
+    (is (eq old-provider (kernel-find-plugin kernel :provider)))
+    (is (eq :started (plugin-status old-provider)))
+    (is (eq :started (plugin-status consumer)))
+    (is (= 0 (service-activation-plugin-stop-attempts consumer)))
+    (is (eq :old (service-registry-resolve
+                  (kernel-service-registry kernel) :rebind/service)))
+    (is (equal '(:provider :consumer)
+               (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
+    (let ((transaction (car (last (kernel-transactions kernel)))))
+      (is (eq :rolled-back (plugin-transaction-status transaction)))
+      (is (typep (plugin-transaction-condition transaction)
+                 'plugin-service-rebind-error)))))
+
+(test dynamic-upgrade-rebinds-or-fails-service-consumers
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (rebound-events '())
+         (old-provider (make-service-activation-plugin
+                        :provider
+                        :version "0.2.0"
+                        :provided-services
+                        '((:id :upgrade/service :value :old))))
+         (consumer (make-service-activation-plugin
+                    :consumer
+                    :required-service-injections '(:upgrade/service)))
+         (new-provider (make-service-activation-plugin
+                        :provider
+                        :version "0.3.0"
+                        :provided-services
+                        '((:id :upgrade/service :value :new)))))
+    (event-registry-register
+     (kernel-event-registry kernel) :kernel/service-rebound
+     (lambda (event-context)
+       (push (runtime-event-data (event-context-event event-context))
+             rebound-events)))
+    (kernel-register-plugin kernel old-provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (is (eq new-provider
+            (kernel-upgrade-plugin kernel :provider new-provider)))
+    (is (eq :started (plugin-status new-provider)))
+    (is (eq :started (plugin-status consumer)))
+    (is (= 0 (service-activation-plugin-stop-attempts consumer)))
+    (is (eq :new (service-registry-resolve
+                  (kernel-service-registry kernel) :upgrade/service)))
+    (is (eq :upgrade/service (getf (first rebound-events) :service-id)))
+    (is (not (null (find :upgraded (recording-observer-events observer)
+                         :key #'lifecycle-event-type)))))
+  (let* ((kernel (make-kernel))
+         (old-provider (make-service-activation-plugin
+                        :provider
+                        :version "0.2.0"
+                        :provided-services
+                        '((:id :upgrade/service :value :old))))
+         (consumer (make-service-activation-plugin
+                    :consumer
+                    :required-service-injections '(:upgrade/service)))
+         (broken (make-service-activation-plugin
+                  :provider
+                  :version "0.3.0")))
+    (kernel-register-plugin kernel old-provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (handler-case
+        (progn
+          (kernel-upgrade-plugin kernel :provider broken)
+          (fail "Expected PLUGIN-REPLACE-ERROR."))
+      (plugin-replace-error (condition)
+        (is (typep (plugin-transaction-error-cause condition)
+                   'plugin-service-rebind-error))))
+    (is (eq old-provider (kernel-find-plugin kernel :provider)))
+    (is (eq :started (plugin-status old-provider)))
+    (is (eq :started (plugin-status consumer)))
+    (is (eq :old (service-registry-resolve
+                  (kernel-service-registry kernel) :upgrade/service)))))
+
+(test snapshot-and-health-expose-waiting-and-provider-reasons
+  (let* ((kernel (make-kernel))
+         (required (make-service-activation-plugin
+                    :required
+                    :required-service-injections
+                    '((:id :late/service :contract-version "1.0"))))
+         (optional (make-service-activation-plugin
+                    :optional
+                    :optional-service-injections '(:optional/service)))
+         (incompatible-consumer (make-service-activation-plugin
+                                 :incompatible-consumer
+                                 :required-service-injections
+                                 '((:id :incompatible/service
+                    :contract-version "1.0"))))
+         (incompatible-provider (make-service-activation-plugin
+                                 :incompatible-provider
+                                 :provided-services
+                                 '((:id :incompatible/service
+                    :contract-version "2.0"
+                    :value :v)))))
+    (kernel-register-plugin kernel required)
+    (kernel-register-plugin kernel optional)
+    (kernel-register-plugin kernel incompatible-consumer)
+    (kernel-register-plugin kernel incompatible-provider)
+    (kernel-start kernel)
+    (is (eq :waiting (plugin-status required)))
+    (is (eq :degraded (plugin-status optional)))
+    (is (eq :waiting (plugin-status incompatible-consumer)))
+    (let* ((snapshot (make-kernel-snapshot kernel))
+           (required-info (find :required (kernel-snapshot-plugins snapshot)
+                                :key #'plugin-info-id))
+           (optional-info (find :optional (kernel-snapshot-plugins snapshot)
+                                :key #'plugin-info-id))
+           (incompatible-info
+             (find :incompatible-consumer (kernel-snapshot-plugins snapshot)
+                   :key #'plugin-info-id))
+           (missing (first (plugin-info-waiting-reasons required-info)))
+           (degraded (first (plugin-info-degraded-reasons optional-info)))
+           (incompatible (first (plugin-info-waiting-reasons incompatible-info)))
+           (provider-entry
+             (find :incompatible/service
+                   (plugin-info-service-providers incompatible-info)
+                   :key (lambda (entry) (getf entry :service-id)))))
+      (is (eq :missing-required-service (getf missing :kind)))
+      (is (eq :late/service (getf missing :service-id)))
+      (is (eq :provider-missing (getf missing :reason)))
+      (is (not (getf missing :available-p)))
+      (is (eq :missing-optional-service (getf degraded :kind)))
+      (is (eq :optional/service (getf degraded :service-id)))
+      (is (eq :provider-missing (getf degraded :reason)))
+      (is (eq :missing-required-service (getf incompatible :kind)))
+      (is (eq :contract-version-incompatible (getf incompatible :reason)))
+      (is (eq :incompatible-provider (getf incompatible :provider-id)))
+      (is (string= "2.0" (getf incompatible :contract-version)))
+      (is (string= "1.0" (getf incompatible :required-contract-version)))
+      (is (getf provider-entry :required-p))
+      (is (eq :contract-version-incompatible (getf provider-entry :reason))))
+    (let* ((health (kernel-health-check kernel))
+           (required-entry
+             (find :required (getf health :plugins)
+                   :key (lambda (entry) (getf entry :id))))
+           (optional-entry
+             (find :optional (getf health :plugins)
+                   :key (lambda (entry) (getf entry :id)))))
+      (is (not (getf health :ok)))
+      (is (member :required (getf health :waiting-plugins)))
+      (is (member :incompatible-consumer (getf health :waiting-plugins)))
+      (is (member :optional (getf health :degraded-plugins)))
+      (is (not (member :required (getf health :degraded-plugins))))
+      (is (eq :degraded (getf required-entry :health)))
+      (is (eq :waiting (getf required-entry :status)))
+      (is (not (null (getf required-entry :waiting-reasons))))
+      (is (not (null (getf required-entry :service-providers))))
+      (is (eq :degraded (getf optional-entry :health)))
+      (is (not (null (getf optional-entry :degraded-reasons))))))
+  ;; Provider registered but not active.
+  (let* ((kernel (make-kernel))
+         (provider (make-service-activation-plugin
+                    :provider
+                    :provided-services '((:id :pending/service :value :pending))))
+         (consumer (make-service-activation-plugin
+                    :consumer
+                    :required-service-injections '(:pending/service))))
+    (kernel-register-plugin kernel provider)
+    (kernel-register-plugin kernel consumer)
+    (let* ((info (find :consumer
+                       (kernel-snapshot-plugins (make-kernel-snapshot kernel))
+                       :key #'plugin-info-id))
+           (reason (first (plugin-info-waiting-reasons info))))
+      (is (eq :provider-not-active (getf reason :reason)))
+      (is (eq :provider (getf reason :provider-id)))
+      (is (eq :registered (getf reason :provider-status)))))
+  ;; Active provider declared a service contract but did not register it.
+  (let* ((kernel (make-kernel))
+         (provider (make-service-activation-plugin
+                    :provider
+                    :service-contracts '((:id :ghost/service :version "1.0"))))
+         (consumer (make-service-activation-plugin
+                    :consumer
+                    :required-service-injections '(:ghost/service))))
+    (kernel-register-plugin kernel provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (let* ((info (find :consumer
+                       (kernel-snapshot-plugins (make-kernel-snapshot kernel))
+                       :key #'plugin-info-id))
+           (reason (first (plugin-info-waiting-reasons info))))
+      (is (eq :service-not-registered (getf reason :reason)))
+      (is (eq :provider (getf reason :provider-id)))
+      (is (eq :started (getf reason :provider-status))))))
+
+(test management-why-and-doctor-explain-waiting-plugin
+  (m24-with-temp-dir (directory)
+    (let* ((store (make-plugin-store :directory directory))
+           (kernel (make-kernel))
+           (seed (make-service-activation-plugin :seed))
+           (waiting (make-service-activation-plugin
+                     :waiting-plugin
+                     :required-service-injections '(:missing/service))))
+      (plugin-install-system store
+                             :id :waiting-plugin
+                             :system "ailh-plugin-hello"
+                             :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+                             :description "Waiting plugin diagnostic test"
+                             :required-service-injections '(:missing/service))
+      (kernel-register-plugin kernel seed)
+      (kernel-register-plugin kernel waiting)
+      (kernel-start kernel)
+      (is (eq :waiting (plugin-status waiting)))
+      (let* ((why (plugin-why store :waiting-plugin :kernel kernel))
+             (issue (find :waiting-for-services (getf why :issues)
+                          :key (lambda (entry) (getf entry :issue)))))
+        (is (eq :waiting (getf why :status)))
+        (is (not (null (getf why :waiting-reasons))))
+        (is (not (null (getf why :service-providers))))
+        (is (not (null issue)))
+        (is (search "MISSING/SERVICE"
+                    (string-upcase (getf issue :message))))
+        (is (not (null (getf issue :reasons)))))
+      (let* ((doctor (plugin-doctor store :kernel kernel))
+             (issue (find :waiting-for-services (getf doctor :issues)
+                          :key (lambda (entry) (getf entry :issue)))))
+        (is (not (getf doctor :ok)))
+        (is (not (null issue)))))))

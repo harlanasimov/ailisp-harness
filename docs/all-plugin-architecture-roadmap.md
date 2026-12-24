@@ -225,7 +225,7 @@ activation and scoped contributions resolve through consumers.
 | --- | --- | --- | --- | --- | --- | --- |
 | AP1-01 | Extend plugin manifest, descriptor, and plugin class with service injection declarations: required/optional service IDs, contract versions, conflict/duplicate validation, and backward-compatible handling of `depends-on`. | P0 | M | AP0 | New manifests can declare service injection; old manifests behave unchanged; invalid declarations fail with structured conditions before startup side effects. | Done |
 | AP1-02 | Implement service-driven activation in the kernel: waiting/degraded states, service availability notifications, dependency-cycle/conflict detection, transactional start/stop, and rollback on failure. | P0 | L | AP1-01 | A plugin activates only when required services exist; service removal triggers defined stop behavior; no half-initialized state or leaked scope effects. | Done |
-| AP1-03 | Integrate dynamic lifecycle operations (`start`, `stop`, `unload`, `replace`, `upgrade`) with service dependencies and consumer notification; expose waiting/provider reasons in snapshot and health output. | P0 | M | AP1-02 | Dynamic replacement either rebinds consumers or fails explicitly; health/doctor explains waiting or degradation; existing lifecycle tests pass. | Planned |
+| AP1-03 | Integrate dynamic lifecycle operations (`start`, `stop`, `unload`, `replace`, `upgrade`) with service dependencies and consumer notification; expose waiting/provider reasons in snapshot and health output. | P0 | M | AP1-02 | Dynamic replacement either rebinds consumers or fails explicitly; health/doctor explains waiting or degradation; existing lifecycle tests pass. | Done |
 | AP1-04 | Add child context/scope support with parent lookup, local service override, and deterministic scope disposal; preserve current root context behavior. | P0 | L | AP1-02 | Child-scope overrides affect only that scope and unwind to parent state; concurrent access and failure cleanup are tested. | Planned |
 | AP1-05 | Wire `plugin-contribute` namespaces (`:tool`, `:prompt`, `:provider`, `:skill`) into scoped registry resolution with explicit precedence, conflict, replace, and disposal semantics. | P0 | M | AP1-04 | Contributions are visible in the owning scope, invisible elsewhere, and removed on stop/unload; M19/M24/M34 behavior remains compatible. | Planned |
 | AP1-06 | Extend kernel introspection/control diagnostics with effective service graph, plugin states, waiting reasons, scoped contributions, and degraded health details. | P1 | S | AP1-03, AP1-05 | CLI/control can read structured data and explain actionable failures. | Planned |
@@ -262,6 +262,29 @@ Delivered AP1-02:
   failure.
 - Lifecycle events expose `:waiting`, `:degraded`, and `:recovered` plus
   optional structured `data` with missing service/dependency details.
+
+Delivered AP1-03:
+
+- `kernel-replace-plugin`/`kernel-upgrade-plugin` preserve dependency order by
+  placing the replacement at the old plugin's start-order position. Active
+  service consumers are verified after the replacement starts; missing or
+  incompatible replacement services signal `plugin-service-rebind-error`
+  (wrapped by `plugin-replace-error`) and roll back to the old provider.
+- Successful provider replacement emits typed `:kernel/service-rebound` events
+  with `:service-id`, `:contract-version`, `:previous-provider`, `:provider`,
+  and `:consumer-ids` without restarting consumers whose services remain
+  compatible.
+- `plugin-info` adds `:waiting-reasons`, `:degraded-reasons`, and detached
+  `:service-providers` diagnostics. `make-plugin-info` accepts an optional
+  kernel to populate them; `make-kernel-snapshot` supplies the kernel.
+- `kernel-health-check` reports waiting plugins as `:degraded` without invoking
+  `plugin-health`, degrades active plugins with missing optional services, and
+  includes waiting/degraded reasons, provider diagnostics, `:waiting-plugins`,
+  and `:degraded-plugins`.
+- Management `plugin-why`/`plugin-doctor`/health summaries and control
+  diagnostics include waiting/degraded reasons, provider details, and specific
+  `:waiting-for-services`/`:degraded-services` issues instead of generic
+  `:not-started` issues for service-blocked plugins.
 
 Exit gate AP1:
 

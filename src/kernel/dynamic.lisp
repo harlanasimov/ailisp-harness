@@ -162,8 +162,11 @@ and moved to :WAITING before their provider is disposed."
 (defun kernel-health-check (kernel &optional plugin-id)
   "Return a deterministic health report for KERNEL plugins.
 
-Calls PLUGIN-HEALTH for each selected plugin and isolates errors as
-:UNHEALTHY entries."
+Calls PLUGIN-HEALTH for active plugins and isolates errors as :UNHEALTHY
+entries. Waiting plugins are reported :DEGRADED without invoking
+PLUGIN-HEALTH; plugins with missing optional services are reported :DEGRADED
+instead of :HEALTHY. Each entry includes waiting/degraded reasons and service
+provider diagnostics."
   (check-type kernel kernel)
   (let* ((plugins (if plugin-id
                       (list (%require-plugin kernel plugin-id))
@@ -171,18 +174,49 @@ Calls PLUGIN-HEALTH for each selected plugin and isolates errors as
          (entries
            (mapcar
             (lambda (plugin)
-              (handler-case
-                  (let ((health (plugin-health plugin (kernel-context kernel))))
+              (let ((status (plugin-status plugin))
+                    (waiting-reasons (%plugin-waiting-reasons kernel plugin))
+                    (degraded-reasons (%plugin-degraded-reasons kernel plugin))
+                    (service-providers
+                      (%plugin-service-provider-diagnostics kernel plugin)))
+                (handler-case
+                    (let* ((reported-health
+                             (if (eq status :waiting)
+                                 :degraded
+                                 (plugin-health plugin (kernel-context kernel))))
+                           (health
+                             (cond
+                               ((eq status :waiting) :degraded)
+                               ((and (eq status :degraded)
+                                     (eq reported-health :healthy))
+                                :degraded)
+                               (t reported-health))))
+                      (list :id (plugin-id plugin)
+                            :status status
+                            :health health
+                            :waiting-reasons waiting-reasons
+                            :degraded-reasons degraded-reasons
+                            :service-providers service-providers))
+                  (error (condition)
                     (list :id (plugin-id plugin)
-                          :status (plugin-status plugin)
-                          :health health))
-                (error (condition)
-                  (list :id (plugin-id plugin)
-                        :status (plugin-status plugin)
-                        :health :unhealthy
-                        :error (princ-to-string condition)))))
+                          :status status
+                          :health :unhealthy
+                          :error (princ-to-string condition)
+                          :waiting-reasons waiting-reasons
+                          :degraded-reasons degraded-reasons
+                          :service-providers service-providers)))))
             plugins)))
     (list :ok (every (lambda (entry) (eq (getf entry :health) :healthy)) entries)
+          :waiting-plugins
+          (loop for entry in entries
+                when (eq (getf entry :status) :waiting)
+                  collect (getf entry :id))
+          :degraded-plugins
+          (loop for entry in entries
+                when (or (eq (getf entry :status) :degraded)
+                         (and (not (eq (getf entry :status) :waiting))
+                              (eq (getf entry :health) :degraded)))
+                  collect (getf entry :id))
           :plugins entries)))
 
 (defun kernel-upgrade-plugin (kernel plugin-id new-plugin &key from-version)
@@ -394,11 +428,36 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
                :plugin-id plugin-id
                :cause condition)))))
 
+(defun %notify-service-rebindings (kernel old-plugin new-plugin
+                                   old-service-ids consumers)
+  (let ((registry (kernel-service-registry kernel)))
+    (dolist (service-id old-service-ids)
+      (let ((definition (service-registry-find registry service-id)))
+        (when (and definition
+                   (eq (service-definition-owner definition)
+                       (plugin-id new-plugin)))
+          (let ((consumer-ids
+                  (loop for consumer in consumers
+                        when (%plugin-requires-any-service-p
+                              consumer (list service-id))
+                          collect (plugin-id consumer))))
+            (when consumer-ids
+              (kernel-emit-event
+               kernel :kernel/service-rebound
+               :data (list :service-id service-id
+                           :contract-version
+                           (service-definition-contract-version definition)
+                           :previous-provider (plugin-id old-plugin)
+                           :provider (plugin-id new-plugin)
+                           :consumer-ids (copy-list consumer-ids))))))))))
+
 (defun %replace-active-plugin (kernel plugin-id old-plugin new-plugin
                               context transaction)
   (let ((snapshot (%snapshot-context context))
         (original-plugins (%kernel-plugins kernel))
-        (original-start-order (%kernel-start-order kernel)))
+        (original-start-order (%kernel-start-order kernel))
+        (old-service-ids (%plugin-owned-service-ids kernel old-plugin))
+        (service-consumers (%service-dependent-plugins kernel old-plugin)))
     (handler-case
         (%call-plugin-stop kernel old-plugin)
       (error (condition)
@@ -422,6 +481,29 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
         (progn
           (kernel-register-plugin kernel new-plugin)
           (kernel-start-plugin kernel plugin-id)
+          (let* ((current-order
+                   (remove new-plugin (%kernel-start-order kernel) :test #'eq))
+                 (position (or (position old-plugin original-start-order
+                                         :test #'eq)
+                               (length current-order)))
+                 (position (min position (length current-order))))
+            (setf (%kernel-start-order kernel)
+                  (append (subseq current-order 0 position)
+                          (list new-plugin)
+                          (subseq current-order position))))
+          (multiple-value-bind (missing-services missing-consumers)
+              (%plugin-service-rebind-failures kernel service-consumers)
+            (when missing-services
+              (error 'plugin-service-rebind-error
+                     :plugin new-plugin
+                     :service-ids missing-services
+                     :consumer-ids missing-consumers
+                     :reason
+                     (format nil
+                             "Replacement ~S did not restore required services for active consumers."
+                             plugin-id))))
+          (%notify-service-rebindings kernel old-plugin new-plugin
+                                      old-service-ids service-consumers)
           (%finish-plugin-transaction transaction :committed)
           (diagnostics-emit context :info
                             (format nil "Plugin ~S replaced transactionally." plugin-id)
@@ -430,6 +512,7 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
       (error (condition)
         (ailh-kernel:with-cleanup-errors-ignored
        (%dispose-plugin-scope kernel plugin-id))
+        (setf (plugin-status new-plugin) :failed)
         (setf (%kernel-plugins kernel)
               (remove new-plugin (%kernel-plugins kernel) :test #'eq))
         (setf (%kernel-start-order kernel)

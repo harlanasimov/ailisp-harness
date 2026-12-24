@@ -386,16 +386,18 @@ Baseline captured at AP0-03:
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Total exported symbols | 5406 |
-| Production Lisp source files | 408 |
-| Production Lisp source lines | 108386 |
+| Total exported symbols | 5413 |
+| Production Lisp source files | 409 |
+| Production Lisp source lines | 108782 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
 `src/kernel/service-injection.lisp` normalization helpers. AP1-02 adds eight
 kernel exports (`lifecycle-event-data`, `plugin-service-conflict` with readers,
 and `plugin-service-cycle` with readers) plus service availability observers and
-activation reconciliation in the kernel; package/edge/role and
+activation reconciliation in the kernel. AP1-03 adds seven kernel exports
+(`plugin-info` waiting/degraded/provider readers and `plugin-service-rebind-error`
+with readers) plus `src/kernel/service-diagnostics.lisp`; package/edge/role and
 boundary-violation baseline counts remain unchanged (37 packages, 209 edges,
 0 cycles, 0 violations).
 

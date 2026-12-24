@@ -74,6 +74,9 @@
         :dependencies (copy-list (plugin-info-dependencies info))
         :optional-dependencies (copy-list (plugin-info-optional-dependencies info))
         :version-requirements (copy-tree (plugin-info-version-requirements info))
+        :waiting-reasons (copy-tree (plugin-info-waiting-reasons info))
+        :degraded-reasons (copy-tree (plugin-info-degraded-reasons info))
+        :service-providers (copy-tree (plugin-info-service-providers info))
         :class-name (prin1-to-string (plugin-info-class-name info))
         :config (copy-tree (plugin-info-config info))))
 

@@ -868,6 +868,18 @@ degrades without restarting. Duplicate providers signal
 `plugin-service-conflict`; service cycles signal `plugin-service-cycle`.
 Lifecycle observers additionally receive `:waiting`, `:degraded`, and
 `:recovered` events whose `data` identifies missing services or dependencies.
+Replacing or upgrading a provider keeps active consumers running when the
+replacement restores compatible required services and emits typed
+`:kernel/service-rebound` events; otherwise replacement fails explicitly with
+`plugin-service-rebind-error` (wrapped by `plugin-replace-error`) and restores
+the old provider.
+
+`make-kernel-snapshot` exposes per-plugin `:waiting-reasons`,
+`:degraded-reasons`, and `:service-providers` diagnostics; `kernel-health-check`
+reports waiting/degraded plugins with the same reasons and top-level
+`:waiting-plugins`/`:degraded-plugins` ids. Management `plugin why`/`plugin
+doctor` and health reports report `:waiting-for-services`/`:degraded-services`
+issues with provider details.
 
 ```lisp
 (let* ((catalog (ailh-kernel:make-plugin-catalog

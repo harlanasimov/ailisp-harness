@@ -26,6 +26,7 @@
    (:file "plugin")
    (:file "kernel")
    (:file "transactions")
+   (:file "service-diagnostics")
    (:file "kernel-events")
    (:file "dynamic")
    (:file "introspection")

@@ -19,15 +19,33 @@
                                 :reader plugin-info-required-service-injections)
    (optional-service-injections :initarg :optional-service-injections
                                 :reader plugin-info-optional-service-injections)
+   (waiting-reasons :initarg :waiting-reasons
+                    :initform nil
+                    :reader plugin-info-waiting-reasons)
+   (degraded-reasons :initarg :degraded-reasons
+                     :initform nil
+                     :reader plugin-info-degraded-reasons)
+   (service-providers :initarg :service-providers
+                      :initform nil
+                      :reader plugin-info-service-providers)
    (config :initarg :config
            :reader plugin-info-config)
    (class-name :initarg :class-name
                :reader plugin-info-class-name))
-  (:documentation "Detached snapshot describing one plugin's metadata and state."))
+  (:documentation "Detached snapshot describing one plugin's metadata and state.
 
-(defun make-plugin-info (plugin)
-  "Return a detached PLUGIN-INFO snapshot of PLUGIN."
+WAITING-REASONS and DEGRADED-REASONS are structured plists describing
+unavailable required dependencies/services and optional services. SERVICE-PROVIDERS
+contains per-injection provider diagnostics. They are populated when a kernel
+is supplied to MAKE-PLUGIN-INFO."))
+
+(defun make-plugin-info (plugin &optional kernel)
+  "Return a detached PLUGIN-INFO snapshot of PLUGIN.
+
+When KERNEL is supplied, include current waiting/degraded reasons and provider
+diagnostics derived from KERNEL's service registry and registered plugins."
   (check-type plugin plugin)
+  (check-type kernel (or null kernel))
   (make-instance 'plugin-info
                  :id (plugin-id plugin)
                  :name (plugin-name plugin)
@@ -41,6 +59,13 @@
                  (copy-tree (plugin-required-service-injections plugin))
                  :optional-service-injections
                  (copy-tree (plugin-optional-service-injections plugin))
+                 :waiting-reasons (and kernel
+                                       (%plugin-waiting-reasons kernel plugin))
+                 :degraded-reasons (and kernel
+                                        (%plugin-degraded-reasons kernel plugin))
+                 :service-providers (and kernel
+                                         (%plugin-service-provider-diagnostics
+                                          kernel plugin))
                  :config (plugin-config plugin)
                  :class-name (class-name (class-of plugin))))
 
@@ -63,7 +88,9 @@ started plugin ids in start order, and sorted context keys."
   (check-type kernel kernel)
   (make-instance 'kernel-snapshot
                  :state (kernel-state kernel)
-                 :plugins (mapcar #'make-plugin-info (%kernel-plugins kernel))
+                 :plugins (mapcar (lambda (plugin)
+                                    (make-plugin-info plugin kernel))
+                                  (%kernel-plugins kernel))
                  :start-order (mapcar #'plugin-id (%kernel-start-order kernel))
                  :context-keys (sort (copy-list (context-keys (kernel-context kernel)))
                                      #'string<
@@ -104,5 +131,11 @@ started plugin ids in start order, and sorted context keys."
               (plugin-info-version info)
               (plugin-info-status info)
               (plugin-info-dependencies info)
-              (plugin-info-optional-dependencies info)))
+              (plugin-info-optional-dependencies info))
+      (when (plugin-info-waiting-reasons info)
+        (format stream "      waiting reasons: ~S~%"
+                (plugin-info-waiting-reasons info)))
+      (when (plugin-info-degraded-reasons info)
+        (format stream "      degraded reasons: ~S~%"
+                (plugin-info-degraded-reasons info))))
     kernel))

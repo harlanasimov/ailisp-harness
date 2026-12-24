@@ -26,6 +26,9 @@
                 #:plugin-info-dependencies
                 #:plugin-info-optional-dependencies
                 #:plugin-info-version-requirements
+                #:plugin-info-waiting-reasons
+                #:plugin-info-degraded-reasons
+                #:plugin-info-service-providers
                 #:plugin-info-config
                 #:plugin-transaction-status
                 #:load-plugin-descriptor

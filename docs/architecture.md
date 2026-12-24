@@ -1724,11 +1724,23 @@ start/stop results, and observer warnings through this facility.
 Introspection returns detached data structures:
 
 - `make-plugin-info` → `plugin-info` with id, name, version, status, required and
-  optional dependencies, version requirements, config, and class name.
-- `make-kernel-snapshot` → `kernel-snapshot` with state, ordered plugin infos,
-  start-order ids, and sorted context keys.
+  optional dependencies, version requirements, service injection declarations,
+  config, and class name. When an optional kernel is supplied it also includes
+  detached `:waiting-reasons`, `:degraded-reasons`, and `:service-providers`
+  diagnostics (provider id/status, contract versions, and reason keywords such
+  as `:provider-missing`, `:provider-not-active`, `:service-not-registered`, or
+  `:contract-version-incompatible`).
+- `make-kernel-snapshot` → `kernel-snapshot` with state, ordered plugin infos
+  (populated with kernel service diagnostics), start-order ids, and sorted
+  context keys.
 - `describe-plugin` and `describe-kernel` write human-readable summaries to a
-  stream and return their argument.
+  stream and return their argument; `describe-kernel` also renders waiting and
+  degraded reasons when present.
+- `kernel-health-check` reports waiting plugins as `:degraded` without invoking
+  `plugin-health`, degrades active plugins with missing optional services, and
+  returns per-entry `:waiting-reasons`, `:degraded-reasons`, and
+  `:service-providers` plus top-level `:waiting-plugins` and `:degraded-plugins`
+  ids.
 
 Snapshots copy metadata so later kernel mutations do not affect captured
 snapshots. These functions are the intended foundation for the future Emacs
@@ -1815,7 +1827,12 @@ Loading pipeline:
   is reinitialized and restarted, and the transaction ends `:rolled-back` or
   `:rollback-failed`. `plugin-replace-error` carries the cause and rollback
   errors; diagnostics report the failed/restored state. Service reconciliation is
-  deferred until the replacement transaction finishes.
+  deferred until the replacement transaction finishes. Replacement preserves
+  the old plugin's start-order position. If the old plugin had active required
+  service consumers, the new plugin must leave those requirements available;
+  otherwise `plugin-service-rebind-error` is signaled (wrapped by
+  `plugin-replace-error`), the old provider is restored, and the replacement is
+  rolled back. `kernel-upgrade-plugin` inherits the same behavior.
 
 ### Service-driven activation
 
@@ -1852,6 +1869,13 @@ registry:
   re-signaled. Start failures roll back earlier plugins, dispose scopes/effects,
   and restore waiting plugins to `:registered`, leaving no half-initialized
   plugin or leaked service/scope registration.
+- Replacing or upgrading an active provider keeps active service consumers
+  running when the replacement restores compatible required services and emits
+  typed `:kernel/service-rebound` events with `:service-id`,
+  `:contract-version`, `:previous-provider`, `:provider`, and `:consumer-ids`.
+  Missing/incompatible replacement services signal `plugin-service-rebind-error`
+  and roll back to the old provider; replacement preserves the old start-order
+  slot so dependency shutdown order remains valid.
 
 ### Dependency ordering and versions
 
@@ -4115,7 +4139,10 @@ construction behind a versioned capability registry.
 - Management plugin stores serialize the new manifest fields, include
   compatibility/bundle details in `plugin-why`/doctor output, and expose
   `plugin-store-upgrade` with version-increase and optional install/kernel
-  upgrade validation.
+  upgrade validation. `plugin-why`, `plugin-doctor`, and management/control
+  health summaries include waiting/degraded reasons and provider diagnostics and
+  report `:waiting-for-services`/`:degraded-services` issues for service-blocked
+  plugins.
 
 #### Runtime capability registration
 
@@ -5655,6 +5682,7 @@ harness-error
 │   ├── plugin-has-dependents
 │   ├── plugin-service-conflict
 │   ├── plugin-service-cycle
+│   ├── plugin-service-rebind-error
 │   ├── plugin-id-mismatch
 │   ├── plugin-version-mismatch
 │   ├── invalid-plugin-version-requirement
