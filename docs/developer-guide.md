@@ -735,6 +735,29 @@ changes. Do not add cross-profile/global caches for plugin trees/catalogs or
 agent/provider calls; preserve per-agent isolation and dynamic prompt section
 re-resolution.
 
+Architecture compliance note (AP6-05): `t/architecture/all-plugin-compliance-tests.lisp`
+(suite `:ailh-all-plugin-compliance`) consolidates the dependency/host-allowlist
+guards, AST-based direct-constructor allowlist, built-in core plugin contract
+test matrix, and core-bundle/shipped-profile tree boot matrix; it runs in the
+normal `:ailh` suite and `./scripts/check.sh`. `./scripts/check-all-plugin-boundaries.sh`
+prints the reviewed host allowlist and rejects unclassified packages, illegal
+role imports, and duplicate role-allowlist entries. When adding a core plugin,
+bundle, profile example, or compatibility direct-constructor fallback, update
+the contract-test matrix/allowlists and docs in the same change; when changing
+host composition or services entrypoints, keep the reviewed host allowlist in
+`scripts/all-plugin-boundary-check.lisp` and the package-graph layer lists in
+sync. Run the targeted suite below while iterating:
+
+```sh
+sbcl --noinform --non-interactive \
+  --eval '(require :asdf)' \
+  --eval '(asdf:load-asd (truename "ailh.asd"))' \
+  --eval '(asdf:load-asd (truename "ailh-tests.asd"))' \
+  --eval '(asdf:load-system "ailh-tests")' \
+  --eval '(in-package :ailh-tests)' \
+  --eval '(fiveam:run (quote :ailh-all-plugin-compliance))'
+```
+
 ## 5. Common modification entrances
 
 Before modifying, determine which layer it should fall on:

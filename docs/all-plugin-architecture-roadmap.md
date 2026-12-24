@@ -636,6 +636,36 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP6-05:
+
+- Added `t/architecture/all-plugin-compliance-tests.lisp` (suite
+  `:ailh-all-plugin-compliance`) consolidating the five AP6-05 compliance
+  surfaces: package dependency guards restricted by reviewed role allowlists;
+  host allowlist equality against the package-graph application/UI layers with
+  default-deny fixture checks for unclassified packages and capability-to-host
+  imports; an AST-based no-direct-constructor allowlist covering 33 replaceable
+  core constructors and 111 reviewed sites with seeded scanner checks; a
+  built-in core plugin contract matrix covering all 44 catalog descriptors/20
+  systems (contract test file registration/references, service contract
+  inventory, factory instantiation and declared-contract parity, 23 protected
+  contracts); and a tree boot matrix covering every catalog core bundle with
+  `:core-base`, all shipped profile compositions, all six shipped profile
+  examples (offline-sanitized placeholders/MCP startup), and all alternate
+  file storage provider rows with load/start/health/shutdown/cleanup
+  assertions.
+- Extended `scripts/all-plugin-boundary-check.lisp` to print the reviewed host
+  allowlist, reject duplicate role-allowlist entries, and keep default-deny
+  package classification; added boundary fixture tests for unclassified
+  package and capability-to-host rejection. `./scripts/check.sh` fails
+  automatically through the full FiveAM `:ailh` suite and the all-plugin
+  boundary guard.
+- No production source, package, edge, export, or service contract changes:
+  metrics remain 39 packages, 217 edges, 0 cycles, 5931 exports
+  (`ailh-boot` 149), 453 production source files, and 126420 production lines;
+  service contracts remain 55 active with 23 protected.
+- Added ADR-0182 and updated architecture/developer/baseline/inventory/package/
+  release documentation.
+
 Delivered AP6-04:
 
 - Extended `scripts/benchmark.lisp` / `./scripts/bench.sh` with deterministic
@@ -1344,7 +1374,7 @@ Goal: make the all-plugin architecture production-ready and enforceable.
 | AP6-02 | Add lifecycle fault-injection tests for startup failure, stop/replace failure, service disappearance, leaked threads/processes/scopes, rollback, and degraded health. | P0 | M | AP5 | Every failure path cleans resources or reaches a safe stopped state; health/doctor reports the actual cause; no leaks. | Done |
 | AP6-03 | Complete the security review and threat model: protected services, external plugin trust, manifest parsing safety, secret redaction, profile overrides, and tool/execution boundaries. | P0 | M | AP4, AP5 | Security review exists; malicious or misconfigured plugin tests fail closed; no untrusted bypass of protected contracts. | Done |
 | AP6-04 | Establish performance baselines and caching strategy for startup, plugin-tree resolution, scoped service lookup, and agent hot paths; ensure no significant regression. | P1 | S | AP5 | `./scripts/bench.sh` baseline exists; service-resolution caching is tested for replacement/disposal; benchmark gate passes. | Done |
-| AP6-05 | Consolidate architecture compliance tests: dependency guards, host allowlist, no-direct-constructor checks, plugin/service contract compliance, and tree boot matrix. | P0 | S | AP5 | Violations fail automatically in `./scripts/check.sh`; all core plugins have contract tests. | Planned |
+| AP6-05 | Consolidate architecture compliance tests: dependency guards, host allowlist, no-direct-constructor checks, plugin/service contract compliance, and tree boot matrix. | P0 | S | AP5 | Violations fail automatically in `./scripts/check.sh`; all core plugins have contract tests. | Done |
 | AP6-06 | Remove dead legacy paths and TODOs; update roadmap, release notes, changelog, architecture, RFC status, and developer/user documentation; run the full quality gate. | P1 | M | AP6-01, AP6-02, AP6-03, AP6-04, AP6-05 | Zero compiler warnings; FiveAM, Emacs, CLI, docs, coverage, benchmark, and release checks pass; no stale architecture claims remain. | Planned |
 
 Exit gate AP6:

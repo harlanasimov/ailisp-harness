@@ -9320,3 +9320,65 @@ lookup while prompt registry/snapshot assembly used repeated list appends
   packages, 217 edges, 0 cycles, 5931 exports (`ailh-boot` 149), 453 production
   source files, and 126420 production lines; service contracts remain 55 (55
   active, 23 protected) with zero boundary/service-contract violations.
+
+## ADR-0182: Consolidated All-Plugin architecture compliance gates
+
+**Status:** Accepted (AP6-05)
+
+**Context:** AP0–AP5 added dependency and boundary guards, host/application
+role allowlists, direct-constructor checks, service contract validation, core
+plugin tests, and bootstrap/profile tests in separate suites. AP6-05 requires
+one enforceable compliance surface for dependency guards, the host allowlist,
+no-direct-constructor rules, plugin/service contract compliance, and a tree
+boot matrix where violations fail automatically in `./scripts/check.sh` and
+every core plugin has contract tests.
+
+**Decision:**
+
+1. Add `t/architecture/all-plugin-compliance-tests.lisp` (suite
+   `:ailh-all-plugin-compliance`) as the consolidated AP6-05 architecture
+   compliance gate, registered in `ailh-tests.asd` and nested under `:ailh` so
+   the existing full FiveAM run and `./scripts/check.sh` execute it.
+2. Enforce dependency and host allowlist compliance by comparing the boundary
+   guard's role allowlists with the reviewed host/package-graph layers,
+   requiring disjoint role lists that exactly cover production packages,
+   running the repository boundary check (including the host allowlist output),
+   and exercising temporary fixtures that fail on unclassified packages and
+   capability-to-host imports. Extend `scripts/all-plugin-boundary-check.lisp`
+   with duplicate-role-allowlist rejection and explicit host allowlist output.
+3. Replace loose source text assertions with an AST-based no-direct-constructor
+   scanner over `src/**/*.lisp` and a reviewed allowlist of 33 replaceable core
+   constructors and 111 canonical/plugin/compatibility-fallback sites. Any new
+   direct constructor site fails until intentionally added; stale allowlist
+   entries fail as well; seeded scanner tests cover definitions, quoted symbols,
+   function designators, strings, nested bindings, and real calls.
+4. Enforce plugin/service contract compliance with a review matrix mapping every
+   built-in core plugin system to its contract test file, checking test-file
+   registration and descriptor references, service contract inventory/status/
+   version/provider alignment, protected-service parity (23), and factory
+   instantiation/service-contract parity for every built-in descriptor (44
+   descriptors across 20 systems).
+5. Add a tree boot matrix that boots every catalog core bundle together with
+   `:core-base`, every shipped profile composition, every shipped profile
+   example with offline-sanitized placeholders and disabled MCP startup, and an
+   alternate file-storage-provider tree; each boot asserts active row/loaded
+   plugin parity, started status, no waiting/degraded plugins, healthy host
+   state, and complete stop/shutdown/service disposal cleanup.
+6. Keep production source, packages, edges, exports, service contracts,
+   profiles, and runtime behavior unchanged. Future core plugins, bundles,
+   shim profiles, or direct-constructor sites must update the review matrix,
+   allowlist, and docs in the same change.
+
+**Consequences:**
+
+- Architecture violations in dependency direction, host/package role
+  classification, direct construction, core plugin contract coverage, or core
+  bundle/profile tree booting fail in the normal `./scripts/check.sh` run (full
+  FiveAM suite plus `./scripts/check-all-plugin-boundaries.sh`).
+- Adding a core plugin or bundle intentionally requires a contract-test mapping
+  and tree boot coverage; adding a compatibility direct-constructor fallback
+  requires explicit allowlist review.
+- Metrics remain unchanged: 39 packages, 217 edges, 0 cycles, 5931 exports
+  (`ailh-boot` 149), 453 production source files, and 126420 production lines;
+  service contracts remain 55 (55 active, 23 protected) with zero boundary/
+  service-contract violations.

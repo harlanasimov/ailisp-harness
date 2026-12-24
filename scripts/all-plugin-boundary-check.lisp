@@ -631,11 +631,31 @@ core plugins until AP4/AP5 splits them.")
      :capability-plugin-boundary)
     (t nil)))
 
+(defun %role-memberships (name)
+  (remove nil
+          (list (when (member name *protocol-packages* :test #'string=) :protocol)
+                (when (member name *host-application-packages* :test #'string=) :host)
+                (when (member name *core-packages* :test #'string=) :core)
+                (when (member name *provider-packages* :test #'string=)
+                  :protocol/provider))))
+
 (defun %violations (entries graph)
   (let ((roles (make-hash-table :test #'equal))
         (violations '()))
     (dolist (entry entries)
       (setf (gethash (getf entry :name) roles) (getf entry :role)))
+    (dolist (name (remove-duplicates
+                   (append *protocol-packages* *host-application-packages*
+                           *core-packages* *provider-packages*)
+                   :test #'string=))
+      (let ((memberships (%role-memberships name)))
+        (when (> (length memberships) 1)
+          (push (list :rule :duplicate-role-allowlist
+                      :from name :to nil
+                      :from-role (first memberships)
+                      :to-role (second memberships)
+                      :detail "package appears in multiple role allowlists")
+                violations))))
     (dolist (entry entries)
       (let ((name (getf entry :name))
             (role (getf entry :role)))
@@ -696,6 +716,9 @@ core plugins until AP4/AP5 splits them.")
       (format stream "All-Plugin boundary check: ~D production packages, ~D plugin packages, ~D plugin manifests~%"
               production-count plugin-count (length manifests))
       (format stream "Roles: ~A~%" (%format-role-summary entries))
+      (format stream "Host allowlist: ~D reviewed packages (~{~A~^, ~})~%"
+              (length *host-application-packages*)
+              (sort (copy-list *host-application-packages*) #'string<))
       (if cycles
           (progn
             (format stream "Package cycles: ~D~%" (length cycles))

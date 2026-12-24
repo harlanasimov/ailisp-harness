@@ -72,6 +72,11 @@ Compatibility never overrides safety:
   re-resolves dynamic sections; plugin trees/catalogs are not globally cached.
   See [Performance and stability](performance.md) and
   `docs/performance-baseline.sexp`.
+- AP6-05 architecture compliance gates are additive and non-behavioral:
+  dependency/host-allowlist checks, the direct-constructor allowlist, the core
+  plugin contract-test matrix, and the tree boot matrix enforce the existing
+  composition model without changing CLI, profile, protocol, session, or
+  service-contract surfaces.
 
 ## 2. CLI and headless surfaces
 

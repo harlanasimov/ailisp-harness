@@ -84,7 +84,12 @@ resolution, scoped service lookup, prompt assembly, and agent create/run
 workloads are benchmarked; scoped service definition caches use mutation-
 generation invalidation through replacement/disposal/detached overlays; prompt
 section merging/snapshot rendering are linear-time with dynamic sections
-re-resolved per request.
+re-resolved per request. AP6-05 consolidates architecture compliance in
+`t/architecture/all-plugin-compliance-tests.lisp` (suite
+`:ailh-all-plugin-compliance`): dependency and host-allowlist guards, the
+AST-based direct-constructor allowlist, the built-in core plugin contract-test
+matrix, and the core-bundle/shipped-profile tree boot matrix, alongside the
+boundary checker's reviewed host allowlist output and duplicate-role guard.
 
 ### Product positioning and current core scope
 
@@ -645,7 +650,11 @@ boundary, every production package's layer classification, and package
 documentation coverage across the architecture, developer, contribution, and
 package-dependency guides. Package-graph tests enforce allowed layer imports,
 forbidden edges, and zero cycles; adding a module without these boundaries or
-required docs fails the architecture/compliance gates.
+required docs fails the architecture/compliance gates. The AP6-05 consolidated
+compliance suite (`t/architecture/all-plugin-compliance-tests.lisp`) adds the
+reviewed host/role allowlist check, direct-constructor allowlist scan, core
+plugin contract-test matrix, and tree boot matrix to the same default test
+run.
 
 ### Future RFC module ownership
 

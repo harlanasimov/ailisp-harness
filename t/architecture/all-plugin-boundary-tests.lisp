@@ -83,6 +83,8 @@
     (is (= 0 code))
     (is (search "All-Plugin boundary check: 39 production packages, 1 plugin packages, 1 plugin manifests" output))
     (is (search "Roles: protocol=10 host/application=9 core=18 protocol/provider=2 plugin=1" output))
+    (is (search "Host allowlist: 9 reviewed packages" output))
+    (is (search "ailh-application, ailh-boot, ailh-cli, ailh-control, ailh-management, ailh-product-adapter, ailh-protocols, ailh-runtime, ailh-services" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
     (is (search "Service contracts: 55 (active=55, reserved=0, planned=0)" output))
@@ -164,6 +166,42 @@
       (is (= 1 code))
       (is (search "Service contract dependency cycles: 1" output))
       (is (search "a -> b -> a" output))
+      (is (string= "" error-output)))))
+
+(test all-plugin-boundary-guard-rejects-unclassified-package
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-package directory "src/ailh-mystery/package.lisp"
+                                        "ailh-mystery")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "unclassified-package" output))
+      (is (search "ailh-mystery" output))
+      (is (search "Violations: 1" output))
+      (is (string= "" error-output)))))
+
+(test all-plugin-boundary-guard-rejects-capability-host-import
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-package directory "src/ailh-kernel/package.lisp"
+                                        "ailh-kernel"
+                                        "(:import-from #:ailh-platform #:x)")
+    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
+                                        "ailh-runtime"
+                                        "(:import-from #:ailh-kernel #:x)")
+    (%all-plugin-boundary-write-package directory "src/ailh-tools/package.lisp"
+                                        "ailh-tools"
+                                        "(:import-from #:ailh-platform #:x)"
+                                        "(:import-from #:ailh-runtime #:x)")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "capability-host-boundary" output))
+      (is (search "ailh-tools -> ailh-runtime" output))
+      (is (search "Violations: 1" output))
       (is (string= "" error-output)))))
 
 (test all-plugin-boundary-guard-rejects-plugin-host-import

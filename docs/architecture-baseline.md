@@ -58,8 +58,9 @@ compatibility deprecation diagnostics/migration policy change (ADR-0176), the
 all-plugin examples/documentation migration (ADR-0177), session plugin
 composition recording (ADR-0178), lifecycle fault-injection hardening
 (ADR-0179), the security review/manifest bounds/protected-service/dump
-redaction change (ADR-0180), and the performance baselines/scoped service
-caching change (ADR-0181) from the current production tree:
+redaction change (ADR-0180), the performance baselines/scoped service caching
+change (ADR-0181), and the consolidated All-Plugin compliance gates change
+(ADR-0182) from the current production tree:
 
 | Metric | Baseline |
 | --- | --- |
@@ -396,7 +397,7 @@ fails when:
   cycles, missing consumer-interface edges, implementation-system edges, or
   non-host composition systems (AP3-01).
 
-Latest baseline (refreshed at AP6-02; originally captured at AP0-03):
+Latest baseline (refreshed at AP6-05; originally captured at AP0-03):
 
 | Metric | Baseline |
 | --- | --- |
@@ -805,6 +806,21 @@ behavior. No packages, edges, exports, or service contracts change. The graph
 remains 39 packages, 217 edges, and 0 cycles with 5931 exports across 453
 production source files and 126420 production lines; service contracts remain
 55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
+boundary/service-contract violations.
+
+AP6-05 consolidates architecture compliance in
+`t/architecture/all-plugin-compliance-tests.lisp` (suite
+`:ailh-all-plugin-compliance`): reviewed host/role allowlist equality and
+default-deny fixtures, an AST-based direct-constructor allowlist (33
+constructors, 111 canonical/plugin/compatibility sites), the built-in core
+plugin contract-test matrix (44 descriptors/20 systems, 23 protected
+contracts), and the core-bundle/shipped-profile/alternate-provider tree boot
+matrix with start/health/shutdown cleanup assertions. The boundary guard also
+prints the reviewed host allowlist and rejects duplicate role-allowlist entries.
+No production source, packages, edges, exports, or service contracts change.
+The graph remains 39 packages, 217 edges, and 0 cycles with 5931 exports across
+453 production source files and 126420 production lines; service contracts
+remain 55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
 boundary/service-contract violations.
 
 The guard currently uses the transitional host/application boundary for

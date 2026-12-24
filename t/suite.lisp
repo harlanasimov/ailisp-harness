@@ -263,6 +263,10 @@
   :in :ailh
   :description "Repository, license, ASDF metadata, and layout compliance tests.")
 
+(def-suite :ailh-all-plugin-compliance
+  :in :ailh
+  :description "AP6-05 consolidated dependency guards, host allowlist, no-direct-constructor checks, core plugin contract matrix, and tree boot matrix.")
+
 (def-suite :ailh-m31
   :in :ailh
   :description "M31 model gateway, telemetry instrumentation, correlation, pricing, and OTLP bridge tests.")

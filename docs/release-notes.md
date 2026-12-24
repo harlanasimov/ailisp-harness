@@ -1,5 +1,38 @@
 # Release Notes
 
+## Unreleased — Consolidated architecture compliance gates (AP6-05)
+
+### Added
+
+- Added `t/architecture/all-plugin-compliance-tests.lisp` (suite
+  `:ailh-all-plugin-compliance`) consolidating dependency guards, the reviewed
+  host allowlist, AST-based no-direct-constructor checks, built-in core plugin
+  contract-test coverage, and the tree boot matrix for core bundles, shipped
+  compositions/profiles, and alternate storage providers.
+- Extended `scripts/all-plugin-boundary-check.lisp` to print the reviewed host
+  allowlist and reject duplicate role-allowlist entries, with fixture tests for
+  unclassified packages and capability-to-host imports.
+
+### Changed
+
+- Direct construction of replaceable core components is now guarded by a
+  reviewed allowlist of 33 constructors and 111 canonical/plugin/compatibility
+  fallback sites; new sites fail the default test run until explicitly
+  reviewed.
+- Every built-in core plugin descriptor/system is mapped to contract tests and
+  verified for contract inventory, protection, and factory contract parity; all
+  catalog core bundles and shipped profile examples are booted and checked for
+  load/start/health/shutdown cleanup.
+
+### Verification
+
+- Targeted `:ailh-all-plugin-compliance` suite passes (2373 checks);
+  `./scripts/check-all-plugin-boundaries.sh` passes with host allowlist output
+  and zero violations; full `./scripts/check.sh` passes with zero compiler
+  warnings. Production metrics remain 39 packages, 217 edges, 5931 exports,
+  453 source files, 126420 lines, and 55 active service contracts (23
+  protected).
+
 ## Unreleased — Performance baselines and scoped service resolution caching (AP6-04)
 
 ### Added
