@@ -2,9 +2,28 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
+                #:+ailisp-harness-version+
                 #:context
                 #:context-get
-                #:context-set)
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -194,4 +213,21 @@ decision and constraints, never policy or identity logic.")
    ;; Context injection
    #:+security-manager-context-key+
    #:install-security-manager
-   #:context-security-manager))
+   #:context-security-manager
+   ;; Core plugin, audit service, and protected security service contracts
+   #:+security-manager-service-contract-version+
+   #:+security-policy-service-contract-version+
+   #:+approval-service-contract-version+
+   #:+capability-service-contract-version+
+   #:+security-audit-service-contract-version+
+   #:security-audit-service
+   #:make-security-audit-service
+   #:security-audit-service-max-records
+   #:security-audit-service-record
+   #:security-audit-service-sink
+   #:security-audit-service-records
+   #:security-audit-service-count
+   #:security-audit-service-clear
+   #:security-audit-service-report
+   #:security-core-plugin
+   #:make-security-core-plugin))

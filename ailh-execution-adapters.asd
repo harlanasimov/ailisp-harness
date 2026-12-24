@@ -17,5 +17,6 @@
    (:file "worktree")
    (:file "execution")
    (:file "advanced-protocol")
+   (:file "plugin")
   )
 )

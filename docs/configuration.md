@@ -83,26 +83,32 @@ not use these keys keep the legacy `:plugin-directory`/
 - `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
-  applied. Built-in bundles are `:core-base` (default sixteen core rows,
-  including the AP4-01 storage core plugins and their memory backend provider
-  plugins), `:core-context`, `:core-storage` (`:core/content-store`,
+  applied. Built-in bundles are `:core-base` (default twenty-two core rows,
+  including storage core/provider rows and the AP4-02 protected security,
+  execution usage-ledger, execution-service, and execution backend provider
+  rows), `:core-context`, `:core-storage` (`:core/content-store`,
   `:core/attachment-store`, `:core/session`, `:core/persistence` plus memory
-  providers), `:core-tools`, `:core-execution`, `:core-model`, and the AP3-02
-  pilot bundles `:core-observability` (`:core/observability`), `:core-skills`
-  (`:core/skills`), and `:core-providers` (`:core/model-gateway`,
-  `:provider/deepseek`, `:provider/openai-compatible`). Selecting
-  `:core-providers` or `:core-storage` together with `:core-base` merges
-  duplicate rows by plugin id. Default storage provider rows use the memory
-  backends; replace them in a profile or patch with `:replace t` and an
-  absolute `:config (:directory "...")` to select file backends, for example
+  providers), `:core-tools` (security, ledger, execution service/backend
+  providers, tool registry/executor), `:core-execution` (security, ledger,
+  execution service/backend providers, and advanced execution), `:core-model`,
+  and the AP3-02 pilot bundles `:core-observability` (`:core/observability`),
+  `:core-skills` (`:core/skills`), and `:core-providers`
+  (`:core/model-gateway`, `:provider/deepseek`,
+  `:provider/openai-compatible`). Selecting `:core-providers` or
+  `:core-storage` together with `:core-base` merges duplicate rows by plugin
+  id. Default storage provider rows use the memory backends; replace them in a
+  profile or patch with `:replace t` and an absolute
+  `:config (:directory "...")` to select file backends, for example
   `(:id :provider/content-memory :plugin :provider/content-file :replace t
-  :config (:directory "/var/lib/ailisp-harness/content"))`. Session and
-  persistence backend providers are protected and require the built-in
-  `:session-persistence` permission (or explicit external `:trusted-plugins`
-  authorization).
+  :config (:directory "/var/lib/ailisp-harness/content"))`. Session,
+  persistence, and execution backend providers are protected and require the
+  built-in `:session-persistence` or `:execution` permission (or explicit
+  external `:trusted-plugins` authorization); disabling a backend provider
+  makes the corresponding backend unavailable fail-closed.
 - `:trusted-plugins` is an optional list of external plugin ids explicitly
   trusted to provide or replace protected services (security, execution,
-  approval, policy, session persistence). It is additive, has no implicit
+  approval, policy, capability, audit, execution usage ledger, execution
+  backend providers, session persistence). It is additive, has no implicit
   default, and merges by replacing the previous layer's list (duplicate or
   invalid entries fail validation). Built-in core plugins are trusted by
   construction; an external provider must also declare the protected

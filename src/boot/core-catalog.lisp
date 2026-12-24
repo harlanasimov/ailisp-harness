@@ -15,7 +15,13 @@
                        :core/persistence
                        :provider/persistence-memory
                        :core/security-manager
+                       :core/execution-usage-ledger
                        :core/execution-service
+                       :provider/execution-local-process
+                       :provider/execution-terminal
+                       :provider/execution-browser
+                       :provider/execution-computer
+                       :provider/execution-worktree
                        :core/execution
                        :core/tool-registry
                        :core/tool-executor
@@ -44,14 +50,26 @@
    (list :id :core-tools
          :description "Guarded tool registry/executor core plugins and their dependencies."
          :plugin-ids '(:core/security-manager
+                       :core/execution-usage-ledger
                        :core/execution-service
+                       :provider/execution-local-process
+                       :provider/execution-terminal
+                       :provider/execution-browser
+                       :provider/execution-computer
+                       :provider/execution-worktree
                        :core/tool-registry
                        :core/tool-executor)
          :default-enabled-p nil)
    (list :id :core-execution
-         :description "Security, execution service, and execution adapter core plugins."
+         :description "Security, execution core services, and execution backend provider plugins."
          :plugin-ids '(:core/security-manager
+                       :core/execution-usage-ledger
                        :core/execution-service
+                       :provider/execution-local-process
+                       :provider/execution-terminal
+                       :provider/execution-browser
+                       :provider/execution-computer
+                       :provider/execution-worktree
                        :core/execution)
          :default-enabled-p nil)
    (list :id :core-model
@@ -191,21 +209,92 @@ the :BUILT-IN source type."
                '((:id :persistence-backend-provider :version "1.0"))
                :permissions '(:session-persistence))
      (manifest :core/security-manager
-               "AILH-RUNTIME:MAKE-CORE-SECURITY-MANAGER-PLUGIN"
-               "Built-in core security manager capability plugin."
-               :service-contracts '((:id :security-manager :version "1.0"))
+               "AILH-SECURITY:MAKE-SECURITY-CORE-PLUGIN"
+               "Built-in protected core security policy, approval, capability, and audit plugin."
+               :system "ailh-security"
+               :service-contracts
+               '((:id :security-manager :version "1.0")
+                 (:id :security-policy :version "1.0")
+                 (:id :policy-service :version "1.0")
+                 (:id :policy :version "1.0")
+                 (:id :capability-service :version "1.0")
+                 (:id :capability-token :version "1.0")
+                 (:id :approval-service :version "1.0")
+                 (:id :approval :version "1.0")
+                 (:id :audit-service :version "1.0")
+                 (:id :security-audit :version "1.0"))
                :permissions '(:security :policy :approval))
-     (manifest :core/execution-service
-               "AILH-RUNTIME:MAKE-CORE-EXECUTION-SERVICE-PLUGIN"
-               "Built-in core execution service capability plugin."
-               :service-contracts '((:id :execution-service :version "1.0"))
+     (manifest :core/execution-usage-ledger
+               "AILH-EXECUTION-CORE:MAKE-EXECUTION-USAGE-LEDGER-CORE-PLUGIN"
+               "Built-in protected core execution usage-ledger plugin."
+               :system "ailh-execution-core"
+               :service-contracts
+               '((:id :execution-usage-ledger :version "1.0"))
                :permissions '(:execution))
+     (manifest :core/execution-service
+               "AILH-EXECUTION-CORE:MAKE-EXECUTION-SERVICE-CORE-PLUGIN"
+               "Built-in protected core execution service plugin."
+               :system "ailh-execution-core"
+               :service-contracts '((:id :execution-service :version "1.0"))
+               :permissions '(:execution)
+               :required-service-injections
+               '((:id :security-manager :contract-version "1.0")
+                 (:id :execution-usage-ledger :contract-version "1.0")))
      (manifest :core/execution
-               "AILH-RUNTIME:MAKE-CORE-EXECUTION-PLUGIN"
-               "Built-in core execution capability plugin."
+               "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-CORE-PLUGIN"
+               "Built-in protected advanced execution core plugin."
+               :system "ailh-execution-adapters"
                :depends-on '(:core/security-manager :core/execution-service)
                :service-contracts '((:id :execution :version "1.0"))
-               :permissions '(:execution))
+               :permissions '(:execution)
+               :required-service-injections
+               '((:id :execution-service :contract-version "1.0")
+                 (:id :security-manager :contract-version "1.0")))
+     (manifest :provider/execution-local-process
+               "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-LOCAL-PROCESS-BACKEND-PLUGIN"
+               "Built-in protected local-process execution backend provider plugin."
+               :system "ailh-execution-adapters"
+               :service-contracts
+               '((:id :execution-backend-local-process :version "1.0"))
+               :permissions '(:execution)
+               :required-service-injections
+               '((:id :execution-service :contract-version "1.0")))
+     (manifest :provider/execution-terminal
+               "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-TERMINAL-BACKEND-PLUGIN"
+               "Built-in protected terminal execution backend provider plugin."
+               :system "ailh-execution-adapters"
+               :service-contracts
+               '((:id :execution-backend-terminal :version "1.0"))
+               :permissions '(:execution)
+               :required-service-injections
+               '((:id :execution-service :contract-version "1.0")))
+     (manifest :provider/execution-browser
+               "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-BROWSER-BACKEND-PLUGIN"
+               "Built-in protected browser execution backend provider plugin."
+               :system "ailh-execution-adapters"
+               :service-contracts
+               '((:id :execution-backend-browser :version "1.0"))
+               :permissions '(:execution)
+               :required-service-injections
+               '((:id :execution-service :contract-version "1.0")))
+     (manifest :provider/execution-computer
+               "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-COMPUTER-BACKEND-PLUGIN"
+               "Built-in protected computer-use execution backend provider plugin."
+               :system "ailh-execution-adapters"
+               :service-contracts
+               '((:id :execution-backend-computer :version "1.0"))
+               :permissions '(:execution)
+               :required-service-injections
+               '((:id :execution-service :contract-version "1.0")))
+     (manifest :provider/execution-worktree
+               "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-WORKTREE-BACKEND-PLUGIN"
+               "Built-in protected worktree execution backend provider plugin."
+               :system "ailh-execution-adapters"
+               :service-contracts
+               '((:id :execution-backend-worktree :version "1.0"))
+               :permissions '(:execution)
+               :required-service-injections
+               '((:id :execution-service :contract-version "1.0")))
      (manifest :core/tool-registry
                "AILH-RUNTIME:MAKE-CORE-TOOL-REGISTRY-PLUGIN"
                "Built-in core tool registry capability plugin."

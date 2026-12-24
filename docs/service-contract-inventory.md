@@ -67,13 +67,23 @@ Dependencies are service IDs.
 | `:attachment-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/attachment-store` / — | `:ailh-content/attachment-store` | `:attachment-store-backend` / — | No | `ailh-builtins`, `ailh-context`, `ailh-runtime`, `ailh-services` (`C`) |
 | `:attachment-store-backend` | `1.0` active | `ailh-content` / `ailh-content` | `:provider/attachment-memory`, `:provider/attachment-file` / — | — | — / — | No | provider-only replacement contract |
 | `:security-manager` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:ailh-security/manager` | — / — | Yes (`:security`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
-| `:security-policy` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | — / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
-| `:policy-service` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:security-policy` / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-tools` (`C`) |
-| `:policy` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:policy-service` / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-tools` (`C`) |
-| `:approval-service` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:security-manager` / — | Yes (`:approval`) | `ailh-execution-core`, `ailh-tools` (`C`) |
-| `:approval` | `1.0` reserved | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:approval-service` / — | Yes (`:approval`) | `ailh-execution-core`, `ailh-tools` (`C`) |
-| `:execution-service` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | `:ailh-execution-core/service` | `:security-manager` / — | Yes (`:execution`) | `ailh-builtins`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools` (`C`) |
-| `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | — | `:execution-service`, `:security-manager` / — | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`); composition: `ailh-runtime` |
+| `:security-policy` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | — / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
+| `:policy-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:security-policy` / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-tools` (`C`) |
+| `:policy` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:policy-service` / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-tools` (`C`) |
+| `:approval-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:security-manager` / — | Yes (`:approval`) | `ailh-execution-core`, `ailh-tools` (`C`) |
+| `:approval` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:approval-service` / — | Yes (`:approval`) | `ailh-execution-core`, `ailh-tools` (`C`) |
+| `:capability-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
+| `:capability-token` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:capability-service` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
+| `:audit-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
+| `:security-audit` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — | `:audit-service` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
+| `:execution-service` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | `:ailh-execution-core/service` | `:security-manager`, `:execution-usage-ledger` / `:security-audit` | Yes (`:execution`) | `ailh-builtins`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools` (`C`) |
+| `:execution-usage-ledger` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-usage-ledger` / — | `:ailh-execution-core/usage-ledger` | — / — | Yes (`:execution`) | — |
+| `:execution-backend-local-process` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-local-process` / `ailh-execution-adapters` | — | `:execution-service` / — | Yes (`:execution`) | provider-only protected replacement contract |
+| `:execution-backend-terminal` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-terminal` / `ailh-execution-adapters` | — | `:execution-service` / — | Yes (`:execution`) | provider-only protected replacement contract |
+| `:execution-backend-browser` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-browser` / `ailh-execution-adapters` | — | `:execution-service` / — | Yes (`:execution`) | provider-only protected replacement contract |
+| `:execution-backend-computer` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-computer` / `ailh-execution-adapters` | — | `:execution-service` / — | Yes (`:execution`) | provider-only protected replacement contract |
+| `:execution-backend-worktree` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-worktree` / `ailh-execution-adapters` | — | `:execution-service` / — | Yes (`:execution`) | provider-only protected replacement contract |
+| `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | — | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`); composition: `ailh-runtime` |
 | `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | `:ailh-runtime/tool-registry` | — / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills` (`C`) |
 | `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:ailh-runtime/tool-executor` | `:tool-registry`, `:security-manager`, `:execution-service` / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills` (`C`) |
 | `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | `:ailh-llm/model-gateway` | — / `:provider-registry` | No | `ailh-agent`, `ailh-agent-codec`, `ailh-agent-lifecycle`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-runtime`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`); composition: `ailh-services` |
@@ -94,12 +104,14 @@ Dependencies are service IDs.
 | `:host/control-host-factory` | `1.0` active | `ailh-services` / `ailh-control` | host-provided / — | — | `:host/control-plane`, `:host/session-backend`, `:host/runtime` / — | No | `ailh-services` (`C`) |
 | `:hello/greeting` | `1.0` active | `ailh-plugin-hello` / `ailh-plugin-hello` | `:hello` / — | — | — / — | No | reference only (`C`, `:hello/greet`) |
 
-## 2.1 AP3-02 and AP4-01 core plugins
+## 2.1 AP3-02, AP4-01, and AP4-02 core plugins
 
 AP3-02 activates the pilot observability, skills, and model gateway/provider
 contracts. AP4-01 activates session/persistence/content/attachment core
-services and replaceable storage backend provider contracts. All are built-in
-core plugins registered in `ailh-boot`'s core catalog and documented in
+services and replaceable storage backend provider contracts. AP4-02 activates
+the protected security policy/approval/capability/audit services, execution
+usage ledger, and execution backend provider contracts. All are built-in core
+plugins registered in `ailh-boot`'s core catalog and documented in
 [Core Plugin Template](core-plugin-template.md):
 
 | Core plugin | Built-in bundle | Services / context keys | Config spec keys |
@@ -116,19 +128,32 @@ core plugins registered in `ailh-boot`'s core catalog and documented in
 | `:provider/session-memory`, `:provider/session-file` (`ailh-session`) | `:core-base`, `:core-storage` | `:session-backend-provider` (protected) | `:directory`, `:checksum-p` (file provider only) |
 | `:core/persistence` (`ailh-persistence`) | `:core-base`, `:core-storage` | `:persistence-service`, context key `:ailh-persistence/service` | — (resolves `:persistence-backend-provider`) |
 | `:provider/persistence-memory`, `:provider/persistence-file` (`ailh-persistence`) | `:core-base`, `:core-storage` | `:persistence-backend-provider` (protected) | `:directory` (file provider only) |
+| `:core/security-manager` (`ailh-security`) | `:core-base`, `:core-tools`, `:core-execution` | `:security-manager`, `:security-policy`, `:policy-service`, `:policy`, `:capability-service`, `:capability-token`, `:approval-service`, `:approval`, `:audit-service`, `:security-audit` (protected), context `:ailh-security/manager`, runtime `:security-manager` bridge | `:manager-name`, `:audit-max-records`, `:approval-policy`, `:approval-timeout` |
+| `:core/execution-usage-ledger` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-usage-ledger` (protected), context `:ailh-execution-core/usage-ledger` | `:limits`, `:default-limits`, `:max-records` |
+| `:core/execution-service` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service` (protected), context `:ailh-execution-core/service`, runtime `:execution-service` bridge | `:name`, `:approval-policy`, `:approval-timeout` |
+| `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | corresponding protected `:execution-backend-*` contract | — (required `:execution-service` injection) |
+| `:core/execution` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected), runtime `:execution` bridge | `:workspace-root`, `:workspace-directory` |
 
 AP3-02 preserved the original ten `:core-base` rows at delivery; AP4-01 extends
 `:core-base` to sixteen rows by replacing the content/attachment descriptors
 with domain core plugins and adding the memory storage provider plugins plus
-session/persistence core plugins and providers. The opt-in `:core-storage`
-bundle assembles the storage subset, while `:core-observability`,
-`:core-skills`, and `:core-providers` remain opt-in. Existing profiles without
-explicit plugin rows receive the expanded default rows; profiles can disable or
-replace provider rows (`:provider/content-memory` →
-`:provider/content-file`, etc.) with `:replace t`. Plugin scopes dispose context
-bindings and registrations on stop/rollback; health and structured diagnostics
-report the started service/provider identity. Runtime capability bridges
-preserve legacy `:model-gateway`, `:content-store`, and `:attachment-store`
+session/persistence core plugins and providers. AP4-02 extends `:core-base` to
+twenty-two rows by adding the protected execution usage ledger, execution
+backend provider plugins, and domain security/execution plugins; the opt-in
+`:core-storage` bundle assembles the storage subset, while `:core-observability`,
+`:core-skills`, and `:core-providers` remain opt-in. :core-tools and
+`:core-execution` include the ledger, execution service, backend providers, and
+`:core/execution` so they start without missing required services. Existing
+profiles without explicit plugin rows receive the expanded default rows;
+profiles can disable or replace rows (`:provider/content-memory` →
+`:provider/content-file`, `:provider/execution-*`, etc.) with `:replace t`.
+Twenty-three contracts are protected (security, policy, approval, capability,
+audit, execution, execution-service, execution-usage-ledger, execution backend
+providers, and session/persistence). Plugin scopes dispose context bindings,
+backend registrations, and service publications on stop/rollback; health and
+structured diagnostics report the started service/provider identity. Runtime
+capability bridges preserve legacy `:model-gateway`, `:content-store`,
+`:attachment-store`, `:security-manager`, `:execution-service`, and `:execution`
 resolution without reverse dependencies.
 
 ## 3. Consumer and implementation boundary rules

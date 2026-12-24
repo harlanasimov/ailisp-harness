@@ -70,7 +70,57 @@
          :contract-version "1.0"
          :category :session-persistence
          :permission :session-persistence
-         :description "Protected persistence storage provider contract."))
+         :description "Protected persistence storage provider contract.")
+   (list :id :capability-service
+         :contract-version "1.0"
+         :category :security
+         :permission :security
+         :description "Protected capability issuance, delegation, validation, and revocation service contract.")
+   (list :id :capability-token
+         :contract-version "1.0"
+         :category :security
+         :permission :security
+         :description "Protected capability-token validation contract.")
+   (list :id :audit-service
+         :contract-version "1.0"
+         :category :security
+         :permission :security
+         :description "Protected correlated security audit service contract.")
+   (list :id :security-audit
+         :contract-version "1.0"
+         :category :security
+         :permission :security
+         :description "Protected security audit sink and record contract.")
+   (list :id :execution-usage-ledger
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected execution usage ledger and backend budget contract.")
+   (list :id :execution-backend-local-process
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected local-process execution backend provider contract.")
+   (list :id :execution-backend-terminal
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected terminal execution backend provider contract.")
+   (list :id :execution-backend-browser
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected browser execution backend provider contract.")
+   (list :id :execution-backend-computer
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected computer-use execution backend provider contract.")
+   (list :id :execution-backend-worktree
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected worktree execution backend provider contract."))
   "Protected/trusted service contracts that require explicit trust and permission.")
 
 (defun protected-service-contracts ()

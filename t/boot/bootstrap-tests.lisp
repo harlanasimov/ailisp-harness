@@ -164,7 +164,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 24 (length descriptors)))
+    (is (= 30 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -183,8 +183,14 @@
                  :provider/persistence-memory
                  :provider/persistence-file
                  :core/security-manager
+                 :core/execution-usage-ledger
                  :core/execution-service
                  :core/execution
+                 :provider/execution-local-process
+                 :provider/execution-terminal
+                 :provider/execution-browser
+                 :provider/execution-computer
+                 :provider/execution-worktree
                  :core/tool-registry
                  :core/tool-executor
                  :core/model-gateway
@@ -207,7 +213,7 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 24 (length (getf report :plugins))))
+    (is (= 30 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
@@ -222,14 +228,20 @@
                  :core/persistence
                  :provider/persistence-memory
                  :core/security-manager
+                 :core/execution-usage-ledger
                  :core/execution-service
+                 :provider/execution-local-process
+                 :provider/execution-terminal
+                 :provider/execution-browser
+                 :provider/execution-computer
+                 :provider/execution-worktree
                  :core/execution
                  :core/tool-registry
                  :core/tool-executor
                  :core/model-gateway
                  :core/agent-manager)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 24))
+    (is (<= (length (getf assembly :descriptors)) 30))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 
@@ -345,7 +357,7 @@
                       'ailh-boot:core-plugin-catalog))
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host :bundles '(:core-base))))
-             (is (= 16 (length loaded)))
+             (is (= 22 (length loaded)))
              (is (equal '(:core/prompt-registry
                           :core/content-store
                           :provider/content-memory
@@ -356,7 +368,13 @@
                           :core/persistence
                           :provider/persistence-memory
                           :core/security-manager
+                          :core/execution-usage-ledger
                           :core/execution-service
+                          :provider/execution-local-process
+                          :provider/execution-terminal
+                          :provider/execution-browser
+                          :provider/execution-computer
+                          :provider/execution-worktree
                           :core/execution
                           :core/tool-registry
                           :core/tool-executor
@@ -437,8 +455,8 @@
         (is (member :hello (getf tree :plugin-ids)))
         (is (member :custom/alternate (getf tree :plugin-ids)))
         (is (not (member :core/model-gateway (getf tree :plugin-ids))))
-        (is (= 16 (length (getf tree :plugin-ids))))
-        (is (= 17 (length rows)))
+        (is (= 22 (length (getf tree :plugin-ids))))
+        (is (= 23 (length rows)))
         (is (getf model :disabled))
         (is (not (getf model :active-p)))
         (is (eq :disabled (getf model :status)))
@@ -464,7 +482,7 @@
         (is (member :extra (mapcar (lambda (row) (getf row :id))
                                    (getf effective :plugins))))
         (let ((dump (ailh-boot:bootstrap-profile-dump resolved)))
-          (is (= 17 (length (getf (getf dump :plugin-tree) :rows))))
+          (is (= 23 (length (getf (getf dump :plugin-tree) :rows))))
           (is (getf (getf dump :plugin-tree) :service-bindings))))
       ;; Unauthorized plugin identity change fails closed with attribution.
       (handler-case
@@ -502,7 +520,7 @@
              :core-catalog
              (ailh-boot:default-core-plugin-catalog))))
       (is (null (ailh-boot:bootstrap-profile-plugin-tree-explicit-p only-model)))
-      (is (= 16 (length (ailh-boot:bootstrap-plugin-tree-rows
+      (is (= 22 (length (ailh-boot:bootstrap-plugin-tree-rows
                          (ailh-boot:bootstrap-profile-plugin-tree only-model))))))
     (let ((profile (merge-pathnames "bundles.sexp" directory)))
       (m24-write-file
@@ -791,8 +809,14 @@
       (is (find category contracts
                 :key (lambda (contract) (getf contract :category)))
           "Protected service contracts must cover category ~S." category))
-    (dolist (id '(:security-manager :execution-service :execution
-                  :approval-service :policy-service
+    (dolist (id '(:security-manager :security-policy :policy-service :policy
+                  :approval-service :approval
+                  :capability-service :capability-token
+                  :audit-service :security-audit
+                  :execution-service :execution-usage-ledger
+                  :execution-backend-local-process :execution-backend-terminal
+                  :execution-backend-browser :execution-backend-computer
+                  :execution-backend-worktree
                   :session-persistence :session-backend
                   :persistence-service))
       (is (ailh-boot:protected-service-p id)
@@ -811,9 +835,21 @@
                 (ailh-kernel:plugin-descriptor-permissions security)))
     (is (member :execution
                 (ailh-kernel:plugin-descriptor-permissions execution)))
-    (is (equal '((:id :security-manager :version "1.0"))
+    (is (equal '((:id :security-manager :version "1.0")
+                 (:id :security-policy :version "1.0")
+                 (:id :policy-service :version "1.0")
+                 (:id :policy :version "1.0")
+                 (:id :capability-service :version "1.0")
+                 (:id :capability-token :version "1.0")
+                 (:id :approval-service :version "1.0")
+                 (:id :approval :version "1.0")
+                 (:id :audit-service :version "1.0")
+                 (:id :security-audit :version "1.0"))
                (ailh-kernel:plugin-descriptor-service-contracts security)))
-    (is (equal '(:security-manager)
+    (is (equal '(:security-manager :security-policy :policy-service :policy
+                 :capability-service :capability-token
+                 :approval-service :approval
+                 :audit-service :security-audit)
                (mapcar (lambda (contract) (getf contract :id))
                        (ailh-boot:plugin-descriptor-protected-services
                         security)))))

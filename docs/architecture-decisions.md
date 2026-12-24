@@ -8189,3 +8189,104 @@ provider plugins.
   `ailh-content` 130, `ailh-session` 167, `ailh-persistence` 390 exports);
   service contracts become 32 (25 active, 5 reserved, 2 planned) with 13
   protected contracts and 0 boundary/service-contract violations.
+
+## ADR-0167: Wrap security and execution as protected core plugins with backend providers
+
+**Status:** Accepted (AP4-02)
+
+**Context:** AP2-05 established protected service contracts for security,
+execution, approval, and policy, and AP3-01 finalized their inventory entries
+(including reserved policy/approval contracts). However the built-in core
+catalog still used transitional `ailh-runtime` capability wrapper factories for
+`:core/security-manager`, `:core/execution-service`, and `:core/execution`.
+Policy, approval, capability-token, and audit operations were not published as
+core services; the execution usage ledger was constructed implicitly inside
+`execution-service`; and terminal/browser/computer/worktree/local-process
+backends were auto-registered by `make-advanced-execution`, so disabling a
+backend could not fail closed. AP4-02 must preserve existing security,
+approval, capability, audit, execution, ledger, and sandbox behavior while
+making these components protected core plugins with replaceable backend
+providers.
+
+**Decision:**
+
+1. Move the security capability to the protected `:core/security-manager`
+   domain plugin in `ailh-security`. It creates or reuses a
+   `SECURITY-MANAGER`, builds a bounded in-memory `SECURITY-AUDIT-SERVICE`,
+   creates a `SECURITY-DECISION-PIPELINE` with configured approval policy/
+   timeout, context approval/governance hooks, and the audit service sink,
+   installs the manager in `:ailh-security/manager`, bridges the legacy runtime
+   `:security-manager` capability, and publishes all protected security
+   contracts: `:security-manager`, `:security-policy`, `:policy-service`,
+   `:policy`, `:capability-service`, `:capability-token`, `:approval-service`,
+   `:approval`, `:audit-service`, and `:security-audit`. Policy evaluation,
+   capability lifecycle, approval pipeline, and audit record behavior remain
+   the existing fail-closed implementations.
+2. Add protected execution core plugins in `ailh-execution-core`:
+   `:core/execution-usage-ledger` publishes `:execution-usage-ledger` with
+   `:ailh-execution-core/usage-ledger`; `:core/execution-service` requires the
+   protected `:security-manager` and `:execution-usage-ledger`, wires the
+   optional `:security-audit` sink and approval settings, publishes
+   `:execution-service` under the existing context key, and bridges the legacy
+   runtime `:execution-service` capability. `:core/execution`
+   (`ailh-execution-adapters`) resolves `:execution-service` and
+   `:security-manager`, constructs the advanced execution facade with backend
+   auto-registration disabled and shared-service closure disabled, bridges
+   `:execution`, and owns facade cleanup.
+3. Add five protected execution backend provider plugins in
+   `ailh-execution-adapters`: local-process, terminal, browser, computer-use,
+   and worktree. Each declares its own protected `:execution-backend-*`
+   service contract (because multiple backends are active simultaneously),
+   requires `:execution-service`, validates and registers/replaces its backend
+   in the service, publishes its backend service, and restores the previous
+   backend or unregisters its own backend on stop/rollback. `make-advanced-
+   execution` gains `:register-backends` and `:close-execution-service-p`
+   controls so direct runtime callers preserve legacy auto-registration while
+   core-plugin composition relies solely on providers.
+4. Extend the protected contract catalog by ten entries to 23: capability/
+   audit services under `:security` permission, execution usage ledger and
+   five execution backend providers under `:execution` permission. Built-in
+   protected descriptors declare the required permissions; external providers
+   must declare matching permissions and explicit profile `:trusted-plugins`
+   authorization. The service-contract inventory grows to 42 contracts (40
+   active, 0 reserved, 2 planned) with the five previously reserved security
+   policy/approval contracts now active.
+5. Expand the built-in core catalog to 30 descriptors and `:core-base` to 22
+   rows; `:core-tools` and `:core-execution` include the ledger, execution
+   service, backend providers, and execution facade so those bundles start
+   without missing required services. Disabling a backend provider removes its
+   backend and yields `execution-backend-unavailable` fail-closed behavior
+   rather than falling back. Runtime capability bridges preserve legacy
+   resolution until AP5-01 removes direct host/runtime composition.
+6. Add `t/plugins/security-execution-plugin-tests.lisp` (suite
+   `:ailh-security-execution-plugins`) covering catalog/config/protection
+   validation, untrusted external backend rejection, audit/policy/approval/
+   capability fail-closed enforcement, execution service + usage ledger +
+   runtime capability integration, provider stop/restart restoration,
+   disabled-provider fail-closed behavior, and clean shutdown. Update bootstrap,
+   pilot, storage, M24, and architecture service-contract expectations.
+
+**Consequences:**
+
+- Security and execution capabilities now resolve through protected core
+  plugin services with explicit service contracts, permissions, health,
+  diagnostics, scope-owned cleanup, and rollback semantics. Multiple execution
+  backend providers coexist through distinct protected backend contracts and
+  can be disabled or replaced without consumer changes.
+- Policy denials, missing approval hooks, invalid/revoked capability tokens,
+  missing execution services/backends, and untrusted protected provider
+  replacements all fail closed. The execution service uses the plugin-provided
+  security manager and audit sink and records usage in the protected ledger.
+- Existing context keys, runtime capability IDs, security/execution APIs,
+  decision-pipeline semantics, execution profiles, sandbox enforcement, and
+  session/persistence behavior remain compatible. Runtime/host direct
+  construction and legacy capability factories remain transitional until
+  AP5-01.
+- Known limitations: `:core/execution` bridges a plugin-owned advanced facade
+  that runtime `runtime-close` still closes (shared execution service is kept
+  alive); AP5-01 owns full runtime ownership and removal of direct fallback
+  construction.
+- Production metrics become 38 packages, 215 edges, 0 cycles, 5725 exports,
+  432 production source files, and 118533 production lines; service contracts
+  become 42 (40 active, 0 reserved, 2 planned) with 23 protected contracts and
+  0 boundary/service-contract violations.

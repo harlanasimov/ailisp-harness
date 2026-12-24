@@ -85,6 +85,9 @@
    (security-manager :initarg :security-manager
                      :initform nil
                      :reader advanced-execution-security-manager)
+   (close-execution-service-p :initarg :close-execution-service-p
+                              :initform t
+                              :reader %advanced-execution-close-execution-service-p)
    (closed-p :initform nil :accessor %advanced-execution-closed-p))
   (:documentation "Runtime-owned advanced execution services (M25.3).
 
@@ -356,31 +359,39 @@ applies the resulting decisions and constraints."))
                :backend-id :worktree
                :reason (format nil "Unsupported worktree backend action ~S." action)))))))
 
+(defun make-terminal-execution-backend ()
+  "Create the standard terminal execution backend."
+  (make-function-execution-backend
+   :id :terminal :name "Terminal execution backend" :operations '(:terminal)
+   :handler #'%terminal-backend-handler
+   :capabilities (list :operations '(:terminal) :isolation-level :l3)))
+
+(defun make-browser-execution-backend ()
+  "Create the standard browser execution backend."
+  (make-function-execution-backend
+   :id :browser :name "Browser execution backend" :operations '(:browser)
+   :handler #'%browser-backend-handler
+   :capabilities (list :operations '(:browser) :isolation-level :l3)))
+
+(defun make-computer-execution-backend ()
+  "Create the standard computer-use execution backend."
+  (make-function-execution-backend
+   :id :computer :name "Computer-use execution backend" :operations '(:computer)
+   :handler #'%computer-backend-handler
+   :capabilities (list :operations '(:computer) :isolation-level :l3)))
+
+(defun make-worktree-execution-backend ()
+  "Create the standard worktree execution backend."
+  (make-function-execution-backend
+   :id :worktree :name "Worktree execution backend" :operations '(:worktree)
+   :handler #'%worktree-backend-handler
+   :capabilities (list :operations '(:worktree) :isolation-level :l2)))
+
 (defun %register-advanced-backends (service)
-  (%register-backend-when-missing
-   service
-   (make-function-execution-backend
-    :id :terminal :name "Terminal execution backend" :operations '(:terminal)
-    :handler #'%terminal-backend-handler
-    :capabilities (list :operations '(:terminal) :isolation-level :l3)))
-  (%register-backend-when-missing
-   service
-   (make-function-execution-backend
-    :id :browser :name "Browser execution backend" :operations '(:browser)
-    :handler #'%browser-backend-handler
-    :capabilities (list :operations '(:browser) :isolation-level :l3)))
-  (%register-backend-when-missing
-   service
-   (make-function-execution-backend
-    :id :computer :name "Computer-use execution backend" :operations '(:computer)
-    :handler #'%computer-backend-handler
-    :capabilities (list :operations '(:computer) :isolation-level :l3)))
-  (%register-backend-when-missing
-   service
-   (make-function-execution-backend
-    :id :worktree :name "Worktree execution backend" :operations '(:worktree)
-    :handler #'%worktree-backend-handler
-    :capabilities (list :operations '(:worktree) :isolation-level :l2)))
+  (%register-backend-when-missing service (make-terminal-execution-backend))
+  (%register-backend-when-missing service (make-browser-execution-backend))
+  (%register-backend-when-missing service (make-computer-execution-backend))
+  (%register-backend-when-missing service (make-worktree-execution-backend))
   (%register-backend-when-missing service (make-local-process-execution-backend))
   service)
 
@@ -636,7 +647,9 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
                                      (run-code-config (make-run-code-config))
                                      (worktree-config (make-worktree-config))
                                      browser-adapter computer-use-adapter
-                                     execution-service security-manager)
+                                     execution-service security-manager
+                                     (register-backends t)
+                                     (close-execution-service-p t))
   "Create an ADVANCED-EXECUTION service bundle for a runtime workspace."
   (check-type terminal-config terminal-config)
   (check-type run-code-config run-code-config)
@@ -672,7 +685,16 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
       (error 'invalid-execution-config
              :reason (format nil "Computer-use adapter must be a COMPUTER-USE-ADAPTER, got ~S."
                              computer)))
-    (%register-advanced-backends effective-service)
+    (unless (member register-backends '(t nil) :test #'eq)
+      (error 'invalid-execution-config
+             :reason (format nil "Register-backends must be T or NIL, got ~S."
+                             register-backends)))
+    (unless (member close-execution-service-p '(t nil) :test #'eq)
+      (error 'invalid-execution-config
+             :reason (format nil "Close-execution-service-p must be T or NIL, got ~S."
+                             close-execution-service-p)))
+    (when register-backends
+      (%register-advanced-backends effective-service))
     (make-instance 'advanced-execution
                    :workspace-root root
                    :workspace-directory directory
@@ -693,7 +715,8 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
                    :browser-adapter browser
                    :computer-use-adapter computer
                    :execution-service effective-service
-                   :security-manager effective-security-manager)))
+                   :security-manager effective-security-manager
+                   :close-execution-service-p close-execution-service-p)))
 
 (defun advanced-execution-close (execution)
   "Close terminal sessions, active browser session, and mark EXECUTION closed."
@@ -709,7 +732,8 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
     (ailh-kernel:with-cleanup-errors-ignored
        (terminal-manager-close-all
                     (advanced-execution-terminal-manager execution)))
-    (when (advanced-execution-execution-service execution)
+    (when (and (%advanced-execution-close-execution-service-p execution)
+               (advanced-execution-execution-service execution))
       (ailh-kernel:with-cleanup-errors-ignored
        (close-execution-service (advanced-execution-execution-service execution))))
     (setf (%advanced-execution-closed-p execution) t))

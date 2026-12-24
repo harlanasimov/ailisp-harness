@@ -636,6 +636,48 @@ core plugins and reuse one template across capabilities.
 | AP3-03 | Verify plugin contribution end to end: plugins contribute tools, prompt sections, skills, and providers into scoped registries; agents resolve them without manual context injection. | P1 | M | AP1-05, AP2-03 | Agent-visible contributions change when plugins start/stop; different agent scopes remain isolated; existing M19/M24 tests pass. | Done |
 | AP3-04 | Add replacement and rollback tests for pilot plugins: profile patch swaps model provider, skills, observability sink; failure rolls back; consumers observe the new provider or explicit error. | P1 | M | AP3-02, AP3-03 | Replace, rollback, disable, and re-enable paths are covered; no leaked resources; diagnostics identify active provider. | Done |
 
+Delivered AP4-02:
+
+- Replaced the transitional runtime capability wrapper descriptors with domain
+  protected core plugins: `:core/security-manager` (`ailh-security`) publishes
+  `:security-manager`, `:security-policy`, `:policy-service`, `:policy`,
+  `:capability-service`, `:capability-token`, `:approval-service`, `:approval`,
+  `:audit-service`, and `:security-audit`, with bounded in-memory
+  `security-audit-service`, configurable approval policy/timeout, runtime
+  `:security-manager` bridge, context binding, health, and diagnostics. Policy,
+  approval, capability, and audit decisions remain fail-closed through the
+  existing decision pipeline.
+- Added protected execution core plugins: `:core/execution-usage-ledger`
+  (`ailh-execution-core`) publishes `:execution-usage-ledger` and context key
+  `:ailh-execution-core/usage-ledger`; `:core/execution-service` requires
+  `:security-manager` and `:execution-usage-ledger`, wires optional
+  `:security-audit` and approval settings, publishes `:execution-service`, and
+  bridges the runtime capability; `:core/execution` (`ailh-execution-adapters`)
+  provides `:execution` over the shared service with backend auto-registration
+  disabled.
+- Added five protected execution backend provider plugins in
+  `ailh-execution-adapters`: `:provider/execution-local-process`,
+  `:provider/execution-terminal`, `:provider/execution-browser`,
+  `:provider/execution-computer`, and `:provider/execution-worktree`. Each
+  publishes its own protected `:execution-backend-*` contract, requires
+  `:execution-service`, registers/replaces its backend, and restores or
+  unregisters it on stop/rollback; disabling a provider fails operations closed
+  with `execution-backend-unavailable`.
+- Expanded protected contracts by ten (capability/audit 4, execution ledger 1,
+  execution backend providers 5) to 23 total and service contracts to 42
+  (`active=40`, `reserved=0`, `planned=2`). Expanded the built-in catalog to 30
+  descriptors and `:core-base` to 22 rows; `:core-tools` and `:core-execution`
+  include the ledger, execution service, backend providers, and execution
+  facade so bundles start without missing services.
+- Added `t/plugins/security-execution-plugin-tests.lisp` (suite
+  `:ailh-security-execution-plugins`) covering catalog/config/protection
+  validation, untrusted external backend rejection, service lifecycle,
+  policy/approval/capability/audit enforcement, execution service + ledger +
+  runtime capability integration, provider stop/restart restoration, disabled
+  provider fail-closed behavior, and clean shutdown. Existing security,
+  execution, tool, bootstrap, replacement, storage, M24, and architecture
+  suites remain compatible.
+
 Delivered AP4-01:
 
 - Added domain core plugins and service contracts for content/artifact stores
@@ -793,7 +835,7 @@ Recommended migration waves:
 | ID | Task | Priority | Size | Depends on | Acceptance criteria | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | AP4-01 | Wrap session, persistence, projections, and content/artifact stores as core plugins and services; make storage backends replaceable provider plugins; preserve session format, replay, fork, and export. | P1 | L | AP3 | Session lifecycle and replay tests pass; at least memory/file/provider backends can be selected in a tree; resources dispose cleanly. | Done |
-| AP4-02 | Wrap security and execution as protected core plugins: policy, approval, capability tokens, audit, usage ledger, and execution backend providers; preserve fail-closed behavior. | P0 | L | AP3 | Untrusted plugins cannot bypass approval, sandbox, capability, or execution boundaries; security and execution suites pass. | Planned |
+| AP4-02 | Wrap security and execution as protected core plugins: policy, approval, capability tokens, audit, usage ledger, and execution backend providers; preserve fail-closed behavior. | P0 | L | AP3 | Untrusted plugins cannot bypass approval, sandbox, capability, or execution boundaries; security and execution suites pass. | Done |
 | AP4-03 | Wrap context and system-prompt assembly as core plugins: prompt section registry, workspace instructions, token budgets, compaction, and artifacts with scoped contributions. | P1 | M | AP4-01, AP2 | Existing context tests pass; agent-scoped prompt contributions apply and unwind; effective prompt diagnostics remain compatible. | Planned |
 | AP4-04 | Wrap tools, guarded execution pipeline, builtin tools, and MCP/LSP integration as core/integration plugins; preserve bundle gating, permissions, and cleanup. | P1 | L | AP4-02, AP4-03 | Tool execution, approval, MCP/LSP, and bundle tests pass; tool contributions are scoped; failed servers remain isolated. | Planned |
 | AP4-05 | Wrap agent registry, agent loop, agent lifecycle, pause/resume, checkpoints, and recovery as core plugins while keeping `agent-protocol` stable for consumers. | P1 | L | AP4-01, AP4-02, AP4-03, AP4-04 | Agent lifecycle tests pass; a mock/alternate agent loop can be mounted; consumers do not construct concrete agent classes directly. | Planned |

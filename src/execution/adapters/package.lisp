@@ -1,5 +1,29 @@
 (defpackage #:ailh-execution-adapters
   (:use #:cl)
+  (:import-from #:ailh-kernel
+                #:harness-error
+                #:+ailisp-harness-version+
+                #:context
+                #:context-get
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-config
                 #:config-default-value
                 #:config-schema-domain-keys
@@ -34,6 +58,7 @@
                 #:tool-process-result-stderr-truncated-p)
   (:import-from #:ailh-security
                 #:security-manager
+                #:security-manager-name
                 #:default-security-manager)
   (:import-from #:ailh-execution-core
                 #:advanced-execution-error
@@ -43,6 +68,8 @@
                 #:advanced-computer-use-adapter-error
                 #:advanced-worktree-error
                 #:execution-service
+                #:execution-service-name
+                #:execution-service-backends
                 #:make-execution-service
                 #:make-default-execution-profile
                 #:make-execution-request
@@ -53,8 +80,11 @@
                 #:execution-service-security-manager
                 #:execute-with-service
                 #:execution-result-value
+                #:execution-backend
                 #:execution-backend-id
                 #:execution-service-health
+                #:execution-service-closed-p
+                #:execution-service-unregister-backend
                 #:close-execution-service)
   (:import-from #:ailh-platform
                 #:make-lock
@@ -213,4 +243,24 @@ adapters consume the final decision and constraints.")
    #:advanced-execution-browser-action
    #:advanced-execution-computer-action
    #:advanced-execution-close
-   #:advanced-execution-report))
+   #:advanced-execution-report
+   ;; Core execution plugin and backend provider plugins
+   #:+execution-advanced-service-contract-version+
+   #:+execution-backend-provider-service-contract-version+
+   #:make-terminal-execution-backend
+   #:make-browser-execution-backend
+   #:make-computer-execution-backend
+   #:make-worktree-execution-backend
+   #:execution-core-plugin
+   #:make-execution-core-plugin
+   #:execution-backend-provider-plugin
+   #:local-process-backend-provider-plugin
+   #:terminal-backend-provider-plugin
+   #:browser-backend-provider-plugin
+   #:computer-backend-provider-plugin
+   #:worktree-backend-provider-plugin
+   #:make-execution-local-process-backend-plugin
+   #:make-execution-terminal-backend-plugin
+   #:make-execution-browser-backend-plugin
+   #:make-execution-computer-backend-plugin
+   #:make-execution-worktree-backend-plugin))

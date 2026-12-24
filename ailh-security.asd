@@ -12,5 +12,6 @@
    (:file "model")
    (:file "capability")
    (:file "approval")
-   (:file "pipeline"))
+   (:file "pipeline")
+   (:file "plugin"))
 )

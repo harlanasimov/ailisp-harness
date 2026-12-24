@@ -463,3 +463,8 @@ Return true when all tests pass."
     (unless success
       (error "FiveAM suite ~S failed." suite))
     t))
+
+
+(def-suite :ailh-security-execution-plugins
+  :in :ailh
+  :description "Protected security and execution core plugin tests.")

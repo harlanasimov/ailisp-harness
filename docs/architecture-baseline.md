@@ -45,17 +45,18 @@ profile plugin tree (ADR-0159), host mode composition (ADR-0160), the
 protected service contracts (ADR-0161), fail-fast boot diagnostics
 (ADR-0162), the finalized canonical service contract inventory
 (ADR-0163), the pilot core plugins/template (ADR-0164), scoped agent
-contribution resolution (ADR-0165), and storage core plugins/provider backends
-(ADR-0166) from the current production tree:
+contribution resolution (ADR-0165), storage core plugins/provider backends
+(ADR-0166), and protected security/execution core plugins (ADR-0167) from the
+current production tree:
 
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Package dependency edges | 214 |
+| Package dependency edges | 215 |
 | Package dependency cycles | 0 |
-| Total exported symbols | 5683 |
-| Production Lisp source files | 429 |
-| Production Lisp source | 117083 |
+| Total exported symbols | 5725 |
+| Production Lisp source files | 432 |
+| Production Lisp source | 118533 |
 
 ## 3. Per-package export counts
 
@@ -68,21 +69,21 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-llm` | 428 |
 | `ailh-kernel` | 420 |
 | `ailh-persistence` | 390 |
-| `ailh-execution-core` | 365 |
+| `ailh-execution-core` | 372 |
 | `ailh-agent` | 266 |
 | `ailh-control` | 224 |
 | `ailh-tools` | 218 |
 | `ailh-services` | 190 |
 | `ailh-platform` | 180 |
 | `ailh-integrations` | 175 |
+| `ailh-security` | 175 |
 | `ailh-session` | 167 |
-| `ailh-security` | 159 |
 | `ailh-agent-lifecycle` | 158 |
 | `ailh-runtime` | 154 |
 | `ailh-transport` | 151 |
+| `ailh-execution-adapters` | 149 |
 | `ailh-boot` | 137 |
 | `ailh-content` | 130 |
-| `ailh-execution-adapters` | 130 |
 | `ailh-context` | 125 |
 | `ailh-observability` | 105 |
 | `ailh-workflow` | 102 |
@@ -387,7 +388,7 @@ Latest baseline (refreshed at AP4-01; originally captured at AP0-03):
 | Metric | Baseline |
 | --- | --- |
 | Production packages | 38 |
-| Production package edges | 214 |
+| Production package edges | 215 |
 | Production package cycles | 0 |
 | Protocol packages | 10 |
 | Host/application packages | 8 |
@@ -398,12 +399,12 @@ Latest baseline (refreshed at AP4-01; originally captured at AP0-03):
 | Plugin package cycles | 0 |
 | Plugin manifest cycles | 0 |
 | Forbidden boundary violations | 0 |
-| Service contracts | 32 (25 active, 5 reserved, 2 planned) |
+| Service contracts | 42 (40 active, 0 reserved, 2 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5683 |
-| Production Lisp source files | 429 |
-| Production Lisp source lines | 117083 |
+| Total exported symbols | 5725 |
+| Production Lisp source files | 432 |
+| Production Lisp source lines | 118533 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -526,6 +527,24 @@ The file persistence provider uses file-backed state/checkpoint/definition/
 outbox/inbox/idempotency/reconciliation stores while its event store remains
 memory-backed; runtime/host direct storage construction remains a transitional
 compatibility fallback until AP5-01.
+
+AP4-02 adds `src/security/plugin.lisp`, `src/execution/core/plugin.lisp`,
+`src/execution/adapters/plugin.lisp`, and
+`t/plugins/security-execution-plugin-tests.lisp` (suite
+`:ailh-security-execution-plugins`). The security manager, policy, approval,
+capability-token, audit, execution usage ledger, execution service, advanced
+execution, and five execution backend providers are now built-in protected
+core plugins; protected contracts grow to 23 and service contracts to 42
+(40 active, 0 reserved, 2 planned). The production graph grows by one package
+edge (38 packages, 215 edges, 0 cycles, execution-adapters now imports the
+kernel plugin API) with exports 5725 across 432 production source files and
+118533 production lines (`ailh-security` 159 to 175, `ailh-execution-core` 365
+to 372, `ailh-execution-adapters` 130 to 149). `:core-base` expands to 22 rows
+and the built-in catalog to 30 descriptors; boundary and service-contract
+violations remain 0. Fail-closed policy, approval, capability, audit,
+execution-ledger, and backend-provider behavior is covered by the new suite;
+direct runtime/host construction of security, execution, and backend services
+remains a transitional compatibility fallback until AP5-01.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

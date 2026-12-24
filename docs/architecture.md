@@ -1571,7 +1571,7 @@ session, or workflow logic.
   (distinct from external `plugin.sexp` descriptors), core bundles
   (`:core-base`, `:core-context`, `:core-storage`, `:core-tools`,
   `:core-execution`, `:core-model`, `:core-observability`, `:core-skills`,
-  `:core-providers`),
+  `:core-providers`; `:core-base` has twenty-two rows after AP4-02),
   dependency-ordered bundle assembly
   (`core-plugin-bundle-assembly`/`assemble-core-plugin-bundles`), duplicate
   detection, and `core-plugin-catalog-report` compatibility/conflict
@@ -1607,6 +1607,21 @@ session, or workflow logic.
   profile rows with `:replace t`, and protected session/persistence backend
   providers require `:session-persistence` permission and explicit
   `:trusted-plugins` authorization for external implementations.
+  AP4-02 (ADR-0167) moves the transitional runtime security/execution capability
+  factories to domain core plugins: `:core/security-manager` (`ailh-security`)
+  provides `:security-manager`, `:security-policy`, `:policy-service`,
+  `:policy`, `:capability-service`, `:capability-token`, `:approval-service`,
+  `:approval`, `:audit-service`, and `:security-audit` with an in-memory
+  bounded audit sink and decision pipeline; `:core/execution-usage-ledger`
+  provides `:execution-usage-ledger`; `:core/execution-service` requires the
+  protected security manager and usage ledger and publishes `:execution-service`;
+  `:core/execution` (`ailh-execution-adapters`) provides the advanced execution
+  facade over the shared service; and five protected backend provider plugins
+  (`:provider/execution-local-process`, `:provider/execution-terminal`,
+  `:provider/execution-browser`, `:provider/execution-computer`,
+  `:provider/execution-worktree`) register their backends into the execution
+  service and restore/unregister them on stop/rollback. `:core-base` expands
+  to twenty-two rows, and the built-in catalog has thirty descriptors.
 - Protected service contracts and trust metadata (ADR-0161) live in
   `src/boot/service-protection.lisp` for security, execution, approval,
   policy, and session persistence. Built-in core descriptors declare their
@@ -1614,8 +1629,11 @@ session, or workflow logic.
   a declared permission and explicit additive profile `:trusted-plugins`
   authorization. AP4-01 adds protected storage provider contracts
   `:session-backend-provider` and `:persistence-backend-provider` under the
-  same category/permission; the protected catalog now contains thirteen
-  contracts. Profile composition, `bootstrap-activate-plugin-tree`, and
+  same category/permission. AP4-02 adds protected capability/audit contracts
+  (`:capability-service`, `:capability-token`, `:audit-service`,
+  `:security-audit`) and execution contracts (`:execution-usage-ledger` and five
+  `:execution-backend-*` provider contracts); the protected catalog now contains
+  twenty-three contracts. Profile composition, `bootstrap-activate-plugin-tree`, and
   legacy `bootstrap-load-plugins` validate protected contracts/row bindings
   before loading, pass `:trusted-p` to the loader, expose `:trusted-plugins`
   and service-binding `:protected-p`/`:required-permission` in tree/effective

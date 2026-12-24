@@ -5,7 +5,25 @@
                 #:+ailisp-harness-version+
                 #:context
                 #:context-get
-                #:context-set)
+                #:context-set
+                #:context-remove
+                #:context-has-p
+                #:plugin
+                #:plugin-id
+                #:plugin-config-spec
+                #:plugin-initialize
+                #:plugin-start
+                #:plugin-stop
+                #:plugin-dispose
+                #:plugin-health
+                #:make-config-spec
+                #:plugin-config-value
+                #:plugin-register-effect
+                #:plugin-provide-service
+                #:diagnostics-emit
+                #:current-kernel
+                #:kernel-service-registry
+                #:service-registry-resolve)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -34,6 +52,8 @@
                 #:security-decision-result-correlation-id
                 #:security-decision-result-audit-record
                 #:security-audit-record-data
+                #:security-audit-service
+                #:security-audit-service-sink
                 #:security-manager-name)
   (:documentation "Unified execution backend protocol, profiles, requests, results, execution service, and fail-closed authorization enforcement.
 
@@ -417,4 +437,12 @@ they must not resolve identity or evaluate authorization/trust/governance policy
    ;; Context injection
    #:+execution-service-context-key+
    #:install-execution-service
-   #:context-execution-service))
+   #:context-execution-service
+   ;; Core execution plugins and service contracts
+   #:+execution-service-contract-version+
+   #:+execution-usage-ledger-service-contract-version+
+   #:+execution-usage-ledger-context-key+
+   #:execution-usage-ledger-core-plugin
+   #:make-execution-usage-ledger-core-plugin
+   #:execution-service-core-plugin
+   #:make-execution-service-core-plugin))

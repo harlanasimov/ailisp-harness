@@ -19,4 +19,5 @@
                (:file "remote-message")
                (:file "remote-channel")
                (:file "remote-backend")
-               (:file "service")))
+               (:file "service")
+               (:file "plugin")))

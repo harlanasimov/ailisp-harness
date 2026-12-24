@@ -29,17 +29,24 @@ Related documents:
 | Session backend provider | `ailh-session` | `session-memory-backend-plugin` / `make-session-memory-backend-plugin`; `session-file-backend-plugin` / `make-session-file-backend-plugin` | `:provider/session-memory`, `:provider/session-file` | `:core-base`, `:core-storage` | `:session-backend-provider` (protected) | — | `:directory`, `:checksum-p` (file provider) |
 | Persistence service | `ailh-persistence` | `persistence-core-plugin` / `make-persistence-core-plugin` | `:core/persistence` | `:core-base`, `:core-storage` | `:persistence-service` | `:ailh-persistence/service` | — |
 | Persistence backend provider | `ailh-persistence` | `persistence-memory-backend-plugin` / `make-persistence-memory-backend-plugin`; `persistence-file-backend-plugin` / `make-persistence-file-backend-plugin` | `:provider/persistence-memory`, `:provider/persistence-file` | `:core-base`, `:core-storage` | `:persistence-backend-provider` (protected) | — | `:directory` (file provider) |
+| Security core | `ailh-security` | `security-core-plugin` / `make-security-core-plugin` | `:core/security-manager` | `:core-base`, `:core-tools`, `:core-execution` | `:security-manager`, `:security-policy`, `:policy-service`, `:policy`, `:capability-service`, `:capability-token`, `:approval-service`, `:approval`, `:audit-service`, `:security-audit` (protected) | `:ailh-security/manager` (plus runtime `:security-manager` bridge) | `:manager-name`, `:audit-max-records`, `:approval-policy`, `:approval-timeout` |
+| Execution usage ledger | `ailh-execution-core` | `execution-usage-ledger-core-plugin` / `make-execution-usage-ledger-core-plugin` | `:core/execution-usage-ledger` | `:core-base`, `:core-tools`, `:core-execution` | `:execution-usage-ledger` (protected) | `:ailh-execution-core/usage-ledger` | `:limits`, `:default-limits`, `:max-records` |
+| Execution service | `ailh-execution-core` | `execution-service-core-plugin` / `make-execution-service-core-plugin` | `:core/execution-service` | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service` (protected) | `:ailh-execution-core/service` (plus runtime `:execution-service` bridge) | `:name`, `:approval-policy`, `:approval-timeout` |
+| Execution backend providers | `ailh-execution-adapters` | `execution-backend-provider-plugin` subclasses / `make-execution-local-process-backend-plugin`, `make-execution-terminal-backend-plugin`, `make-execution-browser-backend-plugin`, `make-execution-computer-backend-plugin`, `make-execution-worktree-backend-plugin` | `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` | `:core-base`, `:core-tools`, `:core-execution` | corresponding protected `:execution-backend-*` service | — | — |
+| Advanced execution | `ailh-execution-adapters` | `execution-core-plugin` / `make-execution-core-plugin` | `:core/execution` | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected) | runtime `:execution` bridge | `:workspace-root`, `:workspace-directory` |
 
 AP3-02 preserved the original ten `:core-base` rows at delivery. AP4-01 extends
 `:core-base` to sixteen rows by replacing the content/attachment descriptors
 with domain plugins and adding session/persistence core plugins and memory
-backend providers. Pilot bundles remain opt-in (`:core-observability`,
+backend providers. AP4-02 extends `:core-base` to twenty-two rows with the
+protected security, execution usage-ledger, execution-service, and execution
+backend provider plugins. Pilot bundles remain opt-in (`:core-observability`,
 `:core-skills`, `:core-providers`), and storage-only composition is available
 through `:core-storage`. Rows can be disabled (`:disabled t`) or replaced
 (`:replace t`) using normal profile/patch rules; replace a memory provider row
 with its file provider row and an absolute `:directory` to select file storage.
 
-### 1.1 Replaceable storage backend pattern (AP4-01)
+### 1.1 Replaceable storage and execution backend provider pattern (AP4-01/AP4-02)
 
 Storage core plugins declare the public domain service (`:content-store`,
 `:attachment-store`, `:session-persistence`/`:session-backend`,
@@ -53,6 +60,20 @@ through config specs and fail closed when a required directory is absent;
 session/persistence backend provider contracts are protected with the
 `:session-persistence` permission. Core plugin scope effects restore context
 keys and unregister runtime capability bridges on stop/rollback.
+
+AP4-02 applies the same provider pattern to execution with multiple protected
+backend contracts (one per backend: local-process, terminal, browser, computer,
+worktree) because every backend is active simultaneously. Each backend provider
+plugin requires the protected `:execution-service`, registers/replaces its
+backend in that service, publishes its own backend service, and restores or
+unregisters the backend on stop/rollback. The advanced `:core/execution` plugin
+constructs the terminal/browser/worktree facade over the shared execution
+service with backend auto-registration disabled, so disabling a backend provider
+makes its operations fail closed with `execution-backend-unavailable` instead of
+silently falling back. The security core plugin publishes policy, approval,
+capability-token, and audit contracts from one protected descriptor with
+`:security`, `:policy`, and `:approval` permissions; external providers of any
+new protected contract require explicit `:trusted-plugins` authorization.
 
 ## 2. Implementation checklist
 
@@ -166,9 +187,11 @@ row without editing consumers.
 - Preserve existing service IDs, contract versions, context keys, runtime
   capability IDs, and error/diagnostic fields; add compatibility bridges rather
   than reverse dependencies.
-- `:core-base` is the default bundle; AP3-02 kept its original ten rows and
-  AP4-01 expanded it with the storage core/provider rows. Opt-in bundles remain
-  additive and can be selected alongside `:core-base` without duplicate rows.
+- `:core-base` is the default bundle; AP3-02 kept its original ten rows, AP4-01
+  expanded it with the storage core/provider rows (sixteen rows), and AP4-02
+  expanded it with protected security/execution core and backend provider rows
+  (twenty-two rows). Opt-in bundles remain additive and can be selected
+  alongside `:core-base` without duplicate rows.
 - External replacement of a built-in row requires `:replace t`; protected
   contracts additionally require manifest permissions and explicit profile
   `:trusted-plugins` authorization (ADR-0161).

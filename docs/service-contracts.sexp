@@ -131,10 +131,10 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:security)
-   :notes "Protected security manager contract owned by ailh-security.")
+   :notes "Protected security core plugin manager contract; also exposes policy, approval, capability, and audit services.")
   (:id :security-policy
    :contract-version "1.0"
-   :status :reserved
+   :status :active
    :kind :core-service
    :category :policy
    :owner-system "ailh-security"
@@ -151,10 +151,10 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:policy)
-   :notes "Protected security policy contract; exposed by the security core plugin.")
+   :notes "Protected security policy engine contract; exposed by the protected security core plugin.")
   (:id :policy-service
    :contract-version "1.0"
-   :status :reserved
+   :status :active
    :kind :core-service
    :category :policy
    :owner-system "ailh-security"
@@ -170,10 +170,10 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:policy)
-   :notes "Protected policy evaluation service contract.")
+   :notes "Protected policy evaluation service contract backed by the security manager.")
   (:id :policy
    :contract-version "1.0"
-   :status :reserved
+   :status :active
    :kind :core-service
    :category :policy
    :owner-system "ailh-security"
@@ -192,7 +192,7 @@
    :notes "Protected policy contract evaluated by the security manager.")
   (:id :approval-service
    :contract-version "1.0"
-   :status :reserved
+   :status :active
    :kind :core-service
    :category :approval
    :owner-system "ailh-security"
@@ -208,10 +208,10 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:approval)
-   :notes "Protected approval coordination service contract.")
+   :notes "Protected approval coordination pipeline contract.")
   (:id :approval
    :contract-version "1.0"
-   :status :reserved
+   :status :active
    :kind :core-service
    :category :approval
    :owner-system "ailh-security"
@@ -227,7 +227,83 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:approval)
-   :notes "Protected approval gate contract.")
+   :notes "Protected approval gate contract backed by the decision pipeline.")
+  (:id :capability-service
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :security
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services (:security-manager)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:security)
+   :notes "Protected capability issuance, delegation, validation, and revocation service backed by the security manager.")
+  (:id :capability-token
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :security
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services (:capability-service)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:security)
+   :notes "Protected capability-token validation contract backed by the security manager.")
+  (:id :audit-service
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :security
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services (:security-manager)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:security)
+   :notes "Protected correlated security audit service and bounded sink contract.")
+  (:id :security-audit
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :security
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :context-key nil
+   :required-services (:audit-service)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:security)
+   :notes "Protected security audit record/sink contract.")
   (:id :execution-service
    :contract-version "1.0"
    :status :active
@@ -238,8 +314,8 @@
    :implementation-systems ()
    :provider-plugin :core/execution-service
    :context-key :ailh-execution-core/service
-   :required-services (:security-manager)
-   :optional-services ()
+   :required-services (:security-manager :execution-usage-ledger)
+   :optional-services (:security-audit)
    :consumer-systems ("ailh-builtins" "ailh-orchestration" "ailh-runtime"
                       "ailh-tools")
    :composition-systems ()
@@ -247,7 +323,7 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:execution)
-   :notes "Protected execution service contract; backend adapters live in the execution protocol.")
+   :notes "Protected execution service core plugin contract; consumes the protected security manager, usage ledger, and optional security audit services.")
   (:id :execution
    :contract-version "1.0"
    :status :active
@@ -259,14 +335,128 @@
    :provider-plugin :core/execution
    :context-key nil
    :required-services (:execution-service :security-manager)
-   :optional-services ()
+   :optional-services (:execution-backend-local-process :execution-backend-terminal :execution-backend-browser :execution-backend-computer :execution-backend-worktree)
    :consumer-systems ("ailh-builtins" "ailh-tools")
    :composition-systems ("ailh-runtime")
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
    :protected t
    :permissions (:execution)
-   :notes "Protected advanced execution contract; concrete adapters are provider implementation packages and only host composition may import them.")
+   :notes "Protected advanced execution core plugin contract; backend providers register into the protected execution service and concrete adapters remain implementation packages.")
+  (:id :execution-usage-ledger
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core"
+   :implementation-systems ()
+   :provider-plugin :core/execution-usage-ledger
+   :context-key :ailh-execution-core/usage-ledger
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected execution usage-ledger and backend budget service contract.")
+  (:id :execution-backend-local-process
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core"
+   :implementation-systems ("ailh-execution-adapters")
+   :provider-plugin :provider/execution-local-process
+   :context-key nil
+   :required-services (:execution-service)
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected local-process execution backend provider contract.")
+  (:id :execution-backend-terminal
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core"
+   :implementation-systems ("ailh-execution-adapters")
+   :provider-plugin :provider/execution-terminal
+   :context-key nil
+   :required-services (:execution-service)
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected terminal execution backend provider contract.")
+  (:id :execution-backend-browser
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core"
+   :implementation-systems ("ailh-execution-adapters")
+   :provider-plugin :provider/execution-browser
+   :context-key nil
+   :required-services (:execution-service)
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected browser execution backend provider contract.")
+  (:id :execution-backend-computer
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core"
+   :implementation-systems ("ailh-execution-adapters")
+   :provider-plugin :provider/execution-computer
+   :context-key nil
+   :required-services (:execution-service)
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected computer-use execution backend provider contract.")
+  (:id :execution-backend-worktree
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-core"
+   :interface-system "ailh-execution-core"
+   :implementation-systems ("ailh-execution-adapters")
+   :provider-plugin :provider/execution-worktree
+   :context-key nil
+   :required-services (:execution-service)
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected worktree execution backend provider contract.")
   (:id :tool-registry
    :contract-version "1.0"
    :status :active
