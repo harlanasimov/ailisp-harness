@@ -7,6 +7,8 @@
                 #:kernel
                 #:kernel-root-scope
                 #:kernel-service-registry
+                #:make-kernel-snapshot
+                #:kernel-snapshot-plugin-states
                 #:context
                 #:plugin-descriptor-id)
   (:import-from #:ailh-boot
@@ -16,6 +18,8 @@
                 #:bootstrap-host-kernel
                 #:bootstrap-host-core-catalog
                 #:bootstrap-host-profile-path
+                #:bootstrap-host-effective-profile
+                #:bootstrap-host-profile-plugin-tree
                 #:bootstrap-host-composition
                 #:bootstrap-host-plugin-directories
                 #:bootstrap-host-state

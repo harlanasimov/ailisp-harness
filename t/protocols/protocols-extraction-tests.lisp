@@ -54,3 +54,57 @@
                      :capabilities '())))
       (is (not (getf response :ok)))
       (is (eq :no-host (getf (getf response :error) :code))))))
+
+;;; AP5-03 bootstrap-host entrypoints and Emacs default bridge
+
+(test ap5-protocol-adapters-and-default-bridge-route-through-bootstrap-host
+  (let* ((profile (make-headless-profile :id "ap5-protocol-profile"))
+         (host (headless-profile-bootstrap-host profile)))
+    (unwind-protect
+         (progn
+           (let ((adapter (make-control-adapter :bootstrap-host host)))
+             (is (typep adapter 'ailh-protocols:control-adapter))
+             (is (= +control-protocol-version+
+                    (getf (ailh-protocols:control-adapter-capabilities adapter)
+                          :protocol-version))))
+           (let ((sdk (make-sdk-server :bootstrap-host host))
+                 (acp (make-acp-server :bootstrap-host host)))
+             (is (typep sdk 'ailh-protocols:sdk-server))
+             (is (typep acp 'ailh-protocols:acp-server)))
+           (signals ailh-protocols:protocol-adapter-error
+             (make-control-adapter :host (make-control-host)
+                                   :bootstrap-host host))
+           (signals ailh-protocols:protocol-adapter-error
+             (make-sdk-server :service (make-control-host)
+                              :bootstrap-host host))
+           (signals ailh-protocols:protocol-adapter-error
+             (make-acp-server :service (make-control-host)
+                              :bootstrap-host host))
+           (unwind-protect
+                (progn
+                  (is (eq host
+                          (ailh-protocols:protocol-install-bootstrap-host host)))
+                  (let ((caps
+                          (ailh-protocols:protocol-control-default-call
+                           "capabilities")))
+                    (is (getf caps :ok))
+                    (is (= +control-protocol-version+
+                           (getf (getf caps :result) :protocol-version))))
+                  (let ((created
+                          (ailh-protocols:protocol-control-default-call
+                           :session/create '(:id "ap5-bridge-session"))))
+                    (is (getf created :ok))
+                    (let ((listed
+                            (ailh-protocols:protocol-control-default-call
+                             :session/list '(:id "ap5-bridge-session"))))
+                      (is (getf listed :ok))
+                      (is (= 1 (length (getf listed :result)))))))
+             (ailh-protocols:protocol-clear-bootstrap-host))
+           (is (eq :no-host
+                   (getf (getf (let ((ailh-control:*control-host* nil))
+                                 (ailh-protocols:protocol-control-default-call
+                                  :capabilities '()))
+                               :error)
+                         :code))))
+      (ignore-errors (runtime-close (headless-profile-runtime profile)))
+      (ignore-errors (ailh-boot:bootstrap-shutdown host)))))

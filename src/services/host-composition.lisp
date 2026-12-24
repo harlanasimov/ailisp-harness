@@ -44,6 +44,84 @@ resolve plugin-provided core services through their service contracts."
                  (when mcp-sampling-model
                    (list :mcp-sampling-model mcp-sampling-model)))))
 
+(defun %host-service-provider-rows (plugin-states)
+  (mapcar (lambda (state)
+            (list :plugin-id (getf state :id)
+                  :status (getf state :status)
+                  :service-providers (copy-tree (getf state :service-providers))
+                  :service-contracts (copy-tree (getf state :service-contracts))))
+          plugin-states))
+
+(defun %host-waiting-reason-rows (plugin-states)
+  (loop for state in plugin-states
+        for waiting = (copy-tree (getf state :waiting-reasons))
+        for degraded = (copy-tree (getf state :degraded-reasons))
+        when (or waiting degraded)
+          collect (list :plugin-id (getf state :id)
+                        :status (getf state :status)
+                        :waiting-reasons waiting
+                        :degraded-reasons degraded)))
+
+(defun %inspect-object-type-name (value)
+  (let ((type (type-of value)))
+    (cond
+      ((symbolp type) (symbol-name type))
+      ((and (consp type) (symbolp (car type))) (symbol-name (car type)))
+      (t "OBJECT"))))
+
+(defun %inspect-safe-value (value &optional (depth 0))
+  "Return a detached printable/wire-safe copy of VALUE for public inspect output.
+
+Opaque objects are represented by a stable type marker without identity or
+memory addresses so repeated inspect calls remain equal and serializable."
+  (when (> depth 64)
+    (return-from %inspect-safe-value "[truncated]"))
+  (cond
+    ((or (null value) (eq value t) (keywordp value)) value)
+    ((stringp value) (copy-seq value))
+    ((numberp value) value)
+    ((characterp value) (string value))
+    ((pathnamep value) (namestring value))
+    ((symbolp value)
+     (intern (string-upcase (symbol-name value)) :keyword))
+    ((consp value)
+     (let ((length (handler-case (list-length value) (error () nil))))
+       (if (and length (<= length 100000))
+           (mapcar (lambda (item) (%inspect-safe-value item (1+ depth)))
+                   value)
+           (format nil "#<LIST>"))))
+    (t (format nil "#<~A>" (%inspect-object-type-name value)))))
+
+(defun %host-environment-inspect-data (host)
+  "Return public inspect/diagnostics data for bootstrap HOST."
+  (let* ((kernel (bootstrap-host-kernel host))
+         (snapshot (and kernel (make-kernel-snapshot kernel)))
+         (plugin-states (and snapshot (kernel-snapshot-plugin-states snapshot)))
+         (plugin-tree (or (bootstrap-host-profile-plugin-tree host)
+                          (bootstrap-plugin-tree host)))
+         (runtime (when (bootstrap-service-bound-p
+                         host +host-runtime-service-id+)
+                    (bootstrap-resolve-service
+                     host +host-runtime-service-id+
+                     :contract-version +host-service-contract-version+)))
+         (effective-profile (copy-tree (bootstrap-host-effective-profile host)))
+         (effective-runtime (and runtime
+                                 (copy-tree (runtime-effective-config runtime)))))
+    (list :plugin-tree (%inspect-safe-value plugin-tree)
+          :service-providers
+          (%inspect-safe-value (%host-service-provider-rows plugin-states))
+          :waiting-reasons
+          (%inspect-safe-value (%host-waiting-reason-rows plugin-states))
+          :effective-config
+          (%inspect-safe-value
+           (list :profile effective-profile
+                 :runtime effective-runtime
+                 :plugin-tree plugin-tree))
+          :health (%inspect-safe-value (bootstrap-host-health host))
+          :diagnostics
+          (%inspect-safe-value
+           (bootstrap-host-diagnostics host :stage :inspect)))))
+
 (defun compose-host-control-host (host auth-token)
   "Compose a control host from HOST's resolved host services."
   (let* ((plane (bootstrap-resolve-service
@@ -56,17 +134,21 @@ resolve plugin-provided core services through their service contracts."
                    host +host-runtime-service-id+
                    :contract-version +host-service-contract-version+))
          (context (bootstrap-host-context host))
-         (factory (and runtime (runtime-make-agent-factory runtime))))
+         (factory (and runtime (runtime-make-agent-factory runtime)))
+         (environment-provider (lambda ()
+                                 (%host-environment-inspect-data host))))
     (if auth-token
         (make-control-host :plane plane
                            :session-backend session-backend
                            :context context
                            :agent-factory factory
+                           :environment-provider environment-provider
                            :auth-token auth-token)
         (make-control-host :plane plane
                            :session-backend session-backend
                            :context context
-                           :agent-factory factory))))
+                           :agent-factory factory
+                           :environment-provider environment-provider))))
 
 (defun %ensure-host-value-service (host service-id value)
   (let ((current

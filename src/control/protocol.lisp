@@ -27,6 +27,8 @@
     :inspect/kernel-contributions
     :inspect/kernel-transactions :inspect/store-sessions
     :inspect/store-session :inspect/agents :inspect/agent-trace
+    :inspect/plugin-tree :inspect/service-providers :inspect/waiting-reasons
+    :inspect/effective-config :inspect/health
     :orchestration/get :orchestration/subagents)
   "Read-only control protocol methods returning snapshots, projections, or diagnostics.")
 

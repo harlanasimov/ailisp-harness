@@ -318,7 +318,11 @@ skip conditions, options, and outputs.
   and approval buffers over the public application service/protocol client
   boundary; see [User guide](docs/user-guide.md).
 - Control services: `serve` (stdio control), `serve socket`, `serve acp`,
-  `serve sdk`; connect over loopback with `remote ...` when needed.
+  `serve sdk`; connect over loopback with `remote ...` when needed. CLI
+  `inspect plugin-tree|service-providers|waiting-reasons|effective-config|health`
+  and `diagnostics` expose bootstrap-host composition and health; Emacs default
+  bridge calls can install a bootstrap host with
+  `ailh-protocols:protocol-install-bootstrap-host`.
 - Details and limitations: [Architecture](docs/architecture.md),
   [Configuration](docs/configuration.md), and
   [Observability](docs/observability.md).

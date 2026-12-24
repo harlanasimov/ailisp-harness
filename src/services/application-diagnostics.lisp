@@ -83,17 +83,35 @@ endpoint."
         data)))
 
 (defun application-service-dump-config-data (service)
-  "Return the effective configuration data dump for SERVICE with bootstrap diagnostics."
+  "Return the effective configuration data dump for SERVICE with bootstrap diagnostics.
+
+The :PLUGIN-TREE entry is the adopted bootstrap-host effective tree when a host
+is available so --dump-config reflects runtime row translation and activation."
   (let* ((profile (application-service-profile service))
          (composition (or (and profile (headless-profile-composition profile))
                           (compose-profile :composition :headless)))
-         (host (and profile (headless-profile-bootstrap-host profile)))
+         (host (application-service-bootstrap-host service))
          (diagnostics (and host
-                           (bootstrap-host-diagnostics host :stage :config-dump))))
-    (append (profile-composition-dump composition)
-            (list :runtime (application-service-runtime-effective-config service))
-            (when diagnostics
-              (list :diagnostics diagnostics)))))
+                           (bootstrap-host-diagnostics host :stage :config-dump)))
+         (runtime-config (application-service-runtime-effective-config service))
+         (base (copy-tree (profile-composition-dump composition)))
+         (effective-tree (or (and host
+                                  (bootstrap-host-profile-plugin-tree host))
+                             (getf base :plugin-tree)))
+         (effective-profile (or (and host (bootstrap-host-effective-profile host))
+                                (getf base :effective))))
+    (let ((safe-tree (%inspect-safe-value effective-tree))
+          (safe-profile (%inspect-safe-value effective-profile)))
+      (setf (getf base :plugin-tree) safe-tree
+            (getf base :effective) safe-profile)
+      (append base
+              (list :runtime runtime-config)
+              (when diagnostics
+                (list :diagnostics (%inspect-safe-value diagnostics)))
+              (list :effective-config
+                    (list :profile safe-profile
+                          :runtime runtime-config
+                          :plugin-tree safe-tree))))))
 
 (defun application-service-dump-schema-data (service)
   "Return the runtime configuration schema data for SERVICE."

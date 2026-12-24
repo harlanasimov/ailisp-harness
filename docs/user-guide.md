@@ -284,7 +284,7 @@ Entry: `./scripts/ailisp-harness [options] COMMAND ...`, the usage of independen
 | `--patch FILE` | Add security profile patch overlay, repeatable (press cwd to parse the relative path and apply it last) |
 | `--composition NAME` | Select built-in profile composition: `headless`, `tui`, `serve` |
 | `--plugin-dir DIR` | The local plug-in repository directory used by the `plugin`/`health` command |
-| `--dump-config` | Output the combined profile layer, effective configuration and runtime configuration |
+| `--dump-config` | Output composed profile layers, effective profile/runtime configuration, bootstrap diagnostics, and the adopted effective plugin tree |
 | `--dump-default-config` | Output a complete dump of the built-in default profile composition |
 | `--dump-config-schema` | Output profile/runtime/bundle configuration schema |
 | `--force` | `plugin add` overwrites the existing plug-in directory |
@@ -378,6 +378,11 @@ ailisp-harness --profile profile.sexp schema dump
 ailisp-harness --profile profile.sexp diagnostics
 ailisp-harness --profile profile.sexp diagnostics report
 ailisp-harness --profile profile.sexp diagnostics summary
+ailisp-harness --profile profile.sexp inspect plugin-tree
+ailisp-harness --profile profile.sexp inspect service-providers
+ailisp-harness --profile profile.sexp inspect waiting-reasons
+ailisp-harness --profile profile.sexp inspect effective-config
+ailisp-harness --profile profile.sexp inspect health
 
 # Profile combination/configuration export (M24)
 ailisp-harness --composition headless --dump-default-config
@@ -1220,6 +1225,7 @@ Requests and responses use a list of properties that can be safely serialized. I
 - `:agent/create/list/get/remove/prompt/steer/followup/cancel`
 - `:approval/list/decide`, `:question/ask/list/answer`
 - `:inspect/kernel`, `:inspect/plugins`, `:inspect/kernel-config`, `:inspect/kernel-config-schema`, `:inspect/kernel-services`, `:inspect/kernel-plugin-states`, `:inspect/kernel-service-graph`, `:inspect/kernel-contributions`, `:inspect/kernel-transactions`, `:inspect/store-sessions`, `:inspect/store-session`, `:inspect/agents`, `:inspect/agent-trace`
+- `:inspect/plugin-tree`, `:inspect/service-providers`, `:inspect/waiting-reasons`, `:inspect/effective-config`, `:inspect/health` (bootstrap-host plugin tree, provider diagnostics, waiting/degraded reasons, effective profile/runtime/tree config, and combined kernel/bootstrap health; also included in `:diagnostics`/`:diagnostics/report`)
 
 Protocol features: local bearer token, event ring buffer and cursor reconnection (if it falls behind, `resync-required` will be returned and the snapshot needs to be taken again), asynchronous operation, approval/question and answer waiting, stdio and TCP transmission that only binds `127.0.0.1`. Can be used directly in Lisp:
 
@@ -1250,7 +1256,7 @@ Commonly used commands:
 - `M-x ailisp-harness-prompt-pending-approvals` (pop up `y-or-n-p` approval one by one)
 - `M-x ailisp-harness-prompt` (send prompt to specified agent)
 
-By default, the public `ailh-protocols:protocol-control-default-call` bridge is called through SLY/SLIME; you can also set `ailisp-harness-protocol-transport-function` to inject a custom protocol transport, or `ailisp-harness-eval-function` to inject a custom evaluator. All inspection commands use protocol methods (`:inspect/*`/`:session/*`) and never call `ailh-control` render forms directly. The default control host needs to be installed in the Lisp image before connecting. Buffer is read-only text, and refresh is triggered by commands (no real-time push).
+By default, the public `ailh-protocols:protocol-control-default-call` bridge is called through SLY/SLIME; you can also set `ailisp-harness-protocol-transport-function` to inject a custom protocol transport, or `ailisp-harness-eval-function` to inject a custom evaluator. All inspection commands use protocol methods (`:inspect/*`/`:session/*`) and never call `ailh-control` render forms directly. Install a bootstrap host in the Lisp image with `(ailh-protocols:protocol-install-bootstrap-host host)` to route default calls through its `:host/control-host-factory` service (clear with `(ailh-protocols:protocol-clear-bootstrap-host)`), or install a direct default control host for legacy callers. Buffer is read-only text, and refresh is triggered by commands (no real-time push).
 
 ## 7. Observation, diagnosis and export
 
@@ -1258,7 +1264,7 @@ By default, the public `ailh-protocols:protocol-control-default-call` bridge is 
 
 - **Search**: Linear search for text in a single session event. The default is case insensitivity. `--case-sensitive` and `--limit` are available.
 - **Error code**: `ailisp-harness errors` or control methods `:errors` / `:inspect/error-codes` return a structured reference of control/provider/CLI exit codes; see [error-codes.md](./error-codes.md) for a full description.
-- **Diagnostics report**: `ailisp-harness --profile ... diagnostics report` summarizes runtime/implementation version, protocol version, health status, capabilities, diagnostic summary and error codes; `diagnostics summary` shows MCP server readiness and web fetch/search readiness/degradation reasons in readable text, and `run`/`chat` print startup `[diagnostic]` warnings for degraded components.
+- **Diagnostics report**: `ailisp-harness --profile ... diagnostics report` summarizes runtime/implementation version, protocol version, health status, capabilities, diagnostic summary and error codes; `diagnostics summary` shows MCP server readiness and web fetch/search readiness/degradation reasons in readable text, and `run`/`chat` print startup `[diagnostic]` warnings for degraded components. Diagnostics and `inspect` expose the bootstrap-host plugin tree, service providers, waiting/degraded reasons, effective config, and combined health without breaking existing wire keys.
 - **OTLP export**: `export otlp` or `otlp-export-session-handle` sends the event log to the OTLP/HTTP JSON endpoint in batches (resource/scope/logRecords, the event body is a standard S-expression, with event type/serial number/session/turn/step attributes); 2xx is considered successful, and `otlp-export-error` is thrown on failure. By default curl is used, which injects `http-transport`.
 - See [observability.md](./observability.md) for detailed instructions.
 

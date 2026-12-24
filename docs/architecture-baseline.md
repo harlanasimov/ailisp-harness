@@ -52,8 +52,9 @@ plugins (ADR-0169), agent registry/loop/lifecycle core plugins (ADR-0170), and
 workflow/orchestration/skills/scheduler/subagent core plugins (ADR-0171), and
 per-agent scope/context isolation, presets, and disposal (ADR-0172), the
 host runtime composition/service-resolution cutover (ADR-0173), and the
-application service facade/adapter split (ADR-0174) from
-the current production tree:
+application service facade/adapter split (ADR-0174), and the bootstrap-host
+entrypoints and public inspect/diagnostics change (ADR-0175) from the current
+production tree:
 
 | Metric | Baseline |
 | --- | --- |
@@ -78,7 +79,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-execution-core` | 372 |
 | `ailh-agent` | 282 |
 | `ailh-tools` | 227 |
-| `ailh-control` | 224 |
+| `ailh-control` | 229 |
 | `ailh-services` | 190 |
 | `ailh-integrations` | 187 |
 | `ailh-platform` | 180 |
@@ -103,7 +104,7 @@ Export counts come from the production `src/**/package.lisp` `defpackage`
 | `ailh-builtins` | 59 |
 | `ailh-skills` | 58 |
 | `ailh-llm-providers` | 56 |
-| `ailh-protocols` | 45 |
+| `ailh-protocols` | 47 |
 | `ailh-json` | 39 |
 | `ailh-product-adapter` | 38 |
 | `ailh-ir` | 32 |
@@ -409,9 +410,9 @@ Latest baseline (refreshed at AP5-02; originally captured at AP0-03):
 | Service contracts | 55 (55 active, 0 reserved, 0 planned) |
 | Service contract dependency cycles | 0 |
 | Service contract boundary violations | 0 |
-| Total exported symbols | 5888 |
+| Total exported symbols | 5895 |
 | Production Lisp source files | 450 |
-| Production Lisp source lines | 124452 |
+| Production Lisp source lines | 124782 |
 
 AP1-01 adds six kernel service-injection reader exports (`plugin`/`plugin-info`/
 `plugin-descriptor` required and optional declarations) and the
@@ -676,6 +677,24 @@ service contracts remain 55 (55 active, 0 reserved, 0 planned) with 23
 protected contracts and 0 boundary/service-contract violations. New focused
 tests cover host control-host-factory resolution, adapter session/recovery/
 attachment error compatibility, and the adapter split architecture guard.
+
+AP5-03 routes control/ACP/SDK and Emacs bridge entrypoints through bootstrap
+hosts and publishes bootstrap inspect/diagnostics. `make-application-service`
+and `ensure-application-service` accept `:bootstrap-host` directly, protocol
+adapters/servers accept `:bootstrap-host` and `protocol-install-bootstrap-host`/
+`protocol-clear-bootstrap-host` install the default Emacs/SLY bridge; services
+host composition injects an environment provider into `control-host`, exposing
+plugin tree, service providers, waiting reasons, effective config, and health
+through additive `:inspect/*` query methods and diagnostics fields. CLI adds
+`inspect` targets and prints the adopted effective plugin tree (sanitized) in
+`--dump-config`. The graph remains 39 packages, 217 edges, and 0 cycles with
+5895 exports (`ailh-control` 224 to 229, `ailh-protocols` 45 to 47) across 450
+production source files and 124782 production lines; service contracts remain
+55 (55 active, 0 reserved, 0 planned) with 23 protected contracts and 0
+boundary/service-contract violations. Focused tests cover bootstrap-host
+service resolution, inspect/diagnostics fields, effective-tree dump, CLI
+run/chat/serve mode routing, protocol entrypoints/default bridge, and the
+entrypoint architecture guard.
 
 The guard currently uses the transitional host/application boundary for
 `ailh-control` and `ailh-product-adapter`; capability, protocol, and plugin

@@ -257,6 +257,16 @@
     (:inspect/agent-trace
      (agent-trace-data (%param params :agent-id nil)
                        (control-host-plane host)))
+    (:inspect/plugin-tree
+     (control-host-plugin-tree host))
+    (:inspect/service-providers
+     (control-host-service-providers host))
+    (:inspect/waiting-reasons
+     (control-host-waiting-reasons host))
+    (:inspect/effective-config
+     (control-host-effective-config host))
+    (:inspect/health
+     (control-host-health host))
     (otherwise
      (error 'unknown-control-method :method method))))
 

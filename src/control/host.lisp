@@ -69,6 +69,8 @@ Bind or install it explicitly; core modules never read it.")
    (session-backend :initarg :session-backend :reader control-host-session-backend)
    (context :initarg :context :reader control-host-context)
    (agent-factory :initarg :agent-factory :initform nil :reader control-host-agent-factory)
+   (environment-provider :initarg :environment-provider :initform nil
+                         :reader %control-host-environment-provider)
    (event-limit :initarg :event-limit :reader control-host-event-limit)
    (approval-timeout :initarg :approval-timeout :reader control-host-approval-timeout)
    (question-timeout :initarg :question-timeout :reader control-host-question-timeout)
@@ -107,12 +109,15 @@ Bind or install it explicitly; core modules never read it.")
                                auth-token
                                (context (make-context))
                                agent-factory
+                               environment-provider
                                (human-commands (make-human-command-registry)))
   "Create a CONTROL-HOST.
 
 AUTH-TOKEN defaults to a random token; a non-empty explicit token is allowed
 for local clients/CLI. Approvals and questions are bounded by their timeouts
-(NIL disables waiting limits). The event history is bounded by EVENT-LIMIT."
+(NIL disables waiting limits). The event history is bounded by EVENT-LIMIT.
+ENVIRONMENT-PROVIDER is an optional function returning host-level plugin-tree,
+provider, waiting-reason, effective-config, and health inspection data."
   (check-type event-limit (integer 1))
   (dolist (timeout (list approval-timeout question-timeout))
     (unless (or (null timeout) (and (realp timeout) (plusp timeout)))
@@ -122,6 +127,9 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
   (when (and agent-factory (not (functionp agent-factory)))
     (error 'invalid-control-request
            :reason "Control host agent factory must be NIL or a function."))
+  (when (and environment-provider (not (functionp environment-provider)))
+    (error 'invalid-control-request
+           :reason "Control host environment provider must be NIL or a function."))
   (check-type plane control-plane)
   (check-type session-backend session-backend)
   (check-type context context)
@@ -134,6 +142,7 @@ for local clients/CLI. Approvals and questions are bounded by their timeouts
                    :session-backend session-backend
                    :context context
                    :agent-factory agent-factory
+                   :environment-provider environment-provider
                    :human-commands human-commands
                    :event-limit event-limit
                    :approval-timeout approval-timeout

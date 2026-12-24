@@ -1,5 +1,74 @@
 (in-package #:ailh-control)
 
+;;; Host environment inspection and public inspect/diagnostics views
+
+(defun %control-host-environment-data (host)
+  (let ((provider (%control-host-environment-provider host)))
+    (and provider (funcall provider))))
+
+(defun %control-host-state-rows (states)
+  (mapcar (lambda (state)
+            (list :plugin-id (getf state :id)
+                  :status (getf state :status)
+                  :service-providers (copy-tree (getf state :service-providers))
+                  :service-contracts (copy-tree (getf state :service-contracts))))
+          states))
+
+(defun %control-host-waiting-rows (states)
+  (loop for state in states
+        for waiting = (copy-tree (getf state :waiting-reasons))
+        for degraded = (copy-tree (getf state :degraded-reasons))
+        when (or waiting degraded)
+          collect (list :plugin-id (getf state :id)
+                        :status (getf state :status)
+                        :waiting-reasons waiting
+                        :degraded-reasons degraded)))
+
+(defun %control-host-kernel-states (host)
+  (handler-case
+      (kernel-plugin-states-data (control-host-plane host))
+    (error () '())))
+
+(defun control-host-plugin-tree (host)
+  "Return the bootstrap-host effective plugin tree exposed through HOST, if any."
+  (check-type host control-host)
+  (copy-tree (getf (%control-host-environment-data host) :plugin-tree)))
+
+(defun control-host-service-providers (host)
+  "Return service provider diagnostics for HOST's kernel and bootstrap host."
+  (check-type host control-host)
+  (let* ((environment (%control-host-environment-data host))
+         (providers (getf environment :service-providers)))
+    (if providers
+        (copy-tree providers)
+        (%control-host-state-rows (%control-host-kernel-states host)))))
+
+(defun control-host-waiting-reasons (host)
+  "Return plugin waiting/degraded reasons exposed through HOST."
+  (check-type host control-host)
+  (let* ((environment (%control-host-environment-data host))
+         (reasons (getf environment :waiting-reasons)))
+    (if reasons
+        (copy-tree reasons)
+        (%control-host-waiting-rows (%control-host-kernel-states host)))))
+
+(defun control-host-effective-config (host)
+  "Return the effective profile/runtime/plugin configuration exposed through HOST."
+  (check-type host control-host)
+  (copy-tree (getf (%control-host-environment-data host) :effective-config)))
+
+(defun control-host-health (host)
+  "Return combined kernel and bootstrap-host health for HOST."
+  (check-type host control-host)
+  (let* ((diagnostics (control-host-diagnostics host))
+         (kernel-health (copy-tree (getf diagnostics :health)))
+         (bootstrap-health (copy-tree (getf diagnostics :bootstrap-health))))
+    (list :ok (and (or (null kernel-health) (getf kernel-health :ok))
+                   (or (null bootstrap-health) (getf bootstrap-health :ok)))
+          :kernel-health kernel-health
+          :bootstrap-health bootstrap-health
+          :issues (copy-tree (getf diagnostics :issues)))))
+
 (defun %control-plugin-issue (plugin)
   (let* ((status (getf plugin :status))
          (reasons (if (eq status :waiting)
@@ -91,7 +160,15 @@ The structured result includes :PLUGINS, :PLUGIN-STATES, :SERVICE-GRAPH,
                     (getf health :issues)))
            (config (handler-case (kernel-config-data plane kernel-id)
                      (error (condition)
-                       (list :error (princ-to-string condition))))))
+                       (list :error (princ-to-string condition)))))
+           (environment (%control-host-environment-data host))
+           (states (%control-host-kernel-states host))
+           (service-providers
+             (or (getf environment :service-providers)
+                 (%control-host-state-rows states)))
+           (waiting-reasons
+             (or (getf environment :waiting-reasons)
+                 (%control-host-waiting-rows states))))
       (list :kernel-id (getf kernel :id)
             :state state
             :plugins plugins
@@ -101,4 +178,10 @@ The structured result includes :PLUGINS, :PLUGIN-STATES, :SERVICE-GRAPH,
             (copy-tree (getf kernel :scoped-contributions))
             :health health
             :issues issues
-            :config config))))
+            :config config
+            :plugin-tree (copy-tree (getf environment :plugin-tree))
+            :service-providers (copy-tree service-providers)
+            :waiting-reasons (copy-tree waiting-reasons)
+            :effective-config (copy-tree (getf environment :effective-config))
+            :bootstrap-health (copy-tree (getf environment :health))
+            :bootstrap-diagnostics (copy-tree (getf environment :diagnostics))))))

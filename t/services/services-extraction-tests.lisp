@@ -199,3 +199,70 @@
         (is (not (null condition)))
         (is (search "Attachment bad.png rejected:"
                     (ailh-services:cli-error-reason condition)))))))
+
+;;; AP5-03 bootstrap-host entrypoint resolution and public inspect/diagnostics
+
+(test ap5-bootstrap-host-application-service-inspect-and-diagnostics
+  (let* ((profile (load-headless-profile nil
+                                        :composition :headless
+                                        :session-directory nil))
+         (host (headless-profile-bootstrap-host profile))
+         (service (ailh-services:make-profile-application-service profile)))
+    (unwind-protect
+         (progn
+           (let ((direct (ailh-services:ensure-application-service host)))
+             (is (typep direct 'ailh-services:application-service))
+             (is (eq host (ailh-services:application-service-bootstrap-host direct)))
+             (is (eq (headless-profile-runtime profile)
+                     (ailh-services:application-service-runtime direct)))
+             (is (= +control-protocol-version+
+                    (ailh-services:application-service-control-protocol-version
+                     direct))))
+           (dolist (method '(:inspect/plugin-tree :inspect/service-providers
+                             :inspect/waiting-reasons :inspect/effective-config
+                             :inspect/health))
+             (let ((response (ailh-services:application-service-request
+                              service method)))
+               (is (getf response :ok)
+                   "inspect method ~S failed: ~S" method response)
+               (if (eq method :inspect/waiting-reasons)
+                   (is (listp (getf response :result)))
+                   (is (not (null (getf response :result)))))))
+           (let* ((diagnostics
+                    (ailh-services:application-service-diagnostics service))
+                  (report
+                    (ailh-services:application-service-diagnostics-report service))
+                  (dump (ailh-services:application-service-dump-config-data service))
+                  (health (ailh-services:application-service-health-report service)))
+             (is (getf diagnostics :plugin-tree))
+             (is (listp (getf diagnostics :service-providers)))
+             (is (listp (getf diagnostics :waiting-reasons)))
+             (is (getf diagnostics :effective-config))
+             (is (getf diagnostics :bootstrap-health))
+             (is (getf diagnostics :bootstrap-diagnostics))
+             (is (equal (getf diagnostics :plugin-tree)
+                        (getf report :plugin-tree)))
+             (is (equal (getf diagnostics :service-providers)
+                        (getf report :service-providers)))
+             (is (equal (getf diagnostics :waiting-reasons)
+                        (getf report :waiting-reasons)))
+             (is (equal (getf diagnostics :effective-config)
+                        (getf report :effective-config)))
+             (is (equal (getf diagnostics :bootstrap-health)
+                        (getf report :bootstrap-health)))
+             (let* ((tree (getf dump :plugin-tree))
+                    (rows (getf tree :rows)))
+               (is (not (null (getf tree :rows))))
+               (is (not (null (getf tree :active-row-ids))))
+               (is (some (lambda (row)
+                           (eq :core/model-gateway (getf row :plugin)))
+                         rows))
+               (is (equal tree (getf (getf dump :effective-config)
+                                     :plugin-tree))))
+             (is (getf dump :effective-config))
+             (is (equal (getf diagnostics :plugin-tree)
+                        (getf health :plugin-tree)))
+             (is (equal (getf diagnostics :bootstrap-health)
+                        (getf health :bootstrap-health)))))
+      (ignore-errors (runtime-close (headless-profile-runtime profile)))
+      (ignore-errors (ailh-boot:bootstrap-shutdown host)))))

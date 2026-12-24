@@ -13,6 +13,13 @@
           :capabilities (control-host-capabilities host)
           :diagnostics diagnostics
           :health (getf diagnostics :health)
+          :plugin-tree (copy-tree (getf diagnostics :plugin-tree))
+          :service-providers (copy-tree (getf diagnostics :service-providers))
+          :waiting-reasons (copy-tree (getf diagnostics :waiting-reasons))
+          :effective-config (copy-tree (getf diagnostics :effective-config))
+          :bootstrap-health (copy-tree (getf diagnostics :bootstrap-health))
+          :bootstrap-diagnostics
+          (copy-tree (getf diagnostics :bootstrap-diagnostics))
           :error-codes (control-error-code-reference))))
 
 ;;; Method dispatch and in-process bridge

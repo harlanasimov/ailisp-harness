@@ -395,6 +395,11 @@
    #:make-control-question-hook
    #:control-host-diagnostics
    #:control-host-diagnostics-report
+   #:control-host-plugin-tree
+   #:control-host-service-providers
+   #:control-host-waiting-reasons
+   #:control-host-effective-config
+   #:control-host-health
    #:make-control-approval-hook
    #:control-approval-hook
    ;; Human command registry

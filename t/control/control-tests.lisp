@@ -389,3 +389,64 @@
         (is (member :waiting
                     (getf (getf kernel-diagnostics :health)
                           :waiting-plugins)))))))
+
+;;; AP5-03 bootstrap-host inspect/diagnostics surface
+
+(test ap5-control-host-environment-inspect-and-diagnostics
+  (let* ((plane (make-control-plane))
+         (kernel (make-kernel))
+         (environment
+           (list :plugin-tree '(:rows ((:id :core/example :plugin :core/example)))
+                 :service-providers
+                 '((:plugin-id :core/example :status :started
+                    :service-providers (:example-service)))
+                 :waiting-reasons
+                 '((:plugin-id :core/waiting :status :waiting
+                    :waiting-reasons (:missing-service)))
+                 :effective-config
+                 '(:profile (:id "env-profile")
+                   :runtime (:context (:context-window 4096)))
+                 :health '(:ok t :bootstrap-state :started)
+                 :diagnostics '(:ok t :state :started)))
+         (host (make-control-host
+                :plane plane
+                :environment-provider (lambda () (copy-tree environment)))))
+    (control-kernel-register plane :main kernel)
+    (is (equal (getf environment :plugin-tree)
+               (ailh-control:control-host-plugin-tree host)))
+    (is (equal (getf environment :service-providers)
+               (ailh-control:control-host-service-providers host)))
+    (is (equal (getf environment :waiting-reasons)
+               (ailh-control:control-host-waiting-reasons host)))
+    (is (equal (getf environment :effective-config)
+               (ailh-control:control-host-effective-config host)))
+    (dolist (method '(:inspect/plugin-tree :inspect/service-providers
+                      :inspect/waiting-reasons :inspect/effective-config
+                      :inspect/health))
+      (let ((response (ailh-control:control-host-request host method)))
+        (is (getf response :ok) "inspect method ~S failed: ~S" method response)
+        (is (not (null (getf response :result))))))
+    (let* ((diagnostics (ailh-control:control-host-diagnostics host))
+           (report (ailh-control:control-host-diagnostics-report host)))
+      (is (equal (getf environment :plugin-tree)
+                 (getf diagnostics :plugin-tree)))
+      (is (equal (getf environment :service-providers)
+                 (getf diagnostics :service-providers)))
+      (is (equal (getf environment :waiting-reasons)
+                 (getf diagnostics :waiting-reasons)))
+      (is (equal (getf environment :effective-config)
+                 (getf diagnostics :effective-config)))
+      (is (equal (getf environment :health)
+                 (getf diagnostics :bootstrap-health)))
+      (is (equal (getf environment :diagnostics)
+                 (getf diagnostics :bootstrap-diagnostics)))
+      (is (equal (getf environment :plugin-tree)
+                 (getf report :plugin-tree)))
+      (is (equal (getf environment :health)
+                 (getf report :bootstrap-health))))
+    (let ((health (ailh-control:control-host-health host)))
+      (is (getf health :ok))
+      (is (equal (getf environment :health)
+                 (getf health :bootstrap-health))))
+    (signals invalid-control-request
+      (make-control-host :environment-provider 42))))

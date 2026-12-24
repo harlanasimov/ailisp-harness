@@ -449,3 +449,94 @@
                  (is (search "diagnostics summary" error))))
           (when runtime
             (ignore-errors (runtime-close runtime))))))))
+
+;;; AP5-03 bootstrap-host CLI entrypoints and inspect output
+
+(test ap5-cli-dump-config-shows-effective-tree-and-inspect-commands
+  (cli-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile (merge-pathnames "ap5-inspect.sexp" directory)))
+      (ensure-directories-exist workspace)
+      (cli-write-profile
+       profile
+       (list :id "ap5-cli-inspect"
+             :workspace-root (namestring workspace)
+             :workspace-directory (namestring workspace)))
+      (multiple-value-bind (code output error)
+          (cli-run (list "--profile" (namestring profile) "--dump-config"))
+        (is (zerop code) "dump-config failed: ~A" error)
+        (let* ((data (let ((*read-eval* nil))
+                       (read-from-string output)))
+               (tree (getf data :plugin-tree))
+               (rows (getf tree :rows)))
+          (is (not (null tree)))
+          (is (not (null rows)))
+          (is (not (null (getf tree :active-row-ids))))
+          (is (some (lambda (row)
+                      (eq :core/model-gateway (getf row :plugin)))
+                    rows))
+          (is (not (null (getf data :effective-config))))
+          (is (equal (getf tree :rows)
+                     (getf (getf (getf data :effective-config) :plugin-tree)
+                           :rows)))))
+      (dolist (entry '(("plugin-tree" "SERVICE-BINDINGS")
+                       ("service-providers" "PLUGIN-ID")
+                       ("waiting-reasons" nil)
+                       ("effective-config" "PLUGIN-TREE")
+                       ("health" "KERNEL-HEALTH")))
+        (multiple-value-bind (code output error)
+            (cli-run (list "--profile" (namestring profile)
+                           "inspect" (first entry)))
+          (is (zerop code) "inspect ~A failed: ~A" (first entry) error)
+          (is (plusp (length output)))
+          (when (second entry)
+            (is (search (second entry) output)
+                "inspect ~A output missing ~A"
+                (first entry) (second entry))))))))
+
+(test ap5-cli-run-chat-and-serve-entrypoints-use-bootstrap-host
+  (cli-with-temp-dir (workspace)
+    (let* ((provider (make-fake-provider
+                      :id :fake
+                      :responses '("answer one" "answer two")))
+           (profile (m21-make-profile provider :workspace-root workspace))
+           (host (headless-profile-bootstrap-host profile)))
+      (unwind-protect
+           (progn
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("run" "hello") :profile profile)
+               (is (zerop code) "run failed: ~A" error)
+               (is (search "answer one" output))
+               (is (member :headless
+                           (ailh-boot:bootstrap-host-mode-history host))))
+             (let ((input (make-string-input-stream
+                           (format nil "hello~%:quit~%"))))
+               (multiple-value-bind (code output error)
+                   (m21-cli-run '("chat") :profile profile :input input)
+                 (is (zerop code) "chat failed: ~A" error)
+                 (is (search "answer two" output))
+                 (is (member :headless
+                             (ailh-boot:bootstrap-host-mode-history host)))))
+             (let* ((ping
+                      (ailh-control:encode-control-message
+                       (ailh-control:make-control-request
+                        :ping :token "ap5-serve-token" :id "ap5-ping")))
+                    (input (make-string-input-stream (format nil "~A~%" ping))))
+               (multiple-value-bind (code output error)
+                   (m21-cli-run '("serve" "--auth-token" "ap5-serve-token")
+                                :profile profile
+                                :input input)
+                 (is (zerop code) "serve control failed: ~A" error)
+                 (is (search "PONG" output))
+                 (is (member :control
+                             (ailh-boot:bootstrap-host-mode-history host)))))
+             (multiple-value-bind (code output error)
+                 (m21-cli-run '("serve" "acp")
+                              :profile profile
+                              :input (make-string-input-stream ""))
+               (declare (ignore output))
+               (is (zerop code) "serve acp failed: ~A" error)
+               (is (member :acp
+                           (ailh-boot:bootstrap-host-mode-history host)))))
+        (ignore-errors (runtime-close (headless-profile-runtime profile)))
+        (ignore-errors (ailh-boot:bootstrap-shutdown host))))))

@@ -35,19 +35,23 @@
   `(with-lock ((%acp-server-writer-mutex ,server))
      ,@body))
 
-(defun make-acp-server (&key host service adapter provider-id model system-prompt (max-turns 24))
-  "Create an ACP stdio server backed by HOST, SERVICE, or an existing CONTROL-ADAPTER."
-  (when (> (count-if #'identity (list host service adapter)) 1)
+(defun make-acp-server (&key host service bootstrap-host adapter
+                             provider-id model system-prompt (max-turns 24))
+  "Create an ACP stdio server backed by HOST, SERVICE, BOOTSTRAP-HOST, or ADAPTER."
+  (when (> (count-if #'identity
+                     (list host service bootstrap-host adapter))
+           1)
     (error 'protocol-adapter-error
-           :reason "Specify only one of :HOST, :SERVICE, or :ADAPTER."))
-  (unless (or host service adapter)
+           :reason "Specify only one of :HOST, :SERVICE, :BOOTSTRAP-HOST, or :ADAPTER."))
+  (unless (or host service bootstrap-host adapter)
     (error 'protocol-adapter-error
-           :reason "ACP server requires :HOST, :SERVICE, or :ADAPTER."))
+           :reason "ACP server requires :HOST, :SERVICE, :BOOTSTRAP-HOST, or :ADAPTER."))
   (make-instance 'acp-server
                  :adapter (or adapter
                               (make-control-adapter
-                               :host (unless service host)
+                               :host (unless (or service bootstrap-host) host)
                                :service service
+                               :bootstrap-host bootstrap-host
                                :provider-id provider-id
                                :model model
                                :system-prompt system-prompt

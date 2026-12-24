@@ -111,6 +111,8 @@
    #:control-adapter-capabilities
    #:control-adapter-methods
    #:control-method-keyword
+   #:protocol-install-bootstrap-host
+   #:protocol-clear-bootstrap-host
    #:protocol-control-default-call
    ;; SDK JSON-RPC stdio endpoint
    #:sdk-server

@@ -17,13 +17,38 @@
      (error 'json-rpc-invalid-params
             :message (format nil "Invalid control method ~S." method)))))
 
-(defun protocol-control-default-call (method &optional params)
-  "Call METHOD on the optional default control host through public services.
+(defvar *default-bootstrap-service* nil
+  "Optional default application service installed for Emacs/SLY bootstrap-host calls.")
+
+(defun protocol-install-bootstrap-host (bootstrap-host)
+  "Install BOOTSTRAP-HOST as the default Emacs/SLY protocol bridge host.
+
+The host is resolved through its :HOST/CONTROL-HOST-FACTORY service into a
+stable application service, so subsequent PROTOCOL-CONTROL-DEFAULT-CALL calls
+share the host control state. Returns BOOTSTRAP-HOST."
+  (setf *default-bootstrap-service*
+        (ensure-application-service bootstrap-host))
+  bootstrap-host)
+
+(defun protocol-clear-bootstrap-host ()
+  "Clear any installed default bootstrap-host protocol bridge and return NIL."
+  (setf *default-bootstrap-service* nil)
+  nil)
+
+(defun protocol-control-default-call (method &optional params &rest options)
+  "Call METHOD through the installed bootstrap-host or default control host.
 
 Returns the raw control response envelope so external clients (Emacs/SLY) can
-check :OK/:ERROR uniformly; no control-host internals are referenced."
-  (application-service-default-control-call (control-method-keyword method)
-                                            (or params '())))
+check :OK/:ERROR uniformly. The :BOOTSTRAP-HOST option overrides the installed
+default and resolves a fresh host-backed application service."
+  (let* ((bootstrap-host (getf options :bootstrap-host))
+         (keyword (control-method-keyword method))
+         (service (or (and bootstrap-host
+                           (ensure-application-service bootstrap-host))
+                      *default-bootstrap-service*)))
+    (if service
+        (application-service-request service keyword :params (or params '()))
+        (application-service-default-control-call keyword (or params '())))))
 
 (defclass control-adapter ()
   ((service :initarg :service :reader control-adapter-service)
@@ -35,15 +60,19 @@ check :OK/:ERROR uniformly; no control-host internals are referenced."
    (max-turns :initarg :max-turns :initform 24 :reader control-adapter-max-turns))
   (:documentation "Adapter that authenticates and translates protocol calls over a CONTROL-HOST."))
 
-(defun make-control-adapter (&key host service token provider-id model system-prompt (max-turns 24))
-  "Create a CONTROL-ADAPTER for HOST or SERVICE with optional agent defaults."
-  (when (and host service)
+(defun make-control-adapter (&key host service bootstrap-host token
+                                   provider-id model system-prompt (max-turns 24))
+  "Create a CONTROL-ADAPTER for HOST, SERVICE, or BOOTSTRAP-HOST with optional defaults."
+  (when (> (count-if #'identity (list host service bootstrap-host)) 1)
     (error 'protocol-adapter-error
-           :reason "Specify either :HOST or :SERVICE, not both."))
-  (let ((effective-service (or service (and host (ensure-application-service host)))))
+           :reason "Specify only one of :HOST, :SERVICE, or :BOOTSTRAP-HOST."))
+  (let ((effective-service
+          (or service
+              (and host (ensure-application-service host))
+              (and bootstrap-host (ensure-application-service bootstrap-host)))))
     (unless effective-service
       (error 'protocol-adapter-error
-             :reason "Control adapter requires :HOST or :SERVICE."))
+             :reason "Control adapter requires :HOST, :SERVICE, or :BOOTSTRAP-HOST."))
     (let ((effective-host (application-service-host effective-service)))
       (when (and token (not (stringp token)))
         (error 'protocol-adapter-error

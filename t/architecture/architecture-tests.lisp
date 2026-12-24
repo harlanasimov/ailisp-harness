@@ -2595,3 +2595,74 @@
                           (uiop:read-file-string pathname)))
                 application-sources)
           "ailh-application must own adapter ~A" adapter))))
+
+(test ap5-bootstrap-host-entrypoints-and-inspect-boundaries
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (services-application (%m29-read-file "src/services/application.lisp"))
+         (services-host-composition
+           (%m29-read-file "src/services/host-composition.lisp"))
+         (services-diagnostics
+           (%m29-read-file "src/services/application-diagnostics.lisp"))
+         (services-management
+           (%m29-read-file "src/services/application-management.lisp"))
+         (control-host (%m29-read-file "src/control/host.lisp"))
+         (control-host-management (%m29-read-file "src/control/host-management.lisp"))
+         (control-host-diagnostics (%m29-read-file "src/control/host-diagnostics.lisp"))
+         (control-host-protocol (%m29-read-file "src/control/host-protocol.lisp"))
+         (control-protocol (%m29-read-file "src/control/protocol.lisp"))
+         (control-package (%m29-read-file "src/control/package.lisp"))
+         (protocol-adapter (%m29-read-file "src/protocols/adapter.lisp"))
+         (protocol-sdk (%m29-read-file "src/protocols/sdk.lisp"))
+         (protocol-acp (%m29-read-file "src/protocols/acp.lisp"))
+         (protocol-package (%m29-read-file "src/protocols/package.lisp"))
+         (cli (%m29-read-file "src/cli/cli.lisp")))
+    (is (search "(bootstrap-host :initarg :bootstrap-host"
+                services-application))
+    (is (search "%make-bootstrap-host-control-host" services-application))
+    (is (search "(typep value 'bootstrap-host)" services-application))
+    (is (search "%bootstrap-host-runtime" services-application))
+    (is (search "environment-provider" services-host-composition))
+    (is (search "%host-environment-inspect-data" services-host-composition))
+    (is (search "bootstrap-host-profile-plugin-tree"
+                services-host-composition))
+    (is (search "bootstrap-host-effective-profile"
+                services-host-composition))
+    (is (search "environment-provider" control-host))
+    (is (search "control-host-environment-provider" control-host))
+    (dolist (method '(":inspect/plugin-tree" ":inspect/service-providers"
+                      ":inspect/waiting-reasons" ":inspect/effective-config"
+                      ":inspect/health"))
+      (is (search method control-protocol)
+          "control query methods must expose ~A" method)
+      (is (search method control-host-protocol)
+          "control dispatch must expose ~A" method))
+    (dolist (function '("control-host-plugin-tree"
+                        "control-host-service-providers"
+                        "control-host-waiting-reasons"
+                        "control-host-effective-config"
+                        "control-host-health"))
+      (is (search function control-host-management)
+          "control host must own ~A" function)
+      (is (search function control-package)
+          "control package must export ~A" function))
+    (is (search ":plugin-tree" control-host-management))
+    (is (search ":service-providers" control-host-management))
+    (is (search ":waiting-reasons" control-host-management))
+    (is (search ":effective-config" control-host-management))
+    (is (search ":bootstrap-health" control-host-management))
+    (is (search ":plugin-tree" control-host-diagnostics))
+    (is (search ":bootstrap-health" control-host-diagnostics))
+    (dolist (source (list protocol-adapter protocol-sdk protocol-acp))
+      (is (search "bootstrap-host" source)
+          "protocol entrypoint must accept a bootstrap host"))
+    (is (search "protocol-install-bootstrap-host" protocol-adapter))
+    (is (search "protocol-clear-bootstrap-host" protocol-adapter))
+    (is (search "#:protocol-install-bootstrap-host" protocol-package))
+    (is (search "#:protocol-clear-bootstrap-host" protocol-package))
+    (is (search "(string= command \"inspect\")" cli))
+    (is (search "inspect [plugin-tree" cli))
+    (is (search "bootstrap-host-profile-plugin-tree" services-diagnostics))
+    (is (search ":effective-config" services-diagnostics))
+    (is (search "application-service-bootstrap-host" services-management))
+    (is (search "plugin-tree" services-management))
+    (is (probe-file (merge-pathnames "docs/architecture-decisions.md" root)))))

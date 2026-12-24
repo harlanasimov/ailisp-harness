@@ -8875,3 +8875,68 @@ providers/services behind the application facade.
   450 production source files, and 124452 production lines; host/application
   role count becomes 9 and service contracts remain 55 (55 active, 23
   protected) with zero boundary/service-contract violations.
+
+## ADR-0175: Route protocol/CLI/Emacs entrypoints through bootstrap hosts and expose bootstrap inspect data
+
+**Status:** Accepted (AP5-03)
+
+**Context:** AP5-01/AP5-02 moved runtime assembly and application capability
+adapters behind bootstrap-host services, and CLI `run`/`chat`/`serve` already
+launched host modes. However, control/ACP/SDK adapters and the Emacs/SLY
+default bridge did not accept a bootstrap host directly, diagnostics exposed
+only kernel-level plugin/service state, `--dump-config` printed the pre-adoption
+profile tree, and there was no public command/inspect surface for the adopted
+plugin tree, service providers, waiting reasons, effective config, or combined
+health.
+
+**Decision:**
+
+1. Allow `application-service` construction from a bootstrap host directly:
+   `make-application-service :bootstrap-host` and `ensure-application-service`
+   resolve `:host/control-host-factory` and `:host/runtime` through the host's
+   service registry and retain the bootstrap host on the service. Public
+   profile/control-host construction remains compatible and the
+   `ailh-services` export budget stays at 190 symbols.
+2. Keep the bootstrap host capability-free by injecting a host environment
+   inspection callback from `src/services/host-composition.lisp` into
+   `control-host` (`:environment-provider`). The callback returns wire-safe,
+   detached plugin tree, service-provider rows, waiting/degraded reasons,
+   effective profile/runtime/tree config, bootstrap health, and diagnostics;
+   sanitization replaces opaque objects with stable type markers so output
+   never leaks memory addresses and repeated inspect calls compare equal.
+   `ailh-control` adds public helpers and additive query methods
+   `:inspect/plugin-tree`, `:inspect/service-providers`,
+   `:inspect/waiting-reasons`, `:inspect/effective-config`, and
+   `:inspect/health`, and merges the same fields into `:diagnostics`,
+   `:diagnostics/report`, service health reports, and bootstrap health.
+3. CLI entrypoints keep launching `run`, `chat`, and `serve`
+   (`control`/`socket`/`acp`/`sdk`) through `application-service-launch-mode`
+   and bootstrap host mode requirements. Add `inspect
+   <plugin-tree|service-providers|waiting-reasons|effective-config|health>`;
+   `--dump-config` now prints the adopted bootstrap-host effective plugin tree
+   (with sanitized runtime-translated config) plus an `:effective-config`
+   summary while preserving existing dump keys.
+4. Protocol entrypoints accept `:bootstrap-host` for control adapters, SDK,
+   and ACP servers (exclusive with `:host`/`:service`/`:adapter`), and add
+   `protocol-install-bootstrap-host` / `protocol-clear-bootstrap-host` so the
+   Emacs/SLY `protocol-control-default-call` bridge resolves through a stable
+   host-backed application service while preserving fallback to
+   `application-service-default-control-call`.
+5. Add focused tests in `t/services`, `t/control`, `t/protocols`, `t/cli`, and
+   `t/architecture` covering bootstrap-host service resolution, inspect method
+   and diagnostics fields, provider/waiting data, effective-tree dump,
+   run/chat/serve mode routing, protocol host entrypoints, and the default
+   bridge, plus an architecture guard
+   (`ap5-bootstrap-host-entrypoints-and-inspect-boundaries`).
+
+**Consequences:**
+
+- Control/ACP/SDK/Emacs/CLI callers can resolve through the bootstrap host
+  without importing control internals; existing wire schemas stay compatible
+  because changes are additive query methods and diagnostics fields.
+- `--dump-config` shows the effective adopted tree while profile dump keys
+  remain stable and safe to print/read.
+- No package, package-edge, or service-contract changes: 39 packages, 217
+  edges, 0 cycles, 55 contracts (23 protected). Exports grow by 7 (control
+  224 to 229; protocols 45 to 47; total 5895) across 450 source files and
+  124782 production lines, with 0 boundary/service-contract violations.

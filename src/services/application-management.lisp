@@ -89,8 +89,7 @@
     (plugin-why store id :kernel kernel :builtin-catalog builtin-catalog)))
 
 (defun %service-bootstrap-host-diagnostics (service stage)
-  (let* ((profile (application-service-profile service))
-         (host (and profile (headless-profile-bootstrap-host profile))))
+  (let ((host (application-service-bootstrap-host service)))
     (and host (bootstrap-host-diagnostics host :stage stage))))
 
 (defun %service-bootstrap-issues (diagnostics)
@@ -146,21 +145,36 @@
 (defun application-service-health-report (service &key plugin-dir)
   "Return the management health report for SERVICE including bootstrap diagnostics."
   (let* ((host (%service-host service))
+         (bootstrap-host (application-service-bootstrap-host service))
          (profile (application-service-profile service))
          (runtime (application-service-runtime service))
          (diagnostics (control-host-diagnostics host))
          (store (%service-plugin-store service :plugin-dir plugin-dir))
          (builtin-catalog (%service-core-plugin-catalog service))
          (bootstrap-diagnostics
-           (%service-bootstrap-host-diagnostics service :health)))
-    (management-health-report
-     runtime
-     :kernel (and profile (headless-profile-kernel profile))
-     :control-diagnostics diagnostics
-     :plugin-store store
-     :composition (and profile (headless-profile-composition profile))
-     :builtin-catalog builtin-catalog
-     :bootstrap-diagnostics bootstrap-diagnostics)))
+           (%service-bootstrap-host-diagnostics service :health))
+         (kernel (or (and profile (headless-profile-kernel profile))
+                     (and bootstrap-host
+                          (bootstrap-host-kernel bootstrap-host))))
+         (report
+           (management-health-report
+            runtime
+            :kernel kernel
+            :control-diagnostics diagnostics
+            :plugin-store store
+            :composition (and profile (headless-profile-composition profile))
+            :builtin-catalog builtin-catalog
+            :bootstrap-diagnostics bootstrap-diagnostics)))
+    (append report
+            (list :plugin-tree (copy-tree (getf diagnostics :plugin-tree))
+                  :service-providers
+                  (copy-tree (getf diagnostics :service-providers))
+                  :waiting-reasons
+                  (copy-tree (getf diagnostics :waiting-reasons))
+                  :effective-config
+                  (copy-tree (getf diagnostics :effective-config))
+                  :bootstrap-health
+                  (copy-tree (getf diagnostics :bootstrap-health))))))
 
 (defun service-format-health-report (report)
   "Format a service health REPORT for UI consumers."
