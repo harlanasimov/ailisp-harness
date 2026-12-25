@@ -942,6 +942,11 @@ plugin itself provides in `:service-contracts` are rejected during validation.
 Manifests without service injections continue to work unchanged with their
 existing `:depends-on` and version-requirement declarations.
 
+Manifests may also declare `:metadata`, a property list of safe declarative
+metadata. The known `:runtime-config` entry supports runtime-value `:bindings`
+for row `:config` defaults and an optional `:variant` plugin-id replacement;
+its structure is validated and explicit row `:config` takes precedence.
+
 Manifests may also declare `:permissions`, a list of permission keywords such
 as `(:security)` or `(:execution)`. External plugins that provide or replace a
 protected service (security, execution, approval, policy, or session

@@ -172,7 +172,8 @@ required runtime service and has no default-controller fallback.
    declare descriptor metadata (`:runtime-config` bindings for runtime
    projection keys/constants and optional `:variant` provider replacement) in
    the manifest instead of adding capability-specific mapping to host
-   composition; static defaults belong in `plugin-config-spec`.
+   composition; external `plugin.sexp` manifests support the same validated
+   `:metadata` shape; static defaults belong in `plugin-config-spec`.
 4. **Service publication and effects.** In `plugin-start`, publish services via
    `plugin-provide-service` with explicit contract versions. Use
    `plugin-register-effect` for context bindings, provider registrations, and

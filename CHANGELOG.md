@@ -93,6 +93,12 @@ AGPL-3.0-only. Detailed release notes live in
   now sourced only from active provider plugin rows and services, and the
   `runtime-copy-provider-registry-if-missing` API is removed. The reviewed
   replaceable-constructor allowlist tightened from 82 to 81 sites.
+- External `plugin.sexp` manifests now accept bounded, normalized `:metadata`
+  with known `:runtime-config` bindings/variants validated before composition;
+  runtime/profile plugin-tree composition resolves external descriptors from
+  the host catalog as well as built-in core descriptors, giving external
+  provider replacements the same declarative row-config defaults and variants
+  as built-ins while explicit row config still wins.
 
 ### Verification
 

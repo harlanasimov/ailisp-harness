@@ -203,10 +203,16 @@
            (push permission seen)
            (push permission normalized)))))))
 
+(defun %plugin-descriptor-proper-list-p (value)
+  (handler-case
+      (and (listp value) (integerp (list-length value)))
+    (error () nil)))
+
 (defun %normalize-plugin-descriptor-metadata (value source)
   (cond
     ((null value) nil)
-    ((and (listp value) (evenp (length value)))
+    ((and (%plugin-descriptor-proper-list-p value)
+          (evenp (length value)))
      (let ((copy (copy-tree value))
            (seen '()))
        (loop for (key nil) on copy by #'cddr
@@ -494,7 +500,7 @@ The file must contain exactly one property list using known manifest keys
 :RUNTIME-MAX-VERSION, :MANIFEST-VERSION, :DEPENDS-ON,
 :OPTIONAL-DEPENDENCIES, :VERSION-REQUIREMENTS, :SERVICE-CONTRACTS,
 :PERMISSIONS, :REQUIRED-SERVICE-INJECTIONS,
-:OPTIONAL-SERVICE-INJECTIONS). Reading uses *READ-EVAL* NIL and standard IO
+:OPTIONAL-SERVICE-INJECTIONS, :METADATA). Reading uses *READ-EVAL* NIL and standard IO
 syntax; no code is evaluated. MAX-BYTES bounds the manifest file size
 (default one MiB), and nested/cyclic/shared/oversized values are rejected
 before descriptor validation."
@@ -545,7 +551,8 @@ before descriptor validation."
                        :depends-on :optional-dependencies :version-requirements
                        :service-contracts :permissions
                        :required-service-injections
-                       :optional-service-injections))
+                       :optional-service-injections
+                       :metadata))
             (seen '()))
         (loop for (key nil) on form by #'cddr
               do (unless (member key allowed :test #'eq)
@@ -569,7 +576,8 @@ before descriptor validation."
             (required-service-injections
               (getf form :required-service-injections))
             (optional-service-injections
-              (getf form :optional-service-injections)))
+              (getf form :optional-service-injections))
+            (metadata (getf form :metadata)))
         (unless (and id (symbolp id))
           (invalid "Descriptor :ID must be a non-nil symbol."))
         (unless (and (stringp system) (plusp (length system)))
@@ -591,7 +599,8 @@ before descriptor validation."
              :service-contracts service-contracts
              :permissions permissions
              :required-service-injections required-service-injections
-             :optional-service-injections optional-service-injections)
+             :optional-service-injections optional-service-injections
+             :metadata metadata)
           (invalid-plugin-descriptor (condition)
             (error condition)))))))
 

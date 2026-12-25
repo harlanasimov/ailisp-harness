@@ -10,6 +10,7 @@
                 #:make-kernel-snapshot
                 #:kernel-snapshot-plugin-states
                 #:context
+                #:catalog-find-descriptor
                 #:plugin-descriptor-id)
   (:import-from #:ailh-boot
                 #:bootstrap-host
@@ -17,6 +18,7 @@
                 #:bootstrap-host-context
                 #:bootstrap-host-kernel
                 #:bootstrap-host-core-catalog
+                #:bootstrap-host-catalog
                 #:bootstrap-host-profile-path
                 #:bootstrap-host-effective-profile
                 #:bootstrap-host-profile-plugin-tree

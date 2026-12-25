@@ -192,21 +192,25 @@ in entrypoints."
 
 (defun compose-runtime-profile-plugin-tree
     (tree config &key context provider-id model
+                      catalog
                       (core-catalog (default-core-plugin-catalog)))
   "Apply runtime-derived configuration defaults to profile plugin TREE.
 
 Runtime values are projected once and generic descriptor-declared bindings
 compose row config defaults; explicit row configuration takes precedence.
-Rows are not added or removed here; capability selection comes from the
-profile plugin tree."
+CATALOG resolves external plugin descriptors when supplied; CORE-CATALOG
+resolves built-in descriptors. Rows are not added or removed here; capability
+selection comes from the profile plugin tree."
   (compose-plugin-tree-config-defaults
    tree
    (runtime-plugin-config-values config context
                                  :provider-id provider-id :model model)
    :descriptor-resolver
    (lambda (plugin-id)
-     (and core-catalog
-          (core-plugin-catalog-find-descriptor core-catalog plugin-id)))))
+     (or (and catalog
+              (catalog-find-descriptor catalog plugin-id))
+         (and core-catalog
+              (core-plugin-catalog-find-descriptor core-catalog plugin-id))))))
 
 (defun %normalize-host-mode-service-name (mode)
   (cond

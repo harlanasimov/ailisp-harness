@@ -362,6 +362,7 @@ directory is available."
                    :context context
                    :provider-id provider-id
                    :model model
+                   :catalog (bootstrap-host-catalog boot-host)
                    :core-catalog (bootstrap-host-core-catalog boot-host))))
             (bootstrap-adopt-plugin-tree boot-host activation-tree)
             (if (or (not explicit-plugin-tree-p) start-plugins)

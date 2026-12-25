@@ -9,19 +9,25 @@
   '(:source :plugin-id))
 
 (defun %plugin-runtime-config-invalid (descriptor reason)
-  (error 'invalid-core-plugin-catalog
-         :plugin-id (and descriptor (plugin-descriptor-id descriptor))
-         :reason reason))
+  (if (and descriptor
+           (not (eq (plugin-descriptor-source-type descriptor)
+                    +plugin-source-type-built-in+)))
+      (error 'invalid-plugin-descriptor
+             :source (plugin-descriptor-source descriptor)
+             :reason reason)
+      (error 'invalid-core-plugin-catalog
+             :plugin-id (and descriptor (plugin-descriptor-id descriptor))
+             :reason reason)))
 
 (defun %plugin-runtime-config-metadata (descriptor)
   (let ((metadata (plugin-descriptor-metadata descriptor)))
     (getf metadata :runtime-config)))
 
 (defun %plugin-runtime-config-metadata-valid-p (value)
-  (and (listp value) (evenp (length value))))
+  (config-proper-plist-p value))
 
 (defun %validate-plugin-runtime-config-binding (descriptor binding)
-  (unless (and (listp binding) (evenp (length binding)) binding)
+  (unless (and (config-proper-plist-p binding) binding)
     (%plugin-runtime-config-invalid
      descriptor
      (format nil "Runtime config binding must be a non-empty property list, got ~S."
@@ -70,7 +76,7 @@
                config-key omit-nil)))))
 
 (defun %validate-plugin-runtime-config-variant (descriptor variant)
-  (unless (and (listp variant) (evenp (length variant)) variant)
+  (unless (and (config-proper-plist-p variant) variant)
     (%plugin-runtime-config-invalid
      descriptor
      (format nil "Runtime plugin variant must be a non-empty property list, got ~S."
@@ -128,12 +134,12 @@
 VALUES is a runtime projection plist; a descriptor :VARIANT declaration
 replaces its row plugin id when the named source value is non-NIL."
   (when descriptor
-    (let* ((metadata (%plugin-runtime-config-metadata descriptor))
-           (variant (and metadata (getf metadata :variant))))
-      (when variant
+    (let ((metadata (%plugin-runtime-config-metadata descriptor)))
+      (when metadata
         (%validate-plugin-runtime-config-metadata descriptor metadata)
-        (when (getf values (getf variant :source))
-          (getf variant :plugin-id))))))
+        (let ((variant (getf metadata :variant)))
+          (when (and variant (getf values (getf variant :source)))
+            (getf variant :plugin-id)))))))
 
 (defun plugin-descriptor-runtime-config-defaults (descriptor values)
   "Return runtime-derived row config defaults declared by DESCRIPTOR.
@@ -142,21 +148,20 @@ VALUES is a runtime projection plist. Each binding resolves either a source
 keyword in VALUE or a constant. Bindings with :OMIT-NIL T are omitted when the
 source value is NIL. Returns a fresh property list."
   (when descriptor
-    (let* ((metadata (%plugin-runtime-config-metadata descriptor))
-           (bindings (and metadata (getf metadata :bindings))))
+    (let ((metadata (%plugin-runtime-config-metadata descriptor)))
       (when metadata
-        (%validate-plugin-runtime-config-metadata descriptor metadata))
-      (let ((result '()))
-        (dolist (binding bindings result)
-          (let* ((config-key (getf binding :config-key))
-                 (source-supplied-p (config-plist-key-p binding :source))
-                 (omit-nil (getf binding :omit-nil))
-                 (value (if source-supplied-p
-                            (getf values (getf binding :source))
-                            (getf binding :constant))))
-            (unless (and source-supplied-p omit-nil (null value))
-              (setf result (append result
-                                   (list config-key (copy-tree value)))))))))))
+        (%validate-plugin-runtime-config-metadata descriptor metadata)
+        (let ((result '()))
+          (dolist (binding (getf metadata :bindings) result)
+            (let* ((config-key (getf binding :config-key))
+                   (source-supplied-p (config-plist-key-p binding :source))
+                   (omit-nil (getf binding :omit-nil))
+                   (value (if source-supplied-p
+                              (getf values (getf binding :source))
+                              (getf binding :constant))))
+              (unless (and source-supplied-p omit-nil (null value))
+                (setf result (append result
+                                     (list config-key (copy-tree value))))))))))))
 
 (defun %merge-plugin-config-defaults (generated existing)
   "Merge GENERATED defaults with explicit EXISTING row config.

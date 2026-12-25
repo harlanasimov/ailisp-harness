@@ -1546,6 +1546,72 @@
           '(:runtime-config
             (:bindings ((:config-key :missing-source))))))))))
 
+(test external-descriptor-runtime-config-metadata-composes-and-validates
+  (let* ((memory
+           (ailh-kernel:make-plugin-descriptor
+            :id :probe/external
+            :system "probe"
+            :factory "PROBE:FACTORY"
+            :source-type :external
+            :metadata
+            '(:runtime-config
+              (:variant (:source :probe-directory
+                         :plugin-id :probe/external-file)
+               :bindings ((:config-key :label :constant "external"))))))
+         (file
+           (ailh-kernel:make-plugin-descriptor
+            :id :probe/external-file
+            :system "probe"
+            :factory "PROBE:FACTORY"
+            :source-type :external
+            :metadata
+            '(:runtime-config
+              (:bindings ((:config-key :directory :source :probe-directory)
+                          (:config-key :label :constant "external-file"))))))
+         (descriptors (list memory file))
+         (resolver
+           (lambda (plugin-id)
+             (find plugin-id descriptors
+                   :key #'ailh-kernel:plugin-descriptor-id :test #'eq)))
+         (tree (list :rows (list (list :id :probe :plugin :probe/external)))))
+    (let* ((composed
+             (ailh-boot:compose-plugin-tree-config-defaults
+              tree '(:probe-directory "/tmp/external/")
+              :descriptor-resolver resolver))
+           (row (ailh-boot:bootstrap-plugin-tree-find-row composed :probe)))
+      (is (eq :probe/external-file (getf row :plugin)))
+      (is (equal "/tmp/external/"
+                 (getf (getf row :config) :directory)))
+      (is (equal "external-file" (getf (getf row :config) :label))))
+    (signals invalid-plugin-descriptor
+      (ailh-boot:compose-plugin-tree-config-defaults
+       (list :rows (list (list :id :bad :plugin :probe/bad)))
+       nil
+       :descriptor-resolver
+       (lambda (plugin-id)
+         (declare (ignore plugin-id))
+         (ailh-kernel:make-plugin-descriptor
+          :id :probe/bad
+          :system "probe"
+          :factory "PROBE:FACTORY"
+          :source-type :external
+          :metadata
+          '(:runtime-config
+            (:bindings ((:config-key :missing-source))))))))
+    (signals invalid-plugin-descriptor
+      (ailh-boot:compose-plugin-tree-config-defaults
+       (list :rows (list (list :id :bad-type :plugin :probe/bad-type)))
+       nil
+       :descriptor-resolver
+       (lambda (plugin-id)
+         (declare (ignore plugin-id))
+         (ailh-kernel:make-plugin-descriptor
+          :id :probe/bad-type
+          :system "probe"
+          :factory "PROBE:FACTORY"
+          :source-type :external
+          :metadata '(:runtime-config 42)))))))
+
 (test shipped-profile-examples-use-plugin-tree-only
   (let* ((root (asdf:system-source-directory "ailh"))
          (migrated-examples

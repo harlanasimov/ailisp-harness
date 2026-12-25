@@ -345,6 +345,7 @@ Supported fields are:
 | `:runtime-min-version` | Minimum compatible Harness version (optional `:runtime-max-version`) |
 | `:manifest-version` | Descriptor schema version (defaults to `1`) |
 | `:service-contracts` | Services provided with contract versions |
+| `:metadata` | Bounded declarative property list; known `:runtime-config` bindings/variants are validated before composition |
 
 Optional dependency and permission fields include `:depends-on`,
 `:optional-dependencies`, `:version-requirements`,

@@ -371,10 +371,13 @@ and documentation guards before adding code.
   external `plugin.sexp` descriptors default to `:external`.
 - `bootstrap-activate-plugin-tree` loads and starts active rows, enforces
   dependencies and protected services, and records plugin-tree health/issues.
-- Built-in core descriptors carry declarative `:runtime-config` metadata
-  (runtime-value bindings and provider-row variants). `ailh-boot` composes
+- Built-in and external descriptors may carry declarative `:runtime-config`
+  metadata (runtime-value bindings and provider-row variants); external
+  `plugin.sexp` manifests load `:metadata` through the same bounded safe-value
+  checks and known runtime-config schema validation. `ailh-boot` composes
   those declarations into effective plugin row config defaults while explicit
-  row config takes precedence; host composition only projects runtime values
+  row config takes precedence; host composition resolves both the host catalog
+  (external descriptors) and core catalog (built-ins), projects runtime values,
   and invokes the generic tree composition.
 - `bootstrap-start` starts the kernel tree; `bootstrap-shutdown` stops it in
   reverse dependency order and is idempotent. Failures mark the host failed and

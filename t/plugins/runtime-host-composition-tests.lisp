@@ -176,6 +176,47 @@
                          (getf content-row :plugin))))))
         (host-composition-shutdown-profile loaded)))))
 
+(test external-plugin-metadata-composes-profile-row-defaults
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (home (merge-pathnames "home/" directory))
+           (xdg-data (merge-pathnames "data/" directory))
+           (xdg-config (merge-pathnames "config/" directory))
+           (xdg-state (merge-pathnames "state/" directory))
+           (xdg-cache (merge-pathnames "cache/" directory))
+           (plugin-dir (merge-pathnames
+                        "ailisp-harness/plugins/hello/" xdg-data))
+           (manifest (merge-pathnames "plugin.sexp" plugin-dir))
+           (profile (merge-pathnames "external-metadata.sexp" directory))
+           (adapter
+             (make-fake-runtime-adapter
+              :environment
+              (list (cons "HOME" (namestring home))
+                    (cons "XDG_DATA_HOME" (namestring xdg-data))
+                    (cons "XDG_CONFIG_HOME" (namestring xdg-config))
+                    (cons "XDG_STATE_HOME" (namestring xdg-state))
+                    (cons "XDG_CACHE_HOME" (namestring xdg-cache)))))
+           (loaded nil))
+      (ensure-directories-exist workspace)
+      (m24-write-file
+       manifest
+       (format nil "(:id :hello :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"External metadata probe.\" :version \"1.0.0\" :runtime-min-version \"0.3.1\" :manifest-version 1 :metadata (:runtime-config (:bindings ((:config-key :greeting :source :runtime-id) (:config-key :punctuation :constant \"?\")))))~%"))
+      (m24-write-file
+       profile
+       (format nil "(:id \"external-meta-profile\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :start-plugins t :plugins ((:id :hello-row :plugin :hello)))~%"
+               (namestring workspace) (namestring workspace)))
+      (with-runtime-adapter (adapter)
+        (unwind-protect
+             (progn
+               (setf loaded (load-headless-profile profile))
+               (let* ((kernel (headless-profile-kernel loaded))
+                      (hello (ailh-kernel:kernel-find-plugin kernel :hello)))
+                 (is (not (null hello)))
+                 (is (eq :started (ailh-kernel:plugin-status hello)))
+                 (is (string= "external-meta-profile, AILisp Harness?"
+                              (hello-plugin-greeting hello)))))
+          (host-composition-shutdown-profile loaded))))))
+
 (test explicit-plugin-row-config-overrides-runtime-translation
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))

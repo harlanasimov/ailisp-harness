@@ -232,6 +232,27 @@
        (is (equal '(:security :session-persistence)
                   (ailh-kernel:plugin-descriptor-permissions descriptor)))))))
 
+(test external-manifest-metadata-is-loaded-and-normalized
+  (let ((descriptor nil))
+    (call-with-temp-descriptor-file
+     "(:id :meta-probe :system \"s\" :factory \"f\" :version \"1.0.0\" :metadata (:runtime-config (:bindings ((:config-key :label :constant \"external\")))))"
+     (lambda (path)
+       (setf descriptor (load-plugin-descriptor path))))
+    (is (equal '(:runtime-config
+                 (:bindings ((:config-key :label :constant "external"))))
+               (ailh-kernel:plugin-descriptor-metadata descriptor))))
+  (flet ((bad (content)
+           (call-with-temp-descriptor-file
+            content
+            (lambda (path)
+              (signals invalid-plugin-descriptor
+                (load-plugin-descriptor path))))))
+    (bad "(:id :x :system \"s\" :factory \"f\" :metadata 42)")
+    (bad "(:id :x :system \"s\" :factory \"f\" :metadata (:runtime-config))")
+    (bad "(:id :x :system \"s\" :factory \"f\" :metadata (1 :value))")
+    (bad "(:id :x :system \"s\" :factory \"f\" :metadata (:a . 1))")
+    (bad "(:id :x :system \"s\" :factory \"f\" :metadata (:runtime-config 1) (:runtime-config 2))")))
+
 (test protected-services-require-trusted-plugin-and-declared-permission
   (flet ((hello-descriptor (permissions &key (source-type :external))
            (make-plugin-descriptor
