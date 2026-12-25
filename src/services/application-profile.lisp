@@ -159,10 +159,6 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
                      (headless-profile-effective-plist reloaded))
                     reloaded))
               (new-runtime (headless-profile-runtime new-profile)))
-         (when (and supplied-profile (headless-profile-context new-profile))
-           (runtime-copy-provider-registry-if-missing
-            (headless-profile-context supplied-profile)
-            (headless-profile-context new-profile)))
          (unless supplied-profile
            (ailh-kernel:with-cleanup-errors-ignored
              (runtime-close (headless-profile-runtime base)))

@@ -796,4 +796,4 @@
                 #:make-json-rpc-error #:make-json-rpc-notification #:make-json-rpc-request #:make-json-rpc-result
                 #:parse-json-rpc-message #:redact-secret #:redact-secrets)
   (:documentation "FiveAM test suite package for ailh.")
-  (:export #:run-tests))
+  (:export #:run-tests #:make-m21-fake-provider-plugin))

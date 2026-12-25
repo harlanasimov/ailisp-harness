@@ -88,6 +88,11 @@ AGPL-3.0-only. Detailed release notes live in
   catalog no longer creates fallback in-memory stores, while explicit
   standalone/test callers pass memory stores deliberately. The reviewed
   replaceable-constructor allowlist tightened from 84 to 82 sites.
+- Removed the profile-recomposition compatibility path that copied externally
+  injected provider registries into reloaded contexts. Provider registries are
+  now sourced only from active provider plugin rows and services, and the
+  `runtime-copy-provider-registry-if-missing` API is removed. The reviewed
+  replaceable-constructor allowlist tightened from 82 to 81 sites.
 
 ### Verification
 

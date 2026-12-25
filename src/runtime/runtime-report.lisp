@@ -892,27 +892,3 @@ pipeline."
                       :ok (every (lambda (entry)
                                    (not (eq :error (getf entry :status))))
                                  diagnostics))))))))
-
-(defun runtime-copy-provider-registry-if-missing (from-context to-context)
-  "Copy the provider registry from FROM-CONTEXT to TO-CONTEXT when missing.
-
-Returns true when a registry was copied. Used when runtime recomposition
-rebuilds a profile context while the caller injected a provider registry
-externally instead of through provider plugin rows."
-  (check-type from-context context)
-  (check-type to-context context)
-  (let ((target-missing-or-empty-p
-          (handler-case
-              (null (provider-registry-providers
-                     (context-provider-registry to-context)))
-            (provider-registry-missing () t))))
-    (when target-missing-or-empty-p
-      (handler-case
-          (let* ((source (context-provider-registry from-context))
-                 (providers (provider-registry-providers source)))
-            (when providers
-              (install-provider-registry
-               to-context
-               (make-provider-registry :providers (copy-list providers)))
-              t))
-        (provider-registry-missing () nil)))))

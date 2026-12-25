@@ -292,8 +292,7 @@
       "src/llm/provider.lisp"
       "src/llm/providers/config.lisp"
       "src/llm/routing.lisp"
-      "src/orchestration/subagent.lisp"
-      "src/runtime/runtime-report.lisp")
+      "src/orchestration/subagent.lisp")
     ("MAKE-RUNTIME-CONFIG"
       "src/runtime/runtime.lisp"
       "src/services/host-composition.lisp")
@@ -371,7 +370,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 82 (length actual)))
+    (is (= 81 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

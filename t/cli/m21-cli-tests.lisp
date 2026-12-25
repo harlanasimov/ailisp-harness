@@ -258,6 +258,7 @@
 
 (test m21-cli-approval-question-and-noninteractive-fail-safe
   (m21-with-temp-dir (workspace)
+    (m21-with-provider-plugin-environment (workspace)
     (let* ((command "printf approved > approved.txt")
            (provider
              (make-fake-provider
@@ -377,10 +378,11 @@
           (m21-cli-run '("run" "ask me") :profile profile)
         (is (zerop code) "non-interactive question failed: ~A" error)
         (is (string= "question noninteractive" (string-trim '(#\Newline) output)))
-        (is (search "auto-answered" error))))))
+        (is (search "auto-answered" error)))))))
 
 (test m21-cli-permission-presets-add-dir-and-config-dump
   (m21-with-temp-dir (base)
+    (m21-with-provider-plugin-environment (base)
     (let* ((workspace (merge-pathnames "workspace/" base))
            (external (merge-pathnames "external/" base))
            (external-file (merge-pathnames "secret.txt" external)))
@@ -497,7 +499,7 @@
           (m21-cli-run '("--approval-policy" "sometimes" "config" "dump"))
         (declare (ignore output))
         (is (= +exit-usage+ code))
-        (is (search "Invalid --approval-policy" error))))))
+        (is (search "Invalid --approval-policy" error)))))))
 
 (test m21-cli-slash-commands-persist-and-human-command-registry
   (let* ((provider (make-fake-provider

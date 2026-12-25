@@ -158,7 +158,6 @@
                 #:runtime-diagnostics
                 #:runtime-model-report
                 #:runtime-prompt-report
-                #:runtime-copy-provider-registry-if-missing
                 #:runtime-config-schema
                 #:runtime-error
                 #:invalid-runtime-config

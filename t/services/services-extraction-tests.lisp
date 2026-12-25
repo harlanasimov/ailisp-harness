@@ -202,6 +202,55 @@
       (ignore-errors (runtime-close (headless-profile-runtime profile)))
       (ignore-errors (ailh-boot:bootstrap-shutdown host)))))
 
+(test r504-service-profile-recomposition-uses-profile-provider-rows
+  (let ((profile nil)
+        (recomposed nil))
+    (unwind-protect
+         (progn
+           (setf profile
+                 (load-headless-profile nil
+                                        :composition :headless
+                                        :session-directory nil))
+           (install-provider-registry
+            (headless-profile-context profile)
+            (make-provider-registry
+             :providers
+             (list (make-fake-provider :id :caller-injected
+                                       :responses '("injected")))))
+           (multiple-value-bind (new-profile owned-runtime)
+               (ailh-services:resolve-service-profile
+                (list :permission-mode :read-only)
+                profile)
+             (declare (ignore owned-runtime))
+             (setf recomposed new-profile)
+             (is (not (eq profile new-profile)))
+             (let* ((context (headless-profile-context new-profile))
+                    (provider
+                      (handler-case
+                          (provider-registry-find
+                           (context-provider-registry context)
+                           :caller-injected)
+                        (provider-registry-missing () nil))))
+               (is (not (eq (headless-profile-context profile) context)))
+               (is (null provider)
+                   "recomposition must not copy externally injected providers")
+               (is (eq :read-only
+                       (runtime-config-sandbox-mode
+                        (runtime-config
+                         (headless-profile-runtime new-profile))))))))
+      (when recomposed
+        (ailh-kernel:with-cleanup-errors-ignored
+          (runtime-close (headless-profile-runtime recomposed)))
+        (ailh-kernel:with-cleanup-errors-ignored
+          (ailh-boot:bootstrap-shutdown
+           (headless-profile-bootstrap-host recomposed))))
+      (when profile
+        (ailh-kernel:with-cleanup-errors-ignored
+          (runtime-close (headless-profile-runtime profile)))
+        (ailh-kernel:with-cleanup-errors-ignored
+          (ailh-boot:bootstrap-shutdown
+           (headless-profile-bootstrap-host profile)))))))
+
 (test service-ingest-media-attachments-preserves-invalid-argument-errors
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))

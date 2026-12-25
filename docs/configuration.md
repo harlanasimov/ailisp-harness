@@ -261,7 +261,9 @@ explicit tree are discovered from the default per-user plugin store
   constructors. Programmatic `make-runtime`
   requires `:service-registry` and has no direct-constructor fallback, and
   runtime configuration itself contains only core runtime settings rather than
-  capability components.
+  capability components. Profile composition and recomposition source providers
+  from active provider plugin rows; recomposition does not copy caller-injected
+  provider registries across contexts.
 
 ## Boot diagnostics and fail-fast output
 

@@ -93,8 +93,6 @@
                 #:context-provider-registry
                 #:+provider-registry-context-key+
                 #:provider-registry
-                #:make-provider-registry
-                #:provider-registry-providers
                 #:provider-registry-find
                 #:provider-registry-ids
                 #:provider-registry-missing
@@ -477,5 +475,4 @@
    #:runtime-reload-lsp
    #:runtime-reload-skills
    #:runtime-model-report
-   #:runtime-prompt-report
-   #:runtime-copy-provider-registry-if-missing))
+   #:runtime-prompt-report))
