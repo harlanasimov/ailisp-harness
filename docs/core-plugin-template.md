@@ -159,7 +159,11 @@ scoped construction generic: `prompt-registry-for-scope`,
 `tool-registry-for-scope`, and `model-gateway-for-context`. The runtime resolves
 the base service instance and calls the generic; it must not construct
 capability classes directly. A custom capability can specialize the generic to
-preserve its implementation subtype and behavior. The model gateway is a
+preserve its implementation subtype and behavior. Default `*-for-scope` methods
+must use the kernel `scope-copy-view-entries` rule: copy local state, keep
+inherited scoped entries live when the target scope's lookup chain sees them,
+and materialize only entries outside that chain (including strict isolated
+scopes). The model gateway is a
 required runtime service and has no default-controller fallback. Context
 convenience helpers resolve the installed gateway and fail closed with
 `model-gateway-missing`; standalone callers must install a gateway explicitly

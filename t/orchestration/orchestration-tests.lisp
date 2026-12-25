@@ -1133,6 +1133,8 @@
            (is (eq :fake (getf build-args :provider-id)))
            (is (string= "test-model" (getf build-args :model)))
            (is (eq surface (scope-parent run-scope)))
+           (is (scope-isolated-p run-scope))
+           (is (context-isolated-p (subagent-run-result-context result)))
            (is (= 1 (orchestration-test-tool-registry-scoped-count
                      tool-registry)))
            (is (typep effective-registry 'orchestration-test-custom-tool-registry))

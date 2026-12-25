@@ -104,6 +104,9 @@ child registries with local overrides never share cached parent values."))
              :accessor %service-registry-children)
    (detached-p :initform nil
                :accessor %service-registry-detached-p)
+   (isolated-p :initarg :isolated
+               :initform nil
+               :reader %service-registry-isolated-p)
    (definitions :initform (make-hash-table :test #'eq)
                 :reader %service-registry-definitions)
    (order :initform '()
@@ -125,18 +128,23 @@ child registries with local overrides never share cached parent values."))
 
 A registry may have a PARENT registry. Local definitions shadow parent
 definitions for lookups and resolution without mutating the parent; removing
-or disposing local definitions restores parent lookup."))
+or disposing local definitions restores parent lookup. An isolated registry is
+a strict lookup boundary and does not fall back to its parent."))
 
-(defun make-service-registry (&key parent definitions)
+(defun make-service-registry (&key parent definitions (isolated nil))
   "Create an empty service registry, optionally inheriting from PARENT.
 
-DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
+DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services.
+When ISOLATED is true, the registry remains linked to PARENT for ownership and
+kernel inheritance but does not fall back to parent definitions."
   (check-type parent (or null service-registry))
+  (check-type isolated boolean)
   (when definitions
     (error 'invalid-service-definition
            :reason "Use SERVICE-REGISTRY-REGISTER to add service definitions."))
   (let ((registry (make-instance 'service-registry
                                  :parent parent
+                                 :isolated isolated
                                  :kernel (and parent (%service-registry-kernel parent)))))
     (when parent
       (with-lock ((%service-registry-lock parent))
@@ -144,12 +152,24 @@ DEFINITIONS is optional; use SERVICE-REGISTRY-REGISTER to add services."
               (append (%service-registry-children parent) (list registry)))))
     registry))
 
+(defun service-registry-isolated-p (registry)
+  "Return true when REGISTRY is a strict isolation boundary."
+  (check-type registry service-registry)
+  (with-lock ((%service-registry-lock registry))
+    (%service-registry-isolated-p registry)))
+
+(defun %service-registry-lookup-parent (registry)
+  (unless (%service-registry-isolated-p registry)
+    (service-registry-parent registry)))
+
 (defun %service-registry-chain (registry)
-  "Return REGISTRY and its ancestors ordered from root to REGISTRY."
+  "Return REGISTRY's lookup chain ordered from isolation root to REGISTRY."
   (let ((chain '()))
     (loop for current = registry then (service-registry-parent current)
           while current
-          do (push current chain))
+          do (push current chain)
+             (when (%service-registry-isolated-p current)
+               (return)))
     chain))
 
 (defun %service-registry-child-registries (registry)
@@ -384,7 +404,7 @@ id). A local definition shadows a parent registry definition while registered."
   (%service-definition-value-supplied-p definition))
 
 (defun %service-registry-find-uncached (registry id)
-  (loop for current = registry then (service-registry-parent current)
+  (loop for current = registry then (%service-registry-lookup-parent current)
         while current
         do (multiple-value-bind (definition found-p)
                (with-lock ((%service-registry-lock current))
@@ -401,7 +421,8 @@ registries cache effective lookups with mutation-generation invalidation so
 scoped lookups avoid repeated ancestor-chain traversal."
   (check-type registry service-registry)
   (cond
-    ((null (service-registry-parent registry))
+    ((or (null (service-registry-parent registry))
+         (%service-registry-isolated-p registry))
      (with-lock ((%service-registry-lock registry))
        (gethash id (%service-registry-definitions registry))))
     ((%service-registry-detached-p registry)
@@ -514,7 +535,7 @@ The lookup checks CONTEXT and its context ancestors for a bound service
 registry. A context associated with a registry treats that registry as the
 authoritative service source."
   (check-type context context)
-  (loop for current = context then (context-parent current)
+  (loop for current = context then (%context-lookup-parent current)
         while current
         for registry = (%context-local-service-registry current)
         when registry do (return registry)))
@@ -539,7 +560,7 @@ Child contexts inherit an ancestor registry when one exists. Returns the
 effective registry."
   (check-type context context)
   (or (context-service-registry context)
-      (let ((registry (make-service-registry)))
+      (let ((registry (make-service-registry :isolated (context-isolated-p context))))
         (context-bind-service-registry context registry)
         registry)))
 

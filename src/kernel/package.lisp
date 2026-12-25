@@ -89,6 +89,7 @@ introspection, diagnostics, and plugin loading.")
    #:context-children
    #:context-child
    #:context-ancestor-p
+   #:context-isolated-p
    #:context-disposed-p
    #:context-dispose
    #:with-context
@@ -202,10 +203,12 @@ introspection, diagnostics, and plugin loading.")
    #:scope-parent
    #:scope-context
    #:scope-service-registry
+   #:scope-isolated-p
    #:scope-disposed-p
    #:scope-children
    #:scope-child
    #:scope-ancestor-p
+   #:scope-lookup-ancestor-p
    #:scope-provide-service
    #:scope-add-effect
    #:scope-effect
@@ -215,8 +218,11 @@ introspection, diagnostics, and plugin loading.")
    #:scope-remove
    #:scope-keys
    #:scope-effective-entries
+   #:scope-copy-view-entries
    #:scope-dispose
    #:with-scope
+   #:isolate
+   #:with-isolated-service
    #:current-kernel
    #:current-plugin-id
    #:current-plugin-scope
@@ -225,6 +231,7 @@ introspection, diagnostics, and plugin loading.")
    #:service-registry
    #:make-service-registry
    #:service-registry-parent
+   #:service-registry-isolated-p
    #:service-registry-register
    #:service-registry-find
    #:service-registry-ids

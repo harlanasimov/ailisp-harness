@@ -149,6 +149,14 @@ Important constraints:
   executors.
   `make-scope` overlays publish scoped services and bind scoped
   contexts to the overlay; missing required services fail closed.
+- Isolation is a kernel boundary: use `:isolated t` on `make-scope`,
+  `make-context`, or `make-service-registry`, or use `isolate` /
+  `with-isolated-service` when a strict no-parent-fallback view is required.
+  Isolated boundaries keep parent links for ownership only and stop lookup
+  chains at the boundary. Capability `*-for-scope` views must share
+  `scope-copy-view-entries` instead of inventing per-domain copy logic; copy
+  local state and materialize scoped entries only when the target scope cannot
+  already see them.
 - Do not add reverse dependencies or ASDF cycles. Dependencies and resources
   are injected through contexts and kernel scopes, not hidden mutable globals.
 - Capability modules must remain loadable and testable through their own ASDF

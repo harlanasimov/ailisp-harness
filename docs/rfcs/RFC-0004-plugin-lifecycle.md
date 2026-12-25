@@ -1015,7 +1015,10 @@ Plugins must not search for global variables on their own or access the internal
 The Service Registry is responsible for registering, resolving, and discovering
 versioned services provided by plugins. The service registry bound to a context
 is the single authoritative service source; context keys are not used for
-service lookup.
+service lookup. Service registries may be strict isolated boundaries
+(`:isolated t`) or snapshots produced through the kernel `isolate` primitive;
+isolated registries keep parent links for ownership/kernel inheritance but do
+not fall back to parent definitions.
 
 A service definition includes:
 

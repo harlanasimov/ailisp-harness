@@ -36,6 +36,12 @@ AGPL-3.0-only. Detailed release notes live in
 
 ### Changed
 
+- Kernel isolation is now a shared primitive: `make-scope`, `make-context`,
+  and `make-service-registry` support `:isolated t` strict lookup boundaries
+  without parent fallback; `isolate` and `with-isolated-service` provide
+  snapshot/empty isolated context, scope, and service-registry views; capability
+  `*-for-scope` views share `scope-copy-view-entries` copy rules; and subagent
+  run scopes/contexts use strict kernel isolation.
 - The All-Plugin context-operation allowlist now retains only the kernel
   diagnostics infrastructure key, and unused `context-get`/`context-set`/
   `context-has-p`/`context-remove` imports were removed from production

@@ -183,3 +183,30 @@ ambiguous ownership boundary while the project is still a prototype and can
 adopt the strict All-Plugin contract directly. Standalone contexts obtain an
 explicit standalone registry on demand instead of relying on context-key
 fallbacks.
+
+
+## D12 — Model isolation as kernel lookup boundaries and one view-copy rule
+
+**Decision.** Scope, context, and service-registry isolation is a kernel
+primitive. `make-scope`, `make-context`, and `make-service-registry` accept
+`:isolated t`; isolated boundaries keep parent links only for ownership and
+kernel inheritance and stop all lookup chains (context keys, scope
+contributions, and service definitions) at the boundary. `isolate` creates a
+strictly isolated view of a context, scope, or service registry, copying
+current effective state by default (`:copy-p t`) or starting empty
+(`:copy-p nil`). `with-isolated-service` creates an isolated derived context
+and registry, installs one service value, and disposes the boundary after the
+body. `context-get`/`context-set` key copying stays inside the kernel context
+implementation; isolation does not reintroduce context-key service lookup.
+
+Capability `*-for-scope` methods use the shared kernel copy rule
+`scope-copy-view-entries`: copy local capability state, keep scoped entries
+live when the target scope's lookup chain already sees them, and materialize
+only scoped entries from scopes outside the target lookup chain (including
+strict isolated targets). Subagent run scopes/contexts use strict isolation
+instead of each caller maintaining independent scope logic.
+
+**Rationale.** A single lookup-boundary and copy rule prevents tool, provider,
+prompt, skill, and subagent paths from diverging on parent fallback, snapshot
+staleness, or sibling leakage, while preserving custom registry subtypes
+through the existing capability generics.

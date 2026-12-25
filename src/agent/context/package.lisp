@@ -9,6 +9,7 @@
                 #:scope
                 #:scope-find
                 #:scope-effective-entries
+                #:scope-copy-view-entries
                 #:scope-register
                 #:scope-disposed-p
                 #:plugin

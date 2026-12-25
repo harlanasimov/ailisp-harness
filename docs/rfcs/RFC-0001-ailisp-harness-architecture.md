@@ -422,6 +422,14 @@ Conceptual shape:
 registry and returns `(values value found-p)`. Contexts without a bound
 registry resolve nothing; there is no context-key fallback.
 
+Contexts, scopes, and service registries may be marked isolated (`:isolated t`)
+as strict lookup boundaries. An isolated boundary keeps its parent link for
+ownership and kernel inheritance but performs no parent fallback for key,
+contribution, or service lookup. `isolate` returns a strictly isolated view of a
+context, scope, or service registry (copying effective state when `:copy-p` is
+true), and `with-isolated-service` runs a body with one service installed in an
+isolated derived context.
+
 Direct context-key helpers (`context-set`, `context-get`, `context-has-p`,
 `context-remove`, `context-keys`) are not a service-resolution mechanism.
 Service consumers MUST use `context-resolve-service` or a domain helper;

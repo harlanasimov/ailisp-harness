@@ -100,17 +100,33 @@ and records the winning layer provenance per skill."))
   (copy-list (%skill-catalog-layers catalog)))
 
 (defgeneric skill-catalog-for-scope (catalog scope)
-  (:documentation "Return a skill catalog for SCOPE with CATALOG's layers.
+  (:documentation "Return a skill catalog view for SCOPE.
 
-When CATALOG is NIL, create an empty scoped catalog. Custom catalogs may
-specialize this generic to preserve their implementation behavior."))
+The default method copies CATALOG's layers and materializes scoped :SKILL
+contributions from CATALOG's scope that SCOPE cannot already see through its
+lookup chain. When SCOPE is NIL, effective skills are copied locally. When
+CATALOG is NIL, create an empty scoped catalog. Custom catalogs may specialize
+this generic to preserve their implementation behavior."))
 
 (defmethod skill-catalog-for-scope ((catalog skill-catalog) scope)
-  (make-skill-catalog
-   :layers (skill-catalog-layers catalog)
-   :scope scope))
+  (when scope
+    (check-type scope scope))
+  (if scope
+      (progn
+        (scope-copy-view-entries (skill-catalog-scope catalog) scope :skill)
+        (make-skill-catalog
+         :layers (skill-catalog-layers catalog)
+         :scope scope))
+      (let* ((result (make-skill-catalog :layers (skill-catalog-layers catalog)))
+             (registry (skill-catalog-registry result)))
+        (dolist (skill (skill-catalog-skills catalog) result)
+          (when (skill-registry-find registry (skill-id skill))
+            (skill-registry-remove registry (skill-id skill)))
+          (skill-registry-register registry skill)))))
 
 (defmethod skill-catalog-for-scope ((catalog null) scope)
+  (when scope
+    (check-type scope scope))
   (make-skill-catalog :scope scope))
 
 (defun skill-catalog-registry (catalog)

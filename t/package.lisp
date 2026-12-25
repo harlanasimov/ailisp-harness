@@ -285,7 +285,7 @@
                 #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context #:context-set #:context-get
                 #:context-remove #:context-has-p #:context-keys
                 #:context-service-registry #:context-bind-service-registry
-                #:context-resolve-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
+                #:context-resolve-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
                 #:+diagnostics-context-key+ #:context-diagnostics-sink #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
@@ -299,9 +299,10 @@
                 #:catalog-find-descriptor #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin #:effect
                 #:make-effect #:effect-dispose #:effect-disposed-p #:effect-failed-p #:effect-condition #:effect-description
                 #:effect-owner #:dispose-effects #:scope #:make-scope #:scope-parent #:scope-disposed-p
-                #:scope-children #:scope-child #:scope-ancestor-p #:scope-context #:scope-service-registry #:scope-provide-service #:scope-effect #:scope-register #:scope-find
-                #:scope-get #:scope-remove #:scope-keys #:scope-effective-entries #:scope-dispose #:with-scope
-                #:current-kernel #:current-plugin-id #:current-plugin-scope #:make-service-registry #:service-registry-parent #:service-registry-register #:service-registry-find
+                #:scope-children #:scope-child #:scope-ancestor-p #:scope-context #:scope-service-registry #:scope-isolated-p #:scope-lookup-ancestor-p #:scope-provide-service #:scope-effect #:scope-register #:scope-find
+                #:scope-get #:scope-remove #:scope-keys #:scope-effective-entries #:scope-copy-view-entries #:scope-dispose #:with-scope
+                #:isolate #:with-isolated-service
+                #:current-kernel #:current-plugin-id #:current-plugin-scope #:make-service-registry #:service-registry-parent #:service-registry-isolated-p #:service-registry-register #:service-registry-find
                 #:service-registry-ids #:service-registry-unregister #:service-registry-resolve #:service-inject #:service-registry-reset-cache #:service-definition-id
                 #:service-definition-dependencies #:service-definition-inject #:service-definition-value #:service-definition-value-supplied-p #:service-definition-scope #:service-definition-owner
                 #:service-definition-contract-version #:make-runtime-event #:runtime-event-type #:runtime-event-data #:runtime-event-source #:event-context

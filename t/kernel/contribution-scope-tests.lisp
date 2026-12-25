@@ -244,3 +244,97 @@
                 :key (lambda (entry) (getf entry :namespace))))
       (is (find :graph-tool (getf plugin-scope :contributions)
                 :key (lambda (entry) (getf entry :id)))))))
+
+(test for-scope-views-unify-scoped-contribution-copy-rules
+  (let* ((root-scope (make-scope :name :for-scope-root))
+         (root-tool (make-tool-definition :id :root-tool :description "root"))
+         (root-prompt (make-prompt-section :name :root-prompt :content "root"))
+         (root-provider (make-fake-provider :id :root-provider))
+         (root-skill (make-skill :id :root-skill :instructions "root"))
+         (base-tool (make-tool-definition :id :base-tool :description "base"))
+         (base-prompt (make-prompt-section :name :base-prompt :content "base"))
+         (base-provider (make-fake-provider :id :base-provider))
+         (tool-registry
+           (make-tool-registry :definitions (list base-tool)
+                               :scope root-scope))
+         (prompt-registry
+           (make-prompt-section-registry :sections (list base-prompt)
+                                         :scope root-scope))
+         (provider-registry
+           (make-provider-registry :providers (list base-provider)
+                                   :scope root-scope))
+         (skill-catalog (make-skill-catalog :scope root-scope)))
+    (scope-register root-scope :tool :root-tool root-tool)
+    (scope-register root-scope :prompt :root-prompt root-prompt)
+    (scope-register root-scope :provider :root-provider root-provider)
+    (scope-register root-scope :skill :root-skill root-skill)
+    (unwind-protect
+         (progn
+           (let* ((inherited-scope
+                    (scope-child root-scope :name :for-scope-inherited))
+                  (tools (tool-registry-for-scope tool-registry inherited-scope))
+                  (prompts (prompt-registry-for-scope prompt-registry
+                                                      inherited-scope))
+                  (providers (provider-registry-for-scope provider-registry
+                                                          inherited-scope))
+                  (skills (skill-catalog-for-scope skill-catalog
+                                                   inherited-scope)))
+             (is (null (scope-keys inherited-scope :tool)))
+             (is (null (scope-keys inherited-scope :prompt)))
+             (is (null (scope-keys inherited-scope :provider)))
+             (is (null (scope-keys inherited-scope :skill)))
+             (is (eq base-tool (tool-registry-find tools :base-tool)))
+             (is (eq base-prompt (prompt-registry-find prompts :base-prompt)))
+             (is (eq base-provider
+                     (provider-registry-find providers :base-provider)))
+             (is (eq root-tool (tool-registry-find tools :root-tool)))
+             (is (eq root-prompt (prompt-registry-find prompts :root-prompt)))
+             (is (eq root-provider
+                     (provider-registry-find providers :root-provider)))
+             (is (eq root-skill
+                     (skill-registry-find (skill-catalog-registry skills)
+                                          :root-skill)))
+             (scope-remove root-scope :tool :root-tool)
+             (is (null (tool-registry-find tools :root-tool)))
+             (scope-dispose inherited-scope))
+           (scope-register root-scope :tool :root-tool root-tool)
+           (let* ((plugin-scope (scope-child root-scope :name :for-scope-plugin))
+                  (target-scope
+                    (scope-child root-scope :name :for-scope-target))
+                  (plugin-tool
+                    (make-tool-definition :id :plugin-tool
+                                          :description "plugin tool")))
+             (scope-register plugin-scope :tool :plugin-tool plugin-tool)
+             (let ((tools (tool-registry-for-scope
+                           (make-tool-registry :scope plugin-scope)
+                           target-scope)))
+               (is (eq plugin-tool (tool-registry-find tools :plugin-tool)))
+               (is (member :plugin-tool (scope-keys target-scope :tool))))
+             (scope-dispose plugin-scope)
+             (scope-dispose target-scope))
+           (let* ((isolated-scope
+                    (make-scope :parent root-scope
+                                :name :for-scope-isolated
+                                :isolated t))
+                  (tools (tool-registry-for-scope tool-registry isolated-scope))
+                  (prompts (prompt-registry-for-scope prompt-registry
+                                                      isolated-scope))
+                  (providers (provider-registry-for-scope provider-registry
+                                                          isolated-scope))
+                  (skills (skill-catalog-for-scope skill-catalog
+                                                   isolated-scope)))
+             (is (eq root-tool (tool-registry-find tools :root-tool)))
+             (is (eq root-prompt (prompt-registry-find prompts :root-prompt)))
+             (is (eq root-provider
+                     (provider-registry-find providers :root-provider)))
+             (is (eq root-skill
+                     (skill-registry-find (skill-catalog-registry skills)
+                                          :root-skill)))
+             (is (member :root-tool (scope-keys isolated-scope :tool)))
+             (is (member :root-prompt (scope-keys isolated-scope :prompt)))
+             (is (member :root-provider (scope-keys isolated-scope :provider)))
+             (is (member :root-skill (scope-keys isolated-scope :skill)))
+             (scope-remove root-scope :tool :root-tool)
+             (is (eq root-tool (tool-registry-find tools :root-tool)))
+             (scope-dispose isolated-scope)))
+      (scope-dispose root-scope))))

@@ -394,3 +394,151 @@
                (is (eq :bound value))
                (is (not (null found-p)))))
         (kernel-stop kernel)))))
+
+(test strict-isolated-context-scope-and-service-boundaries
+  (let* ((root-context (make-context))
+         (root-registry (make-service-registry))
+         (root-scope (make-scope :name :strict-isolation-root
+                                 :context root-context
+                                 :service-registry root-registry))
+         (tool (make-tool-definition :id :root-tool :description "root"))
+         (prompt (make-prompt-section :name :root-prompt :content "root"))
+         (provider (make-fake-provider :id :root-provider))
+         (skill (make-skill :id :root-skill :instructions "root")))
+    (context-set root-context :shared :root)
+    (service-registry-register root-registry :root-service :value :root)
+    (service-registry-register
+     root-registry :dependent
+     :dependencies '(:root-service)
+     :factory (lambda (dependencies context)
+                (declare (ignore context))
+                (list :dependent (getf dependencies :root-service))))
+    (scope-register root-scope :tool :root-tool tool)
+    (scope-register root-scope :prompt :root-prompt prompt)
+    (scope-register root-scope :provider :root-provider provider)
+    (scope-register root-scope :skill :root-skill skill)
+    (unwind-protect
+         (progn
+           (let ((isolated-context
+                   (make-context :parent root-context :isolated t)))
+             (is (context-isolated-p isolated-context))
+             (is (eq root-context (context-parent isolated-context)))
+             (signals missing-context-entry (context-get isolated-context :shared))
+             (is (not (context-has-p isolated-context :shared)))
+             (multiple-value-bind (value found-p)
+                 (context-resolve-service isolated-context :root-service)
+               (is (null value))
+               (is (not found-p)))
+             (context-set isolated-context :shared :isolated)
+             (is (eq :isolated (context-get isolated-context :shared)))
+             (is (eq :root (context-get root-context :shared))))
+           (let* ((isolated-registry
+                    (make-service-registry :parent root-registry :isolated t))
+                  (child-registry
+                    (make-service-registry :parent isolated-registry)))
+             (is (service-registry-isolated-p isolated-registry))
+             (is (not (service-registry-isolated-p child-registry)))
+             (is (null (service-registry-find isolated-registry :root-service)))
+             (is (null (service-registry-ids isolated-registry
+                                             :include-inherited t)))
+             (service-registry-register
+              isolated-registry :root-service :value :isolated)
+             (is (eq :isolated
+                     (service-registry-resolve isolated-registry :root-service)))
+             (is (eq :isolated
+                     (service-registry-resolve child-registry :root-service)))
+             (is (equal '(:root-service)
+                        (service-registry-ids child-registry
+                                              :include-inherited t)))
+             (is (eq :root
+                     (service-registry-resolve root-registry :root-service)))
+             (signals unknown-service
+               (service-registry-resolve child-registry :dependent)))
+           (let* ((isolated-scope
+                    (make-scope :parent root-scope
+                                :name :strict-isolation-child
+                                :isolated t))
+                  (nested (scope-child isolated-scope :name :nested)))
+             (is (scope-isolated-p isolated-scope))
+             (is (not (scope-isolated-p nested)))
+             (is (eq root-scope (scope-parent isolated-scope)))
+             (is (not (scope-lookup-ancestor-p root-scope isolated-scope)))
+             (is (scope-lookup-ancestor-p isolated-scope nested))
+             (is (null (scope-find isolated-scope :tool :root-tool)))
+             (is (null (scope-find nested :tool :root-tool)))
+             (scope-register isolated-scope :tool :isolated-tool tool)
+             (is (eq tool (scope-find nested :tool :isolated-tool)))
+             (is (null (scope-find root-scope :tool :isolated-tool)))
+             (scope-dispose isolated-scope))
+           (let* ((isolated-context (isolate root-context))
+                  (isolated-registry
+                    (context-service-registry isolated-context)))
+             (is (context-isolated-p isolated-context))
+             (is (eq :root (context-get isolated-context :shared)))
+             (is (eq :root
+                     (context-resolve-service isolated-context :root-service)))
+             (is (service-registry-isolated-p isolated-registry))
+             (service-registry-register
+              root-registry :late-service :value :late)
+             (multiple-value-bind (value found-p)
+                 (context-resolve-service isolated-context :late-service)
+               (is (null value))
+               (is (not found-p)))
+             (is (eq :root
+                     (context-get (context-child isolated-context) :shared)))
+             (is (null (context-service-registry
+                        (context-child isolated-context :isolated t))))
+             (context-dispose isolated-context))
+           (let ((isolated-scope (isolate root-scope :name :isolated-snapshot)))
+             (is (scope-isolated-p isolated-scope))
+             (is (eq tool (scope-find isolated-scope :tool :root-tool)))
+             (is (eq prompt (scope-find isolated-scope :prompt :root-prompt)))
+             (is (eq provider
+                     (scope-find isolated-scope :provider :root-provider)))
+             (is (eq skill (scope-find isolated-scope :skill :root-skill)))
+             (scope-remove root-scope :tool :root-tool)
+             (is (eq tool (scope-find isolated-scope :tool :root-tool)))
+             (is (null (scope-find root-scope :tool :root-tool)))
+             (scope-dispose isolated-scope)))
+      (scope-dispose root-scope)
+      (context-dispose root-context))))
+
+(test with-isolated-service-strict-and-snapshot-semantics
+  (let* ((parent (make-context))
+         (parent-registry (make-service-registry))
+         (isolated-parent nil))
+    (context-bind-service-registry parent parent-registry)
+    (service-registry-register parent-registry :parent-service :value :parent)
+    (service-registry-register parent-registry :shared :value :parent-shared)
+    (with-isolated-service (isolated :shared :isolated-shared
+                                     :context parent :copy-p nil)
+      (setf isolated-parent isolated)
+      (is (context-isolated-p isolated))
+      (is (eq :isolated-shared
+              (context-resolve-service isolated :shared)))
+      (multiple-value-bind (value found-p)
+          (context-resolve-service isolated :parent-service)
+        (is (null value))
+        (is (not found-p)))
+      (service-registry-register
+       parent-registry :late-service :value :late)
+      (multiple-value-bind (value found-p)
+          (context-resolve-service isolated :late-service)
+        (is (null value))
+        (is (not found-p))))
+    (is (context-disposed-p isolated-parent))
+    (is (eq :parent-shared
+            (context-resolve-service parent :shared)))
+    (with-isolated-service (isolated :shared :override
+                                     :context parent :copy-p t)
+      (is (eq :parent (context-resolve-service isolated :parent-service)))
+      (is (eq :override (context-resolve-service isolated :shared)))
+      (is (eq :late (context-resolve-service isolated :late-service)))
+      (service-registry-register parent-registry :after :value :after)
+      (multiple-value-bind (value found-p)
+          (context-resolve-service isolated :after)
+        (is (null value))
+        (is (not found-p))))
+    (is (eq :parent-shared
+            (context-resolve-service parent :shared)))
+    (context-dispose parent)))

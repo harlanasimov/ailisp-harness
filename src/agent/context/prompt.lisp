@@ -159,15 +159,25 @@ the registry's local sections are returned."
     sections))
 
 (defgeneric prompt-registry-for-scope (registry scope)
-  (:documentation "Return a prompt registry for SCOPE with REGISTRY's local sections.
+  (:documentation "Return a prompt registry view for SCOPE.
 
-Scoped :PROMPT contributions resolve through SCOPE. Custom registries may
-specialize this generic to preserve their implementation behavior."))
+The default method copies REGISTRY's local sections and materializes scoped
+:PROMPT contributions from REGISTRY's scope that SCOPE cannot already see
+through its lookup chain. When SCOPE is NIL, effective sections are copied
+locally. Custom registries may specialize this generic to preserve their
+implementation behavior."))
 
 (defmethod prompt-registry-for-scope ((registry prompt-section-registry) scope)
-  (make-prompt-section-registry
-   :scope scope
-   :sections (prompt-registry-sections registry :include-scoped-p nil)))
+  (when scope
+    (check-type scope scope))
+  (if scope
+      (progn
+        (scope-copy-view-entries (prompt-registry-scope registry) scope :prompt)
+        (make-prompt-section-registry
+         :scope scope
+         :sections (prompt-registry-sections registry :include-scoped-p nil)))
+      (make-prompt-section-registry
+       :sections (prompt-registry-sections registry :include-scoped-p t))))
 
 (defun prompt-registry-notices (registry)
   "Return REGISTRY's section notices in chronological order as a fresh list."

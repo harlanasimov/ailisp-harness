@@ -130,22 +130,23 @@ subagent. TOOL-REGISTRY and TOOL-EXECUTOR are required injected collaborators."
 ;;; Isolated context and budgeted execution
 
 (defun make-isolated-subagent-context (parent-context &key scope)
-  "Create a fresh isolated CONTEXT for a subagent run.
+  "Create a fresh strictly isolated CONTEXT for a subagent run.
 
-The child context contains a fresh provider registry derived from the parent
-context's registry through PROVIDER-REGISTRY-FOR-SCOPE when available, and a
-model gateway derived through MODEL-GATEWAY-FOR-CONTEXT from the parent
-gateway when present; other parent context entries are not copied, and
-mutations to the child do not affect the parent. SCOPE, when supplied, is
-attached to the child provider registry so scoped :PROVIDER contributions
-apply. A missing parent gateway leaves the child without one so model calls
-fail closed."
+The child context is created through the kernel ISOLATE primitive with an
+empty snapshot, so it never falls back to PARENT-CONTEXT keys or services. It
+contains a fresh provider registry derived from the parent context's registry
+through PROVIDER-REGISTRY-FOR-SCOPE when available, and a model gateway derived
+through MODEL-GATEWAY-FOR-CONTEXT from the parent gateway when present; other
+parent context entries are not copied, and mutations to the child do not affect
+the parent. SCOPE, when supplied, is attached to the child provider registry so
+scoped :PROVIDER contributions apply. A missing parent gateway leaves the child
+without one so model calls fail closed."
   (check-type parent-context context)
   (when scope
     (unless (typep scope 'scope)
       (error 'invalid-subagent-execution
              :reason (format nil "Scope must be NIL or a SCOPE, got ~S." scope))))
-  (let ((child (make-context))
+  (let ((child (isolate parent-context :copy-p nil))
         (registry nil))
     (handler-case
         (let ((parent-registry (context-provider-registry parent-context)))
@@ -334,8 +335,9 @@ are captured in the returned result with status :ERROR rather than re-signaled."
                         (error 'invalid-subagent-execution
                                :reason (format nil "Subagent scope must be NIL or a SCOPE, got ~S."
                                                scope-parent)))
-                      (scope-child scope-parent
-                                   :name (list (subagent-id subagent) :run))))
+                      (isolate scope-parent
+                               :name (list (subagent-id subagent) :run)
+                               :copy-p t)))
          (resolved-context-factory
            (or custom-context-factory
                (lambda (parent child)

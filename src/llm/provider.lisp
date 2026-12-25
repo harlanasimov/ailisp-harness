@@ -137,23 +137,41 @@ Return true when a provider was removed, NIL otherwise."
               (setf providers (append providers (list provider)))))))
     providers))
 
-(defun provider-registry-providers (registry)
-  "Return REGISTRY's effective providers in registration order."
+(defun provider-registry-providers (registry &key (include-scoped-p t))
+  "Return REGISTRY's providers in registration order.
+
+With INCLUDE-SCOPED-P true (default) return effective providers including
+scoped :PROVIDER contributions; with NIL return local providers only."
   (check-type registry provider-registry)
-  (%merge-providers-with-scope registry))
+  (if include-scoped-p
+      (%merge-providers-with-scope registry)
+      (copy-list (%provider-registry-order registry))))
 
 (defgeneric provider-registry-for-scope (registry scope)
-  (:documentation "Return a provider registry for SCOPE with REGISTRY's effective providers.
+  (:documentation "Return a provider registry view for SCOPE.
 
-When REGISTRY is NIL, create an empty scoped registry. Custom registries may
-specialize this generic to preserve their implementation behavior."))
+The default method copies REGISTRY's local providers and materializes scoped
+:PROVIDER contributions from REGISTRY's scope that SCOPE cannot already see
+through its lookup chain. When SCOPE is NIL, effective providers are copied
+locally. When REGISTRY is NIL, create an empty scoped registry. Custom
+registries may specialize this generic to preserve their implementation
+behavior."))
 
 (defmethod provider-registry-for-scope ((registry provider-registry) scope)
-  (make-provider-registry
-   :providers (copy-list (provider-registry-providers registry))
-   :scope scope))
+  (when scope
+    (check-type scope scope))
+  (if scope
+      (progn
+        (scope-copy-view-entries (provider-registry-scope registry) scope :provider)
+        (make-provider-registry
+         :scope scope
+         :providers (provider-registry-providers registry :include-scoped-p nil)))
+      (make-provider-registry
+       :providers (provider-registry-providers registry :include-scoped-p t))))
 
 (defmethod provider-registry-for-scope ((registry null) scope)
+  (when scope
+    (check-type scope scope))
   (make-provider-registry :scope scope))
 
 (defun provider-registry-ids (registry)

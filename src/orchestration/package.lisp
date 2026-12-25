@@ -11,6 +11,7 @@
                 #:scope-child
                 #:scope-disposed-p
                 #:scope-dispose
+                #:isolate
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec

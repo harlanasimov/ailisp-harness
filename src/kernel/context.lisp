@@ -11,6 +11,9 @@
    (service-registry :initarg :service-registry
                      :initform nil
                      :accessor %context-local-service-registry)
+   (isolated-p :initarg :isolated
+               :initform nil
+               :reader %context-isolated-p)
    (disposed-p :initform nil
                :accessor %context-disposed-p)
    (lock :initform (make-lock :name "kernel-context")
@@ -19,18 +22,24 @@
 
 A context may have a parent. Child lookups search the context and then its
 ancestors; local entries override parent values and removing them reveals the
-parent value again. Contexts own child contexts and dispose them deterministically."))
+parent value again. An isolated context is a strict lookup boundary and does not
+fall back to its parent for keys or service-registry bindings. Contexts own
+child contexts and dispose them deterministically."))
 
-(defun make-context (&key parent)
-  "Create and return an empty context, optionally inheriting from PARENT."
+(defun make-context (&key parent (isolated nil))
+  "Create and return an empty context, optionally inheriting from PARENT.
+
+When ISOLATED is true, CONTEXT remains linked to PARENT for ownership and
+disposal but performs no parent fallback for key or service-registry lookups."
   (check-type parent (or null context))
+  (check-type isolated boolean)
   (when parent
     (with-lock ((%context-lock parent))
       (when (%context-disposed-p parent)
         (error 'context-disposed
                :context parent
                :operation 'make-context))))
-  (let ((context (make-instance 'context :parent parent)))
+  (let ((context (make-instance 'context :parent parent :isolated isolated)))
     (when parent
       (with-lock ((%context-lock parent))
         (when (%context-disposed-p parent)
@@ -41,9 +50,19 @@ parent value again. Contexts own child contexts and dispose them deterministical
               (append (%context-children parent) (list context)))))
     context))
 
-(defun context-child (parent &key)
+(defun context-isolated-p (context)
+  "Return true when CONTEXT is a strict isolation boundary."
+  (check-type context context)
+  (with-lock ((%context-lock context))
+    (%context-isolated-p context)))
+
+(defun context-child (parent &key (isolated nil))
   "Create and attach a child context to PARENT."
-  (make-context :parent parent))
+  (make-context :parent parent :isolated isolated))
+
+(defun %context-lookup-parent (context)
+  (unless (%context-isolated-p context)
+    (context-parent context)))
 
 (defun context-children (context)
   "Return CONTEXT's direct child contexts in creation order."
@@ -69,11 +88,13 @@ parent value again. Contexts own child contexts and dispose them deterministical
   (check-type key (and symbol (not null))))
 
 (defun %context-chain (context)
-  "Return CONTEXT and its ancestors ordered from root to CONTEXT."
+  "Return CONTEXT's lookup chain ordered from isolation root to CONTEXT."
   (let ((chain '()))
     (loop for current = context then (context-parent current)
           while current
-          do (push current chain))
+          do (push current chain)
+             (when (%context-isolated-p current)
+               (return)))
     chain))
 
 (defun %context-live-p (context operation)
@@ -95,7 +116,7 @@ Local entries override ancestors. If KEY is absent and DEFAULT was supplied,
 return DEFAULT. Otherwise signal MISSING-CONTEXT-ENTRY."
   (check-type context context)
   (%check-context-key key)
-  (loop for current = context then (context-parent current)
+  (loop for current = context then (%context-lookup-parent current)
         while current
         do (multiple-value-bind (value present-p)
                (with-lock ((%context-lock current))
@@ -121,7 +142,7 @@ A parent entry with the same key remains visible after local removal."
   "Return true when CONTEXT or an ancestor contains KEY."
   (check-type context context)
   (%check-context-key key)
-  (loop for current = context then (context-parent current)
+  (loop for current = context then (%context-lookup-parent current)
         while current
         do (when (with-lock ((%context-lock current))
                   (%context-live-p current 'context-has-p)
@@ -197,3 +218,11 @@ detaches CONTEXT from its parent; returns CONTEXT."
   (dolist (entry snapshot)
     (context-set context (car entry) (cdr entry)))
   context)
+
+(defun %context-copy-entries (target source &key (include-inherited t))
+  "Copy effective entries from SOURCE into TARGET and return TARGET."
+  (check-type target context)
+  (check-type source context)
+  (dolist (key (context-keys source :include-inherited include-inherited))
+    (context-set target key (context-get source key nil)))
+  target)

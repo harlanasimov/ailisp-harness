@@ -773,7 +773,9 @@ capabilities directly. Load a profile and inspect the composed host:
 - Runtime services contribute tools, prompts, providers, and skills through
   scoped context contributions. Agent-local scopes resolve plugin `:tool`,
   `:prompt`, `:skill`, and `:provider` contributions with sibling isolation and
-  changes applied as plugins start/stop.
+  changes applied as plugins start/stop. Strict isolation is available through
+  kernel `isolate` / `with-isolated-service` boundaries (no parent fallback),
+  and subagent run scopes/contexts use that strict isolation path.
 - `runtime-create-agent` creates an agent over the composed model, tool,
   context, security, and session services; host-supplied factories receive the
   prepared `:event-log`/`:session-handle`/`:hooks`.

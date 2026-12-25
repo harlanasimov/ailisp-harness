@@ -46,8 +46,9 @@
          (log (session-handle-log session-handle))
          (parent-scope (managed-subagent-scope handle))
          (run-scope (when parent-scope
-                      (scope-child parent-scope
-                                   :name (list (subagent-id spec) :run))))
+                      (isolate parent-scope
+                               :name (list (subagent-id spec) :run)
+                               :copy-p t)))
          (effective-scope (or run-scope parent-scope))
          (context nil)
          (budgeted nil)

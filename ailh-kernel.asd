@@ -17,6 +17,7 @@
    (:file "effects")
    (:file "services")
    (:file "scopes")
+   (:file "isolation")
    (:file "events")
    (:file "config")
    (:file "config-protocol")

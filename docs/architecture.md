@@ -248,6 +248,19 @@ outside the diagnostics infrastructure allowlist, direct diagnostics key
 operations outside `src/kernel/diagnostics.lisp`, and dynamic context keys
 outside `src/kernel/context.lisp`.
 
+Scope, context, and service-registry isolation is a kernel primitive rather
+than a per-capability convention. `make-scope`, `make-context`, and
+`make-service-registry` accept `:isolated t`; isolated boundaries retain parent
+links for ownership and kernel inheritance but perform no parent fallback for
+contribution, context-key, or service lookup. `isolate` snapshots a context,
+scope, or service registry into a strict boundary when `:copy-p t` (the
+default), and `with-isolated-service` runs a body with an isolated derived
+context and a service installed without parent fallback. Capability
+`*-for-scope` views share one copy rule through `scope-copy-view-entries`:
+copy local capability state, leave inherited scoped contributions live when the
+target scope can see them, and materialize only entries outside the target
+lookup chain (including strict isolated target scopes).
+
 Protected contracts are registered by the bootstrap host in the kernel and
 enforced on every registration path (including scoped overlays and direct
 registry calls). Built-in core providers are trusted by construction;
@@ -531,7 +544,8 @@ behind the stable `ailh-orchestration-runtime-protocol` generic-function
 interface. All orchestration services resolve skills, workflow,
 agent, model, security, and tool services through the kernel. The subagent
 manager resolves the required `:agent-loop` service to build and run subagent
-runtimes, and creates scoped tool/provider registries through
+runtimes, derives strict isolated run scopes/contexts through the kernel
+isolation primitives, and creates scoped tool/provider registries through
 `tool-registry-for-scope`/`provider-registry-for-scope` so custom registry
 implementations remain effective. Control hosts resolve
 `:orchestration-runtime` through the host service resolver or a registered

@@ -47,6 +47,9 @@
    (service-registry-owned-p :initarg :service-registry-owned-p
                              :initform nil
                              :reader %scope-service-registry-owned-p)
+   (isolated-p :initarg :isolated
+               :initform nil
+               :reader %scope-isolated-p)
    (lock :initform (make-lock :name "kernel-scope")
          :reader %scope-lock)
    (disposed-p :initform nil
@@ -54,10 +57,11 @@
   (:documentation "Lifetime and contribution scope with parent inheritance and LIFO disposal.
 
 A scope owns reversible registrations (contributions/effects), optional child
-context and service-registry overlays, and child scopes. Disposing a scope
-disposes children first, then runs effects in reverse registration order,
-disposes owned context/overlay definitions, clears contributions, and is
-idempotent."))
+context and service-registry overlays, and child scopes. An isolated scope is a
+strict lookup boundary: contribution lookups stop at it and do not fall back to
+its parent scope. Disposing a scope disposes children first, then runs effects
+in reverse registration order, disposes owned context/overlay definitions,
+clears contributions, and is idempotent."))
 
 (defun scope-entry-key (namespace id)
   (list namespace id))
@@ -77,7 +81,8 @@ idempotent."))
                         (context nil context-supplied-p)
                         (dispose-context-p nil)
                         (service-registry nil service-registry-supplied-p)
-                        (dispose-service-registry-p nil))
+                        (dispose-service-registry-p nil)
+                        (isolated nil))
   "Create and return a SCOPE, optionally attached to PARENT.
 
 NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols.
@@ -85,9 +90,12 @@ When CONTEXT is omitted and PARENT has a context, a child context is created and
 owned by the scope. When SERVICE-REGISTRY is omitted and PARENT has a service
 registry, a child overlay registry is created and its local definitions are
 disposed with the scope. Explicit registries are borrowed unless
-DISPOSE-SERVICE-REGISTRY-P is true."
+DISPOSE-SERVICE-REGISTRY-P is true. When ISOLATED is true, the scope is a strict
+lookup boundary; auto-created child context and service-registry overlays are
+also isolated."
   (when parent
     (check-type parent scope))
+  (check-type isolated boolean)
   (unless (%valid-scope-name-p name)
     (error 'invalid-scope
            :reason (format nil "Scope name must be a non-nil symbol, non-empty string, or non-empty list of symbols, got ~S."
@@ -97,7 +105,8 @@ DISPOSE-SERVICE-REGISTRY-P is true."
                     (cond
                       (context-supplied-p context)
                       ((and parent (scope-context parent))
-                       (context-child (scope-context parent)))
+                       (context-child (scope-context parent) :isolated isolated))
+                      (isolated (make-context :isolated t))
                       (t nil)))
                   (context-owned-p
                     (or dispose-context-p
@@ -108,7 +117,8 @@ DISPOSE-SERVICE-REGISTRY-P is true."
                       (service-registry-supplied-p service-registry)
                       ((and parent (scope-service-registry parent))
                        (make-service-registry
-                        :parent (scope-service-registry parent)))
+                        :parent (scope-service-registry parent)
+                        :isolated isolated))
                       (t nil)))
                   (registry-owned-p
                     (and (not (null resolved-registry))
@@ -124,7 +134,8 @@ DISPOSE-SERVICE-REGISTRY-P is true."
                             :context resolved-context
                             :context-owned-p context-owned-p
                             :service-registry resolved-registry
-                            :service-registry-owned-p registry-owned-p))))
+                            :service-registry-owned-p registry-owned-p
+                            :isolated isolated))))
     (if parent
         (with-lock ((%scope-lock parent))
           (when (%scope-disposed-p parent)
@@ -134,6 +145,16 @@ DISPOSE-SERVICE-REGISTRY-P is true."
                   (append (%scope-children parent) (list scope)))
             scope))
         (create-scope))))
+
+(defun scope-isolated-p (scope)
+  "Return true when SCOPE is a strict isolation boundary."
+  (check-type scope scope)
+  (with-lock ((%scope-lock scope))
+    (%scope-isolated-p scope)))
+
+(defun %scope-lookup-parent (scope)
+  (unless (%scope-isolated-p scope)
+    (scope-parent scope)))
 
 (defun scope-disposed-p (scope)
   "Return true when SCOPE has been disposed."
@@ -237,7 +258,7 @@ Returns (values value found-p). Signals SCOPE-DISPOSED when SCOPE is disposed."
     (error 'invalid-scope
            :reason (format nil "Scope contribution id must be a non-nil symbol or non-empty string, got ~S."
                            id)))
-  (loop for current = scope then (scope-parent current)
+  (loop for current = scope then (%scope-lookup-parent current)
         while current
         do (multiple-value-bind (value found-p)
                (with-lock ((%scope-lock current))
@@ -277,12 +298,22 @@ Returns true when a contribution was removed, NIL otherwise."
         nil)))
 
 (defun %scope-chain (scope)
-  "Return SCOPE and its ancestors ordered from root to SCOPE."
+  "Return SCOPE's lookup chain ordered from isolation root to SCOPE."
   (let ((chain '()))
     (loop for current = scope then (scope-parent current)
           while current
-          do (push current chain))
+          do (push current chain)
+             (when (%scope-isolated-p current)
+               (return)))
     chain))
+
+(defun scope-lookup-ancestor-p (ancestor scope)
+  "Return true when ANCESTOR is visible in SCOPE's lookup chain.
+
+Unlike SCOPE-ANCESTOR-P, traversal stops at isolated scope boundaries."
+  (check-type ancestor scope)
+  (check-type scope scope)
+  (not (null (member ancestor (%scope-chain scope) :test #'eq))))
 
 (defun scope-keys (scope namespace &key include-inherited)
   "Return contribution ids in NAMESPACE.
@@ -335,10 +366,73 @@ registration order."
                 (setf (cdr existing) (cdr local))
                 (setf entries (append entries (list local))))))))))
 
-(defun scope-child (parent &key (name :child))
+(defun %scope-namespace-entries (scope namespace)
+  (with-lock ((%scope-lock scope))
+    (when (%scope-disposed-p scope)
+      (error 'scope-disposed :scope scope :operation 'scope-effective-entries))
+    (loop for key in (%scope-contribution-order scope)
+          when (eq (first key) namespace)
+            append (let ((entry (gethash key (%scope-contributions scope))))
+                     (when entry
+                       (list (cons (slot-value entry 'id)
+                                   (slot-value entry 'value))))))))
+
+(defun %scope-namespaces (scope)
+  (let ((namespaces '()))
+    (dolist (current (%scope-chain scope) (nreverse namespaces))
+      (with-lock ((%scope-lock current))
+        (when (%scope-disposed-p current)
+          (error 'scope-disposed :scope current :operation 'scope-namespaces))
+        (dolist (key (%scope-contribution-order current))
+          (let ((namespace (first key)))
+            (unless (member namespace namespaces :test #'eq)
+              (push namespace namespaces))))))))
+
+(defun scope-copy-view-entries (source-scope target-scope namespace)
+  "Return effective entries in NAMESPACE from SOURCE-SCOPE that TARGET-SCOPE
+does not already see through its lookup chain.
+
+When TARGET-SCOPE is non-NIL, each returned entry not already registered locally
+in TARGET-SCOPE is materialized as a local contribution owned by :SCOPE-VIEW.
+This is the shared copy rule for capability *-FOR-SCOPE views: copy local state
+and materialize only scoped entries outside the target lookup chain; entries
+already visible through inheritance remain live and are never snapshotted."
+  (check-type namespace (and symbol (not null)))
+  (when target-scope
+    (check-type target-scope scope))
+  (when (null source-scope)
+    (return-from scope-copy-view-entries '()))
+  (check-type source-scope scope)
+  (let* ((target-chain (and target-scope (%scope-chain target-scope)))
+         (entries '()))
+    (dolist (current (%scope-chain source-scope))
+      (unless (member current target-chain :test #'eq)
+        (dolist (local (%scope-namespace-entries current namespace))
+          (let ((existing (assoc (car local) entries :test #'equal)))
+            (if existing
+                (setf (cdr existing) (cdr local))
+                (setf entries (append entries (list (cons (car local)
+                                                          (cdr local))))))))))
+    (when target-scope
+      (let ((local-ids (scope-keys target-scope namespace)))
+        (dolist (entry entries)
+          (unless (member (car entry) local-ids :test #'equal)
+            (let ((validation-error
+                    (plugin-contribution-validation-error
+                     namespace (car entry) (cdr entry))))
+              (when validation-error
+                (error 'invalid-plugin-contribution
+                       :namespace namespace
+                       :id (car entry)
+                       :reason validation-error)))
+            (scope-register target-scope namespace (car entry) (cdr entry)
+                            :owner :scope-view)))))
+    entries))
+
+(defun scope-child (parent &key (name :child) (isolated nil))
   "Create and attach a child scope to PARENT."
   (%require-live-scope parent 'scope-child)
-  (make-scope :parent parent :name name))
+  (make-scope :parent parent :name name :isolated isolated))
 
 (declaim (ftype (function (t t t t) t)
                %enforce-protected-service-provision))
