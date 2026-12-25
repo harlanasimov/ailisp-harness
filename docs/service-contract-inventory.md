@@ -264,14 +264,16 @@ constructors.
 - reintroduced service contract `:context-key` fields, rejected as unknown
   service-contract fields;
 - `context-get`/`context-has-p`/`context-set`/`context-remove` operations on
-  context keys outside the reviewed infrastructure allowlist (diagnostics sink only)
-  and dynamic context keys outside `src/kernel/context.lisp`
-  (`:context-key-bypasses-service-registry`). Approval/question hooks,
-  security governance hooks, and browser/computer-use adapters are injected
-  through plugin construction/config or the optional adapter services, not
-  context keys. Service consumers must use `context-resolve-service` or a
-  domain service helper; registry-bound contexts resolve only through their
-  authoritative service registry.
+  context keys outside the reviewed infrastructure allowlist (diagnostics sink
+  only), direct diagnostics key operations outside
+  `src/kernel/diagnostics.lisp`, and dynamic context keys outside
+  `src/kernel/context.lisp` (`:context-key-bypasses-service-registry`).
+  Consumers use `context-diagnostics-sink` for the diagnostics sink.
+  Approval/question hooks, security governance hooks, and browser/computer-use
+  adapters are injected through plugin construction/config or the optional
+  adapter services, not context keys. Service consumers must use
+  `context-resolve-service` or a domain service helper; registry-bound contexts
+  resolve only through their authoritative service registry.
 
 The report prints the contract count/status summary and contract dependency
 cycle status; seeded fixtures in

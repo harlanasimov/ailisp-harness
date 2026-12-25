@@ -285,7 +285,7 @@
                 #:context-service-registry #:context-bind-service-registry
                 #:context-resolve-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
-                #:+diagnostics-context-key+ #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
+                #:+diagnostics-context-key+ #:context-diagnostics-sink #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
                 #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-config
                 #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-keys

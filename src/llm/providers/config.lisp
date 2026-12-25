@@ -262,7 +262,7 @@ context's diagnostics sink. Returns the installed provider."
             (diagnostics-supplied-p diagnostics)
             ((config-plist-key-p effective-config :diagnostics)
              (getf effective-config :diagnostics))
-            (t (context-get context +diagnostics-context-key+ nil))))
+            (t (context-diagnostics-sink context))))
     (when (and resolved-diagnostics
                (not (typep resolved-diagnostics 'diagnostics-sink)))
       (error 'invalid-provider-config

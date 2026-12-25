@@ -276,7 +276,7 @@
       (is (search "context-key-bypasses-service-registry" output))
       (is (search "custom-injection" output))
       (is (string= "" error-output)))
-    ;; The infrastructure diagnostics injection key remains allowed.
+    ;; The diagnostics infrastructure key is restricted to kernel diagnostics.
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/consumer.lisp"
      "(in-package #:ailh-runtime)
@@ -286,6 +286,25 @@
      directory "src/ailh-runtime/plugin.lisp"
      "(in-package #:ailh-runtime)
 (defun diagnostics-read (context)
+  (ailh-kernel:context-get context :ailh-kernel/diagnostics nil))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "context-key-bypasses-service-registry" output))
+      (is (search "ailh-kernel/diagnostics" output))
+      (is (search "src/kernel/diagnostics.lisp" output))
+      (is (string= "" error-output)))
+    ;; Direct diagnostics key access inside the kernel implementation is allowed.
+    (%all-plugin-boundary-write-file
+     directory "src/ailh-runtime/plugin.lisp"
+     "(in-package #:ailh-runtime)
+(defun ok () t)
+")
+    (%all-plugin-boundary-write-file
+     directory "src/kernel/diagnostics.lisp"
+     "(in-package #:ailh-kernel)
+(defun diagnostics-sink (context)
   (ailh-kernel:context-get context :ailh-kernel/diagnostics nil))
 ")
     (multiple-value-bind (code output error-output)

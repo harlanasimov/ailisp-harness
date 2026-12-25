@@ -29,6 +29,13 @@
     (is (null (diagnostics-emit context :info "no sink")))
     (is (not (context-has-p context +diagnostics-context-key+)))))
 
+(test context-diagnostics-sink-helper
+  (let* ((context (make-context))
+         (sink (make-recording-diagnostics)))
+    (is (null (context-diagnostics-sink context)))
+    (context-set context +diagnostics-context-key+ sink)
+    (is (eq sink (context-diagnostics-sink context)))))
+
 (test stream-diagnostics-formats-message
   (let ((output
           (with-output-to-string (stream)

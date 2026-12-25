@@ -29,7 +29,7 @@ and removed or restored when the plugin scope is disposed."))
 (defun %provider-plugin-make-provider (plugin context config)
   (declare (ignore plugin))
   (let ((credential-provider (context-credential-provider context))
-        (diagnostics (context-get context +diagnostics-context-key+ nil)))
+        (diagnostics (context-diagnostics-sink context)))
     (apply #'make-provider-from-config
            config
            (append

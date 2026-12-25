@@ -166,12 +166,15 @@ standalone registry for standalone embedding/test contexts, and
 registry. Kernel and runtime contexts are bound to their registry, agent and
 service scopes publish scoped overrides into owned registry overlays, and
 missing services fail closed. Context keys remain only for the reviewed
-infrastructure diagnostics injection key; approval/question hooks, security
-governance hooks, and browser/computer-use adapters use plugin
-construction/config injection or optional adapter services. The All-Plugin
-boundary guard rejects unknown service-contract fields such as a reintroduced
-`:context-key`, context operations outside that reviewed allowlist, and dynamic
-context keys outside `src/kernel/context.lisp`.
+infrastructure diagnostics injection key; `context-diagnostics-sink` is the
+public accessor, and direct operations on that key are restricted to
+`src/kernel/diagnostics.lisp`. Approval/question hooks, security governance
+hooks, and browser/computer-use adapters use plugin construction/config
+injection or optional adapter services. The All-Plugin boundary guard rejects
+unknown service-contract fields such as a reintroduced `:context-key`, context
+operations outside that reviewed allowlist, direct diagnostics key operations
+outside `src/kernel/diagnostics.lisp`, and dynamic context keys outside
+`src/kernel/context.lisp`.
 
 **Rationale.** A single truth source prevents plugin replacement, scoped
 overrides, and service diagnostics from diverging across layers. Removing the

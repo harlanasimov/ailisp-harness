@@ -12,7 +12,6 @@
                 #:+ailisp-harness-version+
                 #:plugin-id
                 #:context
-                #:context-get
                 #:context-resolve-service
                 #:context-service-registry
                 #:context-install-service
@@ -31,7 +30,7 @@
                 #:kernel-service-registry
                 #:service-registry-resolve
                 #:diagnostics-emit
-                #:+diagnostics-context-key+
+                #:context-diagnostics-sink
                 #:diagnostics-write
                 #:scope
                 #:scope-find

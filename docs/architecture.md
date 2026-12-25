@@ -235,16 +235,18 @@ replacing it; runtime and scope creation bind contexts to their authoritative
 registries, while temporary agent/service scopes publish scoped overrides into
 an owned registry overlay bound to the scoped context. Missing services fail
 closed. Context keys remain only for the reviewed infrastructure diagnostics
-injection key. Approval/question hooks, security governance hooks, and
-browser/computer-use adapters are injected through core plugin
-construction/config (`make-security-core-plugin`,
-`make-execution-service-core-plugin`, `make-tool-executor-core-plugin`,
-`make-execution-core-plugin`) or resolved through the optional
-`:browser-adapter`/`:computer-use-adapter` services served by their provider
-plugins. The All-Plugin boundary guard rejects unknown contract fields such as
-a reintroduced `:context-key`, context operations outside the diagnostics
-infrastructure allowlist, and dynamic context keys outside
-`src/kernel/context.lisp`.
+injection key, encapsulated by `context-diagnostics-sink`; direct operations on
+that key are restricted to `src/kernel/diagnostics.lisp`. Approval/question
+hooks, security governance hooks, and browser/computer-use adapters are
+injected through core plugin construction/config
+(`make-security-core-plugin`, `make-execution-service-core-plugin`,
+`make-tool-executor-core-plugin`, `make-execution-core-plugin`) or resolved
+through the optional `:browser-adapter`/`:computer-use-adapter` services served
+by their provider plugins. The All-Plugin boundary guard rejects unknown
+contract fields such as a reintroduced `:context-key`, context operations
+outside the diagnostics infrastructure allowlist, direct diagnostics key
+operations outside `src/kernel/diagnostics.lisp`, and dynamic context keys
+outside `src/kernel/context.lisp`.
 
 Protected contracts are registered by the bootstrap host in the kernel and
 enforced on every registration path (including scoped overlays and direct

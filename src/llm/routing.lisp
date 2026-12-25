@@ -394,7 +394,7 @@ unknown-provider when omitted; pass NIL to disable fallback."
 
 (defun %route-diagnostics-callback (context)
   (lambda (event)
-    (let ((sink (context-get context +diagnostics-context-key+ nil)))
+    (let ((sink (context-diagnostics-sink context)))
       (when sink
         (diagnostics-write
          sink :warn

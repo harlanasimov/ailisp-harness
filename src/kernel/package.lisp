@@ -109,6 +109,7 @@ introspection, diagnostics, and plugin loading.")
    #:recording-observer-clear
    ;; Diagnostics
    #:+diagnostics-context-key+
+   #:context-diagnostics-sink
    #:diagnostics-sink
    #:diagnostics-write
    #:null-diagnostics

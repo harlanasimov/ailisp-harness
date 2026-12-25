@@ -3,14 +3,13 @@
   (:import-from #:ailh-kernel
                 #:+ailisp-harness-version+
                 #:context
-                #:context-get
                 #:context-resolve-service
                 #:context-service-registry
                 #:context-install-service
-                #:+diagnostics-context-key+
                 #:diagnostics-sink
                 #:diagnostics-write
                 #:diagnostics-emit
+                #:context-diagnostics-sink
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec

@@ -888,11 +888,16 @@ through versioned service contracts.")
 ;;; context keys are removed; hook and adapter injections use plugin
 ;;; construction/config or service resolution. Context operations may only use
 ;;; the closed infrastructure allowlist, currently the kernel diagnostics sink
-;;; injection key.
+;;; injection key, and that key is additionally restricted to the kernel
+;;; diagnostics implementation file.
 
 (defparameter *allowed-infrastructure-context-keys*
   '("ailh-kernel/diagnostics")
   "Infrastructure context keys permitted in production source.")
+
+(defparameter *infrastructure-context-key-files*
+  '(("ailh-kernel/diagnostics" . ("src/kernel/diagnostics.lisp")))
+  "Production files permitted to operate directly on restricted infrastructure context keys.")
 
 (defun %normalize-context-key-name (value)
   (let* ((raw (cond
@@ -942,9 +947,19 @@ through versioned service contracts.")
            (values (gethash (symbol-name value) constants) operation))
           (t (values nil operation)))))))
 
-(defun %context-operation-allowed-p (key-name)
+(defun %normalize-relative-source-path (relative)
+  (substitute #\/ #\\ (string-downcase relative)))
+
+(defun %context-operation-key-listed-p (key-name)
   (and key-name
        (member key-name *allowed-infrastructure-context-keys* :test #'string=)))
+
+(defun %context-operation-file-allowed-p (key-name relative)
+  (let ((allowed-files
+          (cdr (assoc key-name *infrastructure-context-key-files* :test #'string=))))
+    (or (null allowed-files)
+        (member (%normalize-relative-source-path relative)
+                allowed-files :test #'string=))))
 
 (defun %source-package-symbol-char-p (character)
   (or (alphanumericp character)
@@ -1039,7 +1054,7 @@ through versioned service contracts.")
                                   (format nil "~A uses a dynamic context key outside kernel/context.lisp; use a permitted infrastructure key or the service registry"
                                           operation))
                             violations))
-                     ((not (%context-operation-allowed-p key-name))
+                     ((not (%context-operation-key-listed-p key-name))
                       (push (list :rule :context-key-bypasses-service-registry
                                   :from relative
                                   :to key-name
@@ -1048,6 +1063,19 @@ through versioned service contracts.")
                                   :detail
                                   (format nil "~A on non-allowlisted context key ~A; only infrastructure keys are permitted, and services must resolve through the service registry"
                                           operation key-name))
+                            violations))
+                     ((not (%context-operation-file-allowed-p key-name relative))
+                      (push (list :rule :context-key-bypasses-service-registry
+                                  :from relative
+                                  :to key-name
+                                  :from-role :context-operation
+                                  :to-role :service-key
+                                  :detail
+                                  (format nil "~A on infrastructure context key ~A is restricted to ~{~A~^, ~}; use CONTEXT-DIAGNOSTICS-SINK instead"
+                                          operation key-name
+                                          (cdr (assoc key-name
+                                                      *infrastructure-context-key-files*
+                                                      :test #'string=))))
                             violations)))))))))))
     (sort (remove-duplicates violations :test #'equal)
           #'string<

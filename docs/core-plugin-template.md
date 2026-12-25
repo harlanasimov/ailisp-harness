@@ -120,8 +120,10 @@ associated with a context is authoritative, and service context keys are
 removed. Contracts have no `:context-key` field; consumers use
 `context-resolve-service` or domain helpers, and the boundary guard rejects
 reintroduced service-contract context-key fields and non-allowlisted context
-operations (only the diagnostics infrastructure key remains allowlisted; hooks
-and adapters inject through plugin construction/config or services).
+operations (only the diagnostics infrastructure key remains allowlisted, and
+direct access to it is restricted to `src/kernel/diagnostics.lisp` through
+`context-diagnostics-sink`; hooks and adapters inject through plugin
+construction/config or services).
 
 ### 1.5 Workflow, orchestration, scheduler, and subagent plugins
 
