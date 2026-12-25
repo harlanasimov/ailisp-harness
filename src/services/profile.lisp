@@ -114,7 +114,7 @@ LOAD-HEADLESS-PROFILE use this helper so host/service assembly has one path."
                  (computed-runtime
                    (or runtime
                        (and (null runtime-config)
-                            (context-runtime resolved-context))
+                            (%bootstrap-host-runtime host))
                        (progn
                          (setf runtime-created-p t)
                          (compose-host-runtime

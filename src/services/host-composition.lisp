@@ -38,6 +38,14 @@ plugin-provided core services through their service contracts."
    :service-registry service-registry
    :config (or config (make-runtime-config :id (or id "default")))))
 
+(defun %bootstrap-host-runtime (bootstrap-host)
+  "Return BOOTSTRAP-HOST's :HOST/RUNTIME service, or NIL when unbound."
+  (when (and bootstrap-host
+             (bootstrap-service-bound-p bootstrap-host +host-runtime-service-id+))
+    (bootstrap-resolve-service bootstrap-host
+                               +host-runtime-service-id+
+                               :contract-version +host-service-contract-version+)))
+
 (defun %host-service-provider-rows (plugin-states)
   (mapcar (lambda (state)
             (list :plugin-id (getf state :id)

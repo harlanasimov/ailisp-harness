@@ -28,7 +28,7 @@
                              context config :start-managers nil)))
              (let ((effective (runtime-effective-config runtime))
                    (diagnostics (runtime-diagnostics runtime)))
-               (is (eq runtime (context-runtime context)))
+               (is (not (context-has-p context :ailh-runtime/runtime)))
                (is (eq (runtime-tool-registry runtime)
                        (context-runtime-tool-registry context)))
                (is (eq (runtime-tool-executor runtime)

@@ -2,8 +2,6 @@
 
 ;;; Runtime assembly: tools, context governance, MCP/LSP managers, agent factory
 
-(defparameter +runtime-context-key+ :ailh-runtime/runtime)
-
 (defclass runtime ()
   ((config :initarg :config :reader runtime-config)
    (context :initarg :context :reader runtime-context)
@@ -240,12 +238,6 @@ bindings; it contains no plugin-id dispatch."
      (make-runtime-mcp-sampling-handler
       context :provider-id provider-id :model model))))
 
-(defun context-runtime (context)
-  "Return the RUNTIME installed in CONTEXT, or NIL."
-  (check-type context context)
-  (let ((runtime (context-get context +runtime-context-key+ nil)))
-    (and (typep runtime 'runtime) runtime)))
-
 (defun context-runtime-tool-registry (context)
   "Return the runtime tool registry resolved for CONTEXT, or NIL."
   (check-type context context)
@@ -294,11 +286,6 @@ bindings; it contains no plugin-id dispatch."
         (ailh-kernel:with-cleanup-errors-ignored
           (tool-executor-remove-permission executor tool-id))))
     runtime))
-
-(defun %runtime-install-context (runtime)
-  (let ((context (runtime-context runtime)))
-    (context-set context +runtime-context-key+ runtime))
-  runtime)
 
 (defun %runtime-existing-directory (directory)
   (handler-case
@@ -558,7 +545,6 @@ construction and capability bundles are not supported."
                      :system-prompt system-prompt
                      :max-turns (or max-turns 4)
                      :event-log event-log))))
-          (%runtime-install-context runtime)
           (%runtime-apply-tool-filter runtime)
           runtime)
       (error (condition)

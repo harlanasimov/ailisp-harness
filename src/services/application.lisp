@@ -56,20 +56,13 @@
                     :contract-version +host-service-contract-version+)))
       (funcall builder :auth-token token))))
 
-(defun %bootstrap-host-runtime (bootstrap-host)
-  (when (and bootstrap-host
-             (bootstrap-service-bound-p bootstrap-host +host-runtime-service-id+))
-    (bootstrap-resolve-service bootstrap-host
-                               +host-runtime-service-id+
-                               :contract-version +host-service-contract-version+)))
-
 (defun make-application-service (&key host profile runtime bootstrap-host
                                      require-auth auth-token)
   "Create an application service facade around HOST, PROFILE, or BOOTSTRAP-HOST.
 
 When HOST is NIL, it is composed from PROFILE or BOOTSTRAP-HOST through the
 bootstrap host's :HOST/CONTROL-HOST-FACTORY service. RUNTIME defaults to the
-profile/runtime host service or context runtime."
+profile runtime or the :HOST/RUNTIME host service."
   (let* ((effective-bootstrap-host
            (or bootstrap-host
                (and profile (headless-profile-bootstrap-host profile))))
@@ -86,9 +79,7 @@ profile/runtime host service or context runtime."
          (effective-runtime
            (or runtime
                (and profile (headless-profile-runtime profile))
-               (%bootstrap-host-runtime effective-bootstrap-host)
-               (let ((context (control-host-context effective-host)))
-                 (and context (context-runtime context)))))
+               (%bootstrap-host-runtime effective-bootstrap-host)))
          (service
            (make-instance 'application-service
                           :host effective-host

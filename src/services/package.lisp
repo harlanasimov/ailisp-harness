@@ -153,7 +153,6 @@
                 #:runtime-orchestration
                 #:runtime-skill-text
                 #:runtime-make-agent-factory
-                #:context-runtime
                 #:runtime-close
                 #:runtime-effective-config
                 #:runtime-attachment-store
@@ -173,7 +172,6 @@
                 #:make-control-host
                 #:control-host-auth-token
                 #:control-host-session-backend
-                #:control-host-context
                 #:control-host-human-command-registry
                 #:human-command-names
                 #:human-command-descriptions

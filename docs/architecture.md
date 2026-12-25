@@ -235,8 +235,8 @@ replacing it; runtime and scope creation bind contexts to their authoritative
 registries, while temporary agent/service scopes publish scoped overrides into
 an owned registry overlay bound to the scoped context. Missing services fail
 closed. Context keys remain only for reviewed non-service injections such as
-diagnostics, credential providers, the runtime pointer, approval/question
-hooks, security governance hooks, and browser/computer-use adapters. The
+diagnostics, credential providers, approval/question hooks, security
+governance hooks, and browser/computer-use adapters. The
 All-Plugin boundary guard rejects unknown contract fields such as a
 reintroduced `:context-key`, context operations outside that reviewed
 non-service allowlist, and dynamic context keys outside

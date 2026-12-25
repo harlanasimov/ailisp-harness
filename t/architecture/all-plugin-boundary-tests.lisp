@@ -209,6 +209,19 @@
       (is (search "context-key-bypasses-service-registry" output))
       (is (search "dynamic context key" output))
       (is (string= "" error-output)))
+    ;; The removed runtime pointer key is rejected as a service-like read.
+    (%all-plugin-boundary-write-file
+     directory "src/ailh-runtime/consumer.lisp"
+     "(in-package #:ailh-runtime)
+(defun legacy-runtime-read (context)
+  (ailh-kernel:context-get context :ailh-runtime/runtime nil))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "context-key-bypasses-service-registry" output))
+      (is (search "ailh-runtime/runtime" output))
+      (is (string= "" error-output)))
     ;; Reviewed non-service injection keys remain allowed.
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/consumer.lisp"

@@ -2672,7 +2672,7 @@
                 services-application))
     (is (search "%make-bootstrap-host-control-host" services-application))
     (is (search "(typep value 'bootstrap-host)" services-application))
-    (is (search "%bootstrap-host-runtime" services-application))
+    (is (search "%bootstrap-host-runtime" services-host-composition))
     (is (search "environment-provider" services-host-composition))
     (is (search "%host-environment-inspect-data" services-host-composition))
     (is (search "bootstrap-host-profile-plugin-tree"

@@ -260,8 +260,8 @@ constructors.
   service-contract fields;
 - `context-get`/`context-has-p`/`context-set`/`context-remove` operations on
   context keys outside the reviewed non-service allowlist (diagnostics,
-  credential provider, runtime pointer, approval/question hooks, security
-  governance hooks, browser and computer-use adapters) and dynamic context keys
+  credential provider, approval/question hooks, security governance hooks,
+  browser and computer-use adapters) and dynamic context keys
   outside `src/kernel/context.lisp`
   (`:context-key-bypasses-service-registry`). Service consumers must use
   `context-resolve-service` or a domain service helper; registry-bound

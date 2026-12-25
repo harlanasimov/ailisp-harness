@@ -609,7 +609,7 @@
                 #:runtime-skill-catalog #:runtime-subagent-manager #:runtime-orchestration #:runtime-orchestration-report #:runtime-register-job #:runtime-skill-text
                 #:runtime-register-workflow #:runtime-config-enabled-tools #:runtime-config-disabled-tools #:runtime-config-time-context
                 #:time-context-config-effective-plist #:time-context-prompt-text
-                #:runtime-budget-registry #:runtime-config-artifact-directory #:context-runtime #:context-runtime-tool-registry
+                #:runtime-budget-registry #:runtime-config-artifact-directory #:context-runtime-tool-registry
                 #:context-runtime-tool-executor #:runtime #:runtime-config #:runtime-context #:runtime-prompt-registry
                 #:runtime-workspace-instruction-loader #:runtime-content-store #:runtime-tool-registry #:runtime-tool-executor #:runtime-mcp-manager #:runtime-lsp-manager
                 #:runtime-closed-p #:runtime-make-agent-factory #:runtime-create-agent #:runtime-close #:runtime-effective-config #:runtime-diagnostics

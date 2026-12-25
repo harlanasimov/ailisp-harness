@@ -36,6 +36,10 @@ AGPL-3.0-only. Detailed release notes live in
 
 ### Changed
 
+- Runtime lookup is now host-service based only: `make-runtime` no longer
+  writes an `:ailh-runtime/runtime` context pointer, `context-runtime` is
+  removed, and profile/application services resolve `:host/runtime` through the
+  bootstrap host (or accept an explicit runtime).
 - Service contract schema no longer carries the `:context-key` field; all 55
   contract entries were migrated, and reintroduced context-key fields are
   rejected as unknown contract fields.

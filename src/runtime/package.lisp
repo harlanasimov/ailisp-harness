@@ -4,8 +4,6 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
-                #:context-set
-                #:context-get
                 #:context-resolve-service
                 #:context-service-registry
                 #:context-bind-service-registry
@@ -412,8 +410,6 @@
    #:time-context-prompt-text
    #:runtime-config-artifact-directory
    ;; Runtime assembly
-   #:+runtime-context-key+
-   #:context-runtime
    #:context-runtime-tool-registry
    #:context-runtime-tool-executor
    #:runtime
