@@ -45,6 +45,7 @@
                   :reader runtime-model-gateway)
    (agent-manager :initarg :agent-manager :initform nil
                   :reader runtime-agent-manager)
+   (agent-loop :initarg :agent-loop :reader runtime-agent-loop)
    (agent-preset :initarg :agent-preset :initform nil
                  :reader runtime-agent-preset)
    (agents :initform '() :accessor %runtime-agents)
@@ -496,6 +497,9 @@ construction and capability bundles are not supported."
          (agent-manager
            (%runtime-service-component
             service-registry context :agent-manager 'agent-manager))
+         (agent-loop
+           (%runtime-service-component
+            service-registry context :agent-loop 'agent-loop))
          (mcp-sampling-handler
            (%runtime-make-mcp-sampling-handler context))
          (runtime nil))
@@ -548,6 +552,7 @@ construction and capability bundles are not supported."
                                :orchestration-runtime orchestration-runtime
                                :model-gateway model-gateway
                                :agent-manager agent-manager
+                               :agent-loop agent-loop
                                :agent-preset agent-preset
                                :scope scope))
           (when orchestration-runtime

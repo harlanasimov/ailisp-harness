@@ -182,11 +182,9 @@ explicit keyword arguments take precedence over preset fields."
                                           session-handle)))))
               (when effective-hooks
                 (setf args (append args (list :hooks effective-hooks))))
-              (let* ((loop (context-get agent-context +agent-loop-context-key+ nil))
-                     (created
-                       (if (typep loop 'agent-loop)
-                           (apply #'agent-loop-build-runtime loop args)
-                           (apply #'make-agent args))))
+              (let ((created
+                      (apply #'agent-loop-build-runtime
+                             (runtime-agent-loop runtime) args)))
                 (setf agent created)
                 (when (runtime-workspace-instruction-loader runtime)
                   (sync-workspace-instructions

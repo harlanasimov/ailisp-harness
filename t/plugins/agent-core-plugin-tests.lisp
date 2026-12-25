@@ -445,6 +445,76 @@
         (when runtime (ignore-errors (runtime-close runtime)))
         (agent-shutdown-host host)))))
 
+(test runtime-requires-agent-loop-service
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (context (make-context)))
+      (ensure-directories-exist workspace)
+      (let ((config (runtime-config-from-profile-plist
+                     (list :id "agent-loop-required"
+                           :workspace-root (namestring workspace)
+                           :workspace-directory (namestring workspace))
+                     :base-directory directory
+                     :id "agent-loop-required")))
+        ;; A context-installed loop is only an observation binding; the runtime
+        ;; must resolve the :AGENT-LOOP service and fail closed without it.
+        (context-set context ailh-agent:+agent-loop-context-key+
+                     (ailh-agent:make-default-agent-loop))
+        (signals invalid-runtime-config
+          (make-runtime
+           :context context
+           :config config
+           :service-registry
+           (make-test-runtime-services
+            context config
+            :start-managers nil
+            :agent-loop nil)))))))
+
+(test runtime-uses-agent-loop-service
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (context (make-context))
+           (agent-loop (make-instance 'agent-mock-agent-loop))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (let ((config (runtime-config-from-profile-plist
+                     (list :id "agent-loop-service"
+                           :workspace-root (namestring workspace)
+                           :workspace-directory (namestring workspace))
+                     :base-directory directory
+                     :id "agent-loop-service")))
+        (unwind-protect
+             (progn
+               (setf runtime
+                     (make-runtime
+                      :context context
+                      :config config
+                      :service-registry
+                      (make-test-runtime-services
+                       context config
+                       :start-managers nil
+                       :agent-loop agent-loop)))
+               (let* ((created
+                        (runtime-create-agent
+                         runtime
+                         :provider-id :fake
+                         :model "mock-model"
+                         :event-log (make-session-log)
+                         :system-prompt "Mock loop."
+                         :max-turns 2))
+                      (build-args
+                        (first (agent-mock-agent-loop-build-calls agent-loop))))
+                 (is (eq created
+                         (agent-mock-agent-loop-last-runtime agent-loop)))
+                 (is (not (typep created 'agent)))
+                 (is (not (null build-args)))
+                 (is (eq :fake (getf build-args :provider-id)))
+                 (is (string= "mock-model" (getf build-args :model)))
+                 (is (= 2 (getf build-args :max-turns)))))
+          (when runtime
+            (ailh-kernel:with-cleanup-errors-ignored
+              (runtime-close runtime))))))))
+
 (test agent-loop-protocol-and-alternate-loop-mount
   ;; The default loop preserves the stable agent runtime protocol entry.
   (let* ((runtime (make-instance 'agent-mock-runtime))

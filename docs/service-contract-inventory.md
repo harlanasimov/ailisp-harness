@@ -187,10 +187,13 @@ structured diagnostics report the started service/provider identity.
 Profile-composed runtime assembly resolves `:model-gateway`, `:content-store`,
 `:attachment-store`, `:context-controller`, `:security-manager`,
 `:execution-service`, `:execution`, `:prompt-registry`, `:tool-registry`,
-`:tool-executor`, `:agent-manager`, context budget/compaction/spill, agent
-loop/manager, MCP/LSP managers, and skill catalog/workflow registry/subagent
-manager/orchestration runtime through these kernel service contracts without
-reverse dependencies. `make-runtime` requires a kernel service registry and
+`:tool-executor`, `:agent-manager`, `:agent-loop`, context
+budget/compaction/spill, MCP/LSP managers, and skill catalog/workflow
+registry/subagent manager/orchestration runtime through these kernel service
+contracts without reverse dependencies. Runtime agent creation resolves
+`:agent-loop` through the service contract and invokes
+`agent-loop-build-runtime`; a missing service fails closed instead of reading
+the context key or calling `make-agent` directly. `make-runtime` requires a kernel service registry and
 resolves every core component through these contracts; there is no
 direct-constructor fallback. The constructor
 allowlist covers reviewed embedding/test fixtures and remaining direct

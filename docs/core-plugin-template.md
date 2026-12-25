@@ -107,7 +107,9 @@ changing protocol consumers.
 reuses `agent-manager` with injected registry/loop, and publishes
 `:agent-manager`. Definitions/instances/runs, pause/resume, checkpoint
 creation, and recovery use the lifecycle services; `runtime-create-agent`
-resolves the active `:agent-loop` and `:agent-manager` services.
+resolves the required `:agent-loop` service and invokes
+`agent-loop-build-runtime`, failing closed when the service is absent; the
+context key is retained as an observation binding, not a fallback path.
 
 ### 1.5 Workflow, orchestration, scheduler, and subagent plugins
 

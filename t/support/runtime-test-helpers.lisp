@@ -102,6 +102,7 @@
        (services '(:builtin-tools :workspace-instructions :orchestration))
        (start-managers t)
        (context-controller nil context-controller-supplied-p)
+       (agent-loop nil agent-loop-supplied-p)
        mcp-servers lsp-servers
        web-config web-transport web-search-function
        context-budget compaction-policy spill-policy
@@ -119,8 +120,10 @@ CONTEXT and CONFIG match the production MAKE-RUNTIME arguments. SERVICES
 selects the fixture capabilities: :BUILTIN-TOOLS, :WORKSPACE-INSTRUCTIONS,
 and :ORCHESTRATION. A CONTEXT-CONTROLLER service is created by default from the
 fixture budget/policy/content services; pass :CONTEXT-CONTROLLER NIL to omit it
-or supply a custom controller. MCP/LSP managers are created only when
-MCP-SERVERS or LSP-SERVERS are supplied."
+or supply a custom controller. An AGENT-LOOP service is created by default from
+a context-installed loop or a default loop; pass :AGENT-LOOP NIL to omit it or
+supply a custom loop. MCP/LSP managers are created only when MCP-SERVERS or
+LSP-SERVERS are supplied."
   (check-type context context)
   (check-type config ailh-runtime:runtime-configuration)
   (let* ((builtin-tools-p (not (null (member :builtin-tools services :test #'eq))))
@@ -213,6 +216,18 @@ MCP-SERVERS or LSP-SERVERS are supplied."
                 :compaction-policy compaction-policy
                 :spill-policy spill-policy
                 :content-store content-store)))
+         (effective-agent-loop
+           (if agent-loop-supplied-p
+               agent-loop
+               (let ((existing
+                       (context-get context
+                                    ailh-agent:+agent-loop-context-key+
+                                    nil)))
+                 (cond
+                   ((null existing)
+                    (ailh-agent:make-default-agent-loop))
+                   ((typep existing 'ailh-agent:agent-loop) existing)
+                   (t existing)))))
          (tool-registry (make-tool-registry))
          (tool-executor
            (make-tool-executor
@@ -246,16 +261,11 @@ MCP-SERVERS or LSP-SERVERS are supplied."
                        (context-get
                         context
                         ailh-agent-lifecycle:+agent-registry-context-key+
-                        nil))
-                     (loop-object
-                       (context-get
-                        context
-                        ailh-agent:+agent-loop-context-key+
                         nil)))
                  (make-agent-manager
                   :registry (and (typep registry 'ailh-agent-lifecycle:agent-registry)
                                  registry)
-                  :agent-loop loop-object
+                  :agent-loop effective-agent-loop
                   :runtime-id (runtime-config-id config)
                   :persistence-service persistence-service))))
          (skill-layers
@@ -426,5 +436,7 @@ MCP-SERVERS or LSP-SERVERS are supplied."
       (when mcp-manager (register :mcp-manager mcp-manager))
       (when lsp-manager (register :lsp-manager lsp-manager))
       (register :model-gateway model-gateway)
-      (register :agent-manager agent-manager))
+      (register :agent-manager agent-manager)
+      (when effective-agent-loop
+        (register :agent-loop effective-agent-loop)))
     registry))

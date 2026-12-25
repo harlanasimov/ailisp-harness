@@ -251,7 +251,9 @@ explicit tree are discovered from the default per-user plugin store
   (prompt/context/context-controller/content/attachment/security/execution/
   tools/model/agent manager) from active plugin services and fails closed if a
   required service is missing. The runtime calls `context-controller-for-run`
-  for each agent model and effective context budget. Programmatic `make-runtime`
+  for each agent model and effective context budget, resolves the required
+  `:agent-loop` service to build agents, and does not fall back to a context
+  binding or direct `make-agent` construction. Programmatic `make-runtime`
   requires `:service-registry` and has no direct-constructor fallback, and
   runtime configuration itself contains only core runtime settings rather than
   capability components.

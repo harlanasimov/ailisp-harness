@@ -131,13 +131,11 @@
                 #:context-controller-for-run)
   (:import-from #:ailh-agent
                 #:agent
-                #:make-agent
                 #:dispose-agent
                 #:agent-disposed-p
                 #:agent-scope
                 #:agent-loop
                 #:agent-loop-build-runtime
-                #:+agent-loop-context-key+
                 #:make-agent-hooks
                 #:agent-hooks-pre-step
                 #:agent-hooks-prepare-request

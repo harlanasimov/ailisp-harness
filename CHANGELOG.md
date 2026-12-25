@@ -72,6 +72,10 @@ AGPL-3.0-only. Detailed release notes live in
   for each agent model/budget, and fails closed when the service is absent; it
   no longer constructs a concrete context governor or imports the context
   bridge implementation.
+- Runtime agent creation now requires and resolves the `:agent-loop` service
+  through the service registry and calls `agent-loop-build-runtime`; it no
+  longer reads the agent-loop context key or falls back directly to
+  `make-agent`, and remains replaceable by alternate loop plugins.
 
 ### Verification
 

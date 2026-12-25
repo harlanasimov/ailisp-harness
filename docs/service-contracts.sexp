@@ -731,7 +731,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Replaceable agent loop service; default implementation builds AGENT runtimes and delegates run entry to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
+   :notes "Replaceable agent loop service; runtime resolves it through the service registry and invokes agent-loop-build-runtime; context key remains an observation binding. Default implementation builds AGENT runtimes and delegates run entry to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
   (:id :agent-manager
    :contract-version "1.0"
    :status :active
