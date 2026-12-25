@@ -512,63 +512,25 @@
 
 (test m14-event-dispatch-modes-and-errors
   (let* ((registry (make-event-registry))
-         (seen '()))
-    (event-registry-register
-     registry :waterfall
-     (lambda (context)
-       (push (event-context-value context) seen)
-       (incf (event-context-value context))))
-    (event-registry-register
-     registry :waterfall
-     (lambda (context)
-       (push (event-context-value context) seen)
-       nil))
-    (event-registry-register
-     registry :waterfall
-     (lambda (context)
-       (push (event-context-value context) seen)
-       (* 2 (event-context-value context))))
-    (event-registry-register
-     registry :waterfall
-     (lambda (context)
-       (push (event-context-value context) seen)
-       (event-context-stop context 99)
-       nil))
-    (event-registry-register
-     registry :waterfall
-     (lambda (context)
-       (declare (ignore context))
-       (push :never seen)
-       :never))
-    (let ((context (dispatch-event registry
-                                   (make-runtime-event :waterfall)
-                                   :mode :waterfall
-                                   :value 1)))
-      (is (equal '(1 2 2 4) (reverse seen)))
-      (is (= 99 (event-context-value context)))
-      (is (event-context-stopped-p context))
-      (is (equal '(2 nil 4 nil) (event-context-results context)))))
-  (let* ((registry (make-event-registry))
          (log '()))
     (event-registry-register
      registry :error
-     (lambda (context)
-       (declare (ignore context))
+     (lambda (context next)
+       (declare (ignore context next))
        (push :first log)
-       (error "waterfall boom")))
+       (error "cascade boom")))
     (event-registry-register
      registry :error
-     (lambda (context)
+     (lambda (context next)
        (declare (ignore context))
-       (push :second log)))
-    (let ((context (dispatch-event registry
-                                   (make-runtime-event :error)
-                                   :mode :waterfall
-                                   :value :start)))
-      (is (equal '(:first) log))
-      (is (event-context-stopped-p context))
-      (is (eq :start (event-context-value context)))
-      (is (= 1 (length (event-context-errors context))))))
+       (push :second log)
+       (funcall next)))
+    (signals simple-error
+      (dispatch-event registry
+                      (make-runtime-event :error)
+                      :mode :cascade
+                      :value :start))
+    (is (equal '(:first) (reverse log))))
   (let* ((registry (make-event-registry))
          (log '()))
     (event-registry-register
@@ -662,6 +624,121 @@
       (is (eq (second listeners)
               (getf (first (event-context-errors context)) :listener)))
       (is (not (event-context-stopped-p context))))))
+
+(test m14-event-cascade-next-continuation-semantics
+  (let* ((registry (make-event-registry))
+         (log '()))
+    (event-registry-register
+     registry :chain
+     (lambda (context next)
+       (declare (ignore context))
+       (push :outer-before log)
+       (let ((result (funcall next)))
+         (push :outer-after log)
+         (format nil "outer(~A)" result))))
+    (event-registry-register
+     registry :chain
+     (lambda (context next)
+       (push :inner-before log)
+       (setf (event-context-value context) :updated)
+       (let ((result (funcall next)))
+         (push :inner-after log)
+         (concatenate 'string "inner:" result))))
+    (let ((context (dispatch-event
+                    registry
+                    (make-runtime-event :chain)
+                    :mode :cascade
+                    :value :initial
+                    :continuation
+                    (lambda ()
+                      (push :terminal log)
+                      "terminal"))))
+      (is (equal (list :outer-before :inner-before
+                       :terminal :inner-after :outer-after)
+                 (reverse log)))
+      (is (equal "outer(inner:terminal)"
+                 (event-context-value context)))
+      (is (equal '("outer(inner:terminal)" "inner:terminal")
+                 (event-context-results context)))
+      (is (not (event-context-stopped-p context)))))
+  (let* ((registry (make-event-registry))
+         (log '())
+         (terminal-called-p nil))
+    (event-registry-register
+     registry :short
+     (lambda (context next)
+       (declare (ignore context next))
+       (push :short log)
+       "short-result"))
+    (event-registry-register
+     registry :short
+     (lambda (context next)
+       (declare (ignore context))
+       (push :never log)
+       (funcall next)))
+    (let ((context (dispatch-event
+                    registry
+                    (make-runtime-event :short)
+                    :mode :cascade
+                    :continuation
+                    (lambda ()
+                      (setf terminal-called-p t)
+                      :terminal))))
+      (is (equal '(:short) (reverse log)))
+      (is (not terminal-called-p))
+      (is (equal "short-result" (event-context-value context)))
+      (is (equal '("short-result") (event-context-results context)))))
+  (let* ((registry (make-event-registry))
+         (terminal-called-p nil))
+    (is (equal
+         "wrapped:base"
+         (event-context-value
+          (progn
+            (event-registry-register
+             registry :alias
+             (lambda (context next)
+               (declare (ignore context))
+               (format nil "wrapped:~A" (funcall next))))
+            (dispatch-event
+             registry
+             (make-runtime-event :alias)
+             :mode :waterfall
+             :continuation (lambda ()
+                             (setf terminal-called-p t)
+                             "base"))))))
+    (is-true terminal-called-p))
+  (let* ((registry (make-event-registry))
+         (terminal-calls 0))
+    (event-registry-register
+     registry :double-next
+     (lambda (context next)
+       (declare (ignore context))
+       (funcall next)
+       (funcall next)))
+    (signals invalid-event-handler
+      (dispatch-event registry
+                      (make-runtime-event :double-next)
+                      :mode :cascade
+                      :continuation (lambda ()
+                                      (incf terminal-calls)
+                                      :terminal)))
+    (is (= 1 terminal-calls)))
+  (let* ((registry (make-event-registry))
+         (terminal-called-p nil))
+    (event-registry-register
+     registry :once-cascade
+     (lambda (context next)
+       (declare (ignore context))
+       (funcall next))
+     :once-p t)
+    (dispatch-event registry
+                    (make-runtime-event :once-cascade)
+                    :mode :cascade
+                    :continuation (lambda ()
+                                    (setf terminal-called-p t)
+                                    :ok))
+    (is-true terminal-called-p)
+    (is (= 0 (event-registry-listener-count registry)))))
 
 ;;; Scoped registries and agents
 

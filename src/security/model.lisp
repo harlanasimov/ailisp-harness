@@ -1,5 +1,19 @@
 (in-package #:ailh-security)
 
+(defparameter +security-policy-event-type+ :security/policy
+  "Cascade event type used to intercept policy evaluation.
+
+Event data contains :MANAGER and :REQUEST; the event context value starts as
+the SECURITY-REQUEST. Listeners may call NEXT and transform the POLICY-DECISION
+or return a decision/plist early to short-circuit evaluation.")
+
+(defparameter +security-approval-event-type+ :security/approval
+  "Cascade event type used to intercept approval resolution.
+
+Event data contains :CORRELATION-ID, :REQUEST (a SECURITY-APPROVAL-REQUEST),
+:METADATA, and :DECISION. The event context value starts as the approval request
+and ends as a plist (:APPROVED-P ... :REASON ... :TIMED-OUT-P ...).")
+
 ;;; Validation helpers
 
 (defun %security-invalid (condition-type reason)
@@ -400,6 +414,9 @@ Returns NIL or a POLICY-DECISION (or a decision plist accepted by
    (baseline-function :initarg :baseline-function
                       :initform nil
                       :reader %security-manager-baseline-function)
+   (event-registry :initarg :event-registry
+                   :initform nil
+                   :accessor %security-manager-event-registry)
    (capabilities :initform (make-hash-table :test #'equal)
                  :reader %security-manager-capabilities)
    (capability-order :initform nil
@@ -426,8 +443,12 @@ SECURITY-APPROVAL-HOOK, and audit sinks after authorization."))
     (%security-invalid 'invalid-security-policy
                        "Security manager baseline function must be NIL or a function.")))
 
-(defun make-security-manager (&key (name "security-manager") policies baseline-function)
-  "Create a SECURITY-MANAGER with optional initial POLICIES."
+(defun make-security-manager (&key (name "security-manager") policies baseline-function
+                                        event-registry)
+  "Create a SECURITY-MANAGER with optional initial POLICIES.
+
+EVENT-REGISTRY, when supplied, enables :SECURITY/POLICY cascade interception
+through the kernel event chain."
   (unless (listp policies)
     (%security-invalid 'invalid-security-policy
                        "Security manager policies must be a list."))
@@ -436,10 +457,15 @@ SECURITY-APPROVAL-HOOK, and audit sinks after authorization."))
       (%security-invalid 'invalid-security-policy
                          (format nil "Security policy must be a SECURITY-POLICY, got ~S."
                                  policy))))
+  (when (and event-registry (not (typep event-registry 'event-registry)))
+    (%security-invalid 'invalid-security-policy
+                       (format nil "Security manager event registry must be NIL or an EVENT-REGISTRY, got ~S."
+                               event-registry)))
   (make-instance 'security-manager
                  :name name
                  :policies (copy-list policies)
-                 :baseline-function baseline-function))
+                 :baseline-function baseline-function
+                 :event-registry event-registry))
 
 (defun security-manager-policies (manager)
   "Return MANAGER's enabled policies ordered by descending priority."
@@ -559,8 +585,7 @@ The default SECURITY-MANAGER method combines baseline and enabled policies;
 restrictive decisions (:DENY, :REQUIRE-APPROVAL) take precedence over permissive
 decisions, and obligations are merged without expanding authorization."))
 
-(defmethod evaluate-policy ((manager security-manager) request)
-  (check-type request security-request)
+(defun %evaluate-policy-direct (manager request)
   (let ((decisions (list (%baseline-policy-decision manager request))))
     (dolist (policy (security-manager-policies manager))
       (push (%coerce-policy-decision
@@ -568,6 +593,28 @@ decisions, and obligations are merged without expanding authorization."))
              (security-policy-id policy))
             decisions))
     (%combine-policy-decisions (nreverse decisions))))
+
+(defmethod evaluate-policy ((manager security-manager) request)
+  (check-type request security-request)
+  (let ((registry (%security-manager-event-registry manager)))
+    (if registry
+        (let* ((event (make-runtime-event
+                       +security-policy-event-type+
+                       :data (list :manager manager :request request)))
+               (context (dispatch-event
+                         registry event
+                         :mode :cascade
+                         :value request
+                         :continuation
+                         (lambda ()
+                           (%evaluate-policy-direct manager request)))))
+          (or (%coerce-policy-decision (event-context-value context)
+                                       :policy-event-chain)
+              (make-policy-decision
+               :decision :deny
+               :reason "Policy event chain returned no decision."
+               :matched-rules (list :policy-event-chain))))
+        (%evaluate-policy-direct manager request))))
 
 (defgeneric explain-policy-decision (engine &optional decision)
   (:documentation "Return a human-readable explanation of DECISION for ENGINE.

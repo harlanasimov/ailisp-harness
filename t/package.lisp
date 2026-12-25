@@ -631,7 +631,7 @@
                 #:security-principal-id #:security-principal-kind #:security-principal-attributes #:make-security-request #:security-request-action #:security-request-resource
                 #:security-request-tool-id #:security-request-data #:policy-decision #:make-policy-decision #:policy-decision-decision #:policy-decision-reason
                 #:policy-decision-matched-rules #:policy-decision-obligations #:policy-decision-approval-required-p #:policy-decision-audit-level #:policy-decision-allowed-p #:policy-decision-denied-p #:policy-decision-constraint #:policy-decision-data
-                #:policy-decision-explanation #:make-security-policy #:security-manager #:make-security-manager #:security-manager-name #:security-manager-policies
+                #:policy-decision-explanation #:make-security-policy #:+security-policy-event-type+ #:+security-approval-event-type+ #:security-manager #:make-security-manager #:security-manager-name #:security-manager-policies
                 #:register-policy #:remove-policy #:find-policy #:evaluate-policy #:combine-policy-decisions #:explain-policy-decision #:default-security-manager
                 #:capability #:make-capability #:capability-id #:capability-issuer #:capability-subject #:capability-resource
                 #:capability-actions #:capability-constraints #:capability-issued-at #:capability-expires-at #:capability-delegation-policy #:capability-parent-id
@@ -734,7 +734,7 @@
                 #:approval-request-permission #:approval-request-arguments #:approval-request-correlation-id
                 #:approval-request-execution-context #:approval-hook #:request-tool-approval #:function-approval-hook
                 #:make-function-approval-hook #:function-approval-hook-function #:allow-all-approver
-                #:deny-all-approver #:question-request-prompt #:question-hook #:make-tool-execution-context
+                #:deny-all-approver #:question-request #:question-request-prompt #:+tool-question-event-type+ #:question-hook #:make-tool-execution-context
                 #:question-request-tool-call #:make-question-request #:request-user-question
                 #:make-function-question-hook #:function-question-hook #:function-question-hook-function
                 #:tool-question-error #:tool-question-error-tool-id #:tool-question-error-reason
@@ -749,7 +749,7 @@
                 #:tool-execution-context-permission #:tool-execution-context-question-hook
                 #:tool-execution-context-sandbox-policy
                 #:tool-execution-context-sandbox-enforcement #:tool-execution-context-timeout
-                #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor
+                #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor #:tool-executor-event-registry
                 #:tool-executor-register #:tool-executor-unregister #:tool-executor-find #:tool-executor-ids
                 #:tool-executor-register-permission #:tool-executor-find-permission #:tool-executor-remove-permission
                 #:tool-executor-permissions #:tool-executor-approval-hook #:tool-executor-set-approval-hook

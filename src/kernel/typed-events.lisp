@@ -1,7 +1,10 @@
 (in-package #:ailh-kernel)
 
-(defparameter +event-dispatch-modes+ '(:emit :waterfall :parallel :serial :bail)
-  "Closed set of typed event dispatch modes.")
+(defparameter +event-dispatch-modes+ '(:emit :waterfall :cascade :parallel :serial :bail)
+  "Closed set of typed event dispatch modes.
+
+:WATERFALL is retained as a Cordis-compatible alias for :CASCADE; both use
+next-continuation middleware semantics.")
 
 (defparameter *event-value-unset* (gensym "EVENT-VALUE-UNSET")
   "Sentinel distinguishing an omitted :VALUE from an explicit NIL.")
@@ -40,6 +43,10 @@
   (check-type event runtime-event)
   (copy-list (%runtime-event-data event)))
 
+(defstruct (event-result-cell (:constructor %make-event-result-cell ()))
+  value
+  (filled-p nil))
+
 (defclass event-context ()
   ((event :initarg :event
           :reader event-context-event)
@@ -67,10 +74,31 @@
 Handlers may inspect EVENT, read/set VALUE, and call EVENT-CONTEXT-STOP.
 RESULTS and ERRORS collect deterministic handler outcomes."))
 
+(defun %event-result-value (entry)
+  (if (event-result-cell-p entry)
+      (event-result-cell-value entry)
+      entry))
+
 (defun event-context-results (context)
   "Return handler return values collected by CONTEXT in invocation order."
   (check-type context event-context)
-  (copy-list (%event-context-results context)))
+  (mapcar #'%event-result-value (%event-context-results context)))
+
+(defun %reserve-event-result (context)
+  (let ((cell (%make-event-result-cell)))
+    (setf (%event-context-results context)
+          (append (%event-context-results context) (list cell)))
+    cell))
+
+(defun %complete-event-result (cell value)
+  (setf (event-result-cell-value cell) value
+        (event-result-cell-filled-p cell) t)
+  value)
+
+(defun %cancel-event-result (context cell)
+  (setf (%event-context-results context)
+        (remove cell (%event-context-results context) :test #'eq))
+  nil)
 
 (defun event-context-errors (context)
   "Return handler failures collected by CONTEXT as plists (:LISTENER :CONDITION)."
@@ -262,14 +290,12 @@ SCOPE selects only unscoped listeners."
           (%invoke-event-listener listener context)
         (cond
           (failure
-           (when (member mode '(:serial :bail :waterfall) :test #'eq)
+           (when (member mode '(:serial :bail) :test #'eq)
              (setf (%event-context-stopped-p context) t)
              (return)))
-          ((and (member mode '(:waterfall :serial :bail) :test #'eq)
+          ((and (member mode '(:serial :bail) :test #'eq)
                 (%event-context-stopped-p context))
            (return))
-          ((and result (eq mode :waterfall))
-           (setf (event-context-value context) result))
           ((and result (eq mode :serial))
            (setf (event-context-value context) result))
           ((and result (eq mode :bail))
@@ -321,14 +347,69 @@ SCOPE selects only unscoped listeners."
             stopped-p)))
   context)
 
+(defun %dispatch-cascade (listeners context continuation)
+  "Dispatch LISTENERS with Cordis-compatible next-continuation middleware semantics.
+
+Listeners are invoked outermost-first as (HANDLER CONTEXT NEXT). Calling NEXT
+invokes the remaining chain and finally CONTINUATION; omitting NEXT
+short-circuits the chain. Calling NEXT more than once signals
+INVALID-EVENT-HANDLER. Errors propagate so middleware can intercept or recover
+them. The outermost return value becomes EVENT-CONTEXT-VALUE."
+  (let ((index 0)
+        (total (length listeners))
+        (terminal (or continuation
+                      (lambda () (event-context-value context)))))
+    (labels ((dispatch ()
+               (loop while (and (< index total)
+                                (%event-listener-disposed-p
+                                 (nth index listeners)))
+                     do (incf index))
+               (if (>= index total)
+                   (funcall terminal)
+                   (let* ((listener (nth index listeners))
+                          (handler (event-listener-handler listener))
+                          (called-p nil)
+                          (active-p t)
+                          (cell nil))
+                     (incf index)
+                     (setf cell (%reserve-event-result context))
+                     (let ((next
+                             (lambda ()
+                               (unless active-p
+                                 (error 'invalid-event-handler
+                                        :reason "Event continuation NEXT was called after its handler returned."))
+                               (when called-p
+                                 (error 'invalid-event-handler
+                                        :reason "Event continuation NEXT was called more than once."))
+                               (setf called-p t)
+                               (dispatch))))
+                       (unwind-protect
+                            (let ((result (funcall handler context next)))
+                              (%complete-event-result cell result)
+                              result)
+                         (setf active-p nil)
+                         (when (event-listener-once-p listener)
+                           (let ((effect (%event-listener-effect listener)))
+                             (when effect
+                               (ailh-kernel:with-cleanup-errors-ignored
+                                   (effect-dispose effect)))))
+                         (unless (event-result-cell-filled-p cell)
+                           (%cancel-event-result context cell))))))))
+      (let ((result (dispatch)))
+        (setf (event-context-value context) result)
+        context))))
+
 (defun dispatch-event (registry event &key (mode :emit) (value *event-value-unset*)
-                                          scope kernel diagnostics-context)
+                                          continuation scope kernel diagnostics-context)
   "Dispatch EVENT through REGISTRY using MODE and return an EVENT-CONTEXT.
 
 Modes:
 - :EMIT invokes all eligible listeners; errors are isolated/recorded.
-- :WATERFALL invokes listeners in order; non-NIL returns replace VALUE; stops on
-  EVENT-CONTEXT-STOP or first error.
+- :WATERFALL is a Cordis-compatible alias for :CASCADE.
+- :CASCADE invokes listeners outermost-first as (HANDLER CONTEXT NEXT). NEXT
+  invokes the remaining chain and finally CONTINUATION (default: return the
+  current context value); omitting NEXT short-circuits the chain. The outermost
+  return value becomes the context value.
 - :SERIAL invokes all listeners in order; non-NIL returns update VALUE and
   dispatch stops only on EVENT-CONTEXT-STOP or error.
 - :BAIL stops on first non-NIL return, stop request, or error.
@@ -342,20 +423,30 @@ Modes:
                            mode +event-dispatch-modes+)))
   (when scope
     (check-type scope scope))
-  (let* ((listeners (event-registry-listeners registry
-                                              :type (runtime-event-type event)
-                                              :scope scope))
-         (initial-value (if (eq value *event-value-unset*)
-                            (runtime-event-data event)
-                            value))
-         (context (make-instance 'event-context
-                                 :event event
-                                 :value initial-value
-                                 :mode mode
-                                 :kernel kernel
-                                 :scope scope
-                                 :diagnostics-context diagnostics-context)))
-    (if (eq mode :parallel)
-        (%dispatch-parallel listeners context)
-        (%dispatch-sequential listeners context))
-    context))
+  (let ((effective-continuation
+          (when continuation
+            (or (%normalize-event-handler continuation)
+                (error 'invalid-event-handler
+                       :reason (format nil "Event continuation must be a function or fbound symbol, got ~S."
+                                       continuation))))))
+    (let* ((listeners (event-registry-listeners registry
+                                                :type (runtime-event-type event)
+                                                :scope scope))
+           (initial-value (if (eq value *event-value-unset*)
+                              (runtime-event-data event)
+                              value))
+           (context (make-instance 'event-context
+                                   :event event
+                                   :value initial-value
+                                   :mode mode
+                                   :kernel kernel
+                                   :scope scope
+                                   :diagnostics-context diagnostics-context)))
+      (cond
+        ((eq mode :parallel)
+         (%dispatch-parallel listeners context))
+        ((member mode '(:waterfall :cascade) :test #'eq)
+         (%dispatch-cascade listeners context effective-continuation))
+        (t
+         (%dispatch-sequential listeners context)))
+      context)))

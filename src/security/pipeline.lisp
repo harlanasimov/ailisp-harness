@@ -145,7 +145,10 @@
                      :reader security-decision-pipeline-governance-hooks)
    (audit-sink :initarg :audit-sink
                :initform nil
-               :reader security-decision-pipeline-audit-sink))
+               :reader security-decision-pipeline-audit-sink)
+   (event-registry :initarg :event-registry
+                   :initform nil
+                   :accessor %security-decision-pipeline-event-registry))
   (:documentation "Single entry configuration for authorization, approval, governance hooks, and execution constraints.
 
 Ordering: optional capability validation and optional identity/tenant/trust
@@ -159,7 +162,7 @@ separate decisions, and execution adapters receive only the final result."))
 (defun make-security-decision-pipeline (&key security-manager approval-hook
                                             (approval-policy :ask)
                                             approval-timeout governance-hooks
-                                            audit-sink)
+                                            audit-sink event-registry)
   "Create a validated SECURITY-DECISION-PIPELINE with explicit SECURITY-MANAGER.
 
 Signals SECURITY-MANAGER-MISSING when SECURITY-MANAGER is omitted.
@@ -183,6 +186,10 @@ when non-NIL."
     (error 'invalid-security-pipeline
            :reason (format nil "Approval timeout must be NIL or a positive real, got ~S."
                            approval-timeout)))
+  (when (and event-registry (not (typep event-registry 'event-registry)))
+    (error 'invalid-security-pipeline
+           :reason (format nil "Security pipeline event registry must be NIL or an EVENT-REGISTRY, got ~S."
+                           event-registry)))
   (let ((callable-sink (and audit-sink (%security-hook-callable audit-sink))))
     (when (and audit-sink (null callable-sink))
       (error 'invalid-security-pipeline
@@ -195,7 +202,8 @@ when non-NIL."
                    :approval-timeout approval-timeout
                    :governance-hooks (normalize-security-governance-hooks
                                       (or governance-hooks '()))
-                   :audit-sink callable-sink)))
+                   :audit-sink callable-sink
+                   :event-registry event-registry)))
 
 (defun %security-decision-non-empty-string-p (value)
   (and (stringp value) (plusp (length value))))
@@ -343,6 +351,60 @@ when non-NIL."
                  (if approved nil "Approval hook denied the request."))
                 (t (princ-to-string reason)))
               timed-out-p))))
+
+(defun %normalize-approval-chain-result (value)
+  (unless (and (listp value)
+               (handler-case (progn (length value) t)
+                 (type-error () nil))
+               (%proper-plist-p value))
+    (error 'invalid-security-pipeline
+           :reason (format nil "Approval event chain returned ~S, expected a plist (:approved-p ... :reason ... :timed-out-p ...)."
+                           value)))
+  (let ((approved-p (getf value :approved-p))
+        (reason (getf value :reason))
+        (timed-out-p (getf value :timed-out-p)))
+    (unless (member approved-p '(t nil) :test #'eq)
+      (error 'invalid-security-pipeline
+             :reason "Approval event chain :APPROVED-P must be T or NIL."))
+    (unless (or (null reason) (stringp reason))
+      (error 'invalid-security-pipeline
+             :reason "Approval event chain :REASON must be NIL or a string."))
+    (unless (member timed-out-p '(t nil) :test #'eq)
+      (error 'invalid-security-pipeline
+             :reason "Approval event chain :TIMED-OUT-P must be T or NIL."))
+    (values (and approved-p t) reason (and timed-out-p t))))
+
+(defun %resolve-security-approval (pipeline hook request timeout correlation-id)
+  (let ((registry (%security-decision-pipeline-event-registry pipeline)))
+    (if (null registry)
+        (%invoke-security-approval-hook hook request timeout)
+        (handler-case
+            (let* ((event (make-runtime-event
+                           +security-approval-event-type+
+                           :data (list :correlation-id correlation-id
+                                       :request request
+                                       :metadata
+                                       (security-approval-request-metadata request)
+                                       :decision
+                                       (security-approval-request-decision request))))
+                   (context
+                     (dispatch-event
+                      registry event
+                      :mode :cascade
+                      :value request
+                      :continuation
+                      (lambda ()
+                        (multiple-value-bind (approved reason timed-out-p)
+                            (%invoke-security-approval-hook hook request timeout)
+                          (list :approved-p approved
+                                :reason reason
+                                :timed-out-p timed-out-p))))))
+              (%normalize-approval-chain-result
+               (event-context-value context)))
+          (error (condition)
+            (values nil
+                    (format nil "Approval event chain failed: ~A" condition)
+                    nil))))))
 
 (defun %make-decision-audit-record (request correlation-id initial final
                                     governance-results approval constraints
@@ -612,9 +674,10 @@ not bypass it or add policy evaluation inside execution adapters or backends."))
                                 :metadata (security-request-metadata request)
                                 :correlation-id effective-correlation-id)))
                          (multiple-value-bind (approved-p reason timed-out-p)
-                             (%invoke-security-approval-hook
-                              hook approval-request
-                              (security-decision-pipeline-approval-timeout pipeline))
+                             (%resolve-security-approval
+                              pipeline hook approval-request
+                              (security-decision-pipeline-approval-timeout pipeline)
+                              effective-correlation-id)
                            (let ((final
                                    (if approved-p
                                        (%approved-policy-decision current)

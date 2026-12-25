@@ -25,16 +25,23 @@
         (t provider)))))
 
 (defun %effective-question-hook (executor execution-context existing)
-  (or existing
-      (let ((executor-hook (tool-executor-question-hook executor)))
-        (multiple-value-bind (provider scoped-p)
-            (%context-provider-resolution
-             (tool-execution-context-context execution-context)
-             :question-provider 'question-hook "QUESTION-HOOK")
-          (cond
-            ((and scoped-p provider) provider)
-            (executor-hook executor-hook)
-            (t provider))))))
+  (let ((hook
+          (or existing
+              (let ((executor-hook (tool-executor-question-hook executor)))
+                (multiple-value-bind (provider scoped-p)
+                    (%context-provider-resolution
+                     (tool-execution-context-context execution-context)
+                     :question-provider 'question-hook "QUESTION-HOOK")
+                  (cond
+                    ((and scoped-p provider) provider)
+                    (executor-hook executor-hook)
+                    (t provider)))))))
+    (when hook
+      (let ((registry (tool-executor-event-registry executor)))
+        (if (or (null registry)
+                (typep hook 'event-chain-question-hook))
+            hook
+            (make-event-chain-question-hook hook registry))))))
 
 (defun %deep-copy-tool-value (value)
   (cond
@@ -359,7 +366,8 @@
      :approval-policy (tool-executor-approval-policy executor)
      :governance-hooks
      (%tool-governance-hooks executor tool-call execution-context
-                             frozen-arguments))))
+                             frozen-arguments)
+     :event-registry (tool-executor-event-registry executor))))
 
 (defun %tool-call-security-request (tool-call definition permission
                                     execution-context frozen-arguments)

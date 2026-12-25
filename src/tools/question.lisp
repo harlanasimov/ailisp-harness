@@ -84,3 +84,49 @@ Implementations block until answered or fail with TOOL-QUESTION-ERROR."))
     ((null hook) nil)
     ((typep hook 'question-hook) hook)
     (t (make-function-question-hook hook))))
+
+(defparameter +tool-question-event-type+ :tool/question
+  "Cascade event type used to intercept user-question requests.
+
+The event context value starts as the QUESTION-REQUEST and ends as the answer.
+Event data contains :TOOL-ID, :REQUEST, and :EXECUTION-CONTEXT. Listeners may
+call NEXT and transform the answer or return an answer early to short-circuit.")
+
+(defclass event-chain-question-hook (question-hook)
+  ((hook :initarg :hook
+         :reader %event-chain-question-hook-hook)
+   (event-registry :initarg :event-registry
+                   :reader %event-chain-question-hook-event-registry))
+  (:documentation "QUESTION-HOOK decorator dispatching the :TOOL/QUESTION event chain."))
+
+(defun make-event-chain-question-hook (hook event-registry)
+  "Wrap HOOK so question requests run through the EVENT-REGISTRY cascade chain."
+  (check-type hook question-hook)
+  (when event-registry
+    (check-type event-registry event-registry))
+  (make-instance 'event-chain-question-hook
+                 :hook hook
+                 :event-registry event-registry))
+
+(defmethod request-user-question ((hook event-chain-question-hook) request)
+  (let ((underlying (%event-chain-question-hook-hook hook))
+        (registry (%event-chain-question-hook-event-registry hook)))
+    (if (null registry)
+        (request-user-question underlying request)
+        (let* ((tool-call (question-request-tool-call request))
+               (tool-id (and tool-call (tool-call-name tool-call)))
+               (context (dispatch-event
+                         registry
+                         (make-runtime-event
+                          +tool-question-event-type+
+                          :data (list :tool-id tool-id
+                                      :request request
+                                      :execution-context
+                                      (question-request-execution-context
+                                       request)))
+                         :mode :cascade
+                         :value request
+                         :continuation
+                         (lambda ()
+                           (request-user-question underlying request)))))
+          (event-context-value context)))))

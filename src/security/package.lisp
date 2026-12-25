@@ -21,7 +21,14 @@
                 #:diagnostics-emit
                 #:current-kernel
                 #:kernel-service-registry
-                #:service-registry-resolve)
+                #:kernel-event-registry
+                #:service-registry-resolve
+                #:event-registry
+                #:dispatch-event
+                #:make-runtime-event
+                #:runtime-event-data
+                #:event-context
+                #:event-context-value)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -118,6 +125,8 @@ decision and constraints, never policy or identity logic.")
    #:make-security-manager
    #:security-manager-name
    #:security-manager-policies
+   #:+security-policy-event-type+
+   #:+security-approval-event-type+
    #:register-policy
    #:remove-policy
    #:find-policy

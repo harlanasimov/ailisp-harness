@@ -74,6 +74,15 @@ AGPL-3.0-only. Detailed release notes live in
   injection. The legacy hook and adapter context keys were removed from the
   reviewed boundary allowlist, leaving only diagnostics as a non-service
   context key.
+- Kernel `:cascade` event dispatch now follows Cordis continuation semantics:
+  listeners receive `(context next)`, `next` continues the remaining chain or
+  optional terminal continuation, omitting `next` short-circuits, double or
+  post-return `next` signals `invalid-event-handler`, and errors propagate.
+  `:waterfall` is a compatible alias for `:cascade`. Security policy
+  (`:security/policy`), approval (`:security/approval`), and tool question
+  (`:tool/question`) interception points dispatch through injected kernel event
+  registries as cascade chains with validated fail-closed results, while
+  standalone constructors without a registry keep the direct hook path.
 - Runtime lookup is now host-service based only: `make-runtime` no longer
   writes an `:ailh-runtime/runtime` context pointer, `context-runtime` is
   removed, and profile/application services resolve `:host/runtime` through the

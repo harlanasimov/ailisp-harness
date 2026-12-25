@@ -273,6 +273,16 @@ required backend/provider fails closed.
 - `ailh-event-registry` owns typed event descriptors, handler registration, and
   envelope encode/decode; `ailh-definition-registry` owns versioned definition
   descriptors; `ailh-telemetry` owns generic telemetry records/context/collector.
+- Kernel event dispatch supports `:emit`, `:cascade`, `:parallel`, `:serial`,
+  and `:bail`; `:waterfall` is a Cordis-compatible alias for `:cascade`.
+  Cascade listeners run outermost-first as `(handler context next)`, where
+  `next` invokes the remaining chain and optional terminal continuation,
+  omitting `next` short-circuits, double `next` or post-return `next` signals
+  `invalid-event-handler`, and errors propagate. Approval resolution
+  (`:security/approval`), policy evaluation (`:security/policy`), and tool
+  question requests (`:tool/question`) dispatch through injected event
+  registries as cascade chains; standalone constructors without an event
+  registry retain their direct hook evaluation path.
 - Protocol conformance fixtures live under `t/conformance/` and use the
   sample module `ailh-conformance-sample`; contract tests verify service
   boundaries, event schemas, and plugin descriptor contracts.

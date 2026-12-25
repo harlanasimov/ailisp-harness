@@ -13,7 +13,14 @@
                 #:make-effect
                 #:own-effect-in-current-fiber
                 #:kernel-service-registry
+                #:kernel-event-registry
                 #:service-registry-resolve
+                #:event-registry
+                #:dispatch-event
+                #:make-runtime-event
+                #:runtime-event-data
+                #:event-context
+                #:event-context-value
                 #:kernel-root-scope
                 #:plugin
                 #:plugin-id
@@ -179,6 +186,7 @@ and execution adapters must not evaluate policy or identity locally.")
    #:question-request-options
    #:question-request-context
    #:question-request-execution-context
+   #:+tool-question-event-type+
    #:question-hook
    #:request-user-question
    #:function-question-hook
@@ -225,6 +233,7 @@ and execution adapters must not evaluate policy or identity locally.")
    #:tool-executor-find-permission
    #:tool-executor-remove-permission
    #:tool-executor-permissions
+   #:tool-executor-event-registry
    #:tool-executor-approval-hook
    #:tool-executor-set-approval-hook
    #:tool-executor-question-hook

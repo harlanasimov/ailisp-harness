@@ -241,3 +241,33 @@ and transaction reports.
 drifting from registration rollback, makes failed start/unload/replace cleanup
 consistent, and gives operators an auditable inventory of resources owned by a
 plugin or transaction.
+
+
+## D14 — Use Cordis-compatible cascade middleware for interception chains
+
+**Decision.** Kernel event dispatch `:cascade` matches Cordis `cascade`
+semantics: listeners run outermost-first as `(handler context next)`, `next`
+continues the remainder of the chain or an optional zero-argument terminal
+continuation, omitting `next` short-circuits, calling `next` more than once or
+after the handler returns signals `invalid-event-handler`, and errors propagate
+without being swallowed into `event-context-errors`. `:waterfall` remains a
+compatible alias for `:cascade` with identical behavior; `:emit`, `:serial`,
+`:bail`, and `:parallel` are unchanged. `dispatch-event` and
+`kernel-dispatch-event` accept an optional `:continuation` terminal callback.
+
+Security policy evaluation (`:security/policy`), approval resolution
+(`:security/approval`), and tool question requests (`:tool/question`) dispatch
+through injected kernel event registries as cascade chains whose terminal
+continuations invoke the existing direct policy evaluator, approval hook, or
+question provider. Event chain results retain strict shapes: policy results are
+coerced to `policy-decision` and fail closed on `nil`; approval results are
+validated as `(:approved-p BOOL :reason STRING/NIL :timed-out-p BOOL)` and fail
+closed on malformed results or errors; question chain results become the final
+answer. Standalone managers, pipelines, and executors constructed without an
+event registry keep the direct hook path for embedding compatibility.
+
+**Rationale.** Cordis-compatible continuation middleware keeps interception
+composable and plugin-replaceable without adding parallel hook mechanisms.
+Existing policy evaluators, approval hooks, and question providers remain the
+terminal implementations, while middleware can observe, transform, short-
+circuit, or fail closed uniformly through one event contract.

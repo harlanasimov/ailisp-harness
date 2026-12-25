@@ -229,3 +229,124 @@
 (test security-decision-pipeline-requires-explicit-security-manager
   (signals security-manager-missing
     (make-security-decision-pipeline)))
+
+(test security-policy-event-chain-intercepts-evaluation
+  (let* ((registry (make-event-registry))
+         (manager (make-security-manager :event-registry registry))
+         (request (make-security-request
+                   :action :filesystem-read
+                   :resource "/tmp/policy-event-chain")))
+    (event-registry-register
+     registry
+     +security-policy-event-type+
+     (lambda (context next)
+       (is (eq request (event-context-value context)))
+       (let ((decision (funcall next)))
+         (is (policy-decision-allowed-p decision))
+         (make-policy-decision
+          :decision :deny
+          :reason "blocked by policy event chain"
+          :matched-rules (list :policy-event-chain)))))
+    (let ((decision (evaluate-policy manager request)))
+      (is (policy-decision-denied-p decision))
+      (is (string= "blocked by policy event chain"
+                   (policy-decision-reason decision)))
+      (is (member :policy-event-chain
+                  (policy-decision-matched-rules decision)
+                  :test #'equal))))
+  (let* ((registry (make-event-registry))
+         (policy-called-p nil)
+         (manager
+           (make-security-manager
+            :event-registry registry
+            :policies
+            (list
+             (make-security-policy
+              :id :should-not-run
+              :function
+              (lambda (manager request)
+                (declare (ignore manager request))
+                (setf policy-called-p t)
+                (make-policy-decision :decision :allow :reason "ran"))))))
+         (request (make-security-request
+                   :action :filesystem-read
+                   :resource "/tmp/policy-short-circuit")))
+    (event-registry-register
+     registry
+     +security-policy-event-type+
+     (lambda (context next)
+       (declare (ignore context next))
+       (make-policy-decision
+        :decision :deny
+        :reason "short-circuited policy")))
+    (let ((decision (evaluate-policy manager request)))
+      (is (policy-decision-denied-p decision))
+      (is (string= "short-circuited policy"
+                   (policy-decision-reason decision)))
+      (is (not policy-called-p)))))
+
+(test security-approval-event-chain-intercepts-resolution
+  (let* ((registry (make-event-registry))
+         (manager (make-security-manager :event-registry registry))
+         (hook-calls 0)
+         (pipeline
+           (make-security-decision-pipeline
+            :security-manager manager
+            :approval-policy :ask
+            :event-registry registry
+            :approval-hook
+            (lambda (request)
+              (check-type request security-approval-request)
+              (incf hook-calls)
+              (values t "provider-approved"))))
+         (request (make-security-request
+                   :action :process-execute
+                   :resource "echo"
+                   :requires-approval-p t)))
+    (event-registry-register
+     registry
+     +security-approval-event-type+
+     (lambda (context next)
+       (is (typep (event-context-value context)
+                  'security-approval-request))
+       (let ((result (funcall next)))
+         (is (getf result :approved-p))
+         (list :approved-p (getf result :approved-p)
+               :reason (format nil "chained:~A" (getf result :reason))
+               :timed-out-p (getf result :timed-out-p)))))
+    (let ((result (authorize-security-request
+                   pipeline request :force-approval-p t)))
+      (is (security-decision-result-allowed-p result))
+      (is (string= "chained:provider-approved"
+                   (security-decision-result-approval-reason result)))
+      (is (= 1 hook-calls))))
+  (let* ((registry (make-event-registry))
+         (hook-called-p nil)
+         (manager (make-security-manager :event-registry registry))
+         (pipeline
+           (make-security-decision-pipeline
+            :security-manager manager
+            :approval-policy :ask
+            :event-registry registry
+            :approval-hook
+            (lambda (request)
+              (declare (ignore request))
+              (setf hook-called-p t)
+              (values t "provider-approved"))))
+         (request (make-security-request
+                   :action :process-execute
+                   :resource "echo")))
+    (event-registry-register
+     registry
+     +security-approval-event-type+
+     (lambda (context next)
+       (declare (ignore context next))
+       (list :approved-p nil
+             :reason "denied by approval middleware"
+             :timed-out-p nil)))
+    (let ((result (authorize-security-request
+                   pipeline request :force-approval-p t)))
+      (is (security-decision-result-denied-p result))
+      (is (string= "denied by approval middleware"
+                   (security-decision-result-approval-reason result)))
+      (is (not hook-called-p)))))

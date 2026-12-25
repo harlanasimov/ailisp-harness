@@ -236,7 +236,12 @@ are maintained in [Package dependencies](package-dependencies.md).
 Existing shared contracts are the attachment points for future modules:
 
 - Typed events use `ailh-event-registry`: `register-event-type`,
-  `register-event-handler`, and `encode-event-envelope`.
+  `register-event-handler`, and `encode-event-envelope`. Kernel dispatch
+  supports `:cascade` (and its `:waterfall` alias) with Cordis-compatible
+  `(handler context next)` continuation middleware; security policy,
+  approval, and tool question interception chains use injected event
+  registries and `:security/policy`, `:security/approval`, and
+  `:tool/question` cascade events.
 - Versioned definitions use `ailh-definition-registry`:
   `definition-descriptor-of` and `definition-registry-register`.
 - Agent protocol consumers use `ailh-agent-protocol`; agent context integration

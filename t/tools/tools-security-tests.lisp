@@ -796,3 +796,84 @@
                 (tool-permission-denied-tool-id (agent-step-condition tool-step))))
         (is (eq :filesystem-read
                 (tool-permission-denied-operation (agent-step-condition tool-step))))))))
+
+(test tool-question-event-chain-intercepts-question-requests
+  (let* ((registry (make-event-registry))
+         (provider-calls 0)
+         (permission (make-tool-permission :tool-id :question-chain))
+         (handler
+           (lambda (arguments execution-context)
+             (declare (ignore arguments))
+             (request-user-question
+              (tool-execution-context-question-hook execution-context)
+              (make-question-request
+               :definition (tool-execution-context-definition execution-context)
+               :permission permission
+               :prompt "Question?"
+               :execution-context execution-context))))
+         (executor
+           (make-standalone-tool-executor
+            :event-registry registry
+            :handlers (list :question-chain handler)
+            :permissions (list permission)
+            :question-hook
+            (lambda (request)
+              (declare (ignore request))
+              (incf provider-calls)
+              "provider-answer")))
+         (definition (make-tool-definition
+                      :id :question-chain
+                      :description "Question chain test.")))
+    (event-registry-register
+     registry
+     +tool-question-event-type+
+     (lambda (context next)
+       (is (typep (event-context-value context) 'question-request))
+       (format nil "chained[~A]" (funcall next))))
+    (is (string= "chained[provider-answer]"
+                 (execute-tool-call
+                  executor
+                  (make-tool-call :id "question-1"
+                                  :name :question-chain
+                                  :arguments '())
+                  (make-tool-execution-context :definition definition))))
+    (is (= 1 provider-calls)))
+  (let* ((registry (make-event-registry))
+         (provider-calls 0)
+         (permission (make-tool-permission :tool-id :question-short))
+         (handler
+           (lambda (arguments execution-context)
+             (declare (ignore arguments))
+             (request-user-question
+              (tool-execution-context-question-hook execution-context)
+              (make-question-request
+               :permission permission
+               :prompt "Question?"
+               :execution-context execution-context))))
+         (executor
+           (make-standalone-tool-executor
+            :event-registry registry
+            :handlers (list :question-short handler)
+            :permissions (list permission)
+            :question-hook
+            (lambda (request)
+              (declare (ignore request))
+              (incf provider-calls)
+              "provider-answer")))
+         (definition (make-tool-definition
+                      :id :question-short
+                      :description "Question short-circuit test.")))
+    (event-registry-register
+     registry
+     +tool-question-event-type+
+     (lambda (context next)
+       (declare (ignore context next))
+       "middleware-answer"))
+    (is (string= "middleware-answer"
+                 (execute-tool-call
+                  executor
+                  (make-tool-call :id "question-2"
+                                  :name :question-short
+                                  :arguments '())
+                  (make-tool-execution-context :definition definition))))
+    (is (= 0 provider-calls))))
