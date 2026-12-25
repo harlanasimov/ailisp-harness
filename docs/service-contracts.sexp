@@ -764,13 +764,13 @@
    :required-services (:context-budgets :context-compaction
                        :context-spill :content-store)
    :optional-services ()
-   :consumer-systems ("ailh-agent")
-   :composition-systems ("ailh-runtime")
+   :consumer-systems ("ailh-agent" "ailh-runtime")
+   :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Active context controller core plugin service in ailh-context-bridge over the governor protocol; requires context budget/policy and content services; profile-composed runtime resolves the service contract; programmatic defaults remain.")
+   :notes "Active context controller core plugin service in ailh-context-bridge over the governor protocol; requires context budget/policy and content services; runtime resolves the service contract and calls context-controller-for-run for each agent/model.")
   (:id :session-persistence
    :contract-version "1.0"
    :status :active

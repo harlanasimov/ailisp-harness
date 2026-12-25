@@ -38,6 +38,19 @@
     (incf (%runtime-agent-sequence runtime))
     (format nil "agent-~D" (%runtime-agent-sequence runtime))))
 
+(defun %runtime-agent-context-controller (runtime model provider-id)
+  (let* ((budget (%runtime-context-budget-for-model
+                  runtime model :provider-id provider-id))
+         (controller (context-controller-for-run
+                      (runtime-context-controller runtime)
+                      :model model
+                      :budget budget)))
+    (unless (typep controller 'context-controller)
+      (%runtime-invalid
+       "Context controller service returned ~S, not a CONTEXT-CONTROLLER."
+       controller))
+    controller))
+
 (defun %runtime-effective-parent-scope (runtime)
   "Return RUNTIME's configured scope or the scope attached to its registries."
   (or (%runtime-scope runtime)
@@ -143,18 +156,9 @@ explicit keyword arguments take precedence over preset fields."
                    (agent-system (%runtime-prepare-system-prompt log effective-system))
                    (effective-hooks
                      (%runtime-merge-scope-hooks hooks scope-state log))
-                   (meter
-                     (make-token-meter
-                      :model effective-model
-                      :budget (%runtime-context-budget-for-model
-                               runtime effective-model
-                               :provider-id effective-provider-id)))
-                   (governor
-                     (make-context-governor
-                      :token-meter meter
-                      :compaction-policy (runtime-compaction-policy runtime)
-                      :spill-policy (runtime-spill-policy runtime)
-                      :content-store (runtime-content-store runtime)))
+                   (context-controller
+                     (%runtime-agent-context-controller
+                      runtime effective-model effective-provider-id))
                    (args
                      (list :context agent-context
                            :provider-id effective-provider-id
@@ -166,7 +170,7 @@ explicit keyword arguments take precedence over preset fields."
                            :owns-context-p t
                            :tool-registry tool-registry
                            :tool-executor (runtime-tool-executor runtime)
-                           :context-controller governor
+                           :context-controller context-controller
                            :streaming-p effective-streaming-p
                            :max-turns effective-max-turns
                            :temperature effective-temperature

@@ -248,11 +248,13 @@ explicit tree are discovered from the default per-user plugin store
   substitute an external descriptor such as a replacement
   `:observability-hooks` provider. When profile composition supplies a kernel
   service registry, the runtime resolves required core components
-  (prompt/context/content/attachment/security/execution/tools/model/agent
-  manager) from active plugin services and fails closed if a required service
-  is missing; programmatic `make-runtime` requires `:service-registry` and has
-  no direct-constructor fallback, and runtime configuration itself contains
-  only core runtime settings rather than capability components.
+  (prompt/context/context-controller/content/attachment/security/execution/
+  tools/model/agent manager) from active plugin services and fails closed if a
+  required service is missing. The runtime calls `context-controller-for-run`
+  for each agent model and effective context budget. Programmatic `make-runtime`
+  requires `:service-registry` and has no direct-constructor fallback, and
+  runtime configuration itself contains only core runtime settings rather than
+  capability components.
 
 ## Boot diagnostics and fail-fast output
 

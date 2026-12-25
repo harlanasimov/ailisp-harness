@@ -11,6 +11,17 @@ generic functions to compact logs before requests, recover from context
 overflow, record provider token anchors, and spill oversized tool outputs
 without making the agent runtime depend on a concrete context implementation."))
 
+(defgeneric context-controller-for-run (controller &key model budget)
+  (:documentation "Return a CONTEXT-CONTROLLER configured for one agent run.
+
+MODEL is the agent model string and BUDGET is the effective context budget.
+Controllers that are stateless or shared may return themselves."))
+
+(defmethod context-controller-for-run ((controller context-controller)
+                                       &key model budget)
+  (declare (ignore model budget))
+  controller)
+
 (defgeneric agent-context-prepare-request (controller state request)
   (:documentation "Prepare or replace REQUEST before it is logged and sent.
 

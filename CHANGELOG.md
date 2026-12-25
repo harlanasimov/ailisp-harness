@@ -27,6 +27,9 @@ AGPL-3.0-only. Detailed release notes live in
 - Local plugin store/management, layered profiles/patches, health/reload
   commands, MCP/LSP integration plugins, observability OTLP export, control/
   ACP/SDK/Emacs interfaces, and optional live-acceptance/market-MCP checks.
+- `context-controller-for-run` protocol generic so the `:context-controller`
+  service creates per-agent context controllers from the agent model and
+  effective context budget.
 
 ### Changed
 
@@ -64,6 +67,11 @@ AGPL-3.0-only. Detailed release notes live in
   services and fails closed when missing. Standalone tests inject an explicit
   test factory; the reviewed replaceable-constructor allowlist tightened from
   87 to 84 sites.
+- Runtime assembly now requires and resolves the `:context-controller` service
+  through the agent protocol interface, invokes `context-controller-for-run`
+  for each agent model/budget, and fails closed when the service is absent; it
+  no longer constructs a concrete context governor or imports the context
+  bridge implementation.
 
 ### Verification
 

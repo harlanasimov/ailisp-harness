@@ -98,7 +98,7 @@ Dependencies are service IDs.
 | `:agent-registry` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-registry` / — | `:ailh-agent-lifecycle/agent-registry` | — / — | No | `ailh-runtime` (`C`) |
 | `:agent-loop` | `1.0` active | `ailh-agent` / `ailh-agent` | `:core/agent-loop` / — | `:ailh-agent/agent-loop` | — / — | No | `ailh-agent-lifecycle`, `ailh-runtime` (`C`) |
 | `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:ailh-runtime/agent-manager` | `:agent-registry`, `:agent-loop`, `:model-gateway` / `:persistence-service` | No | `ailh-runtime` (`C`) |
-| `:context-controller` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | `:ailh-context/context-controller` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` / — | No | `ailh-agent` (`C`); composition: `ailh-runtime` |
+| `:context-controller` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | `:ailh-context/context-controller` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` / — | No | `ailh-agent`, `ailh-runtime` (`C`) |
 | `:session-persistence` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/service` | `:session-backend-provider` / `:persistence-service` | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills`, `ailh-workflow` (`C`) |
 | `:session-backend` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/backend` | `:session-backend-provider` / — | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime` (`C`) |
 | `:session-backend-provider` | `1.0` active | `ailh-session` / `ailh-session` | `:provider/session-memory`, `:provider/session-file` / — | — | — / — | Yes (`:session-persistence`) | provider-only protected replacement contract |
@@ -140,7 +140,7 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/context-budgets` (`ailh-context`) | `:core-base`, `:core-context` | `:context-budgets`, context `:ailh-context/context-budgets` | `:context-window`, `:output-reserve`, `:pressure-threshold`, `:critical-threshold` |
 | `:core/context-compaction` (`ailh-context`) | `:core-base`, `:core-context` | `:context-compaction`, `:context-spill`, context keys `:ailh-context/context-compaction` and `:ailh-context/context-spill` | `:keep-recent-turns`, `:keep-recent-events`, `:prune-tool-results-p`, `:keep-recent-tool-results`, `:max-summary-chars`, `:summary-prefix`, `:spill-max-inline-bytes`, `:spill-preview-bytes`, `:spill-enabled-p` |
 | `:core/context-artifacts` (`ailh-context`) | `:core-base`, `:core-context` | `:context-artifacts`, context `:ailh-context/context-artifacts` | — (requires `:content-store` and `:context-spill` services) |
-| `:core/context` (`ailh-context-bridge`) | `:core-base`, `:core-context` | `:context-controller`, context `:ailh-context/context-controller` | `:model` (required `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` services) |
+| `:core/context` (`ailh-context-bridge`) | `:core-base`, `:core-context` | `:context-controller`, context `:ailh-context/context-controller` | `:model` (required `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` services; provides per-agent controllers through `context-controller-for-run`) |
 | `:core/model-gateway` (`ailh-llm`) | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry`, context keys `:ailh-llm/model-gateway` and `:ailh-llm/provider-registry` | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
 | `:provider/deepseek`, `:provider/openai-compatible` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection) | provider id/base URL/endpoint/model/timeouts/credential env/default max tokens/replace-provider and API-specific keys |
 | `:core/content-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store`, `:ailh-content/content-store` | — (resolves `:content-store-backend`) |
@@ -185,13 +185,14 @@ registrations, and service publications on stop/rollback; health and
 structured diagnostics report the started service/provider identity.
 
 Profile-composed runtime assembly resolves `:model-gateway`, `:content-store`,
-`:attachment-store`, `:security-manager`, `:execution-service`, `:execution`,
-`:prompt-registry`, `:tool-registry`, `:tool-executor`, `:agent-manager`,
-context budget/compaction/spill, agent loop/manager, MCP/LSP managers, and
-skill catalog/workflow registry/subagent manager/orchestration runtime through
-these kernel service contracts without reverse dependencies. `make-runtime`
-requires a kernel service registry and resolves every core component through
-these contracts; there is no direct-constructor fallback. The constructor
+`:attachment-store`, `:context-controller`, `:security-manager`,
+`:execution-service`, `:execution`, `:prompt-registry`, `:tool-registry`,
+`:tool-executor`, `:agent-manager`, context budget/compaction/spill, agent
+loop/manager, MCP/LSP managers, and skill catalog/workflow registry/subagent
+manager/orchestration runtime through these kernel service contracts without
+reverse dependencies. `make-runtime` requires a kernel service registry and
+resolves every core component through these contracts; there is no
+direct-constructor fallback. The constructor
 allowlist covers reviewed embedding/test fixtures and remaining direct
 constructors.
 ## 3. Consumer and implementation boundary rules
@@ -208,7 +209,10 @@ constructors.
    production protocol-role and core-role packages may not import any
    `:implementation-systems` package (`ailh-execution-adapters` for `:execution`,
    `ailh-llm-providers` for `:model-gateway`, `ailh-context-bridge` for
-   `:context-controller`).
+   `:context-controller`). Runtime resolves `:context-controller` through the
+   protocol interface and calls `context-controller-for-run` with each agent's
+   model and effective budget; a missing service makes `make-runtime` fail
+   closed.
 4. **Host composition exceptions are explicit.** Host packages
    (`ailh-runtime`, `ailh-services`) that wire concrete providers during
    composition are recorded in `:composition-systems` and are not listed as

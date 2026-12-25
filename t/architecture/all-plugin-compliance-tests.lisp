@@ -241,8 +241,8 @@
       "src/orchestration/subagent-runtime.lisp"
       "src/orchestration/subagent.lisp")
     ("MAKE-CONTEXT-GOVERNOR"
-      "src/agent/context-bridge/plugin.lisp"
-      "src/runtime/runtime-report.lisp")
+      "src/agent/context-bridge/governor.lisp"
+      "src/agent/context-bridge/plugin.lisp")
     ("MAKE-CONTROL-HOST"
       "src/services/host-composition.lisp")
     ("MAKE-CONTROL-PLANE"

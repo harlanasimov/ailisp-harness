@@ -58,6 +58,9 @@ artifacts publish kernel services and context keys; the artifact service wraps
 `:content-store` and `:context-spill` services and creates protocol artifact
 events. `:core/context` composes the budget registry, policies, and content
 store into a `context-governor` and publishes `:context-controller`.
+The service acts as a per-run factory through `context-controller-for-run`;
+the runtime calls it for each agent model and effective budget and fails closed
+when the service is absent.
 Agent-scoped prompt registries copy only local sections so root and agent scope
 contributions remain dynamic.
 

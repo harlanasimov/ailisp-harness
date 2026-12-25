@@ -569,7 +569,65 @@
         (when scope-b (handler-case (scope-dispose scope-b) (error () nil)))
         (context-shutdown-host host)))))
 
-(test context-core-plugin-disable-and-runtime-fallback
+(defclass context-factory-test-controller (context-controller)
+  ((marker :initarg :marker :initform :base
+           :reader context-factory-test-controller-marker)
+   (model :initarg :model :initform nil
+          :reader context-factory-test-controller-model)
+   (budget :initarg :budget :initform nil
+           :reader context-factory-test-controller-budget)))
+
+(defmethod context-controller-for-run
+    ((controller context-factory-test-controller) &key model budget)
+  (make-instance 'context-factory-test-controller
+                 :marker :per-run
+                 :model (or model (context-factory-test-controller-model controller))
+                 :budget budget))
+
+(test context-controller-service-builds-per-agent-controller
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (context (make-context))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (let ((config (runtime-config-from-profile-plist
+                     (list :id "context-controller-service"
+                           :workspace-root (namestring workspace)
+                           :workspace-directory (namestring workspace))
+                     :base-directory directory
+                     :id "context-controller-service")))
+        (unwind-protect
+             (let ((base-controller
+                     (make-instance 'context-factory-test-controller :marker :base)))
+               (setf runtime
+                     (make-runtime
+                      :context context :config config
+                      :service-registry
+                      (make-test-runtime-services
+                       context config
+                       :start-managers nil
+                       :context-controller base-controller)))
+               (let ((controller
+                       (agent-context-controller
+                        (runtime-create-agent
+                         runtime
+                         :provider-id :fake
+                         :model "custom-model"
+                         :event-log (make-session-log)
+                         :max-turns 1))))
+                 (is (typep controller 'context-factory-test-controller))
+                 (is (eq :per-run
+                         (context-factory-test-controller-marker controller)))
+                 (is (string= "custom-model"
+                              (context-factory-test-controller-model controller)))
+                 (is (= 32768
+                        (context-budget-context-window
+                         (context-factory-test-controller-budget controller))))))
+          (when runtime
+            (ailh-kernel:with-cleanup-errors-ignored
+              (runtime-close runtime))))))))
+
+(test context-core-plugin-disable-fails-closed-and-workspace-fallback
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (profile nil)
@@ -609,6 +667,11 @@
                          context +context-controller-context-key+)))
                (is (not (context-has-p
                          context +workspace-instructions-context-key+)))
+               (signals invalid-runtime-config
+                 (make-runtime
+                  :context context
+                  :config config
+                  :service-registry services))
                (setf runtime
                      (make-runtime
                       :context context

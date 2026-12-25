@@ -12,7 +12,8 @@
                 #:agent-runtime-run-phases #:agent-runtime-terminal-phase-p #:agent-runtime-active-phase-p
                 #:agent-runtime-transition-allowed-p #:agent-runtime-valid-transition-p
                 #:agent-runtime-transition-state
-                #:context-controller #:agent-context-prepare-request #:agent-context-recover-request
+                #:context-controller #:context-controller-for-run
+                #:agent-context-prepare-request #:agent-context-recover-request
                 #:agent-context-observe-response #:agent-context-report #:agent-compact-context
                 #:agent-context-project-tool-output
                 #:agent-runtime-event-type #:agent-runtime-event-sequence #:agent-runtime-query-events

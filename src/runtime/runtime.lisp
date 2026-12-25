@@ -18,6 +18,8 @@
                       :reader runtime-compaction-policy)
    (spill-policy :initarg :spill-policy :reader runtime-spill-policy)
    (content-store :initarg :content-store :reader runtime-content-store)
+   (context-controller :initarg :context-controller
+                       :reader runtime-context-controller)
    (attachment-store :initarg :attachment-store :reader runtime-attachment-store)
    (execution :initarg :execution :reader runtime-execution)
    (security-manager :initarg :security-manager :initform nil
@@ -432,6 +434,9 @@ construction and capability bundles are not supported."
          (content-store
            (%runtime-service-component
             service-registry context :content-store 'content-store))
+         (context-controller
+           (%runtime-service-component
+            service-registry context :context-controller 'context-controller))
          (attachment-store
            (%runtime-service-component
             service-registry context :attachment-store 'attachment-store))
@@ -523,6 +528,7 @@ construction and capability bundles are not supported."
                                :compaction-policy compaction-policy
                                :spill-policy spill-policy
                                :content-store content-store
+                               :context-controller context-controller
                                :attachment-store attachment-store
                                :execution execution
                                :security-manager security-manager

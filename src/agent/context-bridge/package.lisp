@@ -49,6 +49,7 @@
                 #:agent-runtime-make-artifact-event
                 #:agent-runtime-tool-definitions
                 #:context-controller
+                #:context-controller-for-run
                 #:agent-context-prepare-request
                 #:agent-context-recover-request
                 #:agent-context-observe-response
@@ -68,6 +69,7 @@
                 #:spill-tool-output)
   (:import-from #:ailh-context
                 #:token-meter
+                #:token-meter-model
                 #:make-token-meter
                 #:token-meter-budget
                 #:token-meter-anchors

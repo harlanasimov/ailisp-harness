@@ -34,6 +34,19 @@ Specializes the agent runtime context protocol for the concrete agent event log.
                  :spill-policy spill-policy
                  :content-store content-store))
 
+(defmethod context-controller-for-run ((governor context-governor)
+                                       &key model budget)
+  (let* ((base-meter (context-governor-token-meter governor))
+         (effective-model (or model (token-meter-model base-meter)))
+         (effective-budget (or budget (token-meter-budget base-meter))))
+    (make-context-governor
+     :token-meter (make-token-meter
+                   :model effective-model
+                   :budget effective-budget)
+     :compaction-policy (context-governor-compaction-policy governor)
+     :spill-policy (context-governor-spill-policy governor)
+     :content-store (context-governor-content-store governor))))
+
 (defun %governor-turn-and-step (state)
   (values (agent-run-state-current-turn state)
           (agent-run-state-current-step state)))

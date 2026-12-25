@@ -36,6 +36,7 @@
    #:agent-runtime-transition-state
    ;; Context hooks
    #:context-controller
+   #:context-controller-for-run
    #:agent-context-prepare-request
    #:agent-context-recover-request
    #:agent-context-observe-response

@@ -101,6 +101,7 @@
      &key
        (services '(:builtin-tools :workspace-instructions :orchestration))
        (start-managers t)
+       (context-controller nil context-controller-supplied-p)
        mcp-servers lsp-servers
        web-config web-transport web-search-function
        context-budget compaction-policy spill-policy
@@ -116,8 +117,10 @@
 
 CONTEXT and CONFIG match the production MAKE-RUNTIME arguments. SERVICES
 selects the fixture capabilities: :BUILTIN-TOOLS, :WORKSPACE-INSTRUCTIONS,
-and :ORCHESTRATION. MCP/LSP managers are created only when MCP-SERVERS or
-LSP-SERVERS are supplied."
+and :ORCHESTRATION. A CONTEXT-CONTROLLER service is created by default from the
+fixture budget/policy/content services; pass :CONTEXT-CONTROLLER NIL to omit it
+or supply a custom controller. MCP/LSP managers are created only when
+MCP-SERVERS or LSP-SERVERS are supplied."
   (check-type context context)
   (check-type config ailh-runtime:runtime-configuration)
   (let* ((builtin-tools-p (not (null (member :builtin-tools services :test #'eq))))
@@ -199,6 +202,17 @@ LSP-SERVERS are supplied."
                 :max-inline-bytes 2048
                 :preview-bytes 256
                 :enabled-p t)))
+         (effective-context-controller
+           (if context-controller-supplied-p
+               context-controller
+               (make-context-governor
+                :token-meter
+                (make-token-meter
+                 :model "default"
+                 :budget (context-budget-registry-default budget-registry))
+                :compaction-policy compaction-policy
+                :spill-policy spill-policy
+                :content-store content-store)))
          (tool-registry (make-tool-registry))
          (tool-executor
            (make-tool-executor
@@ -402,6 +416,8 @@ LSP-SERVERS are supplied."
       (register :context-budgets budget-registry)
       (register :context-compaction compaction-policy)
       (register :context-spill spill-policy)
+      (when effective-context-controller
+        (register :context-controller effective-context-controller))
       (register :tool-registry tool-registry)
       (register :tool-executor tool-executor)
       (when builtin-service (register :builtin-tools builtin-service))

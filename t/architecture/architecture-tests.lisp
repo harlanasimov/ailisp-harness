@@ -1212,7 +1212,8 @@
           "missing runtime source ~A" file)))
   (let ((dependencies (%direct-system-dependencies "ailh-runtime")))
     (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-product-adapter"
-                        "ailh-tools" "ailh-agent" "ailh-session"
+                        "ailh-tools" "ailh-agent" "ailh-agent-protocol"
+                        "ailh-session"
                         "ailh-orchestration" "ailh-skills" "ailh-workflow"
                         "ailh-integrations"))
       (is (member required dependencies :test #'string=)

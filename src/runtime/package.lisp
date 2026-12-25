@@ -126,6 +126,9 @@
                 #:provider-credential-available-p
                 #:provider-model-capabilities
                 #:provider-model-capability)
+  (:import-from #:ailh-agent-protocol
+                #:context-controller
+                #:context-controller-for-run)
   (:import-from #:ailh-agent
                 #:agent
                 #:make-agent
@@ -222,8 +225,6 @@
                 #:context-budget-output-reserve
                 #:context-budget-pressure-threshold
                 #:context-budget-critical-threshold
-                #:make-token-meter
-                #:make-token-meter-for-model
                 #:compaction-policy
                 #:make-compaction-policy
                 #:compaction-policy-keep-recent-turns
@@ -232,8 +233,6 @@
                 #:compaction-policy-keep-recent-tool-results
                 #:compaction-policy-max-summary-chars
                 #:compaction-policy-summary-prefix)
-  (:import-from #:ailh-context-bridge
-                #:make-context-governor)
   (:import-from #:ailh-orchestration
                 #:+subagent-manager-context-key+
                 #:subagent-manager
