@@ -86,8 +86,8 @@
     (is (typep (make-function-approval-hook 'identity) 'function-approval-hook))
     (signals invalid-tool-approval-hook (make-function-approval-hook 42))
     (signals invalid-tool-approval-hook (make-function-approval-hook nil))
-    (signals invalid-tool-approval-hook (make-tool-executor :approval-hook 42))
-    (let ((executor (make-tool-executor :permissions (list p1 p2)
+    (signals invalid-tool-approval-hook (make-standalone-tool-executor :approval-hook 42))
+    (let ((executor (make-standalone-tool-executor :permissions (list p1 p2)
                                         :approval-hook allow)))
       (is (eq p1 (tool-executor-find-permission executor :one)))
       (is (eq p2 (tool-executor-find-permission executor :two)))
@@ -150,7 +150,7 @@
          (captured-active nil))
     (let* ((seen nil)
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers
               (list :secure-echo
                     (lambda (arguments execution-context)
@@ -221,7 +221,7 @@
            (seen-permission nil)
            (hook-calls 0)
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers
               (list :secure-echo
                     (lambda (arguments execution-context)
@@ -247,7 +247,7 @@
          (hook-calls 0)
          (handler-calls 0)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :secure-echo
                   (lambda (arguments execution-context)
@@ -271,7 +271,7 @@
          (permission (make-tool-permission :tool-id :boom))
          (previous (make-tool-permission :tool-id :previous))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :boom
                   (lambda (arguments execution-context)
@@ -301,7 +301,9 @@
                         :tool-id :fs
                         :filesystem-read-roots (list read-root)
                         :filesystem-write-roots (list write-root)))
-           (context (make-tool-execution-context :permission permission)))
+           (context (make-tool-execution-context
+                     :permission permission
+                     :security-manager (default-security-manager))))
       (is (string= "hello" (read-tool-file context (namestring read-file))))
       (is (string= "hello" (read-tool-file context read-file)))
       (handler-case
@@ -357,7 +359,9 @@
                       (string-downcase (tool-permission-denied-reason condition))))))
       (handler-case
           (progn
-            (read-tool-file (make-tool-execution-context) (namestring read-file))
+            (read-tool-file (make-tool-execution-context
+                                :security-manager (default-security-manager))
+                             (namestring read-file))
             (fail "Expected TOOL-PERMISSION-DENIED without active permission."))
         (tool-permission-denied (condition)
           (is (null (tool-permission-denied-tool-id condition)))
@@ -466,7 +470,7 @@
                                                      :type 'string
                                                      :required-p t))))
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers
               (list :reader
                     (lambda (arguments execution-context)
@@ -503,7 +507,9 @@
               :tool-id :proc
               :process-executables (list "/bin/echo" "/bin/sh")
               :process-working-directories (list work-root)))
-           (context (make-tool-execution-context :permission permission))
+           (context (make-tool-execution-context
+                     :permission permission
+                     :security-manager (default-security-manager)))
            (echo-result (run-tool-process context "/bin/echo" (list "hello" "world")
                                           :directory work-root)))
       (is (typep echo-result 'tool-process-result))
@@ -571,7 +577,9 @@
                       (string-downcase (tool-permission-denied-reason condition))))))
       (handler-case
           (progn
-            (run-tool-process (make-tool-execution-context) "/bin/echo" nil
+            (run-tool-process (make-tool-execution-context
+                                 :security-manager (default-security-manager))
+                               "/bin/echo" nil
                               :directory work-root)
             (fail "Expected TOOL-PERMISSION-DENIED without active permission."))
         (tool-permission-denied (condition)
@@ -700,7 +708,7 @@
                                                      :type 'string
                                                      :required-p t))))
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers
               (list :read-note
                     (lambda (arguments execution-context)
@@ -754,7 +762,7 @@
                                                      :type 'string
                                                      :required-p t))))
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers
               (list :read-note
                     (lambda (arguments execution-context)

@@ -1313,6 +1313,9 @@ Protocol features: local bearer token, event ring buffer and cursor reconnection
 ```lisp
 (asdf:load-system "ailh-control")
 (let* ((host (ailh-control:make-control-host
+              :plane (ailh-control:make-control-plane)
+              :session-backend (ailh-session:make-memory-session-backend)
+              :context (ailh-kernel:make-context)
               :auth-token "local-secret"))
        (response (ailh-control:control-host-call host :snapshot)))
   (getf response :ok))

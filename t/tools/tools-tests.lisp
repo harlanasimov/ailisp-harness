@@ -117,7 +117,7 @@
 
 (test tool-executor-registration
   (let* ((executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :echo
                             (lambda (arguments execution-context)
                               (declare (ignore execution-context))
@@ -133,11 +133,11 @@
     (is (not (tool-executor-unregister executor :echo)))
     (is (null (tool-executor-find executor :echo))))
   (signals invalid-tool-handler
-    (make-tool-executor :handlers (list :echo 42)))
+    (make-standalone-tool-executor :handlers (list :echo 42)))
   (signals invalid-tool-handler
-    (make-tool-executor :handlers (list :echo)))
+    (make-standalone-tool-executor :handlers (list :echo)))
   (signals invalid-tool-handler
-    (tool-executor-register (make-tool-executor) nil
+    (tool-executor-register (make-standalone-tool-executor) nil
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
                               nil))))
@@ -146,7 +146,7 @@
   (let* ((definition (make-echo-definition))
          (received nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :echo
                   (lambda (arguments execution-context)
@@ -170,7 +170,7 @@
   (let* ((definition (make-echo-definition))
          (called-p nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -182,7 +182,7 @@
     (signals invalid-tool-arguments
       (execute-tool-call executor bad-call execution-context))
     (is (not called-p)))
-  (let ((executor (make-tool-executor)))
+  (let ((executor (make-standalone-tool-executor)))
     (handler-case
         (progn
           (execute-tool-call executor
@@ -192,7 +192,7 @@
       (unknown-tool-handler (condition)
         (is (eq :missing (unknown-tool-handler-id condition))))))
   (let* ((executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :boom
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -205,7 +205,7 @@
 (test execute-tool-call-without-definition-passes-raw-arguments
   (let* ((captured nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :echo
                             (lambda (arguments execution-context)
                               (declare (ignore execution-context))
@@ -221,7 +221,7 @@
 (test definition-registry-is-separate-from-execution
   (let* ((definition (make-echo-definition))
          (registry (make-tool-registry :definitions (list definition)))
-         (executor (make-tool-executor)))
+         (executor (make-standalone-tool-executor)))
     (is (eq definition (tool-registry-find registry :echo)))
     (is (null (tool-executor-find executor :echo)))
     (is (null (tool-registry-find (make-tool-registry) :echo)))))

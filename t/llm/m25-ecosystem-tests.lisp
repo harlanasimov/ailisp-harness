@@ -124,7 +124,7 @@
          (provider (make-fake-provider :id :fake :responses '("ok"))))
     (install-provider-registry
      context (make-provider-registry :providers (list provider)))
-    (make-control-host :context context :auth-token auth-token)))
+    (make-standalone-control-host :context context :auth-token auth-token)))
 
 (defun m255-attribute-value (attributes key)
   (let ((entry (find key (json-array-items attributes)

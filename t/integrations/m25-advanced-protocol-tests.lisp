@@ -37,7 +37,7 @@
 
 (defun m254-call (name arguments definition &key approval-policy approval-hook
                                             question-hook observer)
-  (let ((executor (make-tool-executor :approval-policy (or approval-policy :ask)
+  (let ((executor (make-standalone-tool-executor :approval-policy (or approval-policy :ask)
                                       :approval-hook approval-hook
                                       :question-hook question-hook)))
     (execute-tool-call
@@ -392,7 +392,7 @@
                                    :id "prompts" :behavior "advanced"
                                    :allow-tools '("echo" "server_callback")))))
          (registry (make-tool-registry))
-         (executor (make-tool-executor)))
+         (executor (make-standalone-tool-executor)))
     (unwind-protect
          (progn
            (mcp-manager-start manager :registry registry :executor executor)
@@ -472,7 +472,7 @@
                                      :roots (list (namestring root))
                                      :allow-tools '("echo" "server_callback")))))
            (registry (make-tool-registry))
-           (executor (make-tool-executor)))
+           (executor (make-standalone-tool-executor)))
       (ensure-directories-exist root)
       (unwind-protect
            (progn
@@ -606,7 +606,7 @@
                                    :allow-tools '("echo" "server_callback")))))
          (registry (make-tool-registry))
          (prompt-text nil)
-         (executor (make-tool-executor
+         (executor (make-standalone-tool-executor
                     :question-hook (lambda (request)
                                      (setf prompt-text
                                            (question-request-prompt request))
@@ -754,7 +754,7 @@
            (registry (make-tool-registry))
            (events '())
            (approvals 0)
-           (executor (make-tool-executor
+           (executor (make-standalone-tool-executor
                       :approval-hook (lambda (request)
                                        (declare (ignore request))
                                        (incf approvals)
@@ -835,7 +835,7 @@
                (is (find :side-effect-intent events
                          :key (lambda (event) (getf event :event))))
                (let ((deny-executor
-                       (make-tool-executor
+                       (make-standalone-tool-executor
                         :approval-policy :never
                         :handlers (list :LSP_APPLY_FORMAT
                                         (tool-executor-find executor :LSP_APPLY_FORMAT))
@@ -928,7 +928,7 @@
                      :servers (list (m254-lsp-config workspace :id "utf16lsp"
                                                      :behavior "utf16"))))
            (registry (make-tool-registry))
-           (executor (make-tool-executor :approval-hook (lambda (request)
+           (executor (make-standalone-tool-executor :approval-hook (lambda (request)
                                                          (declare (ignore request))
                                                          t))))
       (unwind-protect
@@ -954,7 +954,7 @@
                      :servers (list (m254-lsp-config workspace :id "nocaps"
                                                      :behavior "no_caps"))))
            (registry (make-tool-registry))
-           (executor (make-tool-executor))
+           (executor (make-standalone-tool-executor))
            (client (make-lsp-client (m254-lsp-config workspace :id "direct"))))
       (unwind-protect
            (progn

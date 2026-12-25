@@ -608,14 +608,26 @@ when called with a single argument."))
   (check-type manager security-manager)
   (context-set context +security-manager-context-key+ manager))
 
-(defun context-security-manager (context &key (create t))
+(defun context-security-manager (context)
   "Return the SECURITY-MANAGER installed in CONTEXT.
 
-When CREATE is true, install and return a fresh default manager if none exists."
+Signal SECURITY-MANAGER-MISSING when no manager is installed. Use
+INSTALL-DEFAULT-SECURITY-MANAGER or INSTALL-SECURITY-MANAGER to install one
+explicitly."
   (check-type context context)
-  (or (context-get context +security-manager-context-key+ nil)
-      (when create
-        (install-security-manager context (default-security-manager)))))
+  (let ((manager (context-get context +security-manager-context-key+ nil)))
+    (cond
+      ((typep manager 'security-manager) manager)
+      ((null manager) (error 'security-manager-missing))
+      (t
+       (error 'invalid-security-policy
+              :reason (format nil "Context security manager must be a SECURITY-MANAGER, got ~S."
+                              manager))))))
+
+(defun install-default-security-manager (context)
+  "Standalone helper installing and returning a fresh default SECURITY-MANAGER in CONTEXT."
+  (check-type context context)
+  (install-security-manager context (default-security-manager)))
 
 (defmethod definition-descriptor-of ((policy security-policy))
   (make-definition-descriptor

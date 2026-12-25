@@ -158,6 +158,14 @@ convenience helpers resolve the installed gateway and fail closed with
 `model-gateway-missing`; standalone callers must install a gateway explicitly
 with `install-default-model-gateway` or `install-model-gateway`.
 
+Security-sensitive constructors (`make-security-decision-pipeline`,
+`make-tool-executor`, `make-execution-service`, and `make-advanced-execution`)
+do not create a default security manager. Runtime/core plugins inject the
+`:security-manager` service; standalone callers use
+`install-default-security-manager` or `default-security-manager` explicitly.
+`make-control-host` requires explicit `:plane`, `:session-backend`, and
+`:context` collaborators.
+
 ## 2. Implementation checklist
 
 1. **Domain package and system ownership.** Put the plugin class and factory in

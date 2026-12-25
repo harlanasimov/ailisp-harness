@@ -164,6 +164,11 @@ LSP-SERVERS are supplied."
                 :max-file-bytes (runtime-config-attachment-max-file-bytes config)
                 :max-total-bytes (runtime-config-attachment-max-total-bytes config))))
          (execution-service execution-service)
+         (effective-execution-security-manager
+           (or security-manager
+               (and execution-service
+                    (execution-service-security-manager execution-service))
+               (default-security-manager)))
          (execution
            (or execution
                (make-advanced-execution
@@ -175,14 +180,14 @@ LSP-SERVERS are supplied."
                 :browser-adapter browser-adapter
                 :computer-use-adapter computer-use-adapter
                 :execution-service execution-service
-                :security-manager security-manager)))
+                :security-manager effective-execution-security-manager)))
          (execution-service
            (or execution-service
                (advanced-execution-execution-service execution)))
          (security-manager
            (or security-manager
                (advanced-execution-security-manager execution)
-               (default-security-manager)))
+               effective-execution-security-manager))
          (budget-registry
            (make-context-budget-registry
             :default-budget

@@ -20,7 +20,7 @@
                            (plane (make-control-plane))
                            (event-limit 1024)
                            (auth-token "secret"))
-  (make-control-host :plane plane
+  (make-standalone-control-host :plane plane
                      :session-backend backend
                      :context (or context (m16-provider-context provider))
                      :agent-factory (make-test-control-agent-factory)
@@ -284,7 +284,7 @@
          (context (m16-provider-context approval-provider))
          (registry (make-tool-registry))
          (executed (list :not-run))
-         (executor (make-tool-executor
+         (executor (make-standalone-tool-executor
                     :handlers (list :secure
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))
@@ -444,7 +444,7 @@
          (context (m16-provider-context provider))
          (registry (make-tool-registry))
          (executed (list :not-run))
-         (executor (make-tool-executor
+         (executor (make-standalone-tool-executor
                     :handlers (list :secure
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))

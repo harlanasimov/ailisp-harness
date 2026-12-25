@@ -56,7 +56,7 @@
                 #:security-request
                 #:policy-decision
                 #:make-policy-decision
-                #:default-security-manager
+                #:security-manager-missing
                 #:make-security-request
                 #:policy-decision-allowed-p
                 #:policy-decision-denied-p

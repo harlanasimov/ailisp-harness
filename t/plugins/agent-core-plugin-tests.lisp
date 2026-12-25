@@ -553,7 +553,7 @@
      :value (make-tool-registry) :contract-version "1.0")
     (ailh-kernel:service-registry-register
      (kernel-service-registry kernel) :tool-executor
-     :value (make-tool-executor) :contract-version "1.0")
+     :value (make-standalone-tool-executor) :contract-version "1.0")
     (unwind-protect
          (progn
            (kernel-register-plugin kernel registry-plugin)

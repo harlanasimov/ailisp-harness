@@ -48,7 +48,7 @@
                :reason "r305 constrained allow"
                :obligations '(:timeout 0.25)))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :r305-allowed
                   (lambda (arguments execution-context)
@@ -83,7 +83,7 @@
               (make-policy-decision :decision :deny
                                     :reason "r305 policy denied"))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :r305-denied
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -123,7 +123,7 @@
               (declare (ignore manager request))
               (list :decision :maybe :reason "r305 uncertain policy"))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :r305-uncertain
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -148,7 +148,7 @@
               (declare (ignore manager request))
               (error "r305 policy evaluation failed"))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :r305-policy-error
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -174,7 +174,7 @@
   (let* ((definition (r305-echo-definition :id :r305-approval))
          (handler-calls 0)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :r305-approval
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -201,7 +201,7 @@
          (handler-calls 0)
          (guard-calls 0)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :r305-guard
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -239,7 +239,7 @@
               (setf observed-timeout timeout)
               (error 'platform-timeout :timeout-seconds timeout))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :r305-timeout
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -268,7 +268,7 @@
          (token (make-cancellation-token :platform (make-fake-platform)))
          (handler-calls 0)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :r305-cancel-before
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -300,7 +300,7 @@
          (token (make-cancellation-token :platform (make-fake-platform)))
          (handler-calls 0)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :r305-cancel-during
                   (lambda (arguments execution-context)
@@ -352,6 +352,7 @@
       (let ((context (make-tool-execution-context
                       :definition definition
                       :permission permission
+                      :security-manager (default-security-manager)
                       :sandbox-policy read-only)))
         (is (string= "existing" (read-tool-file context existing)))
         (signals sandbox-denied
@@ -362,6 +363,7 @@
       (let ((context (make-tool-execution-context
                       :definition definition
                       :permission permission
+                      :security-manager (default-security-manager)
                       :sandbox-policy workspace-write)))
         (is (string= "existing" (read-tool-file context existing)))
         (signals sandbox-denied (read-tool-file context outside-file))
@@ -372,7 +374,7 @@
       (let* ((handler-calls 0)
              (events '())
              (executor
-               (make-tool-executor
+               (make-standalone-tool-executor
                 :handlers (list :r305-sandbox
                                 (lambda (arguments execution-context)
                                   (declare (ignore arguments execution-context))
@@ -422,7 +424,7 @@
                         :value :done
                         :stdout "12345"
                         :resource-usage '(:tokens 4 :tool-calls 1)))))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "r305-quota-service"
                    :default-profile profile
                    :usage-ledger ledger)))
@@ -488,7 +490,7 @@
                       :subject :r305-agent
                       :resource :work
                       :actions '(:work)))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "r305-cancel-service"
                    :security-manager manager))
          (cancelled '())
@@ -644,7 +646,7 @@
          (guard-correlation nil)
          (approval-correlation nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :r305-tool-corr
                             (lambda (arguments execution-context)
                               (declare (ignore execution-context))
@@ -694,7 +696,7 @@
                    :obligations '(:timeout 0.5 :max-output-bytes 16)
                    :approval-required-p t)))))))
          (service
-           (make-execution-service
+           (make-standalone-execution-service
             :name "r305-audit-service"
             :security-manager manager
             :approval-hook
@@ -755,6 +757,7 @@
            (progn
              (setf execution
                    (make-advanced-execution
+                    :security-manager (default-security-manager)
                     :workspace-root workspace
                     :workspace-directory workspace))
              (signals browser-adapter-unavailable
@@ -764,7 +767,7 @@
                (advanced-execution-computer-action execution :screenshot))
              (let* ((registry (make-tool-registry))
                     (executor
-                      (make-tool-executor
+                      (make-standalone-tool-executor
                        :approval-hook
                        (lambda (request)
                          (incf approvals)

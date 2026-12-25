@@ -103,27 +103,38 @@ Bind or install it explicitly; core modules never read it.")
   `(with-lock ((%host-mutex ,host))
      ,@body))
 
-(defun make-control-host (&key (plane (make-control-plane))
-                               (session-backend (make-memory-session-backend))
+(defun make-control-host (&key plane session-backend
                                (event-limit 1024)
                                (approval-timeout 300)
                                (question-timeout 300)
                                auth-token
-                               (context (make-context))
+                               context
                                agent-factory
                                environment-provider
                                service-resolver
                                (human-commands (make-human-command-registry)))
-  "Create a CONTROL-HOST.
+  "Create a CONTROL-HOST with explicit PLANE, SESSION-BACKEND, and CONTEXT.
 
-AUTH-TOKEN defaults to a random token; a non-empty explicit token is allowed
-for local clients/CLI. Approvals and questions are bounded by their timeouts
-(NIL disables waiting limits). The event history is bounded by EVENT-LIMIT.
-ENVIRONMENT-PROVIDER is an optional function returning host-level plugin-tree,
-provider, waiting-reason, effective-config, and health inspection data.
-SERVICE-RESOLVER optionally resolves a service id through the host's service
-registry; it is called with (SERVICE-ID &key CONTRACT-VERSION) and returns the
-service value or NIL when unavailable."
+PLANE, SESSION-BACKEND, and CONTEXT are required collaborators; standalone and
+test callers construct them explicitly with MAKE-CONTROL-PLANE,
+MAKE-MEMORY-SESSION-BACKEND, and MAKE-CONTEXT. AUTH-TOKEN defaults to a random
+token; a non-empty explicit token is allowed for local clients/CLI. Approvals
+and questions are bounded by their timeouts (NIL disables waiting limits). The
+event history is bounded by EVENT-LIMIT. ENVIRONMENT-PROVIDER is an optional
+function returning host-level plugin-tree, provider, waiting-reason,
+effective-config, and health inspection data. SERVICE-RESOLVER optionally
+resolves a service id through the host's service registry; it is called with
+(SERVICE-ID &key CONTRACT-VERSION) and returns the service value or NIL when
+unavailable."
+  (when (null plane)
+    (error 'invalid-control-request
+           :reason "Control host requires an explicit :PLANE."))
+  (when (null session-backend)
+    (error 'invalid-control-request
+           :reason "Control host requires an explicit :SESSION-BACKEND."))
+  (when (null context)
+    (error 'invalid-control-request
+           :reason "Control host requires an explicit :CONTEXT."))
   (check-type event-limit (integer 1))
   (dolist (timeout (list approval-timeout question-timeout))
     (unless (or (null timeout) (and (realp timeout) (plusp timeout)))

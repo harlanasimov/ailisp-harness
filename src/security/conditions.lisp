@@ -7,6 +7,14 @@
              (format stream "Security error: ~A" (security-error-reason condition))))
   (:documentation "Base condition for security manager and policy errors."))
 
+(define-condition security-manager-missing (security-error)
+  ()
+  (:default-initargs :reason "No security manager is installed or injected for this operation.")
+  (:report (lambda (condition stream)
+             (format stream "Security manager missing: ~A"
+                     (security-error-reason condition))))
+  (:documentation "Signaled when a security-sensitive operation requires an explicit SECURITY-MANAGER."))
+
 (define-condition invalid-security-request (security-error)
   ((reason :initarg :reason
            :reader invalid-security-request-reason))

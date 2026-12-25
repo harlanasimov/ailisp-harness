@@ -5,7 +5,7 @@
 ;;; R5-04 services extraction
 
 (test r504-application-service-auth-and-protocol-helpers
-  (let* ((host (make-control-host :auth-token "r504-service-token"))
+  (let* ((host (make-standalone-control-host :auth-token "r504-service-token"))
          (service (ailh-services:ensure-application-service host)))
     (is (typep service 'ailh-services:application-service))
     (is (string= "r504-service-token"
@@ -22,7 +22,7 @@
              (getf (getf response :result) :protocol-version))))))
 
 (test r504-services-facade-coerces-host-and-profile
-  (let* ((host (make-control-host :auth-token "r504-coerce"))
+  (let* ((host (make-standalone-control-host :auth-token "r504-coerce"))
          (from-host (ailh-services:ensure-application-service host))
          (context (make-context))
          (config (make-runtime-config
@@ -46,7 +46,7 @@
 ;;; R5-06 public application service and query/command boundary
 
 (test r506-control-query-and-command-method-classification
-  (let* ((host (make-control-host :auth-token "r506-query-command"))
+  (let* ((host (make-standalone-control-host :auth-token "r506-query-command"))
          (service (ailh-services:ensure-application-service host))
          (capabilities (ailh-services:application-service-capabilities service))
          (query (ailh-services:application-service-query-methods))
@@ -74,7 +74,7 @@
     (is (not (ailh-services:application-service-command-method-p :human-command)))))
 
 (test r506-human-commands-are-separated-from-query-operations
-  (let* ((host (make-control-host :auth-token "r506-human-command"))
+  (let* ((host (make-standalone-control-host :auth-token "r506-human-command"))
          (service (ailh-services:ensure-application-service host))
          (captured nil))
     (ailh-services:application-service-register-human-command
@@ -127,7 +127,7 @@
   (is (eq :unexpected
           (ailh-services:service-error-kind (make-condition 'simple-error
                                                             :format-control "boom"))))
-  (let* ((host (make-control-host :event-limit 1 :auth-token "r507-resync"))
+  (let* ((host (make-standalone-control-host :event-limit 1 :auth-token "r507-resync"))
          (service (ailh-services:ensure-application-service host)))
     (ailh-services:application-service-emit service :test.r507-one nil)
     (ailh-services:application-service-emit service :test.r507-two nil)
@@ -180,7 +180,7 @@
             host :host/control-host-factory
             :value (lambda (&key auth-token)
                      (setf captured-token auth-token)
-                     (make-control-host :auth-token auth-token))
+                     (make-standalone-control-host :auth-token auth-token))
             :contract-version "1.0"
             :replace t)
            (let* ((service (ailh-services:make-profile-application-service

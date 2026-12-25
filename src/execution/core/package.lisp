@@ -43,7 +43,8 @@
                 #:policy-decision-reason
                 #:policy-decision-data
                 #:policy-decision-constraint
-                #:default-security-manager
+                #:security-manager-missing
+                #:context-security-manager
                 #:normalize-security-approval-hook
                 #:normalize-security-governance-hooks
                 #:make-security-decision-pipeline

@@ -142,7 +142,7 @@
          (kernel (make-kernel))
          (host (progn
                  (control-kernel-register plane :main kernel)
-                 (make-control-host :plane plane
+                 (make-standalone-control-host :plane plane
                                     :session-backend backend
                                     :auth-token "m18-token")))
          (fixture (load-session-fixture (m18-fixture-path))))

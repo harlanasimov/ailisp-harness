@@ -651,7 +651,7 @@
               :handler (lambda (context)
                          (format nil "J-~A" (getf context :previous)))))))
          (result (run-workflow-version
-                  workflow :input "input" :event-log log :run-id "dag-run")))
+                  workflow :input "input" :event-log log :run-id "dag-run" :security-manager (default-security-manager))))
     (is (eq :completed (workflow-version-run-result-stop-reason result)))
     (is (eq :dag (workflow-version-run-result-workflow-id result)))
     (is (string= "1.0.0" (workflow-version-run-result-version result)))
@@ -696,7 +696,7 @@
                          (if (< counter 3)
                              (error "temporary ~D" counter)
                              "recovered"))))))
-         (result (run-workflow-version workflow :event-log log :run-id "retry-run")))
+         (result (run-workflow-version workflow :event-log log :run-id "retry-run" :security-manager (default-security-manager))))
     (is (eq :completed (workflow-version-run-result-stop-reason result)))
     (is (string= "recovered" (workflow-version-run-result-final-output result)))
     (is (= 3 counter))
@@ -720,7 +720,7 @@
               :handler (lambda (context)
                          (declare (ignore context))
                          (error "permanent"))))))
-         (result (run-workflow-version workflow :event-log log :run-id "nr-run")))
+         (result (run-workflow-version workflow :event-log log :run-id "nr-run" :security-manager (default-security-manager))))
     (is (eq :failed (workflow-version-run-result-stop-reason result)))
     (is (= 1 (workflow-activity-result-attempts
               (first (workflow-version-run-result-activity-results result))))))
@@ -748,7 +748,7 @@
                          (declare (ignore context))
                          (platform-sleep 0.2)
                          "late")))))
-         (result (run-workflow-version workflow :event-log log :run-id "timeout-run")))
+         (result (run-workflow-version workflow :event-log log :run-id "timeout-run" :security-manager (default-security-manager))))
     (is (eq :failed (workflow-version-run-result-stop-reason result)))
     (is (equal '(:first) compensated))
     (is (= 1 (length (workflow-version-run-result-compensation-results result))))
@@ -780,7 +780,7 @@
               :handler (lambda (context)
                          (declare (ignore context))
                          (error "c failed"))))))
-         (result (run-workflow-version workflow :run-id "comp-run")))
+         (result (run-workflow-version workflow :run-id "comp-run" :security-manager (default-security-manager))))
     (is (eq :failed (workflow-version-run-result-stop-reason result)))
     (is (equal '(:a :b) compensated))
     (is (equal '(:b :a)
@@ -807,7 +807,7 @@
                          (charge-budget (getf context :budget) :tokens :amount 1)
                          "never")))))
          (result (run-workflow-version workflow :event-log log
-                                        :run-id "budget-run" :budget budget)))
+                                        :run-id "budget-run" :budget budget :security-manager (default-security-manager))))
     (is (eq :budget-exceeded (workflow-version-run-result-stop-reason result)))
     (is (equal '(:a) compensated))
     (is (= 100 (budget-used budget :tokens))))
@@ -833,7 +833,7 @@
             (list
              (make-workflow-activity :id :p :kind :handler :handler (funcall worker "p"))
              (make-workflow-activity :id :q :kind :handler :handler (funcall worker "q")))))
-         (result (run-workflow-version workflow :run-id "parallel-run")))
+         (result (run-workflow-version workflow :run-id "parallel-run" :security-manager (default-security-manager))))
     (is (eq :completed (workflow-version-run-result-stop-reason result)))
     (is (equal '(:p :q)
                (mapcar #'workflow-activity-result-activity-id
@@ -859,7 +859,7 @@
               :handler (lambda (context)
                          (declare (ignore context))
                          (error 'agent-cancelled :reason "stop"))))))
-         (result (run-workflow-version workflow :event-log log :run-id "cancel-run")))
+         (result (run-workflow-version workflow :event-log log :run-id "cancel-run" :security-manager (default-security-manager))))
     (is (eq :cancelled (workflow-version-run-result-stop-reason result)))
     (is (equal '(:a) compensated))
     (is (eq :cancelled (workflow-activity-result-status
@@ -875,7 +875,7 @@
             (list (make-workflow-activity
                    :id :wait :kind :timer :due-at 100 :output "tick"))))
          (waiting (run-workflow-version workflow :event-log log :run-id "timer-run"
-                                        :now 90)))
+                                        :now 90 :security-manager (default-security-manager))))
     (is (eq :waiting (workflow-version-run-result-stop-reason waiting)))
     (is (eq :timer (workflow-version-run-result-waiting-kind waiting)))
     (is (= 100 (workflow-version-run-result-resume-at waiting)))
@@ -886,10 +886,10 @@
       (is (eq :timer (getf state :waiting-kind)))
       (is (= 100 (getf state :resume-at))))
     (let ((still (resume-workflow-version workflow :run-id "timer-run"
-                                           :event-log log :now 99)))
+                                           :event-log log :now 99 :security-manager (default-security-manager))))
       (is (eq :waiting (workflow-version-run-result-stop-reason still))))
     (let ((done (resume-workflow-version workflow :run-id "timer-run"
-                                          :event-log log :now 100)))
+                                          :event-log log :now 100 :security-manager (default-security-manager))))
       (is (eq :completed (workflow-version-run-result-stop-reason done)))
       (is (string= "tick" (workflow-version-run-result-final-output done)))
       (is (eq :completed
@@ -902,7 +902,7 @@
             :activities
             (list (make-workflow-activity
                    :id :wait :kind :signal :signal-id :go))))
-         (waiting (run-workflow-version workflow :event-log log :run-id "signal-run")))
+         (waiting (run-workflow-version workflow :event-log log :run-id "signal-run" :security-manager (default-security-manager))))
     (is (eq :waiting (workflow-version-run-result-stop-reason waiting)))
     (is (eq :signal (workflow-version-run-result-waiting-kind waiting)))
     (is (eq :go (workflow-version-run-result-waiting-for waiting)))
@@ -911,7 +911,7 @@
     (is (string= "payload-1"
                  (ailh-workflow::workflow-version-signal-payload log "signal-run" :go)))
     (let ((done (resume-workflow-version workflow :run-id "signal-run"
-                                          :event-log log)))
+                                          :event-log log :security-manager (default-security-manager))))
       (is (eq :completed (workflow-version-run-result-stop-reason done)))
       (is (string= "payload-1"
                    (workflow-version-run-result-final-output done))))
@@ -928,7 +928,7 @@
             (list (make-workflow-activity
                    :id :gate :kind :approval :approval-id :release))))
          (waiting (run-workflow-version workflow :event-log log
-                                        :run-id "approval-run")))
+                                        :run-id "approval-run" :security-manager (default-security-manager))))
     (is (eq :waiting (workflow-version-run-result-stop-reason waiting)))
     (is (eq :approval (workflow-version-run-result-waiting-kind waiting)))
     (is (eq :release (workflow-version-run-result-waiting-for waiting)))
@@ -939,7 +939,7 @@
       (is (eq t (getf decision :approved-p)))
       (is (string= "ship it" (getf decision :reason))))
     (let ((done (resume-workflow-version workflow :run-id "approval-run"
-                                          :event-log log)))
+                                          :event-log log :security-manager (default-security-manager))))
       (is (eq :completed (workflow-version-run-result-stop-reason done)))
       (is (string= "ship it" (workflow-version-run-result-final-output done)))
       (let ((state (project-workflow-version-run log "approval-run")))
@@ -949,7 +949,7 @@
                     (decode-session-log (encode-session-log log))
                     "approval-run")))))
     (signals invalid-workflow-execution
-      (resume-workflow-version workflow :run-id "approval-run" :event-log log)))
+      (resume-workflow-version workflow :run-id "approval-run" :event-log log :security-manager (default-security-manager))))
   (let* ((log (make-session-log))
          (workflow
            (make-workflow-version
@@ -958,11 +958,11 @@
             (list (make-workflow-activity
                    :id :gate :kind :approval :approval-id :release))))
          (waiting (run-workflow-version workflow :event-log log
-                                        :run-id "deny-run")))
+                                        :run-id "deny-run" :security-manager (default-security-manager))))
     (declare (ignore waiting))
     (workflow-version-decide log "deny-run" :release nil :reason "no go")
     (let ((result (resume-workflow-version workflow :run-id "deny-run"
-                                           :event-log log)))
+                                           :event-log log :security-manager (default-security-manager))))
       (is (eq :approval-denied (workflow-version-run-result-stop-reason result)))
       (is (eq :denied (workflow-activity-result-status
                        (first (workflow-version-run-result-activity-results result)))))
@@ -979,7 +979,7 @@
                   workflow :event-log log :run-id "hook-run"
                   :approval-hook (lambda (info)
                                    (is (eq :approval-hook (getf info :workflow-id)))
-                                   (values t "hook ok")))))
+                                   (values t "hook ok")) :security-manager (default-security-manager))))
     (is (eq :completed (workflow-version-run-result-stop-reason result)))
     (is (string= "hook ok" (workflow-version-run-result-final-output result)))
     (let ((decision (workflow-version-approval-decision log "hook-run" :release)))
@@ -996,22 +996,22 @@
          (v1b (make-workflow-version :id :pin :version "1.0.0"
                                      :description "changed same version"
                                      :activities (list activity))))
-    (run-workflow-version v1 :event-log log :run-id "pin-run")
+    (run-workflow-version v1 :event-log log :run-id "pin-run" :security-manager (default-security-manager))
     (signals workflow-version-mismatch
-      (resume-workflow-version v2 :run-id "pin-run" :event-log log))
+      (resume-workflow-version v2 :run-id "pin-run" :event-log log :security-manager (default-security-manager)))
     (signals workflow-version-mismatch
-      (resume-workflow-version v1b :run-id "pin-run" :event-log log))
+      (resume-workflow-version v1b :run-id "pin-run" :event-log log :security-manager (default-security-manager)))
     (workflow-version-signal log "pin-run" :go "ok")
     (is (eq :completed
             (workflow-version-run-result-stop-reason
-             (resume-workflow-version v1 :run-id "pin-run" :event-log log)))))
+             (resume-workflow-version v1 :run-id "pin-run" :event-log log :security-manager (default-security-manager))))))
   (signals invalid-workflow-execution
     (resume-workflow-version
      (make-workflow-version
       :id :missing :version "1.0.0"
       :activities (list (make-workflow-activity
                          :id :a :kind :handler :handler #'identity)))
-     :run-id "missing-run" :event-log (make-session-log))))
+     :run-id "missing-run" :event-log (make-session-log) :security-manager (default-security-manager))))
 
 (test rfc0003-task-lifecycle-state-machine-results-and-scheduler
   ;; Full RFC task lifecycle with input, assignment, waits, blocks, result,

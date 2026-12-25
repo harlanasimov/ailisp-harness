@@ -191,7 +191,7 @@
     (let ((workspace (merge-pathnames "workspace/" directory)))
       (ensure-directories-exist workspace)
       (let ((registry (make-tool-registry))
-            (executor (make-tool-executor)))
+            (executor (make-standalone-tool-executor)))
         (signals ailh-builtins:builtin-tool-error
           (register-builtin-tools registry executor
                                   :workspace-root workspace

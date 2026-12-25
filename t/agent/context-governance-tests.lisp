@@ -626,7 +626,7 @@
                                      :preview-bytes 8)
                       :content-store content-store))
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers (list :echo
                               (lambda (arguments execution-context)
                                 (declare (ignore arguments execution-context))

@@ -406,7 +406,8 @@ security protocol/pipeline, and this helper only forwards authorized decisions."
                       (make-execution-service
                        :name "advanced-execution-routed"
                        :default-profile (make-default-execution-profile)
-                       :security-manager security-manager)))
+                       :security-manager (or security-manager
+                                             (error 'security-manager-missing)))))
          (effective-service (%register-advanced-backends service))
          (manager (or security-manager
                       (execution-service-security-manager effective-service)))
@@ -672,11 +673,11 @@ Actions: :SCREENSHOT :CLICK :TYPE :KEY."
                (make-execution-service
                 :name "advanced-execution"
                 :default-profile (make-default-execution-profile)
-                :security-manager (or security-manager (default-security-manager)))))
+                :security-manager security-manager)))
          (effective-security-manager
            (or security-manager
                (execution-service-security-manager effective-service)
-               (default-security-manager))))
+               (error 'security-manager-missing))))
     (unless (typep browser 'browser-adapter)
       (error 'invalid-execution-config
              :reason (format nil "Browser adapter must be a BROWSER-ADAPTER, got ~S."

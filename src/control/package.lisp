@@ -3,7 +3,6 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:context
-                #:make-context
                 #:kernel
                 #:kernel-context
                 #:make-kernel-snapshot
@@ -194,7 +193,6 @@
                 #:session-message-count
                 #:session-step-count
                 #:session-backend
-                #:make-memory-session-backend
                 #:open-session-handle
                 #:session-backend-ids
                 #:session-backend-exists-p

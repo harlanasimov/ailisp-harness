@@ -30,8 +30,8 @@
   (or override
       (tool-execution-context-security-manager execution-context)
       (let ((context (tool-execution-context-context execution-context)))
-        (and context (context-security-manager context :create nil)))
-      (default-security-manager)))
+        (and context (context-security-manager context)))
+      (error 'security-manager-missing)))
 
 (defun authorize-tool-operation (execution-context action resource
                                  &key tool-id risk-level requires-approval-p
@@ -675,7 +675,10 @@ fails closed when no backend can enforce the policy."
     (&key (name "local-process-execution-service")
           (security-manager nil)
           (default-profile (make-default-execution-profile)))
-  "Create a fresh EXECUTION-SERVICE with a registered local-process backend."
+  "Create a fresh EXECUTION-SERVICE with a local-process backend.
+
+SECURITY-MANAGER is required by the execution service; omitting it signals
+SECURITY-MANAGER-MISSING."
   (let ((service (make-execution-service
                   :name name
                   :default-profile default-profile
@@ -702,7 +705,8 @@ evaluation and execution through the local process backend."
                                          :timeout timeout
                                          :max-output-bytes max-output-bytes))
          (service (or (tool-execution-context-execution-service execution-context)
-                      (make-local-process-execution-service)))
+                      (make-local-process-execution-service
+                       :security-manager (%active-security-manager execution-context))))
          (decision (getf prepared :security-decision))
          (request (make-execution-request
                    :operation :process

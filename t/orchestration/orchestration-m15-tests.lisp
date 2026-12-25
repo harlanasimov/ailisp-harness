@@ -76,7 +76,7 @@
       (let* ((definition (skill-loader-tool-definition))
              (registry (make-tool-registry))
              (executor
-               (make-tool-executor
+               (make-standalone-tool-executor
                 :handlers (list :skill
                                 (ailh-skills::skill-loader-handler catalog)))))
         (is (eq :skill (tool-definition-id definition)))
@@ -183,7 +183,7 @@
           (is (equal (task-projection handle) (task-projection decoded)))))
       ;; Model tools
       (let* ((executor
-               (make-tool-executor
+               (make-standalone-tool-executor
                 :handlers (ailh-product-adapter::task-tool-handlers store)))
              (defs (ailh-product-adapter::task-tool-definitions))
              (by-id (lambda (id) (find id defs :key #'tool-definition-id))))
@@ -238,7 +238,7 @@
     (signals invalid-planning-state
       (write-todos log (list (list :content ""))))
     (let* ((definitions (ailh-product-adapter::planning-tool-definitions))
-           (executor (make-tool-executor
+           (executor (make-standalone-tool-executor
                       :handlers (ailh-product-adapter::planning-tool-handlers log)))
            (todo-def (find :todo_write definitions :key #'tool-definition-id))
            (exit-def (find :exit_plan definitions :key #'tool-definition-id)))
@@ -342,7 +342,7 @@
       (is (= 2 (length (job-output-ring repeat))))
       (is (null (job-manager-run-due-jobs manager :now 26))))
     (let* ((definitions (ailh-product-adapter::job-tool-definitions))
-           (executor (make-tool-executor :handlers (ailh-product-adapter::job-tool-handlers manager)))
+           (executor (make-standalone-tool-executor :handlers (ailh-product-adapter::job-tool-handlers manager)))
            (list-def (find :job_list definitions :key #'tool-definition-id))
            (run-def (find :job_run definitions :key #'tool-definition-id)))
       (is (equal '(:job_list :job_status :job_run)
@@ -663,6 +663,7 @@
                   :agent-factory factory
                   :event-log log
                   :run-id "approval-1"
+                  :security-manager (default-security-manager)
                   :approval-hook (lambda (info)
                                    (values (not (eq :second (getf info :step-id)))
                                            "needs review")))))
@@ -683,6 +684,7 @@
                     :run-id "approval-1"
                     :event-log log
                     :agent-factory factory
+                    :security-manager (default-security-manager)
                     :approval-hook (lambda (info)
                                      (declare (ignore info))
                                      t))))

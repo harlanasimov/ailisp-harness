@@ -60,6 +60,7 @@
          (definition (session-test-sample-definition))
          (executor
            (make-tool-executor
+            :security-manager (default-security-manager)
             :handlers
             (list :echo
                   (lambda (arguments execution-context)

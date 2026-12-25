@@ -1158,7 +1158,7 @@
            (progn
              (setf runtime (m20-make-runtime context workspace))
              (setf host
-                   (make-control-host
+                   (make-standalone-control-host
                     :context context
                     :session-backend (make-memory-session-backend)
                     :agent-factory (runtime-make-agent-factory runtime)
@@ -1210,7 +1210,7 @@
                (setf cancel-runtime
                      (m20-make-runtime cancel-context workspace))
                (setf cancel-host
-                     (make-control-host
+                     (make-standalone-control-host
                       :context cancel-context
                       :session-backend (make-memory-session-backend)
                       :agent-factory (runtime-make-agent-factory cancel-runtime)
@@ -1523,7 +1523,7 @@
            (progn
              (setf runtime (m20-make-runtime context workspace))
              (setf host
-                   (make-control-host
+                   (make-standalone-control-host
                     :context context
                     :session-backend (make-memory-session-backend)
                     :agent-factory (runtime-make-agent-factory runtime)
@@ -1572,9 +1572,10 @@
       (ensure-directories-exist workspace)
       (unwind-protect
            (let ((registry (make-tool-registry))
-                 (executor (make-tool-executor)))
+                 (executor (make-standalone-tool-executor)))
              (setf execution
                    (make-advanced-execution
+                    :security-manager (default-security-manager)
                     :workspace-root workspace
                     :workspace-directory workspace))
              (register-builtin-tools registry executor

@@ -19,7 +19,7 @@
                                           :required-p t))))
 
 (defun event-test-echo-executor (&key approval-hook permission handler)
-  (make-tool-executor
+  (make-standalone-tool-executor
    :handlers
    (list :echo
          (or handler
@@ -599,7 +599,7 @@
                             (agent-event-log (car holder)))))
              (format nil "echo:~A" (getf arguments :text))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :echo handler)
             :permissions (list permission)
             :approval-hook
@@ -664,7 +664,7 @@
              "should not run"))
          (permission (make-tool-permission :tool-id :echo :requires-approval-p t))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :echo handler)
             :permissions (list permission)
             :approval-hook (make-instance 'deny-all-approver)))

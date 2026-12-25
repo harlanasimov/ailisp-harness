@@ -1,5 +1,21 @@
 (in-package #:ailh-tests)
 
+(defun make-standalone-control-host (&rest arguments)
+  "Test-only convenience supplying explicit standalone host collaborators."
+  (let ((arguments (copy-list arguments)))
+    (unless (loop for tail on arguments by #'cddr
+                  thereis (eq (car tail) :plane))
+      (setf arguments (append arguments (list :plane (make-control-plane)))))
+    (unless (loop for tail on arguments by #'cddr
+                  thereis (eq (car tail) :session-backend))
+      (setf arguments
+            (append arguments
+                    (list :session-backend (make-memory-session-backend)))))
+    (unless (loop for tail on arguments by #'cddr
+                  thereis (eq (car tail) :context))
+      (setf arguments (append arguments (list :context (make-context)))))
+    (apply #'make-control-host arguments)))
+
 (defmacro m24-with-temp-dir ((directory) &body body)
   (let ((base (gensym "BASE"))
         (path (gensym "PATH")))
@@ -62,7 +78,7 @@ factory instead of relying on control-layer capability fallbacks."
        :system-prompt effective-system-prompt
        :event-log log
        :tool-registry (make-tool-registry)
-       :tool-executor (make-tool-executor)
+       :tool-executor (make-standalone-tool-executor)
        :hooks (getf spec :hooks)
        :streaming-p (getf spec :streaming-p)
        :checkpoint-function (and handle

@@ -279,6 +279,8 @@
                      :service-registry
                      (make-test-runtime-services context config)))
            (host (make-control-host
+                  :plane (make-control-plane)
+                  :session-backend (make-memory-session-backend)
                   :context context
                   :agent-factory (runtime-make-agent-factory runtime)
                   :approval-timeout approval-timeout

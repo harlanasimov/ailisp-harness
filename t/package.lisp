@@ -633,7 +633,7 @@
                 #:capability-revocation-id #:capability-revoked-p #:capability-revocation-reason #:capability-revocation-policy #:capability-metadata #:capability-constraint
                 #:capability-active-p #:register-capability #:issue-capability #:find-capability #:list-capabilities #:revoke-capability
                 #:delegate-capability #:validate-capability #:effective-capabilities #:register-capability-revocation-listener #:unregister-capability-revocation-listener #:+security-manager-context-key+
-                #:install-security-manager #:context-security-manager
+                #:install-security-manager #:context-security-manager #:install-default-security-manager #:security-manager-missing
                 #:security-approval-request #:make-security-approval-request
                 #:security-approval-request-request #:security-approval-request-decision
                 #:security-approval-request-context #:security-approval-request-metadata

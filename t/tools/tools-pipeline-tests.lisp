@@ -146,7 +146,7 @@
          (handler-seen nil)
          (approval-seen nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :pipeline-echo
                   (lambda (arguments execution-context)
@@ -222,7 +222,7 @@
       (is (null (tool-execution-context-timeout context)))
       (signals tool-approval-denied
         (execute-tool-call
-         (make-tool-executor
+         (make-standalone-tool-executor
           :handlers (list :pipeline-echo (lambda (arguments execution-context)
                                           (declare (ignore arguments execution-context))
                                           "should-not-run"))
@@ -239,7 +239,7 @@
          (approval-called nil)
          (events '())
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -281,7 +281,7 @@
          (handler-called nil)
          (order '())
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -309,7 +309,7 @@
   (let* ((definition (pipeline-echo-definition))
          (second-called nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo (lambda (arguments execution-context)
                                              (declare (ignore arguments execution-context))
                                              "ok"))
@@ -329,7 +329,7 @@
   (let* ((definition (pipeline-echo-definition))
          (handler-called nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo (lambda (arguments execution-context)
                                              (declare (ignore arguments execution-context))
                                              (setf handler-called t)
@@ -349,7 +349,7 @@
          (approvals 0)
          (attempts 0)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :pipeline-echo
                   (lambda (arguments execution-context)
@@ -383,7 +383,7 @@
          (condition
            (handler-case
                (execute-tool-call
-                (make-tool-executor
+                (make-standalone-tool-executor
                  :handlers (list :pipeline-echo
                                  (lambda (arguments execution-context)
                                    (declare (ignore arguments execution-context))
@@ -400,7 +400,7 @@
   (let* ((definition (pipeline-echo-definition))
          (handler-called nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -424,7 +424,7 @@
                                            (declare (ignore context))
                                            (format nil "projected:~A" result))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -436,7 +436,7 @@
                   (make-tool-execution-context :definition definition)))))
   (let* ((definition (pipeline-echo-definition :output-type 'string))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -449,7 +449,7 @@
     (is (= 1 (getf (tool-executor-metrics executor) :errors))))
   (let* ((definition (pipeline-echo-definition :side-effect-p t))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -467,7 +467,7 @@
   (let* ((workspace nil)
          (definition (pipeline-echo-definition :side-effect-p t))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :pipeline-echo
                   (lambda (arguments execution-context)
@@ -530,7 +530,7 @@
              (handler-called nil)
              (events '())
              (executor
-               (make-tool-executor
+               (make-standalone-tool-executor
                 :handlers (list :pipeline-echo
                                 (lambda (arguments execution-context)
                                   (declare (ignore arguments execution-context))
@@ -559,7 +559,7 @@
              (seen-enforcement nil)
              (events '())
              (executor
-               (make-tool-executor
+               (make-standalone-tool-executor
                 :handlers (list :pipeline-echo
                                 (lambda (arguments execution-context)
                                   (declare (ignore arguments))
@@ -594,6 +594,7 @@
              (context (make-tool-execution-context
                        :definition definition
                        :permission permission
+                       :security-manager (default-security-manager)
                        :sandbox-policy read-only)))
         (is (string= "readable" (read-tool-file context existing)))
         (signals sandbox-denied (write-tool-file context new-file "blocked"))
@@ -623,6 +624,7 @@
              (context (make-tool-execution-context
                        :definition definition
                        :permission permission
+                       :security-manager (default-security-manager)
                        :sandbox-policy workspace-write
                        :sandbox-backend
                        (make-instance 'pipeline-fake-sandbox-backend
@@ -638,6 +640,7 @@
              (context (make-tool-execution-context
                        :definition definition
                        :permission permission
+                       :security-manager (default-security-manager)
                        :sandbox-policy workspace-write
                        :sandbox-backend (make-unavailable-sandbox-backend))))
         (signals sandbox-unavailable
@@ -664,6 +667,7 @@
                (make-tool-execution-context
                 :definition definition
                 :permission permission
+                :security-manager (default-security-manager)
                 :cancellation-token (lambda () cancelled)))
              (timer (sb-thread:make-thread
                      (lambda ()
@@ -692,6 +696,7 @@
              (context (make-tool-execution-context
                        :definition definition
                        :permission permission
+                       :security-manager (default-security-manager)
                        :timeout 0.2))
              (condition
                (handler-case
@@ -716,7 +721,7 @@
                 :description "Process timeout test."
                 :timeout 0.2))
              (executor
-               (make-tool-executor
+               (make-standalone-tool-executor
                 :handlers
                 (list :process-test
                       (lambda (arguments execution-context)
@@ -767,7 +772,7 @@
            (sandbox-policy (make-sandbox-policy :mode :workspace-write
                                                 :workspace-roots (list workspace)))
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers
               (list :pipeline-echo
                     (lambda (arguments execution-context)
@@ -885,7 +890,7 @@
                                                  :arguments (list :text "hi"))))
                                "after")))
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers (list :pipeline-echo
                               (lambda (arguments execution-context)
                                 (declare (ignore arguments execution-context))
@@ -931,7 +936,7 @@
                                                :arguments (list :text "hi"))))
                              "handled")))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -973,7 +978,7 @@
                                                :arguments (list :text "hi"))))
                              "recovered")))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :pipeline-echo
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
@@ -1030,7 +1035,7 @@
                                     :arguments (list :text "two"))))
                   "done")))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :parallel-echo
                   (lambda (arguments execution-context)
@@ -1112,7 +1117,7 @@
                                     :arguments (list :text "two"))))
                   "done")))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :parallel-echo
                   (lambda (arguments execution-context)
@@ -1158,7 +1163,7 @@
                                                  :arguments nil)))
                                "must-not-complete")))
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers
               (list :agent-process
                     (lambda (arguments execution-context)
@@ -1207,3 +1212,35 @@
                                (pipeline-read-file pid-file)))))
         (sleep 0.2)
         (is (not (pipeline-process-alive-p pid)))))))
+
+(test tool-pipeline-requires-explicit-security-manager
+  (let* ((definition (pipeline-echo-definition))
+         (handler-called nil)
+         (executor
+           (make-tool-executor
+            :handlers
+            (list :pipeline-echo
+                  (lambda (arguments execution-context)
+                    (declare (ignore arguments execution-context))
+                    (setf handler-called t)
+                    "ok"))))
+         (call (make-tool-call :id "no-manager"
+                               :name :pipeline-echo
+                               :arguments '(:text "x"))))
+    (signals security-manager-missing
+      (execute-tool-call
+       executor call
+       (make-tool-execution-context :definition definition)))
+    (is (not handler-called))
+    (let ((context (make-context)))
+      (install-default-security-manager context)
+      (is (string= "ok"
+                   (execute-tool-call
+                    executor call
+                    (make-tool-execution-context
+                     :definition definition
+                     :context context))))
+      (is-true handler-called)))
+  (signals security-manager-missing
+    (ailh-tools:authorize-tool-operation
+     (make-tool-execution-context) :tool-call :target)))

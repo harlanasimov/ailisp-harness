@@ -875,7 +875,7 @@
             :parameters (list (make-tool-parameter :name :text :type 'string
                                                    :required-p t))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :echo
                   (lambda (arguments execution-context)

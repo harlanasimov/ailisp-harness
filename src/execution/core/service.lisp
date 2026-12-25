@@ -161,12 +161,13 @@ without error. Backend cancellation failures are isolated per execution."
       (%execution-invalid-backend
        "Execution service default profile must be NIL or an EXECUTION-PROFILE.")))
   (let ((manager (execution-service-security-manager service)))
-    (unless (or (null manager) (typep manager 'security-manager))
-      (%execution-invalid-backend
-       "Execution service security manager must be NIL or a SECURITY-MANAGER."))
-    (unless manager
-      (setf (execution-service-security-manager service)
-            (default-security-manager))))
+    (cond
+      ((null manager)
+       (error 'security-manager-missing))
+      ((not (typep manager 'security-manager))
+       (%execution-invalid-backend
+        (format nil "Execution service security manager must be a SECURITY-MANAGER, got ~S."
+                manager)))))
   (let ((ledger (execution-service-usage-ledger service)))
     (unless (or (null ledger) (typep ledger 'execution-usage-ledger))
       (%execution-invalid-backend
@@ -202,7 +203,9 @@ without error. Backend cancellation failures are isolated per execution."
                                     security-manager usage-ledger
                                     approval-hook (approval-policy :ask)
                                     approval-timeout governance-hooks audit-sink)
-  "Create an EXECUTION-SERVICE with optional initial BACKENDS and approval pipeline settings."
+  "Create an EXECUTION-SERVICE with explicit SECURITY-MANAGER and optional settings.
+
+Signals SECURITY-MANAGER-MISSING when SECURITY-MANAGER is omitted."
   (when backends
     (unless (listp backends)
       (%execution-invalid-backend "Execution service backends must be a list."))
@@ -394,7 +397,7 @@ Returns an allowed POLICY-DECISION plus the audit correlation id and
 SECURITY-DECISION-RESULT as secondary values, or signals
 EXECUTION-SECURITY-DENIED. Capability validation conditions propagate unchanged."
   (check-type request execution-request)
-  (let* ((manager (or security-manager (default-security-manager)))
+  (let* ((manager (or security-manager (error 'security-manager-missing)))
          (metadata (execution-request-metadata request))
          (principal (execution-request-principal request))
          (action (or (getf metadata :security-action)
@@ -595,7 +598,9 @@ service or its backends; this function only consumes the correlated decision."
 (defun context-execution-service (context &key (create nil) (security-manager nil))
   "Return the EXECUTION-SERVICE installed in CONTEXT.
 
-When CREATE is true, install a fresh service if none exists."
+When CREATE is true, install a fresh service using SECURITY-MANAGER or the
+manager installed in CONTEXT. Signals SECURITY-MANAGER-MISSING when neither is
+available."
   (check-type context context)
   (or (context-get context +execution-service-context-key+ nil)
       (when create
@@ -603,4 +608,5 @@ When CREATE is true, install a fresh service if none exists."
          context
          (make-execution-service
           :default-profile (make-default-execution-profile)
-          :security-manager security-manager)))))
+          :security-manager (or security-manager
+                                (context-security-manager context)))))))

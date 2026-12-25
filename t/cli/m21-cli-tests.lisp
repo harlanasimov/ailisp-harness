@@ -597,7 +597,7 @@
         (is (eq :none (getf result :action))))
       ))
   ;; Direct control-host lifecycle events for human commands.
-  (let ((host (make-control-host)))
+  (let ((host (make-standalone-control-host)))
     (control-host-register-human-command
      host "echo"
      :description "Echo args."

@@ -115,7 +115,9 @@ asking). PRE-EXECUTE-HOOKS run in a waterfall before guards/approval and may
 return NIL or a plist with replacement :ARGUMENTS. GUARDS are monotonic
 deny-only functions receiving a pipeline info plist; returning NIL or signaling
 denies the call. SANDBOX-POLICY/SANDBOX-BACKEND configure fail-closed sandbox
-enforcement. TIMEOUT bounds handler/process execution. MAX-ATTEMPTS and
+enforcement. SECURITY-MANAGER may be NIL when supplied per call or by the
+execution context; the pipeline signals SECURITY-MANAGER-MISSING when none is
+available. TIMEOUT bounds handler/process execution. MAX-ATTEMPTS and
 RETRY-P configure handler retry wrappers (default single attempt)."
   (unless (and (listp handlers) (evenp (length handlers)))
     (error 'invalid-tool-handler
@@ -144,8 +146,7 @@ RETRY-P configure handler retry wrappers (default single attempt)."
       (error 'invalid-tool-pipeline
              :reason (format nil "Execution service must be NIL or an EXECUTION-SERVICE, got ~S."
                              execution-service)))
-    (let ((effective-security-manager
-            (or security-manager (default-security-manager))))
+    (let ((effective-security-manager security-manager))
     (unless (and (integerp max-attempts) (plusp max-attempts))
       (error 'invalid-tool-pipeline
              :reason (format nil "Max attempts must be a positive integer, got ~S."

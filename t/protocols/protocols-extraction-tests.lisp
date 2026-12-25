@@ -5,7 +5,7 @@
 ;;; R5-04 protocol adapter extraction
 
 (test r504-protocol-adapter-uses-service-token-and-protocol-version
-  (let* ((host (make-control-host :auth-token "r504-protocol-token"))
+  (let* ((host (make-standalone-control-host :auth-token "r504-protocol-token"))
          (service (ailh-services:ensure-application-service host))
          (adapter (make-control-adapter :service service))
          (host-adapter (make-control-adapter :host host))
@@ -36,7 +36,7 @@
 ;;; R5-06 public protocol default client
 
 (test r506-protocol-control-default-call-uses-public-service-bridge
-  (let* ((host (make-control-host :auth-token "r506-protocol-client"))
+  (let* ((host (make-standalone-control-host :auth-token "r506-protocol-client"))
          (ailh-control:*control-host* host)
          (response (ailh-protocols:protocol-control-default-call "capabilities"))
          (result (getf response :result)))
@@ -84,13 +84,13 @@
              (is (typep sdk 'ailh-protocols:sdk-server))
              (is (typep acp 'ailh-protocols:acp-server)))
            (signals ailh-protocols:protocol-adapter-error
-             (make-control-adapter :host (make-control-host)
+             (make-control-adapter :host (make-standalone-control-host)
                                    :bootstrap-host host))
            (signals ailh-protocols:protocol-adapter-error
-             (make-sdk-server :service (make-control-host)
+             (make-sdk-server :service (make-standalone-control-host)
                               :bootstrap-host host))
            (signals ailh-protocols:protocol-adapter-error
-             (make-acp-server :service (make-control-host)
+             (make-acp-server :service (make-standalone-control-host)
                               :bootstrap-host host))
            (unwind-protect
                 (progn

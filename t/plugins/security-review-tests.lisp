@@ -344,7 +344,7 @@
            (handler-case
                (progn
                  (execute-tool-call
-                  (make-tool-executor :approval-policy :never)
+                  (make-standalone-tool-executor :approval-policy :never)
                   (make-tool-call :id "sr-1" :name tool-id)
                   (make-tool-execution-context
                    :definition (tool-registry-find registry tool-id)))
@@ -354,7 +354,7 @@
            (let ((low (make-tool-permission :tool-id tool-id :risk-level :low))
                  (high (make-tool-permission :tool-id tool-id :risk-level :high))
                  (executor
-                   (make-tool-executor
+                   (make-standalone-tool-executor
                     :approval-policy :never
                     :handlers
                     (list tool-id

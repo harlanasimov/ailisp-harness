@@ -16,7 +16,7 @@
          (guard-correlation nil)
          (approval-correlation nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :pipeline-unified
                   (lambda (arguments execution-context)
@@ -78,7 +78,7 @@
          (approval-requests '())
          (backend-requests '())
          (service
-           (make-execution-service
+           (make-standalone-execution-service
             :name "execution-pipeline-service"
             :default-profile (make-default-execution-profile)
             :security-manager manager
@@ -179,6 +179,7 @@
                                           :approval-id :release))))
          (result (run-workflow-version
                   workflow :event-log log :run-id "secured-hook-run"
+                  :security-manager (default-security-manager)
                   :approval-hook (lambda (info)
                                    (incf hook-calls)
                                    (is (eq :secured-hook (getf info :workflow-id)))
@@ -224,3 +225,7 @@
     (is (equal "legacy workflow denied"
                (workflow-approval-denied-reason
                 (workflow-run-result-condition denied))))))
+
+(test security-decision-pipeline-requires-explicit-security-manager
+  (signals security-manager-missing
+    (make-security-decision-pipeline)))

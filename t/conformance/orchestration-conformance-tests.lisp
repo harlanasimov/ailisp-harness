@@ -188,7 +188,7 @@
                                   (format nil "J-~A" (getf context :previous)))))))
                   (result (run-workflow-version workflow :input "input"
                                                  :event-log log
-                                                 :run-id run-id)))
+                                                 :run-id run-id :security-manager (default-security-manager))))
              (list :stop (workflow-version-run-result-stop-reason result)
                    :final (workflow-version-run-result-final-output result)
                    :outputs (workflow-version-run-result-outputs result)
@@ -251,7 +251,7 @@
                    :id :wait :kind :timer :due-at 100 :output "tick"))))
          (log (make-session-log))
          (waiting (run-workflow-version workflow :event-log log
-                                        :run-id "timer-recovery-run" :now 90)))
+                                        :run-id "timer-recovery-run" :now 90 :security-manager (default-security-manager))))
     (is (eq :waiting (workflow-version-run-result-stop-reason waiting)))
     (is (eq :timer (workflow-version-run-result-waiting-kind waiting)))
     (is (= 100 (workflow-version-run-result-resume-at waiting)))
@@ -262,11 +262,11 @@
       (is (eq :waiting (getf after :status)))
       (let ((still (resume-workflow-version workflow
                                             :run-id "timer-recovery-run"
-                                            :event-log decoded :now 99)))
+                                            :event-log decoded :now 99 :security-manager (default-security-manager))))
         (is (eq :waiting (workflow-version-run-result-stop-reason still))))
       (let ((done (resume-workflow-version workflow
                                            :run-id "timer-recovery-run"
-                                           :event-log decoded :now 100)))
+                                           :event-log decoded :now 100 :security-manager (default-security-manager))))
         (is (eq :completed (workflow-version-run-result-stop-reason done)))
         (is (string= "tick" (workflow-version-run-result-final-output done)))
         (is (eq :completed
@@ -284,7 +284,7 @@
                    :id :gate :kind :approval :approval-id :release))))
          (log (make-session-log))
          (waiting (run-workflow-version workflow :event-log log
-                                        :run-id "approval-conformance")))
+                                        :run-id "approval-conformance" :security-manager (default-security-manager))))
     (is (eq :waiting (workflow-version-run-result-stop-reason waiting)))
     (is (eq :approval (workflow-version-run-result-waiting-kind waiting)))
     (is (eq :release (workflow-version-run-result-waiting-for waiting)))
@@ -302,7 +302,7 @@
                   decoded "approval-conformance" :release)))
       (let ((done (resume-workflow-version workflow
                                            :run-id "approval-conformance"
-                                           :event-log decoded)))
+                                           :event-log decoded :security-manager (default-security-manager))))
         (is (eq :completed (workflow-version-run-result-stop-reason done)))
         (is (string= "ship it"
                      (workflow-version-run-result-final-output done)))
@@ -313,7 +313,7 @@
         (signals invalid-workflow-execution
           (resume-workflow-version workflow
                                    :run-id "approval-conformance"
-                                   :event-log decoded)))))
+                                   :event-log decoded :security-manager (default-security-manager))))))
   ;; Durable approval denial.
   (let* ((workflow
            (make-workflow-version
@@ -323,13 +323,13 @@
                    :id :gate :kind :approval :approval-id :release))))
          (log (make-session-log))
          (waiting (run-workflow-version workflow :event-log log
-                                        :run-id "deny-conformance")))
+                                        :run-id "deny-conformance" :security-manager (default-security-manager))))
     (declare (ignore waiting))
     (workflow-version-decide log "deny-conformance" :release nil
                              :reason "no go")
     (let ((result (resume-workflow-version workflow
                                            :run-id "deny-conformance"
-                                           :event-log log)))
+                                           :event-log log :security-manager (default-security-manager))))
       (is (eq :approval-denied
               (workflow-version-run-result-stop-reason result)))
       (is (eq :denied
@@ -355,7 +355,7 @@
                   (lambda (info)
                     (is (eq :approval-hook (getf info :workflow-id)))
                     (is (eq :gate (getf info :activity-id)))
-                    (values t "hook ok")))))
+                    (values t "hook ok")) :security-manager (default-security-manager))))
     (is (eq :completed (workflow-version-run-result-stop-reason result)))
     (is (string= "hook ok"
                  (workflow-version-run-result-final-output result)))
@@ -375,7 +375,7 @@
                   :approval-hook
                   (lambda (info)
                     (declare (ignore info))
-                    (values nil "hook rejected")))))
+                    (values nil "hook rejected")) :security-manager (default-security-manager))))
     (is (eq :approval-denied
             (workflow-version-run-result-stop-reason result)))
     (is (eq :denied

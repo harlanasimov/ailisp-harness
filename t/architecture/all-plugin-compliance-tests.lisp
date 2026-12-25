@@ -208,13 +208,7 @@
 (defparameter *all-plugin-compliance-direct-constructor-allowlist*
   '(
     ("DEFAULT-SECURITY-MANAGER"
-      "src/execution/adapters/execution.lisp"
-      "src/execution/core/service.lisp"
-      "src/security/model.lisp"
-      "src/security/pipeline.lisp"
-      "src/tools/boundaries.lisp"
-      "src/tools/executor.lisp"
-      "src/tools/pipeline.lisp")
+      "src/security/model.lisp")
     ("MAKE-ADVANCED-EXECUTION"
       "src/execution/adapters/plugin.lisp")
     ("MAKE-AGENT-MANAGER"
@@ -229,7 +223,6 @@
       "src/agent/lifecycle/registry.lisp"
       "src/agent/lifecycle/run.lisp"
       "src/boot/bootstrap.lisp"
-      "src/control/host.lisp"
       "src/kernel/context.lisp"
       "src/kernel/kernel.lisp"
       "src/orchestration/subagent-runtime.lisp"
@@ -240,7 +233,6 @@
     ("MAKE-CONTROL-HOST"
       "src/services/host-composition.lisp")
     ("MAKE-CONTROL-PLANE"
-      "src/control/host.lisp"
       "src/services/host-composition.lisp")
     ("MAKE-EXECUTION-SERVICE"
       "src/execution/adapters/execution.lisp"
@@ -261,7 +253,6 @@
     ("MAKE-MEMORY-CONTENT-STORE"
       "src/content/plugin.lisp")
     ("MAKE-MEMORY-SESSION-BACKEND"
-      "src/control/host.lisp"
       "src/orchestration/subagent-runtime.lisp"
       "src/session/file-backend.lisp"
       "src/session/plugin.lisp")
@@ -356,7 +347,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 68 (length actual)))
+    (is (= 59 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

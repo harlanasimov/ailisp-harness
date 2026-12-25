@@ -192,14 +192,14 @@
                                  (list :reason "missing decision")))))))
       (signals invalid-policy-decision
         (evaluate-policy bad-manager call-request)))
-    ;; Context injection.
+    ;; Context injection is fail-closed unless explicitly installed.
     (let ((context (make-context)))
-      (is (null (context-security-manager context :create nil)))
-      (let ((default (context-security-manager context :create t)))
+      (signals security-manager-missing (context-security-manager context))
+      (let ((default (install-default-security-manager context)))
         (is (typep default 'security-manager))
         (is (eq default (context-security-manager context))))
       (is (eq manager (install-security-manager context manager)))
-      (is (eq manager (context-security-manager context :create nil)))
+      (is (eq manager (context-security-manager context)))
       (is (eq manager (context-get context +security-manager-context-key+))))
     (signals invalid-security-policy
       (make-security-manager :policies (list 42)))))
@@ -408,7 +408,7 @@
 (test m32-execution-service-routing-security-and-health
   (let* ((manager (make-security-manager :name "service-manager"))
          (profile (make-default-execution-profile))
-         (service (make-execution-service :name "m32-service"
+         (service (make-standalone-execution-service :name "m32-service"
                                          :default-profile profile
                                          :security-manager manager))
          (echo-backend
@@ -439,7 +439,7 @@
     (is (= 2 (length (execution-service-backends service))))
     (is (eq echo-backend (execution-service-find-backend service :echo)))
     (signals invalid-execution-backend
-      (make-execution-service :backends (list 42)))
+      (make-standalone-execution-service :backends (list 42)))
     ;; Service evaluates missing decisions and routes/auto-starts backends.
     (let* ((request (make-execution-request
                      :operation :echo :parameters (list :text "routed")))
@@ -503,7 +503,7 @@
     (remove-policy manager :require-echo)
     ;; Profile restriction denies before backend selection.
     (let ((restricted-service
-            (make-execution-service
+            (make-standalone-execution-service
              :name "restricted"
              :default-profile (make-restricted-shell-execution-profile)
              :security-manager manager)))
@@ -540,19 +540,32 @@
                                         :handler (lambda (b r)
                                                    (declare (ignore b r))
                                                    nil))))
-    ;; Service default security manager when omitted.
-    (let ((default-service (make-execution-service :name "default-manager")))
-      (is (typep (execution-service-security-manager default-service) 'security-manager))
-      (close-execution-service default-service))
-    ;; Context injection.
+    ;; Service security manager is required; no implicit default manager.
+    (signals security-manager-missing
+      (make-execution-service :name "default-manager"))
+    (signals security-manager-missing
+      (evaluate-execution-security
+       (make-execution-request :operation :echo)))
+    (signals security-manager-missing
+      (make-advanced-execution
+       :workspace-root (uiop:getcwd)
+       :workspace-directory (uiop:getcwd)))
+    ;; Context injection requires an explicit manager when creating a service.
     (let ((context (make-context))
-          (installed (make-execution-service :name "context-service")))
+          (installed (make-standalone-execution-service :name "context-service")))
       (is (null (context-execution-service context)))
       (is (eq installed (install-execution-service context installed)))
       (is (eq installed (context-execution-service context)))
       (is (eq installed (context-get context +execution-service-context-key+)))
-      (let ((created (context-execution-service (make-context) :create t)))
-        (is (typep created 'execution-service)))
+      (signals security-manager-missing
+        (context-execution-service (make-context) :create t))
+      (let* ((create-context (make-context))
+             (create-manager (default-security-manager)))
+        (install-security-manager create-context create-manager)
+        (let ((created (context-execution-service create-context :create t)))
+          (is (typep created 'execution-service))
+          (is (eq create-manager (execution-service-security-manager created)))
+          (close-execution-service created)))
       (close-execution-service installed)))
   ;; evaluate-execution-security builds decisions from request metadata.
   (let* ((manager (make-security-manager :name "eval-manager"))
@@ -594,7 +607,7 @@
                                 (eq :secure-echo (security-request-tool-id request)))
                        (m32-deny-decision "pipeline policy deny")))))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers (list :secure-echo
                             (lambda (arguments execution-context)
                               (incf handler-calls)
@@ -655,7 +668,7 @@
       (is (string= "hi" (execute-tool-call executor call execution-context)))
       (is (= 1 hook-calls)))
     (let ((denied-executor
-            (make-tool-executor
+            (make-standalone-tool-executor
              :handlers (list :secure-echo (lambda (arguments execution-context)
                                             (declare (ignore arguments execution-context))
                                             "should-not-run"))
@@ -732,7 +745,8 @@
           (is (string= "abcd" (tool-process-result-stdout result)))
           (is (tool-process-result-stdout-truncated-p result)))
         ;; Local process service/backends are used for execution and fail closed.
-        (let* ((service (make-local-process-execution-service))
+        (let* ((service (make-local-process-execution-service
+                          :security-manager (default-security-manager)))
                (backend (execution-service-find-backend service :local-process))
                (service-context (make-tool-execution-context
                                  :permission permission
@@ -792,7 +806,7 @@
              (is (eq manager (runtime-security-manager runtime)))
              (is (typep service 'execution-service))
              (is (eq manager (execution-service-security-manager service)))
-             (is (eq manager (context-security-manager context :create nil)))
+             (is (eq manager (context-security-manager context)))
              (is (eq service (context-execution-service context)))
              (is (eq manager (tool-executor-security-manager executor)))
              (is (eq service (tool-executor-execution-service executor)))
@@ -1124,7 +1138,7 @@
          (other-principal (make-security-principal :id :agent-b :kind :agent))
          (ledger (make-execution-usage-ledger
                   :limits '(:work (:executions 2 :tokens 25 :tool-calls 5))))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "ledger-service" :security-manager manager
                    :usage-ledger ledger))
          (calls 0)
@@ -1250,7 +1264,7 @@
     ;; A post-execution token overrun does not mutate ledger usage.
     (let* ((small-ledger (make-execution-usage-ledger
                           :default-limits '(:tokens 5)))
-           (small-service (make-execution-service
+           (small-service (make-standalone-execution-service
                            :name "small-ledger" :usage-ledger small-ledger))
            (small-calls 0))
       (execution-service-register-backend
@@ -1441,7 +1455,7 @@
                                       :revocation-policy :cancel-active))
          (ledger (make-execution-usage-ledger
                   :limits '(:work (:executions 5 :tokens 100))))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "active-policy"
                    :security-manager manager
                    :usage-ledger ledger))
@@ -1508,7 +1522,7 @@
                                       :subject :agent-a
                                       :resource :work
                                       :actions '(:work)))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "prevent-policy" :security-manager manager))
          (cancelled '())
          (backend
@@ -1550,7 +1564,7 @@
                                       :resource :work
                                       :actions '(:work)
                                       :revocation-policy :terminate-active))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "terminate-service" :security-manager manager))
          (terminated '())
          (cancelled '())
@@ -1584,7 +1598,7 @@
     (is (null cancelled))
     (close-execution-service service))
   ;; Request and profile resource limits are enforced against recorded usage.
-  (let* ((service (make-execution-service :name "limits"))
+  (let* ((service (make-standalone-execution-service :name "limits"))
          (backend
            (make-function-execution-backend
             :id :limits :operations '(:work)

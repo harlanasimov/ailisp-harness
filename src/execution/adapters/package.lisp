@@ -59,7 +59,7 @@
   (:import-from #:ailh-security
                 #:security-manager
                 #:security-manager-name
-                #:default-security-manager)
+                #:security-manager-missing)
   (:import-from #:ailh-execution-core
                 #:advanced-execution-error
                 #:advanced-terminal-error

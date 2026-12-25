@@ -419,7 +419,7 @@
          (manager (make-mcp-manager :servers (list config)
                                     :prompt-registry prompt-registry))
          (registry (make-tool-registry))
-         (executor (make-tool-executor)))
+         (executor (make-standalone-tool-executor)))
     (unwind-protect
          (progn
            (mcp-manager-start manager :registry registry :executor executor)
@@ -466,7 +466,7 @@
   (let* ((lazy-config (m17-mcp-config :id "lazy" :loading-policy :lazy))
          (lazy-manager (make-mcp-manager :servers (list lazy-config)))
          (registry (make-tool-registry))
-         (executor (make-tool-executor))
+         (executor (make-standalone-tool-executor))
          (bad-config (m17-mcp-config :id "bad" :behavior "malformed_tools"))
          (bad-manager (make-mcp-manager :servers (list bad-config))))
     (unwind-protect
@@ -486,7 +486,7 @@
            (is (mcp-manager-ready-p lazy-manager "lazy"))
            (is (member (mcp-tool-id "lazy" "echo") (mcp-manager-tools lazy-manager)))
            (mcp-manager-start bad-manager :registry (make-tool-registry)
-                              :executor (make-tool-executor))
+                              :executor (make-standalone-tool-executor))
            (let ((diagnostics (first (mcp-manager-diagnostics bad-manager))))
              (is (eq :error (getf diagnostics :status)))
              (is (not (null (getf diagnostics :last-error))))))
@@ -567,7 +567,7 @@
     (let* ((config (m17-http-config (mock-server-url server "/mcp")))
            (manager (make-mcp-manager :servers (list config)))
            (registry (make-tool-registry))
-           (deny-executor (make-tool-executor :approval-policy :never)))
+           (deny-executor (make-standalone-tool-executor :approval-policy :never)))
       (unwind-protect
            (progn
              (mcp-manager-start manager :registry registry :executor deny-executor)
@@ -586,7 +586,7 @@
            (manager (make-mcp-manager :servers (list config)))
            (registry (make-tool-registry))
            (events '())
-           (executor (make-tool-executor
+           (executor (make-standalone-tool-executor
                       :approval-hook (lambda (request)
                                        (declare (ignore request))
                                        t))))
@@ -618,7 +618,7 @@
     (let* ((config (m17-http-config (mock-server-url server "/mcp") :id "httpmock3"))
            (manager (make-mcp-manager :servers (list config)))
            (registry (make-tool-registry))
-           (executor (make-tool-executor
+           (executor (make-standalone-tool-executor
                       :approval-hook (lambda (request)
                                        (declare (ignore request))
                                        t)
@@ -708,7 +708,7 @@
            (config (m17-lsp-config workspace))
            (manager (make-lsp-manager :servers (list config)))
            (registry (make-tool-registry))
-           (executor (make-tool-executor)))
+           (executor (make-standalone-tool-executor)))
       (ensure-directories-exist workspace)
       (unwind-protect
            (progn
@@ -778,7 +778,7 @@
            (config (m17-mcp-config :id "mock"))
            (manager (make-mcp-manager :servers (list config)))
            (registry (make-tool-registry))
-           (executor (make-tool-executor))
+           (executor (make-standalone-tool-executor))
            (store-dir (merge-pathnames "content/" directory))
            (content-store (make-file-content-store :directory store-dir))
            (backend (make-file-session-backend :directory directory))

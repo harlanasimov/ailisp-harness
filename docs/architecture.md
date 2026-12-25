@@ -506,6 +506,13 @@ usage; `:core/execution-service` provides the guarded execution entry point;
 backends. Security decisions precede execution; execution adapters never
 authorize themselves or expand capabilities.
 
+`SECURITY-MANAGER` is an explicit capability: `context-security-manager`,
+`make-security-decision-pipeline`, tool pipelines, and execution services fail
+closed with `security-manager-missing` when no manager is installed or
+injected. Default manager construction is limited to the explicit
+`default-security-manager` / `install-default-security-manager` standalone
+helpers and test fixtures.
+
 `:core/observability` publishes observability hooks and event/span/metric
 integration through `ailh-observability` and `ailh-telemetry`. OTLP exporters,
 provenance/cost hooks, and session-event integration remain decoupled from
@@ -520,7 +527,9 @@ host services; missing required services fail closed. Control hosts treat
 agents as host-owned runtime objects: agent creation requires an explicit
 `:agent-factory` supplied by host composition/runtime services, and the
 control layer does not construct agent/tool capability components itself.
-Standalone tests inject an explicit test factory instead.
+`make-control-host` likewise requires explicit `:plane`, `:session-backend`,
+and `:context` collaborators; standalone tests supply fresh collaborators
+explicitly instead of relying on constructor defaults.
 
 ### Reference plugin
 

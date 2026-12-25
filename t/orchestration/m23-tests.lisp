@@ -151,7 +151,7 @@
                    context config
                    :skill-directories skill-directories
                    :workflow-directories workflow-directories))
-         (host (make-control-host
+         (host (make-standalone-control-host
                 :context context
                 :agent-factory (runtime-make-agent-factory runtime)
                 :event-limit event-limit)))

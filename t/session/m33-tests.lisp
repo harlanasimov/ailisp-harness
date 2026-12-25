@@ -1061,7 +1061,7 @@
     (create-checkpoint checkpoints
                        (list :run-id "app-run" :payload (list :step 9))
                        :reason "app")
-    (let* ((host (make-control-host :session-backend backend))
+    (let* ((host (make-standalone-control-host :session-backend backend))
            (service (ailh-services:make-application-service :host host))
            (report (ailh-services:application-service-recovery
                     service

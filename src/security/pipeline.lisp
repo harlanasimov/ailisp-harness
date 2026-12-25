@@ -160,16 +160,20 @@ separate decisions, and execution adapters receive only the final result."))
                                             (approval-policy :ask)
                                             approval-timeout governance-hooks
                                             audit-sink)
-  "Create a validated SECURITY-DECISION-PIPELINE.
+  "Create a validated SECURITY-DECISION-PIPELINE with explicit SECURITY-MANAGER.
 
+Signals SECURITY-MANAGER-MISSING when SECURITY-MANAGER is omitted.
 APPROVAL-POLICY is :ASK (invoke APPROVAL-HOOK), :NEVER (deny without asking),
 or :DEFER (return an unresolved approval decision for durable waiters such as
 workflow approval activities). APPROVAL-TIMEOUT bounds approval hook invocation
 when non-NIL."
-  (unless (or (null security-manager) (typep security-manager 'security-manager))
-    (error 'invalid-security-pipeline
-           :reason (format nil "Security manager must be NIL or a SECURITY-MANAGER, got ~S."
-                           security-manager)))
+  (cond
+    ((null security-manager)
+     (error 'security-manager-missing))
+    ((not (typep security-manager 'security-manager))
+     (error 'invalid-security-pipeline
+            :reason (format nil "Security manager must be a SECURITY-MANAGER, got ~S."
+                            security-manager))))
   (unless (member approval-policy '(:ask :never :defer) :test #'eq)
     (error 'invalid-security-pipeline
            :reason (format nil "Approval policy must be :ASK, :NEVER, or :DEFER, got ~S."
@@ -185,8 +189,7 @@ when non-NIL."
              :reason (format nil "Audit sink must be NIL, a function, or an fbound symbol, got ~S."
                              audit-sink)))
     (make-instance 'security-decision-pipeline
-                   :security-manager (or security-manager
-                                         (default-security-manager))
+                   :security-manager security-manager
                    :approval-hook (normalize-security-approval-hook approval-hook)
                    :approval-policy approval-policy
                    :approval-timeout approval-timeout

@@ -200,7 +200,12 @@ only a compatibility observation fallback for hosts without a service registry.
 LLM context convenience helpers require the gateway installed by the runtime or
 `:core/model-gateway` plugin and signal `model-gateway-missing` when it is
 absent; default gateway construction is limited to the explicit
-`install-default-model-gateway` standalone helper. `make-runtime` requires a
+`install-default-model-gateway` standalone helper. Security-sensitive tool and
+execution pipelines require an explicit `SECURITY-MANAGER` and signal
+`security-manager-missing` when none is installed or injected; standalone
+callers use `install-default-security-manager` or `default-security-manager`
+explicitly. `make-control-host` requires explicit plane, session backend, and
+context collaborators. `make-runtime` requires a
 kernel service registry and resolves every core component through these
 contracts; there is no direct-constructor fallback. The constructor
 allowlist covers reviewed embedding/test fixtures and remaining direct

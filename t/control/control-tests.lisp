@@ -331,7 +331,7 @@
                          (declare (ignore plugin context))
                          (plugin-contribute :tool :control-tool tool))))
          (plane (make-control-plane))
-         (host (make-control-host :plane plane :auth-token "secret")))
+         (host (make-standalone-control-host :plane plane :auth-token "secret")))
     (control-kernel-register plane :main kernel)
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel waiting)
@@ -416,7 +416,7 @@
                    :runtime (:context (:context-window 4096)))
                  :health '(:ok t :bootstrap-state :started)
                  :diagnostics '(:ok t :state :started)))
-         (host (make-control-host
+         (host (make-standalone-control-host
                 :plane plane
                 :environment-provider (lambda () (copy-tree environment)))))
     (control-kernel-register plane :main kernel)
@@ -457,7 +457,7 @@
       (is (equal (getf environment :health)
                  (getf health :bootstrap-health))))
     (signals invalid-control-request
-      (make-control-host :environment-provider 42))))
+      (make-standalone-control-host :environment-provider 42))))
 
 
 (test control-plugin-composition-session-replay-fork-export
@@ -479,7 +479,7 @@
          (incompatible
            (session-test-plugin-composition :plugins nil :service-providers nil))
          (current (list composition))
-         (host (make-control-host
+         (host (make-standalone-control-host
                 :plane plane
                 :agent-factory (make-test-control-agent-factory)
                 :environment-provider
@@ -579,7 +579,7 @@
                      :compatible-p))))))
 
 (test control-host-create-agent-requires-explicit-agent-factory
-  (let ((host (make-control-host
+  (let ((host (make-standalone-control-host
                :session-backend (make-memory-session-backend))))
     (signals invalid-control-request
       (control-host-create-agent host
@@ -606,7 +606,7 @@
      :orchestration-runtime
      :value runtime-service
      :contract-version "1.0")
-    (setf host (make-control-host
+    (setf host (make-standalone-control-host
                 :plane plane
                 :context context
                 :session-backend (make-memory-session-backend)))
@@ -626,7 +626,7 @@
                      :max-active))))
     ;; Without a service registry the context binding remains a compatibility fallback.
     (let* ((fallback-context (make-context))
-           (fallback-host (make-control-host
+           (fallback-host (make-standalone-control-host
                            :context fallback-context
                            :session-backend (make-memory-session-backend))))
       (install-orchestration-runtime fallback-context runtime-context)
@@ -640,7 +640,7 @@
                      :max-active))))
     ;; An explicit host service resolver is authoritative.
     (let ((resolver-host
-            (make-control-host
+            (make-standalone-control-host
              :context context
              :session-backend (make-memory-session-backend)
              :service-resolver
@@ -663,11 +663,32 @@
        :orchestration-runtime
        :value 42
        :contract-version "1.0")
-      (setf invalid-host (make-control-host
+      (setf invalid-host (make-standalone-control-host
                           :plane invalid-plane
                           :context invalid-context
                           :session-backend (make-memory-session-backend)))
       (signals invalid-control-request (control-host-orchestration invalid-host))
       (signals invalid-control-request (control-host-snapshot invalid-host)))
     (signals invalid-control-request
-      (make-control-host :service-resolver 42))))
+      (make-standalone-control-host :service-resolver 42))))
+
+(test control-host-requires-explicit-collaborators
+  (signals invalid-control-request
+    (make-control-host))
+  (signals invalid-control-request
+    (make-control-host
+     :plane (make-control-plane)
+     :context (make-context)))
+  (signals invalid-control-request
+    (make-control-host
+     :plane (make-control-plane)
+     :session-backend (make-memory-session-backend)))
+  (signals invalid-control-request
+    (make-control-host
+     :session-backend (make-memory-session-backend)
+     :context (make-context)))
+  (let ((host (make-control-host
+               :plane (make-control-plane)
+               :session-backend (make-memory-session-backend)
+               :context (make-context))))
+    (is (typep host 'control-host))))

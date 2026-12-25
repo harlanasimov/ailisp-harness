@@ -319,7 +319,7 @@
                   order))
                (format nil "echo:~A" (getf arguments :text))))
            (executor
-             (make-tool-executor
+             (make-standalone-tool-executor
               :handlers (list :echo handler)
               :permissions (list (make-tool-permission :tool-id :echo))))
            (inner

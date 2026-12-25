@@ -38,7 +38,7 @@
                      (getf batch :events))))))
 
 (test application-service-ensure-coerces-host-service-and-profile
-  (let* ((host (make-control-host))
+  (let* ((host (make-standalone-control-host))
          (from-host (ailh-services:ensure-application-service host))
          (same (ailh-services:ensure-application-service from-host))
          (context (make-context))

@@ -62,3 +62,23 @@
      (make-provider-registry :providers (list provider)))
     (install-default-model-gateway context)
     context))
+
+(defun make-standalone-tool-executor (&rest arguments)
+  "Test-only convenience supplying an explicit standalone security manager."
+  (let ((arguments (copy-list arguments)))
+    (unless (loop for tail on arguments by #'cddr
+                  thereis (eq (car tail) :security-manager))
+      (setf arguments
+            (append arguments
+                    (list :security-manager (default-security-manager)))))
+    (apply #'make-tool-executor arguments)))
+
+(defun make-standalone-execution-service (&rest arguments)
+  "Test-only convenience supplying an explicit standalone security manager."
+  (let ((arguments (copy-list arguments)))
+    (unless (loop for tail on arguments by #'cddr
+                  thereis (eq (car tail) :security-manager))
+      (setf arguments
+            (append arguments
+                    (list :security-manager (default-security-manager)))))
+    (apply #'make-execution-service arguments)))

@@ -530,7 +530,7 @@
                       :parameters (list (make-tool-parameter
                                          :name :text :type 'string
                                          :required-p t))))
-         (executor (make-tool-executor
+         (executor (make-standalone-tool-executor
                     :handlers (list :echo
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))
@@ -621,6 +621,7 @@
   (let* ((collector (make-telemetry-collector))
          (workspace (uiop:getcwd))
          (execution (make-advanced-execution
+                     :security-manager (default-security-manager)
                      :workspace-root workspace
                      :browser-adapter
                      (make-function-browser-adapter
@@ -649,7 +650,7 @@
                       :parameters (list (make-tool-parameter
                                          :name :text :type 'string
                                          :required-p t))))
-         (executor (make-tool-executor
+         (executor (make-standalone-tool-executor
                     :handlers (list :echo
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))

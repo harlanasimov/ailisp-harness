@@ -149,7 +149,7 @@
                                :value :ok
                                :stdout "abc"
                                :resource-usage '(:tokens 2 :output-bytes 3)))))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "quota-service"
                    :default-profile
                    (make-execution-profile
@@ -198,7 +198,7 @@
                   :handler (lambda (backend request)
                              (declare (ignore backend request))
                              :legacy)))
-         (legacy-service (make-execution-service :name "legacy")))
+         (legacy-service (make-standalone-execution-service :name "legacy")))
     (is (eq :l0 (backend-declared-isolation-level legacy)))
     (execution-service-register-backend legacy-service legacy)
     (is (eq :legacy
@@ -329,7 +329,7 @@
                    :container-profile profile
                    :registry-allowlist '("ghcr.io")
                    :runtime-allowlist '(:docker)))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "container-service"
                    :default-profile (make-container-sandbox-execution-profile))))
     (setf backend-ref backend)
@@ -648,7 +648,7 @@
                         :operations '(:process)
                         :registry registry
                         :channel channel))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "remote-service"
                    :default-profile (make-remote-worker-execution-profile))))
     (setf backend real-backend)
@@ -905,7 +905,7 @@
          (backend (make-remote-worker-execution-backend
                    :id :remote-small :operations '(:process)
                    :registry registry :channel channel))
-         (service (make-execution-service
+         (service (make-standalone-execution-service
                    :name "small-remote"
                    :default-profile (make-remote-worker-execution-profile))))
     (register-worker registry worker)

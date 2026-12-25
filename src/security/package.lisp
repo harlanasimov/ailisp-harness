@@ -49,6 +49,7 @@ decision and constraints, never policy or identity logic.")
   (:export
    ;; Conditions
    #:security-error
+   #:security-manager-missing
    #:security-error-reason
    #:invalid-security-request
    #:invalid-security-request-reason
@@ -214,6 +215,7 @@ decision and constraints, never policy or identity logic.")
    #:+security-manager-context-key+
    #:install-security-manager
    #:context-security-manager
+   #:install-default-security-manager
    ;; Core plugin, audit service, and protected security service contracts
    #:+security-manager-service-contract-version+
    #:+security-policy-service-contract-version+

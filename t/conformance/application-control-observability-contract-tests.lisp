@@ -131,7 +131,7 @@
          (provider (make-fake-provider :id :fake :responses '("contract answer")))
          (context (r507-provider-context provider))
          (plane (make-control-plane))
-         (host (make-control-host :plane plane
+         (host (make-standalone-control-host :plane plane
                                   :session-backend (make-memory-session-backend)
                                   :context context
                                   :agent-factory (make-test-control-agent-factory)
@@ -258,7 +258,7 @@
                                          :required-p t))))
          (registry (make-tool-registry :definitions (list definition)))
          (executed nil)
-         (executor (make-tool-executor
+         (executor (make-standalone-tool-executor
                     :handlers (list :r507-approve
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))
@@ -273,7 +273,7 @@
                             :model "r507-model"
                             :tool-registry registry
                             :tool-executor executor))
-         (host (make-control-host :context context
+         (host (make-standalone-control-host :context context
                                   :auth-token token
                                   :event-limit 256))
          (service (ailh-services:ensure-application-service host)))
@@ -325,7 +325,7 @@
          (plane (make-control-plane))
          (kernel (make-kernel :context context))
          (store (make-memory-session-backend :sessions (list (make-session :id "r507-query-session"))))
-         (host (make-control-host :plane plane
+         (host (make-standalone-control-host :plane plane
                                   :session-backend (make-memory-session-backend)
                                   :context context
                                   :agent-factory (make-test-control-agent-factory)
@@ -433,7 +433,7 @@
                                          :name :text
                                          :type 'string
                                          :required-p t))))
-         (executor (make-tool-executor
+         (executor (make-standalone-tool-executor
                     :handlers (list :echo
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))

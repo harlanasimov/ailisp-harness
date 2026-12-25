@@ -30,7 +30,7 @@
     (unless (%standalone-argument-present-p arguments :tool-executor)
       (setf arguments
             (append arguments
-                    (list :tool-executor (make-tool-executor)))))
+                    (list :tool-executor (make-tool-executor :security-manager (default-security-manager))))))
     (apply #'make-agent arguments)))
 
 (defun make-standalone-subagent (&rest arguments)
@@ -45,7 +45,7 @@
     (unless (%standalone-argument-present-p arguments :tool-executor)
       (setf arguments
             (append arguments
-                    (list :tool-executor (make-tool-executor)))))
+                    (list :tool-executor (make-tool-executor :security-manager (default-security-manager))))))
     (apply #'make-subagent arguments)))
 
 (defun make-standalone-agent-manager (&rest arguments)
@@ -62,7 +62,7 @@
     (unless (%standalone-argument-present-p arguments :tool-executor)
       (setf arguments
             (append arguments
-                    (list :tool-executor (make-tool-executor)))))
+                    (list :tool-executor (make-tool-executor :security-manager (default-security-manager))))))
     (apply #'make-agent-manager arguments)))
 
 (defun make-standalone-context-governor (&rest arguments)

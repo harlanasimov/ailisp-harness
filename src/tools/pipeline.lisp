@@ -10,8 +10,8 @@
   (or (tool-execution-context-security-manager execution-context)
       (tool-executor-security-manager executor)
       (let ((context (tool-execution-context-context execution-context)))
-        (and context (context-security-manager context :create nil)))
-      (default-security-manager)))
+        (and context (context-security-manager context)))
+      (error 'security-manager-missing)))
 
 (defun %deep-copy-tool-value (value)
   (cond

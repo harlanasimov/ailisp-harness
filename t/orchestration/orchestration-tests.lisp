@@ -61,7 +61,7 @@
                       :required-p t))))
 
 (defun orchestration-test-echo-executor ()
-  (make-tool-executor
+  (make-standalone-tool-executor
    :handlers
    (list :echo
          (lambda (arguments execution-context)

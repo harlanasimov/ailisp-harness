@@ -11,7 +11,7 @@
                                           :required-p t))))
 
 (defun agent-echo-executor (&optional received-log)
-  (make-tool-executor
+  (make-standalone-tool-executor
    :handlers
    (list :echo
          (lambda (arguments execution-context)
@@ -258,7 +258,7 @@
             :parameters (list (make-tool-parameter :name :a :type 'integer :required-p t)
                               (make-tool-parameter :name :b :type 'integer :required-p t))))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :add
                   (lambda (arguments execution-context)
@@ -301,7 +301,7 @@
 (test agent-records-tool-execution-errors-and-continues
   (let* ((definition (make-tool-definition :id :explode :description "Fail."))
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :explode
                   (lambda (arguments execution-context)
@@ -367,7 +367,7 @@
   (let* ((definition (agent-echo-definition))
          (called-p nil)
          (executor
-           (make-tool-executor
+           (make-standalone-tool-executor
             :handlers
             (list :echo
                   (lambda (arguments execution-context)

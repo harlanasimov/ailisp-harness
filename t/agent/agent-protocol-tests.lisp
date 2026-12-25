@@ -197,7 +197,7 @@
                       :description "Echo text."
                       :parameters (list (make-tool-parameter
                                          :name :text :type 'string :required-p t))))
-         (executor (make-tool-executor
+         (executor (make-standalone-tool-executor
                     :handlers (list :echo
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))
