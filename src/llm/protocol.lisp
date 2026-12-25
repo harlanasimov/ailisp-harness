@@ -31,7 +31,7 @@ method delegates to LLM-STREAM-CLOSE."))
   (:documentation "Return a v2 LLM-STREAM for REQUEST.
 
 The default method wraps PROVIDER-STREAM with an adapter that preserves native
-v2 events and upgrades legacy text/finish streams with block boundaries and
+v2 events and adapts v1 text/finish streams with block boundaries and
 usage metadata. Implementations must remain single-attempt; durable retry
 scheduling belongs to the caller/agent runtime."))
 

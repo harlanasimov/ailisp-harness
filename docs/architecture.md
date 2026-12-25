@@ -514,6 +514,29 @@ plugin. It demonstrates `plugin.sexp` descriptor metadata, declarative
 configuration, lifecycle hooks, context/service contributions, scoped effects,
 typed event handling, health reporting, and reversible cleanup.
 
+### Protocol and data compatibility naming
+
+Some names containing `legacy` or `v1` describe persisted-data or wire-protocol
+compatibility rather than All-Plugin architecture remnants:
+
+- Session v1 snapshot import (`encode-session-snapshot`,
+  `decode-session-snapshot`, `session-log-from-snapshot`, and the
+  `%file-legacy-path` file fallback) reads session files persisted by the
+  version-1 storage format; new sessions write the current event-generation
+  format.
+- `:LEGACY-UNRECORDED` is a persisted session plugin-composition status for
+  sessions created before composition metadata existed, used by replay, fork,
+  export, and import migration reporting.
+- The `$HOME/.APPLICATION` fallback in user-directory resolution preserves the
+  previous XDG-adjacent user-data location for existing installations.
+- Task `:PENDING` and `:IN-PROGRESS` status aliases are retained for persisted
+  task-data compatibility; new RFC lifecycle states remain the primary states.
+- `stream-v2-adapter` (previously `legacy-stream-v2-adapter`) is the default
+  production `provider-stream-v2` protocol adaptation layer. It upgrades v1
+  `provider-stream` text/finish events into v2 block events and passes native
+  v2 events through unchanged; it is not dead code or an architectural
+  fallback.
+
 ## 6. Boundaries and non-goals
 
 - The kernel stays capability-free; agents, LLM providers, tools, sessions,

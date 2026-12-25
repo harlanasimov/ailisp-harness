@@ -101,7 +101,7 @@ Directory Specification defines no default fallback for this variable."
   "Return the APPLICATION cache directory under XDG-CACHE-HOME."
   (%xdg-application-directory (xdg-cache-home) application))
 
-;;; Per-user application directories (XDG with legacy $HOME/.APPLICATION support)
+;;; Per-user application directories (XDG with $HOME/.APPLICATION compatibility fallback)
 
 (defun %application-dot-directory (application)
   (let ((home (%xdg-home-directory)))
@@ -115,6 +115,7 @@ Directory Specification defines no default fallback for this variable."
     (error () nil)))
 
 (defun %user-application-directory (xdg-variable xdg-directory-function application)
+  "Resolve one per-user directory with persisted $HOME/.APPLICATION compatibility fallback."
   (let ((legacy (%application-dot-directory application)))
     (cond
       ((%xdg-environment-directory xdg-variable)

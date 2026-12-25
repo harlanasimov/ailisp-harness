@@ -86,7 +86,7 @@ Events are preserved while the session is rematerialized."
 
 Recorded plugin composition is validated and migrated; when
 PLUGIN-COMPOSITION is supplied the current composition is included in the
-compatibility report and used to migrate legacy-unrecorded sessions."
+compatibility report and used to migrate older sessions with :LEGACY-UNRECORDED composition metadata."
   (check-type handle session-handle)
   (multiple-value-bind (selected cut total)
       (%session-export-selected-events handle cut-sequence)

@@ -63,8 +63,9 @@ Steps are cloned and assigned chronological 1-based indexes by the trace."
   "Replay SESSION into a fresh SESSION-REPLAY with conversation and trace.
 
 Recorded plugin composition metadata is validated/migrated; malformed
-composition signals INVALID-SESSION-PLUGIN-COMPOSITION and missing legacy
-metadata is reported as a legacy-unrecorded migration."
+composition signals INVALID-SESSION-PLUGIN-COMPOSITION, and missing
+composition metadata from an older persisted session is reported as a
+:LEGACY-UNRECORDED data migration."
   (check-type session session)
   (let* ((metadata (session-metadata session))
          (report (session-plugin-composition-report

@@ -107,6 +107,11 @@ AGPL-3.0-only. Detailed release notes live in
   stores; the reviewed replaceable-constructor allowlist tightened from 81 to
   73 sites. Removed the unused `:core/context-artifacts` plugin and
   `:context-artifacts` service contract (55 to 54 active contracts).
+- Renamed the LLM `legacy-stream-v2-adapter` production protocol adapter to
+  `stream-v2-adapter` / `make-stream-v2-adapter`, and documented remaining
+  session v1 import, `:legacy-unrecorded` composition status, XDG dot-directory
+  fallback, and task status aliases as persisted-data/protocol compatibility
+  rather than All-Plugin architecture remnants.
 
 ### Verification
 

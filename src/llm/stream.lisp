@@ -242,7 +242,7 @@ INVALID-STREAM-EVENT fail-closed."
 (defun stream-block-assembler-blocks (assembler)
   "Return ASSEMBLER's assembled content blocks in open order.
 
-Blocks must be closed (legacy implicit text blocks are auto-closed at finish)."
+Blocks must be closed (v1 implicit text blocks are auto-closed at finish)."
   (check-type assembler stream-block-assembler)
   (loop for block-index in (slot-value assembler 'order)
         for entry = (%assembler-entry assembler block-index)
@@ -448,45 +448,48 @@ ASSISTANT-STREAM-ACCUMULATOR-FINISH to require one."
         (llm-stream-close stream)))
     accumulator))
 
-;;; Legacy to v2 stream adapter
+;;; Stream protocol v2 adapter (v1 stream compatibility layer)
 
-(defclass legacy-stream-v2-adapter (llm-stream)
+(defclass stream-v2-adapter (llm-stream)
   ((inner :initarg :inner
-          :reader legacy-stream-v2-adapter-inner)
+          :reader stream-v2-adapter-inner)
    (provider-id :initarg :provider-id
                 :initform nil
-                :reader legacy-stream-v2-adapter-provider-id)
+                :reader stream-v2-adapter-provider-id)
    (pending :initform '()
-            :accessor %legacy-stream-v2-adapter-pending)
-   (legacy-open-p :initform nil
-                  :accessor %legacy-stream-v2-adapter-legacy-open-p)
+            :accessor %stream-v2-adapter-pending)
+   (v1-text-open-p :initform nil
+                  :accessor %stream-v2-adapter-v1-text-open-p)
    (native-v2-p :initform nil
-                :accessor %legacy-stream-v2-adapter-native-v2-p)
+                :accessor %stream-v2-adapter-native-v2-p)
    (inner-done-p :initform nil
-                 :accessor %legacy-stream-v2-adapter-inner-done-p)
+                 :accessor %stream-v2-adapter-inner-done-p)
    (closed-p :initform nil
-             :accessor %legacy-stream-v2-adapter-closed-p))
-  (:documentation "Adapts legacy text-delta/stream-finish streams to v2 block events.
+             :accessor %stream-v2-adapter-closed-p))
+  (:documentation "Default PROVIDER-STREAM-V2 protocol adaptation layer.
 
-Native v2 events pass through unchanged."))
+Wraps v1 PROVIDER-STREAM streams (text-delta/stream-finish events) and presents
+v2 block events with synthesized block boundaries; native v2 events pass
+through unchanged. This is the production protocol compatibility path, not a
+legacy architecture shim."))
 
-(defun make-legacy-stream-v2-adapter (&key inner provider-id)
-  "Wrap INNER stream as a v2 stream adapter."
+(defun make-stream-v2-adapter (&key inner provider-id)
+  "Wrap INNER stream as a v2 protocol stream adapter."
   (check-type inner llm-stream)
-  (make-instance 'legacy-stream-v2-adapter
+  (make-instance 'stream-v2-adapter
                  :inner inner
                  :provider-id provider-id))
 
 (defun %adapter-queue-pending (adapter events)
-  (setf (%legacy-stream-v2-adapter-pending adapter)
-        (append (%legacy-stream-v2-adapter-pending adapter) events))
+  (setf (%stream-v2-adapter-pending adapter)
+        (append (%stream-v2-adapter-pending adapter) events))
   nil)
 
 (defun %adapter-pop-pending (adapter)
-  (let ((pending (%legacy-stream-v2-adapter-pending adapter)))
+  (let ((pending (%stream-v2-adapter-pending adapter)))
     (when pending
       (prog1 (car pending)
-        (setf (%legacy-stream-v2-adapter-pending adapter) (cdr pending))))))
+        (setf (%stream-v2-adapter-pending adapter) (cdr pending))))))
 
 (defun %adapter-copy-text-delta (event block-index)
   (make-text-delta (text-delta-text event)
@@ -494,70 +497,70 @@ Native v2 events pass through unchanged."))
                    :index (stream-event-index event)
                    :elapsed-seconds (stream-event-elapsed-seconds event)))
 
-(defmethod llm-stream-next ((adapter legacy-stream-v2-adapter))
-  (when (%legacy-stream-v2-adapter-closed-p adapter)
+(defmethod llm-stream-next ((adapter stream-v2-adapter))
+  (when (%stream-v2-adapter-closed-p adapter)
     (return-from llm-stream-next nil))
   (or (%adapter-pop-pending adapter)
       (loop
-        (when (%legacy-stream-v2-adapter-inner-done-p adapter)
+        (when (%stream-v2-adapter-inner-done-p adapter)
           (return nil))
-        (let ((event (llm-stream-next (legacy-stream-v2-adapter-inner adapter))))
+        (let ((event (llm-stream-next (stream-v2-adapter-inner adapter))))
           (when (null event)
-            (setf (%legacy-stream-v2-adapter-inner-done-p adapter) t)
-            (if (%legacy-stream-v2-adapter-legacy-open-p adapter)
+            (setf (%stream-v2-adapter-inner-done-p adapter) t)
+            (if (%stream-v2-adapter-v1-text-open-p adapter)
                 (progn
-                  (setf (%legacy-stream-v2-adapter-legacy-open-p adapter) nil)
+                  (setf (%stream-v2-adapter-v1-text-open-p adapter) nil)
                   (return (make-block-end 0 :text)))
                 (return nil)))
           (cond
             ((and (typep event 'text-delta)
                   (null (text-delta-block-index event)))
-             (if (%legacy-stream-v2-adapter-legacy-open-p adapter)
+             (if (%stream-v2-adapter-v1-text-open-p adapter)
                  (return (%adapter-copy-text-delta event 0))
                  (progn
-                   (setf (%legacy-stream-v2-adapter-legacy-open-p adapter) t)
+                   (setf (%stream-v2-adapter-v1-text-open-p adapter) t)
                    (%adapter-queue-pending
                     adapter
                     (list (%adapter-copy-text-delta event 0)))
                    (return (make-block-start 0 :text)))))
             ((typep event 'stream-finish)
-             (when (%legacy-stream-v2-adapter-legacy-open-p adapter)
-               (setf (%legacy-stream-v2-adapter-legacy-open-p adapter) nil)
+             (when (%stream-v2-adapter-v1-text-open-p adapter)
+               (setf (%stream-v2-adapter-v1-text-open-p adapter) nil)
                (let ((to-queue
                        (append
-                        (when (and (not (%legacy-stream-v2-adapter-native-v2-p adapter))
+                        (when (and (not (%stream-v2-adapter-native-v2-p adapter))
                                    (stream-finish-usage event))
                           (list (make-usage-event (stream-finish-usage event))))
                         (list event))))
                  (%adapter-queue-pending adapter to-queue)
                  (return (make-block-end 0 :text))))
-             (if (and (not (%legacy-stream-v2-adapter-native-v2-p adapter))
+             (if (and (not (%stream-v2-adapter-native-v2-p adapter))
                       (stream-finish-usage event))
                  (progn
                    (%adapter-queue-pending adapter (list event))
                    (return (make-usage-event (stream-finish-usage event))))
                  (return event)))
             (t
-             (setf (%legacy-stream-v2-adapter-native-v2-p adapter) t)
-             (if (%legacy-stream-v2-adapter-legacy-open-p adapter)
+             (setf (%stream-v2-adapter-native-v2-p adapter) t)
+             (if (%stream-v2-adapter-v1-text-open-p adapter)
                  (progn
-                   (setf (%legacy-stream-v2-adapter-legacy-open-p adapter) nil)
+                   (setf (%stream-v2-adapter-v1-text-open-p adapter) nil)
                    (%adapter-queue-pending adapter (list event))
                    (return (make-block-end 0 :text)))
                  (return event))))))))
 
-(defmethod llm-stream-close ((adapter legacy-stream-v2-adapter))
-  (unless (%legacy-stream-v2-adapter-closed-p adapter)
-    (setf (%legacy-stream-v2-adapter-closed-p adapter) t
-          (%legacy-stream-v2-adapter-pending adapter) nil)
-    (llm-stream-close (legacy-stream-v2-adapter-inner adapter)))
+(defmethod llm-stream-close ((adapter stream-v2-adapter))
+  (unless (%stream-v2-adapter-closed-p adapter)
+    (setf (%stream-v2-adapter-closed-p adapter) t
+          (%stream-v2-adapter-pending adapter) nil)
+    (llm-stream-close (stream-v2-adapter-inner adapter)))
   nil)
 
-(defmethod llm-stream-cancel ((adapter legacy-stream-v2-adapter))
-  (unless (%legacy-stream-v2-adapter-closed-p adapter)
-    (setf (%legacy-stream-v2-adapter-closed-p adapter) t
-          (%legacy-stream-v2-adapter-pending adapter) nil)
-    (llm-stream-cancel (legacy-stream-v2-adapter-inner adapter)))
+(defmethod llm-stream-cancel ((adapter stream-v2-adapter))
+  (unless (%stream-v2-adapter-closed-p adapter)
+    (setf (%stream-v2-adapter-closed-p adapter) t
+          (%stream-v2-adapter-pending adapter) nil)
+    (llm-stream-cancel (stream-v2-adapter-inner adapter)))
   nil)
 
 ;;; Cancellable stream wrapper
@@ -641,5 +644,5 @@ Native v2 events pass through unchanged."))
              :code :invalid-stream
              :message (format nil "Provider ~S returned ~S, which is not an LLM-STREAM."
                               (provider-id provider) stream)))
-    (make-legacy-stream-v2-adapter :inner stream
+    (make-stream-v2-adapter :inner stream
                                    :provider-id (provider-id provider))))

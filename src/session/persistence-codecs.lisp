@@ -13,7 +13,7 @@
    :decoder #'decode-session-snapshot
    :owner :session
    :metadata (list :category :definition-snapshot
-                   :description "Legacy version-1 session snapshot")
+                   :description "Version-1 session snapshot (persisted data compatibility)")
    :replace t)
   registry)
 

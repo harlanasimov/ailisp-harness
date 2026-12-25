@@ -123,7 +123,7 @@ LIMIT optionally caps the number of returned tasks."
 (defun %scheduler-begin-task (store task)
   "Move TASK into an execution state before invoking its callback.
 
-Legacy :PENDING/:IN-PROGRESS tasks retain the existing behavior; RFC lifecycle tasks
+Tasks stored with v1 :PENDING/:IN-PROGRESS aliases retain the compatibility behavior; RFC lifecycle tasks
 are advanced through :CREATED -> :QUEUED -> :ASSIGNED -> :RUNNING."
   (labels ((advance (current status)
              (task-store-update store (task-id current)

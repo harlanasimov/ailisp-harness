@@ -1,15 +1,21 @@
 (in-package #:ailh-session)
 
+;;; Version-1 session snapshot persistence compatibility (data-format import only)
+
 (defconstant +session-storage-format-version+ 2
   "Durable event-session storage format version.")
 
 (defun encode-session-snapshot (session)
-  "Encode SESSION as a legacy version-1 S-expression snapshot datum."
+  "Encode SESSION as a version-1 S-expression snapshot datum.
+
+Retained for persisted version-1 session data compatibility."
   (check-type session session)
   (%encode-session-data session))
 
 (defun decode-session-snapshot (form)
-  "Decode a legacy version-1 snapshot datum into a SESSION."
+  "Decode a version-1 snapshot datum into a SESSION.
+
+Retained for persisted version-1 session data compatibility."
   (%decode-session-data form))
 
 (defun %plist-has-key-p (plist key)
@@ -189,10 +195,11 @@
                                 :condition condition)))))
 
 (defun session-log-from-snapshot (session)
-  "Convert a legacy SESSION snapshot into a fresh event log.
+  "Convert a version-1 SESSION snapshot into a fresh event log.
 
 The conversion interleaves assistant/tool messages with corresponding model and
-tool steps so derived messages and trace match the snapshot."
+tool steps so derived messages and trace match the snapshot. Retained for
+persisted version-1 session data compatibility."
   (check-type session session)
   (let ((log (make-session-log))
         (steps (copy-list (session-steps session)))

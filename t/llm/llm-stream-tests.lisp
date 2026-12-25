@@ -280,17 +280,18 @@
       (signals invalid-stream-event
         (stream-block-assembler-finish assembler)))))
 
-(test legacy-stream-v2-adapter-and-single-attempt-helper
-  (let* ((legacy-provider (make-fake-provider :id :fake :stream-responses (list "streamed")))
-         (legacy-stream (provider-stream legacy-provider (make-test-request)))
-         (legacy-events (nth-value 3 (collect-llm-stream legacy-stream))))
-    (is (= 2 (length legacy-events)))
-    (is (typep (first legacy-events) 'text-delta))
-    (is (typep (second legacy-events) 'stream-finish)))
+(test stream-v2-adapter-and-single-attempt-helper
+  (let* ((v1-provider (make-fake-provider :id :fake :stream-responses (list "streamed")))
+         (v1-stream (provider-stream v1-provider (make-test-request)))
+         (v1-events (nth-value 3 (collect-llm-stream v1-stream))))
+    (is (= 2 (length v1-events)))
+    (is (typep (first v1-events) 'text-delta))
+    (is (typep (second v1-events) 'stream-finish)))
   (let* ((provider (make-fake-provider :id :fake :stream-responses (list "streamed")))
          (stream (provider-stream-v2 provider (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream))
          (events (assistant-stream-accumulator-events accumulator)))
+    (is (typep stream 'ailh-llm:stream-v2-adapter))
     (is (equal '(:block-start :text-delta :block-end :stream-finish)
                (mapcar #'stream-event-kind events)))
     (is (= 0 (block-start-block-index (first events))))

@@ -349,7 +349,7 @@ optional terminal error condition."))
 
 (defparameter +stream-finish-reasons+
   '(:stop :tool-calls :max-tokens :length :error :aborted)
-  "Closed set of terminal stream finish reasons (including legacy :LENGTH).")
+  "Closed set of terminal stream finish reasons (including v1 :LENGTH compatibility alias).")
 
 (defun make-stream-finish (&key (finish-reason :stop) usage error index elapsed-seconds)
   "Create a STREAM-FINISH event."

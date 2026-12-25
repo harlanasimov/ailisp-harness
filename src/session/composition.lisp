@@ -8,7 +8,11 @@
 
 (defparameter +session-plugin-composition-statuses+
   '(:recorded :legacy-unrecorded)
-  "Accepted top-level composition status values.")
+  "Accepted top-level composition status values.
+
+:LEGACY-UNRECORDED is a persisted data-compatibility status for sessions
+created before plugin-composition metadata was recorded; it is not an
+architectural plugin fallback.")
 
 (defparameter +session-plugin-composition-top-level-keys+
   '(:schema-version :status :plugins :service-providers))
@@ -184,9 +188,9 @@ when the schema is malformed or uses an unsupported version."
 (defun migrate-session-plugin-composition (composition)
   "Migrate recorded COMPOSITION to the current schema and return a copy.
 
-Missing legacy composition metadata migrates to a version-1
-:LEGACY-UNRECORDED record so replay, fork, export, and import can report that
-the original composition was never recorded."
+Missing composition metadata from an older persisted session migrates to a
+version-1 :LEGACY-UNRECORDED record so replay, fork, export, and import can
+report that the original composition was never recorded."
   (if (null composition)
       (list :schema-version +session-plugin-composition-schema-version+
             :status :legacy-unrecorded

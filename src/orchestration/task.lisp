@@ -9,11 +9,14 @@
 
 (defparameter +task-legacy-statuses+
   '(:pending :in-progress)
-  "Legacy task states retained for backward compatibility.")
+  "V1 task-status aliases retained for persisted task-data compatibility.
+
+These names are data-format compatibility only, not an architectural plugin
+fallback.")
 
 (defparameter +task-statuses+
   (append +task-rfc-statuses+ +task-legacy-statuses+)
-  "All accepted task states, including legacy aliases.")
+  "All accepted task states, including persisted v1 compatibility aliases.")
 
 (defparameter +task-terminal-statuses+
   '(:completed :failed :cancelled)
@@ -27,7 +30,7 @@
     (:waiting :running :failed :cancelled :blocked)
     (:paused :running :cancelled)
     (:blocked :queued)
-    ;; Legacy compatibility transitions.
+    ;; Persisted v1 task-status compatibility transitions.
     (:pending :created :queued :assigned :in-progress :running :waiting :paused
               :completed :failed :cancelled :blocked)
     (:in-progress :running :waiting :paused :completed :failed :cancelled

@@ -283,8 +283,8 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:assistant-stream-accumulator-finish
    #:assistant-stream-accumulator-message
    #:assistant-stream-accumulator-response
-   #:legacy-stream-v2-adapter
-   #:make-legacy-stream-v2-adapter
+   #:stream-v2-adapter
+   #:make-stream-v2-adapter
    #:cancellable-llm-stream
    #:make-cancellable-llm-stream
    ;; Provider protocol and registry

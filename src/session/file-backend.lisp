@@ -54,6 +54,8 @@ new generation and resets the journal header."))
   (merge-pathnames "journal.sexp"
                    (%file-session-directory backend session-id)))
 
+;;; Version-1 session file compatibility (persisted session data import)
+
 (defun %file-legacy-path (backend session-id)
   (merge-pathnames (format nil "~A.sexp" session-id)
                    (%file-directory backend)))

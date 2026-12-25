@@ -8,7 +8,8 @@
 Uses $XDG_DATA_HOME/ailisp-harness/plugins/ when XDG_DATA_HOME is a valid
 absolute path, the plugins/ subdirectory of an existing legacy
 $HOME/.ailisp-harness/ directory when XDG_DATA_HOME is unset, and otherwise the
-XDG fallback $HOME/.local/share/ailisp-harness/plugins/."
+XDG fallback $HOME/.local/share/ailisp-harness/plugins/. The dot-directory
+fallback is user-data location compatibility, not a plugin architecture path."
   (merge-pathnames "plugins/"
                    (user-data-directory "ailisp-harness")))
 

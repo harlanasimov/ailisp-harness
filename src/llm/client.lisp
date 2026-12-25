@@ -77,9 +77,10 @@ subsequent LLM-STREAM-NEXT call when non-NIL."
                                                                     cancellation-token)
   "Resolve PROVIDER-ID and start one single-attempt v2 gateway stream.
 
-Legacy providers are upgraded by the default PROVIDER-STREAM-V2 adapter. This
-helper performs no retry scheduling; TIMEOUT bounds setup and each LLM-STREAM-NEXT
-call, and CANCELLATION-TOKEN propagates cooperative cancellation to the stream."
+Providers implementing only v1 PROVIDER-STREAM are adapted by the default
+PROVIDER-STREAM-V2 protocol adapter. This helper performs no retry scheduling;
+TIMEOUT bounds setup and each LLM-STREAM-NEXT call, and CANCELLATION-TOKEN
+propagates cooperative cancellation to the stream."
   (check-type context context)
   (check-type request completion-request)
   (gateway-stream-v2 (%gateway-required context)
