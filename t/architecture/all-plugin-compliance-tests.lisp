@@ -132,7 +132,7 @@
       (is (search "Host core plugin exceptions: 1 reviewed (ailh-product-adapter -> :core/orchestration)" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 55 (active=55, reserved=0, planned=0)"
+      (is (search "Service contracts: 54 (active=54, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -226,7 +226,6 @@
       "src/agent/lifecycle/manager.lisp"
       "src/agent/lifecycle/plugin.lisp")
     ("MAKE-COMPACTION-POLICY"
-      "src/agent/context-bridge/governor.lisp"
       "src/agent/context/compaction.lisp"
       "src/agent/context/plugin.lisp")
     ("MAKE-CONTEXT"
@@ -263,7 +262,6 @@
     ("MAKE-MCP-MANAGER"
       "src/integrations/plugin.lisp")
     ("MAKE-MEMORY-CONTENT-STORE"
-      "src/agent/context-bridge/governor.lisp"
       "src/content/plugin.lisp")
     ("MAKE-MEMORY-SESSION-BACKEND"
       "src/control/host.lisp"
@@ -303,19 +301,13 @@
       "src/skills/plugin.lisp"
       "src/skills/skill-catalog.lisp")
     ("MAKE-SPILL-POLICY"
-      "src/agent/context-bridge/governor.lisp"
       "src/agent/context/plugin.lisp"
       "src/content/content-store.lisp")
     ("MAKE-SUBAGENT-MANAGER"
       "src/orchestration/plugin.lisp")
     ("MAKE-TOOL-EXECUTOR"
-      "src/agent/agent.lisp"
-      "src/orchestration/subagent.lisp"
-      "src/product-adapter/job-task-tools.lisp"
-      "src/skills/skill-catalog.lisp"
       "src/tools/plugin.lisp")
     ("MAKE-TOOL-REGISTRY"
-      "src/agent/agent.lisp"
       "src/orchestration/subagent-local-provider.lisp"
       "src/orchestration/subagent.lisp"
       "src/tools/plugin.lisp"
@@ -370,7 +362,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 81 (length actual)))
+    (is (= 73 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

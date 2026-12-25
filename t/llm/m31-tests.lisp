@@ -534,7 +534,7 @@
                                     (lambda (arguments execution-context)
                                       (declare (ignore execution-context))
                                       (format nil "echo:~A" (getf arguments :text))))))
-         (agent (make-agent
+         (agent (make-standalone-agent
                  :context context
                  :provider-id :fake
                  :model "m"

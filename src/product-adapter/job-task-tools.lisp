@@ -158,10 +158,6 @@
                  (write-string (%render-task-line record) stream)
                  (terpri stream)))))))))
 
-(defun make-task-tool-executor (store)
-  "Create a TOOL-EXECUTOR with the model task tools bound to STORE."
-  (make-tool-executor :handlers (task-tool-handlers store)))
-
 ;;; Background job model tools
 
 (defun job-tool-definitions ()

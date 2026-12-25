@@ -1030,8 +1030,7 @@
           "skills source ~A references control layer" (file-namestring pathname))))
   (dolist (symbol-name '("SKILL" "MAKE-SKILL" "SKILL-CATALOG"
                          "MAKE-SKILL-CATALOG" "SELECT-SKILL" "LOAD-SKILL-FILE"
-                         "SKILL-LOADER-TOOL-DEFINITION"
-                         "MAKE-SKILL-LOADER-EXECUTOR"))
+                         "SKILL-LOADER-TOOL-DEFINITION"))
     (is (eq :external (nth-value 1 (find-symbol symbol-name :ailh-skills)))
         "skills must export ~A" symbol-name)))
 

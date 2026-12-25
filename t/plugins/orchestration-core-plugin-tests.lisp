@@ -75,12 +75,12 @@
          (orchestration
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/orchestration)))
-    (is (= 44 (length descriptor-ids)))
+    (is (= 43 (length descriptor-ids)))
     (dolist (id '(:core/workflow :core/orchestration-scheduler
                   :core/subagent-manager :core/orchestration))
       (is (member id descriptor-ids :test #'eq)))
     (is (member :core-orchestration bundle-ids :test #'eq))
-    (is (= 29 (length (getf base :plugin-ids))))
+    (is (= 28 (length (getf base :plugin-ids))))
     (is (getf assembly :ok))
     (dolist (id '(:core/workflow :core/orchestration-scheduler
                   :core/subagent-manager :core/orchestration))
@@ -380,7 +380,7 @@
                                :agent-factory
                                (lambda (step prompt)
                                  (declare (ignore step prompt))
-                                 (make-agent :context context
+                                 (make-standalone-agent :context context
                                              :provider-id :fake
                                              :model "fake-model"
                                              :max-turns 1)))))

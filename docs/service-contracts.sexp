@@ -108,25 +108,6 @@
    :protected nil
    :permissions ()
    :notes "Spill policy core plugin service.")
-  (:id :context-artifacts
-   :contract-version "1.0"
-   :status :active
-   :kind :core-service
-   :category nil
-   :owner-system "ailh-context"
-   :interface-system "ailh-context"
-   :implementation-systems ()
-   :provider-plugin :core/context-artifacts
-   :context-key :ailh-context/context-artifacts
-   :required-services (:content-store :context-spill)
-   :optional-services ()
-   :consumer-systems ()
-   :composition-systems ()
-   :events (:kernel/service-available :kernel/service-unavailable
-            :kernel/service-rebound)
-   :protected nil
-   :permissions ()
-   :notes "Context artifact spill/event service core plugin backed by content and spill services.")
   (:id :content-store
    :contract-version "1.0"
    :status :active
@@ -743,7 +724,7 @@
    :implementation-systems ()
    :provider-plugin :core/agent-manager
    :context-key :ailh-runtime/agent-manager
-   :required-services (:agent-registry :agent-loop :model-gateway)
+   :required-services (:agent-registry :agent-loop :model-gateway :tool-registry :tool-executor)
    :optional-services (:persistence-service)
    :consumer-systems ("ailh-runtime")
    :composition-systems ()
@@ -751,7 +732,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Agent lifecycle service core plugin covering definitions/instances/runs, pause/resume, checkpoints, and recovery; consumes :agent-registry, :agent-loop, and optional persistence.")
+   :notes "Agent lifecycle service core plugin covering definitions/instances/runs, pause/resume, checkpoints, and recovery; consumes :agent-registry, :agent-loop, :tool-registry, :tool-executor, and optional persistence.")
   (:id :context-controller
    :contract-version "1.0"
    :status :active

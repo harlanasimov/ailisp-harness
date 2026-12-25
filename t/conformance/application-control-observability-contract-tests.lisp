@@ -267,7 +267,7 @@
                     :permissions (list (make-tool-permission
                                         :tool-id :r507-approve
                                         :requires-approval-p t))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :approval
                             :model "r507-model"
                             :tool-registry registry
@@ -438,7 +438,7 @@
                                       (declare (ignore execution-context))
                                       (format nil "echo:~A"
                                               (getf arguments :text))))))
-         (agent (make-agent
+         (agent (make-standalone-agent
                  :context context
                  :provider-id :r507
                  :model "r507-model"

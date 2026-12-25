@@ -63,22 +63,20 @@
          (context-bundle
            (ailh-boot:core-plugin-bundle-assembly catalog
                                                   :bundles '(:core-context))))
-    (is (= 44 (length descriptor-ids)))
+    (is (= 43 (length descriptor-ids)))
     (dolist (id '(:core/prompt-registry
                   :core/workspace-instructions
                   :core/context-budgets
                   :core/context-compaction
-                  :core/context-artifacts
                   :core/context))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 29 (length (getf base :plugin-ids))))
-    (is (= 10 (length (getf context-bundle :plugin-ids))))
+    (is (= 28 (length (getf base :plugin-ids))))
+    (is (= 9 (length (getf context-bundle :plugin-ids))))
     (dolist (bundle (list base context-bundle))
       (dolist (id '(:core/prompt-registry
                     :core/workspace-instructions
                     :core/context-budgets
                     :core/context-compaction
-                    :core/context-artifacts
                     :core/context))
         (is (member id (getf bundle :plugin-ids) :test #'eq))))
     (let ((prompt
@@ -93,9 +91,6 @@
           (compaction
             (ailh-boot:core-plugin-catalog-find-descriptor
              catalog :core/context-compaction))
-          (artifacts
-            (ailh-boot:core-plugin-catalog-find-descriptor
-             catalog :core/context-artifacts))
           (controller
             (ailh-boot:core-plugin-catalog-find-descriptor
              catalog :core/context)))
@@ -116,10 +111,6 @@
       (is (equal '((:id :context-compaction :version "1.0")
                    (:id :context-spill :version "1.0"))
                  (ailh-kernel:plugin-descriptor-service-contracts compaction)))
-      (is (equal '((:id :content-store :contract-version "1.0")
-                   (:id :context-spill :contract-version "1.0"))
-                 (ailh-kernel:plugin-descriptor-required-service-injections
-                  artifacts)))
       (is (string= "ailh-context-bridge"
                    (ailh-kernel:plugin-descriptor-system controller)))
       (is (equal '((:id :context-controller :version "1.0"))
@@ -139,8 +130,6 @@
                'context-budgets-core-plugin))
     (is (typep (ailh-context:make-context-compaction-core-plugin)
                'context-compaction-core-plugin))
-    (is (typep (ailh-context:make-context-artifacts-core-plugin)
-               'context-artifacts-core-plugin))
     (is (typep (ailh-context-bridge:make-context-core-plugin)
                'context-core-plugin))
     (is (= 32768 (plugin-config-value
@@ -224,8 +213,6 @@
                       (service-registry-resolve services :context-spill))
                     (content-store
                       (service-registry-resolve services :content-store))
-                    (artifacts
-                      (service-registry-resolve services :context-artifacts))
                     (controller
                       (service-registry-resolve services :context-controller)))
                (is (typep prompt-registry 'prompt-section-registry))
@@ -257,13 +244,6 @@
                (is (eq spill
                        (context-get context +context-spill-context-key+)))
                (is (= 1024 (ailh-content:spill-policy-max-inline-bytes spill)))
-               (is (typep artifacts 'context-artifact-service))
-               (is (eq artifacts
-                       (context-get context +context-artifacts-context-key+)))
-               (is (eq content-store
-                       (context-artifact-service-content-store artifacts)))
-               (is (eq spill
-                       (context-artifact-service-spill-policy artifacts)))
                (is (typep controller 'context-governor))
                (is (eq controller
                        (context-get context +context-controller-context-key+)))
@@ -294,22 +274,6 @@
                                      (message-content
                                       (instruction-event-message event))))
                            events)))
-               (multiple-value-bind (artifact observation)
-                   (context-artifact-service-spill-tool-output
-                    artifacts
-                    (make-string 2000 :initial-element #\x)
-                    :tool-id :context-tool :tool-call-id "call-1")
-                 (is (not (null artifact)))
-                 (is (search "Oversized content spilled to artifact"
-                             observation))
-                 (let ((event
-                         (context-artifact-service-artifact-to-event
-                          artifacts artifact
-                          :source-sequence 7 :turn 1 :step 1)))
-                   (is (typep event 'artifact-event))
-                   (is (equal (artifact-id artifact)
-                              (artifact-event-artifact-id event)))
-                   (is (= 7 (artifact-event-source-sequence event)))))
                (let ((health (ailh-boot:bootstrap-host-health host)))
                  (is (getf health :ok))
                  (dolist (plugin-health
@@ -320,7 +284,6 @@
                                        :workspace-instructions
                                        :context-budgets
                                        :context-compaction
-                                       :context-artifacts
                                        :context-controller))
                    (is (some (lambda (entry)
                                (let ((data (getf entry :data)))
@@ -549,7 +512,6 @@
                                :context-budgets
                                :context-compaction
                                :context-spill
-                               :context-artifacts
                                :context-controller))
                    (is (null (service-registry-find services id))
                        "service ~S must be unregistered after shutdown" id))
@@ -558,7 +520,6 @@
                                     +context-budgets-context-key+
                                     +context-compaction-context-key+
                                     +context-spill-context-key+
-                                    +context-artifacts-context-key+
                                     +context-controller-context-key+))
                    (is (not (context-has-p context key))
                        "context key ~S must be removed after shutdown" key))

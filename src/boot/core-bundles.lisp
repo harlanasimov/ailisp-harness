@@ -11,7 +11,6 @@
                        :core/context-compaction
                        :core/content-store
                        :provider/content-memory
-                       :core/context-artifacts
                        :core/attachment-store
                        :provider/attachment-memory
                        :core/context
@@ -43,7 +42,6 @@
                        :core/context-compaction
                        :core/content-store
                        :provider/content-memory
-                       :core/context-artifacts
                        :core/attachment-store
                        :provider/attachment-memory
                        :core/context)

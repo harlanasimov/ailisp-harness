@@ -99,6 +99,14 @@ AGPL-3.0-only. Detailed release notes live in
   the host catalog as well as built-in core descriptors, giving external
   provider replacements the same declarative row-config defaults and variants
   as built-ins while explicit row config still wins.
+- Removed test-only `make-skill-loader-executor` and
+  `make-task-tool-executor` helpers from production packages; tests bind tool
+  handlers to `make-tool-executor` explicitly. Low-level `make-agent`,
+  `make-subagent`, and `make-context-governor` now require explicitly injected
+  collaborators instead of constructing default registries, policies, or
+  stores; the reviewed replaceable-constructor allowlist tightened from 81 to
+  73 sites. Removed the unused `:core/context-artifacts` plugin and
+  `:context-artifacts` service contract (55 to 54 active contracts).
 
 ### Verification
 

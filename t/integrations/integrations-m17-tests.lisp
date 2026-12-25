@@ -793,7 +793,7 @@
            (meter (make-token-meter
                    :model "mock-model"
                    :budget (make-context-budget :context-window 100000)))
-           (governor (make-context-governor
+           (governor (make-standalone-context-governor
                       :token-meter meter
                       :spill-policy (make-spill-policy
                                      :max-inline-bytes 40
@@ -806,7 +806,7 @@
       (unwind-protect
            (progn
              (mcp-manager-start manager :registry registry :executor executor)
-             (let* ((agent (make-agent
+             (let* ((agent (make-standalone-agent
                             :context context
                             :provider-id :fake
                             :model "mock-model"

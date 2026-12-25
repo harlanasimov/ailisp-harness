@@ -234,8 +234,7 @@ explicit tree are discovered from the default per-user plugin store
   policy keys (`:keep-recent-turns`, `:keep-recent-events`,
   `:prune-tool-results-p`, `:keep-recent-tool-results`, `:max-summary-chars`,
   `:summary-prefix`, `:spill-max-inline-bytes`, `:spill-preview-bytes`,
-  `:spill-enabled-p`); `:core/context-artifacts` resolves required
-  `:content-store` and `:context-spill` services; `:core/context` accepts
+  `:spill-enabled-p`); `:core/context` accepts
   `:model` and requires the context budget/policy and content services. Tool
   core plugins validate their config through shared specs: `:core/tool-executor`
   accepts `:approval-policy`, `:sandbox-mode`, `:workspace-root`,
@@ -264,7 +263,10 @@ explicit tree are discovered from the default per-user plugin store
   constructors. Programmatic `make-runtime`
   requires `:service-registry` and has no direct-constructor fallback, and
   runtime configuration itself contains only core runtime settings rather than
-  capability components. Profile composition and recomposition source providers
+  capability components. Low-level `make-agent`, `make-subagent`, and
+  `make-context-governor` also require explicitly injected tool, policy, and
+  store collaborators; standalone test construction helpers live under
+  `t/support/`. Profile composition and recomposition source providers
   from active provider plugin rows; recomposition does not copy caller-injected
   provider registries across contexts.
 

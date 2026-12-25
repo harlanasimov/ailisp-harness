@@ -34,14 +34,14 @@ Related documents:
 | `ailh-orchestration` | 482 | 482 |
 | `ailh-product-adapter` | 38 | 38 |
 | `ailh-workflow` | 106 | 106 |
-| `ailh-skills` | 59 | 59 |
+| `ailh-skills` | 58 | 58 |
 
 <!-- r401-package-budgets:end -->
 
 The `ailh-orchestration` budget is the sum of the approved protocol (132),
 task/registry (120), coordination (138), and retained subagent (92) facades.
 The core-only orchestration facade without subagent is 390 exports. The
-`ailh-product-adapter` package owns the 38-symbol product adapter facade; six
+`ailh-product-adapter` package owns the 38-symbol product adapter facade; five
 model-tool builders are internal to it. The `ailh-workflow` package owns the
 106-symbol workflow facade; three internal durable-event/payload helpers remain
 internal.
@@ -49,7 +49,7 @@ internal.
 ## 3. Export ownership mapping
 
 This mapping is exhaustive and disjoint. The current `ailh-orchestration`
-external set is this mapping minus the product-adapter group, the six internal
+external set is this mapping minus the product-adapter group, the five internal
 product tool builders, the workflow group owned by `ailh-workflow`, the skills
 group owned by `ailh-skills`, and the two excluded internal helpers
 `handoff-request-transition` and `coordination-run-extension-events`; those
@@ -108,7 +108,7 @@ validate-agent-result validate-agent-results
 
 ### task/registry
 
-Current unique exports: 126
+Current unique exports: 125
 
 ```text
 agent-descriptor agent-descriptor-capabilities agent-descriptor-content-hash
@@ -127,7 +127,7 @@ job-manager-run-job job-manager-schedule job-manager-schedules job-output-ring
 job-result job-schedule job-schedule-due-at job-schedule-job-id job-status
 job-tool-definitions job-tool-handlers list-agent-descriptors
 make-agent-descriptor make-agent-descriptor-registry make-job-manager
-make-task-result make-task-store make-task-tool-executor make-todo-item
+make-task-result make-task-store make-todo-item
 plan-mode-p plan-mode-state planning-tool-definitions planning-tool-handlers
 project-tasks project-todos register-agent-descriptor session-goal
 set-session-goal task-assigned-agent-id task-blocked-by task-budget
@@ -261,7 +261,7 @@ workflow-version-signal-payload workflow-version-valid-p
 
 ### skills
 
-Current unique exports: 65
+Current unique exports: 64
 
 ```text
 +skill-catalog-context-key+ +skill-registry-context-key+ context-skill-catalog
@@ -269,7 +269,7 @@ context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
 inject-skill-catalog install-skill-loader install-skill-registry invalid-skill
 invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
 invalidate-skill-catalog-visibility load-skill-file load-skill-registry
-make-skill make-skill-catalog make-skill-layer make-skill-loader-executor
+make-skill make-skill-catalog make-skill-layer
 make-skill-registry render-skill-catalog render-skill-prompt resolve-skill
 select-skill select-skills skill skill-catalog skill-catalog-add-layer
 skill-catalog-find skill-catalog-for-scope skill-catalog-ids skill-catalog-injected-p
@@ -363,13 +363,13 @@ owned by the product adapter, and internal diagnostic/payload helpers.
 The architecture export-budget check parses these lists and budgets, verifies
 they are subsets of the mapping, and fails on drift.
 
-Excluded from the target facade (17 symbols, retained as internal or owned by
+Excluded from the target facade (16 symbols, retained as internal or owned by
 the corresponding module):
 
 - `protocol`: `handoff-request-transition` — internal transition helper;
   callers use `accept-handoff`, `complete-handoff`, `reject-handoff`, and
   `cancel-handoff`.
-- `task/registry`: `task-tool-definitions`, `make-task-tool-executor`,
+- `task/registry`: `task-tool-definitions`,
   `planning-tool-definitions`, `planning-tool-handlers`,
   `job-tool-definitions`, `job-tool-handlers` — model-facing tool wiring owned
   by the product adapter and internal there; core task, planning, and job store
@@ -588,7 +588,7 @@ workflow-version-valid-p
 
 ### skills
 
-Target facade budget: 59
+Target facade budget: 58
 
 ```text
 +skill-catalog-context-key+ context-skill-catalog context-skill-registry
@@ -596,7 +596,7 @@ discover-skill-files duplicate-skill duplicate-skill-id inject-skill-catalog
 install-skill-loader install-skill-registry invalid-skill
 invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
 load-skill-file load-skill-registry make-skill make-skill-catalog
-make-skill-layer make-skill-loader-executor make-skill-registry
+make-skill-layer make-skill-registry
 render-skill-catalog render-skill-prompt resolve-skill select-skill
 select-skills skill skill-catalog skill-catalog-find skill-catalog-for-scope
 skill-catalog-ids skill-catalog-layers skill-catalog-registry skill-catalog-reload
@@ -705,7 +705,7 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
 
 - the ownership mapping is exhaustive and disjoint, and the expected current
   `ailh-orchestration` external set equals the mapping minus the product
-  adapter, six internal product tool builders, workflow, skills, and excluded
+  adapter, five internal product tool builders, workflow, skills, and excluded
   internal helper groups;
 - `src/orchestration/package.lisp`, `src/workflow/package.lisp`, and
   `src/skills/package.lisp` have no duplicate `:export` entries,

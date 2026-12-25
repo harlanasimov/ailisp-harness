@@ -25,7 +25,7 @@ Related documents: [Architecture](architecture.md),
   authorization headers, MCP/LSP environment values).
 - Protected capability contracts: security manager/policy/approval/capability/
   audit, execution service/usage ledger/backend providers, and session
-  persistence/backend providers (23 protected contracts out of 55 service
+  persistence/backend providers (23 protected contracts out of 54 service
   contracts).
 - Durable sessions, audit/security decisions, capability tokens, usage ledger,
   and plugin composition metadata.

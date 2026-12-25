@@ -920,7 +920,7 @@
              "done")))
          (context (stream-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation
@@ -1043,7 +1043,7 @@
                         :request-id "req-retry")
                   "recovered")))
          (context (stream-test-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation (make-conversation
@@ -1096,7 +1096,7 @@
                         :cancel-after 1))))
          (context (stream-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation
@@ -1132,7 +1132,7 @@
                               (make-block-end 0 :text)
                               (make-stream-finish :finish-reason :aborted))))))
          (context (stream-test-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation (make-conversation
@@ -1160,7 +1160,7 @@
             (list (list :events (list (make-block-start 0 :text)
                                       (make-text-delta "truncated" :block-index 0))))))
          (context (stream-test-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation (make-conversation

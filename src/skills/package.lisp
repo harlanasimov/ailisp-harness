@@ -61,7 +61,7 @@
    #:inject-skill-catalog #:install-skill-loader #:install-skill-registry #:invalid-skill
    #:invalid-skill-descriptor #:invalid-skill-layer #:invalid-skill-selection #:load-skill-file
    #:load-skill-registry #:make-skill #:make-skill-catalog #:make-skill-layer
-   #:make-skill-loader-executor #:make-skill-registry #:render-skill-catalog #:render-skill-prompt
+   #:make-skill-registry #:render-skill-catalog #:render-skill-prompt
    #:resolve-skill #:select-skill #:select-skills #:skill
    #:skill-catalog #:skill-catalog-find #:skill-catalog-ids #:skill-catalog-layers
    #:skill-catalog-for-scope

@@ -44,7 +44,7 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-agent-protocol` | `src/agent/protocol/`, `ailh-agent-protocol.asd` | Stable agent service/protocol contracts and delegation interfaces |
 | L2 Capability domain | `ailh-agent` | `src/agent/`, `ailh-agent.asd` | Conversation/trace events, hooks/controls, bounded model/tool loop, turn/step state, protocol implementation; `:core/agent-loop` |
 | L2 Capability domain | `ailh-agent-codec` | `src/agent/codec/`, `ailh-agent-codec.asd` | Agent event/session codec contracts |
-| L2 Capability domain | `ailh-context` | `src/agent/context/`, `ailh-context.asd` | Prompt sections, scope-aware registry, workspace instructions, token budgets, compaction/spill policy, context artifacts |
+| L2 Capability domain | `ailh-context` | `src/agent/context/`, `ailh-context.asd` | Prompt sections, scope-aware registry, workspace instructions, token budgets, compaction/spill policy, artifact event bridging |
 | L2 Capability domain | `ailh-context-bridge` | `src/agent/context-bridge/`, `ailh-context-bridge.asd` | Session-log/event specializations and context governor controller; `:core/context` |
 | L2 Capability domain | `ailh-agent-lifecycle` | `src/agent/lifecycle/`, `ailh-agent-lifecycle.asd` | Agent definitions/instances/runs, registry, manager, scheduling, pause/resume, checkpoints, recovery, per-instance scopes; `:core/agent-registry`, `:core/agent-loop-manager` |
 | L2 Capability domain | `ailh-orchestration` | `src/orchestration/`, `ailh-orchestration.asd` | Task DAG/planning/jobs, coordination strategies, managed/fork subagents, orchestration records; `:core/orchestration-scheduler`, `:core/subagent-manager` |

@@ -7,20 +7,20 @@
     ("task/registry" . 120)
     ("coordination" . 138)
     ("workflow" . 106)
-    ("skills" . 59)
+    ("skills" . 58)
     ("subagent" . 92)
     ("product-adapter" . 38)))
 
 (defparameter *r401-current-export-ceiling* 482)
 
 (defparameter *r402-moved-tool-builders*
-  '("TASK-TOOL-DEFINITIONS" "MAKE-TASK-TOOL-EXECUTOR"
+  '("TASK-TOOL-DEFINITIONS"
     "PLANNING-TOOL-DEFINITIONS" "PLANNING-TOOL-HANDLERS"
     "JOB-TOOL-DEFINITIONS" "JOB-TOOL-HANDLERS"))
 
 (defparameter *r401-excluded-symbols*
   '("HANDOFF-REQUEST-TRANSITION"
-    "TASK-TOOL-DEFINITIONS" "MAKE-TASK-TOOL-EXECUTOR"
+    "TASK-TOOL-DEFINITIONS"
     "PLANNING-TOOL-DEFINITIONS" "PLANNING-TOOL-HANDLERS"
     "JOB-TOOL-DEFINITIONS" "JOB-TOOL-HANDLERS"
     "COORDINATION-RUN-EXTENSION-EVENTS"
@@ -165,7 +165,7 @@
           (is (= (length symbols) (length (remove-duplicates symbols :test #'string=)))
               "mapping group ~A must not contain duplicate symbols" key)
           (setf all-symbols (append all-symbols symbols))))
-      (is (= (length all-symbols) 702))
+      (is (= (length all-symbols) 700))
       (is (= (length all-symbols)
              (length (remove-duplicates all-symbols :test #'string=))))
       (let* ((current (%r401-current-external-symbols))
@@ -248,7 +248,7 @@
         (setf all-facade-symbols (append all-facade-symbols facade-symbols))))
     (is (= (length all-facade-symbols)
            (length (remove-duplicates all-facade-symbols :test #'string=))))
-    (is (= (length all-facade-symbols) 685))
+    (is (= (length all-facade-symbols) 684))
     (dolist (symbol *r401-excluded-symbols*)
       (is (not (member symbol all-facade-symbols :test #'string=))
           "excluded symbol ~A must not be in the approved facade" symbol))
@@ -286,10 +286,10 @@
                (sort (%r401-external-symbols :ailh-workflow) #'string<)
                (sort (getf (%r401-section facades "workflow") :symbols)
                      #'string<)))
-          (is (= (second skills-row) 59))
+          (is (= (second skills-row) 58))
           (is (= (third skills-row)
                  (cdr (assoc "skills" group-budgets :test #'string=))))
-          (is (= (length (%r401-external-symbols :ailh-skills)) 59))
+          (is (= (length (%r401-external-symbols :ailh-skills)) 58))
           (is (equal
                (sort (%r401-external-symbols :ailh-skills) #'string<)
                (sort (getf (%r401-section facades "skills") :symbols)

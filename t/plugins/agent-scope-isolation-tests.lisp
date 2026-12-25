@@ -512,7 +512,7 @@
                                :responses (list "instance-a-answer"
                                                 "instance-b-answer")))
          (manager
-           (make-agent-manager :runtime-id "isolation-lifecycle"))
+           (make-standalone-agent-manager :runtime-id "isolation-lifecycle"))
          (definition
            (make-agent-definition
             :id :isolation-worker

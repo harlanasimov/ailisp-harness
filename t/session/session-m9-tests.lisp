@@ -98,7 +98,7 @@
                                                :arguments (list :text "hi"))))
                              "done")))
          (context (event-test-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id provider-id
                             :model "test-model"
                             :system-prompt "sys"
@@ -337,7 +337,7 @@
                             :backend backend
                             :handle handle))
            (context (event-test-provider-context provider))
-           (agent (make-agent
+           (agent (make-standalone-agent
                    :context context
                    :provider-id :fake
                    :model "test-model"
@@ -693,7 +693,7 @@
                                     "done")))
            (recorder (make-recording-provider :inner inner))
            (context (event-test-provider-context recorder))
-           (agent (make-agent
+           (agent (make-standalone-agent
                    :context context
                    :provider-id :fake
                    :model "test-model"
@@ -752,7 +752,7 @@
                      (make-fixture-replay-provider loaded :id :fake))
                    (replay-context (event-test-provider-context replay-provider))
                    (replay-agent
-                     (make-agent
+                     (make-standalone-agent
                       :context replay-context
                       :provider-id :fake
                       :model "test-model"

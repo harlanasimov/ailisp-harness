@@ -4,6 +4,10 @@
   ((registry :initarg :registry :initform nil :reader agent-manager-registry)
    (agent-loop :initarg :agent-loop :initform nil
                :reader agent-manager-agent-loop)
+   (tool-registry :initarg :tool-registry :initform nil
+                  :reader agent-manager-tool-registry)
+   (tool-executor :initarg :tool-executor :initform nil
+                  :reader agent-manager-tool-executor)
    (checkpoint-store :initarg :checkpoint-store
                      :reader agent-manager-checkpoint-store)
    (definition-store :initarg :definition-store
@@ -28,6 +32,8 @@
 (defun make-agent-manager (&key
                              registry
                              agent-loop
+                             tool-registry
+                             tool-executor
                              checkpoint-store
                              definition-store
                              state-repository
@@ -96,6 +102,8 @@ explicitly provided."
     (make-instance 'agent-manager
                    :registry (or registry (make-agent-registry))
                    :agent-loop agent-loop
+                   :tool-registry tool-registry
+                   :tool-executor tool-executor
                    :checkpoint-store effective-checkpoint
                    :definition-store effective-definition
                    :state-repository effective-repository

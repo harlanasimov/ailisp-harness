@@ -4,7 +4,7 @@
 
 (defun control-test-simple-agent (&key (id-marker nil))
   (declare (ignore id-marker))
-  (make-agent :context (make-context)
+  (make-standalone-agent :context (make-context)
               :provider-id :fake
               :model "test-model"))
 

@@ -39,7 +39,7 @@
                          event-log
                          (make-message-event :message message :delivery :normal)))
                       event-log))))
-      (apply #'make-agent
+      (apply #'make-standalone-agent
              (append
               (list :context provider-context
                     :provider-id (or (getf model-policy :provider-id) :fake)
@@ -163,7 +163,7 @@
          (state-repository (make-memory-state-repository))
          (checkpoint-store (make-memory-checkpoint-store))
          (event-store (make-memory-event-store))
-         (manager (make-agent-manager
+         (manager (make-standalone-agent-manager
                    :definition-store definition-store
                    :state-repository state-repository
                    :checkpoint-store checkpoint-store
@@ -185,7 +185,7 @@
                               :instructions "Different.")))
     (let ((snapshot-id (agent-definition-snapshot-for manager definition)))
       (is (not (null snapshot-id)))
-      (let* ((reopened (make-agent-manager
+      (let* ((reopened (make-standalone-agent-manager
                         :definition-store definition-store
                         :state-repository state-repository
                         :checkpoint-store checkpoint-store))
@@ -232,7 +232,7 @@
       (m34-provider-context (list "middleware done"))
     (declare (ignore provider))
     (let* ((event-store (make-memory-event-store))
-           (manager (make-agent-manager
+           (manager (make-standalone-agent-manager
                      :event-store event-store
                      :runtime-id "m34-runner"
                      :agent-builder (m34-agent-builder provider-context)
@@ -290,7 +290,7 @@
                 (m34-provider-context (list "scheduled done"))
               (declare (ignore provider2))
               (setf scheduled-manager
-                    (make-agent-manager
+                    (make-standalone-agent-manager
                      :scheduler scheduler
                      :runtime-id "m34-scheduler"
                      :agent-builder (m34-agent-builder ctx2)))
@@ -325,7 +325,7 @@
              (state-repository (make-memory-state-repository))
              (checkpoint-store (make-memory-checkpoint-store))
              (event-store (make-memory-event-store))
-             (manager (make-agent-manager
+             (manager (make-standalone-agent-manager
                        :definition-store definition-store
                        :state-repository state-repository
                        :checkpoint-store checkpoint-store
@@ -360,7 +360,7 @@
             (is (= 2 (getf (checkpoint-payload checkpoint) :next-turn)))
             (is (not (null (getf (checkpoint-payload checkpoint) :messages)))))
           ;; New manager shares persistent stores and recovers the paused run.
-          (let ((second-manager (make-agent-manager
+          (let ((second-manager (make-standalone-agent-manager
                                  :definition-store definition-store
                                  :state-repository state-repository
                                  :checkpoint-store checkpoint-store

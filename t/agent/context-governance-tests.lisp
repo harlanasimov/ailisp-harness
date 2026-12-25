@@ -533,13 +533,13 @@
                     :pressure-threshold 0.95
                     :critical-threshold 0.99))
            (meter (make-token-meter :model "test-model" :budget budget))
-           (governor (make-context-governor
+           (governor (make-standalone-context-governor
                       :token-meter meter
                       :compaction-policy (make-compaction-policy
                                           :keep-recent-turns 1
                                           :keep-recent-tool-results 1)))
            (conversation (make-conversation :messages messages))
-           (agent (make-agent
+           (agent (make-standalone-agent
                    :context context
                    :provider-id :fake
                    :model "test-model"
@@ -579,12 +579,12 @@
          (meter (make-token-meter
                  :model "test-model"
                  :budget (make-context-budget :context-window 100000)))
-         (governor (make-context-governor
+         (governor (make-standalone-context-governor
                     :token-meter meter
                     :compaction-policy (make-compaction-policy
                                         :keep-recent-turns 0
                                         :keep-recent-events 1)))
-         (agent (make-agent
+         (agent (make-standalone-agent
                  :context context
                  :provider-id :fake
                  :model "test-model"
@@ -618,7 +618,7 @@
            (meter (make-token-meter
                    :model "test-model"
                    :budget (make-context-budget :context-window 100000)))
-           (governor (make-context-governor
+           (governor (make-standalone-context-governor
                       :token-meter meter
                       :spill-policy (make-spill-policy
                                      :max-inline-bytes 30
@@ -631,7 +631,7 @@
                                 (declare (ignore arguments execution-context))
                                 large-output))
               :permissions (list (make-tool-permission :tool-id :echo))))
-           (agent (make-agent
+           (agent (make-standalone-agent
                    :context context
                    :provider-id :fake
                    :model "test-model"

@@ -4,23 +4,26 @@
   ((token-meter :initarg :token-meter
                 :reader context-governor-token-meter)
    (compaction-policy :initarg :compaction-policy
-                      :initform (make-compaction-policy)
+                      :initform nil
                       :reader context-governor-compaction-policy)
    (spill-policy :initarg :spill-policy
-                 :initform (make-spill-policy)
+                 :initform nil
                  :reader context-governor-spill-policy)
    (content-store :initarg :content-store
-                  :initform (make-memory-content-store)
+                  :initform nil
                   :reader context-governor-content-store))
   (:documentation "Agent-side context controller combining token metering,
 compaction, overflow recovery, and oversized tool-output spill storage.
 Specializes the agent runtime context protocol for the concrete agent event log."))
 
 (defun make-context-governor (&key token-meter
-                                   (compaction-policy (make-compaction-policy))
-                                   (spill-policy (make-spill-policy))
-                                   (content-store (make-memory-content-store)))
-  "Create a validated CONTEXT-GOVERNOR."
+                                   compaction-policy
+                                   spill-policy
+                                   content-store)
+  "Create a validated CONTEXT-GOVERNOR.
+
+TOKEN-METER, COMPACTION-POLICY, SPILL-POLICY, and CONTENT-STORE are required
+injected collaborators."
   (check-type token-meter token-meter)
   (check-type compaction-policy compaction-policy)
   (check-type spill-policy spill-policy)

@@ -19,7 +19,7 @@
                   :initform nil
                   :reader subagent-tool-registry)
    (tool-executor :initarg :tool-executor
-                  :initform (make-tool-executor)
+                  :initform nil
                   :reader subagent-tool-executor)
    (max-turns :initarg :max-turns
               :initform 4
@@ -97,8 +97,8 @@
 
 (defun make-subagent (&key id provider-id model system-prompt
                            scope
-                           (tool-registry nil tool-registry-supplied-p)
-                           (tool-executor (make-tool-executor))
+                           tool-registry
+                           tool-executor
                            (max-turns 4)
                            (max-tool-calls 8)
                            temperature max-tokens
@@ -107,29 +107,25 @@
 
 MAX-TURNS bounds agent model calls (default 4). MAX-TOOL-CALLS bounds executed
 tool calls (default 8; NIL means unlimited). SCOPE optionally scopes the
-subagent and its default tool registry."
+subagent. TOOL-REGISTRY and TOOL-EXECUTOR are required injected collaborators."
   (when scope
     (unless (and (typep scope 'scope) (not (scope-disposed-p scope)))
       (error 'invalid-subagent
              :reason (format nil "Scope must be a live SCOPE, got ~S." scope))))
-  (let ((effective-tool-registry
-          (if tool-registry-supplied-p
-              tool-registry
-              (make-tool-registry :scope scope))))
-    (make-instance 'subagent
+  (make-instance 'subagent
                  :id id
                  :provider-id provider-id
                  :model model
                  :system-prompt system-prompt
                  :scope scope
-                 :tool-registry effective-tool-registry
+                 :tool-registry tool-registry
                  :tool-executor tool-executor
                  :max-turns max-turns
                  :max-tool-calls max-tool-calls
                  :temperature temperature
                  :max-tokens max-tokens
                  :retry-policy retry-policy
-                 :timeout timeout)))
+                 :timeout timeout))
 
 ;;; Isolated context and budgeted execution
 

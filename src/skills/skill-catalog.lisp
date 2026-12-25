@@ -314,7 +314,3 @@ the previous catalog instruction. Returns the current or newly appended event."
   "Register the lazy :SKILL loader definition in REGISTRY and return the result."
   (check-type catalog skill-catalog)
   (tool-registry-register registry (skill-loader-tool-definition) :scope scope))
-
-(defun make-skill-loader-executor (catalog)
-  "Create a TOOL-EXECUTOR with the lazy :SKILL handler bound to CATALOG."
-  (make-tool-executor :handlers (list :skill (skill-loader-handler catalog))))

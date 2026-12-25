@@ -97,10 +97,10 @@
          (agent-manager
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/agent-manager)))
-    (is (= 44 (length descriptor-ids)))
+    (is (= 43 (length descriptor-ids)))
     (dolist (id '(:core/agent-registry :core/agent-loop :core/agent-manager))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 29 (length (getf base :plugin-ids))))
+    (is (= 28 (length (getf base :plugin-ids))))
     (is (equal '(:core/model-gateway :core/agent-registry :core/agent-loop
                  :core/agent-manager)
                (last (getf base :plugin-ids) 4)))
@@ -123,7 +123,9 @@
                  (ailh-kernel:plugin-descriptor-factory agent-manager)))
     (is (equal '((:id :agent-registry :contract-version "1.0")
                  (:id :agent-loop :contract-version "1.0")
-                 (:id :model-gateway :contract-version "1.0"))
+                 (:id :model-gateway :contract-version "1.0")
+                 (:id :tool-registry :contract-version "1.0")
+                 (:id :tool-executor :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-required-service-injections
                 agent-manager)))
     (is (equal '((:id :agent-manager :version "1.0"))
@@ -540,6 +542,12 @@
             :runtime-id "agent-mock-loop"))
          (manager nil))
     (context-set context +diagnostics-context-key+ sink)
+    (ailh-kernel:service-registry-register
+     (kernel-service-registry kernel) :tool-registry
+     :value (make-tool-registry) :contract-version "1.0")
+    (ailh-kernel:service-registry-register
+     (kernel-service-registry kernel) :tool-executor
+     :value (make-tool-executor) :contract-version "1.0")
     (unwind-protect
          (progn
            (kernel-register-plugin kernel registry-plugin)

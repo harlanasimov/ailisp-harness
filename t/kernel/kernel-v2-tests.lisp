@@ -834,7 +834,7 @@
          (context (make-context))
          (definition (make-tool-definition :id :scoped :description "scoped"))
          (effect (scope-register scope :tool :scoped definition)))
-    (let ((agent (make-agent :context context
+    (let ((agent (make-standalone-agent :context context
                              :provider-id :fake
                              :model "test-model"
                              :scope scope)))
@@ -848,7 +848,7 @@
            (registry (make-tool-registry :definitions (list local)))
            (agent (progn
                     (tool-registry-attach-scope registry scope)
-                    (make-agent :context context
+                    (make-standalone-agent :context context
                                 :provider-id :fake
                                 :model "test-model"
                                 :scope scope
@@ -857,12 +857,12 @@
       (is (equal '(:local) (tool-registry-ids (agent-tool-registry agent)))))
     (scope-dispose scope)
     (signals invalid-agent-configuration
-      (make-agent :context context
+      (make-standalone-agent :context context
                   :provider-id :fake
                   :model "test-model"
                   :scope scope))
     (signals invalid-agent-configuration
-      (make-agent :context context
+      (make-standalone-agent :context context
                   :provider-id :fake
                   :model "test-model"
                   :scope 42)))
@@ -872,7 +872,7 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
-    (let ((subagent (make-subagent :id :worker
+    (let ((subagent (make-standalone-subagent :id :worker
                                    :provider-id :fake
                                    :model "test-model"
                                    :scope scope)))
@@ -891,11 +891,11 @@
       (is (not (scope-disposed-p scope)))
       (scope-dispose scope)
       (signals invalid-subagent
-        (make-subagent :id :worker
+        (make-standalone-subagent :id :worker
                        :provider-id :fake
                        :model "test-model"
                        :scope scope))
-      (let ((unscoped (make-subagent :id :unscoped
+      (let ((unscoped (make-standalone-subagent :id :unscoped
                                      :provider-id :fake
                                      :model "test-model")))
         (is (null (subagent-scope unscoped)))

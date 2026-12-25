@@ -786,7 +786,7 @@
               :sandbox-policy sandbox-policy
               :sandbox-backend
               (make-instance 'pipeline-fake-sandbox-backend :available-p t)))
-           (agent (make-agent :context context
+           (agent (make-standalone-agent :context context
                               :provider-id :fake
                               :model "m"
                               :conversation conversation
@@ -895,7 +895,7 @@
                                :workspace-roots (list workspace))
               :sandbox-backend (make-unavailable-sandbox-backend
                                 :reason "test unavailable")))
-           (agent (make-agent :context (make-provider-context provider)
+           (agent (make-standalone-agent :context (make-provider-context provider)
                               :provider-id :fake
                               :model "m"
                               :conversation (make-conversation
@@ -939,7 +939,7 @@
             :guards (list (lambda (info)
                             (declare (ignore info))
                             (values nil "agent guard blocked")))))
-         (agent (make-agent :context (make-provider-context provider)
+         (agent (make-standalone-agent :context (make-provider-context provider)
                             :provider-id :fake
                             :model "m"
                             :conversation (make-conversation
@@ -977,7 +977,7 @@
                             (lambda (arguments execution-context)
                               (declare (ignore arguments execution-context))
                               (error "ambiguous side effect")))))
-         (agent (make-agent :context (make-provider-context provider)
+         (agent (make-standalone-agent :context (make-provider-context provider)
                             :provider-id :fake
                             :model "m"
                             :conversation (make-conversation
@@ -1047,7 +1047,7 @@
                       (sb-thread:with-mutex (mutex)
                         (decf active))
                       (format nil "handled:~A" text))))))
-         (agent (make-agent :context (make-provider-context provider)
+         (agent (make-standalone-agent :context (make-provider-context provider)
                             :provider-id :fake
                             :model "m"
                             :conversation (make-conversation
@@ -1123,7 +1123,7 @@
                     (sb-thread:with-mutex (mutex)
                       (decf active))
                     (format nil "handled:~A" (getf arguments :text))))))
-         (agent (make-agent :context (make-provider-context provider)
+         (agent (make-standalone-agent :context (make-provider-context provider)
                             :provider-id :fake
                             :model "m"
                             :conversation (make-conversation
@@ -1173,7 +1173,7 @@
                         (format nil "exit:~D" (tool-process-result-exit-code result)))))
               :permissions (list permission)))
            (token (make-cancellation-token))
-           (agent (make-agent :context (make-provider-context provider)
+           (agent (make-standalone-agent :context (make-provider-context provider)
                               :provider-id :fake
                               :model "m"
                               :conversation (make-conversation

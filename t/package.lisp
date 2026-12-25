@@ -134,19 +134,14 @@
                 #:prune-tool-results #:compact-if-needed #:request-with-log-messages #:context-overflow-kind #:context-overflow-condition-p
                 #:context-budget-registry #:context-budget-registry-default
                 #:+workspace-instructions-context-key+ #:+context-budgets-context-key+
-                #:+context-compaction-context-key+ #:+context-spill-context-key+ #:+context-artifacts-context-key+
+                #:+context-compaction-context-key+ #:+context-spill-context-key+
                 #:prompt-registry-core-plugin #:make-prompt-registry-core-plugin
                 #:workspace-instructions-core-plugin #:make-workspace-instructions-core-plugin
                 #:workspace-instruction-loader-root #:workspace-instruction-loader-directory
                 #:workspace-instruction-loader-filenames #:workspace-instruction-loader-max-file-bytes
                 #:workspace-instruction-loader-max-total-bytes #:workspace-instruction-loader-role
                 #:context-budgets-core-plugin #:make-context-budgets-core-plugin
-                #:context-compaction-core-plugin #:make-context-compaction-core-plugin
-                #:context-artifact-service #:make-context-artifact-service
-                #:context-artifact-service-content-store #:context-artifact-service-spill-policy
-                #:context-artifact-service-spill-tool-output #:context-artifact-service-artifact-to-event
-                #:context-artifact-service-report
-                #:context-artifacts-core-plugin #:make-context-artifacts-core-plugin)
+                #:context-compaction-core-plugin #:make-context-compaction-core-plugin)
   (:import-from #:ailh-context-bridge
                 #:context-governor #:make-context-governor #:context-governor-token-meter
                 #:context-governor-compaction-policy #:context-governor-spill-policy
@@ -487,7 +482,7 @@
                 #:inject-skill-catalog #:install-skill-loader #:install-skill-registry #:invalid-skill
                 #:invalid-skill-descriptor #:invalid-skill-layer #:invalid-skill-selection #:load-skill-file
                 #:load-skill-registry #:make-skill #:make-skill-catalog #:make-skill-layer #:skill-catalog-for-scope #:skill-catalog
-                #:make-skill-loader-executor #:make-skill-registry #:render-skill-catalog #:render-skill-prompt
+                #:make-skill-registry #:render-skill-catalog #:render-skill-prompt
                 #:resolve-skill #:select-skill #:select-skills #:skill
                 #:skill-catalog-find #:skill-catalog-ids #:skill-catalog-layers #:skill-catalog-registry
                 #:skill-catalog-reload #:skill-catalog-revision #:skill-description #:skill-id

@@ -75,7 +75,10 @@
                              (session-log-model-messages log))))))
       (let* ((definition (skill-loader-tool-definition))
              (registry (make-tool-registry))
-             (executor (make-skill-loader-executor catalog)))
+             (executor
+               (make-tool-executor
+                :handlers (list :skill
+                                (ailh-skills::skill-loader-handler catalog)))))
         (is (eq :skill (tool-definition-id definition)))
         (install-skill-loader catalog registry)
         (is (eq :skill (tool-definition-id (tool-registry-find registry :skill))))
@@ -179,7 +182,9 @@
           (is (equal projection (task-projection decoded)))
           (is (equal (task-projection handle) (task-projection decoded)))))
       ;; Model tools
-      (let* ((executor (ailh-product-adapter::make-task-tool-executor store))
+      (let* ((executor
+               (make-tool-executor
+                :handlers (ailh-product-adapter::task-tool-handlers store)))
              (defs (ailh-product-adapter::task-tool-definitions))
              (by-id (lambda (id) (find id defs :key #'tool-definition-id))))
         (is (equal '(:task_create :task_update :task_query)
@@ -370,7 +375,7 @@
 (test m15-managed-subagents-fork-capacity-depth-cancel-and-messaging
   (let* ((context (orchestration-test-echo-context))
          (manager (make-subagent-manager :max-active-subagents 4 :max-depth 1))
-         (spec (make-subagent :id :worker :provider-id :echo :model "echo-model")))
+         (spec (make-standalone-subagent :id :worker :provider-id :echo :model "echo-model")))
     (is (equal '(:local :fork)
                (subagent-provider-ids (subagent-manager-providers manager))))
     (signals unknown-subagent-provider
@@ -466,7 +471,7 @@
      context
      (make-provider-registry :providers (list provider)))
     (let* ((manager (make-subagent-manager :max-active-subagents 1 :max-depth 2))
-           (spec (make-subagent :id :worker :provider-id :fake :model "test-model"))
+           (spec (make-standalone-subagent :id :worker :provider-id :fake :model "test-model"))
            (first (subagent-manager-spawn manager "first" "one" spec
                                           :parent-context context)))
       (signals subagent-capacity-exceeded
@@ -489,7 +494,7 @@
     (let* ((context (make-context))
            (provider (make-fake-provider :id :fake :responses (list "forked reply")))
            (manager (make-subagent-manager :backend backend))
-           (spec (make-subagent :id :forked-worker :provider-id :fake
+           (spec (make-standalone-subagent :id :forked-worker :provider-id :fake
                                 :model "test-model")))
       (install-provider-registry
        context
@@ -526,7 +531,7 @@
   (let* ((context (make-context))
          (provider (make-fake-provider :id :fake :responses (list '(:content "slow" :delay 0.15) "fast")))
          (manager (make-subagent-manager :max-active-subagents 4))
-         (spec (make-subagent :id :worker :provider-id :fake :model "m")))
+         (spec (make-standalone-subagent :id :worker :provider-id :fake :model "m")))
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
@@ -557,7 +562,7 @@
                      (make-workflow-step :id :second :prompt "Two {{previous}}"))))
          (factory (lambda (step prompt)
                     (declare (ignore step prompt))
-                    (make-agent :context context
+                    (make-standalone-agent :context context
                                 :provider-id :echo
                                 :model "echo-model"))))
     (let* ((result (run-workflow workflow
@@ -591,7 +596,7 @@
          (factory (lambda (step prompt)
                     (declare (ignore step prompt))
                     (incf factory-calls)
-                    (make-agent :context context
+                    (make-standalone-agent :context context
                                 :provider-id :echo
                                 :model "echo-model")))
          (workflow (make-workflow
@@ -639,7 +644,7 @@
          (factory (lambda (step prompt)
                     (declare (ignore step prompt))
                     (incf factory-calls)
-                    (make-agent :context context
+                    (make-standalone-agent :context context
                                 :provider-id :echo
                                 :model "echo-model")))
          (workflow (make-workflow

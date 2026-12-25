@@ -227,7 +227,9 @@ checkpoints, recovery) through the service contract and context binding."))
                  :required-service-injections
                  '((:id :agent-registry :contract-version "1.0")
                    (:id :agent-loop :contract-version "1.0")
-                   (:id :model-gateway :contract-version "1.0"))
+                   (:id :model-gateway :contract-version "1.0")
+                   (:id :tool-registry :contract-version "1.0")
+                   (:id :tool-executor :contract-version "1.0"))
                  :service-contracts
                  (list (list :id :agent-manager
                              :version
@@ -246,6 +248,8 @@ checkpoints, recovery) through the service contract and context binding."))
          (runtime-id (plugin-config-value plugin :runtime-id))
          (persist-p (plugin-config-value plugin :persist-p))
          (_gateway (%agent-plugin-resolve-service context :model-gateway))
+         (tool-registry (%agent-plugin-resolve-service context :tool-registry))
+         (tool-executor (%agent-plugin-resolve-service context :tool-executor))
          (persistence
            (when persist-p
              (%agent-plugin-resolve-optional-service
@@ -257,6 +261,8 @@ checkpoints, recovery) through the service contract and context binding."))
                (make-agent-manager
                 :registry registry
                 :agent-loop loop
+                :tool-registry tool-registry
+                :tool-executor tool-executor
                 :runtime-id runtime-id
                 :persistence-service persistence))))
     (declare (ignore _gateway))

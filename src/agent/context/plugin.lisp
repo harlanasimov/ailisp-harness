@@ -1,6 +1,6 @@
 (in-package #:ailh-context)
 
-;;; Context core plugins and artifact service
+;;; Context core plugins
 
 (defparameter +prompt-registry-service-contract-version+ "1.0"
   "Contract version for the :PROMPT-REGISTRY service.")
@@ -13,9 +13,6 @@
 
 (defparameter +context-compaction-service-contract-version+ "1.0"
   "Contract version for the :CONTEXT-COMPACTION and :CONTEXT-SPILL services.")
-
-(defparameter +context-artifacts-service-contract-version+ "1.0"
-  "Contract version for the :CONTEXT-ARTIFACTS service.")
 
 (defconstant +workspace-instructions-context-key+
   :ailh-context/workspace-instructions
@@ -32,10 +29,6 @@
 (defconstant +context-spill-context-key+
   :ailh-context/context-spill
   "Context key under which the compaction plugin installs its spill policy.")
-
-(defconstant +context-artifacts-context-key+
-  :ailh-context/context-artifacts
-  "Context key under which the context artifact plugin installs its service.")
 
 (defun %context-plugin-install-context-binding (context key value description)
   (let ((previous (context-get context key nil))
@@ -602,178 +595,5 @@ publishes the service through the kernel contract."))
              (context-has-p context +context-spill-context-key+)
              (eq (context-get context +context-spill-context-key+ nil)
                  spill))
-        :healthy
-        :degraded)))
-
-;;; Context artifact service and core plugin
-
-(defclass context-artifact-service ()
-  ((content-store :initarg :content-store
-                  :reader context-artifact-service-content-store)
-   (spill-policy :initarg :spill-policy
-                 :reader context-artifact-service-spill-policy))
-  (:documentation "Context artifact facade over a CONTENT-STORE and SPILL-POLICY.
-
-It creates artifact records for oversized content and converts artifacts into
-protocol artifact events without depending on a concrete content backend."))
-
-(defun make-context-artifact-service (&key content-store
-                                           (spill-policy (make-spill-policy)))
-  "Create a validated CONTEXT-ARTIFACT-SERVICE."
-  (unless (typep content-store 'content-store)
-    (error 'invalid-content-store
-           :reason (format nil "Context artifact service requires a CONTENT-STORE, got ~S."
-                           content-store)))
-  (check-type spill-policy spill-policy)
-  (make-instance 'context-artifact-service
-                 :content-store content-store
-                 :spill-policy spill-policy))
-
-(defun context-artifact-service-spill-content
-    (service content &key (kind :spill) (media-type "text/plain")
-                        policy metadata)
-  "Spill CONTENT using SERVICE's store and policy; return (values artifact observation)."
-  (check-type service context-artifact-service)
-  (spill-content (context-artifact-service-content-store service)
-                 content
-                 :kind kind
-                 :media-type media-type
-                 :policy (or policy
-                             (context-artifact-service-spill-policy service))
-                 :metadata metadata))
-
-(defun context-artifact-service-spill-tool-output
-    (service observation &key policy tool-id tool-call-id)
-  "Spill oversized tool OBSERVATION using SERVICE; return (values artifact observation)."
-  (check-type service context-artifact-service)
-  (spill-tool-output (context-artifact-service-content-store service)
-                     observation
-                     :policy (or policy
-                                 (context-artifact-service-spill-policy service))
-                     :tool-id tool-id
-                     :tool-call-id tool-call-id))
-
-(defun context-artifact-service-artifact-to-event
-    (service artifact &key source-sequence turn step metadata)
-  "Create an ARTIFACT-EVENT referencing ARTIFACT through SERVICE."
-  (check-type service context-artifact-service)
-  (artifact-to-event artifact
-                     :source-sequence source-sequence
-                     :turn turn
-                     :step step
-                     :metadata metadata))
-
-(defun context-artifact-service-report (service)
-  "Return a safe diagnostic plist describing SERVICE."
-  (check-type service context-artifact-service)
-  (let ((policy (context-artifact-service-spill-policy service)))
-    (list :content-store-type
-          (type-of (context-artifact-service-content-store service))
-          :spill-enabled-p (spill-policy-enabled-p policy)
-          :spill-max-inline-bytes (spill-policy-max-inline-bytes policy)
-          :spill-preview-bytes (spill-policy-preview-bytes policy))))
-
-(defclass context-artifacts-core-plugin (plugin)
-  ((service :initarg :service :initform nil
-            :accessor context-artifacts-plugin-service)
-   (content-store :initarg :content-store :initform nil
-                  :reader context-artifacts-plugin-content-store)
-   (spill-policy :initarg :spill-policy :initform nil
-                 :reader context-artifacts-plugin-spill-policy))
-  (:documentation "Core plugin providing the :CONTEXT-ARTIFACTS service over content and spill services."))
-
-(defun make-context-artifacts-core-plugin
-    (&key (id :core/context-artifacts)
-          (version +ailisp-harness-version+)
-          service content-store spill-policy)
-  "Create the built-in core context artifacts plugin."
-  (make-instance 'context-artifacts-core-plugin
-                 :id id
-                 :name "Core context artifacts plugin"
-                 :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
-                 :service service
-                 :content-store content-store
-                 :spill-policy spill-policy
-                 :config nil
-                 :required-service-injections
-                 '((:id :content-store :contract-version "1.0")
-                   (:id :context-spill :contract-version "1.0"))
-                 :service-contracts
-                 (list (list :id :context-artifacts
-                             :version
-                             +context-artifacts-service-contract-version+))))
-
-(defmethod plugin-initialize ((plugin context-artifacts-core-plugin) context)
-  (declare (ignore plugin context))
-  nil)
-
-(defmethod plugin-start ((plugin context-artifacts-core-plugin) context)
-  (let* ((supplied (context-artifacts-plugin-service plugin))
-         (service
-           (or supplied
-               (let ((store
-                       (or (context-artifacts-plugin-content-store plugin)
-                           (%context-plugin-resolve-service
-                            context :content-store
-                            (lambda (reason)
-                              (error 'invalid-content-store
-                                     :reason reason)))))
-                     (spill
-                       (or (context-artifacts-plugin-spill-policy plugin)
-                           (%context-plugin-resolve-service
-                            context :context-spill
-                            (lambda (reason)
-                              (error 'invalid-content-store
-                                     :reason reason))))))
-                 (make-context-artifact-service
-                  :content-store store :spill-policy spill)))))
-    (unless (typep service 'context-artifact-service)
-      (error 'invalid-content-store
-             :reason (format nil "Context artifacts plugin requires a CONTEXT-ARTIFACT-SERVICE, got ~S."
-                             service)))
-    (setf (context-artifacts-plugin-service plugin) service)
-    (%context-plugin-install-context-binding
-     context +context-artifacts-context-key+ service
-     "restore context artifact service context binding")
-    (plugin-provide-service :context-artifacts
-                            :value service
-                            :scope :singleton
-                            :contract-version
-                            +context-artifacts-service-contract-version+)
-    (diagnostics-emit context :info
-                      (format nil "Context artifacts core plugin ~S started."
-                              (plugin-id plugin))
-                      :data (append (list :plugin-id (plugin-id plugin)
-                                          :service-id :context-artifacts)
-                                    (context-artifact-service-report service)))
-    plugin))
-
-(defmethod plugin-stop ((plugin context-artifacts-core-plugin) context)
-  (let ((service (context-artifacts-plugin-service plugin)))
-    (when service
-      (when (eq (context-get context +context-artifacts-context-key+ nil)
-                service)
-        (context-remove context +context-artifacts-context-key+))
-      (diagnostics-emit context :info
-                        (format nil "Context artifacts core plugin ~S stopped."
-                                (plugin-id plugin))
-                        :data (list :plugin-id (plugin-id plugin)
-                                    :service-id :context-artifacts)))
-    (setf (context-artifacts-plugin-service plugin) nil)
-    plugin))
-
-(defmethod plugin-dispose ((plugin context-artifacts-core-plugin) context)
-  (declare (ignore context))
-  (setf (context-artifacts-plugin-service plugin) nil)
-  plugin)
-
-(defmethod plugin-health ((plugin context-artifacts-core-plugin) context)
-  (let ((service (context-artifacts-plugin-service plugin)))
-    (if (and service
-             (context-has-p context +context-artifacts-context-key+)
-             (eq (context-get context +context-artifacts-context-key+ nil)
-                 service))
         :healthy
         :degraded)))

@@ -217,8 +217,8 @@
 
 (defun make-agent (&key context provider-id model conversation system-prompt
                         scope owns-scope-p owns-context-p
-                        (tool-registry nil tool-registry-supplied-p)
-                        (tool-executor (make-tool-executor))
+                        tool-registry
+                        tool-executor
                         event-log
                         (inbox (make-agent-inbox))
                         (hooks (make-agent-hooks))
@@ -234,10 +234,10 @@
                         (retry-policy (make-retry-policy)) timeout)
   "Create and validate an AGENT.
 
-CONTEXT and PROVIDER-ID resolve the LLM provider at run time. When CONVERSATION
-is NIL a new CONVERSATION is created, optionally seeded with SYSTEM-PROMPT.
-Supplying both CONVERSATION and SYSTEM-PROMPT signals
-INVALID-AGENT-CONFIGURATION.
+CONTEXT and PROVIDER-ID resolve the LLM provider at run time. TOOL-REGISTRY and
+TOOL-EXECUTOR are required injected collaborators. When CONVERSATION is NIL a
+new CONVERSATION is created, optionally seeded with SYSTEM-PROMPT. Supplying
+both CONVERSATION and SYSTEM-PROMPT signals INVALID-AGENT-CONFIGURATION.
 
 EVENT-LOG, when supplied, resumes an existing append-only event log. A fresh
 conversation is attached to the log and its messages are derived from events;
@@ -259,11 +259,7 @@ always run sequentially."
     (unless (and (typep scope 'scope) (not (scope-disposed-p scope)))
       (error 'invalid-agent-configuration
              :reason (format nil "Scope must be a live SCOPE, got ~S." scope))))
-  (let* ((effective-tool-registry
-           (if tool-registry-supplied-p
-               tool-registry
-               (make-tool-registry :scope scope)))
-         (log (or event-log (make-session-log)))
+  (let* ((log (or event-log (make-session-log)))
          (effective-conversation
            (or conversation (make-conversation :system-prompt system-prompt)))
          (conversation-messages (conversation-messages effective-conversation))
@@ -287,7 +283,7 @@ always run sequentially."
                    :scope scope
                    :owns-scope-p owns-scope-p
                    :owns-context-p owns-context-p
-                   :tool-registry effective-tool-registry
+                   :tool-registry tool-registry
                    :tool-executor tool-executor
                    :trace (make-agent-trace :event-log log)
                    :event-log log

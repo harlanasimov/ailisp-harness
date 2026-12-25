@@ -292,7 +292,7 @@
                     :permissions (list (make-tool-permission
                                         :tool-id :secure
                                         :requires-approval-p t))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :tool-registry registry
@@ -452,7 +452,7 @@
                     :permissions (list (make-tool-permission
                                         :tool-id :secure
                                         :requires-approval-p t))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :tool-registry registry
@@ -518,7 +518,7 @@
       (control-host-cancel-subagent host "missing"))
     (let* ((handle (subagent-manager-spawn
                     manager "cancel-me" "late"
-                    (make-subagent :id :worker
+                    (make-standalone-subagent :id :worker
                                    :provider-id :echo
                                    :model "echo-model")
                     :parent-context context))

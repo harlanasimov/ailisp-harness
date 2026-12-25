@@ -110,7 +110,7 @@
 
 (test make-agent-validates-configuration
   (let* ((context (make-context))
-         (agent (make-agent :context context :provider-id :fake :model "m")))
+         (agent (make-standalone-agent :context context :provider-id :fake :model "m")))
     (is (eq context (agent-context agent)))
     (is (eq :fake (agent-provider-id agent)))
     (is (string= "m" (agent-model agent)))
@@ -125,21 +125,21 @@
     (is (null (agent-timeout agent)))
     (is (not (agent-running-p agent))))
   (signals invalid-agent-configuration
-    (make-agent :context nil :provider-id :fake :model "m"))
+    (make-standalone-agent :context nil :provider-id :fake :model "m"))
   (signals invalid-agent-configuration
-    (make-agent :context (make-context) :provider-id nil :model "m"))
+    (make-standalone-agent :context (make-context) :provider-id nil :model "m"))
   (signals invalid-agent-configuration
-    (make-agent :context (make-context) :provider-id :fake :model ""))
+    (make-standalone-agent :context (make-context) :provider-id :fake :model ""))
   (signals invalid-agent-configuration
-    (make-agent :context (make-context) :provider-id :fake :model "m" :max-turns 0))
+    (make-standalone-agent :context (make-context) :provider-id :fake :model "m" :max-turns 0))
   (signals invalid-agent-configuration
-    (make-agent :context (make-context) :provider-id :fake :model "m" :temperature -1))
+    (make-standalone-agent :context (make-context) :provider-id :fake :model "m" :temperature -1))
   (signals invalid-agent-configuration
-    (make-agent :context (make-context) :provider-id :fake :model "m" :max-tokens 0))
+    (make-standalone-agent :context (make-context) :provider-id :fake :model "m" :max-tokens 0))
   (signals invalid-agent-configuration
-    (make-agent :context (make-context) :provider-id :fake :model "m" :timeout 0))
+    (make-standalone-agent :context (make-context) :provider-id :fake :model "m" :timeout 0))
   (signals invalid-agent-configuration
-    (make-agent :context (make-context) :provider-id :fake :model "m"
+    (make-standalone-agent :context (make-context) :provider-id :fake :model "m"
                 :conversation (make-conversation)
                 :system-prompt "sys")))
 
@@ -149,7 +149,7 @@
          (conversation (make-conversation
                         :system-prompt "Be helpful"
                         :messages (list (make-user-message "hello"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :conversation conversation
@@ -202,7 +202,7 @@
                         :system-prompt "sys"
                         :messages (list (make-user-message "go"))))
          (registry (make-tool-registry :definitions (list definition)))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :conversation conversation
@@ -275,7 +275,7 @@
          (context (make-provider-context provider))
          (conversation (make-conversation
                         :messages (list (make-user-message "add"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation
@@ -316,7 +316,7 @@
          (context (make-provider-context provider))
          (conversation (make-conversation
                         :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation
@@ -347,7 +347,7 @@
          (context (make-provider-context provider))
          (conversation (make-conversation
                         :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation))
@@ -384,7 +384,7 @@
          (context (make-provider-context provider))
          (conversation (make-conversation
                         :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation
@@ -409,7 +409,7 @@
          (context (make-provider-context provider))
          (conversation (make-conversation
                         :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation
@@ -440,7 +440,7 @@
          (context (make-provider-context provider))
          (conversation (make-conversation
                         :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation
@@ -461,7 +461,7 @@
          (context (make-provider-context provider))
          (conversation (make-conversation
                         :messages (list (make-user-message "hi"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation)))
@@ -486,7 +486,7 @@
   (let* ((context (make-context))
          (conversation (make-conversation
                         :messages (list (make-user-message "hi"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation)))
@@ -501,7 +501,7 @@
          (context (make-provider-context provider))
          (conversation (make-conversation
                         :messages (list (make-user-message "one"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation conversation))
@@ -521,7 +521,7 @@
   (signals type-error (run-agent :not-an-agent))
   (let* ((provider (make-fake-provider :id :fake :responses (list "ok")))
          (context (make-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "m"
                             :conversation (make-conversation
@@ -529,7 +529,7 @@
     (signals invalid-agent-configuration (run-agent agent :max-turns 0)))
   (let* ((provider (make-instance 'reentrant-provider :id :reentrant))
          (context (make-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :reentrant
                             :model "test-model"
                             :conversation (make-conversation

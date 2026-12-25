@@ -200,7 +200,7 @@
                              "done")))
          (context (event-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :conversation conversation
@@ -265,7 +265,7 @@
             :responses (list (list :kind :transient :message "again") "recovered")))
          (context (event-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "hi"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :conversation conversation
@@ -313,7 +313,7 @@
                                            :message "bad key"))))
          (context (event-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "hi"))))
-         (agent (make-agent :context context :provider-id :fake :model "test-model"
+         (agent (make-standalone-agent :context context :provider-id :fake :model "test-model"
                             :conversation conversation)))
     (signals provider-authentication-error (run-agent agent))
     (is (equal '(:user)
@@ -349,7 +349,7 @@
                                        :responses (list "must not appear" "second")))
          (context (event-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "hi"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :conversation conversation
@@ -447,7 +447,7 @@
                                                :arguments (list :text "hi"))))
                              "done")))
          (context (event-test-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :system-prompt "sys"
@@ -495,7 +495,7 @@
                     :responses (list (list :kind :transient :message "again")
                                      "done")))
          (context (event-test-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :system-prompt "sys"
@@ -532,7 +532,7 @@
   (let* ((provider (make-fake-provider :id :fake :responses (list "done")))
          (context (event-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "start"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :conversation conversation))
@@ -558,7 +558,7 @@
   (let* ((provider (make-fake-provider :id :fake :responses (list "first" "second")))
          (context (event-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "start"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :conversation conversation)))
@@ -614,7 +614,7 @@
                                                :arguments (list :text "hi"))))
                              "done")))
          (context (event-test-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :system-prompt "sys"
@@ -675,7 +675,7 @@
                                                :arguments (list :text "hi"))))
                              "done")))
          (context (event-test-provider-context provider))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :system-prompt "sys"
@@ -761,7 +761,7 @@
          (provider (make-fake-provider :id :fake :stream-responses (list "streamed")))
          (context (event-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "go"))))
-         (agent (make-agent :context context
+         (agent (make-standalone-agent :context context
                             :provider-id :fake
                             :model "test-model"
                             :conversation conversation
@@ -795,7 +795,7 @@
 (test agent-resumes-from-existing-event-log
   (let* ((first-provider (make-fake-provider :id :fake :responses (list "first")))
          (first-context (event-test-provider-context first-provider))
-         (first-agent (make-agent :context first-context
+         (first-agent (make-standalone-agent :context first-context
                                   :provider-id :fake
                                   :model "test-model"
                                   :system-prompt "sys"))
@@ -808,7 +808,7 @@
     (setf log (agent-event-log first-agent))
     (let* ((second-provider (make-fake-provider :id :fake :responses (list "second")))
            (second-context (event-test-provider-context second-provider))
-           (second-agent (make-agent :context second-context
+           (second-agent (make-standalone-agent :context second-context
                                      :provider-id :fake
                                      :model "test-model"
                                      :event-log log)))

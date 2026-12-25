@@ -121,8 +121,9 @@
                                     pause-check checkpoint-function)
   "Build the default runtime for INSTANCE and RUN.
 
-Uses MANAGER's :AGENT-LOOP service when installed, otherwise falls back to the
-concrete MAKE-AGENT compatibility path."
+Uses MANAGER's :AGENT-LOOP service when installed, otherwise builds through
+the default AGENT-LOOP path. MANAGER's explicit tool registry and executor are
+passed to the constructed runtime."
   (let* ((instance-scope (ensure-agent-instance-scope instance))
          (instance-context (or (agent-instance-runtime-context instance)
                                (make-context)))
@@ -160,6 +161,10 @@ concrete MAKE-AGENT compatibility path."
                    :provider-id effective-provider
                    :model effective-model
                    :conversation conversation
+                   :tool-registry (and manager
+                                      (agent-manager-tool-registry manager))
+                   :tool-executor (and manager
+                                      (agent-manager-tool-executor manager))
                    :event-log log
                    :max-turns (or max-turns
                                   (max 1 (agent-run-remaining-turns run)))

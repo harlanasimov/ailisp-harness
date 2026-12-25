@@ -718,7 +718,7 @@
            (context (security-provider-context provider))
            (conversation (make-conversation
                           :messages (list (make-user-message "read it"))))
-           (agent (make-agent :context context
+           (agent (make-standalone-agent :context context
                               :provider-id :fake
                               :model "test-model"
                               :conversation conversation
@@ -772,7 +772,7 @@
            (context (security-provider-context provider))
            (conversation (make-conversation
                           :messages (list (make-user-message "read it"))))
-           (agent (make-agent :context context
+           (agent (make-standalone-agent :context context
                               :provider-id :fake
                               :model "test-model"
                               :conversation conversation

@@ -460,7 +460,7 @@
          (factory
            (lambda (step prompt)
              (push (list step prompt) factory-calls)
-             (let ((agent (make-agent :context context
+             (let ((agent (make-standalone-agent :context context
                                       :provider-id :echo
                                       :model "echo-model"
                                       :system-prompt "sys")))
@@ -518,7 +518,7 @@
                                (lambda (step prompt)
                                  (declare (ignore step prompt))
                                  (incf factory-calls)
-                                 (make-agent :context context
+                                 (make-standalone-agent :context context
                                              :provider-id :echo
                                              :model "echo-model")))))
     (is (eq :error (workflow-run-result-stop-reason result)))
@@ -543,7 +543,7 @@
                                :agent-factory
                                (lambda (step prompt)
                                  (declare (ignore step prompt))
-                                 (make-agent :context context
+                                 (make-standalone-agent :context context
                                              :provider-id :echo
                                              :model "echo-model")))))
     (is (eq :error (workflow-run-result-stop-reason result)))
@@ -565,7 +565,7 @@
                                :agent-factory
                                (lambda (step prompt)
                                  (declare (ignore step prompt))
-                                 (make-agent :context context
+                                 (make-standalone-agent :context context
                                              :provider-id :echo
                                              :model "echo-model"))
                                :skill-registry registry)))
@@ -589,7 +589,7 @@
                     :agent-factory
                     (lambda (step prompt)
                       (declare (ignore step prompt))
-                      (make-agent :context context
+                      (make-standalone-agent :context context
                                   :provider-id :fake
                                   :model "test-model"))))))
     (is (eq :error (workflow-run-result-stop-reason result)))
@@ -612,7 +612,7 @@
       (run-workflow workflow :agent-factory
                     (lambda (step prompt)
                       (declare (ignore step prompt))
-                      (make-agent :context context
+                      (make-standalone-agent :context context
                                   :provider-id :echo
                                   :model "echo-model"))
                     :input 42))
@@ -620,7 +620,7 @@
       (run-workflow workflow :agent-factory
                     (lambda (step prompt)
                       (declare (ignore step prompt))
-                      (make-agent :context context
+                      (make-standalone-agent :context context
                                   :provider-id :echo
                                   :model "echo-model"))
                     :skill-registry 42))))
@@ -655,7 +655,7 @@
                     :agent-factory
                     (lambda (step prompt)
                       (declare (ignore step prompt))
-                      (let ((agent (make-agent
+                      (let ((agent (make-standalone-agent
                                     :context context
                                     :provider-id :fake
                                     :model "test-model"
@@ -677,7 +677,7 @@
 ;;; Subagents
 
 (test subagent-config-validation-and-isolation
-  (let ((subagent (make-subagent :id :worker
+  (let ((subagent (make-standalone-subagent :id :worker
                                  :provider-id :fake
                                  :model "test-model")))
     (is (eq :worker (subagent-id subagent)))
@@ -692,7 +692,7 @@
     (is (null (subagent-max-tokens subagent)))
     (is (typep (subagent-retry-policy subagent) 'retry-policy))
     (is (null (subagent-timeout subagent))))
-  (let ((subagent (make-subagent :id :configured
+  (let ((subagent (make-standalone-subagent :id :configured
                                  :provider-id :fake
                                  :model "m"
                                  :system-prompt "sys"
@@ -707,37 +707,37 @@
     (is (= 0.2 (subagent-temperature subagent)))
     (is (= 32 (subagent-max-tokens subagent)))
     (is (= 1.5 (subagent-timeout subagent))))
-  (let ((unlimited (make-subagent :id :unlimited
+  (let ((unlimited (make-standalone-subagent :id :unlimited
                                   :provider-id :fake
                                   :model "m"
                                   :max-tool-calls nil)))
     (is (null (subagent-max-tool-calls unlimited))))
-  (signals invalid-subagent (make-subagent :id nil :provider-id :fake :model "m"))
-  (signals invalid-subagent (make-subagent :id :x :provider-id nil :model "m"))
-  (signals invalid-subagent (make-subagent :id :x :provider-id :fake :model ""))
-  (signals invalid-subagent (make-subagent :id :x :provider-id :fake :model 42))
+  (signals invalid-subagent (make-standalone-subagent :id nil :provider-id :fake :model "m"))
+  (signals invalid-subagent (make-standalone-subagent :id :x :provider-id nil :model "m"))
+  (signals invalid-subagent (make-standalone-subagent :id :x :provider-id :fake :model ""))
+  (signals invalid-subagent (make-standalone-subagent :id :x :provider-id :fake :model 42))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :system-prompt 42))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :system-prompt 42))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :tool-registry 42))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :tool-registry 42))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :tool-executor 42))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :tool-executor 42))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :max-turns 0))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :max-turns 0))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :max-turns :many))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :max-turns :many))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :max-tool-calls -1))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :max-tool-calls -1))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :max-tool-calls :many))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :max-tool-calls :many))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :temperature -0.1))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :temperature -0.1))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :max-tokens 0))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :max-tokens 0))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :retry-policy 42))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :retry-policy 42))
   (signals invalid-subagent
-    (make-subagent :id :x :provider-id :fake :model "m" :timeout 0))
+    (make-standalone-subagent :id :x :provider-id :fake :model "m" :timeout 0))
   (let* ((provider (make-instance 'orchestration-echo-provider :id :echo))
          (parent (make-context))
          (child (make-isolated-subagent-context parent)))
@@ -774,7 +774,7 @@
          (definition (orchestration-test-echo-definition))
          (executor (orchestration-test-echo-executor))
          (registry (make-tool-registry :definitions (list definition)))
-         (subagent (make-subagent :id :worker
+         (subagent (make-standalone-subagent :id :worker
                                   :provider-id :fake
                                   :model "test-model"
                                   :system-prompt "sys"
@@ -818,7 +818,7 @@
          (parent (make-context))
          (registry (make-tool-registry
                     :definitions (list (orchestration-test-echo-definition))))
-         (subagent (make-subagent :id :budgeted
+         (subagent (make-standalone-subagent :id :budgeted
                                   :provider-id :fake
                                   :model "test-model"
                                   :tool-registry registry
@@ -857,7 +857,7 @@
          (parent (make-context))
          (registry (make-tool-registry
                     :definitions (list (orchestration-test-echo-definition))))
-         (subagent (make-subagent :id :turn-budgeted
+         (subagent (make-standalone-subagent :id :turn-budgeted
                                   :provider-id :fake
                                   :model "test-model"
                                   :tool-registry registry
@@ -880,7 +880,7 @@
                     :id :fake
                     :responses (list (list :kind :authentication :message "bad key"))))
          (parent (make-context))
-         (subagent (make-subagent :id :failing
+         (subagent (make-standalone-subagent :id :failing
                                   :provider-id :fake
                                   :model "test-model")))
     (install-provider-registry
@@ -929,7 +929,7 @@
          (parent (make-context))
          (registry (make-tool-registry
                     :definitions (list (orchestration-test-echo-definition))))
-         (subagent (make-subagent :id :batch-worker
+         (subagent (make-standalone-subagent :id :batch-worker
                                   :provider-id :fake
                                   :model "test-model"
                                   :tool-registry registry
@@ -962,12 +962,12 @@
                      (context-provider-registry second-context)))))))
   (signals invalid-subagent-execution
     (run-subagent-tasks (make-context)
-                        (make-subagent :id :x :provider-id :fake :model "m")
+                        (make-standalone-subagent :id :x :provider-id :fake :model "m")
                         "not-a-list"))
   (signals invalid-subagent-execution
     (run-subagent-tasks (make-context)
-                        (make-subagent :id :x :provider-id :fake :model "m")
+                        (make-standalone-subagent :id :x :provider-id :fake :model "m")
                         (list "ok" 42)))
   (is (null (run-subagent-tasks (make-context)
-                                (make-subagent :id :x :provider-id :fake :model "m")
+                                (make-standalone-subagent :id :x :provider-id :fake :model "m")
                                 '()))))

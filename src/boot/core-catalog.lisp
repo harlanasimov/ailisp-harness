@@ -75,14 +75,6 @@ the :BUILT-IN source type."
                :service-contracts
                '((:id :context-compaction :version "1.0")
                  (:id :context-spill :version "1.0")))
-     (manifest :core/context-artifacts
-               "AILH-CONTEXT:MAKE-CONTEXT-ARTIFACTS-CORE-PLUGIN"
-               "Built-in core context artifact event and spill plugin."
-               :system "ailh-context"
-               :service-contracts '((:id :context-artifacts :version "1.0"))
-               :required-service-injections
-               '((:id :content-store :contract-version "1.0")
-                 (:id :context-spill :contract-version "1.0")))
      (manifest :core/context
                "AILH-CONTEXT-BRIDGE:MAKE-CONTEXT-CORE-PLUGIN"
                "Built-in core context controller plugin."
@@ -379,13 +371,16 @@ the :BUILT-IN source type."
                "Built-in core agent manager/lifecycle plugin."
                :system "ailh-agent-lifecycle"
                :depends-on '(:core/model-gateway :core/agent-registry
-                             :core/agent-loop)
+                             :core/agent-loop :core/tool-registry
+                             :core/tool-executor)
                :runtime-config-bindings
                '((:config-key :runtime-id :source :runtime-id))
                :required-service-injections
                '((:id :agent-registry :contract-version "1.0")
                  (:id :agent-loop :contract-version "1.0")
-                 (:id :model-gateway :contract-version "1.0"))
+                 (:id :model-gateway :contract-version "1.0")
+                 (:id :tool-registry :contract-version "1.0")
+                 (:id :tool-executor :contract-version "1.0"))
                :service-contracts '((:id :agent-manager :version "1.0")))
      (manifest :core/observability
                "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"

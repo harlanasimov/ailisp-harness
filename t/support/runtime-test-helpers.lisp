@@ -268,6 +268,8 @@ LSP-SERVERS are supplied."
                   :registry (and (typep registry 'ailh-agent-lifecycle:agent-registry)
                                  registry)
                   :agent-loop effective-agent-loop
+                  :tool-registry tool-registry
+                  :tool-executor tool-executor
                   :runtime-id (runtime-config-id config)
                   :persistence-service persistence-service))))
          (skill-layers

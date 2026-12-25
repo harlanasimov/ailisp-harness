@@ -65,7 +65,6 @@ Dependencies are service IDs.
 | `:context-budgets` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-budgets` / — | `:ailh-context/context-budgets` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
 | `:context-compaction` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-compaction` / — | `:ailh-context/context-compaction` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
 | `:context-spill` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-compaction` / — | `:ailh-context/context-spill` | — / — | No | `ailh-context-bridge`, `ailh-runtime` (`C`) |
-| `:context-artifacts` | `1.0` active | `ailh-context` / `ailh-context` | `:core/context-artifacts` / — | `:ailh-context/context-artifacts` | `:content-store`, `:context-spill` / — | No | — |
 | `:content-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/content-store` / — | `:ailh-content/content-store` | `:content-store-backend` / — | No | `ailh-application`, `ailh-builtins`, `ailh-context`, `ailh-context-bridge`, `ailh-runtime` (`C`) |
 | `:content-store-backend` | `1.0` active | `ailh-content` / `ailh-content` | `:provider/content-memory`, `:provider/content-file` / — | — | — / — | No | provider-only replacement contract |
 | `:attachment-store` | `1.0` active | `ailh-content` / `ailh-content` | `:core/attachment-store` / — | `:ailh-content/attachment-store` | `:attachment-store-backend` / — | No | `ailh-application`, `ailh-builtins`, `ailh-context`, `ailh-runtime` (`C`) |
@@ -97,7 +96,7 @@ Dependencies are service IDs.
 | `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | `:ailh-llm/provider-registry` | — / — | No | `ailh-application`, `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime` (`C`) |
 | `:agent-registry` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-registry` / — | `:ailh-agent-lifecycle/agent-registry` | — / — | No | `ailh-runtime` (`C`) |
 | `:agent-loop` | `1.0` active | `ailh-agent` / `ailh-agent` | `:core/agent-loop` / — | `:ailh-agent/agent-loop` | — / — | No | `ailh-agent-lifecycle`, `ailh-runtime` (`C`) |
-| `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:ailh-runtime/agent-manager` | `:agent-registry`, `:agent-loop`, `:model-gateway` / `:persistence-service` | No | `ailh-runtime` (`C`) |
+| `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:ailh-runtime/agent-manager` | `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` / `:persistence-service` | No | `ailh-runtime` (`C`) |
 | `:context-controller` | `1.0` active | `ailh-agent-protocol` / `ailh-agent-protocol` | `:core/context` / `ailh-context-bridge` | `:ailh-context/context-controller` | `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` / — | No | `ailh-agent`, `ailh-runtime` (`C`) |
 | `:session-persistence` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/service` | `:session-backend-provider` / `:persistence-service` | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-observability`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime`, `ailh-skills`, `ailh-workflow` (`C`) |
 | `:session-backend` | `1.0` active | `ailh-session` / `ailh-session` | `:core/session` / — | `:ailh-session/backend` | `:session-backend-provider` / — | Yes (`:session-persistence`) | `ailh-application`, `ailh-control`, `ailh-orchestration`, `ailh-product-adapter`, `ailh-runtime` (`C`) |
@@ -139,7 +138,6 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/workspace-instructions` (`ailh-context`) | `:core-base`, `:core-context` | `:workspace-instructions`, context `:ailh-context/workspace-instructions` | `:root`, `:directory`, `:filenames`, `:max-file-bytes`, `:max-total-bytes`, `:role` |
 | `:core/context-budgets` (`ailh-context`) | `:core-base`, `:core-context` | `:context-budgets`, context `:ailh-context/context-budgets` | `:context-window`, `:output-reserve`, `:pressure-threshold`, `:critical-threshold` |
 | `:core/context-compaction` (`ailh-context`) | `:core-base`, `:core-context` | `:context-compaction`, `:context-spill`, context keys `:ailh-context/context-compaction` and `:ailh-context/context-spill` | `:keep-recent-turns`, `:keep-recent-events`, `:prune-tool-results-p`, `:keep-recent-tool-results`, `:max-summary-chars`, `:summary-prefix`, `:spill-max-inline-bytes`, `:spill-preview-bytes`, `:spill-enabled-p` |
-| `:core/context-artifacts` (`ailh-context`) | `:core-base`, `:core-context` | `:context-artifacts`, context `:ailh-context/context-artifacts` | — (requires `:content-store` and `:context-spill` services) |
 | `:core/context` (`ailh-context-bridge`) | `:core-base`, `:core-context` | `:context-controller`, context `:ailh-context/context-controller` | `:model` (required `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` services; provides per-agent controllers through `context-controller-for-run`) |
 | `:core/model-gateway` (`ailh-llm`) | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry`, context keys `:ailh-llm/model-gateway` and `:ailh-llm/provider-registry` | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
 | `:provider/deepseek`, `:provider/openai-compatible` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection) | provider id/base URL/endpoint/model/timeouts/credential env/default max tokens/replace-provider and API-specific keys |
@@ -163,7 +161,7 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/lsp` (`ailh-integrations`) | `:core-integrations` | `:lsp-manager`, context `:ailh-integrations/lsp-manager`; root-scoped LSP tool contributions | `:servers`, `:start-p` |
 | `:core/agent-registry` (`ailh-agent-lifecycle`) | `:core-base` | `:agent-registry`, context `:ailh-agent-lifecycle/agent-registry` | — |
 | `:core/agent-loop` (`ailh-agent`) | `:core-base` | `:agent-loop`, context `:ailh-agent/agent-loop`, `agent-loop`/`default-agent-loop` protocol service | `:default-max-turns` |
-| `:core/agent-manager` (`ailh-agent-lifecycle`) | `:core-base` | `:agent-manager`, context `:ailh-runtime/agent-manager`; lifecycle/pause/resume/checkpoint/recovery operations | `:runtime-id`, `:persist-p` |
+| `:core/agent-manager` (`ailh-agent-lifecycle`) | `:core-base` | `:agent-manager`, context `:ailh-runtime/agent-manager`; lifecycle/pause/resume/checkpoint/recovery operations | `:runtime-id`, `:persist-p` (requires `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` services) |
 
 Built-in core plugins are activated through the bootstrap host core catalog and
 profile bundles. `:core-base` composes the default storage, session,
@@ -177,7 +175,7 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
 The core catalog contains 44 built-in descriptors and the service contract
-inventory contains 55 contracts (55 active, 0 reserved, 0 planned), including
+inventory contains 54 contracts (54 active, 0 reserved, 0 planned), including
 23 protected contracts (security, policy, approval, capability, audit,
 execution service, execution usage ledger, execution backend providers, and
 session/persistence). Plugin scopes dispose context bindings, backend
