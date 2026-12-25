@@ -409,6 +409,7 @@
    #:runtime-plugin-skill-layers
    #:runtime-plugin-workflow-directories
    #:make-runtime-mcp-sampling-handler
+   #:runtime-plugin-config-values
    ;; M23 orchestration runtime
    #:runtime-skill-catalog
    #:runtime-workflow-registry

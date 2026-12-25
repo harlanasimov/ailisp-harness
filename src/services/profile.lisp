@@ -297,7 +297,8 @@ directory is available."
                    plugin-tree runtime-config-object
                    :context context
                    :provider-id provider-id
-                   :model model)))
+                   :model model
+                   :core-catalog (bootstrap-host-core-catalog boot-host))))
             (bootstrap-adopt-plugin-tree boot-host activation-tree)
             (if (or (not explicit-plugin-tree-p) start-plugins)
                 (bootstrap-activate-plugin-tree

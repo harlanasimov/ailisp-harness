@@ -33,6 +33,12 @@ new generation and resets the journal header."))
                  :directory (%canonical-store-directory directory)
                  :checksum-p checksum-p))
 
+(defun make-session-backend-for-directory (directory)
+  "Create a file session backend for DIRECTORY, or a memory backend when NIL."
+  (if directory
+      (make-file-session-backend :directory directory)
+      (make-memory-session-backend)))
+
 (defun %file-directory (backend)
   (file-session-backend-directory backend))
 

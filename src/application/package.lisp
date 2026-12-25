@@ -4,8 +4,7 @@
                 #:make-completion-request)
   (:import-from #:ailh-session
                 #:session-backend
-                #:make-memory-session-backend
-                #:make-file-session-backend
+                #:make-session-backend-for-directory
                 #:open-session-handle
                 #:session-handle-close
                 #:project-session-handle

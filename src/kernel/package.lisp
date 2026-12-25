@@ -164,6 +164,7 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-descriptor-permissions
    #:plugin-descriptor-required-service-injections
    #:plugin-descriptor-optional-service-injections
+   #:plugin-descriptor-metadata
    #:plugin-descriptor-compatibility-report
    #:validate-plugin-descriptor-compatibility
    #:plugin-bundle-report

@@ -1464,6 +1464,88 @@
          :profile-path profile :base-directory directory
          :schema-domain :profile)))))
 
+(test descriptor-runtime-config-metadata-composes-row-defaults-and-variants
+  (let* ((memory
+           (ailh-kernel:make-plugin-descriptor
+            :id :probe/memory
+            :system "probe"
+            :factory "PROBE:FACTORY"
+            :source-type :built-in
+            :metadata
+            '(:runtime-config
+              (:variant (:source :probe-directory :plugin-id :probe/file)
+               :bindings ((:config-key :label :constant "memory"))))))
+         (file
+           (ailh-kernel:make-plugin-descriptor
+            :id :probe/file
+            :system "probe"
+            :factory "PROBE:FACTORY"
+            :source-type :built-in
+            :metadata
+            '(:runtime-config
+              (:bindings ((:config-key :directory :source :probe-directory)
+                          (:config-key :max-items :source :probe-max-items)
+                          (:config-key :optional :source :probe-optional
+                           :omit-nil t)
+                          (:config-key :label :constant "file"))))))
+         (descriptors (list memory file))
+         (resolver
+           (lambda (plugin-id)
+             (find plugin-id descriptors
+                   :key #'ailh-kernel:plugin-descriptor-id :test #'eq)))
+         (tree
+           (list :rows
+                 (list (list :id :probe :plugin :probe/memory
+                             :config (list :max-items 99))
+                       (list :id :probe-disabled :plugin :probe/memory
+                             :disabled t :config (list :explicit t)))
+                 :trusted-plugins nil)))
+    (flet ((compose (values)
+             (ailh-boot:compose-plugin-tree-config-defaults
+              tree values :descriptor-resolver resolver))
+           (has-key-p (plist key)
+             (loop for (candidate nil) on plist by #'cddr
+                   thereis (eq candidate key))))
+      (let* ((file-tree
+               (compose '(:probe-directory "/tmp/probe/"
+                          :probe-max-items 7
+                          :probe-optional nil)))
+             (file-row
+               (ailh-boot:bootstrap-plugin-tree-find-row file-tree :probe)))
+        (is (eq :probe/file (getf file-row :plugin)))
+        (is (equal "/tmp/probe/"
+                   (getf (getf file-row :config) :directory)))
+        (is (= 99 (getf (getf file-row :config) :max-items)))
+        (is (equal "file" (getf (getf file-row :config) :label)))
+        (is (not (has-key-p (getf file-row :config) :optional))))
+      (let* ((memory-tree
+               (compose '(:probe-max-items 7 :probe-optional :present)))
+             (memory-row
+               (ailh-boot:bootstrap-plugin-tree-find-row memory-tree :probe))
+             (disabled-row
+               (ailh-boot:bootstrap-plugin-tree-find-row
+                memory-tree :probe-disabled)))
+        (is (eq :probe/memory (getf memory-row :plugin)))
+        (is (equal "memory" (getf (getf memory-row :config) :label)))
+        (is (not (has-key-p (getf memory-row :config) :directory)))
+        (is (eq :probe/memory (getf disabled-row :plugin)))
+        (is (equal (list :explicit t) (getf disabled-row :config)))))
+    (signals ailh-boot:invalid-core-plugin-catalog
+      (ailh-boot:compose-plugin-tree-config-defaults
+       (list :rows (list (list :id :bad :plugin :probe/bad)))
+       nil
+       :descriptor-resolver
+       (lambda (plugin-id)
+         (declare (ignore plugin-id))
+         (ailh-kernel:make-plugin-descriptor
+          :id :probe/bad
+          :system "probe"
+          :factory "PROBE:FACTORY"
+          :source-type :built-in
+          :metadata
+          '(:runtime-config
+            (:bindings ((:config-key :missing-source))))))))))
+
 (test shipped-profile-examples-use-plugin-tree-only
   (let* ((root (asdf:system-source-directory "ailh"))
          (migrated-examples

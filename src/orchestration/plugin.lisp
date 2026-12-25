@@ -43,7 +43,7 @@
                                                   :session-persistence)))
     (if (typep service 'session-service)
         (session-service-backend service)
-        (make-memory-session-backend))))
+        (make-session-backend-for-directory nil))))
 
 (defun %orchestration-plugin-quiesce-subagents (manager)
   (when manager
@@ -210,9 +210,15 @@ cleanup, and quiesces active managed subagents on stop."))
     (&key (id :core/subagent-manager)
           (version +ailisp-harness-version+)
           manager providers backend
+          (session-directory nil session-directory-supplied-p)
           (max-active-subagents nil max-active-subagents-supplied-p)
           (max-depth nil max-depth-supplied-p))
-  "Create the built-in core subagent manager plugin."
+  "Create the built-in core subagent manager plugin.
+
+When :BACKEND is NIL and :SESSION-DIRECTORY is supplied, the plugin builds a
+file session backend for a non-NIL directory or a memory backend for NIL.
+Without either, plugin start resolves the optional :SESSION-PERSISTENCE
+service or falls back to memory."
   (when (and manager (not (typep manager 'subagent-manager)))
     (error 'invalid-subagent
            :reason (format nil "Subagent manager plugin requires a SUBAGENT-MANAGER, got ~S."
@@ -221,31 +227,42 @@ cleanup, and quiesces active managed subagents on stop."))
     (error 'invalid-subagent
            :reason (format nil "Subagent manager plugin providers must be a list, got ~S."
                            providers)))
-  (when (and backend (not (typep backend 'session-backend)))
+  (when (and session-directory
+             (not (or (stringp session-directory)
+                      (pathnamep session-directory))))
     (error 'invalid-subagent
-           :reason (format nil "Subagent manager plugin backend must be a SESSION-BACKEND, got ~S."
-                           backend)))
-  (make-instance 'subagent-manager-core-plugin
-                 :id id
-                 :name "Core subagent manager plugin"
-                 :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
-                 :manager manager
-                 :providers providers
-                 :backend backend
-                 :permissions '(:session-persistence)
-                 :optional-service-injections
-                 '((:id :session-persistence :contract-version "1.0"))
-                 :config
-                 (list :max-active-subagents
-                       (if max-active-subagents-supplied-p
-                           max-active-subagents 4)
-                       :max-depth (if max-depth-supplied-p max-depth 2))
-                 :service-contracts
-                 (list (list :id :subagent-manager
-                             :version
-                             +subagent-manager-service-contract-version+))))
+           :reason (format nil "Subagent manager plugin session directory must be NIL, a string, or a pathname, got ~S."
+                           session-directory)))
+  (let ((effective-backend
+          (or backend
+              (when session-directory-supplied-p
+                (make-session-backend-for-directory session-directory)))))
+    (when (and effective-backend
+               (not (typep effective-backend 'session-backend)))
+      (error 'invalid-subagent
+             :reason (format nil "Subagent manager plugin backend must be a SESSION-BACKEND, got ~S."
+                             effective-backend)))
+    (make-instance 'subagent-manager-core-plugin
+                   :id id
+                   :name "Core subagent manager plugin"
+                   :version version
+                   :runtime-min-version +ailisp-harness-version+
+                   :manifest-version 1
+                   :manager manager
+                   :providers providers
+                   :backend effective-backend
+                   :permissions '(:session-persistence)
+                   :optional-service-injections
+                   '((:id :session-persistence :contract-version "1.0"))
+                   :config
+                   (list :max-active-subagents
+                         (if max-active-subagents-supplied-p
+                             max-active-subagents 4)
+                         :max-depth (if max-depth-supplied-p max-depth 2))
+                   :service-contracts
+                   (list (list :id :subagent-manager
+                               :version
+                               +subagent-manager-service-contract-version+)))))
 
 (defmethod plugin-initialize ((plugin subagent-manager-core-plugin) context)
   (declare (ignore plugin context))

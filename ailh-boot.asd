@@ -9,9 +9,11 @@
   :components (
    (:file "package")
    (:file "conditions")
+   (:file "core-bundles")
    (:file "core-catalog")
    (:file "service-protection")
    (:file "plugin-tree")
+   (:file "plugin-config")
    (:file "host")
    (:file "diagnostics")
    (:file "composition")

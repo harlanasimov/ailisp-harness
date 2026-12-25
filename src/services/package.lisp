@@ -44,6 +44,8 @@
                 #:default-core-plugin-catalog
                 #:core-plugin-catalog-descriptors
                 #:core-plugin-catalog-plugin-ids
+                #:core-plugin-catalog-find-descriptor
+                #:compose-plugin-tree-config-defaults
                 #:bootstrap-redact-profile-values)
   (:import-from #:ailh-platform
                 #:platform-sleep
@@ -144,6 +146,7 @@
                 #:runtime-plugin-skill-layers
                 #:runtime-plugin-workflow-directories
                 #:make-runtime-mcp-sampling-handler
+                #:runtime-plugin-config-values
                 #:runtime-budget-registry
                 #:runtime-orchestration
                 #:runtime-skill-text

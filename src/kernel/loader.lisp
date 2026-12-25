@@ -203,6 +203,30 @@
            (push permission seen)
            (push permission normalized)))))))
 
+(defun %normalize-plugin-descriptor-metadata (value source)
+  (cond
+    ((null value) nil)
+    ((and (listp value) (evenp (length value)))
+     (let ((copy (copy-tree value))
+           (seen '()))
+       (loop for (key nil) on copy by #'cddr
+             do (unless (and key (symbolp key))
+                  (error 'invalid-plugin-descriptor
+                         :source source
+                         :reason
+                         (format nil "Descriptor metadata key must be a non-nil symbol, got ~S."
+                                 key)))
+                (when (member key seen :test #'eq)
+                  (error 'invalid-plugin-descriptor
+                         :source source
+                         :reason (format nil "Duplicate descriptor metadata key ~S." key)))
+                (push key seen))
+       copy))
+    (t
+     (error 'invalid-plugin-descriptor
+            :source source
+            :reason "Descriptor metadata must be NIL or a property list."))))
+
 (defclass plugin-descriptor ()
   ((id :initarg :id
        :reader plugin-descriptor-id)
@@ -251,11 +275,16 @@
                                 :reader plugin-descriptor-required-service-injections)
    (optional-service-injections :initarg :optional-service-injections
                                 :initform '()
-                                :reader plugin-descriptor-optional-service-injections))
+                                :reader plugin-descriptor-optional-service-injections)
+   (metadata :initarg :metadata
+             :initform nil
+             :reader plugin-descriptor-metadata))
   (:documentation "Declarative description of a loadable plugin.
 
 FACTORY may be a function, a symbol naming a function, or a string containing
-a package-qualified symbol name resolved after the system is loaded."))
+a package-qualified symbol name resolved after the system is loaded. METADATA
+is an opaque validated property list for descriptor-level declarations used by
+host composition (built-in catalogs use it for runtime config bindings)."))
 
 (defun make-plugin-descriptor (&key id system factory description source
                                     (source-type +plugin-source-type-external+)
@@ -266,11 +295,13 @@ a package-qualified symbol name resolved after the system is loaded."))
                                     version-requirements service-contracts
                                     permissions
                                     required-service-injections
-                                    optional-service-injections)
+                                    optional-service-injections
+                                    metadata)
   "Create and validate a plugin descriptor.
 
 ID must be a non-nil symbol, SYSTEM a non-empty string, and FACTORY a
-function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
+function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string.
+METADATA is NIL or a property list of descriptor-level declarations."
   (flet ((invalid (reason)
            (error 'invalid-plugin-descriptor :source source :reason reason)))
     (unless (and id (symbolp id))
@@ -308,6 +339,8 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
              (%normalize-descriptor-version-requirements version-requirements source))
            (normalized-permissions
              (%normalize-plugin-permissions permissions source))
+           (normalized-metadata
+             (%normalize-plugin-descriptor-metadata metadata source))
            (declared (append normalized-depends normalized-optional)))
       (dolist (requirement normalized-requirements)
         (unless (member (getf requirement :id) declared :test #'eq)
@@ -345,7 +378,8 @@ function, non-nil symbol, or non-empty string. DESCRIPTION is NIL or a string."
                          :service-contracts normalized-service-contracts
                          :permissions normalized-permissions
                          :required-service-injections normalized-required-injections
-                         :optional-service-injections normalized-optional-injections))))))
+                         :optional-service-injections normalized-optional-injections
+                         :metadata normalized-metadata))))))
 
 (defun plugin-descriptor-compatibility-report
     (descriptor &key (runtime-version +ailisp-harness-version+))

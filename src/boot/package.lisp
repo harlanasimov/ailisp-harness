@@ -55,6 +55,7 @@
                 #:plugin-descriptor-permissions
                 #:plugin-descriptor-required-service-injections
                 #:plugin-descriptor-optional-service-injections
+                #:plugin-descriptor-metadata
                 #:plugin-descriptor-compatibility-report
                 #:plugin-bundle-report
                 #:plugin-id
@@ -191,6 +192,10 @@
    #:bootstrap-plugin-tree-effective-plugin-rows
    #:bootstrap-plugin-tree-issues
    #:bootstrap-plugin-tree-trusted-plugins
+   ;; Descriptor-driven plugin row runtime config defaults
+   #:plugin-descriptor-runtime-config-variant
+   #:plugin-descriptor-runtime-config-defaults
+   #:compose-plugin-tree-config-defaults
    ;; Profile resolution
    #:bootstrap-profile
    #:bootstrap-profile-p

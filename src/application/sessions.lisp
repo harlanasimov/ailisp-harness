@@ -4,9 +4,7 @@
 
 (defun application-make-session-backend (directory)
   "Create a file session backend for DIRECTORY, or a memory backend when NIL."
-  (if directory
-      (make-file-session-backend :directory directory)
-      (make-memory-session-backend)))
+  (make-session-backend-for-directory directory))
 
 (defun application-session-backend-p (value)
   "Return true when VALUE is a session backend."

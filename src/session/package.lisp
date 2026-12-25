@@ -256,6 +256,7 @@ with in-memory and S-expression file implementations.")
    #:make-memory-session-backend
    #:file-session-backend
    #:make-file-session-backend
+   #:make-session-backend-for-directory
    #:file-session-backend-directory
    #:file-session-backend-checksum-p
    ;; Versioned format and migrations

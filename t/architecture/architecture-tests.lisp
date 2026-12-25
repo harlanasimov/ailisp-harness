@@ -2312,6 +2312,19 @@
       (is (search descriptor-call boot-catalog)
           "built-in catalog must reference the exported factory ~A" descriptor-call))))
 
+(test ap6-host-composition-uses-descriptor-runtime-config-metadata
+  (let ((host-composition (%m29-read-file "src/services/host-composition.lisp"))
+        (boot-plugin-config (%m29-read-file "src/boot/plugin-config.lisp"))
+        (core-catalog (%m29-read-file "src/boot/core-catalog.lisp")))
+    (is (search "compose-plugin-tree-config-defaults" host-composition))
+    (is (search "runtime-plugin-config-values" host-composition))
+    (is (not (search "(case plugin-id" host-composition)))
+    (is (not (search "(:provider/content-memory" host-composition)))
+    (is (not (search "(:provider/attachment-memory" host-composition)))
+    (is (search "plugin-descriptor-metadata" boot-plugin-config))
+    (is (search "plugin-descriptor-runtime-config-defaults" boot-plugin-config))
+    (is (search "runtime-config-bindings" core-catalog))))
+
 (test ap2-host-mode-composition-boundaries
   (let ((boot-package (%m29-read-file "src/boot/package.lisp"))
         (boot-conditions (%m29-read-file "src/boot/conditions.lisp"))

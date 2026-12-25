@@ -147,7 +147,11 @@ runtime.
    `src/boot/core-catalog.lisp` with `:system`, `:factory`,
    `:service-contracts`, `:depends-on`, and required/optional service
    injections where applicable. Register the plugin in an appropriate core
-   bundle.
+   bundle. When runtime/profile values must become row `:config` defaults,
+   declare descriptor metadata (`:runtime-config` bindings for runtime
+   projection keys/constants and optional `:variant` provider replacement) in
+   the manifest instead of adding capability-specific mapping to host
+   composition; static defaults belong in `plugin-config-spec`.
 4. **Service publication and effects.** In `plugin-start`, publish services via
    `plugin-provide-service` with explicit contract versions. Use
    `plugin-register-effect` for context bindings, provider registrations, and

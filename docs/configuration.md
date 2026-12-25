@@ -210,6 +210,11 @@ explicit tree are discovered from the default per-user plugin store
   active rows are authoritative and directory discovery only resolves
   descriptors referenced by those rows. Row `:config` is
   passed as factory initargs; factories that do not accept them fail closed.
+  Runtime/profile composition supplies built-in row config defaults through
+  descriptor-declared `:runtime-config` metadata (including memory-to-file
+  provider variants when runtime artifact/attachment directories are set), and
+  explicit row `:config` always wins. Static defaults remain in each plugin's
+  `plugin-config-spec`.
   Pilot core plugins validate row `:config` through shared kernel config specs:
   `:core/observability` accepts `:service-name`, `:provenance-enabled`,
   `:cost-enabled`, and `:otlp-endpoint`; `:core/skills` accepts

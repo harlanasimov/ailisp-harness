@@ -180,6 +180,54 @@
                                        :provider-id provider-id
                                        :model model))
 
+(defun runtime-plugin-config-values (config context &key provider-id model)
+  "Return runtime-derived projection values for plugin row config metadata.
+
+The returned property list is consumed by declarative descriptor metadata
+bindings; it contains no plugin-id dispatch."
+  (check-type config runtime-configuration)
+  (list
+   :runtime-id (runtime-config-id config)
+   :workspace-root (namestring (runtime-config-workspace-root config))
+   :workspace-directory (namestring (runtime-config-workspace-directory config))
+   :instruction-filenames (copy-list (runtime-config-instruction-filenames config))
+   :instruction-max-file-bytes
+   (runtime-config-instruction-max-file-bytes config)
+   :instruction-max-total-bytes
+   (runtime-config-instruction-max-total-bytes config)
+   :additional-roots
+   (mapcar #'namestring (runtime-config-additional-roots config))
+   :sandbox-mode (runtime-config-sandbox-mode config)
+   :approval-policy (runtime-config-approval-policy config)
+   :allow-network-p (runtime-config-allow-network-p config)
+   :terminal-config (runtime-config-terminal config)
+   :run-code-config (runtime-config-run-code config)
+   :worktree-config (runtime-config-worktrees config)
+   :artifact-directory
+   (let ((directory (runtime-config-artifact-directory config)))
+     (and directory (namestring directory)))
+   :attachment-directory
+   (let ((directory (runtime-config-attachment-directory config)))
+     (and directory (namestring directory)))
+   :attachment-max-files (runtime-config-attachment-max-files config)
+   :attachment-max-image-bytes
+   (runtime-config-attachment-max-image-bytes config)
+   :attachment-max-file-bytes
+   (runtime-config-attachment-max-file-bytes config)
+   :attachment-max-total-bytes
+   (runtime-config-attachment-max-total-bytes config)
+   :subagent-max-active (runtime-config-subagent-max-active config)
+   :subagent-max-depth (runtime-config-subagent-max-depth config)
+   :subagent-session-directory
+   (runtime-config-subagent-session-directory config)
+   :skill-layers (%runtime-build-skill-layers config)
+   :workflow-directories
+   (mapcar #'namestring (%runtime-build-workflow-directories config))
+   :mcp-sampling-handler
+   (when (or provider-id model)
+     (make-runtime-mcp-sampling-handler
+      context :provider-id provider-id :model model))))
+
 (defun context-runtime (context)
   "Return the RUNTIME installed in CONTEXT, or NIL."
   (check-type context context)

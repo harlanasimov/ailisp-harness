@@ -46,9 +46,13 @@ AGPL-3.0-only. Detailed release notes live in
   runtime/profile constructors directly; legacy flat-option capture wrappers
   were removed from the test support layer. Built-in tools services now record
   injected web-search function availability for runtime readiness reports.
-- Subagent session-backend profile mapping moved from `ailh-runtime` to host
-  composition; the reviewed replaceable-constructor allowlist tightened from
-  111 to 88 sites.
+- Built-in core runtime row config defaults and memory-to-file provider
+  variants are declared as descriptor `:runtime-config` metadata and composed
+  by the generic bootstrap plugin-tree pass, replacing the
+  capability-specific host-composition mapping table. Subagent session
+  directory handling moved into the subagent-manager plugin, and session
+  backend selection is centralized in `ailh-session`; the reviewed
+  replaceable-constructor allowlist tightened from 111 to 87 sites.
 
 ### Verification
 

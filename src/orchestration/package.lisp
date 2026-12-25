@@ -105,6 +105,7 @@
                 #:session-fork
                 #:session-backend-exists-p
                 #:session-lineage
+                #:make-session-backend-for-directory
                 #:make-memory-session-backend)
   (:import-from #:ailh-persistence
                 #:current-persistence-codec-registry

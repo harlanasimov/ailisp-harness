@@ -105,6 +105,13 @@
                        (ap501-service services :workflow-registry)))
                (is (eq (runtime-subagent-manager runtime)
                        (ap501-service services :subagent-manager)))
+               (let ((backend (ailh-orchestration:subagent-manager-backend
+                               (runtime-subagent-manager runtime))))
+                 (is (typep backend 'ailh-session:file-session-backend))
+                 (is (search "subagent-sessions/"
+                             (namestring
+                              (ailh-session:file-session-backend-directory
+                               backend)))))
                (is (eq (runtime-orchestration runtime)
                        (ap501-service services :orchestration-runtime)))
                (is (eq (ailh-product-adapter:context-orchestration-runtime context)
