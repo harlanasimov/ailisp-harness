@@ -545,7 +545,12 @@ fail-closed interaction providers through `:provider/tool-approval-provider`
 and `:provider/question-provider`; the pipeline resolves scoped/agent-context
 overrides before executor hooks or fail-closed defaults, and control hosts
 publish per-agent scoped provider overrides instead of mutating shared tool
-executors.
+executors. Control-host registration gives scope-less agents a dedicated
+scope/context service-registry overlay and fails closed when an agent already
+has a scope without a service-registry overlay. `tool-executor-set-approval-hook`
+and `tool-executor-set-question-hook` are standalone/embedding helpers only;
+runtime and plugin paths must not call them, and the All-Plugin compliance
+guard rejects such mutation calls.
 
 `ailh-builtins` provides first-party filesystem, search, shell, web, image,
 artifact, and user-question tools through `:core/builtin-tools`; web behavior
@@ -654,7 +659,11 @@ agents as host-owned runtime objects: agent creation requires an explicit
 control layer does not construct agent/tool capability components itself.
 `make-control-host` likewise requires explicit `:plane`, `:session-backend`,
 and `:context` collaborators; standalone tests supply fresh collaborators
-explicitly instead of relying on constructor defaults.
+explicitly instead of relying on constructor defaults. Control host interaction
+providers are scoped registry services: scope-less agents receive a dedicated
+per-agent scope/context registry overlay, agents with an existing scoped
+registry receive local service overrides, and agents with a scope lacking a
+service registry fail closed without mutating shared executor hooks.
 
 ### Reference plugin
 

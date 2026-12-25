@@ -100,56 +100,49 @@
                                                         (question-p t))
   "Install control host approval/question providers on AGENT's scoped registry.
 
-Returns true when scoped provider services were installed. Scope-less standalone
-agents receive a dedicated agent scope/context overlay; agents that already
-have a scope without a registry fall back to executor hook mutation."
-  (let* ((existing-scope (agent-scope agent))
-         (registry (and existing-scope (scope-service-registry existing-scope)))
-         (scope existing-scope)
-         (scoped-providers-p (not (null registry))))
-    (when (and (null existing-scope)
-               (or approval-p question-p))
-      (let* ((base-context (agent-context agent))
-             (scope-context (context-child base-context))
-             (new-registry
-               (make-service-registry
-                :parent (or (context-service-registry base-context)
-                            (make-service-registry))))
-             (new-scope
-               (make-scope
-                :name :control-host-agent-provider
-                :context scope-context
-                :service-registry new-registry
-                :dispose-context-p t
-                :dispose-service-registry-p t)))
-        (agent-attach-scope agent new-scope :owns-scope-p t)
-        (setf scope new-scope
-              scoped-providers-p t)))
-    (cond
-      (scoped-providers-p
-       (when approval-p
-         (scope-provide-service
-          scope :tool-approval-provider
-          :value (make-control-approval-hook host)
-          :contract-version
-          +tool-approval-provider-service-contract-version+
-          :owner :control-host))
-       (when question-p
-         (scope-provide-service
-          scope :question-provider
-          :value (make-control-question-hook host)
-          :contract-version
-          +question-provider-service-contract-version+
-          :owner :control-host))
-       t)
-      (t
-       (when approval-p
-         (tool-executor-set-approval-hook (agent-tool-executor agent)
-                                          (make-control-approval-hook host)))
-       (when question-p
-         (tool-executor-set-question-hook (agent-tool-executor agent)
-                                          (make-control-question-hook host)))
-       nil))))
+Returns true when scoped provider services were installed. Scope-less agents
+receive a dedicated agent scope/context service-registry overlay. Agents that
+already have a scope without a service-registry overlay fail closed; runtime
+paths never mutate a shared tool executor's approval/question hooks."
+  (when (or approval-p question-p)
+    (let* ((existing-scope (agent-scope agent))
+           (registry (and existing-scope (scope-service-registry existing-scope)))
+           (scope existing-scope))
+      (cond
+        ((null existing-scope)
+         (let* ((base-context (agent-context agent))
+                (scope-context (context-child base-context))
+                (new-registry
+                  (make-service-registry
+                   :parent (or (context-service-registry base-context)
+                               (make-service-registry))))
+                (new-scope
+                  (make-scope
+                   :name :control-host-agent-provider
+                   :context scope-context
+                   :service-registry new-registry
+                   :dispose-context-p t
+                   :dispose-service-registry-p t)))
+           (agent-attach-scope agent new-scope :owns-scope-p t)
+           (setf scope new-scope)))
+        ((null registry)
+         (error 'invalid-control-request
+                :reason "Control host agent interaction providers require a scoped service registry overlay; refusing to mutate a shared tool executor for an agent whose scope has no service registry.")))
+      (when approval-p
+        (scope-provide-service
+         scope :tool-approval-provider
+         :value (make-control-approval-hook host)
+         :contract-version
+         +tool-approval-provider-service-contract-version+
+         :owner :control-host))
+      (when question-p
+        (scope-provide-service
+         scope :question-provider
+         :value (make-control-question-hook host)
+         :contract-version
+         +question-provider-service-contract-version+
+         :owner :control-host))
+      t)))
 
 (defun control-host-register-agent (host id agent &key session-id (control-approvals t))
   "Register AGENT under ID in HOST's plane and install host interaction providers.
@@ -167,8 +160,12 @@ tool executors. SESSION-ID records optional session association for diagnostics.
              :reason "Agent :SESSION-ID must be a string.")))
   (%with-host-lock (host)
     (control-agent-register (control-host-plane host) id agent)
-    (%control-host-install-agent-providers
-     host agent :approval-p control-approvals)
+    (handler-case
+        (%control-host-install-agent-providers
+         host agent :approval-p control-approvals)
+      (error (condition)
+        (control-agent-remove (control-host-plane host) id)
+        (error condition)))
     (when session-id
       (setf (gethash id (%host-agent-sessions host)) session-id))
     (%host-emit-locked host :agent.registered
@@ -275,7 +272,11 @@ agents keep host-owned session persistence."
                        :reason (format nil "Session ~S is already attached to a control agent."
                                        session-id)))
               (control-agent-register (control-host-plane host) id agent)
-              (%control-host-install-agent-providers host agent)
+              (handler-case
+                  (%control-host-install-agent-providers host agent)
+                (error (condition)
+                  (control-agent-remove (control-host-plane host) id)
+                  (error condition)))
               (setf (gethash id (%host-agent-sessions host)) session-id)
               (when handle
                 (setf (gethash id (%host-agent-handles host)) handle))

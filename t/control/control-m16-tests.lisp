@@ -771,3 +771,107 @@
       (is (member (getf result :status) '(:registered :running :cancelled)))
       (is (eq :cancelled
               (subagent-run-result-status (subagent-wait handle)))))))
+
+(test m16-scope-without-registry-fails-closed-without-shared-executor-crosstalk
+  (let* ((executed '())
+         (original-approval-hook
+           (make-function-approval-hook
+            (lambda (request)
+              (declare (ignore request))
+              nil)))
+         (original-question-hook
+           (make-function-question-hook
+            (lambda (request)
+              (declare (ignore request))
+              "original-question")))
+         (executor
+           (make-standalone-tool-executor
+            :approval-hook original-approval-hook
+            :question-hook original-question-hook
+            :handlers
+            (list :secure
+                  (lambda (arguments execution-context)
+                    (declare (ignore execution-context))
+                    (push (getf arguments :text) executed)
+                    (format nil "secure:~A" (getf arguments :text))))
+            :permissions
+            (list (make-tool-permission
+                   :tool-id :secure
+                   :requires-approval-p t))))
+         (definition
+           (make-tool-definition
+            :id :secure
+            :description "Secure echo."
+            :parameters
+            (list (make-tool-parameter :name :text :type 'string
+                                       :required-p t))))
+         (registry-a (make-tool-registry :definitions (list definition)))
+         (registry-b (make-tool-registry :definitions (list definition)))
+         (provider-a
+           (make-fake-provider
+            :id :fake
+            :responses
+            (list (list :content ""
+                        :tool-calls
+                        (list (make-tool-call
+                               :id "call-a" :name :secure
+                               :arguments '(:text "a"))))
+                  "done-a")))
+         (provider-b
+           (make-fake-provider
+            :id :fake
+            :responses
+            (list (list :content ""
+                        :tool-calls
+                        (list (make-tool-call
+                               :id "call-b" :name :secure
+                               :arguments '(:text "b"))))
+                  "done-b")))
+         (context-a (m16-provider-context provider-a))
+         (context-b (m16-provider-context provider-b))
+         (scope-a (make-scope :name :m16-no-registry-scope-a
+                              :context context-a
+                              :service-registry nil))
+         (scope-b (make-scope :name :m16-no-registry-scope-b
+                              :context context-b
+                              :service-registry nil))
+         (agent-a (make-standalone-agent
+                   :context context-a :scope scope-a
+                   :provider-id :fake :model "test-model"
+                   :tool-registry registry-a :tool-executor executor))
+         (agent-b (make-standalone-agent
+                   :context context-b :scope scope-b
+                   :provider-id :fake :model "test-model"
+                   :tool-registry registry-b :tool-executor executor))
+         (host-a (m16-make-host :provider provider-a :context context-a))
+         (host-b (m16-make-host :provider provider-b :context context-b)))
+    (is (null (scope-service-registry scope-a)))
+    (is (null (scope-service-registry scope-b)))
+    (signals invalid-control-request
+      (control-host-register-agent host-a "agent-a" agent-a))
+    (is (eq original-approval-hook
+            (tool-executor-approval-hook executor)))
+    (is (eq original-question-hook
+            (tool-executor-question-hook executor)))
+    (is (eq scope-a (agent-scope agent-a)))
+    (is (null (getf (control-host-snapshot host-a) :agents)))
+    (signals invalid-control-request
+      (control-host-register-agent host-b "agent-b" agent-b))
+    (is (eq original-approval-hook
+            (tool-executor-approval-hook executor)))
+    (is (eq original-question-hook
+            (tool-executor-question-hook executor)))
+    (is (eq scope-b (agent-scope agent-b)))
+    (is (null (getf (control-host-snapshot host-b) :agents)))
+    (dolist (scope (list scope-a scope-b))
+      (multiple-value-bind (provider found-p)
+          (context-resolve-service (scope-context scope)
+                                   :tool-approval-provider)
+        (declare (ignore provider))
+        (is (not found-p)))
+      (multiple-value-bind (provider found-p)
+          (context-resolve-service (scope-context scope)
+                                   :question-provider)
+        (declare (ignore provider))
+        (is (not found-p))))
+    (is (null executed))))

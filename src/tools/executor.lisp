@@ -290,7 +290,12 @@ Return true when a declaration was removed, NIL otherwise."
   (%tool-executor-approval-hook executor))
 
 (defun tool-executor-set-approval-hook (executor approval-hook)
-  "Set EXECUTOR's approval hook and return the normalized hook (or NIL)."
+  "Set EXECUTOR's approval hook and return the normalized hook (or NIL).
+
+Standalone/embedding helper only. Runtime, plugin, and control-host paths must
+publish a scoped :TOOL-APPROVAL-PROVIDER service or context provider override
+instead of mutating a shared executor; the All-Plugin compliance guard rejects
+runtime calls to this mutator."
   (check-type executor tool-executor)
   (setf (%tool-executor-approval-hook executor)
         (%normalize-approval-hook approval-hook)))
@@ -301,7 +306,12 @@ Return true when a declaration was removed, NIL otherwise."
   (%tool-executor-question-hook executor))
 
 (defun tool-executor-set-question-hook (executor question-hook)
-  "Set EXECUTOR's question hook and return the normalized hook (or NIL)."
+  "Set EXECUTOR's question hook and return the normalized hook (or NIL).
+
+Standalone/embedding helper only. Runtime, plugin, and control-host paths must
+publish a scoped :QUESTION-PROVIDER service or context provider override
+instead of mutating a shared executor; the All-Plugin compliance guard rejects
+runtime calls to this mutator."
   (check-type executor tool-executor)
   (setf (%tool-executor-question-hook executor)
         (%normalize-question-hook question-hook)))

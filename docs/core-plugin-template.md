@@ -180,7 +180,11 @@ bus, audit sink, and governance/approval defaults. `make-security-decision-pipel
 is the explicit standalone embedding helper inside `ailh-security`; the
 All-Plugin direct-constructor compliance allowlist permits it only in the
 security package. Standalone callers use `default-security-manager` /
-`install-default-security-manager` explicitly. `make-control-host` requires
+`install-default-security-manager` explicitly. Per-agent tool approval and
+question overrides must be published through a scoped service-registry overlay;
+runtime/plugin paths must not call `tool-executor-set-approval-hook` or
+`tool-executor-set-question-hook`, which are standalone/embedding helpers
+checked by the All-Plugin compliance guard. `make-control-host` requires
 explicit `:plane`, `:session-backend`, and `:context` collaborators.
 
 ## 2. Implementation checklist

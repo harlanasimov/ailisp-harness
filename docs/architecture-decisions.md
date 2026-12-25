@@ -394,3 +394,24 @@ bypassed replacement of the security provider's pipeline configuration.
 Publishing a versioned protected service keeps those defaults consistent,
 makes provider replacement reactive for consumers, and gives the architecture
 guard a concrete boundary for reviewing security-sensitive construction.
+
+
+## D19 — Scope interaction providers and forbid runtime executor hook mutation
+
+**Decision.** Control hosts publish approval and question providers as local
+services in each agent's scoped service-registry overlay. Scope-less standalone
+agents receive a dedicated agent scope/context overlay with a service registry;
+agents whose existing scope has no service-registry overlay fail closed instead
+of falling back to mutating `agent-tool-executor`. Failed provider installation
+is rolled back from the control plane. `tool-executor-set-approval-hook` and
+`tool-executor-set-question-hook` remain exported only as standalone/embedding
+helpers for direct construction and tests; the All-Plugin compliance guard
+rejects calls to them anywhere in production `src/` so runtime paths must use
+scoped `:tool-approval-provider`/`:question-provider` services or context
+provider overrides.
+
+**Rationale.** Mutating a shared executor from a control host leaks one host's
+or agent's approval/question policy into other agents and hosts that share that
+executor. Scoped provider services preserve per-agent isolation and match the
+rest of the All-Plugin service model, while keeping explicit standalone helper
+semantics for embedding and test fixtures without allowing runtime drift.

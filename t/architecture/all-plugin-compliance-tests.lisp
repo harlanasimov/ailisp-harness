@@ -375,6 +375,38 @@
                   "fixture.lisp" *all-plugin-compliance-replaceable-core-constructors* '())
                  :test #'string=))))))
 
+(defparameter *all-plugin-compliance-standalone-only-tool-executor-hook-mutators*
+  '("TOOL-EXECUTOR-SET-APPROVAL-HOOK"
+    "TOOL-EXECUTOR-SET-QUESTION-HOOK")
+  "Shared-executor hook mutators reserved for standalone/embedding helpers.
+
+Runtime, plugin, and control-host paths must publish scoped
+:TOOL-APPROVAL-PROVIDER/:QUESTION-PROVIDER services or context provider
+overrides instead of mutating shared executor hooks.")
+
+(test all-plugin-compliance-no-runtime-tool-executor-hook-mutation
+  (let ((actual
+          (%all-plugin-compliance-direct-constructor-sites
+           (%all-plugin-compliance-root)
+           *all-plugin-compliance-standalone-only-tool-executor-hook-mutators*)))
+    (is (null actual)
+        "runtime paths must use scoped interaction provider services instead of executor hook mutation; unexpected=~S"
+        actual)
+    (is (equal '("TOOL-EXECUTOR-SET-APPROVAL-HOOK|fixture.lisp")
+               (%all-plugin-compliance-sort-strings
+                (remove-duplicates
+                 (%all-plugin-compliance-walk-constructor-calls
+                  '(progn
+                     (defun tool-executor-set-approval-hook () nil)
+                     (defun demo ()
+                       (list 'tool-executor-set-approval-hook
+                             #'tool-executor-set-approval-hook
+                             (tool-executor-set-approval-hook nil nil))))
+                  "fixture.lisp"
+                  *all-plugin-compliance-standalone-only-tool-executor-hook-mutators*
+                  '())
+                 :test #'string=))))))
+
 (defun %all-plugin-compliance-service-contract-entries ()
   (let* ((pathname (merge-pathnames "docs/service-contracts.sexp" (%all-plugin-compliance-root)))
          (form (with-open-file (stream pathname

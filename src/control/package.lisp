@@ -54,7 +54,6 @@
                 #:plugin-transaction-owned-effects
                 #:ailisp-harness-runtime-info)
   (:import-from #:ailh-tools
-                #:tool-executor-set-approval-hook
                 #:+tool-approval-provider-service-contract-version+
                 #:+question-provider-service-contract-version+
                 #:tool-permission-tool-id
@@ -77,7 +76,6 @@
                 #:question-request-context
                 #:question-hook
                 #:request-user-question
-                #:tool-executor-set-question-hook
                 #:tool-question-error)
   (:import-from #:ailh-orchestration-runtime-protocol
                 #:+orchestration-runtime-service-contract-version+
