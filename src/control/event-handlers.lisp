@@ -219,7 +219,7 @@
                               (append base (list :stream-kind kind)))))
       (error () nil))))
 
-(defun %register-control-mappings (&optional (registry (current-event-registry)))
+(defun %register-control-mappings (&optional (registry (current-event-catalog)))
   (register-event-handler registry :control :hook/pre-step
                           #'%control-map-pre-step :name :agent-event)
   (register-event-handler registry :control :hook/turn-stopping

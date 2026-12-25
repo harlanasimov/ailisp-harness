@@ -244,9 +244,9 @@ question hooks, and publishes the service."))
       (error 'invalid-tool-pipeline
              :reason (format nil "Tool executor requires :EXECUTION-SERVICE to provide an EXECUTION-SERVICE, got ~S."
                              execution-service)))
-    (let* ((event-registry
+    (let* ((event-bus
              (let ((kernel (current-kernel)))
-               (and kernel (kernel-event-registry kernel))))
+               (and kernel (kernel-event-bus kernel))))
            (workspace-root
              (or (plugin-config-value plugin :workspace-root)
                  (namestring (uiop:getcwd))))
@@ -258,7 +258,7 @@ question hooks, and publishes the service."))
                   :approval-policy (plugin-config-value plugin :approval-policy)
                   :security-manager security-manager
                   :execution-service execution-service
-                  :event-registry event-registry
+                  :event-bus event-bus
                   :sandbox-policy
                   (make-sandbox-policy
                    :mode (plugin-config-value plugin :sandbox-mode)
@@ -274,9 +274,9 @@ question hooks, and publishes the service."))
         (error 'invalid-tool-pipeline
                :reason (format nil "Tool executor plugin requires a TOOL-EXECUTOR, got ~S."
                                executor)))
-      (when (and event-registry
-                 (null (%tool-executor-event-registry executor)))
-        (setf (%tool-executor-event-registry executor) event-registry))
+      (when (and event-bus
+                 (null (%tool-executor-event-bus executor)))
+        (setf (%tool-executor-event-bus executor) event-bus))
       (setf (tool-executor-plugin-executor plugin) executor
             (tool-executor-plugin-created-p plugin) created-p
             (tool-executor-plugin-registry plugin) registry

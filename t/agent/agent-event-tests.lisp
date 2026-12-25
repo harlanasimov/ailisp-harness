@@ -896,7 +896,7 @@
              :payload (list :turn-start))))))
 
 (test session-event-codecs-register-through-protocol-and-versioning
-  (let ((registry (current-event-registry)))
+  (let ((registry (current-event-catalog)))
     (dolist (type '(:message :turn-start :turn-end :step-start :step-end
                     :tool-schema-snapshot :assistant-attempt-start
                     :assistant-attempt-end :assistant-stream :tool-call
@@ -910,11 +910,11 @@
                 (getf (event-descriptor-metadata descriptor) :category)))
         (is (eq :agent
                 (getf (event-descriptor-metadata descriptor) :owner))))))
-  (let* ((registry (ailh-event-registry:make-event-registry))
+  (let* ((registry (ailh-event-catalog:make-event-catalog))
          (upcast-count 0))
     (is (eq registry
             (ailh-agent-codec:register-session-event-codecs registry)))
-    (is (= 23 (event-registry-descriptor-count registry)))
+    (is (= 23 (event-catalog-descriptor-count registry)))
     (let* ((base (find-event-descriptor registry :turn-start))
            (encoder (event-descriptor-encoder base))
            (decoder (event-descriptor-decoder base)))

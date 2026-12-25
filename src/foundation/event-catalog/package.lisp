@@ -1,4 +1,4 @@
-(defpackage #:ailh-event-registry
+(defpackage #:ailh-event-catalog
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:harness-error
@@ -7,16 +7,16 @@
                 #:event-contract
                 #:event-contract-type
                 #:validate-event-contract-dispatch
-                #:event-registry-register-contract
-                #:event-registry-find-contract
-                #:event-registry-contract-types
+                #:register-event-contract
+                #:find-event-contract
+                #:event-contract-registry-types
                 #:default-event-contract-registry)
   (:documentation "Shared event envelope, versioned descriptors, upcasters/codecs, and consumer handler registry.")
   (:export
    ;; Conditions
-   #:event-registry-error
-   #:event-registry-error-reason
-   #:invalid-event-registry-entry
+   #:event-catalog-error
+   #:event-catalog-error-reason
+   #:invalid-event-catalog-entry
    #:unknown-event-type
    #:unknown-event-type-name
    #:invalid-event-version
@@ -69,21 +69,23 @@
    #:event-handler-function
    #:event-handler-priority
    #:event-handler-metadata
-   ;; Registry
-   #:event-registry
-   #:make-event-registry
-   #:current-event-registry
-   #:with-event-registry
+   ;; Event catalog
+   #:event-catalog
+   #:event-catalog-p
+   #:make-event-catalog
+   #:event-catalog-contract-registry
+   #:current-event-catalog
+   #:with-event-catalog
    #:register-event-type
    #:register-event-upcaster
    #:find-event-descriptor
-   #:event-registry-types
-   #:event-registry-descriptor-count
+   #:event-catalog-types
+   #:event-catalog-descriptor-count
    #:register-event-handler
-   #:event-registry-handlers
+   #:event-catalog-handlers
    #:find-event-handler
-   #:event-registry-handler-count
-   #:event-registry-handlers-for-kind
+   #:event-catalog-handler-count
+   #:event-catalog-handlers-for-kind
    ;; Codec and handler dispatch
    #:upcast-event-payload
    #:encode-event-payload
@@ -92,12 +94,12 @@
    #:decode-event-envelope
    #:dispatch-event-handlers
    #:call-event-handler
-   #:event-registry-dump
+   #:event-catalog-dump
    ;; Payload schemas and contract diagnostics
    #:validate-event-payload-schema-spec
    #:validate-event-payload-schema
    #:event-payload-schema-valid-p
    #:validate-event-payload
    #:check-event-dispatch-mode
-   #:event-registry-contract-report
-   #:event-registry-diagnostics))
+   #:event-catalog-contract-report
+   #:event-catalog-diagnostics))

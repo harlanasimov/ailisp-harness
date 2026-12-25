@@ -11,8 +11,8 @@
     :pathname "config"
     :serial t
     :components ((:file "package") (:file "conditions") (:file "schema") (:file "schema-normalizers") (:file "schema-validation") (:file "layers") (:file "domains")))
-   (:module "event-registry"
-    :pathname "event-registry"
+   (:module "event-catalog"
+    :pathname "event-catalog"
     :serial t
     :components ((:file "package") (:file "conditions") (:file "envelope") (:file "schema") (:file "registry") (:file "contracts")))
    (:module "json"

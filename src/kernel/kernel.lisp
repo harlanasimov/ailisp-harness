@@ -18,8 +18,10 @@
           :reader %kernel-root-scope)
    (service-registry :initarg :service-registry
                      :reader kernel-service-registry)
-   (event-registry :initarg :event-registry
-                   :reader kernel-event-registry)
+   (event-bus :initarg :event-bus
+              :reader kernel-event-bus)
+   (event-contract-registry :initarg :event-contract-registry
+                            :reader kernel-event-contract-registry)
    (plugin-scopes :initform (make-hash-table :test #'eq)
                   :reader %kernel-plugin-scopes)
    (config :initarg :config
@@ -38,7 +40,7 @@
                     :reader %kernel-service-handles))
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
-(defun make-kernel (&key context observers config)
+(defun make-kernel (&key context observers config event-contract-registry)
   "Create and return a kernel in state :CREATED.
 
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
@@ -59,17 +61,25 @@ provided by the composition root."
   (let* ((context (or context (make-context)))
          (bound-registry (context-service-registry context))
          (service-registry (or bound-registry (make-service-registry)))
+         (contract-registry
+           (or event-contract-registry
+               (context-event-contract-registry context)
+               (make-event-contract-registry :inherit-default-contracts t)))
          (kernel
            (make-instance 'kernel
                           :context context
                           :observers (copy-list observers)
                           :scope (make-scope :name :kernel
                                              :context context
-                                             :service-registry service-registry)
+                                             :service-registry service-registry
+                                             :event-contract-registry contract-registry)
                           :service-registry service-registry
-                          :event-registry (make-event-registry)
+                          :event-contract-registry contract-registry
+                          :event-bus (make-event-bus
+                                      :contract-registry contract-registry)
                           :config config)))
     (context-bind-service-registry context service-registry)
+    (context-bind-event-contract-registry context contract-registry)
     (setf (%service-registry-kernel service-registry) kernel)
     (%service-registry-add-listener
      (kernel-service-registry kernel)
@@ -596,7 +606,7 @@ validate a newly started plugin without rejecting unrelated registered plugins."
          (data (list :service-id (getf change :id)
                      :contract-version (getf change :contract-version)
                      :owner (getf change :owner))))
-    (dispatch-event (kernel-event-registry kernel)
+    (dispatch-event (kernel-event-bus kernel)
                     (make-runtime-event event-type :data data :kernel kernel)
                     :mode :emit
                     :kernel kernel

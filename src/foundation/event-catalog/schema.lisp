@@ -1,4 +1,4 @@
-(in-package #:ailh-event-registry)
+(in-package #:ailh-event-catalog)
 
 (defparameter +event-payload-schema-atomic-types+
   '(:any :null :string :keyword :symbol :boolean :integer :number :real

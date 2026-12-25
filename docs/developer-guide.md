@@ -180,7 +180,7 @@ Every production package is owned by an ASDF system and assigned to a layer:
 
 - L0 Platform/kernel: `ailh-kernel`, `ailh-platform`.
 - L1 Shared contracts: `ailh-config`, `ailh-definition-registry`,
-  `ailh-event-registry`, `ailh-ir`, `ailh-json`, `ailh-telemetry`,
+  `ailh-event-catalog`, `ailh-ir`, `ailh-json`, `ailh-telemetry`,
   `ailh-transport`.
 - L2 Capability domains: `ailh-llm`, `ailh-llm-providers`,
   `ailh-security`, `ailh-execution-core`, `ailh-execution-adapters`,
@@ -235,16 +235,19 @@ are maintained in [Package dependencies](package-dependencies.md).
 
 Existing shared contracts are the attachment points for future modules:
 
-- Typed events use `ailh-event-registry`: `register-event-type`,
-  `register-event-handler`, and `encode-event-envelope`. Descriptors may
-  declare payload schemas and dispatch modes; key events
-  (`:key-event-p t`) require schema and dispatch/codec invariants validated by
-  `validate-event-payload`, `check-event-dispatch-mode`, and
-  `event-registry-contract-report`. Kernel dispatch supports `:cascade` (and
-  its `:waterfall` alias) with Cordis-compatible `(handler context next)`
-  continuation middleware; security policy, approval, and tool question
-  interception chains use injected event registries and `:security/policy`,
-  `:security/approval`, and `:tool/question` cascade events.
+- Typed events use `ailh-event-catalog`: `register-event-type`,
+  `register-event-handler`, and `encode-event-envelope`. Descriptors are stored
+  in the kernel `event-contract-registry` (the catalog's
+  `event-catalog-contract-registry`) and shared by kernel `event-bus` dispatch
+  and session/domain codecs. Register descriptors into a host/kernel/context/
+  scope `event-contract-registry` for isolation; `dispatch-event` validates
+  dispatch mode and payload schema automatically (with `:waterfall` as the
+  `:cascade` alias and Cordis-compatible `(handler context next)` middleware).
+  `check-event-dispatch-mode` is a transitional explicit check helper;
+  `event-catalog-contract-report` generates descriptor diagnostics. Security
+  policy, approval, and tool question interception chains use injected event
+  buses and `:security/policy`, `:security/approval`, and `:tool/question`
+  cascade events.
 - Versioned definitions use `ailh-definition-registry`:
   `definition-descriptor-of` and `definition-registry-register`.
 - Agent protocol consumers use `ailh-agent-protocol`; agent context integration

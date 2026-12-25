@@ -154,14 +154,14 @@
                              (list event state)
                              :name projection)))
 
-(defun session-log-tool-usage (log &optional (registry (current-event-registry)))
+(defun session-log-tool-usage (log &optional (registry (current-event-catalog)))
   "Project tool call/result usage counts from LOG deterministically."
   (check-type log session-log)
   (let ((state (%tool-usage-projection-state)))
     (%project-log-events registry :tool-usage (session-log-events log) state)
     (%finish-tool-usage-projection state)))
 
-(defun session-log-token-usage (log &optional (registry (current-event-registry)))
+(defun session-log-token-usage (log &optional (registry (current-event-catalog)))
   "Project token usage totals from successful assistant attempt responses in LOG."
   (check-type log session-log)
   (let ((state (%token-usage-projection-state)))
@@ -169,7 +169,7 @@
     (%finish-token-usage-projection state)))
 
 (defun session-log-compaction-state (log &key metadata
-                                          (registry (current-event-registry)))
+                                          (registry (current-event-catalog)))
   "Project compaction state from LOG and optional session METADATA.
 
 When METADATA contains :COMPACTION-STATE, that explicit state plist is
@@ -191,7 +191,7 @@ count, total pruned tool-result count, and per-event details."
                                projection-state)
           (%finish-compaction-projection projection-state)))))
 
-(defun %register-builtin-session-projections (&optional (registry (current-event-registry)))
+(defun %register-builtin-session-projections (&optional (registry (current-event-catalog)))
   (register-event-handler registry :projection :tool-call
                           #'%project-tool-call-usage
                           :name :tool-usage)

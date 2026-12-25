@@ -44,8 +44,8 @@
                 #:http-response-status
                 #:http-response-body
                 #:http-transport-error)
-  (:import-from #:ailh-event-registry
-                #:current-event-registry
+  (:import-from #:ailh-event-catalog
+                #:current-event-catalog
                 #:register-event-handler
                 #:call-event-handler
                 #:find-event-handler

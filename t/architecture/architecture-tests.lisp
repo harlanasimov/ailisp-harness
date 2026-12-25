@@ -128,7 +128,7 @@
           '("sb-thread" "sb-posix" "sb-ext:with-timeout"
             "get-internal-real-time" "get-universal-time" "(sleep "))))
 
-(test m30-platform-and-event-registry-boundaries
+(test m30-platform-and-event-bus-boundaries
   (let ((kernel-deps (%direct-system-dependencies "ailh-kernel"))
         (foundation-deps (%direct-system-dependencies "ailh-foundation"))
         (main-deps (%direct-system-dependencies "ailh"))
@@ -1496,7 +1496,7 @@
           (is (string-equal name (pathname-name (asdf:system-source-file system)))
               "system ~A must be defined in its own ~A.asd file" name name))))
     (dolist (legacy '("lisp-harness/platform" "lisp-harness/config"
-                      "lisp-harness/event-registry" "lisp-harness/execution-core"
+                      "lisp-harness/event-bus" "lisp-harness/execution-core"
                       "lisp-harness/execution-adapters" "lisp-harness/agent-lifecycle"
                       "lisp-harness/providers" "lisp-harness/cli"))
       (is (null (asdf:find-system legacy nil))
@@ -1511,7 +1511,9 @@
                     "AILH.LLM.PROVIDERS" "AILH.PLUGIN.HELLO" "AILH.TESTS"))
     (is (null (find-package legacy))
         "legacy package name ~A must not exist" legacy))
-  (dolist (name '("AILH-KERNEL" "AILH-EVENT-REGISTRY" "AILH-EXECUTION-CORE"
+  (is (null (find-package "AILH-EVENT-REGISTRY"))
+      "legacy package name AILH-EVENT-REGISTRY must not exist")
+  (dolist (name '("AILH-KERNEL" "AILH-EVENT-CATALOG" "AILH-EXECUTION-CORE"
                   "AILH-EXECUTION-ADAPTERS" "AILH-AGENT-LIFECYCLE"
                   "AILH-LLM-PROVIDERS" "AILH-PLUGIN-HELLO" "AILH-TESTS"))
     (is (not (null (find-package name)))
@@ -1725,7 +1727,7 @@
                                     (uiop:subdirectories cli-dir))))
          (emacs-files (uiop:directory-files (merge-pathnames "emacs/" root) "*.el"))
          (forbidden-imports '("ailh-control" "ailh-kernel" "ailh-platform"
-                              "ailh-event-registry" "ailh-json"
+                              "ailh-event-catalog" "ailh-json"
                               "ailh-runtime" "ailh-management"
                               "ailh-foundation" "ailh-orchestration"
                               "ailh-agent" "ailh-session"

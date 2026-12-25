@@ -251,14 +251,14 @@
 (defun %generated-contract-matrix-doc (root data)
   (declare (ignore root))
   (let* ((services (ailh-boot:bootstrap-service-contract-diagnostics))
-         (events (ailh-event-registry:event-registry-contract-report
-                  (ailh-event-registry:current-event-registry)))
+         (events (ailh-event-catalog:event-catalog-contract-report
+                  (ailh-event-catalog:current-event-catalog)))
          (all-issues (append (getf services :issues)
                              (getf events :issues))))
     (with-output-to-string (stream)
       (format stream "# Generated Contract and Event Matrix~%~%")
       (format stream "This document is generated from `docs/service-contracts.sexp`,~%")
-      (format stream "the built-in core plugin catalog, and registered `ailh-event-registry` descriptors.~%")
+      (format stream "the built-in core plugin catalog, and registered `ailh-event-catalog` descriptors.~%")
       (format stream "Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.~%~%")
       (format stream "## 1. Summary~%~%")
       (format stream "| Metric | Value |~%| --- | ---: |~%")
@@ -320,7 +320,7 @@
       (format stream "| Family | Source | Invariant | Verification |~%")
       (format stream "| --- | --- | --- | --- |~%")
       (format stream "| Service contracts | `docs/service-contracts.sexp` + core catalog | provider/version/protected/required-service parity | `bootstrap-service-contract-diagnostics`, `t/architecture/service-contract-tests.lisp`, `./scripts/check-all-plugin-boundaries.sh` |~%")
-      (format stream "| Event descriptors | `ailh-event-registry` | descriptor presence, codec, schema validation | `event-registry-contract-report`, `t/foundation/event-registry-tests.lisp` |~%")
+      (format stream "| Event descriptors | `ailh-event-catalog` | descriptor presence, codec, schema validation | `event-catalog-contract-report`, `t/foundation/event-catalog-tests.lisp` |~%")
       (format stream "| Key events | `:key-event-p` descriptors | payload schema + owner/category + dispatch mode or codec | `check-event-dispatch-mode`, `validate-event-payload`, `t/architecture/contract-matrix-tests.lisp` |~%")
       (format stream "| Generated docs | `scripts/contract-matrix.lisp` | inventory/export-map/matrix counts | `./scripts/contract-matrix.sh --check` |~%"))))
 

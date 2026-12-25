@@ -193,23 +193,23 @@
                 #:definition-registry-ids #:definition-registry-versions
                 #:definition-registry-count #:definition-registry-set-status
                 #:definition-registry-dump)
-  (:import-from #:ailh-event-registry
-                #:invalid-event-registry-entry #:unknown-event-type #:invalid-event-version #:event-descriptor #:event-descriptor-type #:event-descriptor-version
+  (:import-from #:ailh-event-catalog
+                #:invalid-event-catalog-entry #:unknown-event-type #:invalid-event-version #:event-descriptor #:event-descriptor-type #:event-descriptor-version
                 #:event-descriptor-class-name #:event-descriptor-encoder #:event-descriptor-decoder #:event-descriptor-upcasters #:event-descriptor-metadata #:event-handler-priority
                 #:duplicate-event-type #:event-version-conflict
                 #:event-envelope #:make-event-envelope #:event-envelope-id #:event-envelope-type
                 #:event-envelope-version #:event-envelope-payload #:event-envelope-metadata
                 #:event-envelope-correlation-id #:event-envelope-causation-id #:event-envelope-occurred-at
-                #:current-event-registry #:with-event-registry #:register-event-type #:register-event-upcaster #:find-event-descriptor #:event-registry-types
-                #:event-registry-descriptor-count #:register-event-handler #:event-registry-handlers #:find-event-handler #:event-registry-handler-count #:encode-event-payload
+                #:event-catalog #:event-catalog-p #:make-event-catalog #:event-catalog-contract-registry #:current-event-catalog #:with-event-catalog #:register-event-type #:register-event-upcaster #:find-event-descriptor #:event-catalog-types
+                #:event-catalog-descriptor-count #:register-event-handler #:event-catalog-handlers #:find-event-handler #:event-catalog-handler-count #:encode-event-payload
                 #:decode-event-payload #:encode-event-envelope #:decode-event-envelope
-                #:dispatch-event-handlers #:call-event-handler #:event-registry-dump
+                #:dispatch-event-handlers #:call-event-handler #:event-catalog-dump
                 #:event-descriptor-dispatch-mode #:event-descriptor-payload-schema
                 #:event-descriptor-key-event-p #:invalid-event-payload
                 #:event-contract-violation #:validate-event-payload-schema
                 #:event-payload-schema-valid-p #:validate-event-payload
-                #:check-event-dispatch-mode #:event-registry-contract-report
-                #:event-registry-diagnostics)
+                #:check-event-dispatch-mode #:event-catalog-contract-report
+                #:event-catalog-diagnostics)
   (:import-from #:ailh-execution-adapters
                 #:invalid-execution-config #:worktree-error #:find-executable #:+terminal-config-keys+ #:+run-code-config-keys+ #:+run-code-language-keys+
                 #:+worktree-config-keys+ #:make-terminal-config #:terminal-config-enabled-p #:terminal-config-max-sessions #:terminal-config-default-mode #:make-run-code-config
@@ -315,9 +315,10 @@
                 #:service-definition-dependencies #:service-definition-inject #:service-definition-value #:service-definition-value-supplied-p #:service-definition-scope #:service-definition-owner
                 #:service-definition-contract-version #:make-runtime-event #:runtime-event-type #:runtime-event-data #:runtime-event-source #:event-context
                 #:event-context-event #:event-context-value #:event-context-results #:event-context-errors #:event-context-stopped-p #:event-context-scope
-                #:event-context-stop #:event-listener #:event-listener-priority #:make-event-registry #:event-registry-register #:event-registry-listeners
-                #:event-registry-listener-count #:dispatch-event #:kernel-dispatch-event
-                #:kernel-config #:kernel-service-registry #:kernel-event-registry #:kernel-effective-config #:kernel-plugin-scope #:kernel-root-scope #:kernel-transactions #:plugin-register-effect
+                #:event-context-stop #:event-listener #:event-listener-priority #:make-event-bus #:event-bus-register #:event-bus-listeners
+                #:event-bus-listener-count #:event-bus-contract-registry #:dispatch-event #:kernel-dispatch-event
+                #:event-contract #:event-contract-registry #:event-contract-registry-p #:make-event-contract-registry #:default-event-contract-registry #:register-event-contract #:find-event-contract #:event-contract-registry-types #:event-contract-registry-count #:context-bind-event-contract-registry #:context-event-contract-registry #:ensure-context-event-contract-registry #:scope-event-contract-registry #:kernel-event-contract-registry
+                #:kernel-config #:kernel-service-registry #:kernel-event-bus #:kernel-effective-config #:kernel-plugin-scope #:kernel-root-scope #:kernel-transactions #:plugin-register-effect
                 #:plugin-contribute #:plugin-contribution-validation-error #:plugin-provide-service #:plugin-listen-event #:service-handle-p #:service-handle-service-id #:service-handle-contract-version #:service-handle-required-p #:service-handle-owner-plugin-id #:service-handle-available-p #:service-handle-provider-id #:service-handle-resolve #:service-handle-report #:plugin-service-handles #:plugin-service-handle #:current-plugin-service-handle #:plugin-resolve-service #:plugin-transaction-operation #:plugin-transaction-plugin-id #:plugin-transaction-status
                 #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:plugin-transaction-owned-effects #:kernel-plugin-owned-effects #:missing-context-entry #:missing-context-entry-key #:context-disposed #:context-disposed-context #:context-disposed-operation #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace #:invalid-plugin-contribution-id #:invalid-plugin-contribution-reason #:invalid-kernel-state #:duplicate-plugin
                 #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error
@@ -755,7 +756,7 @@
                 #:tool-execution-context-permission #:tool-execution-context-question-hook
                 #:tool-execution-context-sandbox-policy
                 #:tool-execution-context-sandbox-enforcement #:tool-execution-context-timeout
-                #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor #:tool-executor-event-registry
+                #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor #:tool-executor-event-bus
                 #:tool-executor-register #:tool-executor-unregister #:tool-executor-find #:tool-executor-ids
                 #:tool-executor-register-permission #:tool-executor-find-permission #:tool-executor-remove-permission
                 #:tool-executor-permissions #:tool-executor-approval-hook #:tool-executor-set-approval-hook

@@ -205,9 +205,9 @@ with scope-owned cleanup, health, and diagnostics."))
     manager))
 
 (defmethod plugin-start ((plugin security-core-plugin) context)
-  (let* ((event-registry
+  (let* ((event-bus
            (let ((kernel (current-kernel)))
-             (and kernel (kernel-event-registry kernel))))
+             (and kernel (kernel-event-bus kernel))))
          (manager (%security-core-plugin-manager plugin context))
          (audit-service
            (or (security-plugin-audit-service plugin)
@@ -222,14 +222,14 @@ with scope-owned cleanup, health, and diagnostics."))
                 :approval-timeout (plugin-config-value plugin :approval-timeout)
                 :governance-hooks (security-plugin-governance-hooks plugin)
                 :audit-sink (security-audit-service-sink audit-service)
-                :event-registry event-registry))))
-    (when (and event-registry
-               (null (%security-manager-event-registry manager)))
-      (setf (%security-manager-event-registry manager) event-registry))
-    (when (and event-registry
-               (null (%security-decision-pipeline-event-registry pipeline)))
-      (setf (%security-decision-pipeline-event-registry pipeline)
-            event-registry))
+                :event-bus event-bus))))
+    (when (and event-bus
+               (null (%security-manager-event-bus manager)))
+      (setf (%security-manager-event-bus manager) event-bus))
+    (when (and event-bus
+               (null (%security-decision-pipeline-event-bus pipeline)))
+      (setf (%security-decision-pipeline-event-bus pipeline)
+            event-bus))
     (setf (security-plugin-manager plugin) manager
           (security-plugin-audit-service plugin) audit-service
           (security-plugin-approval-pipeline plugin) pipeline)

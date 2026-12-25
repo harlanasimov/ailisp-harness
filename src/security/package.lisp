@@ -21,9 +21,9 @@
                 #:diagnostics-emit
                 #:current-kernel
                 #:kernel-service-registry
-                #:kernel-event-registry
+                #:kernel-event-bus
                 #:service-registry-resolve
-                #:event-registry
+                #:event-bus
                 #:dispatch-event
                 #:make-runtime-event
                 #:runtime-event-data
@@ -39,8 +39,8 @@
                 #:+definition-default-version+
                 #:definition-descriptor-of
                 #:make-definition-descriptor)
-  (:import-from #:ailh-event-registry
-                #:current-event-registry
+  (:import-from #:ailh-event-catalog
+                #:current-event-catalog
                 #:register-event-type)
   (:documentation "Provider-neutral security protocol for authorization, capability lifecycle, governance/approval hooks, and correlated audit records.
 

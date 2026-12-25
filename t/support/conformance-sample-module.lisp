@@ -1,7 +1,7 @@
 (defpackage #:ailh-conformance-sample
   (:use #:cl)
-  (:import-from #:ailh-event-registry
-                #:make-event-registry
+  (:import-from #:ailh-event-catalog
+                #:make-event-catalog
                 #:register-event-type
                 #:register-event-handler
                 #:encode-event-envelope
@@ -49,7 +49,7 @@
    #:sample-module-event-count
    #:sample-module-event-normalized-p
    #:sample-module-event-sequence
-   #:make-sample-module-event-registry
+   #:make-sample-module-event-bus
    #:sample-module-context-controller
    #:make-sample-module-context-controller
    #:sample-module-context-controller-prepare-count
@@ -172,9 +172,9 @@
           :count (getf plist :count 0)
           :normalized-p t)))
 
-(defun make-sample-module-event-registry ()
+(defun make-sample-module-event-bus ()
   "Create an isolated event registry with the sample event codec, upcaster, and projection."
-  (let ((registry (make-event-registry)))
+  (let ((registry (make-event-catalog)))
     (register-event-type
      registry
      :type :sample-module-event
@@ -309,22 +309,22 @@ result for end-to-end conformance inspection."
          (descriptor (definition-registry-register
                       definition-registry
                       (activate-sample-module-definition definition)))
-         (event-registry (make-sample-module-event-registry))
+         (event-bus (make-sample-module-event-bus))
          (event (make-sample-module-event
                  :name "sample-module-started"
                  :count 1
                  :normalized-p t
                  :sequence 1))
          (envelope (encode-event-envelope
-                    event-registry :sample-module-event event
+                    event-bus :sample-module-event event
                     :id "sample-event-1"
                     :metadata '(:source :conformance-sample)
                     :correlation-id "sample-correlation"
                     :causation-id "sample-causation"
                     :occurred-at 1.0))
-         (decoded (decode-event-envelope event-registry envelope :sequence 1))
+         (decoded (decode-event-envelope event-bus envelope :sequence 1))
          (projection (call-event-handler
-                      event-registry :projection :sample-module-event
+                      event-bus :projection :sample-module-event
                       (list decoded)
                       :name :sample-module-projection))
          (tool (make-tool-definition
@@ -338,7 +338,7 @@ result for end-to-end conformance inspection."
           :descriptor descriptor
           :definition-registry definition-registry
           :event event
-          :event-registry event-registry
+          :event-bus event-bus
           :envelope envelope
           :decoded-event decoded
           :projection projection

@@ -29,8 +29,8 @@
                 #:json-schema-error
                 #:json-schema-error-reason
                 #:lisp-value-to-json)
-  (:import-from #:ailh-event-registry
-                #:current-event-registry
+  (:import-from #:ailh-event-catalog
+                #:current-event-catalog
                 #:register-event-handler
                 #:call-event-handler)
   (:import-from #:ailh-transport

@@ -138,8 +138,8 @@
                 #:provider-error-status-code
                 #:provider-rate-limit-error
                 #:provider-rate-limit-error-retry-after)
-  (:import-from #:ailh-event-registry
-                #:current-event-registry
+  (:import-from #:ailh-event-catalog
+                #:current-event-catalog
                 #:register-event-type
                 #:encode-event-payload
                 #:decode-event-payload

@@ -67,7 +67,7 @@
           :arguments (copy-tree (tool-call-arguments call)))))
 
 (defun %dispatch-control-mapping (mapping host agent-id info)
-  (call-event-handler (current-event-registry)
+  (call-event-handler (current-event-catalog)
                       :control
                       mapping
                       (list host agent-id info)

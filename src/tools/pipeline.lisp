@@ -37,7 +37,7 @@
                     (executor-hook executor-hook)
                     (t provider)))))))
     (when hook
-      (let ((registry (tool-executor-event-registry executor)))
+      (let ((registry (tool-executor-event-bus executor)))
         (if (or (null registry)
                 (typep hook 'event-chain-question-hook))
             hook
@@ -367,7 +367,7 @@
      :governance-hooks
      (%tool-governance-hooks executor tool-call execution-context
                              frozen-arguments)
-     :event-registry (tool-executor-event-registry executor))))
+     :event-bus (tool-executor-event-bus executor))))
 
 (defun %tool-call-security-request (tool-call definition permission
                                     execution-context frozen-arguments)

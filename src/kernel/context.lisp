@@ -11,6 +11,9 @@
    (service-registry :initarg :service-registry
                      :initform nil
                      :accessor %context-local-service-registry)
+   (event-contract-registry :initarg :event-contract-registry
+                            :initform nil
+                            :accessor %context-local-event-contract-registry)
    (isolated-p :initarg :isolated
                :initform nil
                :reader %context-isolated-p)

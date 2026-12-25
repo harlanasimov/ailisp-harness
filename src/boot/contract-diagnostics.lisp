@@ -183,10 +183,10 @@ contract versions, protected metadata, and required/optional services."
           :contracts matrix)))
 
 (defun bootstrap-contract-diagnostics
-    (&key (event-registry (current-event-registry)))
+    (&key (event-bus (current-event-catalog)))
   "Return generated diagnostics for service contracts and event descriptors."
   (let* ((services (bootstrap-service-contract-diagnostics))
-         (events (event-registry-contract-report event-registry)))
+         (events (event-catalog-contract-report event-bus)))
     (list :ok (and (getf services :ok) (getf events :ok))
           :summary (list :service-contracts
                          (getf (getf services :summary) :contracts)

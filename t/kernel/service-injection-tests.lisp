@@ -274,13 +274,13 @@
                     :consumer
                     :events events
                     :required-service-injections '(:demo/service))))
-    (event-registry-register
-     (kernel-event-registry kernel) :kernel/service-available
+    (event-bus-register
+     (kernel-event-bus kernel) :kernel/service-available
      (lambda (event-context)
        (push (runtime-event-data (event-context-event event-context))
              available-events)))
-    (event-registry-register
-     (kernel-event-registry kernel) :kernel/service-unavailable
+    (event-bus-register
+     (kernel-event-bus kernel) :kernel/service-unavailable
      (lambda (event-context)
        (push (runtime-event-data (event-context-event event-context))
              unavailable-events)))
@@ -632,8 +632,8 @@
                         :provider
                         :provided-services
                         '((:id :replace/service :value :new)))))
-    (event-registry-register
-     (kernel-event-registry kernel) :kernel/service-rebound
+    (event-bus-register
+     (kernel-event-bus kernel) :kernel/service-rebound
      (lambda (event-context)
        (push (runtime-event-data (event-context-event event-context))
              rebound-events)))
@@ -730,8 +730,8 @@
                         :version "0.3.0"
                         :provided-services
                         '((:id :upgrade/service :value :new)))))
-    (event-registry-register
-     (kernel-event-registry kernel) :kernel/service-rebound
+    (event-bus-register
+     (kernel-event-bus kernel) :kernel/service-rebound
      (lambda (event-context)
        (push (runtime-event-data (event-context-event event-context))
              rebound-events)))

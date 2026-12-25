@@ -3,14 +3,14 @@
 (in-suite :ailh-protocol-conformance)
 
 (test event-codec-contract-conformance
-  (let* ((registry (ailh-conformance-sample:make-sample-module-event-registry))
+  (let* ((registry (ailh-conformance-sample:make-sample-module-event-bus))
          (descriptor (find-event-descriptor registry :sample-module-event))
          (event (ailh-conformance-sample:make-sample-module-event
                  :name "roundtrip"
                  :count 5
                  :normalized-p t
                  :sequence 9)))
-    (is (not (eq registry (current-event-registry))))
+    (is (not (eq registry (current-event-catalog))))
     (is (typep descriptor 'event-descriptor))
     (is (eq :sample-module-event (event-descriptor-type descriptor)))
     (is (= 2 (event-descriptor-version descriptor)))
@@ -23,8 +23,8 @@
     (is (equal '(:owner :conformance-sample :schema :sample-module-event-v2)
                (event-descriptor-metadata descriptor)))
     (is (equal '(:sample-module-event)
-               (event-registry-types registry)))
-    (is (= 1 (event-registry-descriptor-count registry)))
+               (event-catalog-types registry)))
+    (is (= 1 (event-catalog-descriptor-count registry)))
     (multiple-value-bind (payload version)
         (encode-event-payload registry :sample-module-event event)
       (is (= 2 version))
@@ -76,7 +76,7 @@
       (is (= 12.5 (event-envelope-occurred-at envelope)))
       (is (typep decoded 'ailh-conformance-sample:sample-module-event))
       (is (= 7 (ailh-conformance-sample:sample-module-event-sequence decoded))))
-    (is (= 1 (event-registry-handler-count
+    (is (= 1 (event-catalog-handler-count
               registry :kind :projection :type :sample-module-event)))
     (let ((handler (find-event-handler
                     registry :projection :sample-module-event
@@ -319,7 +319,7 @@
   (let* ((result (ailh-conformance-sample:run-sample-module))
          (descriptor (getf result :descriptor))
          (definition-registry (getf result :definition-registry))
-         (event-registry (getf result :event-registry))
+         (event-bus (getf result :event-bus))
          (runtime (getf result :runtime)))
     (is (typep descriptor 'definition-descriptor))
     (is (eq :active (definition-descriptor-status descriptor)))
@@ -330,9 +330,9 @@
     (is (eq descriptor (definition-registry-find
                         definition-registry :sample-module :sample-module)))
     (is (not (null (find-event-descriptor
-                    event-registry :sample-module-event))))
-    (is (= 1 (event-registry-handler-count
-              event-registry :kind :projection :type :sample-module-event)))
+                    event-bus :sample-module-event))))
+    (is (= 1 (event-catalog-handler-count
+              event-bus :kind :projection :type :sample-module-event)))
     (let ((envelope (getf result :envelope))
           (decoded (getf result :decoded-event)))
       (is (typep envelope 'event-envelope))
@@ -361,19 +361,19 @@
                runtime)))
     (let ((fresh-envelope
             (encode-event-envelope
-             event-registry :sample-module-event
+             event-bus :sample-module-event
              (ailh-conformance-sample:make-sample-module-event
               :name "after-run" :count 2 :normalized-p t)
              :id "after-run-1"))
           (legacy-decoded
             (decode-event-payload
-             event-registry :sample-module-event
+             event-bus :sample-module-event
              '(:sample-module-event :name "legacy-after-run" :count 3)
              :version 1)))
       (is (= 2 (event-envelope-version fresh-envelope)))
       (is (string= "after-run"
                    (ailh-conformance-sample:sample-module-event-name
-                    (decode-event-envelope event-registry fresh-envelope))))
+                    (decode-event-envelope event-bus fresh-envelope))))
       (is (ailh-conformance-sample:sample-module-event-normalized-p legacy-decoded))
       (is (= 3 (ailh-conformance-sample:sample-module-event-count legacy-decoded))))))
 
@@ -382,7 +382,7 @@
                 (merge-pathnames "docs/developer-guide.md"
                                  (asdf:system-source-directory "ailh")))))
     (is (search "New-module checklist and contract registration points" guide))
-    (dolist (token '("ailh-event-registry"
+    (dolist (token '("ailh-event-catalog"
                      "register-event-type"
                      "register-event-handler"
                      "encode-event-envelope"

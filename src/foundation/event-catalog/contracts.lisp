@@ -1,4 +1,4 @@
-(in-package #:ailh-event-registry)
+(in-package #:ailh-event-catalog)
 
 (defun event-descriptor-data (descriptor)
   "Return a detached deterministic plist describing DESCRIPTOR."
@@ -33,7 +33,7 @@
     (when payload-schema
       (handler-case
           (validate-event-payload-schema-spec payload-schema type)
-        (event-registry-error (condition)
+        (event-catalog-error (condition)
           (push (%event-contract-issue :invalid-payload-schema type
                                        :message (princ-to-string condition))
                 issues))))
@@ -69,14 +69,14 @@
               issues)))
     (nreverse issues)))
 
-(defun event-registry-contract-report (registry)
+(defun event-catalog-contract-report (registry)
   "Return a deterministic contract report generated from REGISTRY descriptors.
 
 The report includes :OK, :SUMMARY, :DISPATCH-MODES, :ISSUES, and :DESCRIPTORS.
 Key events (:KEY-EVENT-P metadata) are checked for payload schema, dispatch
 mode, owner/category metadata, and session codec presence."
-  (%registry registry)
-  (let* ((types (event-registry-types registry))
+  (%event-contract-registry-for-descriptors registry)
+  (let* ((types (event-catalog-types registry))
          (descriptors (mapcar (lambda (type)
                                 (find-event-descriptor registry type))
                               types))
@@ -127,6 +127,6 @@ mode, owner/category metadata, and session codec presence."
                               key-events)
           :descriptors data)))
 
-(defun event-registry-diagnostics (registry)
-  "Return generated diagnostics for REGISTRY as an EVENT-REGISTRY-CONTRACT-REPORT."
-  (event-registry-contract-report registry))
+(defun event-catalog-diagnostics (registry)
+  "Return generated diagnostics for REGISTRY as an EVENT-CATALOG-CONTRACT-REPORT."
+  (event-catalog-contract-report registry))

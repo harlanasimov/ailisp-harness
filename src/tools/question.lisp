@@ -93,7 +93,7 @@ Event data contains :TOOL-ID, :REQUEST, and :EXECUTION-CONTEXT. Listeners may
 call NEXT and transform the answer or return an answer early to short-circuit.")
 
 (register-event-type
- (current-event-registry)
+ (current-event-catalog)
  :type +tool-question-event-type+
  :version 1
  :dispatch-mode :cascade
@@ -107,22 +107,22 @@ call NEXT and transform the answer or return an answer early to short-circuit.")
 (defclass event-chain-question-hook (question-hook)
   ((hook :initarg :hook
          :reader %event-chain-question-hook-hook)
-   (event-registry :initarg :event-registry
-                   :reader %event-chain-question-hook-event-registry))
+   (event-bus :initarg :event-bus
+                   :reader %event-chain-question-hook-event-bus))
   (:documentation "QUESTION-HOOK decorator dispatching the :TOOL/QUESTION event chain."))
 
-(defun make-event-chain-question-hook (hook event-registry)
-  "Wrap HOOK so question requests run through the EVENT-REGISTRY cascade chain."
+(defun make-event-chain-question-hook (hook event-bus)
+  "Wrap HOOK so question requests run through the EVENT-BUS cascade chain."
   (check-type hook question-hook)
-  (when event-registry
-    (check-type event-registry event-registry))
+  (when event-bus
+    (check-type event-bus event-bus))
   (make-instance 'event-chain-question-hook
                  :hook hook
-                 :event-registry event-registry))
+                 :event-bus event-bus))
 
 (defmethod request-user-question ((hook event-chain-question-hook) request)
   (let ((underlying (%event-chain-question-hook-hook hook))
-        (registry (%event-chain-question-hook-event-registry hook)))
+        (registry (%event-chain-question-hook-event-bus hook)))
     (if (null registry)
         (request-user-question underlying request)
         (let* ((tool-call (question-request-tool-call request))

@@ -149,7 +149,7 @@
 
 (defun %telemetry-summarize-rows (rows)
   (let ((counts (make-hash-table :test #'eq))
-        (registry (current-event-registry)))
+        (registry (current-event-catalog)))
     (dolist (key '(:turns :model-steps :tool-calls :tool-errors
                    :prompt-tokens :completion-tokens :total-tokens))
       (setf (gethash key counts) 0))
@@ -197,7 +197,7 @@
         :completion-tokens (or (%telemetry-token-count encoded :completion-tokens) 0)
         :total-tokens (or (%telemetry-token-count encoded :total-tokens) 0)))
 
-(defun %register-telemetry-handlers (&optional (registry (current-event-registry)))
+(defun %register-telemetry-handlers (&optional (registry (current-event-catalog)))
   (dolist (spec (list (list :turn-end #'%telemetry-turn-end-summary)
                       (list :tool-call #'%telemetry-tool-call-summary)
                       (list :step-end #'%telemetry-step-end-summary)
@@ -223,7 +223,7 @@
         (turn-order '())
         (steps (make-hash-table :test #'equal))
         (step-order '())
-        (registry (current-event-registry)))
+        (registry (current-event-catalog)))
     (flet ((ensure-entry (table key)
              (or (gethash key table)
                  (let ((entry (%telemetry-new-entry)))

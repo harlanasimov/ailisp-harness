@@ -1,6 +1,6 @@
 (in-package #:ailh-protocols)
 
-;;; Versioned NDJSON event envelope built on event-registry handlers
+;;; Versioned NDJSON event envelope built on event-bus handlers
 
 (defun %protocol-json-default-event-envelope (event)
   (protocol-json-object
@@ -18,14 +18,14 @@
 
 Mappings use registered handlers under :NDJSON/:ENVELOPE with a :DEFAULT
 fallback registered by this module."
-  (call-event-handler (current-event-registry)
+  (call-event-handler (current-event-catalog)
                       :ndjson
                       (getf event :type)
                       (list event)
                       :name :envelope
                       :default nil))
 
-(register-event-handler (current-event-registry)
+(register-event-handler (current-event-catalog)
                         :ndjson
                         :default
                         #'%protocol-json-default-event-envelope

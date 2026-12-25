@@ -60,7 +60,7 @@
     (is (null (service-registry-find (kernel-service-registry kernel)
                                      +greeting-service-id+)))
     (is (null (kernel-plugin-scope kernel :hello)))
-    (is (= 0 (event-registry-listener-count (kernel-event-registry kernel))))))
+    (is (= 0 (event-bus-listener-count (kernel-event-bus kernel))))))
 
 (test hello-plugin-stop-and-restart-rebuilds-runtime-state
   (let* ((kernel (make-kernel))

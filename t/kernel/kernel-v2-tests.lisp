@@ -377,10 +377,10 @@
 
 ;;; Typed events
 
-(test m14-event-registry-emit-once-and-scoping
-  (let* ((registry (make-event-registry))
+(test m14-event-bus-emit-once-and-scoping
+  (let* ((registry (make-event-bus))
          (log '())
-         (first (event-registry-register
+         (first (event-bus-register
                  registry :demo
                  (lambda (context)
                    (push :low log)
@@ -388,7 +388,7 @@
                                                (event-context-event context))
                                               :message)))
                    :low)))
-         (second (event-registry-register
+         (second (event-bus-register
                   registry :demo
                   (lambda (context)
                     (declare (ignore context))
@@ -396,7 +396,7 @@
                     (error "listener boom"))
                   :priority 10
                   :once-p t))
-         (third (event-registry-register
+         (third (event-bus-register
                  registry :demo
                  (lambda (context)
                    (declare (ignore context))
@@ -410,8 +410,8 @@
     (let ((copy (runtime-event-data event)))
       (setf (getf copy :message) "mutated")
       (is (string= "hello" (getf (runtime-event-data event) :message))))
-    (is (= 3 (event-registry-listener-count registry)))
-    (let ((listeners (event-registry-listeners registry :type :demo)))
+    (is (= 3 (event-bus-listener-count registry)))
+    (let ((listeners (event-bus-listeners registry :type :demo)))
       (is (= 3 (length listeners)))
       (is (typep (first listeners) 'event-listener))
       (is (= 10 (event-listener-priority (first listeners))))
@@ -426,7 +426,7 @@
           (is (typep (getf error-entry :condition) 'simple-error)))
         (is (not (event-context-stopped-p context)))
         (is (equal '(:message "hello") (event-context-value context)))))
-    (is (= 2 (event-registry-listener-count registry)))
+    (is (= 2 (event-bus-listener-count registry)))
     (is (effect-disposed-p second))
     (setf log nil)
     (let ((context (dispatch-event registry event :mode :emit)))
@@ -438,29 +438,29 @@
                                   :mode :emit
                                   :value :explicit)))))
     (effect-dispose first)
-    (is (= 1 (event-registry-listener-count registry)))
+    (is (= 1 (event-bus-listener-count registry)))
     (effect-dispose first)
     (is (null (effect-dispose first)))
     (is (equal '(:last)
                (event-context-results
                 (dispatch-event registry event :mode :emit))))
     (effect-dispose third)
-    (is (= 0 (event-registry-listener-count registry)))
+    (is (= 0 (event-bus-listener-count registry)))
     (let ((context (dispatch-event registry event :mode :emit)))
       (is (null (event-context-results context)))))
   (let* ((root (make-scope :name :root))
          (child (scope-child root :name :child))
          (sibling (scope-child root :name :sibling))
-         (registry (make-event-registry))
+         (registry (make-event-bus))
          (log '()))
-    (event-registry-register
+    (event-bus-register
      registry :scoped
      (lambda (context)
        (declare (ignore context))
        (push :root log)
        :root)
      :scope root)
-    (event-registry-register
+    (event-bus-register
      registry :scoped
      (lambda (context)
        (declare (ignore context))
@@ -483,26 +483,26 @@
       (is (eq child
               (event-context-scope
                (dispatch-event registry event :mode :emit :scope child))))
-      (is (= 2 (event-registry-listener-count registry)))
+      (is (= 2 (event-bus-listener-count registry)))
       (scope-dispose child)
-      (is (= 1 (event-registry-listener-count registry)))
+      (is (= 1 (event-bus-listener-count registry)))
       (setf log nil)
       (is (equal '(:root)
                  (event-context-results
                   (dispatch-event registry event :mode :emit :scope child))))
       (scope-dispose root)
-      (is (= 0 (event-registry-listener-count registry)))))
-  (let ((registry (make-event-registry)))
+      (is (= 0 (event-bus-listener-count registry)))))
+  (let ((registry (make-event-bus)))
     (signals invalid-event
-      (event-registry-register registry nil #'identity))
+      (event-bus-register registry nil #'identity))
     (signals invalid-event-handler
-      (event-registry-register registry :demo nil))
+      (event-bus-register registry :demo nil))
     (signals invalid-event-handler
-      (event-registry-register registry :demo #'identity :priority "high"))
+      (event-bus-register registry :demo #'identity :priority "high"))
     (signals invalid-event-handler
-      (event-registry-register registry :demo #'identity :once-p :yes))
+      (event-bus-register registry :demo #'identity :once-p :yes))
     (signals type-error
-      (event-registry-register registry :demo #'identity :scope 42))
+      (event-bus-register registry :demo #'identity :scope 42))
     (signals invalid-event (make-runtime-event nil))
     (signals invalid-event (make-runtime-event :demo :data '(:odd)))
     (signals invalid-event
@@ -511,15 +511,15 @@
       (dispatch-event 42 (make-runtime-event :demo)))))
 
 (test m14-event-dispatch-modes-and-errors
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (log '()))
-    (event-registry-register
+    (event-bus-register
      registry :error
      (lambda (context next)
        (declare (ignore context next))
        (push :first log)
        (error "cascade boom")))
-    (event-registry-register
+    (event-bus-register
      registry :error
      (lambda (context next)
        (declare (ignore context))
@@ -531,21 +531,21 @@
                       :mode :cascade
                       :value :start))
     (is (equal '(:first) (reverse log))))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (log '()))
-    (event-registry-register
+    (event-bus-register
      registry :serial
      (lambda (context)
        (declare (ignore context))
        (push :one log)
        :one))
-    (event-registry-register
+    (event-bus-register
      registry :serial
      (lambda (context)
        (declare (ignore context))
        (push :two log)
        nil))
-    (event-registry-register
+    (event-bus-register
      registry :serial
      (lambda (context)
        (declare (ignore context))
@@ -558,15 +558,15 @@
       (is (eq :three (event-context-value context)))
       (is (not (event-context-stopped-p context)))
       (is (equal '(:one nil :three) (event-context-results context)))))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (log '()))
-    (event-registry-register
+    (event-bus-register
      registry :bail
      (lambda (context)
        (declare (ignore context))
        (push :first log)
        :winner))
-    (event-registry-register
+    (event-bus-register
      registry :bail
      (lambda (context)
        (declare (ignore context))
@@ -579,15 +579,15 @@
       (is (eq :winner (event-context-value context)))
       (is (event-context-stopped-p context))
       (is (equal '(:winner) (event-context-results context)))))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (log '()))
-    (event-registry-register
+    (event-bus-register
      registry :stop
      (lambda (context)
        (push :first log)
        (event-context-stop context :stopped)
        nil))
-    (event-registry-register
+    (event-bus-register
      registry :stop
      (lambda (context)
        (declare (ignore context))
@@ -598,23 +598,23 @@
       (is (equal '(:first) log))
       (is (eq :stopped (event-context-value context)))
       (is (event-context-stopped-p context))))
-  (let* ((registry (make-event-registry)))
-    (event-registry-register
+  (let* ((registry (make-event-bus)))
+    (event-bus-register
      registry :parallel
      (lambda (context)
        (declare (ignore context))
        :first))
-    (event-registry-register
+    (event-bus-register
      registry :parallel
      (lambda (context)
        (declare (ignore context))
        (error "parallel boom")))
-    (event-registry-register
+    (event-bus-register
      registry :parallel
      (lambda (context)
        (declare (ignore context))
        :third))
-    (let ((listeners (event-registry-listeners registry :type :parallel))
+    (let ((listeners (event-bus-listeners registry :type :parallel))
           (context (dispatch-event registry
                                    (make-runtime-event :parallel)
                                    :mode :parallel)))
@@ -626,9 +626,9 @@
       (is (not (event-context-stopped-p context))))))
 
 (test m14-event-cascade-next-continuation-semantics
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (log '()))
-    (event-registry-register
+    (event-bus-register
      registry :chain
      (lambda (context next)
        (declare (ignore context))
@@ -636,7 +636,7 @@
        (let ((result (funcall next)))
          (push :outer-after log)
          (format nil "outer(~A)" result))))
-    (event-registry-register
+    (event-bus-register
      registry :chain
      (lambda (context next)
        (push :inner-before log)
@@ -661,16 +661,16 @@
       (is (equal '("outer(inner:terminal)" "inner:terminal")
                  (event-context-results context)))
       (is (not (event-context-stopped-p context)))))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (log '())
          (terminal-called-p nil))
-    (event-registry-register
+    (event-bus-register
      registry :short
      (lambda (context next)
        (declare (ignore context next))
        (push :short log)
        "short-result"))
-    (event-registry-register
+    (event-bus-register
      registry :short
      (lambda (context next)
        (declare (ignore context))
@@ -688,13 +688,13 @@
       (is (not terminal-called-p))
       (is (equal "short-result" (event-context-value context)))
       (is (equal '("short-result") (event-context-results context)))))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (terminal-called-p nil))
     (is (equal
          "wrapped:base"
          (event-context-value
           (progn
-            (event-registry-register
+            (event-bus-register
              registry :alias
              (lambda (context next)
                (declare (ignore context))
@@ -707,9 +707,9 @@
                              (setf terminal-called-p t)
                              "base"))))))
     (is-true terminal-called-p))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (terminal-calls 0))
-    (event-registry-register
+    (event-bus-register
      registry :double-next
      (lambda (context next)
        (declare (ignore context))
@@ -723,9 +723,9 @@
                                       (incf terminal-calls)
                                       :terminal)))
     (is (= 1 terminal-calls)))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (terminal-called-p nil))
-    (event-registry-register
+    (event-bus-register
      registry :once-cascade
      (lambda (context next)
        (declare (ignore context))
@@ -738,7 +738,7 @@
                                     (setf terminal-called-p t)
                                     :ok))
     (is-true terminal-called-p)
-    (is (= 0 (event-registry-listener-count registry)))))
+    (is (= 0 (event-bus-listener-count registry)))))
 
 ;;; Scoped registries and agents
 
@@ -1034,7 +1034,7 @@
     (is (null (kernel-plugin-scope kernel :contrib)))
     (is (scope-disposed-p captured-scope))
     (is (null (service-registry-find (kernel-service-registry kernel) :answer)))
-    (is (= 0 (event-registry-listener-count (kernel-event-registry kernel))))
+    (is (= 0 (event-bus-listener-count (kernel-event-bus kernel))))
     (signals invalid-scope (plugin-register-effect #'identity))
     (signals invalid-scope (plugin-contribute :tool :x :y))
     (signals invalid-service-definition (plugin-provide-service :x :value 1))
@@ -1061,7 +1061,7 @@
     (is (eq :stopped (kernel-state kernel)))
     (is (null (kernel-plugin-scope kernel :bad)))
     (is (null (service-registry-find (kernel-service-registry kernel) :bad-svc)))
-    (is (= 0 (event-registry-listener-count (kernel-event-registry kernel)))))
+    (is (= 0 (event-bus-listener-count (kernel-event-bus kernel)))))
   (let* ((kernel (make-kernel))
          (effect-ran nil)
          (plugin
@@ -1148,7 +1148,7 @@
               (context-install-service context
                                        :fiber-context-service
                                        :context-service)
-              (event-registry-register (kernel-event-registry kernel)
+              (event-bus-register (kernel-event-bus kernel)
                                        :fiber-event
                                        (lambda (event-context)
                                          (declare (ignore event-context))
@@ -1168,7 +1168,7 @@
                                       :fiber-service)))
     (is (eq :context-service
             (context-resolve-service context :fiber-context-service)))
-    (is (= 1 (event-registry-listener-count (kernel-event-registry kernel))))
+    (is (= 1 (event-bus-listener-count (kernel-event-bus kernel))))
     (is (eq definition (tool-registry-find tool-registry :fiber-tool)))
     (is (eq handler (tool-executor-find tool-executor :fiber-tool)))
     (is (eq permission
@@ -1227,7 +1227,7 @@
                                      :fiber-service)))
     (is (null (service-registry-find (kernel-service-registry kernel)
                                      :fiber-context-service)))
-    (is (= 0 (event-registry-listener-count (kernel-event-registry kernel))))
+    (is (= 0 (event-bus-listener-count (kernel-event-bus kernel))))
     (is (null (tool-registry-find tool-registry :fiber-tool)))
     (is (null (tool-executor-find tool-executor :fiber-tool)))
     (is (null (tool-executor-find-permission tool-executor :fiber-tool)))
@@ -1389,12 +1389,12 @@
       (kernel-register-plugin kernel plugin)
       (kernel-start kernel)
       (is (eq :ok (service-registry-resolve (kernel-service-registry kernel) :svc)))
-      (is (= 1 (event-registry-listener-count (kernel-event-registry kernel))))
+      (is (= 1 (event-bus-listener-count (kernel-event-bus kernel))))
       (is (eq plugin (kernel-unload-plugin kernel :svc)))
       (is (eq :unregistered (plugin-status plugin)))
       (is (member :disposed log))
       (is (null (service-registry-find (kernel-service-registry kernel) :svc)))
-      (is (= 0 (event-registry-listener-count (kernel-event-registry kernel))))
+      (is (= 0 (event-bus-listener-count (kernel-event-bus kernel))))
       (is (kernel-running-p kernel))
       (let ((transaction (car (last (kernel-transactions kernel)))))
         (is (eq :unload (plugin-transaction-operation transaction)))
@@ -1439,7 +1439,7 @@
     (is (kernel-running-p kernel))
     (is (eq :kept (context-get context :sticky-key)))
     (is (eq :kept (service-registry-resolve (kernel-service-registry kernel) :sticky)))
-    (is (= 1 (event-registry-listener-count (kernel-event-registry kernel))))
+    (is (= 1 (event-bus-listener-count (kernel-event-bus kernel))))
     (is (member :stop-failed log))
     (is (not (member :disposed log)))
     (let ((transaction (car (last (kernel-transactions kernel)))))

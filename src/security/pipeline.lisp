@@ -146,9 +146,9 @@
    (audit-sink :initarg :audit-sink
                :initform nil
                :reader security-decision-pipeline-audit-sink)
-   (event-registry :initarg :event-registry
+   (event-bus :initarg :event-bus
                    :initform nil
-                   :accessor %security-decision-pipeline-event-registry))
+                   :accessor %security-decision-pipeline-event-bus))
   (:documentation "Single entry configuration for authorization, approval, governance hooks, and execution constraints.
 
 Ordering: optional capability validation and optional identity/tenant/trust
@@ -162,7 +162,7 @@ separate decisions, and execution adapters receive only the final result."))
 (defun make-security-decision-pipeline (&key security-manager approval-hook
                                             (approval-policy :ask)
                                             approval-timeout governance-hooks
-                                            audit-sink event-registry)
+                                            audit-sink event-bus)
   "Create a validated SECURITY-DECISION-PIPELINE with explicit SECURITY-MANAGER.
 
 Signals SECURITY-MANAGER-MISSING when SECURITY-MANAGER is omitted.
@@ -186,10 +186,10 @@ when non-NIL."
     (error 'invalid-security-pipeline
            :reason (format nil "Approval timeout must be NIL or a positive real, got ~S."
                            approval-timeout)))
-  (when (and event-registry (not (typep event-registry 'event-registry)))
+  (when (and event-bus (not (typep event-bus 'event-bus)))
     (error 'invalid-security-pipeline
-           :reason (format nil "Security pipeline event registry must be NIL or an EVENT-REGISTRY, got ~S."
-                           event-registry)))
+           :reason (format nil "Security pipeline event bus must be NIL or an EVENT-BUS, got ~S."
+                           event-bus)))
   (let ((callable-sink (and audit-sink (%security-hook-callable audit-sink))))
     (when (and audit-sink (null callable-sink))
       (error 'invalid-security-pipeline
@@ -203,7 +203,7 @@ when non-NIL."
                    :governance-hooks (normalize-security-governance-hooks
                                       (or governance-hooks '()))
                    :audit-sink callable-sink
-                   :event-registry event-registry)))
+                   :event-bus event-bus)))
 
 (defun %security-decision-non-empty-string-p (value)
   (and (stringp value) (plusp (length value))))
@@ -375,7 +375,7 @@ when non-NIL."
     (values (and approved-p t) reason (and timed-out-p t))))
 
 (defun %resolve-security-approval (pipeline hook request timeout correlation-id)
-  (let ((registry (%security-decision-pipeline-event-registry pipeline)))
+  (let ((registry (%security-decision-pipeline-event-bus pipeline)))
     (if (null registry)
         (%invoke-security-approval-hook hook request timeout)
         (handler-case

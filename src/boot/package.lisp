@@ -78,14 +78,14 @@
                 #:effect
                 #:effect-dispose
                 #:dispose-effects)
-  (:import-from #:ailh-event-registry
-                #:current-event-registry
+  (:import-from #:ailh-event-catalog
+                #:current-event-catalog
                 #:register-event-type
                 #:find-event-descriptor
                 #:event-descriptor-dispatch-mode
                 #:event-descriptor-payload-schema
-                #:event-registry-contract-report
-                #:event-registry-diagnostics)
+                #:event-catalog-contract-report
+                #:event-catalog-diagnostics)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock

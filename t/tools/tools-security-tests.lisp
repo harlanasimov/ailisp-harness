@@ -798,7 +798,7 @@
                 (tool-permission-denied-operation (agent-step-condition tool-step))))))))
 
 (test tool-question-event-chain-intercepts-question-requests
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (provider-calls 0)
          (permission (make-tool-permission :tool-id :question-chain))
          (handler
@@ -813,7 +813,7 @@
                :execution-context execution-context))))
          (executor
            (make-standalone-tool-executor
-            :event-registry registry
+            :event-bus registry
             :handlers (list :question-chain handler)
             :permissions (list permission)
             :question-hook
@@ -824,7 +824,7 @@
          (definition (make-tool-definition
                       :id :question-chain
                       :description "Question chain test.")))
-    (event-registry-register
+    (event-bus-register
      registry
      +tool-question-event-type+
      (lambda (context next)
@@ -838,7 +838,7 @@
                                   :arguments '())
                   (make-tool-execution-context :definition definition))))
     (is (= 1 provider-calls)))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (provider-calls 0)
          (permission (make-tool-permission :tool-id :question-short))
          (handler
@@ -852,7 +852,7 @@
                :execution-context execution-context))))
          (executor
            (make-standalone-tool-executor
-            :event-registry registry
+            :event-bus registry
             :handlers (list :question-short handler)
             :permissions (list permission)
             :question-hook
@@ -863,7 +863,7 @@
          (definition (make-tool-definition
                       :id :question-short
                       :description "Question short-circuit test.")))
-    (event-registry-register
+    (event-bus-register
      registry
      +tool-question-event-type+
      (lambda (context next)

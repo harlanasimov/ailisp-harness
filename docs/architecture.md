@@ -46,7 +46,7 @@ provided by a plugin in a service-driven plugin tree:
 | --- | --- | --- |
 | Bootstrap host | `ailh-boot` | Non-plugin host that creates the kernel/context/plugin catalog, resolves layered profiles/bundles/patches into an effective plugin tree, boots and shuts down the tree, and launches UI/protocol modes |
 | Kernel and platform | `ailh-kernel`, `ailh-platform`, `ailh-foundation`/`ailh-config` | Non-plugin primitives for context, services, events, effects, scopes, lifecycle, introspection, safe configuration, transport, and platform adaptation |
-| Protocol/service-definition libraries | `ailh-agent-protocol`, protocol modules, `ailh-definition-registry`, `ailh-event-registry`, `ailh-ir` | Non-plugin versioned interfaces, generic functions, event names, value objects, conditions, and shared contracts |
+| Protocol/service-definition libraries | `ailh-agent-protocol`, protocol modules, `ailh-definition-registry`, `ailh-event-catalog`, `ailh-ir` | Non-plugin versioned interfaces, generic functions, event names, value objects, conditions, and shared contracts |
 | Built-in core plugins | `:core/*` plugin rows in capability modules | Replaceable product capabilities published and consumed through kernel service contracts |
 | Extension plugins | `:provider/*`, MCP/LSP integrations, external `plugin.sexp` descriptors | Alternate providers and optional capabilities using the same kernel plugin lifecycle |
 | Host-launched modes | Headless CLI, TUI, control, ACP, SDK, Emacs, Web/HTTP modes | Consumers resolving host/application services and protocol adapters |
@@ -106,7 +106,7 @@ contracts, not direct package wiring.
 | L0 Platform and kernel | `ailh-platform` | `src/kernel/platform/`, `ailh-platform.asd` | Injectable OS/runtime adapter and XDG/legacy user-directory resolution |
 | L1 Shared contracts | `ailh-config` | `src/foundation/config/`, `ailh-foundation.asd` | Schema, safe S-expression reader, layered configuration, validation, and error attribution |
 | L1 Shared contracts | `ailh-definition-registry` | `src/foundation/definition-registry/`, `ailh-foundation.asd` | Versioned definition descriptors and registry contracts |
-| L1 Shared contracts | `ailh-event-registry` | `src/foundation/event-registry/`, `ailh-foundation.asd` | Typed event definitions, envelope encoding/decoding, and handler registration |
+| L1 Shared contracts | `ailh-event-catalog` | `src/foundation/event-catalog/`, `ailh-foundation.asd` | Typed event definitions, envelope encoding/decoding, and handler registration |
 | L1 Shared contracts | `ailh-ir` | `src/foundation/ir/`, `ailh-foundation.asd` | Shared intermediate representation contracts |
 | L1 Shared contracts | `ailh-json` | `src/foundation/json/`, `ailh-foundation.asd` | Shared JSON encoding/decoding primitives |
 | L1 Shared contracts | `ailh-telemetry` | `src/foundation/telemetry/`, `ailh-foundation.asd` | Telemetry context, records, metrics, logs, and collector protocols |
@@ -276,31 +276,45 @@ required backend/provider fails closed.
 
 ### Shared registries and conformance
 
-- `ailh-event-registry` owns typed event descriptors, handler registration, and
-  envelope encode/decode; `ailh-definition-registry` owns versioned definition
-  descriptors; `ailh-telemetry` owns generic telemetry records/context/collector.
+- `ailh-event-catalog` owns typed event descriptor definitions, handler
+  registration, and envelope encode/decode; `ailh-definition-registry` owns
+  versioned definition descriptors; `ailh-telemetry` owns generic telemetry
+  records/context/collector.
 - Event descriptors carry optional payload schemas and dispatch-mode contracts
   with key-event invariants; `scripts/contract-matrix.sh --check` verifies the
   generated event/service matrices and synced inventory/export-map/package
-  dependency counts. The kernel event registry owns the shared contract store:
-  foundation `event-descriptor` instances subclass the kernel `event-contract`
-  protocol and are registered through `event-registry-register-contract` using
-  reversible effects owned by an explicit scope or the active effect fiber.
-  Default kernel event registries inherit the process-wide contract registry,
-  while isolated foundation registries use bare isolated stores. `dispatch-event`
-  resolves the descriptor and validates dispatch mode and payload schema before
-  listeners run; `check-event-dispatch-mode` remains available for explicit
-  contract checks. Kernel event dispatch supports `:emit`, `:cascade`,
-  `:parallel`, `:serial`, and `:bail`; `:waterfall` is a Cordis-compatible
-  alias for `:cascade`.
+  dependency counts. The kernel separates three concepts and APIs: `event-bus`
+  (`make-event-bus`) owns listeners and dispatch, `event-contract-registry`
+  (`make-event-contract-registry`) is the unified descriptor/contract store,
+  and `ailh-event-catalog:event-catalog` (`make-event-catalog`) is the
+  descriptor/codec/handler facade. Foundation `event-descriptor` instances
+  subclass the kernel `event-contract` protocol and register through
+  `register-event-contract` using reversible effects owned by an explicit
+  scope and/or active effect fiber.
+- Kernel creation owns or adopts a context-bound event contract registry
+  (`kernel-event-contract-registry`, `context-event-contract-registry`);
+  default kernels inherit the process-wide host catalog
+  (`default-event-contract-registry`), while isolated hosts/kernels and scopes
+  use isolated contract registries (`make-event-contract-registry :isolated t`
+  or scope overlays via `scope-event-contract-registry`) that stop parent
+  fallback. `dispatch-event` resolves contracts from the scope overlay when
+  supplied or the bus contract registry and validates dispatch mode/payload
+  schema before listeners run. `check-event-dispatch-mode` remains only as a
+  transitional explicit validation helper; runtime dispatch never depends on
+  callers invoking it. Session and domain codec registration/functions accept
+  either an `event-catalog` or a kernel `event-contract-registry`, so codecs
+  reuse the same descriptor catalog for host, kernel, context, and scope
+  isolation. Kernel event dispatch supports `:emit`, `:cascade`, `:parallel`,
+  `:serial`, and `:bail`; `:waterfall` is a Cordis-compatible alias for
+  `:cascade`.
   Cascade listeners run outermost-first as `(handler context next)`, where
   `next` invokes the remaining chain and optional terminal continuation,
   omitting `next` short-circuits, double `next` or post-return `next` signals
   `invalid-event-handler`, and errors propagate. Approval resolution
   (`:security/approval`), policy evaluation (`:security/policy`), and tool
-  question requests (`:tool/question`) dispatch through injected event
-  registries as cascade chains; standalone constructors without an event
-  registry retain their direct hook evaluation path.
+  question requests (`:tool/question`) dispatch through injected event buses
+  as cascade chains; standalone constructors without an event bus retain their
+  direct hook evaluation path.
 - Protocol conformance fixtures live under `t/conformance/` and use the
   sample module `ailh-conformance-sample`; contract tests verify service
   boundaries, event schemas, and plugin descriptor contracts.

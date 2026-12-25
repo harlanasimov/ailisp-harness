@@ -247,7 +247,7 @@
   :in :ailh
   :description "Injectable platform runtime primitives and deterministic fixtures tests.")
 
-(def-suite :ailh-event-registry
+(def-suite :ailh-event-catalog
   :in :ailh
   :description "Event descriptors, versioning/upcasting, and registered handler dispatch tests.")
 

@@ -153,8 +153,8 @@
                 #:platform-sync-stream
                 #:platform-sync-directory
                 #:platform-universal-time)
-  (:import-from #:ailh-event-registry
-                #:current-event-registry
+  (:import-from #:ailh-event-catalog
+                #:current-event-catalog
                 #:register-event-handler
                 #:dispatch-event-handlers)
   (:import-from #:ailh-ir

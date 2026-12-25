@@ -216,6 +216,7 @@ introspection, diagnostics, and plugin loading.")
    #:scope-parent
    #:scope-context
    #:scope-service-registry
+   #:scope-event-contract-registry
    #:scope-isolated-p
    #:scope-disposed-p
    #:scope-children
@@ -289,18 +290,28 @@ introspection, diagnostics, and plugin loading.")
    #:event-listener-owner
    #:+event-dispatch-modes+
    #:event-dispatch-mode-p
-   #:event-registry
-   #:make-event-registry
+   #:event-bus
+   #:make-event-bus
+   #:event-bus-contract-registry
+   #:event-contract-registry
+   #:event-contract-registry-p
+   #:event-contract-registry-isolated-p
+   #:event-contract-registry-name
+   #:make-event-contract-registry
    #:default-event-contract-registry
    #:event-contract
    #:event-contract-type
    #:validate-event-contract-dispatch
-   #:event-registry-register-contract
-   #:event-registry-find-contract
-   #:event-registry-contract-types
-   #:event-registry-register
-   #:event-registry-listeners
-   #:event-registry-listener-count
+   #:register-event-contract
+   #:find-event-contract
+   #:event-contract-registry-types
+   #:event-contract-registry-count
+   #:context-bind-event-contract-registry
+   #:context-event-contract-registry
+   #:ensure-context-event-contract-registry
+   #:event-bus-register
+   #:event-bus-listeners
+   #:event-bus-listener-count
    #:dispatch-event
    #:kernel-listen-event
    #:kernel-event-listeners
@@ -310,7 +321,8 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-root-scope
    #:kernel-scope
    #:kernel-service-registry
-   #:kernel-event-registry
+   #:kernel-event-bus
+   #:kernel-event-contract-registry
    #:kernel-config
    #:kernel-effective-config
    #:kernel-plugin-scope

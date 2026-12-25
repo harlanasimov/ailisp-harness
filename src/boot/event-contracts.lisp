@@ -1,6 +1,6 @@
 (in-package #:ailh-boot)
 
-(defun register-bootstrap-event-contracts (&optional (registry (current-event-registry)))
+(defun register-bootstrap-event-contracts (&optional (registry (current-event-catalog)))
   "Register key kernel dispatch event descriptors in REGISTRY."
   (register-event-type
    registry

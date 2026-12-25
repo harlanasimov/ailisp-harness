@@ -231,7 +231,7 @@ Signals INVALID-SESSION-LOG on structural problems."
   (declare (ignore event state))
   nil)
 
-(defun %register-model-message-projections (&optional (registry (current-event-registry)))
+(defun %register-model-message-projections (&optional (registry (current-event-catalog)))
   (dolist (spec (list (list :instruction #'%project-instruction-index)
                       (list :compaction #'%project-compaction-index)
                       (list :artifact #'%project-artifact-index)))
@@ -248,7 +248,7 @@ Signals INVALID-SESSION-LOG on structural problems."
 
 (%register-model-message-projections)
 
-(defun session-log-model-messages (log &optional (registry (current-event-registry)))
+(defun session-log-model-messages (log &optional (registry (current-event-catalog)))
   "Derive the chronological model-visible MESSAGE history from LOG.
 
 Message and instruction events contribute their message. Tool result events

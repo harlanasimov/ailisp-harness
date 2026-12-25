@@ -26,7 +26,7 @@ Production packages are grouped by runtime role. Every package declares one
 | L0 Platform and kernel | `ailh-platform` | `src/kernel/platform/`, `ailh-platform.asd` | Injectable OS/runtime adapter and XDG/legacy user-directory resolution |
 | L1 Shared contracts | `ailh-config` | `src/foundation/config/`, `ailh-foundation.asd` | Schema, safe S-expression reader, layered configuration, validation, and error attribution |
 | L1 Shared contracts | `ailh-definition-registry` | `src/foundation/definition-registry/`, `ailh-foundation.asd` | Versioned definition descriptors and registry contracts |
-| L1 Shared contracts | `ailh-event-registry` | `src/foundation/event-registry/`, `ailh-foundation.asd` | Typed event definitions, envelope encoding/decoding, and handler registration |
+| L1 Shared contracts | `ailh-event-catalog` | `src/foundation/event-catalog/`, `ailh-foundation.asd` | Typed event definitions, envelope encoding/decoding, and handler registration |
 | L1 Shared contracts | `ailh-ir` | `src/foundation/ir/`, `ailh-foundation.asd` | Shared intermediate representation contracts |
 | L1 Shared contracts | `ailh-json` | `src/foundation/json/`, `ailh-foundation.asd` | Shared JSON encoding/decoding primitives |
 | L1 Shared contracts | `ailh-telemetry` | `src/foundation/telemetry/`, `ailh-foundation.asd` | Telemetry context, records, metrics, logs, and collector protocols |

@@ -156,14 +156,34 @@ When VALUE is supplied it also becomes the context value. Returns CONTEXT."
     ((and handler (symbolp handler) (fboundp handler)) (symbol-function handler))
     (t nil)))
 
+(defclass event-bus ()
+  ((listeners :initform '()
+              :accessor %event-bus-listeners)
+   (contract-registry :initarg :contract-registry
+                      :reader event-bus-contract-registry)
+   (next-sequence :initform 0
+                  :accessor %event-bus-next-sequence))
+  (:documentation "Typed event listener bus dispatching against an EVENT-CONTRACT-REGISTRY."))
+
+(defun make-event-bus (&key contract-registry)
+  "Create an EVENT-BUS backed by CONTRACT-REGISTRY.
+
+When CONTRACT-REGISTRY is omitted a child registry inheriting the default host
+contract catalog is created."
+  (let ((registry (or contract-registry
+                      (make-event-contract-registry
+                       :inherit-default-contracts t))))
+    (check-type registry event-contract-registry)
+    (make-instance 'event-bus :contract-registry registry)))
+
 (defun %remove-event-listener (registry listener)
   (unless (%event-listener-disposed-p listener)
     (setf (%event-listener-disposed-p listener) t)
-    (setf (%event-registry-listeners registry)
-          (remove listener (%event-registry-listeners registry) :test #'eq))
+    (setf (%event-bus-listeners registry)
+          (remove listener (%event-bus-listeners registry) :test #'eq))
     t))
 
-(defun event-registry-register (registry type handler &key (priority 0) once-p
+(defun event-bus-register (registry type handler &key (priority 0) once-p
                                                           scope owner)
   "Register HANDLER for event TYPE in REGISTRY and return an EFFECT.
 
@@ -171,7 +191,7 @@ PRIORITY defaults to 0; higher priority listeners run first (ties retain
 registration order). ONCE-P removes the listener after its first invocation.
 When SCOPE is supplied the listener is only active when dispatching within
 SCOPE or its descendants, and the returned effect is attached to SCOPE."
-  (check-type registry event-registry)
+  (check-type registry event-bus)
   (unless (and type (symbolp type))
     (error 'invalid-event
            :reason (format nil "Event type must be a non-nil symbol, got ~S." type)))
@@ -190,7 +210,7 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
                              once-p)))
     (when scope
       (check-type scope scope)
-      (%require-live-scope scope 'event-registry-register))
+      (%require-live-scope scope 'event-bus-register))
     (let* ((listener (make-instance 'event-listener
                                     :type type
                                     :handler normalized
@@ -198,15 +218,15 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
                                     :once-p once-p
                                     :scope scope
                                     :owner owner
-                                    :sequence (incf (%event-registry-next-sequence registry))))
+                                    :sequence (incf (%event-bus-next-sequence registry))))
            (effect (make-effect
                     (lambda ()
                       (%remove-event-listener registry listener))
                     :description (format nil "event listener ~S" type)
                     :owner owner)))
       (setf (%event-listener-effect listener) effect)
-      (setf (%event-registry-listeners registry)
-            (append (%event-registry-listeners registry) (list listener)))
+      (setf (%event-bus-listeners registry)
+            (append (%event-bus-listeners registry) (list listener)))
       (when scope
         (scope-add-effect scope effect))
       (own-effect-in-current-fiber effect :exclude-scope scope)
@@ -217,13 +237,13 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
       (and (= (event-listener-priority left) (event-listener-priority right))
            (< (%event-listener-sequence left) (%event-listener-sequence right)))))
 
-(defun event-registry-listeners (registry &key type scope)
+(defun event-bus-listeners (registry &key type scope)
   "Return eligible listeners for TYPE/SCOPE sorted by priority then registration order.
 
 Listeners with no scope are always eligible. Scoped listeners are eligible only
 when SCOPE is supplied and the listener scope is SCOPE or an ancestor; NIL
 SCOPE selects only unscoped listeners."
-  (check-type registry event-registry)
+  (check-type registry event-bus)
   (let ((eligible
           (remove-if-not
            (lambda (listener)
@@ -232,13 +252,13 @@ SCOPE selects only unscoped listeners."
                   (let ((listener-scope (event-listener-scope listener)))
                     (or (null listener-scope)
                         (and scope (scope-ancestor-p listener-scope scope))))))
-           (%event-registry-listeners registry))))
+           (%event-bus-listeners registry))))
     (sort (copy-list eligible) #'%listener-sort-key-before-p)))
 
-(defun event-registry-listener-count (registry)
+(defun event-bus-listener-count (registry)
   "Return the number of live listeners in REGISTRY."
-  (check-type registry event-registry)
-  (count-if-not #'%event-listener-disposed-p (%event-registry-listeners registry)))
+  (check-type registry event-bus)
+  (count-if-not #'%event-listener-disposed-p (%event-bus-listeners registry)))
 
 (defun %record-event-error (context listener condition)
   (setf (%event-context-errors context)
@@ -408,7 +428,7 @@ Modes:
 - :BAIL stops on first non-NIL return, stop request, or error.
 - :PARALLEL runs all eligible listeners concurrently and merges results/errors in
   listener order deterministically."
-  (check-type registry event-registry)
+  (check-type registry event-bus)
   (check-type event runtime-event)
   (unless (event-dispatch-mode-p mode)
     (error 'invalid-event
@@ -423,8 +443,11 @@ Modes:
                        :reason (format nil "Event continuation must be a function or fbound symbol, got ~S."
                                        continuation))))))
     (let* ((event-type (runtime-event-type event))
-           (contract (event-registry-find-contract registry event-type))
-           (listeners (event-registry-listeners registry
+           (contract-registry
+             (or (and scope (scope-event-contract-registry scope))
+                 (event-bus-contract-registry registry)))
+           (contract (find-event-contract contract-registry event-type))
+           (listeners (event-bus-listeners registry
                                                 :type event-type
                                                 :scope scope))
            (initial-value (if (eq value *event-value-unset*)

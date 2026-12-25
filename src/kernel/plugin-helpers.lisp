@@ -98,7 +98,7 @@ plugin scope. Returns the listener EFFECT."
                     (error 'invalid-event-handler
                            :reason "plugin-listen-event requires an active kernel.")))
         (plugin-scope (%require-plugin-scope 'plugin-listen-event)))
-    (let ((effect (event-registry-register (kernel-event-registry kernel)
+    (let ((effect (event-bus-register (kernel-event-bus kernel)
                                            type handler
                                            :priority priority
                                            :once-p once-p

@@ -139,7 +139,7 @@ accidental credential leakage and keep behavior predictable across layers.
 
 ## D10 — Extend through published seams, not new registries
 
-**Decision.** Shared registries (`ailh-event-registry`,
+**Decision.** Shared registries (`ailh-event-catalog`,
 `ailh-definition-registry`, `ailh-config`, `ailh-telemetry`,
 `ailh-persistence`, `ailh-transport`) are the extension points for future
 domains. Future evaluation/quality, identity/governance, memory, DSL, testing,
@@ -218,7 +218,7 @@ through the existing capability generics.
 effect fibers. An `effect-fiber` associates an owner identity with a scope;
 plugin lifecycles bind a `:plugin` fiber over the active plugin scope.
 `context-set`, `context-install-service`/`service-registry-register`,
-`event-registry-register`, `tool-registry-register`, `tool-executor-register`,
+`event-bus-register`, `tool-registry-register`, `tool-executor-register`,
 `tool-executor-register-permission`, `provider-registry-register`,
 `prompt-registry-register`, `skill-registry-register`, and `scope-register`
 attach their reversible effects to the active fiber automatically for both
@@ -275,26 +275,30 @@ circuit, or fail closed uniformly through one event contract.
 
 ## D15 — Generate contract/event matrices and enforce descriptor invariants
 
-**Decision.** `ailh-event-registry` descriptors may declare a payload schema,
+**Decision.** `ailh-event-catalog` descriptors may declare a payload schema,
 dispatch mode, and key-event marker. Key dispatch events require a payload
 schema, dispatch mode, owner/category metadata, and automatic validation at
 kernel dispatch; key session events require a payload schema plus
-encoder/decoder codecs. Kernel event registries own a contract store initialized
-from an optional parent registry; default registries inherit the process-wide
-default contract registry populated by loaded modules. Foundation
-`event-descriptor` instances subclass the kernel `event-contract` protocol and
-delegate storage and lookup to the kernel contract store. Registering a
-descriptor creates a reversible effect attached to an explicit scope and/or the
-active effect fiber, so plugin stop or scope disposal removes the contract and
-dispatch no longer validates against it. `dispatch-event` resolves the
-descriptor and validates dispatch mode and payload schema before any listener
-runs, signaling `event-contract-violation` or `invalid-event-payload` fail-closed;
-`check-event-dispatch-mode` and `validate-event-payload` remain explicit
-inspection/validation APIs. Isolated foundation registries use bare kernel
-contract stores and do not inherit global descriptors. Payload schemas use a bounded,
+encoder/decoder codecs. Kernel `event-contract-registry` owns a unified
+descriptor/contract store initialized from an optional parent registry; default
+registries inherit the process-wide default host contract registry populated by
+loaded modules, while isolated registries stop parent fallback for
+host/kernel/context/scope isolation. Foundation `event-descriptor` instances
+subclass the kernel `event-contract` protocol and delegate storage and lookup
+to the kernel contract store. Registering a descriptor creates a reversible
+effect attached to an explicit scope and/or the active effect fiber, so plugin
+stop or scope disposal removes the contract and dispatch no longer validates
+against it. `dispatch-event` resolves the descriptor through the scope overlay
+or bus contract registry and validates dispatch mode and payload schema before
+any listener runs, signaling `event-contract-violation` or
+`invalid-event-payload` fail-closed; `check-event-dispatch-mode` remains a
+transitional explicit helper and `validate-event-payload` an explicit
+inspection/validation API. Session and domain codec functions accept either an
+`event-catalog` or kernel `event-contract-registry`, letting isolated kernels
+and hosts reuse the same descriptor catalog. Payload schemas use a bounded,
 domain-neutral declarative form and are validated at descriptor registration,
 `validate-event-payload`, and encode/decode boundaries for descriptors that
-declare schemas. `event-registry-contract-report` and
+declare schemas. `event-catalog-contract-report` and
 `bootstrap-service-contract-diagnostics` generate deterministic summary,
 descriptor/service matrices, and issue lists without global side effects.
 
@@ -341,3 +345,25 @@ running with stale component references. Explicit handles make injection
 resolvable and auditable without storing values, while stop/swap/restart
 reactive replacement changes consumer behavior deterministically and preserves
 transactional rollback.
+
+
+## D17 — Separate event bus, event contract registry, and event catalog concepts
+
+**Decision.** Kernel APIs no longer overload the name `event-registry`.
+`event-bus` / `make-event-bus` owns typed listeners and `dispatch-event`;
+`event-contract-registry` / `make-event-contract-registry` owns the unified
+contract/descriptor catalog with parent/isolated lookup and effect-owned
+registrations; foundation package `ailh-event-catalog` exports `event-catalog`
+/ `make-event-catalog` for descriptor definitions, upcasters, codecs, and
+consumer handlers. `register-event-contract` and `find-event-contract` operate
+on the kernel contract registry; `event-bus-register`, `event-bus-listeners`,
+and `kernel-event-bus` operate on buses; `current-event-catalog`,
+`event-catalog-types`, and `event-catalog-contract-report` operate on catalogs.
+Descriptors are shared through the kernel contract registry referenced by
+kernels, contexts, scopes, and catalogs, and session/domain codecs accept either
+a catalog or a contract registry.
+
+**Rationale.** Separate names remove the ambiguity between dispatch listeners,
+descriptor contracts, and codec/handler facades, while preserving one shared
+catalog and explicit isolation boundaries for host, kernel, context, and
+scope.

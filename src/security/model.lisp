@@ -15,7 +15,7 @@ Event data contains :CORRELATION-ID, :REQUEST (a SECURITY-APPROVAL-REQUEST),
 and ends as a plist (:APPROVED-P ... :REASON ... :TIMED-OUT-P ...).")
 
 (register-event-type
- (current-event-registry)
+ (current-event-catalog)
  :type +security-policy-event-type+
  :version 1
  :dispatch-mode :cascade
@@ -26,7 +26,7 @@ and ends as a plist (:APPROVED-P ... :REASON ... :TIMED-OUT-P ...).")
  :replace t)
 
 (register-event-type
- (current-event-registry)
+ (current-event-catalog)
  :type +security-approval-event-type+
  :version 1
  :dispatch-mode :cascade
@@ -439,9 +439,9 @@ Returns NIL or a POLICY-DECISION (or a decision plist accepted by
    (baseline-function :initarg :baseline-function
                       :initform nil
                       :reader %security-manager-baseline-function)
-   (event-registry :initarg :event-registry
+   (event-bus :initarg :event-bus
                    :initform nil
-                   :accessor %security-manager-event-registry)
+                   :accessor %security-manager-event-bus)
    (capabilities :initform (make-hash-table :test #'equal)
                  :reader %security-manager-capabilities)
    (capability-order :initform nil
@@ -469,10 +469,10 @@ SECURITY-APPROVAL-HOOK, and audit sinks after authorization."))
                        "Security manager baseline function must be NIL or a function.")))
 
 (defun make-security-manager (&key (name "security-manager") policies baseline-function
-                                        event-registry)
+                                        event-bus)
   "Create a SECURITY-MANAGER with optional initial POLICIES.
 
-EVENT-REGISTRY, when supplied, enables :SECURITY/POLICY cascade interception
+EVENT-BUS, when supplied, enables :SECURITY/POLICY cascade interception
 through the kernel event chain."
   (unless (listp policies)
     (%security-invalid 'invalid-security-policy
@@ -482,15 +482,15 @@ through the kernel event chain."
       (%security-invalid 'invalid-security-policy
                          (format nil "Security policy must be a SECURITY-POLICY, got ~S."
                                  policy))))
-  (when (and event-registry (not (typep event-registry 'event-registry)))
+  (when (and event-bus (not (typep event-bus 'event-bus)))
     (%security-invalid 'invalid-security-policy
-                       (format nil "Security manager event registry must be NIL or an EVENT-REGISTRY, got ~S."
-                               event-registry)))
+                       (format nil "Security manager event bus must be NIL or an EVENT-BUS, got ~S."
+                               event-bus)))
   (make-instance 'security-manager
                  :name name
                  :policies (copy-list policies)
                  :baseline-function baseline-function
-                 :event-registry event-registry))
+                 :event-bus event-bus))
 
 (defun security-manager-policies (manager)
   "Return MANAGER's enabled policies ordered by descending priority."
@@ -621,7 +621,7 @@ decisions, and obligations are merged without expanding authorization."))
 
 (defmethod evaluate-policy ((manager security-manager) request)
   (check-type request security-request)
-  (let ((registry (%security-manager-event-registry manager)))
+  (let ((registry (%security-manager-event-bus manager)))
     (if registry
         (let* ((event (make-runtime-event
                        +security-policy-event-type+

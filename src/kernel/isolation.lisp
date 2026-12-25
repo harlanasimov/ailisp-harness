@@ -43,6 +43,17 @@ modified."))
     (%service-registry-clear-cache target)
     target))
 
+(defmethod isolate ((registry event-contract-registry) &key (copy-p t) name)
+  (let ((isolated (make-event-contract-registry
+                   :parent registry
+                   :isolated t
+                   :inherit-default-contracts nil
+                   :name (or name :event-isolated))))
+    (when copy-p
+      (%copy-event-contract-registry-entries registry isolated
+                                             :include-inherited t))
+    isolated))
+
 (defmethod isolate ((registry service-registry) &key (copy-p t) name)
   (declare (ignore name))
   (let ((isolated (make-service-registry :parent registry :isolated t)))
@@ -59,6 +70,10 @@ modified."))
       (when registry
         (context-bind-service-registry
          isolated (isolate registry :copy-p copy-p))))
+    (let ((contract-registry (context-event-contract-registry context)))
+      (when contract-registry
+        (context-bind-event-contract-registry
+         isolated (isolate contract-registry :copy-p copy-p))))
     isolated))
 
 (defmethod isolate ((scope scope) &key (copy-p t) name)
@@ -80,6 +95,11 @@ modified."))
         (when (and source-registry isolated-registry)
           (%service-registry-copy-effective-definitions
            source-registry isolated-registry)))
+      (let ((source-contracts (scope-event-contract-registry scope))
+            (isolated-contracts (scope-event-contract-registry isolated)))
+        (when (and source-contracts isolated-contracts)
+          (%copy-event-contract-registry-entries
+           source-contracts isolated-contracts :include-inherited t)))
       (dolist (namespace (%scope-namespaces scope))
         (scope-copy-view-entries scope isolated namespace)))
     isolated))

@@ -1,7 +1,7 @@
-(in-package #:ailh-event-registry)
+(in-package #:ailh-event-catalog)
 
 (defun %invalid-entry (type control &rest arguments)
-  (error 'invalid-event-registry-entry
+  (error 'invalid-event-catalog-entry
          :type type
          :reason (apply #'format nil control arguments)))
 

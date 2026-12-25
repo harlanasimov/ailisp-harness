@@ -231,12 +231,12 @@
     (make-security-decision-pipeline)))
 
 (test security-policy-event-chain-intercepts-evaluation
-  (let* ((registry (make-event-registry))
-         (manager (make-security-manager :event-registry registry))
+  (let* ((registry (make-event-bus))
+         (manager (make-security-manager :event-bus registry))
          (request (make-security-request
                    :action :filesystem-read
                    :resource "/tmp/policy-event-chain")))
-    (event-registry-register
+    (event-bus-register
      registry
      +security-policy-event-type+
      (lambda (context next)
@@ -254,11 +254,11 @@
       (is (member :policy-event-chain
                   (policy-decision-matched-rules decision)
                   :test #'equal))))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (policy-called-p nil)
          (manager
            (make-security-manager
-            :event-registry registry
+            :event-bus registry
             :policies
             (list
              (make-security-policy
@@ -271,7 +271,7 @@
          (request (make-security-request
                    :action :filesystem-read
                    :resource "/tmp/policy-short-circuit")))
-    (event-registry-register
+    (event-bus-register
      registry
      +security-policy-event-type+
      (lambda (context next)
@@ -286,14 +286,14 @@
       (is (not policy-called-p)))))
 
 (test security-approval-event-chain-intercepts-resolution
-  (let* ((registry (make-event-registry))
-         (manager (make-security-manager :event-registry registry))
+  (let* ((registry (make-event-bus))
+         (manager (make-security-manager :event-bus registry))
          (hook-calls 0)
          (pipeline
            (make-security-decision-pipeline
             :security-manager manager
             :approval-policy :ask
-            :event-registry registry
+            :event-bus registry
             :approval-hook
             (lambda (request)
               (check-type request security-approval-request)
@@ -303,7 +303,7 @@
                    :action :process-execute
                    :resource "echo"
                    :requires-approval-p t)))
-    (event-registry-register
+    (event-bus-register
      registry
      +security-approval-event-type+
      (lambda (context next)
@@ -320,14 +320,14 @@
       (is (string= "chained:provider-approved"
                    (security-decision-result-approval-reason result)))
       (is (= 1 hook-calls))))
-  (let* ((registry (make-event-registry))
+  (let* ((registry (make-event-bus))
          (hook-called-p nil)
-         (manager (make-security-manager :event-registry registry))
+         (manager (make-security-manager :event-bus registry))
          (pipeline
            (make-security-decision-pipeline
             :security-manager manager
             :approval-policy :ask
-            :event-registry registry
+            :event-bus registry
             :approval-hook
             (lambda (request)
               (declare (ignore request))
@@ -336,7 +336,7 @@
          (request (make-security-request
                    :action :process-execute
                    :resource "echo")))
-    (event-registry-register
+    (event-bus-register
      registry
      +security-approval-event-type+
      (lambda (context next)

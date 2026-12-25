@@ -437,7 +437,7 @@
                                          metadata)
                        :replace t))
 
-(defun register-session-event-codecs (&optional (registry (current-event-registry)))
+(defun register-session-event-codecs (&optional (registry (current-event-catalog)))
   "Register built-in session event descriptors and codecs in REGISTRY."
   (%register-session-event-type registry :message
                                 #'%encode-message-event #'%decode-message-event
@@ -572,13 +572,13 @@
                                 :class-name 'extension-event)
   registry)
 
-(register-session-event-codecs (current-event-registry))
+(register-session-event-codecs (current-event-catalog))
 
-(defun %encode-event-payload (event &optional (registry (current-event-registry)))
+(defun %encode-event-payload (event &optional (registry (current-event-catalog)))
   (encode-event-payload registry (session-event-type event) event))
 
 (defun %decode-event-payload (form sequence turn step version
-                              &optional (registry (current-event-registry)))
+                              &optional (registry (current-event-catalog)))
   (unless (and (%proper-list-p form) (not (null form)))
     (%invalid-codec-data "Session event payload must be a non-empty list, got ~S."
                          form))
@@ -592,7 +592,7 @@
       (unknown-event-type ()
         (%invalid-codec-data "Unknown session event payload type ~S." type)))))
 
-(defun encode-session-event-form (event &key (registry (current-event-registry)))
+(defun encode-session-event-form (event &key (registry (current-event-catalog)))
   "Encode EVENT as the compatible session event S-expression form."
   (check-type event session-event)
   (multiple-value-bind (payload version)
@@ -613,7 +613,7 @@
        (list :correlation-id (session-event-correlation-id event)))
      (list :payload payload))))
 
-(defun decode-session-event-form (form &key (registry (current-event-registry)))
+(defun decode-session-event-form (form &key (registry (current-event-catalog)))
   "Decode FORM into a session event using REGISTRY descriptors and upcasters."
   (let ((plist (%require-tag form :session-event "session event")))
     (let* ((sequence (getf plist :sequence))
@@ -646,7 +646,7 @@
             (funcall (third spec) value))))
       event)))
 
-(defun encode-session-log-form (log &key (registry (current-event-registry)))
+(defun encode-session-log-form (log &key (registry (current-event-catalog)))
   "Encode LOG as the compatible session log S-expression form."
   (check-type log session-log)
   (list :ailisp-harness-session-log
@@ -656,7 +656,7 @@
                           (encode-session-event-form event :registry registry))
                         (session-log-events log))))
 
-(defun decode-session-log-form (form &key (registry (current-event-registry)))
+(defun decode-session-log-form (form &key (registry (current-event-catalog)))
   "Decode FORM into a validated SESSION-LOG using REGISTRY codecs."
   (let ((plist (%require-tag form :ailisp-harness-session-log "session log")))
     (unless (eql (getf plist :version) +session-log-format-version+)

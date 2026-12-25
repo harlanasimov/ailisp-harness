@@ -13,10 +13,10 @@
                 #:make-effect
                 #:own-effect-in-current-fiber
                 #:kernel-service-registry
-                #:kernel-event-registry
+                #:kernel-event-bus
                 #:service-registry-resolve
                 #:plugin-resolve-service
-                #:event-registry
+                #:event-bus
                 #:dispatch-event
                 #:make-runtime-event
                 #:runtime-event-data
@@ -42,8 +42,8 @@
                 #:scope-register
                 #:scope-disposed-p
                 #:plugin-contribution-validation-error)
-  (:import-from #:ailh-event-registry
-                #:current-event-registry
+  (:import-from #:ailh-event-catalog
+                #:current-event-catalog
                 #:register-event-type)
   (:import-from #:ailh-ir
                 #:tool-error
@@ -237,7 +237,7 @@ and execution adapters must not evaluate policy or identity locally.")
    #:tool-executor-find-permission
    #:tool-executor-remove-permission
    #:tool-executor-permissions
-   #:tool-executor-event-registry
+   #:tool-executor-event-bus
    #:tool-executor-approval-hook
    #:tool-executor-set-approval-hook
    #:tool-executor-question-hook

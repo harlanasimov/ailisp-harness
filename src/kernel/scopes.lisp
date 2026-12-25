@@ -47,6 +47,12 @@
    (service-registry-owned-p :initarg :service-registry-owned-p
                              :initform nil
                              :reader %scope-service-registry-owned-p)
+   (event-contract-registry :initarg :event-contract-registry
+                            :initform nil
+                            :reader scope-event-contract-registry)
+   (event-contract-registry-owned-p :initarg :event-contract-registry-owned-p
+                                    :initform nil
+                                    :reader %scope-event-contract-registry-owned-p)
    (isolated-p :initarg :isolated
                :initform nil
                :reader %scope-isolated-p)
@@ -82,6 +88,8 @@ clears contributions, and is idempotent."))
                         (dispose-context-p nil)
                         (service-registry nil service-registry-supplied-p)
                         (dispose-service-registry-p nil)
+                        (event-contract-registry nil event-contract-registry-supplied-p)
+                        (dispose-event-contract-registry-p nil)
                         (isolated nil))
   "Create and return a SCOPE, optionally attached to PARENT.
 
@@ -90,9 +98,11 @@ When CONTEXT is omitted and PARENT has a context, a child context is created and
 owned by the scope. When SERVICE-REGISTRY is omitted and PARENT has a service
 registry, a child overlay registry is created and its local definitions are
 disposed with the scope. Explicit registries are borrowed unless
-DISPOSE-SERVICE-REGISTRY-P is true. When ISOLATED is true, the scope is a strict
-lookup boundary; auto-created child context and service-registry overlays are
-also isolated."
+DISPOSE-SERVICE-REGISTRY-P is true. Event contract registries follow the same
+borrow/overlay rule via :EVENT-CONTRACT-REGISTRY and
+:DISPOSE-EVENT-CONTRACT-REGISTRY-P. When ISOLATED is true, the scope is a strict
+lookup boundary; auto-created child context, service-registry, and event
+contract registry overlays are also isolated."
   (when parent
     (check-type parent scope))
   (check-type isolated boolean)
@@ -123,11 +133,32 @@ also isolated."
                   (registry-owned-p
                     (and (not (null resolved-registry))
                          (or dispose-service-registry-p
-                             (not service-registry-supplied-p)))))
+                             (not service-registry-supplied-p))))
+                  (resolved-contract-registry
+                    (cond
+                      (event-contract-registry-supplied-p event-contract-registry)
+                      ((and parent (scope-event-contract-registry parent))
+                       (make-event-contract-registry
+                        :parent (scope-event-contract-registry parent)
+                        :isolated isolated
+                        :inherit-default-contracts nil))
+                      (isolated
+                       (make-event-contract-registry
+                        :isolated t :inherit-default-contracts nil))))
+                  (contract-registry-owned-p
+                    (and (not (null resolved-contract-registry))
+                         (or dispose-event-contract-registry-p
+                             (not event-contract-registry-supplied-p)))))
              (when (and resolved-context
                         resolved-registry
                         (null (%context-local-service-registry resolved-context)))
                (context-bind-service-registry resolved-context resolved-registry))
+             (when (and resolved-context
+                        resolved-contract-registry
+                        (null (%context-local-event-contract-registry
+                               resolved-context)))
+               (context-bind-event-contract-registry
+                resolved-context resolved-contract-registry))
              (make-instance 'scope
                             :name name
                             :parent parent
@@ -135,6 +166,9 @@ also isolated."
                             :context-owned-p context-owned-p
                             :service-registry resolved-registry
                             :service-registry-owned-p registry-owned-p
+                            :event-contract-registry resolved-contract-registry
+                            :event-contract-registry-owned-p
+                            contract-registry-owned-p
                             :isolated isolated))))
     (if parent
         (with-lock ((%scope-lock parent))
@@ -580,6 +614,8 @@ service registry. Returns the effective SERVICE-DEFINITION."
         (dispose-context-p nil)
         (registry nil)
         (dispose-registry-p nil)
+        (contract-registry nil)
+        (dispose-contract-registry-p nil)
         (parent nil))
     (with-lock ((%scope-lock scope))
       (when (%scope-disposed-p scope)
@@ -591,6 +627,9 @@ service registry. Returns the effective SERVICE-DEFINITION."
             dispose-context-p (%scope-context-owned-p scope)
             registry (scope-service-registry scope)
             dispose-registry-p (%scope-service-registry-owned-p scope)
+            contract-registry (scope-event-contract-registry scope)
+            dispose-contract-registry-p
+            (%scope-event-contract-registry-owned-p scope)
             parent (scope-parent scope)
             (%scope-children scope) '()
             (%scope-effects scope) '()
@@ -623,6 +662,14 @@ service registry. Returns the effective SERVICE-DEFINITION."
         (error (condition)
           (setf errors (append errors
                                (list (list :service-registry registry
+                                           :condition condition)))))))
+    (when (and contract-registry dispose-contract-registry-p)
+      (handler-case
+          (%event-contract-registry-dispose contract-registry)
+        (error (condition)
+          (setf errors (append errors
+                               (list (list :event-contract-registry
+                                           contract-registry
                                            :condition condition)))))))
     (when parent
       (with-lock ((%scope-lock parent))

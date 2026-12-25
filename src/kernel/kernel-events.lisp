@@ -6,7 +6,7 @@
 When SCOPE is supplied the listener is scoped to SCOPE and disposed with it;
 otherwise the listener is global to the kernel until its effect is disposed."
   (check-type kernel kernel)
-  (event-registry-register (kernel-event-registry kernel)
+  (event-bus-register (kernel-event-bus kernel)
                            type handler
                            :priority priority
                            :once-p once-p
@@ -16,7 +16,7 @@ otherwise the listener is global to the kernel until its effect is disposed."
 (defun kernel-event-listeners (kernel &key type scope)
   "Return KERNEL's eligible event listeners for TYPE and SCOPE."
   (check-type kernel kernel)
-  (event-registry-listeners (kernel-event-registry kernel) :type type :scope scope))
+  (event-bus-listeners (kernel-event-bus kernel) :type type :scope scope))
 
 (defun kernel-dispatch-event (kernel event-or-type &key data (mode :emit)
                                                    continuation scope
@@ -32,7 +32,7 @@ listener eligibility and diagnostics use KERNEL's context."
   (let* ((event (if (typep event-or-type 'runtime-event)
                     event-or-type
                     (make-runtime-event event-or-type :data data :kernel kernel))))
-    (dispatch-event (kernel-event-registry kernel)
+    (dispatch-event (kernel-event-bus kernel)
                     event
                     :mode mode
                     :scope scope

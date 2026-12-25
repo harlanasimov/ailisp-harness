@@ -159,7 +159,7 @@
             "production system ~A must own at least one package" system)
         (if (string= system "ailh-foundation")
             (is (equal '("ailh-config" "ailh-definition-registry"
-                         "ailh-event-registry" "ailh-ir" "ailh-json"
+                         "ailh-event-catalog" "ailh-ir" "ailh-json"
                          "ailh-telemetry" "ailh-transport")
                        packages)
                 "ailh-foundation must own exactly the shared foundation packages")
@@ -215,7 +215,7 @@
     (is (equal '("ailh-product") (%direct-system-dependencies "ailh")))))
 
 (defparameter *reviewed-export-budgets*
-  '((:ailh-kernel "src/kernel/package.lisp" . 474)
+  '((:ailh-kernel "src/kernel/package.lisp" . 486)
     (:ailh-services "src/services/package.lisp" . 190)))
 
 (test kernel-and-services-export-budgets

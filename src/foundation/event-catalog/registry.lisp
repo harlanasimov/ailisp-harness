@@ -1,4 +1,4 @@
-(in-package #:ailh-event-registry)
+(in-package #:ailh-event-catalog)
 
 (defclass event-descriptor (event-contract)
   ((type :initarg :type
@@ -82,39 +82,75 @@
              :reader event-handler-metadata))
   (:documentation "Registered consumer handler for projections, telemetry, control, NDJSON, or extensions."))
 
-(defclass event-registry ()
+(defclass event-catalog ()
   ((contract-registry :initarg :contract-registry
-                      :reader %event-contract-registry)
+                      :reader %event-catalog-contract-registry)
    (handlers :initform (make-hash-table :test #'equal)
              :reader %event-handlers))
-  (:documentation "Event type descriptors, upcasters, and consumer handlers.
+  (:documentation "Event descriptors, upcasters, codecs, and consumer handlers.
 
-Descriptors are stored in the backing kernel event contract registry, so kernel
-event buses can enforce descriptor dispatch mode and payload schemas directly."))
+Descriptors are stored in the backing kernel EVENT-CONTRACT-REGISTRY, so kernel
+event buses and session/domain codecs share one descriptor catalog. Handlers
+belong to this catalog facade."))
 
-(defun make-event-registry ()
-  "Create an isolated EVENT-REGISTRY backed by a bare kernel contract store."
-  (make-instance 'event-registry
+(defun event-catalog-p (object)
+  "Return true when OBJECT is an EVENT-CATALOG."
+  (typep object 'event-catalog))
+
+(defun event-catalog-contract-registry (catalog)
+  "Return the kernel event contract registry backing CATALOG."
+  (check-type catalog event-catalog)
+  (%event-catalog-contract-registry catalog))
+
+(defun make-event-catalog (&key contract-registry)
+  "Create an EVENT-CATALOG.
+
+When CONTRACT-REGISTRY is supplied descriptors are stored there. Otherwise an
+isolated bare kernel EVENT-CONTRACT-REGISTRY is created so the catalog shares no
+host descriptors by default."
+  (when (and contract-registry
+             (not (ailh-kernel:event-contract-registry-p contract-registry)))
+    (error 'invalid-event-catalog-entry
+           :type nil
+           :reason (format nil "Catalog contract registry must be a kernel EVENT-CONTRACT-REGISTRY, got ~S."
+                           contract-registry)))
+  (make-instance 'event-catalog
                  :contract-registry
-                 (ailh-kernel:make-event-registry :inherit-default-contracts nil)))
+                 (or contract-registry
+                     (ailh-kernel:make-event-contract-registry
+                      :inherit-default-contracts nil :isolated t))))
 
-(defvar *event-registry*
-  (make-instance 'event-registry
+(defvar *event-catalog*
+  (make-instance 'event-catalog
                  :contract-registry (default-event-contract-registry))
-  "Default event registry populated by built-in and loaded subsystem registrations.")
+  "Default host event catalog populated by built-in and loaded subsystem registrations.")
 
-(defun current-event-registry ()
-  "Return the current event registry special variable value."
-  *event-registry*)
+(defun current-event-catalog ()
+  "Return the current event catalog special variable value."
+  *event-catalog*)
 
-(defmacro with-event-registry ((registry) &body body)
-  "Evaluate BODY with REGISTRY bound as *EVENT-REGISTRY*."
-  `(let ((*event-registry* ,registry))
+(defmacro with-event-catalog ((catalog) &body body)
+  "Evaluate BODY with CATALOG bound as *EVENT-CATALOG*."
+  `(let ((*event-catalog* ,catalog))
      ,@body))
 
-(defun %registry (registry)
-  (check-type registry event-registry)
+(defun %catalog (registry)
+  (check-type registry event-catalog)
   registry)
+
+(defun %event-contract-registry-for-descriptors (registry &optional scope)
+  (cond
+    ((ailh-kernel:event-contract-registry-p registry)
+     registry)
+    ((event-catalog-p registry)
+     (or (and scope
+              (ailh-kernel:scope-event-contract-registry scope))
+         (%event-catalog-contract-registry registry)))
+    (t
+     (error 'invalid-event-catalog-entry
+            :type nil
+            :reason (format nil "Expected an EVENT-CATALOG or kernel EVENT-CONTRACT-REGISTRY, got ~S."
+                            registry)))))
 
 (defun %validate-upcasters (upcasters current-version type)
   (unless (or (null upcasters) (listp upcasters))
@@ -185,8 +221,11 @@ DISPATCH-MODE and PAYLOAD-SCHEMA declare event contract metadata; metadata keys
 :DISPATCH-MODE/:PAYLOAD-SCHEMA are accepted for compatibility. Key events
 (:KEY-EVENT-P T) require a dispatch mode, payload schema, owner, and category.
 SCOPE and OWNER attach the reversible descriptor registration to a kernel
-scope/fiber so plugin stop or scope disposal removes the contract."
-  (%registry registry)
+scope/fiber so plugin stop or scope disposal removes the contract. REGISTRY may
+be an EVENT-CATALOG or a kernel EVENT-CONTRACT-REGISTRY. When REGISTRY is a
+catalog and SCOPE owns an event contract registry overlay, the descriptor is
+stored in that scope overlay so scoped/kernel isolation is preserved."
+  (%event-contract-registry-for-descriptors registry scope)
   (unless (and type (keywordp type))
     (%invalid-entry type "Event type must be a keyword, got ~S." type))
   (let ((effective-version (or version 1)))
@@ -202,8 +241,10 @@ scope/fiber so plugin stop or scope disposal removes the contract."
     (multiple-value-bind (effective-mode effective-schema)
         (%event-descriptor-contract-options metadata dispatch-mode
                                             payload-schema encoder decoder type)
-      (let ((existing (ailh-kernel:event-registry-find-contract
-                       (%event-contract-registry registry) type)))
+      (let* ((contract-registry
+               (%event-contract-registry-for-descriptors registry scope))
+             (existing (ailh-kernel:find-event-contract
+                        contract-registry type)))
         (when (and existing (not replace))
           (error 'duplicate-event-type
                  :type type
@@ -230,14 +271,14 @@ scope/fiber so plugin stop or scope disposal removes the contract."
                                :metadata metadata)))
           (dolist (entry upcasters)
             (push entry (%event-descriptor-upcasters descriptor)))
-          (ailh-kernel:event-registry-register-contract
-           (%event-contract-registry registry) descriptor
+          (ailh-kernel:register-event-contract
+           contract-registry descriptor
            :replace t :scope scope :owner owner)
           descriptor)))))
 
 (defun register-event-upcaster (registry type from-version function)
   "Register an upcaster transforming payload version FROM-VERSION to the next version."
-  (%registry registry)
+  (%event-contract-registry-for-descriptors registry)
   (let ((descriptor (find-event-descriptor registry type)))
     (unless descriptor
       (error 'unknown-event-type :type type))
@@ -264,10 +305,11 @@ scope/fiber so plugin stop or scope disposal removes the contract."
     descriptor))
 
 (defun find-event-descriptor (registry type)
-  "Return the descriptor for TYPE, or NIL."
-  (%registry registry)
-  (ailh-kernel:event-registry-find-contract
-   (%event-contract-registry registry) type))
+  "Return the descriptor for TYPE, or NIL.
+
+REGISTRY may be an EVENT-CATALOG or a kernel EVENT-CONTRACT-REGISTRY."
+  (ailh-kernel:find-event-contract
+   (%event-contract-registry-for-descriptors registry) type))
 
 (defun %require-event-descriptor (registry type)
   (or (find-event-descriptor registry type)
@@ -277,7 +319,7 @@ scope/fiber so plugin stop or scope disposal removes the contract."
   "Validate PAYLOAD against TYPE's descriptor schema and return PAYLOAD.
 
 When TYPE has no payload schema, PAYLOAD is returned unchanged."
-  (%registry registry)
+  (%event-contract-registry-for-descriptors registry)
   (let* ((descriptor (%require-event-descriptor registry type))
          (schema (%event-descriptor-payload-schema-slot descriptor)))
     (when schema
@@ -287,9 +329,11 @@ When TYPE has no payload schema, PAYLOAD is returned unchanged."
 (defun check-event-dispatch-mode (registry type mode)
   "Verify TYPE's descriptor declares MODE and return MODE.
 
+This is a transitional explicit validation helper: kernel DISPATCH-EVENT
+resolves the descriptor and validates mode and payload schema automatically.
 Signals UNKNOWN-EVENT-TYPE when no descriptor exists and
 EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
-  (%registry registry)
+  (%event-contract-registry-for-descriptors registry)
   (unless (event-dispatch-mode-p mode)
     (error 'invalid-event
            :reason (format nil "Unknown event dispatch mode ~S (expected one of ~S)."
@@ -311,17 +355,15 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
              :reason "Dispatched event mode does not match the descriptor contract."))
     (%normalize-declared-dispatch-mode mode)))
 
-(defun event-registry-descriptor-count (registry)
+(defun event-catalog-descriptor-count (registry)
   "Return the number of event descriptors in REGISTRY."
-  (%registry registry)
-  (length (event-registry-types registry :sorted nil)))
+  (%event-contract-registry-for-descriptors registry)
+  (length (event-catalog-types registry :sorted nil)))
 
-(defun event-registry-types (registry &key (sorted t))
+(defun event-catalog-types (registry &key (sorted t))
   "Return registered event type keywords."
-  (%registry registry)
-  (let ((types (ailh-kernel:event-registry-contract-types
-                (%event-contract-registry registry)
-                :include-inherited nil)))
+  (let ((types (ailh-kernel:event-contract-registry-types
+                (%event-contract-registry-for-descriptors registry))))
     (if sorted
         types
         (reverse types))))
@@ -337,7 +379,7 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
 (defun register-event-handler (registry kind type function &key name (priority 0)
                                                              metadata (replace t))
   "Register consumer FUNCTION for KIND and event TYPE, returning its EVENT-HANDLER."
-  (%registry registry)
+  (%catalog registry)
   (unless (and kind (keywordp kind))
     (%invalid-entry type "Handler kind must be a keyword, got ~S." kind))
   (unless (and type (keywordp type))
@@ -372,9 +414,9 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
                 :key #'event-handler-priority))
     handler))
 
-(defun event-registry-handlers (registry kind type &key name)
+(defun event-catalog-handlers (registry kind type &key name)
   "Return handlers for KIND and TYPE in descending priority order."
-  (%registry registry)
+  (%catalog registry)
   (let ((handlers (gethash (%handler-key kind type) (%event-handlers registry))))
     (if name
         (remove-if-not (lambda (handler) (equal (event-handler-name handler) name))
@@ -383,13 +425,13 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
 
 (defun find-event-handler (registry kind type &key name (fallback-p t))
   "Return the highest-priority handler for KIND/TYPE, optionally using :DEFAULT TYPE."
-  (or (first (event-registry-handlers registry kind type :name name))
+  (or (first (event-catalog-handlers registry kind type :name name))
       (when (and fallback-p (not (eq type :default)))
-        (first (event-registry-handlers registry kind :default :name name)))))
+        (first (event-catalog-handlers registry kind :default :name name)))))
 
-(defun event-registry-handler-count (registry &key kind type)
+(defun event-catalog-handler-count (registry &key kind type)
   "Return the number of live handlers in REGISTRY."
-  (%registry registry)
+  (%catalog registry)
   (let ((count 0))
     (maphash (lambda (key handlers)
                (when (and (or (null kind) (eq (car key) kind))
@@ -398,9 +440,9 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
              (%event-handlers registry))
     count))
 
-(defun event-registry-handlers-for-kind (registry kind)
+(defun event-catalog-handlers-for-kind (registry kind)
   "Return keyword types having at least one handler for KIND."
-  (%registry registry)
+  (%catalog registry)
   (let ((types '()))
     (maphash (lambda (key value)
                (declare (ignore value))
@@ -409,9 +451,9 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
              (%event-handlers registry))
     (sort (remove-duplicates types :test #'eq) #'string< :key #'symbol-name)))
 
-(defun event-registry-dump (registry)
+(defun event-catalog-dump (registry)
   "Return a deterministic introspection plist for REGISTRY."
-  (%registry registry)
+  (%catalog registry)
   (list :types
         (mapcar (lambda (type)
                   (let ((descriptor (find-event-descriptor registry type)))
@@ -428,7 +470,7 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
                           (mapcar #'car (event-descriptor-upcasters descriptor))
                           :metadata (copy-list
                                      (event-descriptor-metadata descriptor)))))
-                (event-registry-types registry))
+                (event-catalog-types registry))
         :handler-kinds
         (let ((kinds '()))
           (maphash (lambda (key value)
@@ -461,7 +503,7 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
   "Apply registered upcasters to PAYLOAD of TYPE from VERSION to current.
 
 Returns (VALUES payload current-version)."
-  (%registry registry)
+  (%event-contract-registry-for-descriptors registry)
   (unless (and (integerp version) (plusp version))
     (error 'invalid-event-version
            :type type
@@ -474,7 +516,7 @@ Returns (VALUES payload current-version)."
 
 (defun encode-event-payload (registry type event)
   "Encode EVENT using TYPE's registered encoder, returning (VALUES payload version)."
-  (%registry registry)
+  (%event-contract-registry-for-descriptors registry)
   (let* ((descriptor (%require-event-descriptor registry type))
          (encoder (event-descriptor-encoder descriptor)))
     (unless encoder
@@ -486,7 +528,7 @@ Returns (VALUES payload current-version)."
 
 (defun decode-event-payload (registry type payload &key (version 1) sequence turn step)
   "Decode PAYLOAD for TYPE at VERSION, applying registered upcasters to current version."
-  (%registry registry)
+  (%event-contract-registry-for-descriptors registry)
   (unless (and (integerp version) (plusp version))
     (error 'invalid-event-version
            :type type
@@ -519,7 +561,7 @@ Returns (VALUES payload current-version)."
 
 (defun decode-event-envelope (registry envelope &key sequence turn step)
   "Decode EVENT-ENVELOPE with the registered decoder and apply registered upcasters."
-  (%registry registry)
+  (%event-contract-registry-for-descriptors registry)
   (check-type envelope event-envelope)
   (decode-event-payload registry
                         (event-envelope-type envelope)
@@ -531,16 +573,16 @@ Returns (VALUES payload current-version)."
 
 (defun dispatch-event-handlers (registry kind type arguments &key name)
   "Invoke all handlers for KIND/TYPE with ARGUMENTS and return their results in order."
-  (%registry registry)
+  (%catalog registry)
   (mapcar (lambda (handler)
             (apply (event-handler-function handler) arguments))
-          (event-registry-handlers registry kind type :name name)))
+          (event-catalog-handlers registry kind type :name name)))
 
 (defun call-event-handler (registry kind type arguments &key name default (fallback-p t))
   "Invoke the highest-priority handler for KIND/TYPE or return DEFAULT.
 
 When DEFAULT is not supplied and no handler exists, NIL is returned."
-  (%registry registry)
+  (%catalog registry)
   (let ((handler (find-event-handler registry kind type
                                      :name name :fallback-p fallback-p)))
     (if handler

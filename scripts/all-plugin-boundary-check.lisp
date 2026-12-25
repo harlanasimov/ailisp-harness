@@ -15,7 +15,7 @@
 (defparameter *protocol-packages*
   '("ailh-config"
     "ailh-definition-registry"
-    "ailh-event-registry"
+    "ailh-event-catalog"
     "ailh-ir"
     "ailh-json"
     "ailh-platform"
