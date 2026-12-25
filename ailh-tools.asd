@@ -15,6 +15,7 @@
    (:file "permissions")
    (:file "approval")
    (:file "question")
+   (:file "provider-plugin")
    (:file "execution-context")
    (:file "sandbox")
    (:file "boundaries")

@@ -141,7 +141,12 @@ Important constraints:
   operations on that key are restricted to `src/kernel/diagnostics.lisp`.
   Approval/question/security-governance hooks inject through core plugin
   construction/config, and browser/computer-use adapters inject through
-  `make-execution-core-plugin` or the optional adapter provider plugins.
+  `make-execution-core-plugin` or the optional adapter provider plugins. Tool
+  approval/question interaction providers are also published as optional
+  `:tool-approval-provider`/`:question-provider` services; tool execution
+  resolves scoped agent-context providers before executor hooks, while control
+  hosts install per-agent scoped providers instead of mutating shared
+  executors.
   `make-scope` overlays publish scoped services and bind scoped
   contexts to the overlay; missing required services fail closed.
 - Do not add reverse dependencies or ASDF cycles. Dependencies and resources

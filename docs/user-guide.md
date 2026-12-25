@@ -847,7 +847,7 @@ Agent consists of provider, model, conversation/event log, tool registry/executo
 - Tool definitions: `make-tool-definition`, `make-tool-parameter`, `make-tool-registry`, `tool-registry-register`.
 - Actuators: `make-tool-executor`, `tool-executor-register`, `tool-executor-register-permission`, `tool-executor-set-approval-hook`, `tool-executor-set-guards`, `tool-executor-set-sandbox`, `tool-executor-metrics`.
 - Permissions: `make-tool-permission` (read/write root directory, executable program, working directory, risk level, whether approval is required).
-- Approval: `make-approval-request`, allow-all/deny-all/function approval hook, or `control-approval-hook` that controls the host.
+- Approval: `make-approval-request`, allow-all/deny-all/function approval hook, or `control-approval-hook` that controls the host. Core profiles publish fail-closed `:provider/tool-approval-provider` and `:provider/question-provider` services by default; control hosts install per-agent scoped provider overrides instead of mutating shared tool executors.
 - Boundary assists: `authorize-tool-path`, `read-tool-file`, `write-tool-file`, `run-tool-process` (path inclusion, symlink check, no shell, explicit parameters and environment variables).
 - Sandbox strategy: `make-sandbox-policy`, `make-platform-sandbox-backend` (macOS seatbelt, Linux bwrap/Landlock, fail-closed if not available).
 

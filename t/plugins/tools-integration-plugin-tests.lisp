@@ -69,16 +69,24 @@
          (tool-executor
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/tool-executor))
+         (tool-approval-provider
+           (ailh-boot:core-plugin-catalog-find-descriptor
+            catalog :provider/tool-approval-provider))
+         (question-provider
+           (ailh-boot:core-plugin-catalog-find-descriptor
+            catalog :provider/question-provider))
          (builtins
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/builtin-tools))
          (mcp (ailh-boot:core-plugin-catalog-find-descriptor catalog :core/mcp))
          (lsp (ailh-boot:core-plugin-catalog-find-descriptor catalog :core/lsp)))
-    (is (= 46 (length descriptor-ids)))
+    (is (= 48 (length descriptor-ids)))
     (dolist (id '(:core/tool-registry :core/tool-executor
+                  :provider/tool-approval-provider
+                  :provider/question-provider
                   :core/builtin-tools :core/mcp :core/lsp))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 11 (length (getf tools :plugin-ids))))
+    (is (= 13 (length (getf tools :plugin-ids))))
     (is (member :core/builtin-tools (getf tools :plugin-ids) :test #'eq))
     (is (= 2 (length (getf integrations :plugin-ids))))
     (is (equal '(:core/mcp :core/lsp)
@@ -98,6 +106,26 @@
                  (:id :execution-service :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-required-service-injections
                 tool-executor)))
+    (is (equal '((:id :tool-approval-provider :contract-version "1.0")
+                 (:id :question-provider :contract-version "1.0"))
+               (ailh-kernel:plugin-descriptor-optional-service-injections
+                tool-executor)))
+    (is (string= "ailh-tools"
+                 (ailh-kernel:plugin-descriptor-system
+                  tool-approval-provider)))
+    (is (string= "AILH-TOOLS:MAKE-TOOL-APPROVAL-PROVIDER-PLUGIN"
+                 (ailh-kernel:plugin-descriptor-factory
+                  tool-approval-provider)))
+    (is (equal '((:id :tool-approval-provider :version "1.0"))
+               (ailh-kernel:plugin-descriptor-service-contracts
+                tool-approval-provider)))
+    (is (string= "ailh-tools"
+                 (ailh-kernel:plugin-descriptor-system question-provider)))
+    (is (string= "AILH-TOOLS:MAKE-QUESTION-PROVIDER-PLUGIN"
+                 (ailh-kernel:plugin-descriptor-factory question-provider)))
+    (is (equal '((:id :question-provider :version "1.0"))
+               (ailh-kernel:plugin-descriptor-service-contracts
+                question-provider)))
     (is (string= "ailh-builtins"
                  (ailh-kernel:plugin-descriptor-system builtins)))
     (is (string= "AILH-BUILTINS:MAKE-BUILTIN-TOOLS-CORE-PLUGIN"
@@ -126,6 +154,10 @@
                'ailh-tools:tool-registry-core-plugin))
     (is (typep (ailh-tools:make-tool-executor-core-plugin)
                'ailh-tools:tool-executor-core-plugin))
+    (is (typep (ailh-tools:make-tool-approval-provider-plugin)
+               'ailh-tools:tool-approval-provider-plugin))
+    (is (typep (ailh-tools:make-question-provider-plugin)
+               'ailh-tools:question-provider-plugin))
     (is (typep (ailh-builtins:make-builtin-tools-core-plugin)
                'ailh-builtins:builtin-tools-core-plugin))
     (is (typep (ailh-integrations:make-mcp-core-plugin)
@@ -768,3 +800,66 @@
                (setf host nil)))
         (when runtime (ignore-errors (runtime-close runtime)))
         (scoped-shutdown-host host)))))
+
+
+(test tool-interaction-provider-plugins-fail-closed-and-publish-services
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context))
+         (approval-plugin (ailh-tools:make-tool-approval-provider-plugin))
+         (question-plugin (ailh-tools:make-question-provider-plugin)))
+    (ailh-kernel:kernel-start kernel)
+    (dolist (plugin (list approval-plugin question-plugin))
+      (ailh-kernel:kernel-register-plugin kernel plugin)
+      (ailh-kernel:kernel-start-plugin kernel (plugin-id plugin)))
+    (let ((approval
+            (context-resolve-service context :tool-approval-provider))
+          (question
+            (context-resolve-service context :question-provider)))
+      (is (typep approval 'approval-hook))
+      (is (typep approval 'deny-all-approver))
+      (is (typep question 'question-hook))
+      (is (typep question 'fail-closed-question-provider))
+      (multiple-value-bind (approved reason)
+          (request-tool-approval approval nil)
+        (is (null approved))
+        (is (search "deny-all" (string-downcase reason))))
+      (signals tool-question-error
+        (request-user-question
+         question
+         (make-question-request :prompt "Question?" :arguments nil)))
+      (is (eq :healthy (plugin-health approval-plugin context)))
+      (is (eq :healthy (plugin-health question-plugin context))))
+    (dolist (id '(:provider/tool-approval-provider
+                  :provider/question-provider))
+      (ailh-kernel:kernel-stop-plugin kernel id))
+    (is (null (ailh-kernel:service-registry-find
+               (ailh-kernel:kernel-service-registry kernel)
+               :tool-approval-provider)))
+    (is (null (ailh-kernel:service-registry-find
+               (ailh-kernel:kernel-service-registry kernel)
+               :question-provider)))
+    (ailh-kernel:kernel-stop kernel))
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context))
+         (approval-hook
+           (make-function-approval-hook
+            (lambda (request) (declare (ignore request)) t)))
+         (question-hook
+           (make-function-question-hook
+            (lambda (request) (declare (ignore request)) "answer"))))
+    (ailh-kernel:kernel-start kernel)
+    (dolist (plugin
+             (list
+              (ailh-tools:make-tool-approval-provider-plugin
+               :id :test/tool-approval-provider
+               :provider approval-hook)
+              (ailh-tools:make-question-provider-plugin
+               :id :test/question-provider
+               :provider question-hook)))
+      (ailh-kernel:kernel-register-plugin kernel plugin)
+      (ailh-kernel:kernel-start-plugin kernel (plugin-id plugin)))
+    (is (eq approval-hook
+            (context-resolve-service context :tool-approval-provider)))
+    (is (eq question-hook
+            (context-resolve-service context :question-provider)))
+    (ailh-kernel:kernel-stop kernel)))

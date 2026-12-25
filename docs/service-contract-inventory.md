@@ -89,7 +89,9 @@ Dependencies are service IDs.
 | `:browser-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/browser-adapter` / — | — / — | Yes (`:execution`) | provider-only protected replacement contract |
 | `:computer-use-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/computer-use-adapter` / — | — / — | Yes (`:execution`) | provider-only protected replacement contract |
 | `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-runtime`, `ailh-skills` (`C`) |
-| `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:execution-service` / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-runtime`, `ailh-skills` (`C`) |
+| `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:execution-service` / `:tool-approval-provider`, `:question-provider` | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-runtime`, `ailh-skills` (`C`) |
+| `:tool-approval-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/tool-approval-provider` / — | — / — | No | provider-only replaceable interaction provider contract |
+| `:question-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/question-provider` / — | — / — | No | provider-only replaceable interaction provider contract |
 | `:builtin-tools` | `1.0` active | `ailh-builtins` / `ailh-builtins` | `:core/builtin-tools` / — | `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` / `:execution` | No | `ailh-runtime` (`C`) |
 | `:mcp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/mcp` / — | `:tool-registry`, `:tool-executor` / `:prompt-registry` | No | `ailh-runtime` (`C`) |
 | `:lsp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/lsp` / — | `:tool-registry`, `:tool-executor` / — | No | `ailh-runtime` (`C`) |
@@ -160,7 +162,8 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/execution` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected) | `:workspace-root`, `:workspace-directory`; optional `:browser-adapter`/`:computer-use-adapter` services (or constructor `:browser-adapter`/`:computer-use-adapter` injection) |
 | `:provider/browser-adapter`, `:provider/computer-use-adapter` (`ailh-execution-adapters`) | `:core-base`, `:core-execution` | `:browser-adapter`, `:computer-use-adapter` (protected) | — (disabled default adapter; optional explicit `:adapter` injection) |
 | `:core/tool-registry` (`ailh-tools`) | `:core-base`, `:core-tools` | `:tool-registry`; kernel root-scope `:TOOL` attachment | — |
-| `:core/tool-executor` (`ailh-tools`) | `:core-base`, `:core-tools` | `:tool-executor` | `:approval-policy`, `:sandbox-mode`, `:workspace-root`, `:additional-roots`, `:allow-network-p`, `:timeout`, `:max-attempts` |
+| `:core/tool-executor` (`ailh-tools`) | `:core-base`, `:core-tools`, `:core-orchestration` | `:tool-executor` | `:approval-policy`, `:sandbox-mode`, `:workspace-root`, `:additional-roots`, `:allow-network-p`, `:timeout`, `:max-attempts`; optional `:tool-approval-provider`/`:question-provider` services |
+| `:provider/tool-approval-provider`, `:provider/question-provider` (`ailh-tools`) | `:core-base`, `:core-tools`, `:core-orchestration` | `:tool-approval-provider`, `:question-provider` | — (fail-closed default hooks; optional explicit `:provider` injection; scoped context/agent overrides supported) |
 | `:core/builtin-tools` (`ailh-builtins`) | `:core-tools` | `:builtin-tools`; scoped `:TOOL` contributions | `:workspace-root`, `:workspace-directory`, `:additional-roots`, `:shell-executable`, `:auto-register-p` (requires `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` services) |
 | `:core/mcp` (`ailh-integrations`) | `:core-integrations` | `:mcp-manager`; root-scoped MCP tool/prompt contributions | `:servers`, `:start-p` |
 | `:core/lsp` (`ailh-integrations`) | `:core-integrations` | `:lsp-manager`; root-scoped LSP tool contributions | `:servers`, `:start-p` |
@@ -179,8 +182,8 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/content-memory` can be replaced by `:provider/content-file`, and
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
-The core catalog contains 46 built-in descriptors and the service contract
-inventory contains 58 contracts (58 active, 0 reserved, 0 planned), including
+The core catalog contains 48 built-in descriptors and the service contract
+inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
 25 protected contracts (security, policy, approval, capability, audit,
 execution service, execution usage ledger, execution backend providers,
 browser/computer-use adapter providers, and session/persistence). Plugin scopes dispose backend registrations and service publications on stop/rollback; health and

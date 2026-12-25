@@ -364,6 +364,245 @@
           (is (eq :question-already-answered
                   (getf (getf duplicate :error) :code))))))))
 
+(test m16-scoped-approval-provider-isolation-across-agents-and-hosts
+  (let* ((executed '())
+         (original-approval-hook
+           (make-function-approval-hook
+            (lambda (request)
+              (declare (ignore request))
+              nil)))
+         (executor (make-standalone-tool-executor
+                    :approval-hook original-approval-hook
+                    :handlers
+                    (list :secure
+                          (lambda (arguments execution-context)
+                            (declare (ignore execution-context))
+                            (push (getf arguments :text) executed)
+                            (format nil "secure:~A" (getf arguments :text))))
+                    :permissions
+                    (list (make-tool-permission
+                           :tool-id :secure
+                           :requires-approval-p t))))
+         (definition
+           (make-tool-definition
+            :id :secure
+            :description "Secure echo."
+            :parameters
+            (list (make-tool-parameter :name :text :type 'string
+                                       :required-p t))))
+         (registry-a (make-tool-registry :definitions (list definition)))
+         (registry-b (make-tool-registry :definitions (list definition)))
+         (provider-a
+           (make-fake-provider
+            :id :fake
+            :responses
+            (list (list :content ""
+                        :tool-calls
+                        (list (make-tool-call
+                               :id "call-a" :name :secure
+                               :arguments '(:text "a"))))
+                  "done-a")))
+         (provider-b
+           (make-fake-provider
+            :id :fake
+            :responses
+            (list (list :content ""
+                        :tool-calls
+                        (list (make-tool-call
+                               :id "call-b" :name :secure
+                               :arguments '(:text "b"))))
+                  "done-b")))
+         (context-a (m16-provider-context provider-a))
+         (context-b (m16-provider-context provider-b))
+         (agent-a (make-standalone-agent
+                   :context context-a :provider-id :fake :model "test-model"
+                   :tool-registry registry-a :tool-executor executor))
+         (agent-b (make-standalone-agent
+                   :context context-b :provider-id :fake :model "test-model"
+                   :tool-registry registry-b :tool-executor executor))
+         (host-a (m16-make-host :provider provider-a :context context-a))
+         (host-b (m16-make-host :provider provider-b :context context-b)))
+    (control-host-register-agent host-a "agent-a" agent-a)
+    (control-host-register-agent host-b "agent-b" agent-b)
+    (is (eq original-approval-hook
+            (tool-executor-approval-hook executor)))
+    (is (null (tool-executor-question-hook executor)))
+    (let* ((scope-a (agent-scope agent-a))
+           (scope-b (agent-scope agent-b))
+           (provider-service-a
+             (and scope-a
+                  (context-resolve-service (scope-context scope-a)
+                                           :tool-approval-provider)))
+           (provider-service-b
+             (and scope-b
+                  (context-resolve-service (scope-context scope-b)
+                                           :tool-approval-provider))))
+      (is (not (eq scope-a scope-b)))
+      (is (typep provider-service-a 'control-approval-hook))
+      (is (typep provider-service-b 'control-approval-hook))
+      (is (not (eq provider-service-a provider-service-b))))
+    (let* ((start (control-host-start-agent-prompt host-a "agent-a" "run a"))
+           (run-id (getf start :run-id))
+           (pending nil))
+      (loop repeat 400
+            do (setf pending (control-host-approvals host-a :pending-only t))
+               (when pending (return))
+               (sleep 0.005))
+      (is (= 1 (length pending)))
+      (is (null (control-host-approvals host-b)))
+      (let ((request-id (getf (first pending) :request-id)))
+        (let ((decided
+                (m16-dispatch host-a :approval/decide
+                              (list :request-id request-id
+                                    :approved t :reason "host-a approved"))))
+          (is (eq t (getf decided :ok)))))
+      (let ((finished (control-host-wait-for-run host-a run-id :timeout 3)))
+        (is (eq :completed (getf finished :status)))
+        (is (string= "done-a" (getf finished :final-message))))
+      (is (equal '("a") executed)))
+    (let* ((start (control-host-start-agent-prompt host-b "agent-b" "run b"))
+           (run-id (getf start :run-id))
+           (pending nil))
+      (loop repeat 400
+            do (setf pending (control-host-approvals host-b :pending-only t))
+               (when pending (return))
+               (sleep 0.005))
+      (is (= 1 (length pending)))
+      (is (null (control-host-approvals host-a :pending-only t)))
+      (let ((request-id (getf (first pending) :request-id)))
+        (let ((decided
+                (m16-dispatch host-b :approval/decide
+                              (list :request-id request-id
+                                    :approved t :reason "host-b approved"))))
+          (is (eq t (getf decided :ok)))))
+      (let ((finished (control-host-wait-for-run host-b run-id :timeout 3)))
+        (is (eq :completed (getf finished :status)))
+        (is (string= "done-b" (getf finished :final-message))))
+      (is (equal '("b" "a") executed)))))
+
+(test m16-scoped-question-provider-isolation-across-agents-and-hosts
+  (let* ((answers '())
+         (original-question-hook
+           (make-function-question-hook
+            (lambda (request)
+              (declare (ignore request))
+              "original")))
+         (executor (make-standalone-tool-executor
+                    :question-hook original-question-hook
+                    :handlers
+                    (list :ask
+                          (lambda (arguments execution-context)
+                            (let* ((hook (tool-execution-context-question-hook
+                                          execution-context))
+                                   (request
+                                     (make-question-request
+                                      :definition
+                                      (tool-execution-context-definition
+                                       execution-context)
+                                      :permission
+                                      (tool-execution-context-permission
+                                       execution-context)
+                                      :arguments arguments
+                                      :prompt (getf arguments :prompt)
+                                      :execution-context execution-context))
+                                   (answer (request-user-question hook request)))
+                              (push answer answers)
+                              answer)))
+                    :permissions
+                    (list (make-tool-permission
+                           :tool-id :ask
+                           :requires-approval-p nil))))
+         (definition
+           (make-tool-definition
+            :id :ask
+            :description "Ask user."
+            :parameters
+            (list (make-tool-parameter :name :prompt :type 'string
+                                       :required-p t))))
+         (registry-a (make-tool-registry :definitions (list definition)))
+         (registry-b (make-tool-registry :definitions (list definition)))
+         (provider-a
+           (make-fake-provider
+            :id :fake
+            :responses
+            (list (list :content ""
+                        :tool-calls
+                        (list (make-tool-call
+                               :id "ask-a" :name :ask
+                               :arguments '(:prompt "A?"))))
+                  "done-ask-a")))
+         (provider-b
+           (make-fake-provider
+            :id :fake
+            :responses
+            (list (list :content ""
+                        :tool-calls
+                        (list (make-tool-call
+                               :id "ask-b" :name :ask
+                               :arguments '(:prompt "B?"))))
+                  "done-ask-b")))
+         (context-a (m16-provider-context provider-a))
+         (context-b (m16-provider-context provider-b))
+         (agent-a (make-standalone-agent
+                   :context context-a :provider-id :fake :model "test-model"
+                   :tool-registry registry-a :tool-executor executor))
+         (agent-b (make-standalone-agent
+                   :context context-b :provider-id :fake :model "test-model"
+                   :tool-registry registry-b :tool-executor executor))
+         (host-a (m16-make-host :provider provider-a :context context-a))
+         (host-b (m16-make-host :provider provider-b :context context-b)))
+    (control-host-register-agent host-a "agent-a" agent-a)
+    (control-host-register-agent host-b "agent-b" agent-b)
+    (is (eq original-question-hook
+            (tool-executor-question-hook executor)))
+    (let* ((scope-a (agent-scope agent-a))
+           (scope-b (agent-scope agent-b))
+           (provider-service-a
+             (and scope-a
+                  (context-resolve-service (scope-context scope-a)
+                                           :question-provider)))
+           (provider-service-b
+             (and scope-b
+                  (context-resolve-service (scope-context scope-b)
+                                           :question-provider))))
+      (is (typep provider-service-a 'control-question-hook))
+      (is (typep provider-service-b 'control-question-hook))
+      (is (not (eq provider-service-a provider-service-b))))
+    (let* ((start (control-host-start-agent-prompt host-a "agent-a" "ask a"))
+           (run-id (getf start :run-id))
+           (pending nil))
+      (loop repeat 400
+            do (setf pending (control-host-questions host-a :pending-only t))
+               (when pending (return))
+               (sleep 0.005))
+      (is (= 1 (length pending)))
+      (is (null (control-host-questions host-b)))
+      (let ((request-id (getf (first pending) :request-id)))
+        (is (eq :answered
+                (getf (control-host-answer-question host-a request-id "alice")
+                      :status))))
+      (let ((finished (control-host-wait-for-run host-a run-id :timeout 3)))
+        (is (eq :completed (getf finished :status)))
+        (is (string= "done-ask-a" (getf finished :final-message))))
+      (is (equal '("alice") answers)))
+    (let* ((start (control-host-start-agent-prompt host-b "agent-b" "ask b"))
+           (run-id (getf start :run-id))
+           (pending nil))
+      (loop repeat 400
+            do (setf pending (control-host-questions host-b :pending-only t))
+               (when pending (return))
+               (sleep 0.005))
+      (is (= 1 (length pending)))
+      (is (null (control-host-questions host-a :pending-only t)))
+      (let ((request-id (getf (first pending) :request-id)))
+        (is (eq :answered
+                (getf (control-host-answer-question host-b request-id "bob")
+                      :status))))
+      (let ((finished (control-host-wait-for-run host-b run-id :timeout 3)))
+        (is (eq :completed (getf finished :status)))
+        (is (string= "done-ask-b" (getf finished :final-message))))
+      (is (equal '("bob" "alice") answers)))))
+
 (test m16-stdio-and-socket-transports-with-local-auth
   (let* ((host (m16-make-host))
          (ping (encode-control-message

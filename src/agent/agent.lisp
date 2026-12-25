@@ -304,6 +304,28 @@ always run sequentially."
                    :retry-policy retry-policy
                    :timeout timeout)))
 
+(defun agent-attach-scope (agent scope &key (owns-scope-p t))
+  "Attach SCOPE to AGENT when it has no scope yet and return AGENT.
+
+OWN-SCOPE-P controls whether DISPOSE-AGENT disposes the attached scope.
+This is used by host/control composition to attach per-agent service registry
+overlays without replacing the agent context."
+  (check-type agent agent)
+  (check-type scope scope)
+  (unless (member owns-scope-p '(t nil) :test #'eq)
+    (error 'invalid-agent-configuration
+           :reason (format nil "Owns-scope flag must be T or NIL, got ~S."
+                           owns-scope-p)))
+  (when (scope-disposed-p scope)
+    (error 'invalid-agent-configuration
+           :reason "Cannot attach a disposed scope to an agent."))
+  (when (or (agent-scope agent) (agent-owns-scope-p agent))
+    (error 'invalid-agent-configuration
+           :reason "Agent already has an attached scope."))
+  (setf (slot-value agent 'scope) scope
+        (slot-value agent 'owns-scope-p) owns-scope-p)
+  agent)
+
 (defun agent-set-pause-check (agent function)
   "Install FUNCTION as AGENT's cooperative pause-check callback and return it."
   (check-type agent agent)

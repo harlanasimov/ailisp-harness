@@ -30,6 +30,8 @@
                        :provider/computer-use-adapter
                        :core/execution
                        :core/tool-registry
+                       :provider/tool-approval-provider
+                       :provider/question-provider
                        :core/tool-executor
                        :core/credential-provider
                        :core/model-gateway
@@ -71,6 +73,8 @@
                        :provider/execution-computer
                        :provider/execution-worktree
                        :core/tool-registry
+                       :provider/tool-approval-provider
+                       :provider/question-provider
                        :core/tool-executor
                        :core/builtin-tools)
          :default-enabled-p nil)
@@ -111,6 +115,8 @@
                        :core/execution-usage-ledger
                        :core/execution-service
                        :core/tool-registry
+                       :provider/tool-approval-provider
+                       :provider/question-provider
                        :core/tool-executor
                        :core/agent-loop
                        :core/skills

@@ -3,6 +3,12 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:context
+                #:context-child
+                #:context-service-registry
+                #:make-service-registry
+                #:make-scope
+                #:scope-provide-service
+                #:scope-service-registry
                 #:kernel
                 #:kernel-context
                 #:make-kernel-snapshot
@@ -47,6 +53,8 @@
                 #:ailisp-harness-runtime-info)
   (:import-from #:ailh-tools
                 #:tool-executor-set-approval-hook
+                #:+tool-approval-provider-service-contract-version+
+                #:+question-provider-service-contract-version+
                 #:tool-permission-tool-id
                 #:tool-permission-filesystem-read-roots
                 #:tool-permission-filesystem-write-roots
@@ -137,6 +145,9 @@
                 #:completion-response-usage)
   (:import-from #:ailh-agent
                 #:agent
+                #:agent-context
+                #:agent-scope
+                #:agent-attach-scope
                 #:make-extension-event
                 #:agent-context-controller
                 #:replay-session-log

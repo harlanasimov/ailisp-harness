@@ -115,7 +115,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, audit; `:core/security-manager` |
 | L2 Capability domain | `ailh-execution-core` | `src/execution/core/`, `ailh-execution-core.asd` | Execution service/backend protocols, request/result models, quotas, and security boundary contracts |
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
-| L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy; `:core/tool-registry`, `:core/tool-executor` |
+| L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
 | L2 Capability domain | `ailh-builtins` | `src/builtins/`, `ailh-builtins.asd` | Built-in filesystem/search/shell/web tools and web configuration; `:core/builtin-tools` |
 | L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, migrations, snapshots, and backend contracts; `:core/persistence` |
 | L2 Capability domain | `ailh-session` | `src/session/`, `ailh-session.asd` | Session model/log/projection/replay/fork/export, composition metadata, durable/memory backends; `:core/session` |
@@ -469,7 +469,13 @@ resolved from effective plugin-row/runtime configuration.
 through validation, permission/approval checks, sandbox policy, argument
 coercion, execution, output bounds, audit, and cancellation through the
 centralized guarded pipeline. `:core/tool-registry` and `:core/tool-executor`
-publish scope-aware registry and executor services.
+publish scope-aware registry and executor services. Optional
+`:tool-approval-provider` and `:question-provider` services publish
+fail-closed interaction providers through `:provider/tool-approval-provider`
+and `:provider/question-provider`; the pipeline resolves scoped/agent-context
+overrides before executor hooks or fail-closed defaults, and control hosts
+publish per-agent scoped provider overrides instead of mutating shared tool
+executors.
 
 `ailh-builtins` provides first-party filesystem, search, shell, web, image,
 artifact, and user-question tools through `:core/builtin-tools`; web behavior

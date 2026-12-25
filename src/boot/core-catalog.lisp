@@ -310,6 +310,16 @@ the :BUILT-IN source type."
                "Built-in core scope-aware tool registry plugin."
                :system "ailh-tools"
                :service-contracts '((:id :tool-registry :version "1.0")))
+     (manifest :provider/tool-approval-provider
+               "AILH-TOOLS:MAKE-TOOL-APPROVAL-PROVIDER-PLUGIN"
+               "Built-in fail-closed optional tool approval provider plugin."
+               :system "ailh-tools"
+               :service-contracts '((:id :tool-approval-provider :version "1.0")))
+     (manifest :provider/question-provider
+               "AILH-TOOLS:MAKE-QUESTION-PROVIDER-PLUGIN"
+               "Built-in fail-closed optional question provider plugin."
+               :system "ailh-tools"
+               :service-contracts '((:id :question-provider :version "1.0")))
      (manifest :core/tool-executor
                "AILH-TOOLS:MAKE-TOOL-EXECUTOR-CORE-PLUGIN"
                "Built-in core guarded tool execution pipeline plugin."
@@ -326,6 +336,9 @@ the :BUILT-IN source type."
                '((:id :tool-registry :contract-version "1.0")
                  (:id :security-manager :contract-version "1.0")
                  (:id :execution-service :contract-version "1.0"))
+               :optional-service-injections
+               '((:id :tool-approval-provider :contract-version "1.0")
+                 (:id :question-provider :contract-version "1.0"))
                :service-contracts '((:id :tool-executor :version "1.0")))
      (manifest :core/builtin-tools
                "AILH-BUILTINS:MAKE-BUILTIN-TOOLS-CORE-PLUGIN"

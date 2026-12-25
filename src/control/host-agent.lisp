@@ -96,12 +96,69 @@
    :turn-stopping (lambda (info)
                     (%control-agent-turn-stopping-hook host agent-id info))))
 
-(defun control-host-register-agent (host id agent &key session-id (control-approvals t))
-  "Register AGENT under ID in HOST's plane and install host approval interception.
+(defun %control-host-install-agent-providers (host agent &key (approval-p t)
+                                                        (question-p t))
+  "Install control host approval/question providers on AGENT's scoped registry.
 
-When CONTROL-APPROVALS is true the agent executor's approval hook is replaced
-with a CONTROL-APPROVAL-HOOK bound to HOST so UI clients receive approval
-requests. SESSION-ID records optional session association for diagnostics."
+Returns true when scoped provider services were installed. Scope-less standalone
+agents receive a dedicated agent scope/context overlay; agents that already
+have a scope without a registry fall back to executor hook mutation."
+  (let* ((existing-scope (agent-scope agent))
+         (registry (and existing-scope (scope-service-registry existing-scope)))
+         (scope existing-scope)
+         (scoped-providers-p (not (null registry))))
+    (when (and (null existing-scope)
+               (or approval-p question-p))
+      (let* ((base-context (agent-context agent))
+             (scope-context (context-child base-context))
+             (new-registry
+               (make-service-registry
+                :parent (or (context-service-registry base-context)
+                            (make-service-registry))))
+             (new-scope
+               (make-scope
+                :name :control-host-agent-provider
+                :context scope-context
+                :service-registry new-registry
+                :dispose-context-p t
+                :dispose-service-registry-p t)))
+        (agent-attach-scope agent new-scope :owns-scope-p t)
+        (setf scope new-scope
+              scoped-providers-p t)))
+    (cond
+      (scoped-providers-p
+       (when approval-p
+         (scope-provide-service
+          scope :tool-approval-provider
+          :value (make-control-approval-hook host)
+          :contract-version
+          +tool-approval-provider-service-contract-version+
+          :owner :control-host))
+       (when question-p
+         (scope-provide-service
+          scope :question-provider
+          :value (make-control-question-hook host)
+          :contract-version
+          +question-provider-service-contract-version+
+          :owner :control-host))
+       t)
+      (t
+       (when approval-p
+         (tool-executor-set-approval-hook (agent-tool-executor agent)
+                                          (make-control-approval-hook host)))
+       (when question-p
+         (tool-executor-set-question-hook (agent-tool-executor agent)
+                                          (make-control-question-hook host)))
+       nil))))
+
+(defun control-host-register-agent (host id agent &key session-id (control-approvals t))
+  "Register AGENT under ID in HOST's plane and install host interaction providers.
+
+When CONTROL-APPROVALS is true a CONTROL-APPROVAL-HOOK bound to HOST is
+published as a scoped :TOOL-APPROVAL-PROVIDER service override for AGENT, and a
+CONTROL-QUESTION-HOOK is published as its scoped :QUESTION-PROVIDER override,
+so UI clients receive approval and question requests without mutating shared
+tool executors. SESSION-ID records optional session association for diagnostics."
   (check-type host control-host)
   (check-type agent agent)
   (when session-id
@@ -110,11 +167,8 @@ requests. SESSION-ID records optional session association for diagnostics."
              :reason "Agent :SESSION-ID must be a string.")))
   (%with-host-lock (host)
     (control-agent-register (control-host-plane host) id agent)
-    (when control-approvals
-      (tool-executor-set-approval-hook (agent-tool-executor agent)
-                                       (make-control-approval-hook host)))
-    (tool-executor-set-question-hook (agent-tool-executor agent)
-                                     (make-control-question-hook host))
+    (%control-host-install-agent-providers
+     host agent :approval-p control-approvals)
     (when session-id
       (setf (gethash id (%host-agent-sessions host)) session-id))
     (%host-emit-locked host :agent.registered
@@ -221,10 +275,7 @@ agents keep host-owned session persistence."
                        :reason (format nil "Session ~S is already attached to a control agent."
                                        session-id)))
               (control-agent-register (control-host-plane host) id agent)
-              (tool-executor-set-approval-hook (agent-tool-executor agent)
-                                               (make-control-approval-hook host))
-              (tool-executor-set-question-hook (agent-tool-executor agent)
-                                               (make-control-question-hook host))
+              (%control-host-install-agent-providers host agent)
               (setf (gethash id (%host-agent-sessions host)) session-id)
               (when handle
                 (setf (gethash id (%host-agent-handles host)) handle))

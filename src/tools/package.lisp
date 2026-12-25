@@ -2,6 +2,9 @@
   (:use #:cl)
   (:import-from #:ailh-kernel
                 #:context-resolve-service
+                #:context-service-registry
+                #:service-registry-find
+                #:service-registry-parent
                 #:+ailisp-harness-version+
                 #:context
                 #:diagnostics-emit
@@ -177,6 +180,18 @@ and execution adapters must not evaluate policy or identity locally.")
    #:function-question-hook
    #:make-function-question-hook
    #:function-question-hook-function
+   #:fail-closed-question-provider
+   #:make-fail-closed-question-provider
+   ;; Optional interaction provider services/plugins
+   #:+tool-approval-provider-service-contract-version+
+   #:+question-provider-service-contract-version+
+   #:context-tool-approval-provider
+   #:context-question-provider
+   #:tool-hook-provider-plugin
+   #:tool-approval-provider-plugin
+   #:question-provider-plugin
+   #:make-tool-approval-provider-plugin
+   #:make-question-provider-plugin
    ;; Execution
    #:tool-execution-context
    #:make-tool-execution-context

@@ -573,7 +573,7 @@
    :implementation-systems ()
    :provider-plugin :core/tool-executor
    :required-services (:tool-registry :security-manager :execution-service)
-   :optional-services ()
+   :optional-services (:tool-approval-provider :question-provider)
    :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
                       "ailh-integrations" "ailh-orchestration"
                       "ailh-orchestration-runtime" "ailh-runtime" "ailh-skills")
@@ -583,6 +583,42 @@
    :protected nil
    :permissions ()
    :notes "Centralized guarded tool execution pipeline served by :core/tool-executor over :tool-registry, :security-manager, and :execution-service.")
+  (:id :tool-approval-provider
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-tools"
+   :interface-system "ailh-tools"
+   :implementation-systems ()
+   :provider-plugin :provider/tool-approval-provider
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Optional tool approval provider service served by :provider/tool-approval-provider (fail-closed deny-all default). The tool pipeline resolves scoped agent-context overrides before falling back to executor hooks or fail-closed denial.")
+  (:id :question-provider
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-tools"
+   :interface-system "ailh-tools"
+   :implementation-systems ()
+   :provider-plugin :provider/question-provider
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Optional user-question provider service served by :provider/question-provider (fail-closed question-unavailable default). The tool pipeline resolves scoped agent-context overrides before falling back to executor hooks or fail-closed question errors.")
   (:id :builtin-tools
    :contract-version "1.0"
    :status :active

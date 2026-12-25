@@ -8,6 +8,7 @@
                 #:context-dispose
                 #:context-disposed-p
                 #:scope
+                #:scope-context
                 #:scope-disposed-p
                 #:scope-dispose
                 #:plugin
@@ -393,6 +394,7 @@
    #:agent-model
    #:agent-conversation
    #:agent-scope
+   #:agent-attach-scope
    #:agent-owns-scope-p
    #:agent-owns-context-p
    #:agent-disposed-p

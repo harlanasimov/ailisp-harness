@@ -43,6 +43,13 @@ AGPL-3.0-only. Detailed release notes live in
   `context-diagnostics-sink` as the public kernel diagnostics helper, migrated
   LLM diagnostics reads to it, and restricted direct diagnostics context-key
   operations to `src/kernel/diagnostics.lisp`.
+- Tool approval and question interactions are now optional service contracts:
+  `:tool-approval-provider` and `:question-provider` are served by fail-closed
+  default provider plugins (`:provider/tool-approval-provider`,
+  `:provider/question-provider`), tool pipeline resolution honors per-call and
+  scoped agent-context provider overrides before executor hooks, and control
+  hosts publish per-agent scoped provider services instead of mutating shared
+  tool executor hooks.
 - Browser/computer-use adapters are now published as optional
   `:browser-adapter`/`:computer-use-adapter` services by the built-in
   `:provider/browser-adapter`/`:provider/computer-use-adapter` plugins and may

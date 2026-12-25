@@ -166,7 +166,9 @@
                 #:stop-control-socket-server #:control-socket-server-port #:control-socket-server-running-p #:make-control-stream-client #:connect-control-socket-client #:control-client-transport
                 #:control-client-token #:control-client-last-cursor #:control-client-connected-p #:control-client-request #:control-client-call #:control-client-ping
                 #:control-client-capabilities #:control-client-snapshot #:control-client-follow #:control-client-close #:control-client-transport-error #:control-remote-error
-                #:control-remote-error-response #:control-protocol-error-code #:invalid-control-request #:invalid-control-message #:invalid-control-cursor)
+                #:control-remote-error-response #:control-protocol-error-code #:invalid-control-request #:invalid-control-message #:invalid-control-cursor
+                #:control-approval-hook #:control-question-hook
+                #:make-control-approval-hook #:make-control-question-hook)
   (:import-from #:ailh-definition-registry
                 #:invalid-definition-descriptor #:unknown-definition #:duplicate-definition
                 #:duplicate-definition-kind #:duplicate-definition-id #:duplicate-definition-version
@@ -730,13 +732,25 @@
                 #:approval-request-execution-context #:approval-hook #:request-tool-approval #:function-approval-hook
                 #:make-function-approval-hook #:function-approval-hook-function #:allow-all-approver
                 #:deny-all-approver #:question-request-prompt #:question-hook #:make-tool-execution-context
+                #:question-request-tool-call #:make-question-request #:request-user-question
+                #:make-function-question-hook #:function-question-hook #:function-question-hook-function
+                #:tool-question-error #:tool-question-error-tool-id #:tool-question-error-reason
+                #:fail-closed-question-provider #:make-fail-closed-question-provider
+                #:+tool-approval-provider-service-contract-version+
+                #:+question-provider-service-contract-version+
+                #:context-tool-approval-provider #:context-question-provider
+                #:tool-hook-provider-plugin #:tool-approval-provider-plugin
+                #:question-provider-plugin #:make-tool-approval-provider-plugin
+                #:make-question-provider-plugin
                 #:tool-execution-context-context #:tool-execution-context-definition
-                #:tool-execution-context-permission #:tool-execution-context-sandbox-policy
+                #:tool-execution-context-permission #:tool-execution-context-question-hook
+                #:tool-execution-context-sandbox-policy
                 #:tool-execution-context-sandbox-enforcement #:tool-execution-context-timeout
                 #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor
                 #:tool-executor-register #:tool-executor-unregister #:tool-executor-find #:tool-executor-ids
                 #:tool-executor-register-permission #:tool-executor-find-permission #:tool-executor-remove-permission
                 #:tool-executor-permissions #:tool-executor-approval-hook #:tool-executor-set-approval-hook
+                #:tool-executor-question-hook #:tool-executor-set-question-hook
                 #:tool-executor-set-approval-policy #:tool-executor-set-sandbox #:tool-executor-metrics
                 #:tool-executor-security-manager #:tool-executor-execution-service #:execute-tool-call
                 #:freeze-tool-arguments #:sandbox-policy #:make-sandbox-policy #:sandbox-policy-mode

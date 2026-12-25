@@ -173,7 +173,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 46 (length descriptors)))
+    (is (= 48 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -207,6 +207,8 @@
                  :provider/browser-adapter
                  :provider/computer-use-adapter
                  :core/tool-registry
+                 :provider/tool-approval-provider
+                 :provider/question-provider
                  :core/tool-executor
                  :core/builtin-tools
                  :core/mcp
@@ -239,7 +241,7 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 46 (length (getf report :plugins))))
+    (is (= 48 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
@@ -269,6 +271,8 @@
                  :provider/computer-use-adapter
                  :core/execution
                  :core/tool-registry
+                 :provider/tool-approval-provider
+                 :provider/question-provider
                  :core/tool-executor
                  :core/credential-provider
                  :core/model-gateway
@@ -276,7 +280,7 @@
                  :core/agent-loop
                  :core/agent-manager)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 46))
+    (is (<= (length (getf assembly :descriptors)) 48))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 
@@ -390,7 +394,7 @@
                       'ailh-boot:core-plugin-catalog))
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host :bundles '(:core-base))))
-             (is (= 31 (length loaded)))
+             (is (= 33 (length loaded)))
              (is (equal '(:core/prompt-registry
                           :core/workspace-instructions
                           :core/context-budgets
@@ -416,6 +420,8 @@
                           :provider/computer-use-adapter
                           :core/execution
                           :core/tool-registry
+                          :provider/tool-approval-provider
+                          :provider/question-provider
                           :core/tool-executor
                           :core/credential-provider
                           :core/model-gateway
@@ -499,8 +505,8 @@
         (is (member :hello (getf tree :plugin-ids)))
         (is (member :custom/alternate (getf tree :plugin-ids)))
         (is (not (member :core/model-gateway (getf tree :plugin-ids))))
-        (is (= 31 (length (getf tree :plugin-ids))))
-        (is (= 32 (length rows)))
+        (is (= 33 (length (getf tree :plugin-ids))))
+        (is (= 34 (length rows)))
         (is (getf model :disabled))
         (is (not (getf model :active-p)))
         (is (eq :disabled (getf model :status)))
@@ -528,7 +534,7 @@
         (is (member :extra (mapcar (lambda (row) (getf row :id))
                                    (getf effective :plugins))))
         (let ((dump (ailh-boot:bootstrap-profile-dump resolved)))
-          (is (= 32 (length (getf (getf dump :plugin-tree) :rows))))
+          (is (= 34 (length (getf (getf dump :plugin-tree) :rows))))
           (is (getf (getf dump :plugin-tree) :service-bindings))))
       ;; Unauthorized plugin identity change fails closed with attribution.
       (handler-case
@@ -566,7 +572,7 @@
              :core-catalog
              (ailh-boot:default-core-plugin-catalog))))
       (is (null (ailh-boot:bootstrap-profile-plugin-tree-explicit-p only-model)))
-      (is (= 31 (length (ailh-boot:bootstrap-plugin-tree-rows
+      (is (= 33 (length (ailh-boot:bootstrap-plugin-tree-rows
                          (ailh-boot:bootstrap-profile-plugin-tree only-model))))))
     (let ((profile (merge-pathnames "bundles.sexp" directory)))
       (m24-write-file

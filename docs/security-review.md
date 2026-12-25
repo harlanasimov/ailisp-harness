@@ -26,7 +26,7 @@ Related documents: [Architecture](architecture.md),
 - Protected capability contracts: security manager/policy/approval/capability/
   audit, execution service/usage ledger/backend providers, optional
   browser/computer-use adapter providers, and session persistence/backend
-  providers (25 protected contracts out of 58 service contracts).
+  providers (25 protected contracts out of 60 service contracts).
 - Durable sessions, audit/security decisions, capability tokens, usage ledger,
   and plugin composition metadata.
 - Tool execution boundaries: permissions, approvals, sandbox policy, process

@@ -29,15 +29,18 @@
                        (agent-runtime-tool-definition runtime tool-id))))
     (unless resolved
       (error 'unknown-tool :tool-id tool-id))
-    (let ((execution-context
-            (make-tool-execution-context
-             :context (agent-context runtime)
-             :definition resolved
-             :agent runtime
-             :cancellation-token
-             (or (and state (agent-run-state-cancellation-token state))
-                 (agent-cancellation-token runtime))
-             :observer observer)))
+    (let* ((scope (agent-scope runtime))
+           (execution-context
+             (make-tool-execution-context
+              :context (or (and scope (not (scope-disposed-p scope))
+                                (scope-context scope))
+                           (agent-context runtime))
+              :definition resolved
+              :agent runtime
+              :cancellation-token
+              (or (and state (agent-run-state-cancellation-token state))
+                  (agent-cancellation-token runtime))
+              :observer observer)))
       (execute-tool-call (agent-tool-executor runtime)
                          tool-call
                          execution-context))))

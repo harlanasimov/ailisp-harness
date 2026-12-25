@@ -13,6 +13,29 @@
         (and context (context-security-manager context)))
       (error 'security-manager-missing)))
 
+(defun %effective-tool-approval-hook (executor execution-context)
+  (let ((executor-hook (tool-executor-approval-hook executor)))
+    (multiple-value-bind (provider scoped-p)
+        (%context-provider-resolution
+         (tool-execution-context-context execution-context)
+         :tool-approval-provider 'approval-hook "APPROVAL-HOOK")
+      (cond
+        ((and scoped-p provider) provider)
+        (executor-hook executor-hook)
+        (t provider)))))
+
+(defun %effective-question-hook (executor execution-context existing)
+  (or existing
+      (let ((executor-hook (tool-executor-question-hook executor)))
+        (multiple-value-bind (provider scoped-p)
+            (%context-provider-resolution
+             (tool-execution-context-context execution-context)
+             :question-provider 'question-hook "QUESTION-HOOK")
+          (cond
+            ((and scoped-p provider) provider)
+            (executor-hook executor-hook)
+            (t provider))))))
+
 (defun %deep-copy-tool-value (value)
   (cond
     ((consp value)
@@ -324,7 +347,7 @@
 (defun %tool-security-decision-pipeline (executor tool-call definition permission
                                           execution-context frozen-arguments)
   (let* ((manager (%pipeline-security-manager executor execution-context))
-         (approval-hook (tool-executor-approval-hook executor))
+         (approval-hook (%effective-tool-approval-hook executor execution-context))
          (security-approval-hook
            (and approval-hook
                 (make-tool-security-approval-hook
@@ -462,7 +485,8 @@ wrappers -> output validation/content projection."
            (progn
              (setf (slot-value execution-context 'permission) permission
                    (slot-value execution-context 'question-hook)
-                   (tool-executor-question-hook executor)
+                   (%effective-question-hook
+                    executor execution-context previous-question-hook)
                    (slot-value execution-context 'security-manager)
                    (%pipeline-security-manager executor execution-context)
                    (slot-value execution-context 'execution-service)

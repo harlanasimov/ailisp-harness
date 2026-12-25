@@ -216,6 +216,13 @@ question hooks, and publishes the service."))
                  '((:id :tool-registry :contract-version "1.0")
                    (:id :security-manager :contract-version "1.0")
                    (:id :execution-service :contract-version "1.0"))
+                 :optional-service-injections
+                 (list (list :id :tool-approval-provider
+                             :contract-version
+                             +tool-approval-provider-service-contract-version+)
+                       (list :id :question-provider
+                             :contract-version
+                             +question-provider-service-contract-version+))
                  :service-contracts
                  (list (list :id :tool-executor
                              :version
