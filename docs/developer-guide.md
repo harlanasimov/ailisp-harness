@@ -134,7 +134,7 @@ Important constraints:
   remain separated; consumers use service contracts and scoped lookups.
 - Resolve services only through the bound service registry
   (`context-resolve-service` or a domain helper); service context keys are
-  removed and contracts must set `:context-key nil`. Do not use
+  removed and contracts have no `:context-key` field. Do not use
   `context-get`/`context-has-p` for service lookup; context operations are
   limited to the reviewed non-service keys in the boundary guard
   (diagnostics, credential provider, runtime pointer, hooks, and runtime

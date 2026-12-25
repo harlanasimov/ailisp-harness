@@ -36,6 +36,9 @@ AGPL-3.0-only. Detailed release notes live in
 
 ### Changed
 
+- Service contract schema no longer carries the `:context-key` field; all 55
+  contract entries were migrated, and reintroduced context-key fields are
+  rejected as unknown contract fields.
 - Documentation describes the current All-Plugin architecture directly:
   profiles use `:plugin-bundles`/`:plugins` rows, capability behavior is
   provided by core/provider plugins and versioned service contracts, and

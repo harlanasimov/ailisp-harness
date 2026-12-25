@@ -51,7 +51,7 @@
            name options)))
 
 (defun %all-plugin-boundary-contract-form
-    (id &key owner interface implementations consumers required context-key)
+    (id &key owner interface implementations consumers required)
   (list :id id
         :contract-version "1.0"
         :status :active
@@ -61,7 +61,6 @@
         :interface-system interface
         :implementation-systems implementations
         :provider-plugin nil
-        :context-key context-key
         :required-services required
         :optional-services nil
         :consumer-systems consumers
@@ -129,7 +128,7 @@
       (is (search "ailh-runtime -> core/unreviewed" output))
       (is (string= "" error-output)))))
 
-(test all-plugin-boundary-guard-rejects-service-context-keys
+(test all-plugin-boundary-guard-rejects-service-contract-context-key-fields
   (%all-plugin-boundary-with-temp-dir (directory)
     (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
                                         "ailh-platform")
@@ -137,27 +136,27 @@
                                         "ailh-llm")
     (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
                                         "ailh-runtime")
-    ;; Service contracts must not declare compatibility context keys anymore.
+    ;; Reintroduced context-key fields are rejected as unknown contract fields.
     (%all-plugin-boundary-write-contracts
      directory
-     (list (%all-plugin-boundary-contract-form
-            :model-gateway
-            :owner "ailh-llm"
-            :interface "ailh-llm"
-            :context-key :ailh-llm/model-gateway)))
+     (list (append (%all-plugin-boundary-contract-form
+                    :model-gateway
+                    :owner "ailh-llm"
+                    :interface "ailh-llm")
+                   (list :context-key :ailh-llm/model-gateway))))
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
-      (is (search "service-contract-context-key-removed" output))
-      (is (search "ailh-llm/model-gateway" output))
+      (is (search "unknown-service-contract-field" output))
+      (is (search "CONTEXT-KEY" output))
+      (is (search "model-gateway" output))
       (is (string= "" error-output)))
     (%all-plugin-boundary-write-contracts
      directory
      (list (%all-plugin-boundary-contract-form
             :model-gateway
             :owner "ailh-llm"
-            :interface "ailh-llm"
-            :context-key nil)))
+            :interface "ailh-llm")))
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/consumer.lisp"
      "(in-package #:ailh-runtime)

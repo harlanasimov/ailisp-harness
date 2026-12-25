@@ -158,8 +158,8 @@ duplicating policy or storage mechanisms.
 
 **Decision.** Service resolution is authoritative only through the kernel service
 registry associated with a context; service context-key compatibility was
-removed in one pass. Service contracts no longer declare context keys, and
-`context-resolve-service` resolves only through the bound registry, returning
+removed in one pass. Service contracts no longer have a `:context-key` field,
+and `context-resolve-service` resolves only through the bound registry, returning
 `(values value found-p)`. `ensure-context-service-registry` creates and binds a
 standalone registry for standalone embedding/test contexts, and
 `context-install-service` installs service values into the authoritative
@@ -168,9 +168,9 @@ service scopes publish scoped overrides into owned registry overlays, and
 missing services fail closed. Context keys remain only for reviewed non-service
 injections (diagnostics, credential provider, runtime pointer, approval/question
 hooks, security governance hooks, browser/computer-use adapters). The All-Plugin
-boundary guard rejects non-`nil` service-contract `:context-key` declarations,
-context operations outside that reviewed allowlist, and dynamic context keys
-outside `src/kernel/context.lisp`.
+boundary guard rejects unknown service-contract fields such as a reintroduced
+`:context-key`, context operations outside that reviewed allowlist, and dynamic
+context keys outside `src/kernel/context.lisp`.
 
 **Rationale.** A single truth source prevents plugin replacement, scoped
 overrides, and service diagnostics from diverging across layers. Removing the

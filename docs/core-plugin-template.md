@@ -117,9 +117,10 @@ is missing instead of calling `make-agent`/`run-agent` directly.
 `agent-loop-build-runtime`, failing closed when the service is absent.
 Service publication is the only resolution path: the service registry
 associated with a context is authoritative, and service context keys are
-removed. Contracts declare `:context-key nil`; consumers use
+removed. Contracts have no `:context-key` field; consumers use
 `context-resolve-service` or domain helpers, and the boundary guard rejects
-service context-key declarations and non-allowlisted context operations.
+reintroduced service-contract context-key fields and non-allowlisted context
+operations.
 
 ### 1.5 Workflow, orchestration, scheduler, and subagent plugins
 
@@ -281,8 +282,8 @@ row without editing consumers.
 - Preserve existing service IDs, contract versions, and error/diagnostic
   fields; publish versioned kernel service contracts rather than adding
   reverse dependencies. Publish services through `plugin-provide-service`;
-  do not install or read service context keys. Service contracts must declare
-  `:context-key nil`.
+  do not install or read service context keys. Service contracts must not
+  declare a `:context-key` field.
 - `:core-base` is the default bundle. Opt-in bundles remain additive and can
   be selected alongside `:core-base` without duplicate rows; rows can be
   disabled with `:disabled t` or replaced with `:replace t` using standard

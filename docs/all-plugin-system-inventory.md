@@ -89,7 +89,7 @@ The canonical service contract inventory lives in
 [Service Contract Inventory](service-contract-inventory.md) and
 [`service-contracts.sexp`](service-contracts.sexp). It records service IDs,
 contract versions, owner/interface systems, provider plugins, permissions,
-protected metadata, dependencies, context keys, events, and consumers.
+protected metadata, dependencies, events, and consumers.
 
 Protected service contracts cover security authorization/policy/approval/
 capability/audit, execution service and backends, persistence/session

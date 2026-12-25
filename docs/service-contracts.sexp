@@ -21,7 +21,6 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/prompt-registry
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-context-bridge"
@@ -41,7 +40,6 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/workspace-instructions
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-runtime")
@@ -60,7 +58,6 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/context-budgets
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-context-bridge" "ailh-runtime")
@@ -79,7 +76,6 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/context-compaction
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-context-bridge" "ailh-runtime")
@@ -98,7 +94,6 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/context-compaction
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-context-bridge" "ailh-runtime")
@@ -117,7 +112,6 @@
    :interface-system "ailh-content"
    :implementation-systems ()
    :provider-plugin :core/content-store
-   :context-key nil
    :required-services (:content-store-backend)
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-builtins" "ailh-context"
@@ -138,7 +132,6 @@
    :implementation-systems ()
    :provider-plugin :provider/content-memory
    :provider-plugins (:provider/content-memory :provider/content-file)
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -157,7 +150,6 @@
    :interface-system "ailh-content"
    :implementation-systems ()
    :provider-plugin :core/attachment-store
-   :context-key nil
    :required-services (:attachment-store-backend)
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-builtins" "ailh-context"
@@ -178,7 +170,6 @@
    :implementation-systems ()
    :provider-plugin :provider/attachment-memory
    :provider-plugins (:provider/attachment-memory :provider/attachment-file)
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -197,7 +188,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-orchestration"
@@ -217,7 +207,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-orchestration"
@@ -237,7 +226,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services (:security-policy)
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-tools")
@@ -256,7 +244,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services (:policy-service)
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-tools")
@@ -275,7 +262,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services (:security-manager)
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-tools")
@@ -294,7 +280,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services (:approval-service)
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-tools")
@@ -313,7 +298,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services (:security-manager)
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
@@ -332,7 +316,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services (:capability-service)
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
@@ -351,7 +334,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services (:security-manager)
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
@@ -370,7 +352,6 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key nil
    :required-services (:audit-service)
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
@@ -389,7 +370,6 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ()
    :provider-plugin :core/execution-service
-   :context-key nil
    :required-services (:security-manager :execution-usage-ledger)
    :optional-services (:security-audit)
    :consumer-systems ("ailh-builtins" "ailh-orchestration" "ailh-runtime"
@@ -409,7 +389,6 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ("ailh-execution-adapters")
    :provider-plugin :core/execution
-   :context-key nil
    :required-services (:execution-service :security-manager)
    :optional-services (:execution-backend-local-process :execution-backend-terminal :execution-backend-browser :execution-backend-computer :execution-backend-worktree)
    :consumer-systems ("ailh-builtins" "ailh-tools")
@@ -428,7 +407,6 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ()
    :provider-plugin :core/execution-usage-ledger
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -447,7 +425,6 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ("ailh-execution-adapters")
    :provider-plugin :provider/execution-local-process
-   :context-key nil
    :required-services (:execution-service)
    :optional-services ()
    :consumer-systems ()
@@ -466,7 +443,6 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ("ailh-execution-adapters")
    :provider-plugin :provider/execution-terminal
-   :context-key nil
    :required-services (:execution-service)
    :optional-services ()
    :consumer-systems ()
@@ -485,7 +461,6 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ("ailh-execution-adapters")
    :provider-plugin :provider/execution-browser
-   :context-key nil
    :required-services (:execution-service)
    :optional-services ()
    :consumer-systems ()
@@ -504,7 +479,6 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ("ailh-execution-adapters")
    :provider-plugin :provider/execution-computer
-   :context-key nil
    :required-services (:execution-service)
    :optional-services ()
    :consumer-systems ()
@@ -523,7 +497,6 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ("ailh-execution-adapters")
    :provider-plugin :provider/execution-worktree
-   :context-key nil
    :required-services (:execution-service)
    :optional-services ()
    :consumer-systems ()
@@ -542,7 +515,6 @@
    :interface-system "ailh-tools"
    :implementation-systems ()
    :provider-plugin :core/tool-registry
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
@@ -564,7 +536,6 @@
    :interface-system "ailh-tools"
    :implementation-systems ()
    :provider-plugin :core/tool-executor
-   :context-key nil
    :required-services (:tool-registry :security-manager :execution-service)
    :optional-services ()
    :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
@@ -585,7 +556,6 @@
    :interface-system "ailh-builtins"
    :implementation-systems ()
    :provider-plugin :core/builtin-tools
-   :context-key nil
    :required-services (:tool-registry :tool-executor
                        :content-store :attachment-store)
    :optional-services (:execution)
@@ -605,7 +575,6 @@
    :interface-system "ailh-integrations"
    :implementation-systems ()
    :provider-plugin :core/mcp
-   :context-key nil
    :required-services (:tool-registry :tool-executor)
    :optional-services (:prompt-registry)
    :consumer-systems ("ailh-runtime")
@@ -624,7 +593,6 @@
    :interface-system "ailh-integrations"
    :implementation-systems ()
    :provider-plugin :core/lsp
-   :context-key nil
    :required-services (:tool-registry :tool-executor)
    :optional-services ()
    :consumer-systems ("ailh-runtime")
@@ -643,7 +611,6 @@
    :interface-system "ailh-llm"
    :implementation-systems ("ailh-llm-providers")
    :provider-plugin :core/model-gateway
-   :context-key nil
    :required-services ()
    :optional-services (:provider-registry)
    :consumer-systems ("ailh-agent" "ailh-agent-codec" "ailh-agent-lifecycle"
@@ -665,7 +632,6 @@
    :interface-system "ailh-llm"
    :implementation-systems ()
    :provider-plugin :core/model-gateway
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-llm-providers"
@@ -685,7 +651,6 @@
    :interface-system "ailh-agent-lifecycle"
    :implementation-systems ()
    :provider-plugin :core/agent-registry
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-runtime")
@@ -704,7 +669,6 @@
    :interface-system "ailh-agent"
    :implementation-systems ()
    :provider-plugin :core/agent-loop
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration" "ailh-runtime")
@@ -723,7 +687,6 @@
    :interface-system "ailh-agent-lifecycle"
    :implementation-systems ()
    :provider-plugin :core/agent-manager
-   :context-key nil
    :required-services (:agent-registry :agent-loop :model-gateway :tool-registry :tool-executor)
    :optional-services (:persistence-service)
    :consumer-systems ("ailh-runtime")
@@ -742,7 +705,6 @@
    :interface-system "ailh-agent-protocol"
    :implementation-systems ("ailh-context-bridge")
    :provider-plugin :core/context
-   :context-key nil
    :required-services (:context-budgets :context-compaction
                        :context-spill :content-store)
    :optional-services ()
@@ -762,7 +724,6 @@
    :interface-system "ailh-session"
    :implementation-systems ()
    :provider-plugin :core/session
-   :context-key nil
    :required-services (:session-backend-provider)
    :optional-services (:persistence-service)
    :consumer-systems ("ailh-application" "ailh-control"
@@ -784,7 +745,6 @@
    :interface-system "ailh-session"
    :implementation-systems ()
    :provider-plugin :core/session
-   :context-key nil
    :required-services (:session-backend-provider)
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-control"
@@ -806,7 +766,6 @@
    :implementation-systems ()
    :provider-plugin :provider/session-memory
    :provider-plugins (:provider/session-memory :provider/session-file)
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -825,7 +784,6 @@
    :interface-system "ailh-persistence"
    :implementation-systems ()
    :provider-plugin :core/persistence
-   :context-key nil
    :required-services (:persistence-backend-provider)
    :optional-services ()
    :consumer-systems ("ailh-agent-lifecycle" "ailh-application"
@@ -847,7 +805,6 @@
    :provider-plugin :provider/persistence-memory
    :provider-plugins (:provider/persistence-memory
                       :provider/persistence-file)
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -866,7 +823,6 @@
    :interface-system "ailh-observability"
    :implementation-systems ()
    :provider-plugin :core/observability
-   :context-key nil
    :required-services ()
    :optional-services (:session-persistence)
    :consumer-systems ("ailh-application")
@@ -885,7 +841,6 @@
    :interface-system "ailh-skills"
    :implementation-systems ()
    :provider-plugin :core/skills
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime"
@@ -905,7 +860,6 @@
    :interface-system "ailh-skills"
    :implementation-systems ()
    :provider-plugin :core/skills
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-orchestration-runtime")
@@ -924,7 +878,6 @@
    :interface-system "ailh-workflow"
    :implementation-systems ()
    :provider-plugin :core/workflow
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime")
@@ -943,7 +896,6 @@
    :interface-system "ailh-orchestration"
    :implementation-systems ()
    :provider-plugin :core/orchestration-scheduler
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -962,7 +914,6 @@
    :interface-system "ailh-orchestration"
    :implementation-systems ()
    :provider-plugin :core/subagent-manager
-   :context-key nil
    :required-services (:agent-loop)
    :optional-services (:session-persistence)
    :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime")
@@ -981,7 +932,6 @@
    :interface-system "ailh-orchestration-runtime-protocol"
    :implementation-systems ("ailh-orchestration-runtime")
    :provider-plugin :core/orchestration
-   :context-key nil
    :required-services (:tool-registry :tool-executor :skill-registry
                       :skill-catalog :workflow-registry :subagent-manager)
    :optional-services (:session-persistence)
@@ -1001,7 +951,6 @@
    :interface-system "ailh-control"
    :implementation-systems ()
    :provider-plugin nil
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-services")
@@ -1020,7 +969,6 @@
    :interface-system "ailh-session"
    :implementation-systems ()
    :provider-plugin nil
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -1039,7 +987,6 @@
    :interface-system "ailh-runtime"
    :implementation-systems ()
    :provider-plugin nil
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-services")
@@ -1058,7 +1005,6 @@
    :interface-system "ailh-control"
    :implementation-systems ()
    :provider-plugin nil
-   :context-key nil
    :required-services (:host/control-plane :host/session-backend :host/runtime)
    :optional-services ()
    :consumer-systems ("ailh-services")
@@ -1077,7 +1023,6 @@
    :interface-system "ailh-plugin-hello"
    :implementation-systems ()
    :provider-plugin :hello
-   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()

@@ -290,7 +290,7 @@ through versioned service contracts.")
 
 (defparameter *contract-keys*
   '(:id :contract-version :status :kind :category :owner-system
-    :interface-system :implementation-systems :provider-plugin :context-key
+    :interface-system :implementation-systems :provider-plugin
     :required-services :optional-services :consumer-systems
     :composition-systems :events :protected :permissions :notes))
 
@@ -388,7 +388,6 @@ through versioned service contracts.")
                  (implementations (getf contract :implementation-systems))
                  (provider-plugin (getf contract :provider-plugin))
                  (provider-plugins (getf contract :provider-plugins))
-                 (context-key (getf contract :context-key))
                  (required (getf contract :required-services))
                  (optional (getf contract :optional-services))
                  (consumers (getf contract :consumer-systems))
@@ -505,11 +504,6 @@ through versioned service contracts.")
                 (push (%contract-violation :service-contract-provider-not-listed
                                            id provider-plugin provider-plugins)
                       violations)))
-            (when context-key
-              (push (%contract-violation :service-contract-context-key-removed
-                                         id "context-key" context-key
-                                         :detail "service context keys are removed; resolve through the service registry")
-                    violations))
             (dolist (spec (list (list :required-services required)
                                 (list :optional-services optional)))
               (let ((field (first spec))

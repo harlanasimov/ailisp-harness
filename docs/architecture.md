@@ -224,7 +224,7 @@ host services.
 
 The **service registry is the single authoritative source** for service
 resolution; service context-key compatibility has been removed. Service
-contracts no longer declare context keys, and `context-get`/`context-has-p`
+contracts no longer have a `:context-key` field, and `context-get`/`context-has-p`
 must not be used for service lookup. `context-resolve-service` resolves only
 through the context's bound service registry and returns `(values value found-p)`.
 `ensure-context-service-registry` creates and binds a standalone registry for
@@ -237,9 +237,10 @@ an owned registry overlay bound to the scoped context. Missing services fail
 closed. Context keys remain only for reviewed non-service injections such as
 diagnostics, credential providers, the runtime pointer, approval/question
 hooks, security governance hooks, and browser/computer-use adapters. The
-All-Plugin boundary guard rejects non-`nil` contract `:context-key` fields,
-context operations outside that reviewed non-service allowlist, and dynamic
-context keys outside `src/kernel/context.lisp`.
+All-Plugin boundary guard rejects unknown contract fields such as a
+reintroduced `:context-key`, context operations outside that reviewed
+non-service allowlist, and dynamic context keys outside
+`src/kernel/context.lisp`.
 
 Protected contracts are registered by the bootstrap host in the kernel and
 enforced on every registration path (including scoped overlays and direct
