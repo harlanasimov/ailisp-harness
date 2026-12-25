@@ -22,7 +22,8 @@
     "ailh-telemetry"
     "ailh-transport"
     "ailh-kernel"
-    "ailh-agent-protocol")
+    "ailh-agent-protocol"
+    "ailh-orchestration-runtime-protocol")
   "Non-plugin kernel, platform, foundation, and stable protocol libraries.")
 
 (defparameter *host-application-packages*
@@ -37,16 +38,16 @@
     "ailh-services")
   "Host/application composition packages; capability, protocol, provider, and
 plugin packages must not import these. Host/application packages are
-plugin-free except explicitly reviewed core-plugin exceptions.")
+plugin-free; the reviewed exception list is intentionally empty.")
 
 (defparameter *host-core-plugin-exceptions*
-  '((:package "ailh-product-adapter"
-     :plugins (:core/orchestration)))
+  '()
   "Reviewed host/application packages allowed to provide built-in core plugins.
 
-Host/application packages are plugin-free by default. Each entry must match a
+Host/application packages are plugin-free. Each entry must match a
 built-in core-catalog factory whose package prefix belongs to that host package;
-the exact reviewed package/plugin pairs are enforced against the catalog.")
+the exact reviewed package/plugin pairs are enforced against the catalog.
+The current allowlist is empty: core plugins are owned by core packages.")
 
 (defparameter *core-packages*
   '("ailh-agent"
@@ -61,6 +62,7 @@ the exact reviewed package/plugin pairs are enforced against the catalog.")
     "ailh-llm"
     "ailh-observability"
     "ailh-orchestration"
+    "ailh-orchestration-runtime"
     "ailh-persistence"
     "ailh-security"
     "ailh-session"

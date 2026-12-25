@@ -19,12 +19,12 @@ project root can be supplied for fixture and seeded-cycle tests.
 ## Current baseline
 
 ```text
-Package dependency graph: 39 packages, 216 edges
+Package dependency graph: 41 packages, 218 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
-  ailh-application -> ailh-content, ailh-context, ailh-llm, ailh-observability, ailh-orchestration, ailh-persistence, ailh-product-adapter, ailh-session
+  ailh-application -> ailh-content, ailh-context, ailh-llm, ailh-observability, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-persistence, ailh-session
   ailh-boot -> ailh-config, ailh-kernel, ailh-platform
   ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
@@ -32,7 +32,7 @@ Package dependency graph: 39 packages, 216 edges
   ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
   ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm
   ailh-context-bridge -> ailh-agent, ailh-agent-protocol, ailh-content, ailh-context, ailh-kernel, ailh-llm
-  ailh-control -> ailh-agent, ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-product-adapter, ailh-session, ailh-tools
+  ailh-control -> ailh-agent, ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration-runtime-protocol, ailh-platform, ailh-session, ailh-tools
   ailh-definition-registry -> ailh-kernel, ailh-platform
   ailh-event-registry -> ailh-kernel
   ailh-execution-adapters -> ailh-config, ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry, ailh-tools
@@ -46,11 +46,13 @@ Package dependency graph: 39 packages, 216 edges
   ailh-management -> ailh-boot, ailh-config, ailh-kernel, ailh-platform, ailh-runtime
   ailh-observability -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-session, ailh-telemetry, ailh-transport
   ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-tools
+  ailh-orchestration-runtime -> ailh-agent, ailh-ir, ailh-kernel, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow
+  ailh-orchestration-runtime-protocol -> (none)
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
-  ailh-product-adapter -> ailh-agent, ailh-ir, ailh-kernel, ailh-orchestration, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow
+  ailh-product-adapter -> ailh-orchestration-runtime
   ailh-protocols -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
-  ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-agent-protocol, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-platform, ailh-product-adapter, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
+  ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-agent-protocol, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
   ailh-services -> ailh-application, ailh-boot, ailh-control, ailh-kernel, ailh-management, ailh-platform, ailh-runtime
   ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -87,10 +89,11 @@ The architecture tests enforce four rule families:
 There are no temporary dependency exceptions. Seeded tests prove that each
 rule family rejects forbidden edges.
 
-Host/application packages are plugin-free by default. The All-Plugin boundary
-check enforces one reviewed exception: `ailh-product-adapter` provides the
-built-in `:core/orchestration` plugin. Any other host-package core-plugin
-factory, or a stale/mismatched exception entry, fails the boundary check.
+Host/application packages are plugin-free. The built-in `:core/orchestration`
+plugin is owned by the core `ailh-orchestration-runtime` package and consumed
+through the `ailh-orchestration-runtime-protocol` interface. `ailh-product-adapter`
+remains only as a plugin-free compatibility facade. Any host-package core-plugin
+factory fails the All-Plugin boundary check.
 
 ## ASDF system-to-package dependency contract
 

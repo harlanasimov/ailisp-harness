@@ -313,7 +313,7 @@ LSP-SERVERS are supplied."
                           nil)))
                    (and (typep existing 'ailh-workflow:workflow-registry) existing)))
                (when orchestration-p
-                 (ailh-product-adapter:load-workflow-registry
+                 (ailh-orchestration-runtime-protocol:load-workflow-registry
                   (append (ailh-runtime:runtime-plugin-workflow-directories config)
                           (loop for directory in workflow-directories
                                 for path = (if (pathnamep directory)
@@ -344,8 +344,8 @@ LSP-SERVERS are supplied."
                   :max-depth (runtime-config-subagent-max-depth config)))))
          (orchestration-runtime
            (when orchestration-p
-             (or (ailh-product-adapter:context-orchestration-runtime context)
-                 (ailh-product-adapter:make-orchestration-runtime
+             (or (ailh-orchestration-runtime-protocol:context-orchestration-runtime context)
+                 (ailh-orchestration-runtime-protocol:make-orchestration-runtime
                   :context context
                   :tool-registry tool-registry
                   :tool-executor tool-executor
@@ -399,7 +399,7 @@ LSP-SERVERS are supplied."
                    manager))))
          (registry (make-service-registry)))
     (when orchestration-runtime
-      (ailh-product-adapter:orchestration-register-tools
+      (ailh-orchestration-runtime-protocol:orchestration-register-tools
        orchestration-runtime tool-registry tool-executor))
     (when builtin-tools-p
       (register-builtin-tools

@@ -1,9 +1,6 @@
-(in-package #:ailh-product-adapter)
+(in-package #:ailh-orchestration-runtime)
 
 ;;; Orchestration runtime core plugin
-
-(defparameter +orchestration-runtime-service-contract-version+ "1.0"
-  "Contract version for the :ORCHESTRATION-RUNTIME service.")
 
 (defun %orchestration-runtime-plugin-invalid (reason)
   (error 'invalid-orchestration-target :reason reason))

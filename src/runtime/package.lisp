@@ -242,10 +242,10 @@
   (:import-from #:ailh-workflow
                 #:+workflow-registry-context-key+
                 #:workflow-registry)
-  (:import-from #:ailh-product-adapter
+  (:import-from #:ailh-orchestration-runtime-protocol
                 #:context-orchestration-runtime
                 #:load-workflow-registry
-                #:orchestration-runtime
+                #:orchestration-runtime-p
                 #:orchestration-runtime-skill-catalog
                 #:orchestration-tool-ids
                 #:make-orchestration-runtime

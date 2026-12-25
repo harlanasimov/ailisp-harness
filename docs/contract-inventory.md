@@ -60,7 +60,7 @@ Related documents:
   query/command methods and wire codecs; `ailh-cli` and Emacs consume public
   service/protocol clients rather than capability internals.
 - **Orchestration boundary:** orchestration, workflow, skills, subagent,
-  product-adapter, and tool contributions are mapped in
+  orchestration runtime protocol/plugin, and tool contributions are mapped in
   [Orchestration Export and Module Map](orchestration-export-map.md); the
   module dependency direction is enforced by architecture tests and
   `./scripts/check-all-plugin-boundaries.sh`.
@@ -90,7 +90,7 @@ Related documents:
   `all-plugin-boundary-tests.lisp` — dependency, system, manifest, and service
   contract boundaries.
 - `t/architecture/orchestration-export-budget-tests.lisp` — orchestration,
-  workflow, skills, and product-adapter export budgets and facades.
+  workflow, skills, and orchestration runtime export budgets and facades.
 - `t/architecture/compliance-tests.lisp` — repository layout, package
   documentation, and future-module map consistency.
 - `./scripts/check.sh` — full quality gate.

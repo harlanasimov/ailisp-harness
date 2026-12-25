@@ -1,4 +1,4 @@
-(in-package #:ailh-product-adapter)
+(in-package #:ailh-orchestration-runtime)
 
 (defun orchestration-worker-spec (orchestration-runtime execution-context
                                  &key system-prompt (max-turns 4)

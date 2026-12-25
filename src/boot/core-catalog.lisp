@@ -426,9 +426,9 @@ the :BUILT-IN source type."
                :optional-service-injections
                '((:id :session-persistence :contract-version "1.0")))
      (manifest :core/orchestration
-               "AILH-PRODUCT-ADAPTER:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN"
+               "AILH-ORCHESTRATION-RUNTIME:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN"
                "Built-in core orchestration runtime and product tools plugin."
-               :system "ailh-product-adapter"
+               :system "ailh-orchestration-runtime"
                :depends-on '(:core/tool-registry :core/tool-executor
                              :core/skills :core/workflow
                              :core/subagent-manager)

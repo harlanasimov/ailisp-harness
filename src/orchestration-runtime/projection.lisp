@@ -1,8 +1,8 @@
-(in-package #:ailh-product-adapter)
+(in-package #:ailh-orchestration-runtime)
 
 ;;; Durable orchestration projections
 
-(defun project-jobs (target)
+(defmethod project-jobs (target)
   "Project durable job extension events from TARGET into latest job records."
   (let ((by-id (make-hash-table :test #'equal))
         (order '()))
@@ -26,7 +26,7 @@
     (loop for id in order
           collect (gethash id by-id))))
 
-(defun project-subagents (target)
+(defmethod project-subagents (target)
   "Project durable parent-visible subagent extension events from TARGET."
   (let ((by-id (make-hash-table :test #'equal))
         (order '()))
@@ -63,8 +63,7 @@
                  (equal "skill-catalog" (instruction-event-source event)))
         (setf found event)))))
 
-(defun project-orchestration-state (target)
-  "Return durable orchestration projections for TARGET."
+(defun %project-orchestration-state-data (target)
   (let* ((skill-event (%latest-skill-catalog-event target))
          (skill-metadata (and skill-event (instruction-event-metadata skill-event))))
     (list :todos (project-todos target)
@@ -85,3 +84,9 @@
                                  :revision (getf skill-metadata :skill-catalog-revision)
                                  :digest (getf skill-metadata :skill-catalog-digest)
                                  :skill-ids (copy-list (getf skill-metadata :skill-ids)))))))
+
+(defmethod project-orchestration-state ((target session-log))
+  (%project-orchestration-state-data target))
+
+(defmethod project-orchestration-state ((target session-handle))
+  (%project-orchestration-state-data target))

@@ -171,8 +171,10 @@
     (is (member "ailh-protocols" cli-deps :test #'string=))
     (is (not (member "ailh-control" cli-deps :test #'string=)))
     (dolist (required '("ailh-agent" "ailh-session"
-                        "ailh-product-adapter"))
+                        "ailh-orchestration-runtime-protocol"))
       (is (member required control-deps :test #'string=)))
+    (is (not (member "ailh-product-adapter" control-deps :test #'string=)))
+    (is (not (member "ailh-orchestration-runtime" control-deps :test #'string=)))
     (is (not (member "ailh-orchestration" control-deps :test #'string=)))
     (is (not (member "ailh-integrations" control-deps :test #'string=)))
     (dolist (forbidden '("ailh-cli" "ailh-product"))
@@ -224,8 +226,8 @@
                   "src/integrations/lsp-features.lisp"
                   "src/workflow/workflow-definition.lisp"
                   "src/workflow/workflow-run.lisp"
-                  "src/product-adapter/runtime.lisp"
-                  "src/product-adapter/tools.lisp"
+                  "src/orchestration-runtime/runtime.lisp"
+                  "src/orchestration-runtime/tools.lisp"
                   "src/agent/loop-steps.lisp"
                   "src/agent/loop.lisp"))
     (is (<= (%m29-file-line-count path) 1000)
@@ -726,8 +728,8 @@
           "missing decomposed orchestration module ~A" path)
       (is (<= (%m29-file-line-count path) 1000)
           "orchestration module ~A remains oversized" path)))
-  (let ((runtime-source (%m29-read-file "src/product-adapter/runtime.lisp"))
-        (tools-source (%m29-read-file "src/product-adapter/tools.lisp"))
+  (let ((runtime-source (%m29-read-file "src/orchestration-runtime/runtime.lisp"))
+        (tools-source (%m29-read-file "src/orchestration-runtime/tools.lisp"))
         (budget-source (%m29-read-file "src/orchestration/budget.lisp"))
         (descriptor-source (%m29-read-file "src/orchestration/agent-registry.lisp"))
         (message-source (%m29-read-file "src/orchestration/message.lisp"))
@@ -743,11 +745,11 @@
           (%m29-read-file "src/orchestration/coordinator-selection.lisp"))
         (coordinator-dispatch-source
           (%m29-read-file "src/orchestration/coordinator-dispatch.lisp"))
-        (projection-source (%m29-read-file "src/product-adapter/projection.lisp")))
+        (projection-source (%m29-read-file "src/orchestration-runtime/projection.lisp")))
     (is (not (search "defun project-jobs" runtime-source)))
     (is (not (search "defun project-subagents" runtime-source)))
     (is (not (search "defun project-orchestration-state" runtime-source)))
-    (is (<= (%m29-file-line-count "src/product-adapter/tools.lisp") 300))
+    (is (<= (%m29-file-line-count "src/orchestration-runtime/tools.lisp") 300))
     (is (search "orchestration-register-tools" tools-source))
     (is (search "charge-budget" budget-source))
     (is (search "%with-budget-chain-locks" budget-source))
@@ -798,20 +800,20 @@
     (is (not (probe-file (merge-pathnames path
                                           (asdf:system-source-directory "ailh"))))
         "moved product file ~A must not remain in orchestration core" path))
-  (dolist (path '("src/product-adapter/package.lisp"
-                  "src/product-adapter/support.lisp"
-                  "src/product-adapter/runtime.lisp"
-                  "src/product-adapter/planning-tools.lisp"
-                  "src/product-adapter/job-task-tools.lisp"
-                  "src/product-adapter/subagent-tools.lisp"
-                  "src/product-adapter/workflow-tools.lisp"
-                  "src/product-adapter/tools.lisp"
-                  "src/product-adapter/projection.lisp"))
+  (dolist (path '("src/orchestration-runtime/package.lisp"
+                  "src/orchestration-runtime/support.lisp"
+                  "src/orchestration-runtime/runtime.lisp"
+                  "src/orchestration-runtime/planning-tools.lisp"
+                  "src/orchestration-runtime/job-task-tools.lisp"
+                  "src/orchestration-runtime/subagent-tools.lisp"
+                  "src/orchestration-runtime/workflow-tools.lisp"
+                  "src/orchestration-runtime/tools.lisp"
+                  "src/orchestration-runtime/projection.lisp"))
     (is (probe-file (merge-pathnames path
                                      (asdf:system-source-directory "ailh")))
-        "missing product adapter module ~A" path)
+        "missing orchestration runtime core plugin module ~A" path)
     (is (<= (%m29-file-line-count path) 1000)
-        "product adapter module ~A remains oversized" path))
+        "orchestration runtime core plugin module ~A remains oversized" path))
   (dolist (pathname (directory (merge-pathnames "src/orchestration/*.lisp"
                                                  (asdf:system-source-directory "ailh"))))
     (let ((source (string-downcase (uiop:read-file-string pathname))))
@@ -839,20 +841,26 @@
         (product-asd (uiop:read-file-string
                       (merge-pathnames "ailh-product-adapter.asd"
                                        (asdf:system-source-directory "ailh"))))
-        (product-package (uiop:read-file-string
+        (product-adapter-package (uiop:read-file-string
                           (merge-pathnames "src/product-adapter/package.lisp"
+                                           (asdf:system-source-directory "ailh"))))
+        (runtime-package (uiop:read-file-string
+                          (merge-pathnames "src/orchestration-runtime/package.lisp"
                                            (asdf:system-source-directory "ailh")))))
-    (is (search "\"ailh-product-adapter\"" control-asd))
+    (is (search "\"ailh-orchestration-runtime-protocol\"" control-asd))
+    (is (not (search "\"ailh-product-adapter\"" control-asd)))
+    (is (not (search "\"ailh-orchestration-runtime\"" control-asd)))
     (is (not (search "(:module \"product-adapter\"" control-asd)))
     (is (search "src/product-adapter" product-asd))
+    (is (search "(:import-from #:ailh-orchestration-runtime" product-adapter-package))
     (is (search "(:file \"package\")" product-asd))
-    (is (search "(:import-from #:ailh-orchestration" product-package))
-    (is (search "(:import-from #:ailh-workflow" product-package))
+    (is (search "(:import-from #:ailh-orchestration" runtime-package))
+    (is (search "(:import-from #:ailh-workflow" runtime-package))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
                          "ailh-cli" "ailh-product"))
       (is (not (search (format nil "(:import-from #:~A" forbidden)
-                               product-package))
-          "product adapter must not import application package ~A" forbidden))))
+                               runtime-package))
+          "orchestration runtime package must not import application package ~A" forbidden))))
 
 (test r403-workflow-extraction-boundaries
   (dolist (path '("src/workflow/package.lisp"
@@ -1210,7 +1218,7 @@
       (is (probe-file (merge-pathnames file runtime-dir))
           "missing runtime source ~A" file)))
   (let ((dependencies (%direct-system-dependencies "ailh-runtime")))
-    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-product-adapter"
+    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-orchestration-runtime-protocol"
                         "ailh-tools" "ailh-agent" "ailh-agent-protocol"
                         "ailh-session"
                         "ailh-orchestration" "ailh-skills" "ailh-workflow"
@@ -1219,7 +1227,8 @@
           "ailh-runtime must depend on ~A" required))
     (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
                          "ailh-protocols" "ailh-observability" "ailh-cli"
-                         "ailh-product"))
+                         "ailh-product" "ailh-product-adapter"
+                         "ailh-orchestration-runtime"))
       (is (not (member forbidden dependencies :test #'string=))
           "ailh-runtime must not depend on application/UI system ~A" forbidden)))
   (let ((product-dependencies (%direct-system-dependencies "ailh-product-adapter")))
@@ -1236,8 +1245,12 @@
                     (merge-pathnames "ailh.asd" root))))
     (is (not (search "\"ailh-runtime\"" control-asd))
         "ailh-control must not directly depend on ailh-runtime")
-    (is (search "\"ailh-product-adapter\"" control-asd)
-        "ailh-control must depend on ailh-product-adapter")
+    (is (search "\"ailh-orchestration-runtime-protocol\"" control-asd)
+        "ailh-control must depend on ailh-orchestration-runtime-protocol")
+    (is (not (search "\"ailh-product-adapter\"" control-asd))
+        "ailh-control must not depend on the product-adapter compatibility facade")
+    (is (not (search "\"ailh-orchestration-runtime\"" control-asd))
+        "ailh-control must not depend on the orchestration runtime implementation")
     (is (not (search "(:module \"runtime\"" control-asd))
         "ailh-control must not keep a runtime module")
     (is (not (search "(:module \"product-adapter\"" control-asd))
@@ -1246,10 +1259,18 @@
         "ailh-product must depend on ailh-runtime")
     (is (search "\"ailh-product-adapter\"" product-asd)
         "ailh-product must depend on ailh-product-adapter")
+    (is (search "\"ailh-orchestration-runtime-protocol\"" product-asd)
+        "ailh-product must depend on ailh-orchestration-runtime-protocol")
+    (is (search "\"ailh-orchestration-runtime\"" product-asd)
+        "ailh-product must depend on ailh-orchestration-runtime")
     (is (search "\"ailh-runtime\"" root-asd)
         "ailh.asd must register ailh-runtime for local loading")
     (is (search "\"ailh-product-adapter\"" root-asd)
-        "ailh.asd must register ailh-product-adapter for local loading"))
+        "ailh.asd must register ailh-product-adapter for local loading")
+    (is (search "\"ailh-orchestration-runtime-protocol\"" root-asd)
+        "ailh.asd must register ailh-orchestration-runtime-protocol for local loading")
+    (is (search "\"ailh-orchestration-runtime\"" root-asd)
+        "ailh.asd must register ailh-orchestration-runtime for local loading"))
   (dolist (domain '("kernel" "foundation" "llm" "content" "security"
                     "execution" "tools" "builtins" "agent" "persistence"
                     "session" "agent-lifecycle" "orchestration" "skills"
@@ -1260,7 +1281,8 @@
             "capability source ~A must not import or reference ailh-runtime"
             (namestring pathname)))))
   (dolist (pathname (append (%r501-files-under "src/runtime/")
-                            (%r501-files-under "src/product-adapter/")))
+                            (%r501-files-under "src/product-adapter/")
+                            (%r501-files-under "src/orchestration-runtime/")))
     (let ((source (uiop:read-file-string pathname)))
       (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
                            "ailh-protocols" "ailh-cli" "ailh-product"))
@@ -1466,6 +1488,7 @@
                       "ailh-builtins" "ailh-agent-protocol" "ailh-agent" "ailh-agent-codec"
                       "ailh-context" "ailh-context-bridge" "ailh-persistence"
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
+                      "ailh-orchestration-runtime-protocol" "ailh-orchestration-runtime"
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
                       "ailh-product-adapter" "ailh-runtime" "ailh-management"
                       "ailh-control" "ailh-application" "ailh-services" "ailh-protocols" "ailh-cli"
@@ -2612,8 +2635,9 @@
          (application-sources (%r501-files-under "src/application/"))
          (concrete-packages
            '("ailh-content" "ailh-context" "ailh-llm"
-             "ailh-observability" "ailh-orchestration" "ailh-persistence"
-             "ailh-product-adapter" "ailh-session")))
+             "ailh-observability" "ailh-orchestration"
+             "ailh-orchestration-runtime-protocol" "ailh-persistence"
+             "ailh-session")))
     (is (member "ailh-application" services-deps :test #'string=))
     (is (not (member "ailh-application" application-deps :test #'string=)))
     (dolist (package concrete-packages)

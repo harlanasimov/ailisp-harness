@@ -77,7 +77,8 @@
                  "ailh-builtins" "ailh-content" "ailh-context" "ailh-context-bridge" "ailh-execution-adapters"
                  "ailh-execution-core" "ailh-integrations" "ailh-llm"
                  "ailh-llm-providers" "ailh-observability"
-                 "ailh-orchestration" "ailh-persistence" "ailh-security"
+                 "ailh-orchestration" "ailh-orchestration-runtime"
+                 "ailh-orchestration-runtime-protocol" "ailh-persistence" "ailh-security"
                  "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
     (:application "ailh-application" "ailh-boot" "ailh-control"
                   "ailh-management" "ailh-product-adapter"

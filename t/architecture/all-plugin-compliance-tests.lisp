@@ -126,10 +126,10 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=10 host/application=9 core=18 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=9 core=19 protocol/provider=2 plugin=1"
                   output))
       (is (search "Host allowlist: 9 reviewed packages" output))
-      (is (search "Host core plugin exceptions: 1 reviewed (ailh-product-adapter -> :core/orchestration)" output))
+      (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
       (is (search "Service contracts: 54 (active=54, reserved=0, planned=0)"
@@ -261,7 +261,7 @@
       "src/llm/gateway-middleware.lisp"
       "src/llm/plugin.lisp")
     ("MAKE-ORCHESTRATION-RUNTIME"
-      "src/product-adapter/plugin.lisp")
+      "src/orchestration-runtime/plugin.lisp")
     ("MAKE-PLUGIN-CATALOG"
       "src/boot/bootstrap.lisp"
       "src/management/plugins.lisp")
@@ -418,7 +418,7 @@
     ("ailh-observability" . "t/plugins/pilot-core-plugin-tests.lisp")
     ("ailh-orchestration" . "t/plugins/orchestration-core-plugin-tests.lisp")
     ("ailh-persistence" . "t/plugins/storage-core-plugin-tests.lisp")
-    ("ailh-product-adapter" . "t/plugins/orchestration-core-plugin-tests.lisp")
+    ("ailh-orchestration-runtime" . "t/plugins/orchestration-core-plugin-tests.lisp")
     ("ailh-security" . "t/plugins/security-execution-plugin-tests.lisp")
     ("ailh-session" . "t/plugins/storage-core-plugin-tests.lisp")
     ("ailh-skills" . "t/plugins/pilot-core-plugin-tests.lisp")

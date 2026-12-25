@@ -45,7 +45,7 @@
                 #:job-manager-find
                 #:job-manager-run-job
                 #:job-status)
-  (:import-from #:ailh-product-adapter
+  (:import-from #:ailh-orchestration-runtime-protocol
                 #:orchestration-session-state-for
                 #:orchestration-session-job-manager)
   (:import-from #:ailh-persistence

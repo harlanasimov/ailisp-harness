@@ -166,6 +166,17 @@
              (service-registry-find service-registry id))
     (%runtime-service-component service-registry context id type)))
 
+(defun %runtime-optional-orchestration-service (service-registry context)
+  (when (and service-registry
+             (service-registry-find service-registry :orchestration-runtime))
+    (let ((value (%runtime-service-component
+                  service-registry context :orchestration-runtime nil)))
+      (unless (orchestration-runtime-p value)
+        (%runtime-invalid
+         "Service ~S must provide an orchestration runtime, got ~S."
+         :orchestration-runtime value))
+      value)))
+
 (defun runtime-plugin-skill-layers (config)
   "Return runtime-derived skill layers for CONFIG as a fresh list."
   (check-type config runtime-configuration)
@@ -472,9 +483,8 @@ construction and capability bundles are not supported."
            (and builtin-tools-service
                 (builtin-tools-service-web-config builtin-tools-service)))
          (orchestration-runtime
-           (%runtime-optional-service
-            service-registry context :orchestration-runtime
-            'orchestration-runtime))
+           (%runtime-optional-orchestration-service
+            service-registry context))
          (skill-registry
            (%runtime-optional-service
             service-registry context :skill-registry 'skill-registry))

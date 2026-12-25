@@ -69,13 +69,15 @@ direction is enforced: kernel/platform/foundation at the bottom; protocol and
 capability modules in the middle; host composition, application services,
 protocols, control, management, and CLI above. Concrete providers
 (`ailh-llm-providers`, `ailh-execution-adapters`) are implementation systems
-that consumers must not import directly. `ailh-product-adapter` composes
-product operations over public capability contracts without becoming a
-capability dependency. Host/application packages are plugin-free by default;
-`ailh-product-adapter` is the single reviewed host/application core-plugin
-exception that owns the `:core/orchestration` wrapper. The All-Plugin boundary
-checker records this exact package-to-plugin allowlist and fails on
-unreviewed host core-plugin factories or stale exceptions.
+that consumers must not import directly. The core
+`ailh-orchestration-runtime` package implements the `:core/orchestration`
+product runtime and plugin behind the stable
+`ailh-orchestration-runtime-protocol` generic-function interface; consumers
+such as `ailh-control`, `ailh-runtime`, and `ailh-application` depend only on
+that protocol package. `ailh-product-adapter` remains a plugin-free
+application-layer compatibility facade. Host/application packages are
+plugin-free, and the All-Plugin boundary checker fails on any host/application
+core-plugin factory or stale exception.
 
 **Rationale.** One-way dependencies keep the system inspectable, allow
 independent systems/tests, and prevent a monolithic application from forming.

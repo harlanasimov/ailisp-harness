@@ -2,6 +2,6 @@
   :description "AILisp Harness complete product umbrella."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-platform" "ailh-kernel" "ailh-foundation" "ailh-boot" "ailh-llm" "ailh-llm-providers" "ailh-content" "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters" "ailh-builtins" "ailh-agent-protocol" "ailh-agent" "ailh-agent-codec" "ailh-context" "ailh-context-bridge" "ailh-persistence" "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration" "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability" "ailh-product-adapter" "ailh-runtime" "ailh-management" "ailh-control" "ailh-application" "ailh-services" "ailh-protocols" "ailh-cli")
+  :depends-on ("ailh-platform" "ailh-kernel" "ailh-foundation" "ailh-boot" "ailh-llm" "ailh-llm-providers" "ailh-content" "ailh-security" "ailh-execution-core" "ailh-tools" "ailh-execution-adapters" "ailh-builtins" "ailh-agent-protocol" "ailh-agent" "ailh-agent-codec" "ailh-context" "ailh-context-bridge" "ailh-persistence" "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration" "ailh-orchestration-runtime-protocol" "ailh-orchestration-runtime" "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability" "ailh-product-adapter" "ailh-runtime" "ailh-management" "ailh-control" "ailh-application" "ailh-services" "ailh-protocols" "ailh-cli")
   :in-order-to ((test-op (test-op "ailh-tests")))
 )

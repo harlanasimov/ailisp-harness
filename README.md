@@ -436,7 +436,7 @@ ailisp-harness/
 | [Security review and threat model](docs/security-review.md) | Assets, trust boundaries, protected services, plugin trust, manifest safety, redaction, profile overrides, and tool/execution boundaries |
 | [All-Plugin System Inventory](docs/all-plugin-system-inventory.md) | System/package roles and service contracts |
 | [Service contract inventory](docs/service-contract-inventory.md) | Service IDs, contract versions, providers, and consumer rules |
-| [Orchestration export map](docs/orchestration-export-map.md) | Orchestration/workflow/skills/product-adapter module ownership and export budgets |
+| [Orchestration export map](docs/orchestration-export-map.md) | Orchestration/workflow/skills and orchestration-runtime module ownership and export budgets |
 | [All-Plugin Compatibility Matrix](docs/all-plugin-compatibility-matrix.md) | Architecture surface contracts and compatibility rules |
 | [Persistence backends](docs/persistence-backends.md) | Optional SQLite/PostgreSQL storage plan |
 | [Architecture decisions](docs/architecture-decisions.md) | Design rationale and trade-offs |

@@ -1,8 +1,8 @@
-(in-package #:ailh-product-adapter)
+(in-package #:ailh-orchestration-runtime)
 
 ;;; Combined registration
 
-(defun orchestration-tool-definitions ()
+(defmethod orchestration-tool-definitions ()
   "Return all model-facing orchestration tool definitions."
   (append
    (list (skill-loader-tool-definition))
@@ -12,7 +12,7 @@
    (product-subagent-tool-definitions)
    (product-workflow-tool-definitions)))
 
-(defun orchestration-tool-ids ()
+(defmethod orchestration-tool-ids ()
   "Return all orchestration tool ids in definition order."
   (mapcar #'ailh-ir:tool-definition-id
           (orchestration-tool-definitions)))
@@ -21,7 +21,7 @@
   '(:skill :goal_get :task_query :job_list :job_status :subagent_list
     :subagent_status :workflow_list :workflow_status))
 
-(defun orchestration-tool-id-p (tool-id)
+(defmethod orchestration-tool-id-p ((tool-id symbol))
   "Return true when TOOL-ID is an orchestration product tool id."
   (member tool-id (orchestration-tool-ids) :test #'eq))
 
@@ -62,7 +62,7 @@
           (%product-subagent-handlers orchestration-runtime)
           (%product-workflow-handlers orchestration-runtime)))
 
-(defun orchestration-register-tools (orchestration-runtime registry executor)
+(defmethod orchestration-register-tools (orchestration-runtime registry executor)
   "Register orchestration tool definitions, handlers, and permissions."
   (check-type orchestration-runtime orchestration-runtime)
   (check-type registry tool-registry)
@@ -92,14 +92,14 @@
       (error 'invalid-subagent-execution
              :reason "Orchestration runtime has no subagent manager.")))
 
-(defun orchestration-cancel-subagent (orchestration-runtime identifier &optional reason)
+(defmethod orchestration-cancel-subagent (orchestration-runtime identifier &optional reason)
   "Cancel managed subagent IDENTIFIER and return its handle."
   (let* ((manager (%orchestration-require-manager orchestration-runtime))
          (handle (%find-managed-subagent manager identifier)))
     (subagent-cancel handle (or reason "Subagent cancelled."))
     handle))
 
-(defun orchestration-interrupt-subagent (orchestration-runtime identifier &optional reason)
+(defmethod orchestration-interrupt-subagent (orchestration-runtime identifier &optional reason)
   "Interrupt managed subagent IDENTIFIER and return its handle."
   (let* ((manager (%orchestration-require-manager orchestration-runtime))
          (handle (%find-managed-subagent manager identifier)))
@@ -126,7 +126,7 @@
          (handle (%find-managed-subagent manager identifier)))
     (subagent-send-message handle message :delivery delivery)))
 
-(defun orchestration-skill-text (orchestration-runtime identifier)
+(defmethod orchestration-skill-text (orchestration-runtime identifier)
   "Return full lazy-loaded instructions for skill IDENTIFIER or signal UNKNOWN-SKILL."
   (check-type orchestration-runtime orchestration-runtime)
   (let* ((catalog (orchestration-runtime-skill-catalog orchestration-runtime))
@@ -140,7 +140,7 @@
       (error 'unknown-skill :skill-id identifier))
     (format nil "Skill: ~A~%~A" (skill-name skill) (skill-instructions skill))))
 
-(defun orchestration-register-workflow (orchestration-runtime workflow)
+(defmethod orchestration-register-workflow (orchestration-runtime workflow)
   "Register or replace WORKFLOW in ORCHESTRATION-RUNTIME's workflow registry."
   (check-type orchestration-runtime orchestration-runtime)
   (let ((registry (orchestration-runtime-workflow-registry orchestration-runtime)))

@@ -39,10 +39,10 @@
                        (runtime-orchestration (headless-profile-runtime loaded))))
                (context-remove
                 context
-                ailh-product-adapter:+orchestration-runtime-context-key+)
+                ailh-orchestration-runtime-protocol:+orchestration-runtime-context-key+)
                (is (not (context-has-p
                          context
-                         ailh-product-adapter:+orchestration-runtime-context-key+)))
+                         ailh-orchestration-runtime-protocol:+orchestration-runtime-context-key+)))
                (let ((orchestration (control-host-orchestration host))
                      (snapshot (control-host-snapshot host)))
                  (is (not (null (getf orchestration :runtime))))
@@ -154,7 +154,7 @@
                                backend)))))
                (is (eq (runtime-orchestration runtime)
                        (host-composition-service services :orchestration-runtime)))
-               (is (eq (ailh-product-adapter:context-orchestration-runtime context)
+               (is (eq (ailh-orchestration-runtime-protocol:context-orchestration-runtime context)
                        (host-composition-service services :orchestration-runtime)))
                (let* ((budget (ailh-context:context-budget-registry-default
                                (runtime-budget-registry runtime)))

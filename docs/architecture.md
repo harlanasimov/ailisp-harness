@@ -127,12 +127,14 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-context-bridge` | `src/agent/context-bridge/`, `ailh-context-bridge.asd` | Session-log/event specializations and context governor controller; `:core/context` |
 | L2 Capability domain | `ailh-agent-lifecycle` | `src/agent/lifecycle/`, `ailh-agent-lifecycle.asd` | Agent definitions/instances/runs, registry, manager, scheduling, pause/resume, checkpoints, recovery, per-instance scopes; `:core/agent-registry`, `:core/agent-manager` |
 | L2 Capability domain | `ailh-orchestration` | `src/orchestration/`, `ailh-orchestration.asd` | Task DAG/planning/jobs, coordination strategies, managed/fork subagents, orchestration records; `:core/orchestration-scheduler`, `:core/subagent-manager` |
+| L2 Capability domain | `ailh-orchestration-runtime-protocol` | `src/orchestration-runtime-protocol/`, `ailh-orchestration-runtime-protocol.asd` | Stable `:orchestration-runtime` service protocol and generic-function interface consumed by host/application layers |
+| L2 Capability domain | `ailh-orchestration-runtime` | `src/orchestration-runtime/`, `ailh-orchestration-runtime.asd` | Core orchestration runtime implementation, product tools, workflow/subagent actions, and `:core/orchestration` plugin |
 | L2 Capability domain | `ailh-workflow` | `src/workflow/`, `ailh-workflow.asd` | Sequential and versioned DAG workflows, durable events/projections, approvals, timers/signals, retries/compensation; `:core/workflow` |
 | L2 Capability domain | `ailh-skills` | `src/skills/`, `ailh-skills.asd` | Skill definitions/registries, deterministic selection, `skill.sexp` loading, layered catalogs, lazy loader binding; `:core/skills` |
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
 | L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, plugin-tree composition/activation, protected services, diagnostics, mode launch |
-| L3 Host and application | `ailh-product-adapter` | `src/product-adapter/`, `ailh-product-adapter.asd` | Application-layer orchestration product adapter, session/runtime state, product projections; reviewed host/application core-plugin exception providing `:core/orchestration` |
+| L3 Host and application | `ailh-product-adapter` | `src/product-adapter/`, `ailh-product-adapter.asd` | Plugin-free application-layer compatibility facade re-exporting the orchestration runtime API |
 | L3 Host and application | `ailh-runtime` | `src/runtime/`, `ailh-runtime.asd` | Service-driven runtime assembly, profile/config normalization, context service bindings, runtime reports |
 | L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Layered profile schema/control, local plugin store/management, health reports, reload helpers |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |
@@ -161,13 +163,14 @@ contracts, not direct package wiring.
    selected via profile rows. Protected providers require contract permissions
    and explicit profile trust authorization.
 6. `ailh-runtime` resolves composed services from the plugin service registry;
-   `ailh-product-adapter` composes product capabilities over public service
-   contracts and is the single reviewed host/application core-plugin
-   exception providing `:core/orchestration`; no capability source may import
-   `ailh-runtime` or `ailh-product-adapter`. The All-Plugin boundary checker
-   enforces the exact reviewed package-to-plugin exception and rejects any
-   unreviewed host/application core-plugin factory; all other host/application
-   packages remain plugin-free.
+   the core `ailh-orchestration-runtime` package owns the `:core/orchestration`
+   plugin and its product tools, while consumers including `ailh-control`,
+   `ailh-runtime`, and `ailh-application` depend only on the stable
+   `ailh-orchestration-runtime-protocol` service interface. `ailh-product-adapter`
+   is a plugin-free compatibility facade, and all host/application packages
+   remain plugin-free; no capability source may import `ailh-runtime` or
+   `ailh-product-adapter`. The All-Plugin boundary checker rejects any
+   host/application core-plugin factory.
 7. `ailh-management`, `ailh-services`, `ailh-protocols`, and `ailh-control`
    depend only on public application/service APIs. CLI and host modes resolve
    services through the bootstrap host rather than reaching into internals.
@@ -195,13 +198,16 @@ systems live in top-level `ailh-*.asd` files. Major source areas are:
 - `src/agent/`, `src/agent/protocol/`, `src/agent/codec/`,
   `src/agent/context/`, `src/agent/context-bridge/`, `src/agent/lifecycle/` —
   agent protocol, loop, context governance, and lifecycle services.
-- `src/orchestration/`, `src/workflow/`, `src/skills/` — orchestration,
+- `src/orchestration/`, `src/orchestration-runtime-protocol/`,
+  `src/orchestration-runtime/`, `src/workflow/`, `src/skills/` — orchestration
+  primitives, stable runtime protocol, core orchestration runtime plugin,
   durable workflows, and skills.
 - `src/integrations/`, `src/observability/` — MCP/LSP integrations and
   observability.
 - `src/boot/`, `src/runtime/`, `src/product-adapter/`, `src/application/`,
   `src/services/`, `src/management/`, `src/protocols/`, `src/control/`,
-  `src/cli/` — host composition and application/protocol layers.
+  `src/cli/` — host composition, compatibility facade, and
+  application/protocol layers.
 - `examples/`, `templates/new-module/`, `t/`, `docs/`, `scripts/`, `emacs/` —
   examples, scaffolding, tests, documentation, tooling, and Emacs interface.
 
@@ -486,9 +492,10 @@ DAG workflows, durable state/events/projections, approvals, timers/signals,
 retries, compensation, and recovery through `:core/workflow`.
 `ailh-orchestration` owns task DAGs, planning/jobs, coordination strategies,
 managed/fork subagents, durable records, and `:core/orchestration-scheduler`/
-`:core/subagent-manager` plugins; `ailh-product-adapter` contributes the
-`:core/orchestration` product runtime and tools as the reviewed host/application
-core-plugin exception. All orchestration services resolve skills, workflow,
+`:core/subagent-manager` plugins; the core `ailh-orchestration-runtime` package
+implements the `:core/orchestration` product runtime, tools, and projections
+behind the stable `ailh-orchestration-runtime-protocol` generic-function
+interface. All orchestration services resolve skills, workflow,
 agent, model, security, and tool services through the kernel. The subagent
 manager resolves the required `:agent-loop` service to build and run subagent
 runtimes, and creates scoped tool/provider registries through

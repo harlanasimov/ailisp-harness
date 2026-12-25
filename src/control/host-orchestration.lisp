@@ -61,7 +61,7 @@
 ;;; Orchestration product runtime support
 
 (defun %validate-host-orchestration-runtime-service (value)
-  (unless (typep value 'orchestration-runtime)
+  (unless (orchestration-runtime-p value)
     (error 'invalid-control-request
            :reason (format nil "Service :orchestration-runtime must provide an ORCHESTRATION-RUNTIME, got ~S."
                            value)))

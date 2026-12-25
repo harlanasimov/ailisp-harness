@@ -515,7 +515,7 @@
                 #:workflow-version-run-result-definition-hash #:workflow-version-run-result-final-output #:workflow-version-run-result-outputs #:workflow-version-run-result-resume-at
                 #:workflow-version-run-result-stop-reason #:workflow-version-run-result-structured-outputs #:workflow-version-run-result-version #:workflow-version-run-result-waiting-for
                 #:workflow-version-run-result-waiting-kind #:workflow-version-run-result-workflow-id #:workflow-version-signal #:workflow-version-valid-p)
-  (:import-from #:ailh-product-adapter
+  (:import-from #:ailh-orchestration-runtime-protocol
                 #:make-orchestration-runtime #:install-orchestration-runtime
                 #:orchestration-tool-ids #:project-jobs #:project-orchestration-state
                 #:run-orchestration-workflow #:resume-orchestration-workflow)

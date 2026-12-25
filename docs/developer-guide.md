@@ -108,7 +108,8 @@ ailh-platform
           -> capability modules (ailh-llm, ailh-content, ailh-security,
              ailh-execution-core, ailh-tools, ailh-agent, ailh-context,
              ailh-persistence, ailh-session, ailh-agent-lifecycle,
-             ailh-orchestration, ailh-skills, ailh-workflow,
+             ailh-orchestration, ailh-orchestration-runtime-protocol,
+             ailh-orchestration-runtime, ailh-skills, ailh-workflow,
              ailh-integrations, ailh-observability, ...)
               -> provider/integration plugins (ailh-llm-providers, :provider/*,
                  :core/mcp, :core/lsp, ailh-plugin-hello)
@@ -141,7 +142,10 @@ Important constraints:
   execution/tool/security protocols without reverse imports.
 - `ailh-runtime` and `ailh-product-adapter` are application/control layers;
   capability modules must not import them (for example, no capability domain
-  references `ailh-runtime` or `ailh-product-adapter`).
+  references `ailh-runtime` or `ailh-product-adapter`). Consumers of the
+  `:orchestration-runtime` service depend on
+  `ailh-orchestration-runtime-protocol`, not on the core plugin implementation
+  package `ailh-orchestration-runtime`.
 - `ailh-management`, `ailh-services`, `ailh-protocols`, and `ailh-control`
   depend on public kernel/foundation/application/service contracts; their
   internal boundaries are verified by the architecture and compliance suites.
@@ -159,7 +163,8 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-session`,
   `ailh-content`, `ailh-agent-protocol`, `ailh-agent`, `ailh-agent-codec`,
   `ailh-context`, `ailh-context-bridge`, `ailh-agent-lifecycle`,
-  `ailh-orchestration`, `ailh-workflow`, `ailh-skills`,
+  `ailh-orchestration`, `ailh-orchestration-runtime-protocol`,
+  `ailh-orchestration-runtime`, `ailh-workflow`, `ailh-skills`,
   `ailh-integrations`, `ailh-observability`.
 - L3 Host/application/control: `ailh-boot` (`src/boot/`),
   `ailh-product-adapter` (`src/product-adapter/`), `ailh-runtime`
@@ -381,8 +386,10 @@ Determine the owning layer before editing:
 - Agent/context/session behavior: `ailh-agent`,
   `ailh-agent-lifecycle`, `ailh-context`, `ailh-context-bridge`,
   `ailh-session`, `ailh-persistence`, `ailh-content`.
-- Orchestration/workflow/skills: `ailh-orchestration`, `ailh-workflow`,
-  `ailh-skills`, `ailh-product-adapter`.
+- Orchestration/workflow/skills: `ailh-orchestration`,
+  `ailh-orchestration-runtime-protocol`, `ailh-orchestration-runtime`,
+  `ailh-workflow`, `ailh-skills`; `ailh-product-adapter` is the plugin-free
+  application-layer compatibility facade.
 - Integrations/observability: `ailh-integrations`, `ailh-observability`,
   `ailh-telemetry`.
 - Application/control/protocol/CLI: `ailh-application`, `ailh-services`,
@@ -465,7 +472,7 @@ events, or user workflows, update directly related documents:
 - [All-Plugin compatibility matrix](all-plugin-compatibility-matrix.md):
   preserved surfaces and current composition rules.
 - [Orchestration export map](orchestration-export-map.md): orchestration,
-  workflow, skills, and product-adapter ownership and export budgets.
+  workflow, skills, and runtime facade ownership and export budgets.
 - [Core plugin template](core-plugin-template.md): built-in core plugin
   structure, scoped contributions, health/diagnostics, and test checklist.
 - [Future RFC module map](future-module-map.md): future owner modules,

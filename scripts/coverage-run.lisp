@@ -31,6 +31,8 @@
                       "ailh-persistence"
                       "ailh-session"
                       "ailh-orchestration"
+                      "ailh-orchestration-runtime-protocol"
+                      "ailh-orchestration-runtime"
                       "ailh-integrations"
                       "ailh-observability"
                       "ailh-product-adapter"

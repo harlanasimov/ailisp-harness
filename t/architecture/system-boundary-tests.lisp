@@ -196,7 +196,15 @@
                        :test #'string=))))
     (is (not (member "ailh-orchestration" (gethash "ailh-control" graph)
                      :test #'string=))
-        "ailh-control must consume orchestration through ailh-product-adapter")
+        "ailh-control must consume orchestration through the runtime protocol")
+    (is (not (member "ailh-product-adapter" (gethash "ailh-control" graph)
+                     :test #'string=))
+        "ailh-control must not depend on the product-adapter compatibility facade")
+    (is (not (member "ailh-orchestration-runtime" (gethash "ailh-control" graph)
+                     :test #'string=))
+        "ailh-control must depend on the orchestration runtime protocol, not implementation")
+    (is (member "ailh-orchestration-runtime-protocol"
+                (gethash "ailh-control" graph) :test #'string=))
     (is (not (member "ailh-agent-protocol"
                      (gethash "ailh-agent-lifecycle" graph)
                      :test #'string=))

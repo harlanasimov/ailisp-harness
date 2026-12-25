@@ -1,9 +1,10 @@
 # Orchestration Export and Module Map
 
 This document records the current export ownership and package budgets for
-`ailh-orchestration`, `ailh-workflow`, `ailh-skills`, and
-`ailh-product-adapter`. It is a current architecture reference; the code and
-package definitions remain the source of truth.
+`ailh-orchestration`, `ailh-workflow`, `ailh-skills`, and the
+`ailh-product-adapter` compatibility facade for the core
+`ailh-orchestration-runtime` implementation. It is a current architecture
+reference; the code and package definitions remain the source of truth.
 
 Related documents:
 
@@ -23,7 +24,7 @@ Related documents:
 | `workflow` | `ailh-workflow` | `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) |
 | `skills` | `ailh-skills` | `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) |
 | `subagent` | `ailh-orchestration` | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions |
-| `product-adapter` | `ailh-product-adapter` | `src/product-adapter/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) |
+| `product-adapter` | `ailh-orchestration-runtime` | `src/orchestration-runtime/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders); `ailh-product-adapter` is a plugin-free compatibility facade re-exporting the same symbols |
 
 ## 2. Package export budgets
 
@@ -689,7 +690,7 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
   only and has no control/runtime/orchestration dependency. Workflow imports
   the skill facade for step/activity skill resolution; product-adapter and
   runtime import the skill facade for catalog/tool wiring.
-- `ailh-product-adapter` owns product runtime, projection, and model tool
+- `ailh-orchestration-runtime` owns product runtime, projection, and model tool
   wiring over public orchestration/workflow/skills/tool/session protocols;
   orchestration core does not import runtime, control, or product modules.
 - Durable workflow/task/orchestration events, projections, codecs, and
@@ -712,7 +713,8 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
   orchestration matches its approved 482-symbol facade, workflow matches its
   approved 106-symbol facade, and skills matches its approved 59-symbol
   facade;
-- `ailh-product-adapter` exports exactly its approved 38-symbol facade;
+- `ailh-product-adapter` exports exactly its approved 38-symbol compatibility facade
+  (re-exporting `ailh-orchestration-runtime`);
 - every approved facade symbol is a member of its group mapping, every group
   budget matches its facade list, and every target package budget matches the
   corresponding facade totals;

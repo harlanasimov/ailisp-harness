@@ -113,9 +113,9 @@
                (ailh-kernel:plugin-descriptor-depends-on subagents)))
     (is (equal '(:session-persistence)
                (ailh-kernel:plugin-descriptor-permissions subagents)))
-    (is (string= "ailh-product-adapter"
+    (is (string= "ailh-orchestration-runtime"
                  (ailh-kernel:plugin-descriptor-system orchestration)))
-    (is (string= "AILH-PRODUCT-ADAPTER:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN"
+    (is (string= "AILH-ORCHESTRATION-RUNTIME:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory orchestration)))
     (is (equal '(:core/tool-registry :core/tool-executor :core/skills
                  :core/workflow :core/subagent-manager)
@@ -139,8 +139,8 @@
                'ailh-orchestration:orchestration-scheduler-core-plugin))
     (is (typep (ailh-orchestration:make-subagent-manager-core-plugin)
                'ailh-orchestration:subagent-manager-core-plugin))
-    (is (typep (ailh-product-adapter:make-orchestration-runtime-core-plugin)
-               'ailh-product-adapter:orchestration-runtime-core-plugin))
+    (is (typep (ailh-orchestration-runtime:make-orchestration-runtime-core-plugin)
+               'ailh-orchestration-runtime:orchestration-runtime-core-plugin))
     (let ((workflow-plugin (ailh-workflow:make-workflow-registry-core-plugin
                             :workflow-directories '()))
           (scheduler-plugin
@@ -150,7 +150,7 @@
             (ailh-orchestration:make-subagent-manager-core-plugin
              :max-active-subagents 3 :max-depth 1))
           (orchestration-plugin
-            (ailh-product-adapter:make-orchestration-runtime-core-plugin
+            (ailh-orchestration-runtime:make-orchestration-runtime-core-plugin
              :register-tools-p nil)))
       (is (equal '() (plugin-config-value workflow-plugin :workflow-directories)))
       (is (= 2 (plugin-config-value scheduler-plugin :max-concurrent)))
@@ -174,7 +174,7 @@
       (ailh-orchestration:make-subagent-manager-core-plugin
        :max-depth -1))
     (signals invalid-plugin-config-value
-      (ailh-product-adapter:make-orchestration-runtime-core-plugin
+      (ailh-orchestration-runtime:make-orchestration-runtime-core-plugin
        :register-tools-p :maybe))
     (signals invalid-workflow
       (ailh-workflow:make-workflow-registry-core-plugin :registry 42))
@@ -190,7 +190,7 @@
     (signals invalid-subagent
       (make-subagent-manager :agent-loop nil))
     (signals ailh-orchestration:orchestration-error
-      (ailh-product-adapter:make-orchestration-runtime-core-plugin :runtime 42))))
+      (ailh-orchestration-runtime:make-orchestration-runtime-core-plugin :runtime 42))))
 
 (test orchestration-core-plugins-services-durable-events-and-runtime
   (m24-with-temp-dir (directory)
@@ -289,22 +289,22 @@
                              subagent-manager))
                            :test #'eq))
                (is (typep orchestration-runtime
-                          'ailh-product-adapter:orchestration-runtime))
+                          'ailh-orchestration-runtime:orchestration-runtime))
                (is (eq orchestration-runtime
                        (context-get
                         context
-                        ailh-product-adapter:+orchestration-runtime-context-key+)))
+                        ailh-orchestration-runtime:+orchestration-runtime-context-key+)))
                (let ((catalog (ailh-skills:context-skill-catalog context)))
                  (is (eq catalog
-                         (ailh-product-adapter:orchestration-runtime-skill-catalog
+                         (ailh-orchestration-runtime:orchestration-runtime-skill-catalog
                           orchestration-runtime)))
                  (is (eq workflow-registry
-                         (ailh-product-adapter:orchestration-runtime-workflow-registry
+                         (ailh-orchestration-runtime:orchestration-runtime-workflow-registry
                           orchestration-runtime)))
                  (is (eq subagent-manager
-                         (ailh-product-adapter:orchestration-runtime-subagent-manager
+                         (ailh-orchestration-runtime:orchestration-runtime-subagent-manager
                           orchestration-runtime))))
-               (dolist (tool-id (ailh-product-adapter:orchestration-tool-ids))
+               (dolist (tool-id (ailh-orchestration-runtime:orchestration-tool-ids))
                  (is (not (null (ailh-tools:tool-registry-find
                                  tools-registry tool-id))))
                  (is (not (null (ailh-tools:tool-executor-find
@@ -444,8 +444,8 @@
                           services :orchestration-runtime)))
                (is (not (context-has-p
                          context
-                         ailh-product-adapter:+orchestration-runtime-context-key+)))
-               (dolist (tool-id (ailh-product-adapter:orchestration-tool-ids))
+                         ailh-orchestration-runtime:+orchestration-runtime-context-key+)))
+               (dolist (tool-id (ailh-orchestration-runtime:orchestration-tool-ids))
                  (is (null (ailh-tools:tool-registry-find tools-registry tool-id)))
                  (is (null (ailh-tools:tool-executor-find tool-executor tool-id)))
                  (is (null (ailh-tools:tool-executor-find-permission
@@ -457,7 +457,7 @@
                                services :orchestration-runtime))))
                (is (context-has-p
                     context
-                    ailh-product-adapter:+orchestration-runtime-context-key+))
+                    ailh-orchestration-runtime:+orchestration-runtime-context-key+))
                ;; Stop/start workflow, subagent manager, and skills plugins.
                (ailh-kernel:kernel-stop-plugin kernel :core/orchestration)
                (ailh-kernel:kernel-stop-plugin kernel :core/workflow)
@@ -499,7 +499,7 @@
                                   ailh-workflow:+workflow-registry-context-key+
                                   ailh-orchestration:+orchestration-scheduler-context-key+
                                   ailh-orchestration:+subagent-manager-context-key+
-                                  ailh-product-adapter:+orchestration-runtime-context-key+))
+                                  ailh-orchestration-runtime:+orchestration-runtime-context-key+))
                  (is (not (context-has-p context key))))))
         (when runtime (ignore-errors (runtime-close runtime)))
         (orchestration-shutdown-host host)))))
@@ -536,7 +536,7 @@
                           services :orchestration-runtime)))
                (is (not (context-has-p
                          context
-                         ailh-product-adapter:+orchestration-runtime-context-key+)))
+                         ailh-orchestration-runtime:+orchestration-runtime-context-key+)))
                (is (not (null (ailh-kernel:service-registry-find
                                services :skill-registry))))
                ;; Disabling the orchestration plugin removes the
@@ -555,7 +555,7 @@
                (is (null (runtime-orchestration runtime)))
                (is (null (ailh-runtime:runtime-workflow-registry runtime)))
                (is (null (runtime-subagent-manager runtime)))
-               (dolist (tool-id (ailh-product-adapter:orchestration-tool-ids))
+               (dolist (tool-id (ailh-orchestration-runtime:orchestration-tool-ids))
                  (is (null (ailh-tools:tool-registry-find
                             (runtime-tool-registry runtime) tool-id))))
                (runtime-close runtime)

@@ -1,4 +1,4 @@
-(in-package #:ailh-product-adapter)
+(in-package #:ailh-orchestration-runtime)
 
 ;;; Shared helpers for the product adapter over orchestration primitives.
 

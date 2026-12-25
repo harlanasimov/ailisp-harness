@@ -1,4 +1,4 @@
-(in-package #:ailh-product-adapter)
+(in-package #:ailh-orchestration-runtime)
 
 (defun %workflow-by-id-or-error (orchestration-runtime workflow-id)
   (let* ((id (%product-keyword-id workflow-id))
@@ -25,7 +25,7 @@
                               (workflow-max-turns workflow)
                               4)))))
 
-(defun run-orchestration-workflow (orchestration-runtime workflow-id
+(defmethod run-orchestration-workflow (orchestration-runtime workflow-id
                                    &key (input "") target provider-id model
                                         cancellation-token run-id)
   "Run WORKFLOW-ID on TARGET using the runtime workflow agent factory."
@@ -44,7 +44,7 @@
                   :cancellation-token cancellation-token
                   :run-id run-id)))
 
-(defun resume-orchestration-workflow (orchestration-runtime workflow-id
+(defmethod resume-orchestration-workflow (orchestration-runtime workflow-id
                                       &key run-id target provider-id model
                                            cancellation-token)
   "Resume WORKFLOW-ID run RUN-ID on TARGET using the runtime factory."
@@ -69,7 +69,7 @@
                 (t (format nil "~S" value)))))
     (if (> (length text) limit) (subseq text 0 limit) text)))
 
-(defun orchestration-workflow-result-summary (result)
+(defmethod orchestration-workflow-result-summary (result)
   "Return a safe, deterministic plist summary for WORKFLOW-RUN-RESULT RESULT."
   (list :run-id (workflow-run-result-run-id result)
         :workflow-id (workflow-run-result-workflow-id result)

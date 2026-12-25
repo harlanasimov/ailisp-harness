@@ -69,10 +69,10 @@
                 #:request-user-question
                 #:tool-executor-set-question-hook
                 #:tool-question-error)
-  (:import-from #:ailh-product-adapter
+  (:import-from #:ailh-orchestration-runtime-protocol
                 #:+orchestration-runtime-service-contract-version+
                 #:context-orchestration-runtime
-                #:orchestration-runtime
+                #:orchestration-runtime-p
                 #:orchestration-runtime-report
                 #:orchestration-reload-skill-catalog
                 #:orchestration-inject-skill-catalog

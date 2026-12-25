@@ -547,7 +547,7 @@
    :optional-services ()
    :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
                       "ailh-execution-adapters" "ailh-integrations"
-                      "ailh-orchestration" "ailh-product-adapter"
+                      "ailh-orchestration" "ailh-orchestration-runtime"
                       "ailh-runtime" "ailh-skills")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
@@ -569,7 +569,7 @@
    :optional-services ()
    :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
                       "ailh-integrations" "ailh-orchestration"
-                      "ailh-product-adapter" "ailh-runtime" "ailh-skills")
+                      "ailh-orchestration-runtime" "ailh-runtime" "ailh-skills")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -767,7 +767,7 @@
    :optional-services (:persistence-service)
    :consumer-systems ("ailh-application" "ailh-control"
                       "ailh-observability" "ailh-orchestration"
-                      "ailh-product-adapter" "ailh-runtime" "ailh-skills"
+                      "ailh-orchestration-runtime" "ailh-runtime" "ailh-skills"
                       "ailh-workflow")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
@@ -788,7 +788,7 @@
    :required-services (:session-backend-provider)
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-control"
-                      "ailh-orchestration" "ailh-product-adapter"
+                      "ailh-orchestration" "ailh-orchestration-runtime"
                       "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
@@ -888,7 +888,7 @@
    :context-key :ailh-orchestration/skill-registry
    :required-services ()
    :optional-services ()
-   :consumer-systems ("ailh-product-adapter" "ailh-runtime"
+   :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime"
                       "ailh-workflow")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
@@ -908,7 +908,7 @@
    :context-key :ailh-workflow/registry
    :required-services ()
    :optional-services ()
-   :consumer-systems ("ailh-product-adapter" "ailh-runtime")
+   :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -946,7 +946,7 @@
    :context-key :ailh-orchestration/subagent-manager
    :required-services (:agent-loop)
    :optional-services (:session-persistence)
-   :consumer-systems ("ailh-product-adapter" "ailh-runtime")
+   :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
@@ -958,21 +958,21 @@
    :status :active
    :kind :core-service
    :category nil
-   :owner-system "ailh-product-adapter"
-   :interface-system "ailh-product-adapter"
-   :implementation-systems ()
+   :owner-system "ailh-orchestration-runtime-protocol"
+   :interface-system "ailh-orchestration-runtime-protocol"
+   :implementation-systems ("ailh-orchestration-runtime")
    :provider-plugin :core/orchestration
    :context-key :ailh-orchestration/runtime
    :required-services (:tool-registry :tool-executor :skill-registry
                       :workflow-registry :subagent-manager)
    :optional-services (:session-persistence)
-   :consumer-systems ("ailh-control" "ailh-runtime")
+   :consumer-systems ("ailh-application" "ailh-control" "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Orchestration product runtime (workflows, jobs, subagents, product tools) served by the built-in :core/orchestration plugin; control hosts resolve :orchestration-runtime through the service contract and use the context key only as a compatibility observation fallback.")
+   :notes "Orchestration product runtime (workflows, jobs, subagents, product tools) served by the built-in :core/orchestration plugin in the core ailh-orchestration-runtime package; consumers depend on ailh-orchestration-runtime-protocol and resolve :orchestration-runtime through the service contract, using the context key only as a compatibility observation fallback.")
   (:id :host/control-plane
    :contract-version "1.0"
    :status :active

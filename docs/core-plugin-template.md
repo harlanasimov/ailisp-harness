@@ -132,7 +132,7 @@ quiescing active children on stop). Isolated subagent contexts derive a fresh
 provider registry and model gateway from the parent context through
 `provider-registry-for-scope` and `model-gateway-for-context`, leaving the
 child gateway-less when the parent has none so model calls fail closed.
-`ailh-product-adapter` owns
+`ailh-orchestration-runtime` owns
 `:core/orchestration`: it resolves required tool/skill/workflow/subagent
 services, reuses or builds `orchestration-runtime`, contributes only missing
 orchestration product tools/handlers/permissions with rollback effects,

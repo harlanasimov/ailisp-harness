@@ -2,7 +2,7 @@
   :description "AILisp Harness control host/plane/client/transport/inspect/human-command system."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-agent" "ailh-agent-protocol" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-platform" "ailh-product-adapter" "ailh-session" "ailh-tools")
+  :depends-on ("ailh-agent" "ailh-agent-protocol" "ailh-foundation" "ailh-kernel" "ailh-llm" "ailh-platform" "ailh-orchestration-runtime-protocol" "ailh-session" "ailh-tools")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/control"
   :serial t
