@@ -203,7 +203,13 @@
                 #:current-event-registry #:with-event-registry #:register-event-type #:register-event-upcaster #:find-event-descriptor #:event-registry-types
                 #:event-registry-descriptor-count #:register-event-handler #:event-registry-handlers #:find-event-handler #:event-registry-handler-count #:encode-event-payload
                 #:decode-event-payload #:encode-event-envelope #:decode-event-envelope
-                #:dispatch-event-handlers #:call-event-handler #:event-registry-dump)
+                #:dispatch-event-handlers #:call-event-handler #:event-registry-dump
+                #:event-descriptor-dispatch-mode #:event-descriptor-payload-schema
+                #:event-descriptor-key-event-p #:invalid-event-payload
+                #:event-contract-violation #:validate-event-payload-schema
+                #:event-payload-schema-valid-p #:validate-event-payload
+                #:check-event-dispatch-mode #:event-registry-contract-report
+                #:event-registry-diagnostics)
   (:import-from #:ailh-execution-adapters
                 #:invalid-execution-config #:worktree-error #:find-executable #:+terminal-config-keys+ #:+run-code-config-keys+ #:+run-code-language-keys+
                 #:+worktree-config-keys+ #:make-terminal-config #:terminal-config-enabled-p #:terminal-config-max-sessions #:terminal-config-default-mode #:make-run-code-config

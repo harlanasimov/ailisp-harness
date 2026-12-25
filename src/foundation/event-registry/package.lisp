@@ -1,7 +1,9 @@
 (defpackage #:ailh-event-registry
   (:use #:cl)
   (:import-from #:ailh-kernel
-                #:harness-error)
+                #:harness-error
+                #:+event-dispatch-modes+
+                #:event-dispatch-mode-p)
   (:documentation "Shared event envelope, versioned descriptors, upcasters/codecs, and consumer handler registry.")
   (:export
    ;; Conditions
@@ -22,6 +24,14 @@
    #:event-version-conflict-version
    #:event-version-conflict-current-version
    #:invalid-event-envelope
+   #:invalid-event-payload
+   #:invalid-event-payload-type
+   #:invalid-event-payload-path
+   #:invalid-event-payload-schema
+   #:event-contract-violation
+   #:event-contract-violation-type
+   #:event-contract-violation-expected
+   #:event-contract-violation-actual
    ;; Event envelope
    #:event-envelope
    #:make-event-envelope
@@ -42,6 +52,9 @@
    #:event-descriptor-decoder
    #:event-descriptor-upcasters
    #:event-descriptor-metadata
+   #:event-descriptor-dispatch-mode
+   #:event-descriptor-payload-schema
+   #:event-descriptor-key-event-p
    #:event-handler
    #:event-handler-kind
    #:event-handler-type
@@ -72,4 +85,12 @@
    #:decode-event-envelope
    #:dispatch-event-handlers
    #:call-event-handler
-   #:event-registry-dump))
+   #:event-registry-dump
+   ;; Payload schemas and contract diagnostics
+   #:validate-event-payload-schema-spec
+   #:validate-event-payload-schema
+   #:event-payload-schema-valid-p
+   #:validate-event-payload
+   #:check-event-dispatch-mode
+   #:event-registry-contract-report
+   #:event-registry-diagnostics))

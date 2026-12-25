@@ -63,6 +63,7 @@ fi
 echo "CLI smoke checks passed."
 
 ./scripts/check-docs.sh
+./scripts/contract-matrix.sh --check
 
 ./scripts/check-all-plugin-boundaries.sh
 echo "All-Plugin boundary check passed."

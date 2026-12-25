@@ -271,3 +271,27 @@ composable and plugin-replaceable without adding parallel hook mechanisms.
 Existing policy evaluators, approval hooks, and question providers remain the
 terminal implementations, while middleware can observe, transform, short-
 circuit, or fail closed uniformly through one event contract.
+
+
+## D15 — Generate contract/event matrices and enforce descriptor invariants
+
+**Decision.** `ailh-event-registry` descriptors may declare a payload schema,
+dispatch mode, and key-event marker. Key dispatch events require a payload
+schema, dispatch mode, owner/category metadata, and matching
+`check-event-dispatch-mode` calls at dispatch sites; key session events require
+a payload schema plus encoder/decoder codecs. Payload schemas use a bounded,
+domain-neutral declarative form and are validated at descriptor registration,
+`validate-event-payload`, and encode/decode boundaries for descriptors that
+declare schemas. `event-registry-contract-report` and
+`bootstrap-service-contract-diagnostics` generate deterministic summary,
+descriptor/service matrices, and issue lists without global side effects.
+
+`scripts/contract-matrix.sh` generates `docs/contract-matrix.md` and syncs
+marked regions in the service contract inventory, orchestration export map
+counters, and package dependency baseline; `--check` fails on drift and is
+part of `./scripts/check.sh`.
+
+**Rationale.** Deriving documentation, diagnostics, and invariant tests from
+descriptors and service contracts prevents hand-maintained inventories, export
+maps, and doc counts from drifting, while keeping key event payloads and
+dispatch semantics verifiable at runtime and in contract tests.

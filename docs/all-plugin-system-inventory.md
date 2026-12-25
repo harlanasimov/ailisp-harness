@@ -112,4 +112,8 @@ protected metadata.
   constructor allowlists, core plugin contract coverage, boot matrix.
 - `t/architecture/service-contract-tests.lisp` — contract inventory parity
   with built-in descriptors, protected contracts, and host modes.
+- `t/architecture/contract-matrix-tests.lisp` — generated service/event
+  diagnostics, key-event payload schema and dispatch mode invariants.
+- `./scripts/contract-matrix.sh --check` — generated contract/event matrix,
+  service inventory, export-map counters, and package dependency baseline.
 - `./scripts/check.sh` — full quality gate.

@@ -14,6 +14,31 @@ Event data contains :CORRELATION-ID, :REQUEST (a SECURITY-APPROVAL-REQUEST),
 :METADATA, and :DECISION. The event context value starts as the approval request
 and ends as a plist (:APPROVED-P ... :REASON ... :TIMED-OUT-P ...).")
 
+(register-event-type
+ (current-event-registry)
+ :type +security-policy-event-type+
+ :version 1
+ :dispatch-mode :cascade
+ :payload-schema '(:plist :allow-unknown-p t
+                   :fields ((:manager :any :required-p t)
+                            (:request :any :required-p t)))
+ :metadata '(:category :kernel-event :owner :security :key-event-p t)
+ :replace t)
+
+(register-event-type
+ (current-event-registry)
+ :type +security-approval-event-type+
+ :version 1
+ :dispatch-mode :cascade
+ :payload-schema '(:plist :allow-unknown-p t
+                   :fields ((:correlation-id (:or :string :keyword :null)
+                             :required-p t)
+                            (:request :any :required-p t)
+                            (:metadata :plist :required-p t)
+                            (:decision :any :required-p t)))
+ :metadata '(:category :kernel-event :owner :security :key-event-p t)
+ :replace t)
+
 ;;; Validation helpers
 
 (defun %security-invalid (condition-type reason)
@@ -601,13 +626,18 @@ decisions, and obligations are merged without expanding authorization."))
         (let* ((event (make-runtime-event
                        +security-policy-event-type+
                        :data (list :manager manager :request request)))
-               (context (dispatch-event
+               (context (progn
+                          (check-event-dispatch-mode
+                           (current-event-registry)
+                           +security-policy-event-type+
+                           :cascade)
+                          (dispatch-event
                          registry event
                          :mode :cascade
                          :value request
                          :continuation
                          (lambda ()
-                           (%evaluate-policy-direct manager request)))))
+                           (%evaluate-policy-direct manager request))))))
           (or (%coerce-policy-decision (event-context-value context)
                                        :policy-event-chain)
               (make-policy-decision

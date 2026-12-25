@@ -6,6 +6,10 @@
 :WATERFALL is retained as a Cordis-compatible alias for :CASCADE; both use
 next-continuation middleware semantics.")
 
+(defun event-dispatch-mode-p (mode)
+  "Return true when MODE is a supported kernel event dispatch mode."
+  (not (null (member mode +event-dispatch-modes+ :test #'eq))))
+
 (defparameter *event-value-unset* (gensym "EVENT-VALUE-UNSET")
   "Sentinel distinguishing an omitted :VALUE from an explicit NIL.")
 
@@ -417,7 +421,7 @@ Modes:
   listener order deterministically."
   (check-type registry event-registry)
   (check-type event runtime-event)
-  (unless (member mode +event-dispatch-modes+ :test #'eq)
+  (unless (event-dispatch-mode-p mode)
     (error 'invalid-event
            :reason (format nil "Unknown event dispatch mode ~S (expected one of ~S)."
                            mode +event-dispatch-modes+)))

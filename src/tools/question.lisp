@@ -92,6 +92,18 @@ The event context value starts as the QUESTION-REQUEST and ends as the answer.
 Event data contains :TOOL-ID, :REQUEST, and :EXECUTION-CONTEXT. Listeners may
 call NEXT and transform the answer or return an answer early to short-circuit.")
 
+(register-event-type
+ (current-event-registry)
+ :type +tool-question-event-type+
+ :version 1
+ :dispatch-mode :cascade
+ :payload-schema '(:plist :allow-unknown-p t
+                   :fields ((:tool-id (:or :keyword :null) :required-p t)
+                            (:request :any :required-p t)
+                            (:execution-context :any)))
+ :metadata '(:category :kernel-event :owner :tools :key-event-p t)
+ :replace t)
+
 (defclass event-chain-question-hook (question-hook)
   ((hook :initarg :hook
          :reader %event-chain-question-hook-hook)
@@ -115,18 +127,23 @@ call NEXT and transform the answer or return an answer early to short-circuit.")
         (request-user-question underlying request)
         (let* ((tool-call (question-request-tool-call request))
                (tool-id (and tool-call (tool-call-name tool-call)))
-               (context (dispatch-event
-                         registry
-                         (make-runtime-event
-                          +tool-question-event-type+
-                          :data (list :tool-id tool-id
-                                      :request request
-                                      :execution-context
-                                      (question-request-execution-context
-                                       request)))
-                         :mode :cascade
-                         :value request
-                         :continuation
-                         (lambda ()
-                           (request-user-question underlying request)))))
+               (context (progn
+                          (check-event-dispatch-mode
+                           (current-event-registry)
+                           +tool-question-event-type+
+                           :cascade)
+                          (dispatch-event
+                           registry
+                           (make-runtime-event
+                            +tool-question-event-type+
+                            :data (list :tool-id tool-id
+                                        :request request
+                                        :execution-context
+                                        (question-request-execution-context
+                                         request)))
+                           :mode :cascade
+                           :value request
+                           :continuation
+                           (lambda ()
+                             (request-user-question underlying request))))))
           (event-context-value context)))))

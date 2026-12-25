@@ -236,12 +236,15 @@ are maintained in [Package dependencies](package-dependencies.md).
 Existing shared contracts are the attachment points for future modules:
 
 - Typed events use `ailh-event-registry`: `register-event-type`,
-  `register-event-handler`, and `encode-event-envelope`. Kernel dispatch
-  supports `:cascade` (and its `:waterfall` alias) with Cordis-compatible
-  `(handler context next)` continuation middleware; security policy,
-  approval, and tool question interception chains use injected event
-  registries and `:security/policy`, `:security/approval`, and
-  `:tool/question` cascade events.
+  `register-event-handler`, and `encode-event-envelope`. Descriptors may
+  declare payload schemas and dispatch modes; key events
+  (`:key-event-p t`) require schema and dispatch/codec invariants validated by
+  `validate-event-payload`, `check-event-dispatch-mode`, and
+  `event-registry-contract-report`. Kernel dispatch supports `:cascade` (and
+  its `:waterfall` alias) with Cordis-compatible `(handler context next)`
+  continuation middleware; security policy, approval, and tool question
+  interception chains use injected event registries and `:security/policy`,
+  `:security/approval`, and `:tool/question` cascade events.
 - Versioned definitions use `ailh-definition-registry`:
   `definition-descriptor-of` and `definition-registry-register`.
 - Agent protocol consumers use `ailh-agent-protocol`; agent context integration
@@ -495,13 +498,17 @@ events, or user workflows, update directly related documents:
 - [Observability](observability.md), [Error codes](error-codes.md), and
   [JSON events](json-events.md): protocols, diagnostics, and error codes.
 - [Service contract inventory](service-contract-inventory.md) /
-  [`service-contracts.sexp`](service-contracts.sexp): canonical service IDs,
+  [`service-contracts.sexp`](service-contracts.sexp) and
+  [Generated contract and event matrix](contract-matrix.md): canonical service IDs,
   contract versions, providers, dependencies, and consumer rules enforced by
   `./scripts/check-all-plugin-boundaries.sh`.
 - [All-Plugin system inventory](all-plugin-system-inventory.md): package roles
   and service/plugin ownership.
 - [All-Plugin compatibility matrix](all-plugin-compatibility-matrix.md):
   preserved surfaces and current composition rules.
+- Generated contract/event documentation, service inventory tables, export-map
+  counters, and package dependency baseline are synced by
+  `./scripts/contract-matrix.sh --write` and verified by `--check`.
 - [Orchestration export map](orchestration-export-map.md): orchestration,
   workflow, skills, and runtime facade ownership and export budgets.
 - [Core plugin template](core-plugin-template.md): built-in core plugin

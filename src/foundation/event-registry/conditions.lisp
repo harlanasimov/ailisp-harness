@@ -71,3 +71,26 @@
                      (invalid-event-registry-entry-type condition)
                      (event-registry-error-reason condition))))
   (:documentation "Signaled when an EVENT-ENVELOPE field is malformed."))
+
+(define-condition invalid-event-payload (event-registry-error)
+  ((type :initarg :type :initform nil :reader invalid-event-payload-type)
+   (path :initarg :path :initform "$" :reader invalid-event-payload-path)
+   (schema :initarg :schema :initform nil :reader invalid-event-payload-schema))
+  (:report (lambda (condition stream)
+             (format stream "Invalid event payload~@[ ~S~] at ~A: ~A"
+                     (invalid-event-payload-type condition)
+                     (invalid-event-payload-path condition)
+                     (event-registry-error-reason condition))))
+  (:documentation "Signaled when an event payload fails its descriptor schema."))
+
+(define-condition event-contract-violation (event-registry-error)
+  ((type :initarg :type :initform nil :reader event-contract-violation-type)
+   (expected :initarg :expected :initform nil :reader event-contract-violation-expected)
+   (actual :initarg :actual :initform nil :reader event-contract-violation-actual))
+  (:report (lambda (condition stream)
+             (format stream "Event contract violation for ~S: expected ~S, got ~S: ~A"
+                     (event-contract-violation-type condition)
+                     (event-contract-violation-expected condition)
+                     (event-contract-violation-actual condition)
+                     (event-registry-error-reason condition))))
+  (:documentation "Signaled when an event dispatch or descriptor invariant is violated."))

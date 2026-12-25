@@ -17,15 +17,31 @@
             :reader event-descriptor-decoder)
    (upcasters :initform '()
               :accessor %event-descriptor-upcasters)
+   (dispatch-mode :initarg :dispatch-mode
+                  :initform nil
+                  :reader event-descriptor-dispatch-mode)
+   (payload-schema :initarg :payload-schema
+                   :initform nil
+                   :accessor %event-descriptor-payload-schema-slot)
    (metadata :initarg :metadata
              :initform nil
              :reader event-descriptor-metadata))
-  (:documentation "Versioned metadata and codec for one registered event type."))
+  (:documentation "Versioned metadata, payload schema, dispatch mode, and codec for one registered event type."))
 
 (defun event-descriptor-upcasters (descriptor)
   "Return the ordered upcasters registered on DESCRIPTOR."
   (check-type descriptor event-descriptor)
   (reverse (copy-list (%event-descriptor-upcasters descriptor))))
+
+(defun event-descriptor-payload-schema (descriptor)
+  "Return a fresh copy of DESCRIPTOR's payload schema, or NIL."
+  (check-type descriptor event-descriptor)
+  (copy-tree (%event-descriptor-payload-schema-slot descriptor)))
+
+(defun event-descriptor-key-event-p (descriptor)
+  "Return true when DESCRIPTOR declares key-event contract invariants."
+  (check-type descriptor event-descriptor)
+  (not (null (getf (event-descriptor-metadata descriptor) :key-event-p))))
 
 (defclass event-handler ()
   ((kind :initarg :kind
@@ -86,9 +102,59 @@
                       current-version entry)))
   upcasters)
 
+(defun %event-descriptor-contract-options (metadata dispatch-mode payload-schema encoder decoder type)
+  (let* ((metadata-mode (getf metadata :dispatch-mode))
+         (metadata-schema (getf metadata :payload-schema))
+         (effective-mode (or dispatch-mode metadata-mode))
+         (effective-schema (or payload-schema metadata-schema)))
+    (when (and dispatch-mode metadata-mode
+               (not (eq dispatch-mode metadata-mode)))
+      (%invalid-entry type
+                      "Dispatch mode ~S conflicts with metadata :DISPATCH-MODE ~S."
+                      dispatch-mode metadata-mode))
+    (when (and payload-schema metadata-schema
+               (not (equal payload-schema metadata-schema)))
+      (%invalid-entry type
+                      "Payload schema conflicts with metadata :PAYLOAD-SCHEMA."))
+    (unless (or (null effective-mode)
+                (event-dispatch-mode-p effective-mode))
+      (%invalid-entry type
+                      "Event dispatch mode must be NIL or a supported kernel mode, got ~S."
+                      effective-mode))
+    (validate-event-payload-schema-spec effective-schema type)
+    (let ((key-event-p (getf metadata :key-event-p)))
+      (unless (member key-event-p '(t nil) :test #'eq)
+        (%invalid-entry type "Event metadata :KEY-EVENT-P must be T or NIL, got ~S."
+                        key-event-p))
+      (when key-event-p
+        (unless effective-schema
+          (%invalid-entry type
+                          "Key event descriptors must declare :PAYLOAD-SCHEMA."))
+        (unless (and (symbolp (getf metadata :owner))
+                     (getf metadata :owner))
+          (%invalid-entry type
+                          "Key event descriptors must declare an :OWNER metadata symbol."))
+        (unless (and (symbolp (getf metadata :category))
+                     (getf metadata :category))
+          (%invalid-entry type
+                          "Key event descriptors must declare a :CATEGORY metadata symbol."))
+        (if (eq (getf metadata :category) :session-event)
+            (unless (and encoder decoder)
+              (%invalid-entry type
+                              "Key session event descriptors must declare encoder and decoder."))
+            (unless effective-mode
+              (%invalid-entry type
+                              "Key dispatch event descriptors must declare :DISPATCH-MODE.")))))
+    (values effective-mode effective-schema)))
+
 (defun register-event-type (registry &key type version class-name encoder decoder
+                                          dispatch-mode payload-schema
                                           upcasters metadata (replace nil))
-  "Register event TYPE in REGISTRY and return its EVENT-DESCRIPTOR."
+  "Register event TYPE in REGISTRY and return its EVENT-DESCRIPTOR.
+
+DISPATCH-MODE and PAYLOAD-SCHEMA declare event contract metadata; metadata keys
+:DISPATCH-MODE/:PAYLOAD-SCHEMA are accepted for compatibility. Key events
+(:KEY-EVENT-P T) require a dispatch mode, payload schema, owner, and category."
   (%registry registry)
   (unless (and type (keywordp type))
     (%invalid-entry type "Event type must be a keyword, got ~S." type))
@@ -102,33 +168,38 @@
       (%invalid-entry type "Event decoder must be NIL or a function, got ~S." decoder))
     (%validate-metadata metadata type)
     (%validate-upcasters upcasters effective-version type)
-    (let ((existing (gethash type (%event-descriptors registry))))
-      (when (and existing (not replace))
-        (error 'duplicate-event-type
-               :type type
-               :existing-version (event-descriptor-version existing)
-               :reason (format nil "Event type ~S is already registered at version ~D."
-                               type (event-descriptor-version existing))))
-      (when (and existing replace
-                 (< effective-version (event-descriptor-version existing)))
-        (error 'event-version-conflict
-               :type type
-               :version effective-version
-               :current-version (event-descriptor-version existing)
-               :reason (format nil "Cannot replace event type ~S version ~D with lower version ~D."
-                               type (event-descriptor-version existing) effective-version))))
-    (let ((descriptor
-            (make-instance 'event-descriptor
-                           :type type
-                           :version effective-version
-                           :class-name class-name
-                           :encoder encoder
-                           :decoder decoder
-                           :metadata metadata)))
-      (dolist (entry upcasters)
-        (push entry (%event-descriptor-upcasters descriptor)))
-      (setf (gethash type (%event-descriptors registry)) descriptor)
-      descriptor)))
+    (multiple-value-bind (effective-mode effective-schema)
+        (%event-descriptor-contract-options metadata dispatch-mode
+                                            payload-schema encoder decoder type)
+      (let ((existing (gethash type (%event-descriptors registry))))
+        (when (and existing (not replace))
+          (error 'duplicate-event-type
+                 :type type
+                 :existing-version (event-descriptor-version existing)
+                 :reason (format nil "Event type ~S is already registered at version ~D."
+                                 type (event-descriptor-version existing))))
+        (when (and existing replace
+                   (< effective-version (event-descriptor-version existing)))
+          (error 'event-version-conflict
+                 :type type
+                 :version effective-version
+                 :current-version (event-descriptor-version existing)
+                 :reason (format nil "Cannot replace event type ~S version ~D with lower version ~D."
+                                 type (event-descriptor-version existing) effective-version)))
+        (let ((descriptor
+                (make-instance 'event-descriptor
+                               :type type
+                               :version effective-version
+                               :class-name class-name
+                               :encoder encoder
+                               :decoder decoder
+                               :dispatch-mode effective-mode
+                               :payload-schema (copy-tree effective-schema)
+                               :metadata metadata)))
+          (dolist (entry upcasters)
+            (push entry (%event-descriptor-upcasters descriptor)))
+          (setf (gethash type (%event-descriptors registry)) descriptor)
+          descriptor)))))
 
 (defun register-event-upcaster (registry type from-version function)
   "Register an upcaster transforming payload version FROM-VERSION to the next version."
@@ -166,6 +237,47 @@
 (defun %require-event-descriptor (registry type)
   (or (find-event-descriptor registry type)
       (error 'unknown-event-type :type type)))
+
+(defun validate-event-payload (registry type payload)
+  "Validate PAYLOAD against TYPE's descriptor schema and return PAYLOAD.
+
+When TYPE has no payload schema, PAYLOAD is returned unchanged."
+  (%registry registry)
+  (let* ((descriptor (%require-event-descriptor registry type))
+         (schema (%event-descriptor-payload-schema-slot descriptor)))
+    (when schema
+      (validate-event-payload-schema schema payload :type type))
+    payload))
+
+(defun %normalize-declared-dispatch-mode (mode)
+  (if (eq mode :waterfall) :cascade mode))
+
+(defun check-event-dispatch-mode (registry type mode)
+  "Verify TYPE's descriptor declares MODE and return MODE.
+
+Signals UNKNOWN-EVENT-TYPE when no descriptor exists and
+EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
+  (%registry registry)
+  (unless (event-dispatch-mode-p mode)
+    (error 'invalid-event
+           :reason (format nil "Unknown event dispatch mode ~S (expected one of ~S)."
+                           mode +event-dispatch-modes+)))
+  (let* ((descriptor (%require-event-descriptor registry type))
+         (declared (event-descriptor-dispatch-mode descriptor)))
+    (unless declared
+      (error 'event-contract-violation
+             :type type
+             :expected mode
+             :actual nil
+             :reason "Event descriptor does not declare a dispatch mode."))
+    (unless (eq (%normalize-declared-dispatch-mode declared)
+                (%normalize-declared-dispatch-mode mode))
+      (error 'event-contract-violation
+             :type type
+             :expected declared
+             :actual mode
+             :reason "Dispatched event mode does not match the descriptor contract."))
+    (%normalize-declared-dispatch-mode mode)))
 
 (defun event-registry-descriptor-count (registry)
   "Return the number of event descriptors in REGISTRY."
@@ -278,6 +390,10 @@
                           :class-name (event-descriptor-class-name descriptor)
                           :encoder-p (not (null (event-descriptor-encoder descriptor)))
                           :decoder-p (not (null (event-descriptor-decoder descriptor)))
+                          :dispatch-mode (event-descriptor-dispatch-mode descriptor)
+                          :payload-schema-p
+                          (not (null (%event-descriptor-payload-schema-slot descriptor)))
+                          :key-event-p (event-descriptor-key-event-p descriptor)
                           :upcasters
                           (mapcar #'car (event-descriptor-upcasters descriptor))
                           :metadata (copy-list
@@ -333,8 +449,10 @@ Returns (VALUES payload current-version)."
          (encoder (event-descriptor-encoder descriptor)))
     (unless encoder
       (%invalid-entry type "Event type ~S has no registered encoder." type))
-    (values (funcall encoder event)
-            (event-descriptor-version descriptor))))
+    (let ((payload (funcall encoder event)))
+      (when (%event-descriptor-payload-schema-slot descriptor)
+        (validate-event-payload registry type payload))
+      (values payload (event-descriptor-version descriptor)))))
 
 (defun decode-event-payload (registry type payload &key (version 1) sequence turn step)
   "Decode PAYLOAD for TYPE at VERSION, applying registered upcasters to current version."
@@ -349,9 +467,10 @@ Returns (VALUES payload current-version)."
          (decoder (event-descriptor-decoder descriptor)))
     (unless decoder
       (%invalid-entry type "Event type ~S has no registered decoder." type))
-    (funcall decoder
-             (%apply-upcasters descriptor payload version)
-             sequence turn step)))
+    (let ((upcasted (%apply-upcasters descriptor payload version)))
+      (when (%event-descriptor-payload-schema-slot descriptor)
+        (validate-event-payload registry type upcasted))
+      (funcall decoder upcasted sequence turn step))))
 
 (defun encode-event-envelope (registry type event &key id metadata correlation-id
                                                       causation-id occurred-at)

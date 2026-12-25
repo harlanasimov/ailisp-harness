@@ -78,6 +78,14 @@
                 #:effect
                 #:effect-dispose
                 #:dispose-effects)
+  (:import-from #:ailh-event-registry
+                #:current-event-registry
+                #:register-event-type
+                #:find-event-descriptor
+                #:event-descriptor-dispatch-mode
+                #:event-descriptor-payload-schema
+                #:event-registry-contract-report
+                #:event-registry-diagnostics)
   (:import-from #:ailh-platform
                 #:make-lock
                 #:with-lock
@@ -156,6 +164,10 @@
    #:+bootstrap-diagnostic-codes+
    #:bootstrap-diagnostic-code-p
    #:bootstrap-host-diagnostics
+   ;; Generated contract/event diagnostics
+   #:bootstrap-service-contract-matrix
+   #:bootstrap-service-contract-diagnostics
+   #:bootstrap-contract-diagnostics
    ;; Protected/trusted service contracts and plugin permissions
    #:+protected-plugin-permissions+
    #:+protected-service-contracts+

@@ -412,3 +412,122 @@
                          "ailh-control" "ailh-cli"))
       (is (not (member forbidden dependencies :test #'string=))
           "ailh-foundation must not depend on ~A" forbidden))))
+
+(test event-descriptor-payload-schema-and-dispatch-mode-contract
+  (let* ((registry (ailh-event-registry:make-event-registry))
+         (schema '(:plist :tag :demo :allow-unknown-p t
+                   :fields ((:id :keyword :required-p t)
+                            (:count :integer)
+                            (:tags (:list-of :string)))))
+         (descriptor
+           (register-event-type registry
+                                :type :m30-key-event
+                                :version 1
+                                :dispatch-mode :cascade
+                                :payload-schema schema
+                                :metadata '(:category :kernel-event
+                                            :owner :tests
+                                            :key-event-p t))))
+    (is (eq :cascade (event-descriptor-dispatch-mode descriptor)))
+    (is (equal schema (event-descriptor-payload-schema descriptor)))
+    (is (event-descriptor-key-event-p descriptor))
+    (signals invalid-event-registry-entry
+      (register-event-type registry
+                           :type :m30-missing-mode
+                           :version 1
+                           :payload-schema '(:type :plist)
+                           :metadata '(:category :kernel-event
+                                       :owner :tests
+                                       :key-event-p t)))
+    (signals invalid-event-registry-entry
+      (register-event-type registry
+                           :type :m30-missing-schema
+                           :version 1
+                           :dispatch-mode :emit
+                           :metadata '(:category :kernel-event
+                                       :owner :tests
+                                       :key-event-p t)))
+    (signals invalid-event-registry-entry
+      (register-event-type registry
+                           :type :m30-bad-mode
+                           :version 1
+                           :dispatch-mode :bogus
+                           :payload-schema :any
+                           :metadata '(:category :kernel-event
+                                       :owner :tests
+                                       :key-event-p t)))
+    (signals invalid-event-registry-entry
+      (register-event-type registry
+                           :type :m30-bad-schema
+                           :version 1
+                           :dispatch-mode :emit
+                           :payload-schema '(:plist :fields ((:id :bogus)))))
+    (signals event-contract-violation
+      (check-event-dispatch-mode registry :m30-key-event :emit))
+    (is (eq :cascade
+            (check-event-dispatch-mode registry :m30-key-event :cascade)))
+    (is (eq :cascade
+            (check-event-dispatch-mode registry :m30-key-event :waterfall)))
+    (signals unknown-event-type
+      (check-event-dispatch-mode registry :m30-unknown :emit))))
+
+(test event-payload-schema-validation-and-codec-enforcement
+  (let* ((registry (ailh-event-registry:make-event-registry))
+         (schema '(:plist :tag :validated :allow-unknown-p nil
+                   :fields ((:id :keyword :required-p t)
+                            (:enabled :boolean :required-p t)
+                            (:values (:list-of :integer)))))
+         (encode-count 0)
+         (decode-count 0))
+    (register-event-type registry
+                         :type :m30-validated
+                         :version 1
+                         :dispatch-mode :emit
+                         :payload-schema schema
+                         :encoder (lambda (payload)
+                                    (incf encode-count)
+                                    payload)
+                         :decoder (lambda (payload sequence turn step)
+                                    (declare (ignore sequence turn step))
+                                    (incf decode-count)
+                                    payload)
+                         :metadata '(:category :kernel-event
+                                     :owner :tests
+                                     :key-event-p t))
+    (validate-event-payload registry :m30-validated
+                            '(:validated :id :demo :enabled t
+                              :values (1 2 3)))
+    (signals invalid-event-payload
+      (validate-event-payload registry :m30-validated
+                              '(:validated :id :demo :enabled t
+                                :values (1 "bad" 3))))
+    (signals invalid-event-payload
+      (validate-event-payload registry :m30-validated
+                              '(:validated :id :demo :enabled t
+                                :values (1 2) :unknown t)))
+    (signals invalid-event-payload
+      (validate-event-payload registry :m30-validated
+                              '(:validated :id :demo)))
+    (is (equal '(:validated :id :demo :enabled nil :values ())
+               (encode-event-payload
+                registry :m30-validated
+                '(:validated :id :demo :enabled nil :values ()))))
+    (is (= 1 encode-count))
+    (signals invalid-event-payload
+      (encode-event-payload registry :m30-validated
+                            '(:validated :id :demo :enabled :bad
+                              :values ())))
+    (is (equal '(:validated :id :demo :enabled t :values (1))
+               (decode-event-payload
+                registry :m30-validated
+                '(:validated :id :demo :enabled t :values (1)))))
+    (is (= 1 decode-count))
+    (signals invalid-event-payload
+      (decode-event-payload
+       registry :m30-validated
+       '(:validated :id :demo :enabled t :values ("bad"))))
+    (let ((report (event-registry-contract-report registry)))
+      (is (getf report :ok))
+      (is (null (getf report :issues)))
+      (is (= 1 (getf (getf report :summary) :key-events)))
+      (is (equal '(:emit) (getf report :dispatch-modes))))))

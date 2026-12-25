@@ -423,13 +423,15 @@
      :source (getf plist :source nil))))
 
 (defun %register-session-event-type (registry type encoder decoder
-                                     &key (version 1) class-name metadata)
+                                     &key (version 1) class-name metadata
+                                       payload-schema)
   (register-event-type registry
                        :type type
                        :version version
                        :class-name class-name
                        :encoder encoder
                        :decoder decoder
+                       :payload-schema payload-schema
                        :metadata (append (list :category :session-event
                                                :owner :agent)
                                          metadata)
@@ -473,16 +475,50 @@
                                 :class-name 'tool-call-event)
   (%register-session-event-type registry :permission
                                 #'%encode-permission-event #'%decode-permission-event
-                                :class-name 'permission-event)
+                                :class-name 'permission-event
+                                :payload-schema
+                                '(:plist :tag :permission :allow-unknown-p t
+                                  :fields ((:tool-call-id :string :required-p t)
+                                           (:tool-id :symbol :required-p t)
+                                           (:arguments :list :required-p t)
+                                           (:permission-summary :list :required-p t)
+                                           (:outcome (:enum :allowed :denied nil)
+                                                     :required-p t)))
+                                :metadata '(:key-event-p t))
   (%register-session-event-type registry :approval
                                 #'%encode-approval-event #'%decode-approval-event
-                                :class-name 'approval-event)
+                                :class-name 'approval-event
+                                :payload-schema
+                                '(:plist :tag :approval :allow-unknown-p t
+                                  :fields ((:tool-call-id :string :required-p t)
+                                           (:tool-id :symbol :required-p t)
+                                           (:phase :keyword :required-p t)
+                                           (:approved-p :boolean :required-p t)
+                                           (:reason (:or :string :null) :required-p t)
+                                           (:arguments :list :required-p t)))
+                                :metadata '(:key-event-p t))
   (%register-session-event-type registry :tool-intent
                                 #'%encode-tool-intent-event #'%decode-tool-intent-event
-                                :class-name 'tool-intent-event)
+                                :class-name 'tool-intent-event
+                                :payload-schema
+                                '(:plist :tag :tool-intent :allow-unknown-p t
+                                  :fields ((:tool-call-id :string :required-p t)
+                                           (:tool-id :symbol :required-p t)
+                                           (:arguments :list :required-p t)
+                                           (:side-effect-p :boolean :required-p t)))
+                                :metadata '(:key-event-p t))
   (%register-session-event-type registry :tool-result
                                 #'%encode-tool-result-event #'%decode-tool-result-event
-                                :class-name 'tool-result-event)
+                                :class-name 'tool-result-event
+                                :payload-schema
+                                '(:plist :tag :tool-result :allow-unknown-p t
+                                  :fields ((:tool-call-id :string :required-p t)
+                                           (:tool-name :symbol :required-p t)
+                                           (:observation :string :required-p t)
+                                           (:status :keyword :required-p t)
+                                           (:outcome :keyword :required-p t)
+                                           (:condition :any :required-p t)))
+                                :metadata '(:key-event-p t))
   (%register-session-event-type registry :retry
                                 #'%encode-retry-event #'%decode-retry-event
                                 :class-name 'retry-event)
@@ -495,10 +531,32 @@
                                 :class-name 'closer-event)
   (%register-session-event-type registry :tool-guard
                                 #'%encode-tool-guard-event #'%decode-tool-guard-event
-                                :class-name 'tool-guard-event)
+                                :class-name 'tool-guard-event
+                                :payload-schema
+                                '(:plist :tag :tool-guard :allow-unknown-p t
+                                  :fields ((:tool-call-id :string :required-p t)
+                                           (:tool-id :symbol :required-p t)
+                                           (:guard (:or :symbol :string) :required-p t)
+                                           (:allowed-p :boolean :required-p t)
+                                           (:reason (:or :string :null) :required-p t)
+                                           (:arguments :list :required-p t)))
+                                :metadata '(:key-event-p t))
   (%register-session-event-type registry :sandbox
                                 #'%encode-sandbox-event #'%decode-sandbox-event
-                                :class-name 'sandbox-event)
+                                :class-name 'sandbox-event
+                                :payload-schema
+                                '(:plist :tag :sandbox :allow-unknown-p t
+                                  :fields ((:tool-call-id :string :required-p t)
+                                           (:tool-id :symbol :required-p t)
+                                           (:mode :keyword :required-p t)
+                                           (:backend-name (:or :symbol :string :null)
+                                                          :required-p t)
+                                           (:enforcement :list :required-p t)
+                                           (:allowed-p :boolean :required-p t)
+                                           (:reason (:or :string :null) :required-p t)
+                                           (:policy-summary :list :required-p t)
+                                           (:arguments :list :required-p t)))
+                                :metadata '(:key-event-p t))
   (%register-session-event-type registry :compaction
                                 #'%encode-compaction-event #'%decode-compaction-event
                                 :class-name 'compaction-event)

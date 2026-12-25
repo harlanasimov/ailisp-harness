@@ -30,6 +30,16 @@ AGPL-3.0-only. Detailed release notes live in
 - `context-controller-for-run` protocol generic so the `:context-controller`
   service creates per-agent context controllers from the agent model and
   effective context budget.
+- Generated contract and event documentation: `scripts/contract-matrix.sh`
+  regenerates/verifies `docs/contract-matrix.md`, service inventory tables and
+  counts, orchestration export-map counters, and the package dependency
+  baseline from event descriptors, service contracts, and live package
+  exports. Event descriptors now support payload schemas, dispatch modes, and
+  key-event invariants; `event-registry-contract-report`,
+  `bootstrap-service-contract-diagnostics`, and
+  `bootstrap-contract-diagnostics` generate deterministic diagnostics/test
+  matrices for `:security/policy`, `:security/approval`, `:tool/question`,
+  kernel service events, and critical session events.
 - Capability scoped-construction generics: `prompt-registry-for-scope`,
   `provider-registry-for-scope`, `skill-catalog-for-scope`,
   `tool-registry-for-scope`, and `model-gateway-for-context`.

@@ -287,6 +287,8 @@ introspection, diagnostics, and plugin loading.")
    #:event-listener-once-p
    #:event-listener-scope
    #:event-listener-owner
+   #:+event-dispatch-modes+
+   #:event-dispatch-mode-p
    #:event-registry
    #:make-event-registry
    #:event-registry-register

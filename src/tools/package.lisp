@@ -41,6 +41,10 @@
                 #:scope-register
                 #:scope-disposed-p
                 #:plugin-contribution-validation-error)
+  (:import-from #:ailh-event-registry
+                #:current-event-registry
+                #:register-event-type
+                #:check-event-dispatch-mode)
   (:import-from #:ailh-ir
                 #:tool-error
                 #:invalid-tool-definition

@@ -17,6 +17,7 @@ Related references:
 - [Package dependencies](package-dependencies.md)
 - [All-Plugin compatibility matrix](all-plugin-compatibility-matrix.md)
 - [Orchestration export map](orchestration-export-map.md)
+- [Generated contract and event matrix](contract-matrix.md)
 
 ## 1. Design principles
 
@@ -273,8 +274,12 @@ required backend/provider fails closed.
 - `ailh-event-registry` owns typed event descriptors, handler registration, and
   envelope encode/decode; `ailh-definition-registry` owns versioned definition
   descriptors; `ailh-telemetry` owns generic telemetry records/context/collector.
-- Kernel event dispatch supports `:emit`, `:cascade`, `:parallel`, `:serial`,
-  and `:bail`; `:waterfall` is a Cordis-compatible alias for `:cascade`.
+- Event descriptors carry optional payload schemas and dispatch-mode contracts
+  with key-event invariants; `scripts/contract-matrix.sh --check` verifies the
+  generated event/service matrices and synced inventory/export-map/package
+  dependency counts. Kernel event dispatch supports `:emit`, `:cascade`,
+  `:parallel`, `:serial`, and `:bail`; `:waterfall` is a Cordis-compatible
+  alias for `:cascade`.
   Cascade listeners run outermost-first as `(handler context next)`, where
   `next` invokes the remaining chain and optional terminal continuation,
   omitting `next` short-circuits, double `next` or post-return `next` signals

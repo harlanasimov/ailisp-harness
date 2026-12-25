@@ -19,13 +19,14 @@ project root can be supplied for fixture and seeded-cycle tests.
 ## Current baseline
 
 ```text
-Package dependency graph: 40 packages, 217 edges
+<!-- generated-package-dependencies:start -->
+Package dependency graph: 40 packages, 220 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
   ailh-application -> ailh-content, ailh-context, ailh-llm, ailh-observability, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-persistence, ailh-session
-  ailh-boot -> ailh-config, ailh-kernel, ailh-platform
+  ailh-boot -> ailh-config, ailh-event-registry, ailh-kernel, ailh-platform
   ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
   ailh-config -> ailh-kernel
@@ -52,15 +53,16 @@ Package dependency graph: 40 packages, 217 edges
   ailh-platform -> (none)
   ailh-protocols -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-agent-protocol, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
-  ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
+  ailh-security -> ailh-definition-registry, ailh-event-registry, ailh-kernel, ailh-platform
   ailh-services -> ailh-application, ailh-boot, ailh-control, ailh-kernel, ailh-management, ailh-platform, ailh-runtime
   ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-skills -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-session, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
-  ailh-tools -> ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
+  ailh-tools -> ailh-event-registry, ailh-execution-core, ailh-ir, ailh-kernel, ailh-platform, ailh-security, ailh-telemetry
   ailh-transport -> ailh-json, ailh-kernel, ailh-platform
   ailh-workflow -> ailh-agent, ailh-definition-registry, ailh-kernel, ailh-llm, ailh-orchestration, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-skills
 Cycles: none
+<!-- generated-package-dependencies:end -->
 ```
 
 The architecture tests enforce the no-cycle guard on every run and use seeded

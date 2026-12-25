@@ -585,12 +585,16 @@ incompatibility, bundle errors, and partial startup."
                                              (getf issue :code)))
                    when (plusp count)
                      append (list code count))))
-      (list :ok (null normalized)
-            :stage stage
-            :state (bootstrap-host-state host)
-            :code (getf (first normalized) :code)
-            :issues normalized
-            :summary summary))))
+      (let ((contracts (bootstrap-contract-diagnostics)))
+        (list :ok (null normalized)
+              :stage stage
+              :state (bootstrap-host-state host)
+              :code (getf (first normalized) :code)
+              :issues normalized
+              :summary summary
+              :contracts (list :ok (getf contracts :ok)
+                               :summary (getf contracts :summary)
+                               :issues (copy-tree (getf contracts :issues))))))))
 
 (defun %bootstrap-ensure-diagnostics-ok (host &key (stage :start))
   (let* ((report (bootstrap-host-diagnostics host :stage stage))

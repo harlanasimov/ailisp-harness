@@ -14,7 +14,7 @@
    (:module "event-registry"
     :pathname "event-registry"
     :serial t
-    :components ((:file "package") (:file "conditions") (:file "envelope") (:file "registry")))
+    :components ((:file "package") (:file "conditions") (:file "envelope") (:file "schema") (:file "registry") (:file "contracts")))
    (:module "json"
     :pathname "json"
     :serial t

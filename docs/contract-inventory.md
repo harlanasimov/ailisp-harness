@@ -14,6 +14,7 @@ Related documents:
 - [Package Dependency Graph](package-dependencies.md)
 - [Service Contract Inventory](service-contract-inventory.md) /
   [`service-contracts.sexp`](service-contracts.sexp)
+- [Generated Contract and Event Matrix](contract-matrix.md)
 - [Orchestration Export and Module Map](orchestration-export-map.md)
 - [Future RFC Module Map](future-module-map.md)
 - [Developer Guide](developer-guide.md)
@@ -31,7 +32,7 @@ Related documents:
 
 | Contract family | Owner / source | Producers | Consumers | Public interface |
 | --- | --- | --- | --- | --- |
-| Event descriptors and handlers | `ailh-event-registry` | Domains, session/agent codecs, orchestration/workflow | Session/event serialization, telemetry, control | `register-event-type`, `register-event-handler`, `encode-event-envelope` |
+| Event descriptors and handlers | `ailh-event-registry` | Domains, session/agent codecs, orchestration/workflow | Session/event serialization, telemetry, control | `register-event-type`, `register-event-handler`, `encode-event-envelope`; optional payload schema, dispatch mode, key-event invariants, and contract report |
 | Versioned definition descriptors | `ailh-definition-registry` | Tools, skills, workflow, agent lifecycle, orchestration, security | Registry lookup/validation, protocol conformance | `definition-descriptor-of`, `definition-registry-register` |
 | Shared IR contracts | `ailh-ir` | LLM, content, agent, tools, orchestration | Provider adapters, codecs, projections | `ailh-ir` public value types and validation |
 | Configuration schemas | `ailh-config` and owning domains | Each domain registers its schema/domain | Bootstrap host, management, CLI/profile validation | `register-default-config-domain`, schema validation and safe reader helpers |
@@ -93,4 +94,9 @@ Related documents:
   workflow, skills, and orchestration runtime export budgets and facades.
 - `t/architecture/compliance-tests.lisp` — repository layout, package
   documentation, and future-module map consistency.
+- `t/architecture/contract-matrix-tests.lisp` — generated service/event
+  diagnostics, key-event payload schema and dispatch mode invariants, and
+  generated contract matrix documentation check.
+- `./scripts/contract-matrix.sh --check` — generated contract/event matrices
+  and synced inventory/export-map/package-dependency counters.
 - `./scripts/check.sh` — full quality gate.

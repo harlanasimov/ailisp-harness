@@ -204,7 +204,8 @@
                  (:file "architecture-metrics-tests")
                  (:file "compliance-tests")
                  (:file "orchestration-export-budget-tests")
-                 (:file "docs-consistency-tests")))
+                 (:file "docs-consistency-tests")
+                 (:file "contract-matrix-tests")))
    (:module "conformance"
     :pathname "conformance"
     :serial t
