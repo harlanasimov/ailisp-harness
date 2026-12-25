@@ -93,6 +93,7 @@ Dependencies are service IDs.
 | `:lsp-manager` | `1.0` active | `ailh-integrations` / `ailh-integrations` | `:core/lsp` / — | `:tool-registry`, `:tool-executor` / — | No | `ailh-runtime` (`C`) |
 | `:model-gateway` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / `ailh-llm-providers` | — / `:provider-registry` | No | `ailh-agent`, `ailh-agent-codec`, `ailh-agent-lifecycle`, `ailh-content`, `ailh-context`, `ailh-context-bridge`, `ailh-control`, `ailh-orchestration`, `ailh-runtime`, `ailh-session`, `ailh-skills`, `ailh-workflow` (`C`); composition: `ailh-services` |
 | `:provider-registry` | `1.0` active | `ailh-llm` / `ailh-llm` | `:core/model-gateway` / — | — / — | No | `ailh-application`, `ailh-llm-providers`, `ailh-orchestration`, `ailh-runtime` (`C`) |
+| `:credential-provider` | `1.0` active | `ailh-llm-providers` / `ailh-llm-providers` | `:core/credential-provider` / — | — / — | No | provider plugins in `ailh-llm-providers` (same system) (`C`) |
 | `:agent-registry` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-registry` / — | — / — | No | `ailh-runtime` (`C`) |
 | `:agent-loop` | `1.0` active | `ailh-agent` / `ailh-agent` | `:core/agent-loop` / — | — / — | No | `ailh-agent-lifecycle`, `ailh-orchestration`, `ailh-runtime` (`C`) |
 | `:agent-manager` | `1.0` active | `ailh-agent-lifecycle` / `ailh-agent-lifecycle` | `:core/agent-manager` / — | `:agent-registry`, `:agent-loop`, `:model-gateway`, `:tool-registry`, `:tool-executor` / `:persistence-service` | No | `ailh-runtime` (`C`) |
@@ -140,7 +141,8 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/context-compaction` (`ailh-context`) | `:core-base`, `:core-context` | `:context-compaction`, `:context-spill` | `:keep-recent-turns`, `:keep-recent-events`, `:prune-tool-results-p`, `:keep-recent-tool-results`, `:max-summary-chars`, `:summary-prefix`, `:spill-max-inline-bytes`, `:spill-preview-bytes`, `:spill-enabled-p` |
 | `:core/context` (`ailh-context-bridge`) | `:core-base`, `:core-context` | `:context-controller` | `:model` (required `:context-budgets`, `:context-compaction`, `:context-spill`, `:content-store` services; provides per-agent controllers through `context-controller-for-run`) |
 | `:core/model-gateway` (`ailh-llm`) | `:core-base`, `:core-model`, `:core-providers` | `:model-gateway`, `:provider-registry` | `:name`, `:max-prompt-tokens`, `:max-total-tokens`, `:default-timeout`, `:request-validation`, `:budget-middleware`, `:telemetry-middleware` |
-| `:provider/deepseek`, `:provider/openai-compatible` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection) | provider id/base URL/endpoint/model/timeouts/credential env/default max tokens/replace-provider and API-specific keys |
+| `:core/credential-provider` (`ailh-llm-providers`) | `:core-base`, `:core-providers` | `:credential-provider` | — (environment credential provider by default) |
+| `:provider/deepseek`, `:provider/openai-compatible` (`ailh-llm-providers`) | `:core-providers` | register into `:provider-registry` (required service injection); optional `:credential-provider` service injection | provider id/base URL/endpoint/model/timeouts/credential env/default max tokens/replace-provider and API-specific keys |
 | `:core/content-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store` | — (resolves `:content-store-backend`) |
 | `:provider/content-memory`, `:provider/content-file` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:content-store-backend` | `:directory` (file provider only) |
 | `:core/attachment-store` (`ailh-content`) | `:core-base`, `:core-context`, `:core-storage` | `:attachment-store` | — (resolves `:attachment-store-backend`) |
@@ -165,8 +167,8 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 
 Built-in core plugins are activated through the bootstrap host core catalog and
 profile bundles. `:core-base` composes the default storage, session,
-persistence, security, execution, context, tool, agent, and model gateway
-plugins; `:core-tools`, `:core-execution`, `:core-context`, `:core-storage`,
+persistence, security, execution, context, tool, credential provider, agent,
+and model gateway plugins; `:core-tools`, `:core-execution`, `:core-context`, `:core-storage`,
 `:core-integrations`, `:core-observability`, `:core-skills`,
 `:core-orchestration`, and `:core-providers` provide additive bundles that can
 be selected alongside `:core-base`. Rows can be disabled or replaced with
@@ -175,7 +177,7 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
 The core catalog contains 44 built-in descriptors and the service contract
-inventory contains 55 contracts (55 active, 0 reserved, 0 planned), including
+inventory contains 56 contracts (56 active, 0 reserved, 0 planned), including
 23 protected contracts (security, policy, approval, capability, audit,
 execution service, execution usage ledger, execution backend providers, and
 session/persistence). Plugin scopes dispose backend registrations and service publications on stop/rollback; health and
@@ -260,8 +262,8 @@ constructors.
   service-contract fields;
 - `context-get`/`context-has-p`/`context-set`/`context-remove` operations on
   context keys outside the reviewed non-service allowlist (diagnostics,
-  credential provider, approval/question hooks, security governance hooks,
-  browser and computer-use adapters) and dynamic context keys
+  approval/question hooks, security governance hooks, browser and
+  computer-use adapters) and dynamic context keys
   outside `src/kernel/context.lisp`
   (`:context-key-bypasses-service-registry`). Service consumers must use
   `context-resolve-service` or a domain service helper; registry-bound

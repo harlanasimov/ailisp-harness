@@ -111,7 +111,7 @@ contracts, not direct package wiring.
 | L1 Shared contracts | `ailh-telemetry` | `src/foundation/telemetry/`, `ailh-foundation.asd` | Telemetry context, records, metrics, logs, and collector protocols |
 | L1 Shared contracts | `ailh-transport` | `src/foundation/transport/`, `ailh-foundation.asd` | Bounded HTTP/SSE/transport, redaction, and external-I/O primitives |
 | L2 Capability domain | `ailh-llm` | `src/llm/`, `ailh-llm.asd` | Provider-neutral Model Gateway, message IR, streaming, routing, middleware, token/cost accounting; `:core/model-gateway` |
-| L2 Capability domain | `ailh-llm-providers` | `src/llm/providers/`, `ailh-llm-providers.asd` | Concrete DeepSeek and OpenAI-compatible provider plugins (`:provider/deepseek`, `:provider/openai-compatible`) |
+| L2 Capability domain | `ailh-llm-providers` | `src/llm/providers/`, `ailh-llm-providers.asd` | Credential provider core plugin and concrete DeepSeek/OpenAI-compatible provider plugins (`:core/credential-provider`, `:provider/deepseek`, `:provider/openai-compatible`) |
 | L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, audit; `:core/security-manager` |
 | L2 Capability domain | `ailh-execution-core` | `src/execution/core/`, `ailh-execution-core.asd` | Execution service/backend protocols, request/result models, quotas, and security boundary contracts |
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade and local/terminal/browser/computer/worktree backend provider plugins; `:core/execution` |
@@ -235,8 +235,8 @@ replacing it; runtime and scope creation bind contexts to their authoritative
 registries, while temporary agent/service scopes publish scoped overrides into
 an owned registry overlay bound to the scoped context. Missing services fail
 closed. Context keys remain only for reviewed non-service injections such as
-diagnostics, credential providers, approval/question hooks, security
-governance hooks, and browser/computer-use adapters. The
+diagnostics, approval/question hooks, security governance hooks, and
+browser/computer-use adapters. The
 All-Plugin boundary guard rejects unknown contract fields such as a
 reintroduced `:context-key`, context operations outside that reviewed
 non-service allowlist, and dynamic context keys outside
@@ -447,9 +447,13 @@ callers create and install a gateway explicitly with
 `install-default-model-gateway` or `install-model-gateway`.
 
 Concrete providers live in `ailh-llm-providers` as provider plugins
-(`:provider/deepseek`, `:provider/openai-compatible`). They resolve credentials
-only from environment or secret references, normalize HTTP/SSE failures, and
-never leak secrets into diagnostics, events, or session artifacts. Provider
+(`:provider/deepseek`, `:provider/openai-compatible`). Credential resolution is
+an optional `:credential-provider` service served by the built-in
+`:core/credential-provider` plugin; provider plugins resolve it through the
+service registry and fall back to an environment credential provider when the
+service is absent. Credentials are resolved only from environment or secret
+references, providers normalize HTTP/SSE failures, and never leak secrets into
+diagnostics, events, or session artifacts. Provider
 routing aliases, capability requirements, fallback targets, and middleware are
 resolved from effective plugin-row/runtime configuration.
 

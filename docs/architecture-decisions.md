@@ -166,8 +166,8 @@ standalone registry for standalone embedding/test contexts, and
 registry. Kernel and runtime contexts are bound to their registry, agent and
 service scopes publish scoped overrides into owned registry overlays, and
 missing services fail closed. Context keys remain only for reviewed non-service
-injections (diagnostics, credential provider, approval/question hooks, security
-governance hooks, browser/computer-use adapters). The All-Plugin
+injections (diagnostics, approval/question hooks, security governance hooks,
+browser/computer-use adapters). The All-Plugin
 boundary guard rejects unknown service-contract fields such as a reintroduced
 `:context-key`, context operations outside that reviewed allowlist, and dynamic
 context keys outside `src/kernel/context.lisp`.

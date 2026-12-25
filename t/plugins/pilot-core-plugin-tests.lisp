@@ -5,8 +5,9 @@
 (test pilot-core-plugin-catalog-config-specs-and-validation
   (let* ((catalog (ailh-boot:default-core-plugin-catalog))
          (descriptor-ids (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
-    (is (= 43 (length descriptor-ids)))
+    (is (= 44 (length descriptor-ids)))
     (dolist (id '(:core/observability :core/skills
+                  :core/credential-provider
                   :provider/deepseek :provider/openai-compatible))
       (is (member id descriptor-ids :test #'eq)))
     (dolist (bundle '(:core-observability :core-skills :core-orchestration
@@ -20,6 +21,9 @@
             (ailh-boot:core-plugin-catalog-find-descriptor catalog :core/skills))
           (model-descriptor
             (ailh-boot:core-plugin-catalog-find-descriptor catalog :core/model-gateway))
+          (credential-descriptor
+            (ailh-boot:core-plugin-catalog-find-descriptor
+             catalog :core/credential-provider))
           (provider-descriptor
             (ailh-boot:core-plugin-catalog-find-descriptor catalog :provider/deepseek)))
       (is (equal "ailh-observability"
@@ -29,6 +33,12 @@
       (is (equal "ailh-llm"
                  (ailh-kernel:plugin-descriptor-system model-descriptor)))
       (is (equal "ailh-llm-providers"
+                 (ailh-kernel:plugin-descriptor-system credential-descriptor)))
+      (is (equal '(:credential-provider)
+                 (mapcar (lambda (contract) (getf contract :id))
+                         (ailh-kernel:plugin-descriptor-service-contracts
+                          credential-descriptor))))
+      (is (equal "ailh-llm-providers"
                  (ailh-kernel:plugin-descriptor-system provider-descriptor)))
       (is (equal '(:model-gateway :provider-registry)
                  (mapcar (lambda (contract) (getf contract :id))
@@ -36,6 +46,9 @@
                           model-descriptor))))
       (is (equal '((:id :provider-registry :contract-version "1.0"))
                  (ailh-kernel:plugin-descriptor-required-service-injections
+                  provider-descriptor)))
+      (is (equal '((:id :credential-provider :contract-version "1.0"))
+                 (ailh-kernel:plugin-descriptor-optional-service-injections
                   provider-descriptor)))))
   (let ((observability (ailh-observability:make-observability-core-plugin)))
     (is (typep observability 'ailh-observability:observability-plugin))
@@ -61,6 +74,13 @@
                (plugin-config gateway-plugin)))
     (signals invalid-plugin-config-value
       (ailh-llm:make-model-gateway-core-plugin :max-prompt-tokens "many")))
+  (let ((credential-plugin
+          (ailh-llm-providers:make-credential-provider-core-plugin)))
+    (is (typep credential-plugin
+               'ailh-llm-providers:credential-provider-core-plugin))
+    (is (equal '(:credential-provider)
+               (mapcar (lambda (contract) (getf contract :id))
+                       (ailh-kernel:plugin-service-contracts credential-plugin)))))
   (let ((provider-plugin
           (ailh-llm-providers:make-deepseek-provider-plugin)))
     (is (typep provider-plugin 'ailh-llm-providers:deepseek-provider-plugin))
@@ -93,11 +113,14 @@
                           host
                           :bundles '(:core-base :core-observability
                                      :core-skills :core-providers))))
-             (is (= 32 (length loaded)))
+             (is (= 33 (length loaded)))
              (is (member :core/observability
                          (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
                          :test #'eq))
              (is (member :core/skills
+                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
+                         :test #'eq))
+             (is (member :core/credential-provider
                          (mapcar #'ailh-kernel:plugin-descriptor-id loaded)
                          :test #'eq))
              (is (member :provider/deepseek
@@ -114,6 +137,8 @@
                     (service-registry-resolve services :observability-hooks))
                   (skills (service-registry-resolve services :skill-registry))
                   (gateway (service-registry-resolve services :model-gateway))
+                  (credential-provider
+                    (service-registry-resolve services :credential-provider))
                   (providers
                     (service-registry-resolve services :provider-registry)))
              (is (typep observability
@@ -128,6 +153,10 @@
                      (context-resolve-service context :model-gateway)))
              (is (eq gateway (context-model-gateway context)))
              (is (= 3 (length (ailh-llm:model-gateway-middleware gateway))))
+             (is (typep credential-provider
+                        'ailh-llm-providers:environment-credential-provider))
+             (is (eq credential-provider
+                     (context-resolve-service context :credential-provider)))
              (is (typep providers 'ailh-llm:provider-registry))
              (is (eq providers
                      (context-resolve-service context :provider-registry)))
@@ -147,6 +176,7 @@
                             entries)))
                (is (has-data-p :service-id :observability-hooks))
                (is (has-data-p :service-id :skill-registry))
+               (is (has-data-p :service-id :credential-provider))
                (is (has-data-p :plugin-id :core/model-gateway))
                (is (has-data-p :provider-id :deepseek))
                (is (has-data-p :provider-id :openai-compatible))))
@@ -154,11 +184,13 @@
              (ailh-boot:bootstrap-shutdown host)
              (let ((services (kernel-service-registry kernel)))
                (dolist (id '(:observability-hooks :skill-registry
-                             :model-gateway :provider-registry))
+                             :model-gateway :credential-provider
+                             :provider-registry))
                  (is (null (service-registry-find services id)))))
              (is (not (context-service-present-p context :observability-hooks)))
              (is (not (context-service-present-p context :skill-registry)))
              (is (not (context-service-present-p context :model-gateway)))
+             (is (not (context-service-present-p context :credential-provider)))
              (is (not (context-service-present-p context :provider-registry)))
              ))
       (when host

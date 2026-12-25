@@ -6,6 +6,7 @@
                 #:context-get
                 #:context-resolve-service
                 #:context-service-registry
+                #:context-install-service
                 #:context-set
                 #:+diagnostics-context-key+
                 #:diagnostics-sink
@@ -22,6 +23,7 @@
                 #:make-config-spec
                 #:plugin-config-value
                 #:plugin-register-effect
+                #:plugin-provide-service
                 #:current-kernel
                 #:kernel-service-registry
                 #:service-registry-resolve)
@@ -221,9 +223,12 @@
    #:environment-credential-provider-getenv
    #:memory-credential-provider
    #:make-memory-credential-provider
-   #:+credential-provider-context-key+
+   #:+credential-provider-service-contract-version+
    #:install-credential-provider
    #:context-credential-provider
+   #:credential-provider-core-plugin
+   #:make-credential-provider-core-plugin
+   #:credential-provider-plugin-provider
    ;; HTTP transport
    #:make-http-request
    ;; Model capabilities

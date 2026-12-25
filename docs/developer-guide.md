@@ -137,8 +137,8 @@ Important constraints:
   removed and contracts have no `:context-key` field. Do not use
   `context-get`/`context-has-p` for service lookup; context operations are
   limited to the reviewed non-service keys in the boundary guard
-  (diagnostics, credential provider, hooks, and runtime adapters). `make-scope`
-  overlays publish scoped services and bind scoped
+  (diagnostics, hooks, and runtime adapters). `make-scope` overlays publish
+  scoped services and bind scoped
   contexts to the overlay; missing required services fail closed.
 - Do not add reverse dependencies or ASDF cycles. Dependencies and resources
   are injected through contexts and kernel scopes, not hidden mutable globals.

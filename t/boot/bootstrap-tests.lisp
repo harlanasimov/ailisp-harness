@@ -173,7 +173,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 43 (length descriptors)))
+    (is (= 44 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -219,6 +219,7 @@
                  :core/orchestration-scheduler
                  :core/subagent-manager
                  :core/orchestration
+                 :core/credential-provider
                  :provider/deepseek
                  :provider/openai-compatible)
                (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
@@ -236,7 +237,7 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 43 (length (getf report :plugins))))
+    (is (= 44 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
@@ -265,6 +266,7 @@
                  :core/execution
                  :core/tool-registry
                  :core/tool-executor
+                 :core/credential-provider
                  :core/model-gateway
                  :core/agent-registry
                  :core/agent-loop
@@ -384,7 +386,7 @@
                       'ailh-boot:core-plugin-catalog))
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host :bundles '(:core-base))))
-             (is (= 28 (length loaded)))
+             (is (= 29 (length loaded)))
              (is (equal '(:core/prompt-registry
                           :core/workspace-instructions
                           :core/context-budgets
@@ -409,6 +411,7 @@
                           :core/execution
                           :core/tool-registry
                           :core/tool-executor
+                          :core/credential-provider
                           :core/model-gateway
                           :core/agent-registry
                           :core/agent-loop
@@ -490,8 +493,8 @@
         (is (member :hello (getf tree :plugin-ids)))
         (is (member :custom/alternate (getf tree :plugin-ids)))
         (is (not (member :core/model-gateway (getf tree :plugin-ids))))
-        (is (= 28 (length (getf tree :plugin-ids))))
-        (is (= 29 (length rows)))
+        (is (= 29 (length (getf tree :plugin-ids))))
+        (is (= 30 (length rows)))
         (is (getf model :disabled))
         (is (not (getf model :active-p)))
         (is (eq :disabled (getf model :status)))
@@ -519,7 +522,7 @@
         (is (member :extra (mapcar (lambda (row) (getf row :id))
                                    (getf effective :plugins))))
         (let ((dump (ailh-boot:bootstrap-profile-dump resolved)))
-          (is (= 29 (length (getf (getf dump :plugin-tree) :rows))))
+          (is (= 30 (length (getf (getf dump :plugin-tree) :rows))))
           (is (getf (getf dump :plugin-tree) :service-bindings))))
       ;; Unauthorized plugin identity change fails closed with attribution.
       (handler-case
@@ -557,7 +560,7 @@
              :core-catalog
              (ailh-boot:default-core-plugin-catalog))))
       (is (null (ailh-boot:bootstrap-profile-plugin-tree-explicit-p only-model)))
-      (is (= 28 (length (ailh-boot:bootstrap-plugin-tree-rows
+      (is (= 29 (length (ailh-boot:bootstrap-plugin-tree-rows
                          (ailh-boot:bootstrap-profile-plugin-tree only-model))))))
     (let ((profile (merge-pathnames "bundles.sexp" directory)))
       (m24-write-file

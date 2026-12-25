@@ -214,13 +214,29 @@
     (is (string= "Bearer [REDACTED]!" (redact-secret "Bearer abc123!" "abc123")))
     (is (string= "x-[REDACTED]-y" (redact-secrets "x-s1-y" (list nil "s1"))))))
 
-(test providers-credential-context-installation
+(test providers-credential-service-installation
   (let* ((context (make-context))
          (provider (%test-credential-provider)))
     (is (null (context-credential-provider context)))
     (install-credential-provider context provider)
     (is (eq provider (context-credential-provider context)))
-    (is (eq provider (context-get context +credential-provider-context-key+)))))
+    (is (eq provider (context-resolve-service context :credential-provider)))
+    (is (not (context-has-p context :ailh-llm-providers/credential-provider))))
+  (let ((context (make-context)))
+    (ailh-kernel:context-install-service context :credential-provider
+                                         :not-a-provider)
+    (signals credential-provider-unavailable
+      (context-credential-provider context))))
+
+(test provider-plugin-resolves-credential-provider-service
+  (let* ((context (make-context))
+         (memory (%test-credential-provider))
+         (plugin (ailh-llm-providers:make-deepseek-provider-plugin)))
+    (install-credential-provider context memory)
+    (plugin-initialize plugin context)
+    (let ((provider (ailh-llm-providers:provider-adapter-plugin-provider plugin)))
+      (is (typep provider 'deepseek-provider))
+      (is (eq memory (http-provider-credential-provider provider))))))
 
 ;;; Configuration and diagnostics tests
 
@@ -272,6 +288,7 @@
                             :credentials (list (cons "CONFIG_KEY" "context-secret")))))
       (context-set context +diagnostics-context-key+ context-diagnostics)
       (install-credential-provider context context-memory)
+      (install-provider-registry context (make-provider-registry))
       (let ((installed (install-provider-from-config
                         context
                         (list :kind :openai-compatible

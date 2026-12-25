@@ -29,6 +29,7 @@
                        :core/execution
                        :core/tool-registry
                        :core/tool-executor
+                       :core/credential-provider
                        :core/model-gateway
                        :core/agent-registry
                        :core/agent-loop
@@ -115,8 +116,9 @@
                        :core/orchestration)
          :default-enabled-p nil)
    (list :id :core-providers
-         :description "Model gateway and built-in LLM provider plugins."
+         :description "Model gateway, credential provider, and built-in LLM provider plugins."
          :plugin-ids '(:core/model-gateway
+                       :core/credential-provider
                        :provider/deepseek
                        :provider/openai-compatible)
          :default-enabled-p nil)))

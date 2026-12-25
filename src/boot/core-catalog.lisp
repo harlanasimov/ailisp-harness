@@ -444,20 +444,30 @@ the :BUILT-IN source type."
                '((:id :session-persistence :contract-version "1.0"))
                :service-contracts
                '((:id :orchestration-runtime :version "1.0")))
+     (manifest :core/credential-provider
+               "AILH-LLM-PROVIDERS:MAKE-CREDENTIAL-PROVIDER-CORE-PLUGIN"
+               "Built-in core environment credential provider plugin."
+               :system "ailh-llm-providers"
+               :service-contracts
+               '((:id :credential-provider :version "1.0")))
      (manifest :provider/deepseek
                "AILH-LLM-PROVIDERS:MAKE-DEEPSEEK-PROVIDER-PLUGIN"
                "Built-in DeepSeek provider plugin."
                :system "ailh-llm-providers"
                :depends-on '(:core/model-gateway)
                :required-service-injections
-               '((:id :provider-registry :contract-version "1.0")))
+               '((:id :provider-registry :contract-version "1.0"))
+               :optional-service-injections
+               '((:id :credential-provider :contract-version "1.0")))
      (manifest :provider/openai-compatible
                "AILH-LLM-PROVIDERS:MAKE-OPENAI-COMPATIBLE-PROVIDER-PLUGIN"
                "Built-in OpenAI-compatible provider plugin."
                :system "ailh-llm-providers"
                :depends-on '(:core/model-gateway)
                :required-service-injections
-               '((:id :provider-registry :contract-version "1.0"))))))
+               '((:id :provider-registry :contract-version "1.0"))
+               :optional-service-injections
+               '((:id :credential-provider :contract-version "1.0"))))))
 
 (defun %builtin-descriptor-from-manifest (manifest)
   (unless (and (listp manifest) (evenp (length manifest)) manifest)

@@ -174,16 +174,108 @@ label and never a secret value."
               :reason (format nil "Credential provider returned an invalid secret type for ~A."
                               label))))))
 
-(defconstant +credential-provider-context-key+ :ailh-llm-providers/credential-provider
-  "Context key under which a CREDENTIAL-PROVIDER is installed.")
+(defparameter +credential-provider-service-contract-version+ "1.0"
+  "Contract version for the optional :CREDENTIAL-PROVIDER service.")
 
 (defun install-credential-provider (context provider)
-  "Install credential PROVIDER in CONTEXT and return PROVIDER."
+  "Install credential PROVIDER as CONTEXT's :CREDENTIAL-PROVIDER service and return PROVIDER."
   (check-type context context)
   (check-type provider credential-provider)
-  (context-set context +credential-provider-context-key+ provider))
+  (context-install-service context :credential-provider provider)
+  provider)
 
 (defun context-credential-provider (context)
-  "Return the credential provider installed in CONTEXT, or NIL when absent."
+  "Return the :CREDENTIAL-PROVIDER service for CONTEXT, or NIL when absent.
+
+Signals CREDENTIAL-PROVIDER-UNAVAILABLE when the service value does not
+implement CREDENTIAL-PROVIDER."
   (check-type context context)
-  (context-get context +credential-provider-context-key+ nil))
+  (multiple-value-bind (provider found-p)
+      (context-resolve-service context :credential-provider)
+    (cond
+      ((not found-p) nil)
+      ((typep provider 'credential-provider) provider)
+      (t (error 'credential-provider-unavailable
+                :reason (format nil ":CREDENTIAL-PROVIDER must provide a CREDENTIAL-PROVIDER, got ~S."
+                                provider))))))
+
+(defclass credential-provider-core-plugin (plugin)
+  ((supplied-provider :initarg :provider
+                      :initform nil
+                      :reader %credential-provider-plugin-supplied-provider)
+   (provider :initform nil
+             :accessor credential-provider-plugin-provider))
+  (:documentation "Core plugin providing the optional :CREDENTIAL-PROVIDER service.
+
+The plugin publishes an environment credential provider by default, or a
+supplied CREDENTIAL-PROVIDER instance, with scope-owned cleanup. Alternate
+plugins may provide the same service contract and replace credential
+resolution for all provider plugins."))
+
+(defun make-credential-provider-core-plugin
+    (&key (id :core/credential-provider) (version +ailisp-harness-version+)
+          provider)
+  "Create the built-in core credential provider plugin."
+  (when (and provider (not (typep provider 'credential-provider)))
+    (error 'invalid-credential-reference
+           :reason (format nil "Credential provider plugin requires a CREDENTIAL-PROVIDER, got ~S."
+                           provider)))
+  (make-instance 'credential-provider-core-plugin
+                 :id id
+                 :name "Core credential provider plugin"
+                 :version version
+                 :runtime-min-version +ailisp-harness-version+
+                 :manifest-version 1
+                 :provider provider
+                 :service-contracts
+                 (list (list :id :credential-provider
+                             :version +credential-provider-service-contract-version+))))
+
+(defmethod plugin-initialize ((plugin credential-provider-core-plugin) context)
+  (declare (ignore plugin context))
+  nil)
+
+(defmethod plugin-start ((plugin credential-provider-core-plugin) context)
+  (let ((provider (or (credential-provider-plugin-provider plugin)
+                      (%credential-provider-plugin-supplied-provider plugin)
+                      (make-environment-credential-provider))))
+    (unless (typep provider 'credential-provider)
+      (error 'invalid-credential-reference
+             :reason (format nil "Credential provider plugin requires a CREDENTIAL-PROVIDER, got ~S."
+                             provider)))
+    (setf (credential-provider-plugin-provider plugin) provider)
+    (plugin-provide-service :credential-provider
+                            :value provider
+                            :scope :singleton
+                            :contract-version +credential-provider-service-contract-version+)
+    (diagnostics-emit context :info
+                      (format nil "Credential provider core plugin ~S started."
+                              (plugin-id plugin))
+                      :data (list :plugin-id (plugin-id plugin)
+                                  :service-id :credential-provider
+                                  :provider-type (type-of provider)))
+    plugin))
+
+(defmethod plugin-stop ((plugin credential-provider-core-plugin) context)
+  (let ((provider (credential-provider-plugin-provider plugin)))
+    (when provider
+      (diagnostics-emit context :info
+                        (format nil "Credential provider core plugin ~S stopped."
+                                (plugin-id plugin))
+                        :data (list :plugin-id (plugin-id plugin)
+                                    :service-id :credential-provider))))
+  (setf (credential-provider-plugin-provider plugin) nil)
+  plugin)
+
+(defmethod plugin-dispose ((plugin credential-provider-core-plugin) context)
+  (declare (ignore context))
+  (setf (credential-provider-plugin-provider plugin) nil)
+  plugin)
+
+(defmethod plugin-health ((plugin credential-provider-core-plugin) context)
+  (let ((provider (credential-provider-plugin-provider plugin)))
+    (if (and provider
+             (typep provider 'credential-provider)
+             (eq (context-resolve-service context :credential-provider) provider))
+        :healthy
+        :degraded)))

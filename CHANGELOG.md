@@ -40,9 +40,14 @@ AGPL-3.0-only. Detailed release notes live in
   writes an `:ailh-runtime/runtime` context pointer, `context-runtime` is
   removed, and profile/application services resolve `:host/runtime` through the
   bootstrap host (or accept an explicit runtime).
-- Service contract schema no longer carries the `:context-key` field; all 55
-  contract entries were migrated, and reintroduced context-key fields are
-  rejected as unknown contract fields.
+- Credential provider injection is now the optional `:credential-provider`
+  service served by the built-in `:core/credential-provider` plugin; provider
+  plugins and provider config resolve it through the service registry, while
+  the legacy `:ailh-llm-providers/credential-provider` context key and
+  `+credential-provider-context-key+` declaration were removed.
+- Service contract schema no longer carries the `:context-key` field; all
+  service contract entries were migrated, and reintroduced context-key fields
+  are rejected as unknown contract fields.
 - Documentation describes the current All-Plugin architecture directly:
   profiles use `:plugin-bundles`/`:plugins` rows, capability behavior is
   provided by core/provider plugins and versioned service contracts, and

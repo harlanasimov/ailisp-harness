@@ -580,7 +580,7 @@ Profile is a safe S-expression property list (no code execution, unknown/duplica
 
 - Provider plugin rows (`:provider/deepseek` / `:provider/openai-compatible`) under `:plugins` accept the same connection/model/credential keys in row `:config`: `:provider-id`, `:model`, `:base-url`, `:endpoint`, `:credential-env`/`:credential-name`, `:timeout`, `:headers`, `:app-name`/`:app-url`, `:auth-header-name`/`:auth-prefix`, `:default-max-tokens`, `:api-version` (DeepSeek), `:include-stream-usage` (OpenAI-compatible), `:reasoning-effort` (only OpenAI-compatible: `:low`/`:medium`/`:high`) and `:model-capabilities` (`model-capability` or plist/model string list for diagnostic/context capping).
 
-- Raw API key is not accepted; `credential-reference`/`credential-provider`/`transport`/`diagnostics` objects need to be directly passed to the constructor in Lisp.
+- Raw API key is not accepted; provider config accepts credential references only. A custom credential provider can be published as the optional `:credential-provider` service (`:core/credential-provider` provides the default environment provider); explicit constructor arguments remain available for custom `transport`/`diagnostics` objects.
 - Relative paths (session/plugins/workspace/commands/skills/MCP/LSP paths) are resolved relative to the directory where the profile file is located.
 - `:start-plugins t` Calls `kernel-start` after runtime services are resolved so plugins can contribute tools through service registries and kernel scopes.
 - Configure schema and priority: schema registry, verification/normalization/effective dump, profile/patch/bundle/environment/secret reference priority, see [configuration.md](./configuration.md).

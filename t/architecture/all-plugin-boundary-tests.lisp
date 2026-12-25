@@ -87,7 +87,7 @@
     (is (search "Host core plugin exceptions: none" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
-    (is (search "Service contracts: 55 (active=55, reserved=0, planned=0)" output))
+    (is (search "Service contracts: 56 (active=56, reserved=0, planned=0)" output))
     (is (search "Service contract dependency cycles: none" output))
     (is (search "Violations: none" output))
     (is (string= "" error-output))))
@@ -221,6 +221,19 @@
       (is (= 1 code))
       (is (search "context-key-bypasses-service-registry" output))
       (is (search "ailh-runtime/runtime" output))
+      (is (string= "" error-output)))
+    ;; The removed credential-provider context key is rejected as service-like.
+    (%all-plugin-boundary-write-file
+     directory "src/ailh-runtime/consumer.lisp"
+     "(in-package #:ailh-runtime)
+(defun legacy-credential-read (context)
+  (ailh-kernel:context-get context :ailh-llm-providers/credential-provider nil))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "context-key-bypasses-service-registry" output))
+      (is (search "ailh-llm-providers/credential-provider" output))
       (is (string= "" error-output)))
     ;; Reviewed non-service injection keys remain allowed.
     (%all-plugin-boundary-write-file

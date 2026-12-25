@@ -97,10 +97,10 @@
          (agent-manager
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/agent-manager)))
-    (is (= 43 (length descriptor-ids)))
+    (is (= 44 (length descriptor-ids)))
     (dolist (id '(:core/agent-registry :core/agent-loop :core/agent-manager))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 28 (length (getf base :plugin-ids))))
+    (is (= 29 (length (getf base :plugin-ids))))
     (is (equal '(:core/model-gateway :core/agent-registry :core/agent-loop
                  :core/agent-manager)
                (last (getf base :plugin-ids) 4)))

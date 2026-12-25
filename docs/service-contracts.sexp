@@ -642,6 +642,24 @@
    :protected nil
    :permissions ()
    :notes "Provider registration/selection contract served by the built-in :core/model-gateway plugin; concrete provider plugins consume ailh-llm only.")
+  (:id :credential-provider
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-llm-providers"
+   :interface-system "ailh-llm-providers"
+   :implementation-systems ()
+   :provider-plugin :core/credential-provider
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Optional credential provider service served by the built-in :core/credential-provider plugin; provider plugins and provider config resolve it through the service registry and fall back to an environment credential provider when absent.")
   (:id :agent-registry
    :contract-version "1.0"
    :status :active

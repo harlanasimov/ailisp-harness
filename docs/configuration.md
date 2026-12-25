@@ -134,12 +134,12 @@ explicit tree are discovered from the default per-user plugin store
 - `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
-  applied. Built-in bundles are `:core-base` (default twenty-eight core rows,
+  applied. Built-in bundles are `:core-base` (default twenty-nine core rows,
   including prompt/workspace/context-budget/context-compaction/context-controller
   rows, content/attachment/session/persistence core and memory-provider rows,
   protected security, execution usage-ledger, execution-service and execution
-  backend provider rows, advanced execution, tool registry/executor, model
-  gateway, and agent registry/loop/manager rows), `:core-context` (nine
+  backend provider rows, advanced execution, tool registry/executor,
+  credential provider, model gateway, and agent registry/loop/manager rows), `:core-context` (nine
   prompt/context/content/attachment rows), `:core-storage`
   (`:core/content-store`, `:core/attachment-store`, `:core/session`,
   `:core/persistence` plus memory providers), `:core-tools` (security, ledger,
@@ -151,7 +151,8 @@ explicit tree are discovered from the default per-user plugin store
   `:core-orchestration` (eleven rows: security, execution ledger/service, tool
   registry/executor, agent loop, skills, workflow, scheduler, subagent manager,
   and orchestration runtime), and `:core-providers` (`:core/model-gateway`,
-  `:provider/deepseek`, `:provider/openai-compatible`). Selecting `:core-providers` or
+  `:core/credential-provider`, `:provider/deepseek`,
+  `:provider/openai-compatible`). Selecting `:core-providers` or
   `:core-storage` together with `:core-base` merges duplicate rows by plugin
   id. Default storage provider rows use the memory backends; replace them in a
   profile or patch with `:replace t` and an absolute
@@ -227,7 +228,9 @@ explicit tree are discovered from the default per-user plugin store
   accepts `:name`, token/timeout limits, and boolean middleware toggles;
   `:provider/deepseek` and `:provider/openai-compatible` accept provider
   connection/model/credential-environment keys (never raw secrets) plus
-  `:model-capabilities` when overriding model capabilities. Context
+  `:model-capabilities` when overriding model capabilities; they optionally
+  inject the `:credential-provider` service when `:core/credential-provider`
+  or a replacement credential provider is active. Context
   core plugins validate config through shared specs: `:core/workspace-instructions`
   accepts `:root`, `:directory`, `:filenames`, `:max-file-bytes`,
   `:max-total-bytes`, and `:role`; `:core/context-budgets` accepts

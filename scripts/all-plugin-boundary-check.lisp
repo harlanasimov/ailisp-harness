@@ -886,12 +886,11 @@ through versioned service contracts.")
 ;;;
 ;;; The service registry is the only authoritative service source. Service
 ;;; context keys are removed; context operations may only use a small reviewed
-;;; allowlist of non-service injection keys (diagnostics, credentials, and
-;;; hook/config injections).
+;;; allowlist of non-service injection keys (diagnostics and hook/config
+;;; injections).
 
 (defparameter *allowed-context-operation-keys*
   '("ailh-kernel/diagnostics"
-    "ailh-llm-providers/credential-provider"
     "approval-hook"
     "question-hook"
     "security-governance-hooks"

@@ -28,8 +28,7 @@ and removed or restored when the plugin scope is disposed."))
 
 (defun %provider-plugin-make-provider (plugin context config)
   (declare (ignore plugin))
-  (let ((credential-provider
-          (context-get context +credential-provider-context-key+ nil))
+  (let ((credential-provider (context-credential-provider context))
         (diagnostics (context-get context +diagnostics-context-key+ nil)))
     (apply #'make-provider-from-config
            config
@@ -262,6 +261,10 @@ and removed or restored when the plugin scope is disposed."))
                  :service-contracts nil
                  :required-service-injections
                  (list (list :id :provider-registry :contract-version "1.0"))
+                 :optional-service-injections
+                 (list (list :id :credential-provider
+                             :contract-version
+                             +credential-provider-service-contract-version+))
                  :config
                  (append
                   (when provider-id-supplied-p (list :provider-id provider-id))
@@ -306,6 +309,10 @@ and removed or restored when the plugin scope is disposed."))
                  :service-contracts nil
                  :required-service-injections
                  (list (list :id :provider-registry :contract-version "1.0"))
+                 :optional-service-injections
+                 (list (list :id :credential-provider
+                             :contract-version
+                             +credential-provider-service-contract-version+))
                  :config
                  (append
                   (when provider-id-supplied-p (list :provider-id provider-id))

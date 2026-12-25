@@ -377,7 +377,9 @@
                 #:make-environment-credential-reference #:environment-credential-reference-variable
                 #:make-named-credential-reference #:credential-provider #:credential-provider-resolve
                 #:resolve-credential #:make-environment-credential-provider #:make-memory-credential-provider
-                #:+credential-provider-context-key+ #:install-credential-provider #:context-credential-provider
+                #:+credential-provider-service-contract-version+ #:install-credential-provider #:context-credential-provider
+                #:credential-provider-core-plugin #:make-credential-provider-core-plugin
+                #:credential-provider-plugin-provider
                 #:make-http-request #:deepseek-default-model-capabilities #:provider-diagnostics
                 #:http-provider-base-url #:http-provider-model #:http-provider-credential-reference
                 #:http-provider-credential-provider #:http-provider-attribution-headers #:http-provider-diagnostics
