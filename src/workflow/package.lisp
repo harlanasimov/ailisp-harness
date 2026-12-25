@@ -17,11 +17,7 @@
                 #:plugin-register-effect
                 #:plugin-provide-service
                 #:diagnostics-emit
-                #:context
-                #:context-get
-                #:context-set
-                #:context-remove
-                #:context-has-p)
+                #:context)
   (:import-from #:ailh-definition-registry
                 #:+definition-default-version+
                 #:definition-descriptor-of

@@ -264,7 +264,7 @@ constructors.
 - reintroduced service contract `:context-key` fields, rejected as unknown
   service-contract fields;
 - `context-get`/`context-has-p`/`context-set`/`context-remove` operations on
-  context keys outside the reviewed non-service allowlist (diagnostics only)
+  context keys outside the reviewed infrastructure allowlist (diagnostics sink only)
   and dynamic context keys outside `src/kernel/context.lisp`
   (`:context-key-bypasses-service-registry`). Approval/question hooks,
   security governance hooks, and browser/computer-use adapters are injected

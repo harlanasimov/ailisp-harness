@@ -258,7 +258,25 @@
         (is (search "context-key-bypasses-service-registry" output))
         (is (search (string-downcase (symbol-name key)) output))
         (is (string= "" error-output))))
-    ;; The reviewed diagnostics injection key remains allowed.
+    ;; Arbitrary non-infrastructure injection keys are rejected.
+    (%all-plugin-boundary-write-file
+     directory "src/ailh-runtime/consumer.lisp"
+     "(in-package #:ailh-runtime)
+(defun ok () t)
+")
+    (%all-plugin-boundary-write-file
+     directory "src/ailh-runtime/plugin.lisp"
+     "(in-package #:ailh-runtime)
+(defun arbitrary-injection-read (context)
+  (ailh-kernel:context-get context :custom-injection nil))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "context-key-bypasses-service-registry" output))
+      (is (search "custom-injection" output))
+      (is (string= "" error-output)))
+    ;; The infrastructure diagnostics injection key remains allowed.
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/consumer.lisp"
      "(in-package #:ailh-runtime)

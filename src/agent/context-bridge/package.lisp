@@ -19,11 +19,7 @@
                 #:current-kernel
                 #:kernel-service-registry
                 #:service-registry-resolve
-                #:context
-                #:context-get
-                #:context-set
-                #:context-remove
-                #:context-has-p)
+                #:context)
   (:import-from #:ailh-agent-protocol
                 #:agent-runtime-log-events
                 #:agent-runtime-log-model-messages

@@ -887,11 +887,12 @@ through versioned service contracts.")
 ;;; The service registry is the only authoritative service source. Service
 ;;; context keys are removed; hook and adapter injections use plugin
 ;;; construction/config or service resolution. Context operations may only use
-;;; the reviewed diagnostics injection key.
+;;; the closed infrastructure allowlist, currently the kernel diagnostics sink
+;;; injection key.
 
-(defparameter *allowed-context-operation-keys*
+(defparameter *allowed-infrastructure-context-keys*
   '("ailh-kernel/diagnostics")
-  "Reviewed non-service context keys permitted in production source.")
+  "Infrastructure context keys permitted in production source.")
 
 (defun %normalize-context-key-name (value)
   (let* ((raw (cond
@@ -943,7 +944,7 @@ through versioned service contracts.")
 
 (defun %context-operation-allowed-p (key-name)
   (and key-name
-       (member key-name *allowed-context-operation-keys* :test #'string=)))
+       (member key-name *allowed-infrastructure-context-keys* :test #'string=)))
 
 (defun %source-package-symbol-char-p (character)
   (or (alphanumericp character)
@@ -1035,7 +1036,7 @@ through versioned service contracts.")
                                   :from-role :context-operation
                                   :to-role :service-key
                                   :detail
-                                  (format nil "~A uses a dynamic context key outside kernel/context.lisp; use a reviewed non-service key or the service registry"
+                                  (format nil "~A uses a dynamic context key outside kernel/context.lisp; use a permitted infrastructure key or the service registry"
                                           operation))
                             violations))
                      ((not (%context-operation-allowed-p key-name))
@@ -1045,7 +1046,7 @@ through versioned service contracts.")
                                   :from-role :context-operation
                                   :to-role :service-key
                                   :detail
-                                  (format nil "~A on non-allowlisted context key ~A; services must resolve through the service registry"
+                                  (format nil "~A on non-allowlisted context key ~A; only infrastructure keys are permitted, and services must resolve through the service registry"
                                           operation key-name))
                             violations)))))))))))
     (sort (remove-duplicates violations :test #'equal)

@@ -136,7 +136,7 @@ Important constraints:
   (`context-resolve-service` or a domain helper); service context keys are
   removed and contracts have no `:context-key` field. Do not use
   `context-get`/`context-has-p` for service lookup; context operations are
-  limited to the reviewed diagnostics non-service key in the boundary guard.
+  limited to the reviewed diagnostics infrastructure key in the boundary guard.
   Approval/question/security-governance hooks inject through core plugin
   construction/config, and browser/computer-use adapters inject through
   `make-execution-core-plugin` or the optional adapter provider plugins.

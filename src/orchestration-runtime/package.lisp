@@ -39,12 +39,8 @@
   (:import-from #:ailh-kernel
                 #:+ailisp-harness-version+
                 #:context
-                #:context-get
                 #:context-resolve-service
                 #:context-install-service
-                #:context-set
-                #:context-remove
-                #:context-has-p
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec

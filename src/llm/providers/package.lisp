@@ -7,7 +7,6 @@
                 #:context-resolve-service
                 #:context-service-registry
                 #:context-install-service
-                #:context-set
                 #:+diagnostics-context-key+
                 #:diagnostics-sink
                 #:diagnostics-write

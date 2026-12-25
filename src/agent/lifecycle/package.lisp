@@ -13,10 +13,6 @@
                 #:make-scope
                 #:scope-disposed-p
                 #:scope-dispose
-                #:context-get
-                #:context-set
-                #:context-remove
-                #:context-has-p
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec

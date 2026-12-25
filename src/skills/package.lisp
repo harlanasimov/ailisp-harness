@@ -5,12 +5,8 @@
                 #:+ailisp-harness-version+
                 #:plugin-id
                 #:context
-                #:context-get
                 #:context-resolve-service
                 #:context-install-service
-                #:context-set
-                #:context-remove
-                #:context-has-p
                 #:plugin
                 #:plugin-config-spec
                 #:plugin-initialize

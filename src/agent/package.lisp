@@ -5,10 +5,6 @@
                 #:+ailisp-harness-version+
                 #:harness-error
                 #:context
-                #:context-get
-                #:context-set
-                #:context-remove
-                #:context-has-p
                 #:context-dispose
                 #:context-disposed-p
                 #:scope

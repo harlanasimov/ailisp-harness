@@ -4,10 +4,8 @@
                 #:+ailisp-harness-version+
                 #:harness-error
                 #:context
-                #:context-get
                 #:context-resolve-service
                 #:context-install-service
-                #:context-set
                 #:scope
                 #:scope-find
                 #:scope-effective-entries
@@ -30,8 +28,6 @@
                 #:kernel-service-registry
                 #:service-registry-resolve
                 #:kernel-root-scope
-                #:context-remove
-                #:context-has-p
                 #:plugin-contribution-validation-error)
   (:import-from #:ailh-ir
                 #:tool-definition

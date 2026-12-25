@@ -166,7 +166,7 @@ standalone registry for standalone embedding/test contexts, and
 registry. Kernel and runtime contexts are bound to their registry, agent and
 service scopes publish scoped overrides into owned registry overlays, and
 missing services fail closed. Context keys remain only for the reviewed
-non-service diagnostics injection key; approval/question hooks, security
+infrastructure diagnostics injection key; approval/question hooks, security
 governance hooks, and browser/computer-use adapters use plugin
 construction/config injection or optional adapter services. The All-Plugin
 boundary guard rejects unknown service-contract fields such as a reintroduced

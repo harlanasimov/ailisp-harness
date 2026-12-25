@@ -36,6 +36,10 @@ AGPL-3.0-only. Detailed release notes live in
 
 ### Changed
 
+- The All-Plugin context-operation allowlist now retains only the kernel
+  diagnostics infrastructure key, and unused `context-get`/`context-set`/
+  `context-has-p`/`context-remove` imports were removed from production
+  package definitions that no longer perform context operations.
 - Browser/computer-use adapters are now published as optional
   `:browser-adapter`/`:computer-use-adapter` services by the built-in
   `:provider/browser-adapter`/`:provider/computer-use-adapter` plugins and may

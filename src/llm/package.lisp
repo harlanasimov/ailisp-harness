@@ -16,9 +16,6 @@
                 #:context-resolve-service
                 #:context-service-registry
                 #:context-install-service
-                #:context-set
-                #:context-remove
-                #:context-has-p
                 #:plugin
                 #:plugin-config-spec
                 #:plugin-initialize

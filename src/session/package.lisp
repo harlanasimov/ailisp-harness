@@ -5,10 +5,6 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
-                #:context-get
-                #:context-set
-                #:context-remove
-                #:context-has-p
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec
