@@ -2530,8 +2530,9 @@
       (is (search symbol boot-package)
           "boot package must export protected service API ~A" symbol))
     (dolist (service '(":security-manager" ":execution-service"
-                       ":approval-service" ":policy-service"
-                       ":session-persistence"))
+                       ":approval-service" ":security-policy"
+                       ":capability-service" ":audit-service"
+                       ":security-pipeline" ":session-persistence"))
       (is (search service boot-protection)
           "protected service contracts must cover ~A" service))
     (is (search "trusted-plugins" boot-tree))

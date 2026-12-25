@@ -75,14 +75,9 @@ Dependencies are service IDs.
 | `:attachment-store-backend` | `1.0` active | `ailh-content` / `ailh-content` | `:provider/attachment-memory`, `:provider/attachment-file` / — | — / — | No | provider-only replacement contract |
 | `:security-manager` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — / — | Yes (`:security`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
 | `:security-policy` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | — / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` (`C`) |
-| `:policy-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-policy` / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-tools` (`C`) |
-| `:policy` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:policy-service` / — | Yes (`:policy`) | `ailh-execution-core`, `ailh-tools` (`C`) |
 | `:approval-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:approval`) | `ailh-execution-core`, `ailh-tools` (`C`) |
-| `:approval` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:approval-service` / — | Yes (`:approval`) | `ailh-execution-core`, `ailh-tools` (`C`) |
 | `:capability-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
-| `:capability-token` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:capability-service` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
 | `:audit-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
-| `:security-audit` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:audit-service` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
 | `:security-pipeline` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-tools`, `ailh-workflow` (`C`) |
 | `:execution-service` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | `:security-manager`, `:security-pipeline`, `:execution-usage-ledger` / — | Yes (`:execution`) | `ailh-builtins`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools` (`C`) |
 | `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`) |
@@ -162,7 +157,7 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:provider/session-memory`, `:provider/session-file` (`ailh-session`) | `:core-base`, `:core-storage` | `:session-backend-provider` (protected) | `:directory`, `:checksum-p` (file provider only) |
 | `:core/persistence` (`ailh-persistence`) | `:core-base`, `:core-storage` | `:persistence-service` | — (resolves `:persistence-backend-provider`) |
 | `:provider/persistence-memory`, `:provider/persistence-file` (`ailh-persistence`) | `:core-base`, `:core-storage` | `:persistence-backend-provider` (protected) | `:directory` (file provider only) |
-| `:core/security-manager` (`ailh-security`) | `:core-base`, `:core-tools`, `:core-execution` | `:security-manager`, `:security-policy`, `:policy-service`, `:policy`, `:capability-service`, `:capability-token`, `:approval-service`, `:approval`, `:audit-service`, `:security-audit` (protected) | `:manager-name`, `:audit-max-records`, `:approval-policy`, `:approval-timeout` |
+| `:core/security-manager` (`ailh-security`) | `:core-base`, `:core-tools`, `:core-execution` | `:security-manager`, `:security-policy`, `:capability-service`, `:approval-service`, `:audit-service`, `:security-pipeline` (protected) | `:manager-name`, `:audit-max-records`, `:approval-policy`, `:approval-timeout` |
 | `:core/execution-usage-ledger` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-usage-ledger` (protected) | `:limits`, `:default-limits`, `:max-records` |
 | `:core/execution-service` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service` (protected) | `:name`, `:approval-policy`, `:approval-timeout` |
 | `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | corresponding protected `:execution-backend-*` contract | — (required `:execution-service` injection) |
@@ -191,8 +186,8 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 
 <!-- generated-service-contract-summary:start -->
 The core catalog contains 48 built-in descriptors and the service contract
-inventory contains 61 contracts (61 active, 0 reserved, 0 planned), including
-26 protected contracts. The table above and these counts are generated from
+inventory contains 56 contracts (56 active, 0 reserved, 0 planned), including
+21 protected contracts. The table above and these counts are generated from
 `docs/service-contracts.sexp` and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. Plugin scopes dispose backend registrations
 and service publications on stop/rollback; health and structured diagnostics

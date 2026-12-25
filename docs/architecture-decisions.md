@@ -415,3 +415,25 @@ or agent's approval/question policy into other agents and hosts that share that
 executor. Scoped provider services preserve per-agent isolation and match the
 rest of the All-Plugin service model, while keeping explicit standalone helper
 semantics for embedding and test fixtures without allowing runtime drift.
+
+
+## D20 — Keep one canonical ID per security service contract
+
+**Decision.** `:core/security-manager` publishes only the canonical contracts
+`:security-manager`, `:security-policy`, `:capability-service`,
+`:approval-service`, `:audit-service`, and `:security-pipeline`. The redundant
+compatibility aliases `:policy-service`, `:policy`, `:capability-token`,
+`:approval`, and `:security-audit` are removed from the plugin descriptor,
+protected-service registry, catalog, service contract inventory, diagnostics,
+and tests rather than deprecated indefinitely. Protected service checks now
+reject alias IDs and assert they are not published.
+
+**Rationale.** The alias publications all resolved to the same manager, pipeline,
+or audit service objects and existed only as historical naming layers. Keeping
+multiple contracts for one implementation expanded the protected surface,
+confused provider injection/replacement ownership, and made future identity and
+governance contracts harder to reason about. A single versioned canonical ID
+per service gives provider replacement, documentation generation, and external
+plugin authoring one clear contract surface. This is an intentional breaking
+service-ID change documented for the current prototype release; external
+plugins must bind to the canonical IDs.

@@ -31,21 +31,6 @@
          :category :approval
          :permission :approval
          :description "Protected approval coordination contract.")
-   (list :id :approval
-         :contract-version "1.0"
-         :category :approval
-         :permission :approval
-         :description "Protected approval gate contract.")
-   (list :id :policy-service
-         :contract-version "1.0"
-         :category :policy
-         :permission :policy
-         :description "Protected policy evaluation service contract.")
-   (list :id :policy
-         :contract-version "1.0"
-         :category :policy
-         :permission :policy
-         :description "Protected policy contract.")
    (list :id :session-persistence
          :contract-version "1.0"
          :category :session-persistence
@@ -76,21 +61,11 @@
          :category :security
          :permission :security
          :description "Protected capability issuance, delegation, validation, and revocation service contract.")
-   (list :id :capability-token
-         :contract-version "1.0"
-         :category :security
-         :permission :security
-         :description "Protected capability-token validation contract.")
    (list :id :audit-service
          :contract-version "1.0"
          :category :security
          :permission :security
          :description "Protected correlated security audit service contract.")
-   (list :id :security-audit
-         :contract-version "1.0"
-         :category :security
-         :permission :security
-         :description "Protected security audit sink and record contract.")
    (list :id :security-pipeline
          :contract-version "1.0"
          :category :security

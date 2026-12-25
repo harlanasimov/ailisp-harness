@@ -41,9 +41,8 @@
 
 (defun security-assert-clean-services (kernel context)
   (let ((services (ailh-kernel:kernel-service-registry kernel)))
-    (dolist (id '(:security-manager :security-policy :policy-service :policy
-                  :capability-service :capability-token
-                  :approval-service :approval :audit-service :security-audit
+    (dolist (id '(:security-manager :security-policy
+                  :capability-service :approval-service :audit-service
                   :security-pipeline
                   :execution-service :execution-usage-ledger
                   :execution-backend-local-process :execution-backend-terminal
@@ -112,14 +111,9 @@
                  (ailh-kernel:plugin-descriptor-system security)))
     (is (equal '((:id :security-manager :version "1.0")
                  (:id :security-policy :version "1.0")
-                 (:id :policy-service :version "1.0")
-                 (:id :policy :version "1.0")
                  (:id :capability-service :version "1.0")
-                 (:id :capability-token :version "1.0")
                  (:id :approval-service :version "1.0")
-                 (:id :approval :version "1.0")
                  (:id :audit-service :version "1.0")
-                 (:id :security-audit :version "1.0")
                  (:id :security-pipeline :version "1.0"))
                (ailh-kernel:plugin-descriptor-service-contracts security)))
     (dolist (permission '(:security :policy :approval))
@@ -149,11 +143,8 @@
     (is (equal '((:id :execution-backend-local-process :version "1.0"))
                (ailh-kernel:plugin-descriptor-service-contracts local-process)))
     (dolist (contract (list :security-manager :security-policy
-                            :policy-service :policy
-                            :capability-service :capability-token
-                            :approval-service :approval
-                            :audit-service :security-audit
-                            :security-pipeline
+                            :capability-service :approval-service
+                            :audit-service :security-pipeline
                             :execution-service :execution-usage-ledger
                             :execution-backend-local-process
                             :execution-backend-terminal
@@ -163,7 +154,7 @@
                             :browser-adapter :computer-use-adapter))
       (is (ailh-boot:protected-service-p contract)
           "contract ~S must be protected" contract))
-    (is (= 26 (length (ailh-boot:protected-service-contracts))))
+    (is (= 21 (length (ailh-boot:protected-service-contracts))))
     (signals invalid-plugin-config-value
       (ailh-security:make-security-core-plugin :approval-policy :bogus))
     (signals invalid-plugin-config-value
@@ -267,7 +258,7 @@
                        services :approval-service))
                     (audit-service
                       (ailh-kernel:service-registry-resolve
-                       services :security-audit))
+                       services :audit-service))
                     (execution-service
                       (ailh-kernel:service-registry-resolve
                        services :execution-service))
@@ -280,14 +271,17 @@
                (is (typep manager 'ailh-security:security-manager))
                (is (eq manager
                        (context-resolve-service context :security-manager)))
-               (dolist (id '(:security-policy :policy-service :policy
-                             :capability-service :capability-token))
+               (dolist (id '(:security-policy :capability-service))
                  (is (eq manager
                          (ailh-kernel:service-registry-resolve services id))))
+               (dolist (id '(:policy-service :policy :capability-token
+                             :approval :security-audit))
+                 (is (null (ailh-kernel:service-registry-find services id))
+                     "deprecated alias service ~S must not be published" id))
                (is (typep pipeline 'ailh-security:security-decision-pipeline))
                (is (eq pipeline
                        (ailh-kernel:service-registry-resolve
-                        services :approval)))
+                        services :approval-service)))
                (is (eq manager
                        (ailh-security:security-decision-pipeline-security-manager
                         pipeline)))
@@ -740,7 +734,7 @@
       :approval-hook approval-hook
       :governance-hooks (list governance-hook)))
     (ailh-kernel:kernel-start-plugin kernel :test/security-hooks)
-    (let ((pipeline (context-resolve-service context :approval))
+    (let ((pipeline (context-resolve-service context :approval-service))
           (pipeline-service (context-resolve-service context :security-pipeline)))
       (is (eq approval-hook
               (ailh-security:security-decision-pipeline-approval-hook pipeline)))
@@ -1008,7 +1002,7 @@
              :manager manager))
            (kernel-start kernel)
            (let ((audit-service
-                   (context-resolve-service context :security-audit)))
+                 (context-resolve-service context :audit-service)))
              (is (typep (context-resolve-service context :security-pipeline)
                         'ailh-security:security-pipeline-service))
              (event-bus-register
@@ -1111,7 +1105,7 @@
              :id :test/execution-chain-service))
            (kernel-start kernel)
            (let* ((audit-service
-                    (context-resolve-service context :security-audit))
+                    (context-resolve-service context :audit-service))
                   (execution-service
                     (context-resolve-service context :execution-service))
                   (security-pipeline
@@ -1170,7 +1164,7 @@
              :manager manager))
            (kernel-start kernel)
            (let ((audit-service
-                   (context-resolve-service context :security-audit)))
+                   (context-resolve-service context :audit-service)))
              (event-bus-register
               (kernel-event-bus kernel)
               +security-policy-event-type+

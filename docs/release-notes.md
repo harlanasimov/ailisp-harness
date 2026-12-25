@@ -1,5 +1,16 @@
 # Release Notes
 
+## Unreleased
+
+### Breaking changes
+
+- Security service contracts now use one canonical ID per capability:
+  `:security-manager`, `:security-policy`, `:capability-service`,
+  `:approval-service`, `:audit-service`, and `:security-pipeline`. The
+  compatibility aliases `:policy-service`, `:policy`, `:capability-token`,
+  `:approval`, and `:security-audit` are removed from `:core/security-manager`.
+  External plugins and profile service bindings must use the canonical IDs.
+
 ## 0.3.1 — All-Plugin architecture
 
 AILisp Harness is an internal prototype release centered on the All-Plugin

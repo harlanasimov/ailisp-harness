@@ -859,10 +859,9 @@
       (is (find category contracts
                 :key (lambda (contract) (getf contract :category)))
           "Protected service contracts must cover category ~S." category))
-    (dolist (id '(:security-manager :security-policy :policy-service :policy
-                  :approval-service :approval
-                  :capability-service :capability-token
-                  :audit-service :security-audit :security-pipeline
+    (dolist (id '(:security-manager :security-policy
+                  :approval-service :capability-service
+                  :audit-service :security-pipeline
                   :execution-service :execution-usage-ledger
                   :execution-backend-local-process :execution-backend-terminal
                   :execution-backend-browser :execution-backend-computer
@@ -871,6 +870,10 @@
                   :persistence-service))
       (is (ailh-boot:protected-service-p id)
           "Service ~S must be protected." id))
+    (dolist (id '(:policy-service :policy :capability-token
+                  :approval :security-audit))
+      (is (not (ailh-boot:protected-service-p id))
+          "Deprecated alias service ~S must not be protected." id))
     (is (not (ailh-boot:protected-service-p :hello/greeting)))
     (is (null (ailh-boot:protected-service-contract :missing)))
     (is (member :security ailh-boot:+protected-plugin-permissions+))
@@ -887,20 +890,14 @@
                 (ailh-kernel:plugin-descriptor-permissions execution)))
     (is (equal '((:id :security-manager :version "1.0")
                  (:id :security-policy :version "1.0")
-                 (:id :policy-service :version "1.0")
-                 (:id :policy :version "1.0")
                  (:id :capability-service :version "1.0")
-                 (:id :capability-token :version "1.0")
                  (:id :approval-service :version "1.0")
-                 (:id :approval :version "1.0")
                  (:id :audit-service :version "1.0")
-                 (:id :security-audit :version "1.0")
                  (:id :security-pipeline :version "1.0"))
                (ailh-kernel:plugin-descriptor-service-contracts security)))
-    (is (equal '(:security-manager :security-policy :policy-service :policy
-                 :capability-service :capability-token
-                 :approval-service :approval
-                 :audit-service :security-audit :security-pipeline)
+    (is (equal '(:security-manager :security-policy
+                 :capability-service :approval-service
+                 :audit-service :security-pipeline)
                (mapcar (lambda (contract) (getf contract :id))
                        (ailh-boot:plugin-descriptor-protected-services
                         security)))))

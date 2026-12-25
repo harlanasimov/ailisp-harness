@@ -8,9 +8,9 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 
 | Metric | Value |
 | --- | ---: |
-| Inventory contracts | 61 |
-| Core-catalog contract entries | 56 |
-| Protected contracts | 26 |
+| Inventory contracts | 56 |
+| Core-catalog contract entries | 51 |
+| Protected contracts | 21 |
 | Event descriptors | 29 |
 | Key events | 12 |
 | Schema-bearing descriptors | 12 |
@@ -31,14 +31,9 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:attachment-store-backend` | `1.0` | `:active` | `:core-service` | no | `:provider/attachment-memory`, `:provider/attachment-file` | — | — | `ailh-content` / `ailh-content` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:security-manager` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | — | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` |
 | `:security-policy` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | — | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools`, `ailh-workflow` |
-| `:policy-service` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-policy` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-tools` |
-| `:policy` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:policy-service` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-tools` |
 | `:approval-service` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-tools` |
-| `:approval` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:approval-service` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-tools` |
 | `:capability-service` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` |
-| `:capability-token` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:capability-service` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` |
 | `:audit-service` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` |
-| `:security-audit` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:audit-service` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` |
 | `:security-pipeline` | `1.0` | `:active` | `:core-service` | yes | `:core/security-manager` | `:security-manager` | — | `ailh-security` / `ailh-security` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-execution-core`, `ailh-tools`, `ailh-workflow` |
 | `:execution-service` | `1.0` | `:active` | `:core-service` | yes | `:core/execution-service` | `:security-manager`, `:security-pipeline`, `:execution-usage-ledger` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-builtins`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools` |
 | `:execution` | `1.0` | `:active` | `:core-service` | yes | `:core/execution` | `:execution-service`, `:security-manager` | `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-builtins`, `ailh-tools` |

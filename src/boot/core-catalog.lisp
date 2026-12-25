@@ -195,21 +195,16 @@ the :BUILT-IN source type."
                :permissions '(:session-persistence))
      (manifest :core/security-manager
                "AILH-SECURITY:MAKE-SECURITY-CORE-PLUGIN"
-               "Built-in protected core security policy, approval, capability, and audit plugin."
+               "Built-in protected core security policy, approval, capability, audit, and pipeline plugin."
                :system "ailh-security"
                :runtime-config-bindings
                '((:config-key :approval-policy :source :approval-policy))
                :service-contracts
                '((:id :security-manager :version "1.0")
                  (:id :security-policy :version "1.0")
-                 (:id :policy-service :version "1.0")
-                 (:id :policy :version "1.0")
                  (:id :capability-service :version "1.0")
-                 (:id :capability-token :version "1.0")
                  (:id :approval-service :version "1.0")
-                 (:id :approval :version "1.0")
                  (:id :audit-service :version "1.0")
-                 (:id :security-audit :version "1.0")
                  (:id :security-pipeline :version "1.0"))
                :permissions '(:security :policy :approval))
      (manifest :core/execution-usage-ledger

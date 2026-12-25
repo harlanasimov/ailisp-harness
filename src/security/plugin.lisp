@@ -6,16 +6,16 @@
   "Contract version for the :SECURITY-MANAGER service.")
 
 (defparameter +security-policy-service-contract-version+ "1.0"
-  "Contract version for the :SECURITY-POLICY, :POLICY-SERVICE, and :POLICY services.")
+  "Contract version for the canonical :SECURITY-POLICY service.")
 
 (defparameter +approval-service-contract-version+ "1.0"
-  "Contract version for the :APPROVAL-SERVICE and :APPROVAL services.")
+  "Contract version for the canonical :APPROVAL-SERVICE service.")
 
 (defparameter +capability-service-contract-version+ "1.0"
-  "Contract version for the :CAPABILITY-SERVICE and :CAPABILITY-TOKEN services.")
+  "Contract version for the canonical :CAPABILITY-SERVICE service.")
 
 (defparameter +security-audit-service-contract-version+ "1.0"
-  "Contract version for the :AUDIT-SERVICE and :SECURITY-AUDIT services.")
+  "Contract version for the canonical :AUDIT-SERVICE service.")
 
 (defparameter +security-pipeline-service-contract-version+ "1.0"
   "Contract version for the :SECURITY-PIPELINE service.")
@@ -118,13 +118,14 @@ RECORD may be a SECURITY-AUDIT-RECORD or an already-normalized proper list."
                   :accessor security-plugin-approval-hook)
    (governance-hooks :initarg :governance-hooks :initform nil
                      :accessor security-plugin-governance-hooks))
-  (:documentation "Protected core security plugin providing policy, approval,
-capability-token, and audit services.
+  (:documentation "Protected core security plugin providing security-manager,
+security-policy, capability-service, approval-service, audit-service, and
+security-pipeline services.
 
 The plugin creates or reuses a SECURITY-MANAGER, builds a bounded
 SECURITY-AUDIT-SERVICE and SECURITY-DECISION-PIPELINE using explicitly injected
-approval and governance hooks, and publishes all protected security contracts
-with scope-owned cleanup, health, and diagnostics."))
+approval and governance hooks, and publishes the canonical protected security
+contracts with scope-owned cleanup, health, and diagnostics."))
 
 (defmethod plugin-config-spec ((plugin security-core-plugin))
   (declare (ignore plugin))
@@ -167,21 +168,11 @@ with scope-owned cleanup, health, and diagnostics."))
                              :version +security-manager-service-contract-version+)
                        (list :id :security-policy
                              :version +security-policy-service-contract-version+)
-                       (list :id :policy-service
-                             :version +security-policy-service-contract-version+)
-                       (list :id :policy
-                             :version +security-policy-service-contract-version+)
                        (list :id :capability-service
-                             :version +capability-service-contract-version+)
-                       (list :id :capability-token
                              :version +capability-service-contract-version+)
                        (list :id :approval-service
                              :version +approval-service-contract-version+)
-                       (list :id :approval
-                             :version +approval-service-contract-version+)
                        (list :id :audit-service
-                             :version +security-audit-service-contract-version+)
-                       (list :id :security-audit
                              :version +security-audit-service-contract-version+)
                        (list :id :security-pipeline
                              :version +security-pipeline-service-contract-version+))
@@ -254,19 +245,7 @@ with scope-owned cleanup, health, and diagnostics."))
                             :value manager
                             :scope :singleton
                             :contract-version +security-policy-service-contract-version+)
-    (plugin-provide-service :policy-service
-                            :value manager
-                            :scope :singleton
-                            :contract-version +security-policy-service-contract-version+)
-    (plugin-provide-service :policy
-                            :value manager
-                            :scope :singleton
-                            :contract-version +security-policy-service-contract-version+)
     (plugin-provide-service :capability-service
-                            :value manager
-                            :scope :singleton
-                            :contract-version +capability-service-contract-version+)
-    (plugin-provide-service :capability-token
                             :value manager
                             :scope :singleton
                             :contract-version +capability-service-contract-version+)
@@ -274,15 +253,7 @@ with scope-owned cleanup, health, and diagnostics."))
                             :value pipeline
                             :scope :singleton
                             :contract-version +approval-service-contract-version+)
-    (plugin-provide-service :approval
-                            :value pipeline
-                            :scope :singleton
-                            :contract-version +approval-service-contract-version+)
     (plugin-provide-service :audit-service
-                            :value audit-service
-                            :scope :singleton
-                            :contract-version +security-audit-service-contract-version+)
-    (plugin-provide-service :security-audit
                             :value audit-service
                             :scope :singleton
                             :contract-version +security-audit-service-contract-version+)
@@ -297,11 +268,8 @@ with scope-owned cleanup, health, and diagnostics."))
                              (list :plugin-id (plugin-id plugin)
                                    :service-ids
                                    '(:security-manager :security-policy
-                                     :policy-service :policy
-                                     :capability-service :capability-token
-                                     :approval-service :approval
-                                     :audit-service :security-audit
-                                     :security-pipeline)
+                                     :capability-service :approval-service
+                                     :audit-service :security-pipeline)
                                    :manager-name (security-manager-name manager)
                                    :policy-count
                                    (length (security-manager-policies manager))
@@ -324,11 +292,8 @@ with scope-owned cleanup, health, and diagnostics."))
                         :data (list :plugin-id (plugin-id plugin)
                                     :service-ids
                                     '(:security-manager :security-policy
-                                      :policy-service :policy
-                                      :capability-service :capability-token
-                                      :approval-service :approval
-                                      :audit-service :security-audit
-                                      :security-pipeline)
+                                      :capability-service :approval-service
+                                      :audit-service :security-pipeline)
                                     :audit-record-count
                                     (and audit-service
                                          (security-audit-service-count audit-service)))))

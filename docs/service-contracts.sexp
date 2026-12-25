@@ -197,7 +197,7 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:security)
-   :notes "Protected security core plugin manager contract; also exposes policy, approval, capability, and audit services.")
+   :notes "Protected security core plugin manager contract; canonical shared services are :security-manager, :security-policy, :capability-service, :approval-service, :audit-service, and :security-pipeline.")
   (:id :security-policy
    :contract-version "1.0"
    :status :active
@@ -216,43 +216,7 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:policy)
-   :notes "Protected security policy engine contract; exposed by the protected security core plugin.")
-  (:id :policy-service
-   :contract-version "1.0"
-   :status :active
-   :kind :core-service
-   :category :policy
-   :owner-system "ailh-security"
-   :interface-system "ailh-security"
-   :implementation-systems ()
-   :provider-plugin :core/security-manager
-   :required-services (:security-policy)
-   :optional-services ()
-   :consumer-systems ("ailh-execution-core" "ailh-tools")
-   :composition-systems ()
-   :events (:kernel/service-available :kernel/service-unavailable
-            :kernel/service-rebound)
-   :protected t
-   :permissions (:policy)
-   :notes "Protected policy evaluation service contract backed by the security manager.")
-  (:id :policy
-   :contract-version "1.0"
-   :status :active
-   :kind :core-service
-   :category :policy
-   :owner-system "ailh-security"
-   :interface-system "ailh-security"
-   :implementation-systems ()
-   :provider-plugin :core/security-manager
-   :required-services (:policy-service)
-   :optional-services ()
-   :consumer-systems ("ailh-execution-core" "ailh-tools")
-   :composition-systems ()
-   :events (:kernel/service-available :kernel/service-unavailable
-            :kernel/service-rebound)
-   :protected t
-   :permissions (:policy)
-   :notes "Protected policy contract evaluated by the security manager.")
+   :notes "Protected canonical security policy engine contract; exposed by the protected security core plugin.")
   (:id :approval-service
    :contract-version "1.0"
    :status :active
@@ -270,25 +234,7 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:approval)
-   :notes "Protected approval coordination pipeline contract.")
-  (:id :approval
-   :contract-version "1.0"
-   :status :active
-   :kind :core-service
-   :category :approval
-   :owner-system "ailh-security"
-   :interface-system "ailh-security"
-   :implementation-systems ()
-   :provider-plugin :core/security-manager
-   :required-services (:approval-service)
-   :optional-services ()
-   :consumer-systems ("ailh-execution-core" "ailh-tools")
-   :composition-systems ()
-   :events (:kernel/service-available :kernel/service-unavailable
-            :kernel/service-rebound)
-   :protected t
-   :permissions (:approval)
-   :notes "Protected approval gate contract backed by the decision pipeline.")
+   :notes "Protected canonical approval coordination pipeline contract.")
   (:id :capability-service
    :contract-version "1.0"
    :status :active
@@ -306,25 +252,7 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:security)
-   :notes "Protected capability issuance, delegation, validation, and revocation service backed by the security manager.")
-  (:id :capability-token
-   :contract-version "1.0"
-   :status :active
-   :kind :core-service
-   :category :security
-   :owner-system "ailh-security"
-   :interface-system "ailh-security"
-   :implementation-systems ()
-   :provider-plugin :core/security-manager
-   :required-services (:capability-service)
-   :optional-services ()
-   :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
-   :composition-systems ()
-   :events (:kernel/service-available :kernel/service-unavailable
-            :kernel/service-rebound)
-   :protected t
-   :permissions (:security)
-   :notes "Protected capability-token validation contract backed by the security manager.")
+   :notes "Protected canonical capability issuance, delegation, validation, and revocation service backed by the security manager.")
   (:id :audit-service
    :contract-version "1.0"
    :status :active
@@ -342,25 +270,7 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:security)
-   :notes "Protected correlated security audit service and bounded sink contract.")
-  (:id :security-audit
-   :contract-version "1.0"
-   :status :active
-   :kind :core-service
-   :category :security
-   :owner-system "ailh-security"
-   :interface-system "ailh-security"
-   :implementation-systems ()
-   :provider-plugin :core/security-manager
-   :required-services (:audit-service)
-   :optional-services ()
-   :consumer-systems ("ailh-execution-core" "ailh-runtime" "ailh-tools")
-   :composition-systems ()
-   :events (:kernel/service-available :kernel/service-unavailable
-            :kernel/service-rebound)
-   :protected t
-   :permissions (:security)
-   :notes "Protected security audit record/sink contract.")
+   :notes "Protected canonical correlated security audit service and bounded sink contract.")
   (:id :security-pipeline
    :contract-version "1.0"
    :status :active

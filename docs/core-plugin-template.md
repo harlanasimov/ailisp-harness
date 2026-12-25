@@ -43,10 +43,12 @@ auto-registration disabled, so disabling a backend provider makes its
 operations fail closed with `execution-backend-unavailable` instead of
 silently falling back.
 
-The security core plugin publishes policy, approval, capability-token, and
-audit contracts from one protected descriptor with `:security`, `:policy`, and
-`:approval` permissions; external providers of any protected contract require
-explicit profile `:trusted-plugins` authorization.
+The security core plugin publishes the canonical `:security-manager`,
+`:security-policy`, `:capability-service`, `:approval-service`,
+`:audit-service`, and `:security-pipeline` contracts from one protected
+descriptor with `:security`, `:policy`, and `:approval` permissions; deprecated
+alias IDs are not published. External providers of any protected contract
+require explicit profile `:trusted-plugins` authorization.
 
 ### 1.2 Context and system-prompt plugins
 

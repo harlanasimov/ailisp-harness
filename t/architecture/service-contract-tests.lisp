@@ -84,7 +84,7 @@
                      (getf entry :id)
                      (getf entry :contract-version)))))))))
     (let ((protected-contracts (ailh-boot:protected-service-contracts)))
-      (is (= 26 (length protected-contracts)))
+      (is (= 21 (length protected-contracts)))
       (dolist (protected protected-contracts)
         (let ((entry (%service-contract-entry (getf protected :id))))
           (is (not (null entry)) "protected service ~S must be inventoried"

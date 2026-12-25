@@ -616,8 +616,11 @@ service-only fallback for standalone hosts, with no context-key binding.
 
 ### Security, execution, observability, and persistence boundaries
 
-`:core/security-manager` publishes protected security, policy, capability,
-approval, audit, and `:security-pipeline` services; `:core/execution-usage-ledger`
+`:core/security-manager` publishes the protected canonical services
+`:security-manager`, `:security-policy`, `:capability-service`,
+`:approval-service`, `:audit-service`, and `:security-pipeline`; the former
+compatibility aliases (`:policy-service`, `:policy`, `:capability-token`,
+`:approval`, `:security-audit`) are removed and not registered. `:core/execution-usage-ledger`
 records backend usage; `:core/execution-service` provides the guarded execution
 entry point; `:core/execution` and `:provider/execution-*` plugins provide
 execution backends. Security decisions precede execution; execution adapters
