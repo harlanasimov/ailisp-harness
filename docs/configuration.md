@@ -134,11 +134,12 @@ explicit tree are discovered from the default per-user plugin store
 - `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
-  applied. Built-in bundles are `:core-base` (default twenty-nine core rows,
-  including storage core/provider rows, protected security, execution
-  usage-ledger, execution-service, and execution backend provider rows,
-  prompt/workspace/budget/compaction/artifact/context controller rows, and agent
-  registry, loop, and lifecycle manager rows), `:core-context` (ten
+  applied. Built-in bundles are `:core-base` (default twenty-eight core rows,
+  including prompt/workspace/context-budget/context-compaction/context-controller
+  rows, content/attachment/session/persistence core and memory-provider rows,
+  protected security, execution usage-ledger, execution-service and execution
+  backend provider rows, advanced execution, tool registry/executor, model
+  gateway, and agent registry/loop/manager rows), `:core-context` (nine
   prompt/context/content/attachment rows), `:core-storage`
   (`:core/content-store`, `:core/attachment-store`, `:core/session`,
   `:core/persistence` plus memory providers), `:core-tools` (security, ledger,
