@@ -46,6 +46,9 @@ AGPL-3.0-only. Detailed release notes live in
   runtime/profile constructors directly; legacy flat-option capture wrappers
   were removed from the test support layer. Built-in tools services now record
   injected web-search function availability for runtime readiness reports.
+- Subagent session-backend profile mapping moved from `ailh-runtime` to host
+  composition; the reviewed replaceable-constructor allowlist tightened from
+  111 to 88 sites.
 
 ### Verification
 

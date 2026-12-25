@@ -408,7 +408,6 @@
    #:runtime-config-subagent-session-directory
    #:runtime-plugin-skill-layers
    #:runtime-plugin-workflow-directories
-   #:runtime-plugin-subagent-session-backend
    #:make-runtime-mcp-sampling-handler
    ;; M23 orchestration runtime
    #:runtime-skill-catalog

@@ -271,7 +271,9 @@ Explicit row configuration wins over runtime-derived defaults."
     (:core/subagent-manager
      (list :max-active-subagents (runtime-config-subagent-max-active config)
            :max-depth (runtime-config-subagent-max-depth config)
-           :backend (runtime-plugin-subagent-session-backend config)))
+           :backend
+           (compose-host-session-backend
+            (runtime-config-subagent-session-directory config))))
     (:core/mcp
      (when (or provider-id model)
        (let ((handler (make-runtime-mcp-sampling-handler

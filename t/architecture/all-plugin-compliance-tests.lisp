@@ -257,7 +257,6 @@
       "src/content/plugin.lisp")
     ("MAKE-FILE-SESSION-BACKEND"
       "src/application/sessions.lisp"
-      "src/runtime/runtime.lisp"
       "src/session/plugin.lisp")
     ("MAKE-KERNEL"
       "src/boot/bootstrap.lisp")
@@ -274,7 +273,6 @@
       "src/control/host.lisp"
       "src/orchestration/plugin.lisp"
       "src/orchestration/subagent-runtime.lisp"
-      "src/runtime/runtime.lisp"
       "src/session/plugin.lisp")
     ("MAKE-MODEL-GATEWAY"
       "src/llm/gateway-api.lisp"
@@ -379,7 +377,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 90 (length actual)))
+    (is (= 88 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

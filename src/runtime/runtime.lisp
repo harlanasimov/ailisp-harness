@@ -173,11 +173,6 @@
   (check-type config runtime-configuration)
   (copy-list (%runtime-build-workflow-directories config)))
 
-(defun runtime-plugin-subagent-session-backend (config)
-  "Return the runtime-configured subagent session backend for CONFIG."
-  (check-type config runtime-configuration)
-  (%runtime-subagent-session-backend config))
-
 (defun make-runtime-mcp-sampling-handler (context &key provider-id model)
   "Return the runtime MCP sampling handler for CONTEXT/provider/model."
   (check-type context context)
@@ -314,12 +309,6 @@
       (dolist (directory (%runtime-user-config-directories))
         (add (merge-pathnames "workflows/" directory))))
     directories))
-
-(defun %runtime-subagent-session-backend (config)
-  (let ((directory (runtime-config-subagent-session-directory config)))
-    (if directory
-        (make-file-session-backend :directory directory)
-        (make-memory-session-backend))))
 
 (defun %runtime-make-mcp-sampling-handler (context &key provider-id model)
   "Return a provider-backed MCP sampling handler closed over CONTEXT, or NIL."

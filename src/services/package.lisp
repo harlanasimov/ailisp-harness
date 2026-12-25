@@ -129,6 +129,7 @@
                 #:runtime-config-allow-network-p
                 #:runtime-config-subagent-max-active
                 #:runtime-config-subagent-max-depth
+                #:runtime-config-subagent-session-directory
                 #:runtime-config-enabled-tools
                 #:runtime-config-disabled-tools
                 #:runtime-config-terminal
@@ -142,7 +143,6 @@
                 #:runtime-config-attachment-max-total-bytes
                 #:runtime-plugin-skill-layers
                 #:runtime-plugin-workflow-directories
-                #:runtime-plugin-subagent-session-backend
                 #:make-runtime-mcp-sampling-handler
                 #:runtime-budget-registry
                 #:runtime-orchestration

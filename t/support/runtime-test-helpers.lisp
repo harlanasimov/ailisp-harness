@@ -297,7 +297,12 @@ LSP-SERVERS are supplied."
                (when orchestration-p
                  (make-subagent-manager
                   :backend
-                  (ailh-runtime:runtime-plugin-subagent-session-backend config)
+                  (let ((directory
+                          (ailh-runtime:runtime-config-subagent-session-directory
+                           config)))
+                    (if directory
+                        (make-file-session-backend :directory directory)
+                        (make-memory-session-backend)))
                   :max-active-subagents
                   (runtime-config-subagent-max-active config)
                   :max-depth (runtime-config-subagent-max-depth config)))))
