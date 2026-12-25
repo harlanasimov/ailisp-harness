@@ -54,8 +54,6 @@
                 #:message-tool-name)
   (:import-from #:ailh-agent
                 #:agent
-                #:make-agent
-                #:run-agent
                 #:agent-loop
                 #:default-agent-loop
                 #:agent-loop-build-runtime

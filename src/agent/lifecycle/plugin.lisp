@@ -278,6 +278,10 @@ checkpoints, recovery) through the service contract and context binding."))
       (error 'invalid-agent-definition
              :reason (format nil "Agent manager plugin requires an AGENT-MANAGER, got ~S."
                              manager)))
+    (unless (typep (agent-manager-agent-loop manager) 'agent-loop)
+      (error 'invalid-agent-definition
+             :reason (format nil "Agent manager requires an AGENT-LOOP, got ~S."
+                             (agent-manager-agent-loop manager))))
     (unless (and (stringp runtime-id) (plusp (length runtime-id)))
       (error 'invalid-agent-definition
              :reason "Agent manager runtime-id must be a non-empty string."))

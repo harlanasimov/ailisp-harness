@@ -48,8 +48,12 @@
     (apply #'make-subagent arguments)))
 
 (defun make-standalone-agent-manager (&rest arguments)
-  "Test-only convenience supplying explicit standalone manager tool collaborators."
+  "Test-only convenience supplying explicit standalone manager collaborators."
   (let ((arguments (copy-list arguments)))
+    (unless (%standalone-argument-present-p arguments :agent-loop)
+      (setf arguments
+            (append arguments
+                    (list :agent-loop (ailh-agent:make-default-agent-loop)))))
     (unless (%standalone-argument-present-p arguments :tool-registry)
       (setf arguments
             (append arguments

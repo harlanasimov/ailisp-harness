@@ -45,14 +45,18 @@
                              persistence-service)
   "Create an AGENT-MANAGER.
 
-Stores default to the in-memory persistence implementations. When
-PERSISTENCE-SERVICE is supplied its stores are used unless a store argument is
-explicitly provided."
+AGENT-LOOP is required and must be an AGENT-LOOP. Stores default to the
+in-memory persistence implementations. When PERSISTENCE-SERVICE is supplied
+its stores are used unless a store argument is explicitly provided."
   (when (and persistence-service
              (not (typep persistence-service
                          'ailh-persistence:persistence-service)))
     (error 'invalid-agent-definition
            :reason "Persistence service must be NIL or a PERSISTENCE-SERVICE."))
+  (unless (typep agent-loop 'agent-loop)
+    (error 'invalid-agent-definition
+           :reason (format nil "Agent manager requires an AGENT-LOOP, got ~S."
+                           agent-loop)))
   (let* ((effective-checkpoint
            (or checkpoint-store
                (and persistence-service
@@ -77,9 +81,6 @@ explicitly provided."
     (when (and registry (not (typep registry 'agent-registry)))
       (error 'invalid-agent-definition
              :reason "Agent registry must be NIL or an AGENT-REGISTRY."))
-    (when (and agent-loop (not (typep agent-loop 'agent-loop)))
-      (error 'invalid-agent-definition
-             :reason "Agent loop must be NIL or an AGENT-LOOP."))
     (unless (typep effective-checkpoint 'checkpoint-store)
       (error 'invalid-agent-definition
              :reason "Checkpoint store must satisfy CHECKPOINT-STORE."))

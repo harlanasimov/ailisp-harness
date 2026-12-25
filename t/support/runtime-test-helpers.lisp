@@ -267,7 +267,9 @@ LSP-SERVERS are supplied."
                  (make-agent-manager
                   :registry (and (typep registry 'ailh-agent-lifecycle:agent-registry)
                                  registry)
-                  :agent-loop effective-agent-loop
+                  :agent-loop (if (typep effective-agent-loop 'ailh-agent:agent-loop)
+                                  effective-agent-loop
+                                  (ailh-agent:make-default-agent-loop))
                   :tool-registry tool-registry
                   :tool-executor tool-executor
                   :runtime-id (runtime-config-id config)

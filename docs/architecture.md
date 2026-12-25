@@ -445,7 +445,9 @@ turn/step state, bounded model/tool loops, and `:core/agent-loop`.
 `ailh-agent-lifecycle` provides definitions, instances, runs, registry,
 middleware, scheduling, manager, pause/resume, checkpoints, recovery,
 `:core/agent-registry`, and `:core/agent-manager`, including per-instance
-owned scopes/contexts and disposal. `ailh-agent-protocol` defines the stable
+owned scopes/contexts and disposal. Lifecycle build and run paths require the
+manager's injected `AGENT-LOOP` and fail closed without it; there is no direct
+`make-agent`/`run-agent` fallback. `ailh-agent-protocol` defines the stable
 consumer-facing protocol surface.
 
 `ailh-context` and `ailh-context-bridge` provide prompt sections, workspace

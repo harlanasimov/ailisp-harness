@@ -115,16 +115,29 @@
                  run (car agent-holder)
                  :extra (list :checkpoint-info (%copy-data info)))))))
 
+(defun %agent-manager-agent-loop-or-error (manager)
+  (unless (typep manager 'agent-manager)
+    (error 'invalid-agent-definition
+           :reason (format nil "Agent lifecycle requires an AGENT-MANAGER, got ~S."
+                           manager)))
+  (let ((loop (agent-manager-agent-loop manager)))
+    (unless (typep loop 'agent-loop)
+      (error 'invalid-agent-definition
+             :reason (format nil "Agent manager requires an AGENT-LOOP, got ~S."
+                             loop)))
+    loop))
+
 (defun agent-lifecycle-build-agent (manager instance run
                                   &key prompt event-log messages
                                     provider-id model system-prompt max-turns hooks
                                     pause-check checkpoint-function)
   "Build the default runtime for INSTANCE and RUN.
 
-Uses MANAGER's :AGENT-LOOP service when installed, otherwise builds through
-the default AGENT-LOOP path. MANAGER's explicit tool registry and executor are
-passed to the constructed runtime."
-  (let* ((instance-scope (ensure-agent-instance-scope instance))
+Uses MANAGER's required :AGENT-LOOP service; a missing or malformed loop fails
+closed. MANAGER's explicit tool registry and executor are passed to the
+constructed runtime."
+  (let* ((loop (%agent-manager-agent-loop-or-error manager))
+         (instance-scope (ensure-agent-instance-scope instance))
          (instance-context (or (agent-instance-runtime-context instance)
                                (make-context)))
          (definition (agent-instance-definition instance))
@@ -161,20 +174,15 @@ passed to the constructed runtime."
                    :provider-id effective-provider
                    :model effective-model
                    :conversation conversation
-                   :tool-registry (and manager
-                                      (agent-manager-tool-registry manager))
-                   :tool-executor (and manager
-                                      (agent-manager-tool-executor manager))
+                   :tool-registry (agent-manager-tool-registry manager)
+                   :tool-executor (agent-manager-tool-executor manager)
                    :event-log log
                    :max-turns (or max-turns
                                   (max 1 (agent-run-remaining-turns run)))
                    :pause-check pause-check
                    :checkpoint-function checkpoint-function)
-             (when hooks (list :hooks hooks))))
-          (loop (and manager (agent-manager-agent-loop manager))))
-      (if loop
-          (apply #'agent-loop-build-runtime loop arguments)
-          (apply #'make-agent arguments)))))
+             (when hooks (list :hooks hooks)))))
+      (apply #'agent-loop-build-runtime loop arguments))))
 
 (defun %build-run-agent (manager instance run
                          &key prompt event-log messages provider-id model
@@ -186,7 +194,7 @@ passed to the constructed runtime."
          (pause-check (%agent-run-pause-check run))
          (checkpoint-function (%make-checkpoint-function manager run agent-holder))
          (builder (agent-manager-agent-builder manager))
-         (loop (agent-manager-agent-loop manager))
+         (loop (%agent-manager-agent-loop-or-error manager))
          (agent
            (if builder
                (funcall builder
@@ -216,7 +224,7 @@ passed to the constructed runtime."
                 :hooks hooks :pause-check pause-check
                 :checkpoint-function checkpoint-function))))
     (unless (or (typep agent 'agent)
-                (and loop (not (typep loop 'default-agent-loop))))
+                (not (typep loop 'default-agent-loop)))
       (error 'invalid-agent-definition
              :reason (format nil "Agent builder returned ~S, not an AGENT." agent)))
     (when (typep agent 'agent)
@@ -325,21 +333,14 @@ passed to the constructed runtime."
                           :system-prompt system-prompt
                           :max-turns (or max-turns (max 1 (agent-run-remaining-turns run)))
                           :hooks hooks))
-                   (let* ((loop (agent-manager-agent-loop manager))
+                   (let* ((loop (%agent-manager-agent-loop-or-error manager))
                           (result
-                            (if loop
-                                (agent-loop-run
-                                 loop agent
-                                 :max-turns (or max-turns
-                                                (max 1 (agent-run-remaining-turns run)))
-                                 :initial-turn (agent-run-next-turn run)
-                                 :hooks hooks)
-                                (run-agent
-                                 agent
-                                 :max-turns (or max-turns
-                                                (max 1 (agent-run-remaining-turns run)))
-                                 :initial-turn (agent-run-next-turn run)
-                                 :hooks hooks))))
+                            (agent-loop-run
+                             loop agent
+                             :max-turns (or max-turns
+                                            (max 1 (agent-run-remaining-turns run)))
+                             :initial-turn (agent-run-next-turn run)
+                             :hooks hooks)))
                      (%apply-run-result manager run instance agent result)))
                (agent-paused (condition)
                  (declare (ignore condition))

@@ -732,7 +732,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Agent lifecycle service core plugin covering definitions/instances/runs, pause/resume, checkpoints, and recovery; consumes :agent-registry, :agent-loop, :tool-registry, :tool-executor, and optional persistence.")
+   :notes "Agent lifecycle service core plugin covering definitions/instances/runs, pause/resume, checkpoints, and recovery; consumes :agent-registry, :agent-loop, :tool-registry, :tool-executor, and optional persistence. Lifecycle build/run requires the manager's injected AGENT-LOOP and fails closed without it.")
   (:id :context-controller
    :contract-version "1.0"
    :status :active

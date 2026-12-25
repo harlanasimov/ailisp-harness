@@ -110,8 +110,10 @@ changing protocol consumers.
 `:model-gateway`, optionally resolves `:persistence-service`, constructs or
 reuses `agent-manager` with injected registry/loop, and publishes
 `:agent-manager`. Definitions/instances/runs, pause/resume, checkpoint
-creation, and recovery use the lifecycle services; `runtime-create-agent`
-resolves the required `:agent-loop` service and invokes
+creation, and recovery use the lifecycle services; the lifecycle build and run
+paths always use the manager's injected `AGENT-LOOP` and fail closed when it
+is missing instead of calling `make-agent`/`run-agent` directly.
+`runtime-create-agent` resolves the required `:agent-loop` service and invokes
 `agent-loop-build-runtime`, failing closed when the service is absent; the
 context key is retained as an observation binding, not a fallback path.
 

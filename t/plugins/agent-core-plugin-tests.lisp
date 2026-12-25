@@ -155,7 +155,13 @@
     (signals invalid-agent-definition
       (ailh-agent-lifecycle:make-agent-registry-core-plugin :registry 42))
     (signals invalid-agent-definition
-      (ailh-agent-lifecycle:make-agent-manager-core-plugin :manager 42))))
+      (ailh-agent-lifecycle:make-agent-manager-core-plugin :manager 42))
+    (signals invalid-agent-definition
+      (ailh-agent-lifecycle:make-agent-manager))
+    (signals invalid-agent-definition
+      (ailh-agent-lifecycle:make-agent-manager :agent-loop nil))
+    (signals invalid-agent-definition
+      (ailh-agent-lifecycle:make-agent-manager :agent-loop 42))))
 
 (defun agent-core-plugin-fake-tool-call-response ()
   (list :content ""
@@ -611,3 +617,30 @@
       (ignore-errors (kernel-unload-plugin kernel :core/agent-loop))
       (ignore-errors (kernel-unload-plugin kernel :core/agent-registry))
       (ignore-errors (kernel-unload-plugin kernel :core/model-gateway)))))
+
+(test agent-lifecycle-manager-fails-closed-without-agent-loop
+  (let* ((manager (make-standalone-agent-manager :runtime-id "no-loop-test"))
+         (definition
+           (make-agent-definition
+            :id :no-loop-agent
+            :name "No Loop Agent"
+            :version "1.0.0"
+            :instructions "Should fail closed."
+            :model-policy (list :provider-id :fake :model "fake-model")))
+         (instance nil)
+         (run nil))
+    (is (typep (ailh-agent-lifecycle:agent-manager-agent-loop manager)
+               'ailh-agent:agent-loop))
+    (register-managed-agent-definition manager definition)
+    (setf instance
+          (initialize-agent-instance
+           manager
+           (create-agent-instance manager :no-loop-agent
+                                  :id "no-loop-instance")))
+    (setf run (create-agent-run manager instance :run-id "no-loop-run"))
+    (setf (slot-value manager 'ailh-agent:agent-loop) nil)
+    (signals invalid-agent-definition
+      (run-agent-run manager run :prompt "go"))
+    (is (eq :failed (agent-run-status run)))
+    (is (search "AGENT-LOOP"
+                (or (ailh-agent-lifecycle:agent-run-last-error run) "")))))
