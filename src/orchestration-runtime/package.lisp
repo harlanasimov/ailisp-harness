@@ -56,7 +56,8 @@
                 #:diagnostics-emit
                 #:current-kernel
                 #:kernel-service-registry
-                #:service-registry-resolve)
+                #:service-registry-resolve
+                #:plugin-resolve-service)
   (:import-from #:ailh-tools
                 #:make-tool-executor
                 #:make-tool-permission

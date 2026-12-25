@@ -9,18 +9,12 @@
   "Contract version for the :TOOL-EXECUTOR service.")
 
 (defun %tool-plugin-resolve-service (context service-id)
-  (let* ((kernel (current-kernel))
-         (registry (and kernel (kernel-service-registry kernel))))
-    (unless registry
+  (handler-case
+      (plugin-resolve-service service-id :context context)
+    (error (condition)
       (error 'invalid-tool-pipeline
-             :reason (format nil "Tool plugin requires kernel service registry to resolve ~S."
-                             service-id)))
-    (handler-case
-        (service-registry-resolve registry service-id :context context)
-      (error (condition)
-        (error 'invalid-tool-pipeline
-               :reason (format nil "Could not resolve required tool service ~S: ~A"
-                               service-id condition))))))
+             :reason (format nil "Could not resolve required tool service ~S: ~A"
+                             service-id condition)))))
 
 ;;; Tool registry core plugin
 

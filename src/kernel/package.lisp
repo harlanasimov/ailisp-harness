@@ -320,6 +320,20 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-contribute
    #:plugin-contribution-validation-error
    #:plugin-provide-service
+   #:service-handle
+   #:service-handle-p
+   #:service-handle-service-id
+   #:service-handle-contract-version
+   #:service-handle-required-p
+   #:service-handle-owner-plugin-id
+   #:service-handle-available-p
+   #:service-handle-provider-id
+   #:service-handle-resolve
+   #:service-handle-report
+   #:plugin-service-handles
+   #:plugin-service-handle
+   #:current-plugin-service-handle
+   #:plugin-resolve-service
    #:plugin-listen-event
    #:plugin-transaction
    #:plugin-transaction-operation

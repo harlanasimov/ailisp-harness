@@ -15,6 +15,7 @@
                 #:kernel-service-registry
                 #:kernel-event-registry
                 #:service-registry-resolve
+                #:plugin-resolve-service
                 #:event-registry
                 #:dispatch-event
                 #:make-runtime-event

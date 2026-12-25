@@ -24,7 +24,8 @@
                 #:plugin-provide-service
                 #:current-kernel
                 #:kernel-service-registry
-                #:service-registry-resolve)
+                #:service-registry-resolve
+                #:plugin-resolve-service)
   (:import-from #:ailh-json
                 #:json-error
                 #:json-error-message

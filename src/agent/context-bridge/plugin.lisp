@@ -6,18 +6,12 @@
   "Contract version for the :CONTEXT-CONTROLLER service.")
 
 (defun %context-core-plugin-resolve-service (context service-id)
-  (let* ((kernel (current-kernel))
-         (registry (and kernel (kernel-service-registry kernel))))
-    (unless registry
+  (handler-case
+      (plugin-resolve-service service-id :context context)
+    (error (condition)
       (error 'invalid-context-budget
-             :reason (format nil "Context core plugin requires kernel service registry to resolve ~S."
-                             service-id)))
-    (handler-case
-        (service-registry-resolve registry service-id :context context)
-      (error (condition)
-        (error 'invalid-context-budget
-               :reason (format nil "Could not resolve required context service ~S: ~A"
-                               service-id condition))))))
+             :reason (format nil "Could not resolve required context service ~S: ~A"
+                             service-id condition)))))
 
 (defclass context-core-plugin (plugin)
   ((controller :initarg :controller :initform nil

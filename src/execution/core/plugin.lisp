@@ -9,18 +9,12 @@
   "Contract version for the :EXECUTION-USAGE-LEDGER service.")
 
 (defun %execution-plugin-resolve-service (context service-id)
-  (let* ((kernel (current-kernel))
-         (registry (and kernel (kernel-service-registry kernel))))
-    (unless registry
+  (handler-case
+      (plugin-resolve-service service-id :context context)
+    (error (condition)
       (error 'invalid-execution-backend
-             :reason (format nil "Execution plugin requires kernel service registry to resolve ~S."
-                             service-id)))
-    (handler-case
-        (service-registry-resolve registry service-id :context context)
-      (error (condition)
-        (error 'invalid-execution-backend
-               :reason (format nil "Could not resolve required execution service ~S: ~A"
-                               service-id condition))))))
+             :reason (format nil "Could not resolve required execution service ~S: ~A"
+                             service-id condition)))))
 
 (defun %execution-plugin-optional-service (context service-id)
   (let* ((kernel (current-kernel))

@@ -280,3 +280,47 @@
                           :observability-hooks)))))
         (when host
           (ignore-errors (ailh-boot:bootstrap-shutdown host)))))))
+
+(test replacing-model-gateway-provider-rebinds-provider-plugins
+  (let ((kernel (make-kernel)))
+    (unwind-protect
+         (progn
+           (kernel-register-plugin
+            kernel (ailh-llm:make-model-gateway-core-plugin
+                    :id :core/model-gateway))
+           (kernel-register-plugin
+            kernel (ailh-llm-providers:make-deepseek-provider-plugin
+                    :id :provider/deepseek))
+           (kernel-start kernel)
+           (let* ((context (kernel-context kernel))
+                  (old-registry (context-resolve-service
+                                 context :provider-registry))
+                  (old-gateway (context-resolve-service
+                                context :model-gateway))
+                  (replacement
+                    (ailh-llm:make-model-gateway-core-plugin
+                     :id :core/model-gateway
+                     :name "replacement-model-gateway")))
+             (is (not (null (provider-registry-find old-registry :deepseek))))
+             (is (eq replacement
+                     (kernel-replace-plugin kernel
+                                            :core/model-gateway
+                                            replacement)))
+             (let* ((new-registry (context-resolve-service
+                                   context :provider-registry))
+                    (new-gateway (context-resolve-service
+                                  context :model-gateway))
+                    (provider-plugin
+                      (kernel-find-plugin kernel :provider/deepseek)))
+               (is (not (eq old-registry new-registry)))
+               (is (not (eq old-gateway new-gateway)))
+               (is (eq :closed (gateway-state old-gateway)))
+               (is (not (eq :closed (gateway-state new-gateway))))
+               (is (eq new-registry
+                       (ailh-llm:model-gateway-provider-registry
+                        new-gateway)))
+               (is (not (null (provider-registry-find
+                               new-registry :deepseek))))
+               (is (member (plugin-status provider-plugin)
+                           '(:started :degraded))))))
+      (ignore-errors (kernel-stop kernel)))))

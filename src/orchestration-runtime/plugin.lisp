@@ -6,18 +6,12 @@
   (error 'invalid-orchestration-target :reason reason))
 
 (defun %orchestration-runtime-plugin-resolve-service (context service-id)
-  (let* ((kernel (current-kernel))
-         (registry (and kernel (kernel-service-registry kernel))))
-    (unless registry
+  (handler-case
+      (plugin-resolve-service service-id :context context)
+    (error (condition)
       (%orchestration-runtime-plugin-invalid
-       (format nil "Orchestration runtime plugin requires kernel service registry to resolve ~S."
-               service-id)))
-    (handler-case
-        (service-registry-resolve registry service-id :context context)
-      (error (condition)
-        (%orchestration-runtime-plugin-invalid
-         (format nil "Could not resolve required orchestration service ~S: ~A"
-                 service-id condition))))))
+       (format nil "Could not resolve required orchestration service ~S: ~A"
+               service-id condition)))))
 
 (defun %orchestration-runtime-plugin-contribute-tools
     (runtime registry executor)

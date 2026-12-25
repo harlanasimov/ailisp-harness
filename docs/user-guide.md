@@ -973,11 +973,31 @@ degrades without restarting. Duplicate providers signal
 `plugin-service-conflict`; service cycles signal `plugin-service-cycle`.
 Lifecycle observers additionally receive `:waiting`, `:degraded`, and
 `:recovered` events whose `data` identifies missing services or dependencies.
-Replacing or upgrading a provider keeps active consumers running when the
-replacement restores compatible required services and emits typed
-`:kernel/service-rebound` events; otherwise replacement fails explicitly with
-`plugin-service-rebind-error` (wrapped by `plugin-replace-error`) and restores
-the old provider.
+
+For every declared required or optional injection the kernel maintains a
+tracked service handle (`plugin-service-handles`, `plugin-service-handle`,
+`current-plugin-service-handle`). Handles expose the injection id, contract
+version, required flag, owner plugin, live availability, current provider id,
+generation, and resolution count through `service-handle-report`; they never
+cache a service value. Plugins resolve through `service-handle-resolve` or
+`plugin-resolve-service` (with `:optional t` for optional injections), which
+query the current kernel service registry on every call. Plugins that cache
+resolved component references during `plugin-start` must clear them in
+`plugin-stop` so a restart rebinds them; the core security, execution, model
+gateway/provider, tool, context, and orchestration runtime plugins follow this
+contract.
+
+Replacing or upgrading an active provider stops active consumers whose required
+or optional injections reference any changed service contract in reverse start
+order, stops and swaps the provider, starts the replacement, then restarts the
+affected consumers in start order (including transitive service consumers).
+Consumers re-resolve via their handles during restart, so provider replacement
+changes consumer behavior. If required services are not restored, replacement
+fails explicitly with `plugin-service-rebind-error` (wrapped by
+`plugin-replace-error`), stops any replacement-restarted consumers, and
+restores and restarts the old provider and its consumers. Restored replacements
+emit typed `:kernel/service-rebound` events; optional consumers restarted
+without their optional service become `:degraded`.
 
 `make-kernel-snapshot` exposes per-plugin `:waiting-reasons`,
 `:degraded-reasons`, and `:service-providers` diagnostics; `kernel-health-check`

@@ -646,3 +646,71 @@
                (is (= 1 (length (orchestration-plugin-test-run-calls
                                  mock-loop)))))))
       (ignore-errors (ailh-kernel:kernel-stop kernel)))))
+
+(test replacing-orchestration-dependency-provider-rebuilds-runtime
+  (let ((kernel (make-kernel)))
+    (unwind-protect
+         (let* ((old-registry (ailh-tools:make-tool-registry))
+                (old-executor (ailh-tools:make-tool-executor))
+                (old-skill-registry (ailh-skills:make-skill-registry))
+                (old-skill-catalog (ailh-skills:make-skill-catalog))
+                (old-workflow-registry (ailh-workflow:make-workflow-registry))
+                (old-subagent-manager
+                  (ailh-orchestration:make-subagent-manager))
+                (provider
+                  (make-service-activation-plugin
+                   :dependency-provider
+                   :provided-services
+                   `((:id :tool-registry :value ,old-registry)
+                     (:id :tool-executor :value ,old-executor)
+                     (:id :skill-registry :value ,old-skill-registry)
+                     (:id :skill-catalog :value ,old-skill-catalog)
+                     (:id :workflow-registry :value ,old-workflow-registry)
+                     (:id :subagent-manager :value ,old-subagent-manager))))
+                (runtime-plugin
+                  (ailh-orchestration-runtime:make-orchestration-runtime-core-plugin
+                   :id :test/orchestration-runtime))
+                (new-executor (ailh-tools:make-tool-executor))
+                (new-subagent-manager
+                  (ailh-orchestration:make-subagent-manager))
+                (replacement
+                  (make-service-activation-plugin
+                   :dependency-provider
+                   :provided-services
+                   `((:id :tool-registry :value ,old-registry)
+                     (:id :tool-executor :value ,new-executor)
+                     (:id :skill-registry :value ,old-skill-registry)
+                     (:id :skill-catalog :value ,old-skill-catalog)
+                     (:id :workflow-registry :value ,old-workflow-registry)
+                     (:id :subagent-manager :value ,new-subagent-manager)))))
+           (kernel-register-plugin kernel provider)
+           (kernel-register-plugin kernel runtime-plugin)
+           (kernel-start kernel)
+           (let* ((context (kernel-context kernel))
+                  (old-runtime (context-resolve-service
+                                context :orchestration-runtime)))
+             (is (eq old-registry
+                     (ailh-orchestration-runtime:orchestration-runtime-tool-registry
+                      old-runtime)))
+             (is (eq old-executor
+                     (ailh-orchestration-runtime:orchestration-runtime-tool-executor
+                      old-runtime)))
+             (is (eq old-subagent-manager
+                     (ailh-orchestration-runtime:orchestration-runtime-subagent-manager
+                      old-runtime)))
+             (is (eq replacement
+                     (kernel-replace-plugin kernel
+                                            :dependency-provider
+                                            replacement)))
+             (let ((new-runtime (context-resolve-service
+                                 context :orchestration-runtime)))
+               (is (not (eq old-runtime new-runtime)))
+               (is (eq new-executor
+                       (ailh-orchestration-runtime:orchestration-runtime-tool-executor
+                        new-runtime)))
+               (is (eq new-subagent-manager
+                       (ailh-orchestration-runtime:orchestration-runtime-subagent-manager
+                        new-runtime)))
+               (is (member (plugin-status runtime-plugin)
+                           '(:started :degraded))))))
+      (ignore-errors (kernel-stop kernel)))))

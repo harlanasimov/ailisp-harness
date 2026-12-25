@@ -28,6 +28,7 @@
    (:file "plugin")
    (:file "kernel")
    (:file "protected-services")
+   (:file "service-handles")
    (:file "plugin-helpers")
    (:file "transactions")
    (:file "service-diagnostics")

@@ -307,3 +307,37 @@ part of `./scripts/check.sh`.
 descriptors and service contracts prevents hand-maintained inventories, export
 maps, and doc counts from drifting, while keeping key event payloads and
 dispatch semantics verifiable at runtime and in contract tests.
+
+
+## D16 — Make service injection tracked and provider replacement reactive
+
+**Decision.** The kernel materializes a tracked `service-handle` for each
+declared required/optional plugin service injection. Handles are accessible
+through `plugin-service-handles`, `plugin-service-handle`, and
+`current-plugin-service-handle`, and expose the service id, contract version,
+required flag, owner plugin, live availability, current provider id,
+generation, resolution count, and a detached report via
+`service-handle-report`. They do not cache values: `service-handle-resolve`
+and `plugin-resolve-service` resolve through the current kernel service
+registry, support `:optional t` for optional injections, and update tracking
+state from service registry change notifications. Core execution, tool,
+context-controller, model-gateway/provider, and orchestration-runtime plugins
+resolve declared services through these handles and clear start-time cached
+references in `plugin-stop`.
+
+Replacing or upgrading an active provider discovers active consumers of every
+changed service contract (including optional injections and transitive service
+consumers), stops them in reverse start order, stops the old provider, starts
+the replacement, validates required services per consumer, and restarts
+consumers in start order with fresh handle resolution. On any failure, any
+consumers restarted against the replacement are stopped, the old provider and
+all original consumers are restored and restarted, and `plugin-replace-error`
+wraps `plugin-service-rebind-error` when required services are not restored.
+Optional consumers restarted without their optional service become `:degraded`.
+
+**Rationale.** Injection declarations previously gated activation without
+providing a tracked binding, and active provider replacement left consumers
+running with stale component references. Explicit handles make injection
+resolvable and auditable without storing values, while stop/swap/restart
+reactive replacement changes consumer behavior deterministically and preserves
+transactional rollback.

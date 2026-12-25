@@ -47,7 +47,10 @@ Every contract entry in `docs/service-contracts.sexp` has these fields:
 
 Canonical service lifecycle typed events are
 `:kernel/service-available`, `:kernel/service-unavailable`, and
-`:kernel/service-rebound`. Kernel lifecycle observer event types are
+`:kernel/service-rebound`. Active provider replacement stops and restarts
+affected required/optional service consumers around the provider swap; declared
+injections are tracked by kernel service handles that resolve live provider
+values and report provider identity/generation. Kernel lifecycle observer event types are
 `:registered`, `:initialized`, `:waiting`, `:started`, `:degraded`,
 `:stopped`, `:failed`, and `:unregistered`. The reference plugin additionally
 emits `:hello/greet`; see its `plugin.sexp` and README.

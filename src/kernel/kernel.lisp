@@ -33,7 +33,9 @@
    (service-reconcile-active-p :initform nil
                                :accessor %kernel-service-reconcile-active-p)
    (protected-services :initform (make-hash-table :test #'eq)
-                       :reader %kernel-protected-services))
+                       :reader %kernel-protected-services)
+   (service-handles :initform (make-hash-table :test #'eq)
+                    :reader %kernel-service-handles))
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
 (defun make-kernel (&key context observers config)
@@ -207,6 +209,7 @@ started explicitly with KERNEL-START-PLUGIN."
   (%ensure-plugin-status plugin '(:new) 'kernel-register-plugin)
   (when (kernel-find-plugin kernel (plugin-id plugin))
     (error 'duplicate-plugin :plugin-id (plugin-id plugin)))
+  (remhash (plugin-id plugin) (%kernel-service-handles kernel))
   (setf (plugin-status plugin) :registered)
   (setf (%kernel-plugins kernel)
         (append (%kernel-plugins kernel) (list plugin)))
@@ -585,6 +588,7 @@ validate a newly started plugin without rejecting unrelated registered plugins."
          (%request-service-reconciliation ,kernel-var)))))
 
 (defun %handle-service-registry-change (kernel change)
+  (service-handles-registry-changed kernel change)
   (let* ((change-type (getf change :type))
          (event-type (if (eq change-type :registered)
                          :kernel/service-available
@@ -699,121 +703,6 @@ Returns NIL."
              (setf (%kernel-service-reconcile-pending-p kernel) nil)
              (return))))
     (setf (%kernel-service-reconcile-active-p kernel) nil))
-  nil)
-
-(defun %plugin-owned-service-ids (kernel plugin)
-  (let ((registry (kernel-service-registry kernel))
-        (ids '()))
-    (dolist (service-id (service-registry-ids registry) (nreverse ids))
-      (let ((definition (service-registry-find registry service-id)))
-        (when (and definition
-                   (eq (service-definition-owner definition) (plugin-id plugin)))
-          (push service-id ids))))))
-
-(defun %plugin-requires-any-service-p (plugin service-ids)
-  (some (lambda (entry)
-          (member (getf entry :id) service-ids :test #'eq))
-        (plugin-required-service-injections plugin)))
-
-(defun %service-dependent-plugins (kernel plugin)
-  (let ((seen '())
-        (queue (list plugin))
-        (dependents '()))
-    (loop while queue
-          do (let* ((current (pop queue))
-                    (service-ids (%plugin-owned-service-ids kernel current)))
-               (when service-ids
-                 (dolist (candidate (%kernel-plugins kernel))
-                   (when (and (not (eq candidate plugin))
-                              (not (member candidate seen :test #'eq))
-                              (%plugin-active-status-p (plugin-status candidate))
-                              (%plugin-requires-any-service-p candidate service-ids))
-                     (push candidate seen)
-                     (push candidate dependents)
-                     (push candidate queue))))))
-    (let ((order (%kernel-start-order kernel)))
-      (sort dependents #'>
-            :key (lambda (plugin)
-                   (or (position plugin order :test #'eq) -1))))))
-
-(defun %restart-stopped-service-dependents (kernel stopped-plugins original-order)
-  (dolist (plugin (reverse stopped-plugins))
-    (when (eq (plugin-status plugin) :stopped)
-      (handler-case
-          (%with-service-reconcile-suppressed (kernel)
-            (%call-plugin-initialize kernel plugin)
-            (%call-plugin-start kernel plugin))
-        (error (condition)
-          (diagnostics-emit
-           (kernel-context kernel)
-           :error
-           (format nil "Plugin ~S rollback restart failed: ~A"
-                   (plugin-id plugin) condition)
-           :data (list :plugin-id (plugin-id plugin)
-                       :condition condition))))))
-  (setf (%kernel-start-order kernel)
-        (remove-if-not (lambda (plugin)
-                         (%plugin-active-status-p (plugin-status plugin)))
-                       original-order)))
-
-(defun %call-plugin-stop-with-service-dependents (kernel plugin)
-  (let* ((context (kernel-context kernel))
-         (context-snapshot (%snapshot-context context))
-         (original-order (%kernel-start-order kernel))
-         (dependents (%service-dependent-plugins kernel plugin))
-         (records (mapcar (lambda (dependent)
-                            (cons dependent (plugin-status dependent)))
-                          dependents))
-         (stopped '()))
-    (handler-case
-        (progn
-          (dolist (dependent dependents)
-            (%with-service-reconcile-suppressed (kernel)
-              (%call-plugin-stop kernel dependent))
-            (push dependent stopped))
-          (%with-service-reconcile-suppressed (kernel)
-            (%call-plugin-stop kernel plugin))
-          (list :service-records records
-                :original-start-order original-order))
-      (error (condition)
-        (%restart-stopped-service-dependents kernel stopped original-order)
-        (%restore-context context context-snapshot)
-        (error condition)))))
-
-(defun %finalize-service-dependent-stops (kernel plugin stop-info)
-  (let* ((records (getf stop-info :service-records))
-         (original-order (getf stop-info :original-start-order))
-         (removed (cons plugin (mapcar #'car records))))
-    (setf (%kernel-start-order kernel)
-          (remove-if (lambda (candidate)
-                       (member candidate removed :test #'eq))
-                     original-order))
-    (dolist (record records)
-      (let ((consumer (car record)))
-        (when (eq (plugin-status consumer) :stopped)
-          (let ((missing (%plugin-missing-required-services kernel consumer)))
-            (if missing
-                (%set-plugin-waiting
-                 kernel consumer
-                 :data (list :missing-required-services (copy-tree missing)
-                             :reason :provider-stopped)
-                 :emit t)
-                (handler-case
-                    (progn
-                      (%with-service-reconcile-suppressed (kernel)
-                        (%call-plugin-initialize kernel consumer)
-                        (%call-plugin-start kernel consumer))
-                      (setf (%kernel-start-order kernel)
-                            (append (%kernel-start-order kernel)
-                                    (list consumer))))
-                  (error (condition)
-                    (diagnostics-emit
-                     (kernel-context kernel)
-                     :error
-                     (format nil "Plugin ~S restart after provider stop failed: ~A"
-                             (plugin-id consumer) condition)
-                     :data (list :plugin-id (plugin-id consumer)
-                                 :condition condition))))))))))
   nil)
 
 (defun %dispose-plugin-scope-after-failed-stop (kernel plugin)

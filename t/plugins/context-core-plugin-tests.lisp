@@ -669,3 +669,49 @@
         (when runtime
           (handler-case (runtime-close runtime) (error () nil)))
         (context-shutdown-host host)))))
+
+(test replacing-context-policy-provider-rebuilds-controller
+  (let ((kernel (make-kernel)))
+    (unwind-protect
+         (progn
+           (dolist (plugin
+                    (list
+                     (ailh-content:make-content-memory-backend-plugin
+                      :id :provider/content-memory)
+                     (ailh-content:make-content-store-core-plugin
+                      :id :core/content-store)
+                     (make-context-budgets-core-plugin
+                      :id :core/context-budgets)
+                     (make-context-compaction-core-plugin
+                      :id :core/context-compaction
+                      :keep-recent-turns 1)
+                     (make-context-core-plugin
+                      :id :core/context
+                      :model "test-model")))
+             (kernel-register-plugin kernel plugin))
+           (kernel-start kernel)
+           (let* ((context (kernel-context kernel))
+                  (old-controller (context-resolve-service
+                                   context :context-controller))
+                  (replacement
+                    (make-context-compaction-core-plugin
+                     :id :core/context-compaction
+                     :keep-recent-turns 4)))
+             (is (= 1
+                    (ailh-context:compaction-policy-keep-recent-turns
+                     (context-governor-compaction-policy old-controller))))
+             (is (eq replacement
+                     (kernel-replace-plugin kernel
+                                            :core/context-compaction
+                                            replacement)))
+             (let ((new-controller (context-resolve-service
+                                    context :context-controller)))
+               (is (not (eq old-controller new-controller)))
+               (is (eq :started
+                       (plugin-status
+                        (kernel-find-plugin kernel :core/context))))
+               (is (= 4
+                      (ailh-context:compaction-policy-keep-recent-turns
+                       (context-governor-compaction-policy
+                        new-controller)))))))
+      (ignore-errors (kernel-stop kernel)))))

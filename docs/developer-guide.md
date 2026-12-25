@@ -325,7 +325,12 @@ preserves module boundaries:
      [Service contract inventory](service-contract-inventory.md), and the
      [All-Plugin system inventory](all-plugin-system-inventory.md).
    - Publish and consume versioned kernel service contracts; use scoped
-     context/lookups for agent/user scopes.
+     context/lookups for agent/user scopes. Resolve declared service injections
+     during lifecycle/use through `plugin-resolve-service` (tracked service
+     handles) or resolve from the current context/service registry; when
+     caching resolved components during `plugin-start`, clear them in
+     `plugin-stop` because active provider replacement stops and restarts
+     affected consumers before reinjecting new providers.
    - Add focused offline tests for config validation, service publication,
      scoped contributions/cleanup, disabled/replaced rows, health/diagnostics,
      and profile boot. Protected services also need fail-closed authorization

@@ -140,3 +140,9 @@ the plugin itself declares in :SERVICE-CONTRACTS."
            "Service ~S is declared in :SERVICE-CONTRACTS and cannot also be injected."
            id))))
     (values required-normalized optional-normalized)))
+
+(defgeneric service-handles-registry-changed (kernel change)
+  (:documentation "Update cached SERVICE-HANDLE state after a kernel service registry change.")
+  (:method ((kernel t) change)
+    (declare (ignore kernel change))
+    nil))

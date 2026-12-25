@@ -19,6 +19,7 @@
                 #:current-kernel
                 #:kernel-service-registry
                 #:service-registry-resolve
+                #:plugin-resolve-service
                 #:context)
   (:import-from #:ailh-agent-protocol
                 #:agent-runtime-log-events

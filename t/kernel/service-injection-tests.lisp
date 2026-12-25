@@ -645,7 +645,8 @@
     (is (eq new-provider (kernel-replace-plugin kernel :provider new-provider)))
     (is (eq :started (plugin-status new-provider)))
     (is (eq :started (plugin-status consumer)))
-    (is (= 0 (service-activation-plugin-stop-attempts consumer)))
+    (is (= 1 (service-activation-plugin-stop-attempts consumer)))
+    (is (= 2 (service-activation-plugin-start-attempts consumer)))
     (is (eq :new (service-registry-resolve
                   (kernel-service-registry kernel) :replace/service)))
     (is (equal '(:provider :consumer)
@@ -701,7 +702,8 @@
     (is (eq old-provider (kernel-find-plugin kernel :provider)))
     (is (eq :started (plugin-status old-provider)))
     (is (eq :started (plugin-status consumer)))
-    (is (= 0 (service-activation-plugin-stop-attempts consumer)))
+    (is (= 1 (service-activation-plugin-stop-attempts consumer)))
+    (is (= 2 (service-activation-plugin-start-attempts consumer)))
     (is (eq :old (service-registry-resolve
                   (kernel-service-registry kernel) :rebind/service)))
     (is (equal '(:provider :consumer)
@@ -740,7 +742,8 @@
             (kernel-upgrade-plugin kernel :provider new-provider)))
     (is (eq :started (plugin-status new-provider)))
     (is (eq :started (plugin-status consumer)))
-    (is (= 0 (service-activation-plugin-stop-attempts consumer)))
+    (is (= 1 (service-activation-plugin-stop-attempts consumer)))
+    (is (= 2 (service-activation-plugin-start-attempts consumer)))
     (is (eq :new (service-registry-resolve
                   (kernel-service-registry kernel) :upgrade/service)))
     (is (eq :upgrade/service (getf (first rebound-events) :service-id)))
@@ -934,3 +937,156 @@
                           :key (lambda (entry) (getf entry :issue)))))
         (is (not (getf doctor :ok)))
         (is (not (null issue)))))))
+
+;;; tracked service handles and reactive provider replacement
+
+(defclass service-caching-consumer-plugin (plugin)
+  ((service-id :initarg :service-id
+               :reader service-caching-consumer-service-id)
+   (optional-p :initarg :optional-p
+               :initform nil
+               :reader service-caching-consumer-optional-p)
+   (events :initarg :events
+           :initform nil
+           :reader service-caching-consumer-events)
+   (cached-value :initform nil
+                 :accessor service-caching-consumer-cached-value)
+   (start-attempts :initform 0
+                   :accessor service-caching-consumer-start-attempts)
+   (stop-attempts :initform 0
+                  :accessor service-caching-consumer-stop-attempts)))
+
+(defun make-service-caching-consumer-plugin (id service-id &key events optional-p)
+  "Create a consumer that resolves and caches SERVICE-ID during plugin-start."
+  (make-instance 'service-caching-consumer-plugin
+                 :id id
+                 :version "0.2.0"
+                 :required-service-injections
+                 (unless optional-p (list service-id))
+                 :optional-service-injections
+                 (when optional-p (list service-id))
+                 :service-id service-id
+                 :optional-p optional-p
+                 :events events))
+
+(defun %service-caching-consumer-record (plugin event)
+  (let ((events (service-caching-consumer-events plugin)))
+    (when events
+      (vector-push-extend (cons (plugin-id plugin) event) events))))
+
+(defmethod plugin-initialize ((plugin service-caching-consumer-plugin) context)
+  (declare (ignore context))
+  (%service-caching-consumer-record plugin :initialize)
+  plugin)
+
+(defmethod plugin-start ((plugin service-caching-consumer-plugin) context)
+  (incf (service-caching-consumer-start-attempts plugin))
+  (setf (service-caching-consumer-cached-value plugin)
+        (plugin-resolve-service
+         (service-caching-consumer-service-id plugin)
+         :context context
+         :optional (service-caching-consumer-optional-p plugin)))
+  (%service-caching-consumer-record plugin :start)
+  plugin)
+
+(defmethod plugin-stop ((plugin service-caching-consumer-plugin) context)
+  (declare (ignore context))
+  (incf (service-caching-consumer-stop-attempts plugin))
+  (setf (service-caching-consumer-cached-value plugin) nil)
+  (%service-caching-consumer-record plugin :stop)
+  plugin)
+
+(test service-handles-track-injections-and-provider-replacement
+  (let* ((events (make-event-log))
+         (kernel (make-kernel))
+         (old-provider (make-service-activation-plugin
+                        :provider
+                        :events events
+                        :provided-services
+                        '((:id :handled/service :value :old)
+                          (:id :handled/optional :value :old-optional))))
+         (consumer (make-service-caching-consumer-plugin
+                    :consumer :handled/service :events events))
+         (new-provider (make-service-activation-plugin
+                        :provider
+                        :events events
+                        :provided-services
+                        '((:id :handled/service :value :new)
+                          (:id :handled/optional :value :new-optional)))))
+    (kernel-register-plugin kernel old-provider)
+    (kernel-register-plugin kernel consumer)
+    (let* ((handles (plugin-service-handles kernel :consumer))
+           (handle (plugin-service-handle kernel :consumer :handled/service)))
+      (is (= 1 (length handles)))
+      (is (eq handle (first handles)))
+      (is (service-handle-p handle))
+      (is (eq :handled/service (service-handle-service-id handle)))
+      (is (string= "1.0" (service-handle-contract-version handle)))
+      (is (service-handle-required-p handle))
+      (is (eq :consumer (service-handle-owner-plugin-id handle)))
+      (is (not (service-handle-available-p handle)))
+      (is (null (service-handle-provider-id handle))))
+    (let ((handle (plugin-service-handle kernel :consumer :handled/service)))
+      (kernel-start kernel)
+      (is (eq :started (plugin-status consumer)))
+      (is (eq :old (service-caching-consumer-cached-value consumer)))
+      (is (service-handle-available-p handle))
+      (is (eq :provider (service-handle-provider-id handle)))
+      (is (eq :old (service-handle-resolve handle)))
+      (let* ((report (service-handle-report handle))
+             (generation (getf report :generation))
+             (resolution-count (getf report :resolution-count))
+             (event-count (length events)))
+        (is (eq new-provider (kernel-replace-plugin kernel :provider new-provider)))
+        (is (eq :started (plugin-status new-provider)))
+        (is (eq :started (plugin-status consumer)))
+        (is (= 2 (service-caching-consumer-start-attempts consumer)))
+        (is (= 1 (service-caching-consumer-stop-attempts consumer)))
+        (is (eq :new (service-caching-consumer-cached-value consumer)))
+        (is (eq :new (service-handle-resolve handle)))
+        (is (eq :provider (service-handle-provider-id handle)))
+        (is (> (getf (service-handle-report handle) :generation) generation))
+        (is (> (getf (service-handle-report handle) :resolution-count)
+               resolution-count))
+        (is (equal '((:consumer . :stop)
+                     (:provider . :stop)
+                     (:provider . :initialize)
+                     (:provider . :start)
+                     (:consumer . :initialize)
+                     (:consumer . :start))
+                   (coerce (subseq events event-count) 'list)))))))
+
+(test optional-service-provider-replacement-reinjects-consumer
+  (let* ((kernel (make-kernel))
+         (old-provider (make-service-activation-plugin
+                        :provider
+                        :provided-services
+                        '((:id :optional/behavior :value :old))))
+         (consumer (make-service-caching-consumer-plugin
+                    :consumer :optional/behavior :optional-p t))
+         (missing-provider (make-service-activation-plugin :provider))
+         (restoring-provider (make-service-activation-plugin
+                              :provider
+                              :provided-services
+                              '((:id :optional/behavior :value :restored)))))
+    (kernel-register-plugin kernel old-provider)
+    (kernel-register-plugin kernel consumer)
+    (kernel-start kernel)
+    (is (eq :started (plugin-status consumer)))
+    (is (eq :old (service-caching-consumer-cached-value consumer)))
+    (let ((handle (plugin-service-handle kernel :consumer :optional/behavior)))
+      (is (not (service-handle-required-p handle)))
+      (is (service-handle-available-p handle)))
+    (is (eq missing-provider
+            (kernel-replace-plugin kernel :provider missing-provider)))
+    (is (eq :degraded (plugin-status consumer)))
+    (is (null (service-caching-consumer-cached-value consumer)))
+    (is (= 2 (service-caching-consumer-start-attempts consumer)))
+    (is (eq restoring-provider
+            (kernel-replace-plugin kernel :provider restoring-provider)))
+    (is (eq :started (plugin-status consumer)))
+    (is (eq :restored (service-caching-consumer-cached-value consumer)))
+    (is (= 3 (service-caching-consumer-start-attempts consumer)))
+    (let ((handle (plugin-service-handle kernel :consumer :optional/behavior)))
+      (is (service-handle-available-p handle))
+      (is (eq :restored (service-handle-resolve handle))))))

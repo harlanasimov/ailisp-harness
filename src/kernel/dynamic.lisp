@@ -148,6 +148,7 @@ and moved to :WAITING before their provider is disposed."
                 (remove plugin (%kernel-plugins kernel) :test #'eq))
           (setf (%kernel-start-order kernel)
                 (remove plugin (%kernel-start-order kernel) :test #'eq))
+          (remhash plugin-id (%kernel-service-handles kernel))
           (setf (plugin-status plugin) :disposed)
           (%emit-event kernel :disposed plugin)
           (when stop-info
@@ -341,6 +342,7 @@ previous active status."
                 (remove plugin (%kernel-plugins kernel) :test #'eq))
           (setf (%kernel-start-order kernel)
                 (remove plugin (%kernel-start-order kernel) :test #'eq))
+          (remhash plugin-id (%kernel-service-handles kernel))
           (setf (plugin-status plugin) :unregistered)
           (%emit-event kernel :unregistered plugin)
           (when stop-info
@@ -355,23 +357,80 @@ previous active status."
                                       :rollback-errors disposal-errors)
           plugin)))))
 
+(defun %restart-replaced-service-consumers (kernel consumers replacement-id)
+  "Restart stopped CONSUMERS against the replacement provider in start order.
+
+Each consumer's required services are validated immediately before its start so
+transitive consumers can see services restored by earlier consumers."
+  (dolist (consumer (reverse consumers))
+    (when (eq (plugin-status consumer) :stopped)
+      (let ((missing (%plugin-missing-required-services kernel consumer)))
+        (when missing
+          (error 'plugin-service-rebind-error
+                 :plugin (kernel-find-plugin kernel replacement-id)
+                 :service-ids (mapcar (lambda (entry) (getf entry :id))
+                                      missing)
+                 :consumer-ids (list (plugin-id consumer))
+                 :reason
+                 (format nil
+                         "Replacement ~S did not restore required services for active consumer ~S."
+                         replacement-id (plugin-id consumer)))))
+      (%with-service-reconcile-suppressed (kernel)
+        (%call-plugin-initialize kernel consumer)
+        (%call-plugin-start kernel consumer))))
+  nil)
+
+(defun %restore-replacement-start-order (kernel original-start-order)
+  (setf (%kernel-start-order kernel)
+        (remove-if-not (lambda (plugin)
+                         (%plugin-active-status-p (plugin-status plugin)))
+                       original-start-order)))
+
+(defun %stop-replacement-service-consumers (kernel consumers)
+  (let ((errors '()))
+    (dolist (consumer consumers)
+      (when (%plugin-active-status-p (plugin-status consumer))
+        (handler-case
+            (%with-service-reconcile-suppressed (kernel)
+              (%call-plugin-stop kernel consumer))
+          (error (condition)
+            (push (list :plugin-id (plugin-id consumer)
+                        :condition condition)
+                  errors)))))
+    (nreverse errors)))
+
 (defun %restart-old-plugin-after-replace (kernel old-plugin context snapshot
-                                          original-plugins original-start-order)
-  "Restore OLD-PLUGIN after a failed replacement. Return rollback errors."
-  (%restore-context context snapshot)
-  (setf (%kernel-plugins kernel) original-plugins)
-  (setf (plugin-status old-plugin) :registered)
-  (handler-case
-      (progn
-        (%call-plugin-initialize kernel old-plugin)
-        (%call-plugin-start kernel old-plugin)
-        (setf (%kernel-start-order kernel) original-start-order)
-        nil)
-    (error (condition)
-      (%restore-context context snapshot)
-      (setf (%kernel-start-order kernel)
-            (remove old-plugin original-start-order :test #'eq))
-      (list condition))))
+                                          original-plugins original-start-order
+                                          &optional stopped-consumers)
+  "Restore OLD-PLUGIN and STOPPED-CONSUMERS after a failed replacement.
+
+Any consumers already restarted against the failed replacement are stopped
+before the old provider and original consumers are restored. Return rollback
+errors."
+  (let ((errors
+          (append (%stop-replacement-service-consumers
+                   kernel stopped-consumers)
+                  nil)))
+    (%restore-context context snapshot)
+    (setf (%kernel-plugins kernel) original-plugins)
+    (setf (plugin-status old-plugin) :registered)
+    (handler-case
+        (progn
+          (%with-service-reconcile-suppressed (kernel)
+            (%call-plugin-initialize kernel old-plugin)
+            (%call-plugin-start kernel old-plugin))
+          (dolist (consumer (reverse stopped-consumers))
+            (unless (eq (plugin-status consumer) :started)
+              (setf (plugin-status consumer) :registered))
+            (%with-service-reconcile-suppressed (kernel)
+              (%call-plugin-initialize kernel consumer)
+              (%call-plugin-start kernel consumer)))
+          (%restore-replacement-start-order kernel original-start-order)
+          (nreverse errors))
+      (error (condition)
+        (%restore-context context snapshot)
+        (%restore-replacement-start-order kernel original-start-order)
+        (nreverse (cons condition errors))))))
 
 (defun kernel-replace-plugin (kernel plugin-id new-plugin)
   "Transactionally replace PLUGIN-ID with NEW-PLUGIN and return NEW-PLUGIN.
@@ -446,16 +505,16 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
                :cause condition)))))
 
 (defun %notify-service-rebindings (kernel old-plugin new-plugin
-                                   old-service-ids consumers)
+                                   changed-service-ids consumers)
   (let ((registry (kernel-service-registry kernel)))
-    (dolist (service-id old-service-ids)
+    (dolist (service-id changed-service-ids)
       (let ((definition (service-registry-find registry service-id)))
         (when (and definition
                    (eq (service-definition-owner definition)
                        (plugin-id new-plugin)))
           (let ((consumer-ids
                   (loop for consumer in consumers
-                        when (%plugin-requires-any-service-p
+                        when (%plugin-injects-any-service-p
                               consumer (list service-id))
                           collect (plugin-id consumer))))
             (when consumer-ids
@@ -470,13 +529,32 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
 
 (defun %replace-active-plugin (kernel plugin-id old-plugin new-plugin
                               context transaction)
-  (let ((snapshot (%snapshot-context context))
-        (original-plugins (%kernel-plugins kernel))
-        (original-start-order (%kernel-start-order kernel))
-        (old-service-ids (%plugin-owned-service-ids kernel old-plugin))
-        (service-consumers (%service-dependent-plugins kernel old-plugin)))
+  (let* ((snapshot (%snapshot-context context))
+         (original-plugins (%kernel-plugins kernel))
+         (original-start-order (%kernel-start-order kernel))
+         (old-service-ids (%plugin-owned-service-ids kernel old-plugin))
+         (changed-service-ids
+           (remove-duplicates
+            (append old-service-ids
+                    (%plugin-provided-service-ids
+                     (plugin-service-contracts old-plugin))
+                    (%plugin-provided-service-ids
+                     (plugin-service-contracts new-plugin)))
+            :test #'eq))
+         (service-consumers
+           (%service-consumer-plugins kernel changed-service-ids
+                                      :include-optional t
+                                      :exclude-plugin old-plugin))
+         (stopped-consumers '()))
     (handler-case
-        (%call-plugin-stop kernel old-plugin)
+        (let ((stop-info
+                (%call-plugin-stop-with-service-dependents
+                 kernel old-plugin
+                 :include-optional t
+                 :consumers service-consumers
+                 :consumers-supplied-p t)))
+          (setf stopped-consumers
+                (mapcar #'car (getf stop-info :service-records))))
       (error (condition)
         (%restore-context context snapshot)
         (%finish-plugin-transaction transaction :failed :condition condition)
@@ -491,36 +569,22 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
     (setf (%kernel-plugins kernel)
           (remove old-plugin (%kernel-plugins kernel) :test #'eq))
     (setf (%kernel-start-order kernel)
-          (remove old-plugin (%kernel-start-order kernel) :test #'eq))
+          (remove-if (lambda (candidate)
+                       (or (eq candidate old-plugin)
+                           (member candidate stopped-consumers :test #'eq)))
+                     original-start-order))
     (setf (plugin-status old-plugin) :unregistered)
     (%emit-event kernel :unregistered old-plugin)
     (handler-case
         (progn
           (kernel-register-plugin kernel new-plugin)
           (kernel-start-plugin kernel plugin-id)
-          (let* ((current-order
-                   (remove new-plugin (%kernel-start-order kernel) :test #'eq))
-                 (position (or (position old-plugin original-start-order
-                                         :test #'eq)
-                               (length current-order)))
-                 (position (min position (length current-order))))
-            (setf (%kernel-start-order kernel)
-                  (append (subseq current-order 0 position)
-                          (list new-plugin)
-                          (subseq current-order position))))
-          (multiple-value-bind (missing-services missing-consumers)
-              (%plugin-service-rebind-failures kernel service-consumers)
-            (when missing-services
-              (error 'plugin-service-rebind-error
-                     :plugin new-plugin
-                     :service-ids missing-services
-                     :consumer-ids missing-consumers
-                     :reason
-                     (format nil
-                             "Replacement ~S did not restore required services for active consumers."
-                             plugin-id))))
+          (%restart-replaced-service-consumers kernel stopped-consumers
+                                               plugin-id)
+          (setf (%kernel-start-order kernel)
+                (substitute new-plugin old-plugin original-start-order))
           (%notify-service-rebindings kernel old-plugin new-plugin
-                                      old-service-ids service-consumers)
+                                      changed-service-ids service-consumers)
           (%finish-plugin-transaction transaction :committed)
           (diagnostics-emit context :info
                             (format nil "Plugin ~S replaced transactionally." plugin-id)
@@ -532,12 +596,11 @@ fails). Transaction records are available through KERNEL-TRANSACTIONS."
         (setf (plugin-status new-plugin) :failed)
         (setf (%kernel-plugins kernel)
               (remove new-plugin (%kernel-plugins kernel) :test #'eq))
-        (setf (%kernel-start-order kernel)
-              (remove new-plugin (%kernel-start-order kernel) :test #'eq))
         (let ((rollback-errors
                 (%restart-old-plugin-after-replace
                  kernel old-plugin context snapshot
-                 original-plugins original-start-order)))
+                 original-plugins original-start-order
+                 stopped-consumers)))
           (if rollback-errors
               (%finish-plugin-transaction transaction :rollback-failed
                                           :condition condition

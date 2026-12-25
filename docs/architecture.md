@@ -235,7 +235,12 @@ creation binds a fresh context or adopts an already-bound registry rather than
 replacing it; runtime and scope creation bind contexts to their authoritative
 registries, while temporary agent/service scopes publish scoped overrides into
 an owned registry overlay bound to the scoped context. Missing services fail
-closed. Context keys remain only for the reviewed infrastructure diagnostics
+closed. Declared plugin service injections are tracked by kernel
+`service-handle` objects that resolve live through the current registry,
+report provider identity/availability/generation, and are protected from stale
+cached values by restarting affected active consumers on provider replacement.
+Active provider replacement follows stop consumers → swap provider → restart
+consumers; rollback restores and restarts the old provider and consumers. Context keys remain only for the reviewed infrastructure diagnostics
 injection key, encapsulated by `context-diagnostics-sink`; direct operations on
 that key are restricted to `src/kernel/diagnostics.lisp`. Approval/question
 hooks, security governance hooks, and browser/computer-use adapters are

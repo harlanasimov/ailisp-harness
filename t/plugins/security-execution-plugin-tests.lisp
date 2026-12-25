@@ -807,3 +807,69 @@
                 (ailh-tools:tool-executor-question-hook executor))))
       (ailh-kernel:kernel-stop-plugin kernel :test/tool-executor-hooks)
       (ailh-kernel:kernel-stop kernel))))
+
+(test replacing-security-provider-rebuilds-dependent-core-consumers
+  (let ((kernel (make-kernel)))
+    (unwind-protect
+         (progn
+           (dolist (plugin
+                    (list
+                     (ailh-security:make-security-core-plugin
+                      :id :core/security-manager)
+                     (ailh-execution-core:make-execution-usage-ledger-core-plugin
+                      :id :core/execution-usage-ledger)
+                     (ailh-execution-core:make-execution-service-core-plugin
+                      :id :core/execution-service)
+                     (ailh-tools:make-tool-registry-core-plugin
+                      :id :core/tool-registry)
+                     (ailh-tools:make-tool-executor-core-plugin
+                      :id :core/tool-executor)))
+             (kernel-register-plugin kernel plugin))
+           (kernel-start kernel)
+           (let* ((context (kernel-context kernel))
+                  (old-manager (context-resolve-service
+                                context :security-manager))
+                  (old-execution (context-resolve-service
+                                  context :execution-service))
+                  (old-executor (context-resolve-service
+                                 context :tool-executor))
+                  (new-manager
+                    (make-security-manager
+                     :name "replacement-security-manager"))
+                  (replacement
+                    (ailh-security:make-security-core-plugin
+                     :id :core/security-manager
+                     :manager new-manager)))
+             (is (eq old-manager
+                     (execution-service-security-manager old-execution)))
+             (is (eq old-manager
+                     (tool-executor-security-manager old-executor)))
+             (is (eq old-execution
+                     (tool-executor-execution-service old-executor)))
+             (is (eq replacement
+                     (kernel-replace-plugin kernel
+                                            :core/security-manager
+                                            replacement)))
+             (let ((registered-manager
+                     (context-resolve-service context :security-manager))
+                   (new-execution (context-resolve-service
+                                   context :execution-service))
+                   (new-executor (context-resolve-service
+                                  context :tool-executor)))
+               (is (eq new-manager registered-manager))
+               (is (not (eq old-execution new-execution)))
+               (is (not (eq old-executor new-executor)))
+               (is (execution-service-closed-p old-execution))
+               (is (eq new-manager
+                       (execution-service-security-manager new-execution)))
+               (is (eq new-manager
+                       (tool-executor-security-manager new-executor)))
+               (is (eq new-execution
+                       (tool-executor-execution-service new-executor)))
+               (is (eq :started
+                       (plugin-status
+                        (kernel-find-plugin kernel :core/execution-service))))
+               (is (member (plugin-status
+                            (kernel-find-plugin kernel :core/tool-executor))
+                           '(:started :degraded))))))
+      (ignore-errors (kernel-stop kernel)))))
