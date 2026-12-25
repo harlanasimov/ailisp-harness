@@ -71,7 +71,11 @@ protocols, control, management, and CLI above. Concrete providers
 (`ailh-llm-providers`, `ailh-execution-adapters`) are implementation systems
 that consumers must not import directly. `ailh-product-adapter` composes
 product operations over public capability contracts without becoming a
-capability dependency.
+capability dependency. Host/application packages are plugin-free by default;
+`ailh-product-adapter` is the single reviewed host/application core-plugin
+exception that owns the `:core/orchestration` wrapper. The All-Plugin boundary
+checker records this exact package-to-plugin allowlist and fails on
+unreviewed host core-plugin factories or stale exceptions.
 
 **Rationale.** One-way dependencies keep the system inspectable, allow
 independent systems/tests, and prevent a monolithic application from forming.

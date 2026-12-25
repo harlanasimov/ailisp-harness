@@ -87,6 +87,11 @@ The architecture tests enforce four rule families:
 There are no temporary dependency exceptions. Seeded tests prove that each
 rule family rejects forbidden edges.
 
+Host/application packages are plugin-free by default. The All-Plugin boundary
+check enforces one reviewed exception: `ailh-product-adapter` provides the
+built-in `:core/orchestration` plugin. Any other host-package core-plugin
+factory, or a stale/mismatched exception entry, fails the boundary check.
+
 ## ASDF system-to-package dependency contract
 
 Production module `.asd` files declare the owning systems of their packages'

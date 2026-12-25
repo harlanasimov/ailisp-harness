@@ -53,6 +53,12 @@ AGPL-3.0-only. Detailed release notes live in
   directory handling moved into the subagent-manager plugin, and session
   backend selection is centralized in `ailh-session`; the reviewed
   replaceable-constructor allowlist tightened from 111 to 87 sites.
+- Host/application core-plugin role is explicit: `ailh-product-adapter` ->
+  `:core/orchestration` is the sole reviewed exception enforced by the
+  All-Plugin boundary checker, including stale-exception and unreviewed
+  host-factory audits. Headless profile creation now shares one host-service
+  composition helper between `load-headless-profile` and
+  `make-headless-profile`.
 
 ### Verification
 

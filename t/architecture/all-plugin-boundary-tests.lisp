@@ -85,12 +85,62 @@
     (is (search "Roles: protocol=10 host/application=9 core=18 protocol/provider=2 plugin=1" output))
     (is (search "Host allowlist: 9 reviewed packages" output))
     (is (search "ailh-application, ailh-boot, ailh-cli, ailh-control, ailh-management, ailh-product-adapter, ailh-protocols, ailh-runtime, ailh-services" output))
+    (is (search "Host core plugin exceptions: 1 reviewed (ailh-product-adapter -> :core/orchestration)" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
     (is (search "Service contracts: 55 (active=55, reserved=0, planned=0)" output))
     (is (search "Service contract dependency cycles: none" output))
     (is (search "Violations: none" output))
     (is (string= "" error-output))))
+
+(test all-plugin-boundary-guard-audits-host-core-plugin-exceptions
+  (%all-plugin-boundary-with-temp-dir (directory)
+    (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
+                                        "ailh-platform")
+    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
+                                        "ailh-runtime")
+    (%all-plugin-boundary-write-package directory "src/ailh-product-adapter/package.lisp"
+                                        "ailh-product-adapter")
+    (%all-plugin-boundary-write-file
+     directory "src/boot/core-catalog.lisp"
+     "(in-package #:ailh-boot)
+(defun builtin-core-plugin-manifests ()
+  (flet ((manifest (id factory description) (list :id id :factory factory :description description)))
+    (list (manifest :core/orchestration \"AILH-PRODUCT-ADAPTER:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN\" \"Orchestration\"))))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 0 code))
+      (is (search "Host core plugin exceptions: 1 reviewed (ailh-product-adapter -> :core/orchestration)" output))
+      (is (search "Violations: none" output))
+      (is (string= "" error-output)))
+    (%all-plugin-boundary-write-file
+     directory "src/boot/core-catalog.lisp"
+     "(in-package #:ailh-boot)
+(defun builtin-core-plugin-manifests ()
+  (flet ((manifest (id factory description) (list :id id :factory factory :description description)))
+    (list (manifest :core/orchestration \"AILH-PRODUCT-ADAPTER:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN\" \"Orchestration\")
+          (manifest :core/unreviewed \"AILH-RUNTIME:MAKE-UNREVIEWED-CORE-PLUGIN\" \"Unreviewed\"))))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "unreviewed-host-core-plugin" output))
+      (is (search "ailh-runtime -> core/unreviewed" output))
+      (is (string= "" error-output)))
+    (%all-plugin-boundary-write-file
+     directory "src/boot/core-catalog.lisp"
+     "(in-package #:ailh-boot)
+(defun builtin-core-plugin-manifests ()
+  (flet ((manifest (id factory description) (list :id id :factory factory :description description)))
+    (list (manifest :core/renamed \"AILH-PRODUCT-ADAPTER:MAKE-RENAMED-CORE-PLUGIN\" \"Renamed\"))))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "stale-host-core-plugin-exception" output))
+      (is (search "unreviewed-host-core-plugin" output))
+      (is (string= "" error-output)))))
 
 (test all-plugin-boundary-guard-rejects-service-contract-implementation-edge
   (%all-plugin-boundary-with-temp-dir (directory)

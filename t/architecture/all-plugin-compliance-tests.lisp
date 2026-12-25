@@ -129,6 +129,7 @@
       (is (search "Roles: protocol=10 host/application=9 core=18 protocol/provider=2 plugin=1"
                   output))
       (is (search "Host allowlist: 9 reviewed packages" output))
+      (is (search "Host core plugin exceptions: 1 reviewed (ailh-product-adapter -> :core/orchestration)" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
       (is (search "Service contracts: 55 (active=55, reserved=0, planned=0)"

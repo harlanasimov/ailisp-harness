@@ -132,7 +132,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
 | L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, plugin-tree composition/activation, protected services, diagnostics, mode launch |
-| L3 Host and application | `ailh-product-adapter` | `src/product-adapter/`, `ailh-product-adapter.asd` | Application-layer orchestration product adapter, session/runtime state, product projections; `:core/orchestration` |
+| L3 Host and application | `ailh-product-adapter` | `src/product-adapter/`, `ailh-product-adapter.asd` | Application-layer orchestration product adapter, session/runtime state, product projections; reviewed host/application core-plugin exception providing `:core/orchestration` |
 | L3 Host and application | `ailh-runtime` | `src/runtime/`, `ailh-runtime.asd` | Service-driven runtime assembly, profile/config normalization, context service bindings, runtime reports |
 | L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Layered profile schema/control, local plugin store/management, health reports, reload helpers |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |
@@ -162,8 +162,12 @@ contracts, not direct package wiring.
    and explicit profile trust authorization.
 6. `ailh-runtime` resolves composed services from the plugin service registry;
    `ailh-product-adapter` composes product capabilities over public service
-   contracts; no capability source may import `ailh-runtime` or
-   `ailh-product-adapter`.
+   contracts and is the single reviewed host/application core-plugin
+   exception providing `:core/orchestration`; no capability source may import
+   `ailh-runtime` or `ailh-product-adapter`. The All-Plugin boundary checker
+   enforces the exact reviewed package-to-plugin exception and rejects any
+   unreviewed host/application core-plugin factory; all other host/application
+   packages remain plugin-free.
 7. `ailh-management`, `ailh-services`, `ailh-protocols`, and `ailh-control`
    depend only on public application/service APIs. CLI and host modes resolve
    services through the bootstrap host rather than reaching into internals.
@@ -381,7 +385,10 @@ and documentation guards before adding code.
 - Mode launchers registered with `bootstrap-register-mode` are invoked by
   `bootstrap-launch-mode` and restore the previous mode on failure.
 - `ailh-services` attaches headless profiles and launches headless, TUI,
-  control, socket, ACP, and SDK modes through the host.
+  control, socket, ACP, and SDK modes through the host. Headless profile
+  construction uses one shared host-service composition path so profile
+  loading and direct `make-headless-profile` both assemble control plane,
+  session backend, runtime, and host services identically.
 
 `ailh-kernel` owns context, service/event registries, plugin lifecycle,
 scopes, effects, observers, protected-service contracts, configuration
@@ -468,9 +475,9 @@ retries, compensation, and recovery through `:core/workflow`.
 `ailh-orchestration` owns task DAGs, planning/jobs, coordination strategies,
 managed/fork subagents, durable records, and `:core/orchestration-scheduler`/
 `:core/subagent-manager` plugins; `ailh-product-adapter` contributes the
-` :core/orchestration` product runtime and tools. All orchestration services
-resolve skills, workflow, agent, model, security, and tool services through the
-kernel.
+`:core/orchestration` product runtime and tools as the reviewed host/application
+core-plugin exception. All orchestration services resolve skills, workflow,
+agent, model, security, and tool services through the kernel.
 
 ### Security, execution, observability, and persistence boundaries
 

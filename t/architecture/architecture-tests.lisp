@@ -2371,6 +2371,16 @@
     (is (search "compose-host-control-plane" services-profile))
     (is (search "compose-host-session-backend" services-profile))
     (is (search "compose-host-runtime" services-profile))
+    (flet ((occurrences (needle)
+             (loop with start = 0
+                   for position = (search needle services-profile :start2 start)
+                   while position
+                   count position
+                   do (setf start (1+ position)))))
+      (is (search "(defun %compose-headless-profile" services-profile))
+      (is (= 1 (occurrences "(compose-host-profile-services")))
+      (is (= 1 (occurrences "(compose-host-runtime")))
+      (is (= 1 (occurrences "(compose-host-control-plane"))))
     (dolist (direct '("(make-control-plane"
                       "(make-control-host"
                       "(make-runtime"

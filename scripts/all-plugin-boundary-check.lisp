@@ -39,6 +39,15 @@
 plugin packages must not import these. Some entries are transitional target
 core plugins until AP4/AP5 splits them.")
 
+(defparameter *host-core-plugin-exceptions*
+  '((:package "ailh-product-adapter"
+     :plugins (:core/orchestration)))
+  "Reviewed host/application packages allowed to provide built-in core plugins.
+
+Host/application packages are plugin-free by default. Each entry must match a
+built-in core-catalog factory whose package prefix belongs to that host package;
+the exact reviewed package/plugin pairs are enforced against the catalog.")
+
 (defparameter *core-packages*
   '("ailh-agent"
     "ailh-agent-codec"
@@ -170,6 +179,97 @@ core plugins until AP4/AP5 splits them.")
                                            pathname depends-on))))))
                 (list :path pathname :id id :depends-on dependencies)))
             files)))
+
+(defun %read-source-forms (pathname)
+  (with-open-file (stream pathname
+                          :direction :input
+                          :external-format :utf-8)
+    (let ((*read-eval* nil)
+          (*read-suppress* nil)
+          (forms '()))
+      (loop for form = (read stream nil :eof)
+            until (eq form :eof)
+            do (push form forms))
+      (nreverse forms))))
+
+(defun %walk-source-conses (form function)
+  (when (consp form)
+    (funcall function form)
+    (loop for tail = form then (cdr tail)
+          while (consp tail)
+          do (%walk-source-conses (car tail) function)
+          finally (when tail
+                    (%walk-source-conses tail function)))))
+
+(defun %factory-package-name (factory)
+  (when (stringp factory)
+    (let ((colon (position #\: factory)))
+      (when (and colon (plusp colon))
+        (string-downcase (subseq factory 0 colon))))))
+
+(defun %builtin-core-plugin-factories (root)
+  (let ((pathname (merge-pathnames "src/boot/core-catalog.lisp" root)))
+    (if (not (probe-file pathname))
+        (values nil nil)
+        (let ((factories '()))
+          (dolist (form (%read-source-forms pathname))
+            (%walk-source-conses
+             form
+             (lambda (node)
+               (when (and (symbolp (first node))
+                          (string-equal (symbol-name (first node)) "MANIFEST")
+                          (keywordp (second node))
+                          (stringp (third node)))
+                 (push (list :plugin-id (second node)
+                             :factory (third node)
+                             :package (%factory-package-name (third node)))
+                       factories)))))
+          (values t (nreverse factories))))))
+
+(defun %audit-host-core-plugins (root entries)
+  (multiple-value-bind (present-p factories)
+      (%builtin-core-plugin-factories root)
+    (if (not present-p)
+        (list :present nil :exceptions nil :violations nil)
+        (let ((roles (make-hash-table :test #'equal))
+              (violations '()))
+          (dolist (entry entries)
+            (setf (gethash (getf entry :name) roles) (getf entry :role)))
+          (let ((declared
+                  (loop for exception in *host-core-plugin-exceptions*
+                        for package = (string-downcase (getf exception :package))
+                        append (loop for plugin-id in (getf exception :plugins)
+                                     collect (cons package plugin-id))))
+                (actual-host
+                  (loop for factory in factories
+                        for package = (getf factory :package)
+                        when (eq (gethash package roles) :host)
+                          collect (cons package (getf factory :plugin-id)))))
+            (dolist (pair actual-host)
+              (unless (member pair declared :test #'equal)
+                (push (list :rule :unreviewed-host-core-plugin
+                            :from (car pair)
+                            :to (cdr pair)
+                            :from-role :host
+                            :to-role :core
+                            :detail "host/application package provides a core plugin without a reviewed exception")
+                      violations)))
+            (dolist (pair declared)
+              (unless (member pair actual-host :test #'equal)
+                (push (list :rule :stale-host-core-plugin-exception
+                            :from (car pair)
+                            :to (cdr pair)
+                            :from-role :host
+                            :to-role :core
+                            :detail "reviewed host core plugin exception no longer matches built-in core-catalog factories")
+                      violations)))
+            (list :present t
+                  :exceptions
+                  (sort (copy-list declared)
+                        #'string<
+                        :key (lambda (pair)
+                               (format nil "~A/~A" (car pair) (cdr pair))))
+                  :violations violations))))))
 
 (defparameter *contract-statuses* '(:active :reserved :planned))
 
@@ -706,7 +806,7 @@ core plugins until AP4/AP5 splits them.")
                    manifests)))
 
 (defun %format-report (entries graph cycles manifest-cycles violations manifests
-                       contract-report)
+                       contract-report host-audit)
   (let* ((production-count
            (count :production entries :key (lambda (entry) (getf entry :kind)) :test #'eq))
          (plugin-count
@@ -719,6 +819,17 @@ core plugins until AP4/AP5 splits them.")
       (format stream "Host allowlist: ~D reviewed packages (~{~A~^, ~})~%"
               (length *host-application-packages*)
               (sort (copy-list *host-application-packages*) #'string<))
+      (when (getf host-audit :present)
+        (let ((exceptions (getf host-audit :exceptions)))
+          (if exceptions
+              (format stream "Host core plugin exceptions: ~D reviewed (~{~A~^; ~})~%"
+                      (length exceptions)
+                      (mapcar (lambda (pair)
+                                (format nil "~A -> :~A"
+                                        (car pair)
+                                        (%label (cdr pair))))
+                              exceptions))
+              (format stream "Host core plugin exceptions: none~%"))))
       (if cycles
           (progn
             (format stream "Package cycles: ~D~%" (length cycles))
@@ -831,10 +942,12 @@ service contract inventory ownership/implementation boundaries.~%"))
               (manifest-cycles (%manifest-cycles manifests))
               (contract-report (%validate-service-contract-inventory
                                 root entries graph))
+              (host-audit (%audit-host-core-plugins root entries))
               (violations
                 (sort (remove-duplicates
                        (append (%violations entries graph)
-                               (getf contract-report :violations))
+                               (getf contract-report :violations)
+                               (getf host-audit :violations))
                        :test #'equal)
                       #'string<
                       :key (lambda (violation)
@@ -848,7 +961,8 @@ service contract inventory ownership/implementation boundaries.~%"))
            (error "Duplicate package definitions across production/plugins: ~S"
                   (remove-duplicates duplicates :test #'string=)))
          (write-string (%format-report entries graph cycles manifest-cycles
-                                        violations manifests contract-report))
+                                        violations manifests contract-report
+                                        host-audit))
          (if (or cycles manifest-cycles contract-cycles violations)
              1
              0))))))

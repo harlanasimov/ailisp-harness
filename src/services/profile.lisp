@@ -26,28 +26,32 @@
    (bootstrap-host :initarg :bootstrap-host :reader headless-profile-bootstrap-host))
   (:documentation "Immutable headless runtime profile assembled from Lisp values or a safe profile file."))
 
-(defun make-headless-profile (&key (id "default")
-                                   context
-                                   kernel
-                                   bootstrap-host
-                                   (plane nil plane-supplied-p)
-                                   (session-backend nil session-backend-supplied-p)
-                                   runtime
-                                   runtime-config
-                                   service-registry
-                                   auth-token
-                                   provider-id
-                                   model
-                                   system-prompt
-                                   (max-turns 24)
-                                   path
-                                   composition
-                                   effective-plist)
-  "Create a validated HEADLESS-PROFILE.
+(defun %compose-headless-profile
+    (&key (id "default")
+          context
+          kernel
+          bootstrap-host
+          (plane nil)
+          (plane-supplied-p nil)
+          (session-backend nil)
+          (session-backend-supplied-p nil)
+          runtime
+          runtime-config
+          service-registry
+          auth-token
+          provider-id
+          model
+          system-prompt
+          (max-turns 24)
+          path
+          composition
+          effective-plist)
+  "Single host profile composition path for HEADLESS-PROFILE creation.
 
-The profile retains a capability-free BOOTSTRAP-HOST owning its context,
-kernel, plugin catalog, and plugin-tree lifecycle. When no bootstrap host is
-supplied one is created around the supplied context/kernel (or fresh ones)."
+Validates profile fields, resolves the bootstrap host and core host services
+(control plane, session backend, and runtime), registers them on HOST, and
+constructs the immutable profile. Both MAKE-HEADLESS-PROFILE and
+LOAD-HEADLESS-PROFILE use this helper so host/service assembly has one path."
   (unless (and (stringp id) (plusp (length id)))
     (error 'invalid-headless-profile
            :reason "Headless profile id must be a non-empty string."))
@@ -79,7 +83,8 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
              (not (typep service-registry 'ailh-kernel:service-registry)))
     (error 'invalid-headless-profile
            :reason "Headless profile :SERVICE-REGISTRY must be a KERNEL SERVICE-REGISTRY or NIL."))
-  (let* ((host
+  (let* ((host-created-p (null bootstrap-host))
+         (host
            (or bootstrap-host
                (make-bootstrap-host
                 :context context
@@ -89,60 +94,121 @@ supplied one is created around the supplied context/kernel (or fresh ones)."
                 :composition (and composition
                                   (profile-composition-name composition)))))
          (resolved-context (bootstrap-host-context host))
-         (resolved-kernel (bootstrap-host-kernel host)))
-    (when (and context (not (eq context resolved-context)))
-      (error 'invalid-headless-profile
-             :reason "Headless profile context must match its bootstrap host context."))
-    (when (and kernel (not (eq kernel resolved-kernel)))
-      (error 'invalid-headless-profile
-             :reason "Headless profile kernel must match its bootstrap host kernel."))
-    (let* ((resolved-plane
-             (if plane-supplied-p plane (compose-host-control-plane)))
-           (resolved-session-backend
-             (if session-backend-supplied-p
-                 session-backend
-                 (compose-host-session-backend nil)))
-           (effective-runtime
-             (or runtime
-                 (and (null runtime-config) (context-runtime resolved-context))
-                 (compose-host-runtime
-                  resolved-context
-                  :config runtime-config
-                  :id id
-                  :scope (and resolved-kernel
-                              (kernel-root-scope resolved-kernel))
-                  :service-registry
-                  (or service-registry
-                      (and resolved-kernel
-                           (ailh-kernel:kernel-service-registry
-                            resolved-kernel)))))))
-      (check-type resolved-plane control-plane)
-      (check-type resolved-session-backend
-                  (satisfies application-session-backend-p))
-      (check-type effective-runtime runtime)
-      (when (and resolved-kernel (null (control-kernel-ids resolved-plane)))
-        (control-kernel-register resolved-plane :main resolved-kernel))
-      (compose-host-profile-services host
-                                     :runtime effective-runtime
-                                     :session-backend resolved-session-backend
-                                     :control-plane resolved-plane)
-      (make-instance 'headless-profile
-                     :id id
-                     :context resolved-context
-                     :kernel resolved-kernel
-                     :bootstrap-host host
-                     :plane resolved-plane
-                     :session-backend resolved-session-backend
-                     :runtime effective-runtime
-                     :auth-token auth-token
-                     :provider-id provider-id
-                     :model model
-                     :system-prompt system-prompt
-                     :max-turns max-turns
-                     :path path
-                     :composition composition
-                     :effective-plist
-                     (and effective-plist (copy-tree effective-plist))))))
+         (resolved-kernel (bootstrap-host-kernel host))
+         (runtime-created-p nil)
+         (effective-runtime nil))
+    (handler-case
+        (progn
+          (when (and context (not (eq context resolved-context)))
+            (error 'invalid-headless-profile
+                   :reason "Headless profile context must match its bootstrap host context."))
+          (when (and kernel (not (eq kernel resolved-kernel)))
+            (error 'invalid-headless-profile
+                   :reason "Headless profile kernel must match its bootstrap host kernel."))
+          (let* ((resolved-plane
+                   (if plane-supplied-p plane (compose-host-control-plane)))
+                 (resolved-session-backend
+                   (if session-backend-supplied-p
+                       session-backend
+                       (compose-host-session-backend nil)))
+                 (computed-runtime
+                   (or runtime
+                       (and (null runtime-config)
+                            (context-runtime resolved-context))
+                       (progn
+                         (setf runtime-created-p t)
+                         (compose-host-runtime
+                          resolved-context
+                          :config runtime-config
+                          :id id
+                          :scope (and resolved-kernel
+                                      (kernel-root-scope resolved-kernel))
+                          :service-registry
+                          (or service-registry
+                              (and resolved-kernel
+                                   (ailh-kernel:kernel-service-registry
+                                    resolved-kernel))))))))
+            (setf effective-runtime computed-runtime)
+            (check-type resolved-plane control-plane)
+            (check-type resolved-session-backend
+                        (satisfies application-session-backend-p))
+            (check-type effective-runtime runtime)
+            (when (and resolved-kernel
+                       (null (control-kernel-ids resolved-plane)))
+              (control-kernel-register resolved-plane :main resolved-kernel))
+            (compose-host-profile-services host
+                                           :runtime effective-runtime
+                                           :session-backend resolved-session-backend
+                                           :control-plane resolved-plane)
+            (make-instance 'headless-profile
+                           :id id
+                           :context resolved-context
+                           :kernel resolved-kernel
+                           :bootstrap-host host
+                           :plane resolved-plane
+                           :session-backend resolved-session-backend
+                           :runtime effective-runtime
+                           :auth-token auth-token
+                           :provider-id provider-id
+                           :model model
+                           :system-prompt system-prompt
+                           :max-turns max-turns
+                           :path path
+                           :composition composition
+                           :effective-plist
+                           (and effective-plist (copy-tree effective-plist)))))
+      (error (condition)
+        (when (and runtime-created-p effective-runtime)
+          (ailh-kernel:with-cleanup-errors-ignored
+            (runtime-close effective-runtime)))
+        (when host-created-p
+          (ailh-kernel:with-cleanup-errors-ignored
+            (bootstrap-shutdown host)))
+        (error condition)))))
+
+(defun make-headless-profile (&key (id "default")
+                                   context
+                                   kernel
+                                   bootstrap-host
+                                   (plane nil plane-supplied-p)
+                                   (session-backend nil session-backend-supplied-p)
+                                   runtime
+                                   runtime-config
+                                   service-registry
+                                   auth-token
+                                   provider-id
+                                   model
+                                   system-prompt
+                                   (max-turns 24)
+                                   path
+                                   composition
+                                   effective-plist)
+  "Create a validated HEADLESS-PROFILE.
+
+The profile retains a capability-free BOOTSTRAP-HOST owning its context,
+kernel, plugin catalog, and plugin-tree lifecycle. When no bootstrap host is
+supplied one is created around the supplied context/kernel (or fresh ones).
+Host services are composed through the shared %COMPOSE-HEADLESS-PROFILE path."
+  (%compose-headless-profile
+   :id id
+   :context context
+   :kernel kernel
+   :bootstrap-host bootstrap-host
+   :plane plane
+   :plane-supplied-p plane-supplied-p
+   :session-backend session-backend
+   :session-backend-supplied-p session-backend-supplied-p
+   :runtime runtime
+   :runtime-config runtime-config
+   :service-registry service-registry
+   :auth-token auth-token
+   :provider-id provider-id
+   :model model
+   :system-prompt system-prompt
+   :max-turns max-turns
+   :path path
+   :composition composition
+   :effective-plist effective-plist))
 
 (defun %resolve-profile-directory (value base)
   (handler-case
@@ -245,7 +311,6 @@ directory is available."
             :profile-plugin-tree plugin-tree))
          (context (bootstrap-host-context boot-host))
          (kernel (bootstrap-host-kernel boot-host))
-         (plane (compose-host-control-plane))
          (form-session-directory-p
            (%profile-key-present-p form :session-directory))
          (session-dir
@@ -265,8 +330,7 @@ directory is available."
          (max-turns (getf form :max-turns 24))
          (auth-token (getf form :auth-token))
          (start-plugins (%profile-boolean form :start-plugins nil))
-         (runtime-config-object nil)
-         (runtime nil))
+         (runtime-config-object nil))
     (when explicit-plugin-tree-p
       (bootstrap-discover-plugins
        boot-host
@@ -307,23 +371,12 @@ directory is available."
                  boot-host :plugin-tree activation-tree :start nil)))
           (when (or (not explicit-plugin-tree-p) start-plugins)
             (%validate-profile-core-services kernel))
-          (setf runtime
-                (compose-host-runtime
-                 context
-                 :config runtime-config-object
-                 :scope (and kernel (kernel-root-scope kernel))
-                 :service-registry (kernel-service-registry kernel)))
-          (compose-host-profile-services boot-host
-                                         :runtime runtime
-                                         :session-backend session-backend
-                                         :control-plane plane)
           (make-headless-profile :id id
                                  :context context
                                  :kernel kernel
                                  :bootstrap-host boot-host
-                                 :plane plane
                                  :session-backend session-backend
-                                 :runtime runtime
+                                 :runtime-config runtime-config-object
                                  :auth-token auth-token
                                  :provider-id provider-id
                                  :model model
@@ -333,14 +386,10 @@ directory is available."
                                  :composition composition-object
                                  :effective-plist form))
       (invalid-headless-profile (condition)
-        (when runtime (ailh-kernel:with-cleanup-errors-ignored
-                        (runtime-close runtime)))
         (when boot-host (ailh-kernel:with-cleanup-errors-ignored
                           (bootstrap-shutdown boot-host)))
         (error condition))
       (error (condition)
-        (when runtime (ailh-kernel:with-cleanup-errors-ignored
-                        (runtime-close runtime)))
         (when boot-host (ailh-kernel:with-cleanup-errors-ignored
                           (bootstrap-shutdown boot-host)))
         (error 'invalid-headless-profile
