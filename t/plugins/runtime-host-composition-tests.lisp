@@ -261,3 +261,26 @@
           (is (search ":PROMPT-REGISTRY"
                       (string-upcase
                        (ailh-runtime:runtime-error-reason caught)))))))))
+
+(test runtime-assembly-requires-service-registry
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (config nil))
+      (ensure-directories-exist workspace)
+      (setf config
+            (make-runtime-config
+             :id "ap501-required-registry"
+             :workspace-root (namestring workspace)
+             :workspace-directory (namestring workspace)
+             :artifact-directory nil
+             :attachment-directory nil))
+      (handler-case
+          (progn
+            (ailh-runtime:make-runtime
+             :context (make-context)
+             :config config)
+            (is nil "Expected MAKE-RUNTIME without :service-registry to fail closed."))
+        (ailh-runtime:invalid-runtime-config (caught)
+          (is (search "SERVICE-REGISTRY"
+                      (string-upcase
+                       (ailh-runtime:runtime-error-reason caught)))))))))
