@@ -32,7 +32,7 @@ Related documents:
 
 | Contract family | Owner / source | Producers | Consumers | Public interface |
 | --- | --- | --- | --- | --- |
-| Event descriptors and handlers | `ailh-event-registry` | Domains, session/agent codecs, orchestration/workflow | Session/event serialization, telemetry, control | `register-event-type`, `register-event-handler`, `encode-event-envelope`; optional payload schema, dispatch mode, key-event invariants, and contract report |
+| Event descriptors and handlers | `ailh-event-registry` descriptors stored in the kernel event contract store; foundation handlers | Domains, session/agent codecs, orchestration/workflow | Kernel `dispatch-event`, session/event serialization, telemetry, control | `register-event-type`, `register-event-handler`, `encode-event-envelope`, kernel `event-registry-register-contract`; optional payload schema, dispatch mode auto-validated during dispatch, key-event invariants, and contract report |
 | Versioned definition descriptors | `ailh-definition-registry` | Tools, skills, workflow, agent lifecycle, orchestration, security | Registry lookup/validation, protocol conformance | `definition-descriptor-of`, `definition-registry-register` |
 | Shared IR contracts | `ailh-ir` | LLM, content, agent, tools, orchestration | Provider adapters, codecs, projections | `ailh-ir` public value types and validation |
 | Configuration schemas | `ailh-config` and owning domains | Each domain registers its schema/domain | Bootstrap host, management, CLI/profile validation | `register-default-config-domain`, schema validation and safe reader helpers |

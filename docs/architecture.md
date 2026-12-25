@@ -277,7 +277,15 @@ required backend/provider fails closed.
 - Event descriptors carry optional payload schemas and dispatch-mode contracts
   with key-event invariants; `scripts/contract-matrix.sh --check` verifies the
   generated event/service matrices and synced inventory/export-map/package
-  dependency counts. Kernel event dispatch supports `:emit`, `:cascade`,
+  dependency counts. The kernel event registry owns the shared contract store:
+  foundation `event-descriptor` instances subclass the kernel `event-contract`
+  protocol and are registered through `event-registry-register-contract` using
+  reversible effects owned by an explicit scope or the active effect fiber.
+  Default kernel event registries inherit the process-wide contract registry,
+  while isolated foundation registries use bare isolated stores. `dispatch-event`
+  resolves the descriptor and validates dispatch mode and payload schema before
+  listeners run; `check-event-dispatch-mode` remains available for explicit
+  contract checks. Kernel event dispatch supports `:emit`, `:cascade`,
   `:parallel`, `:serial`, and `:bail`; `:waterfall` is a Cordis-compatible
   alias for `:cascade`.
   Cascade listeners run outermost-first as `(handler context next)`, where

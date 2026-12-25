@@ -150,17 +150,6 @@ When VALUE is supplied it also becomes the context value. Returns CONTEXT."
                :accessor %event-listener-disposed-p))
   (:documentation "Registered typed event handler with priority, once, scope, and owner metadata."))
 
-(defclass event-registry ()
-  ((listeners :initform '()
-              :accessor %event-registry-listeners)
-   (next-sequence :initform 0
-                  :accessor %event-registry-next-sequence))
-  (:documentation "Registry of typed event listeners; instances are owned by a kernel or caller."))
-
-(defun make-event-registry ()
-  "Create an empty EVENT-REGISTRY."
-  (make-instance 'event-registry))
-
 (defun %normalize-event-handler (handler)
   (cond
     ((functionp handler) handler)
@@ -433,8 +422,10 @@ Modes:
                 (error 'invalid-event-handler
                        :reason (format nil "Event continuation must be a function or fbound symbol, got ~S."
                                        continuation))))))
-    (let* ((listeners (event-registry-listeners registry
-                                                :type (runtime-event-type event)
+    (let* ((event-type (runtime-event-type event))
+           (contract (event-registry-find-contract registry event-type))
+           (listeners (event-registry-listeners registry
+                                                :type event-type
                                                 :scope scope))
            (initial-value (if (eq value *event-value-unset*)
                               (runtime-event-data event)
@@ -446,6 +437,9 @@ Modes:
                                    :kernel kernel
                                    :scope scope
                                    :diagnostics-context diagnostics-context)))
+      (when contract
+        (validate-event-contract-dispatch
+         contract event-type mode (runtime-event-data event)))
       (cond
         ((eq mode :parallel)
          (%dispatch-parallel listeners context))

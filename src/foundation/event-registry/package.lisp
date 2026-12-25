@@ -3,7 +3,14 @@
   (:import-from #:ailh-kernel
                 #:harness-error
                 #:+event-dispatch-modes+
-                #:event-dispatch-mode-p)
+                #:event-dispatch-mode-p
+                #:event-contract
+                #:event-contract-type
+                #:validate-event-contract-dispatch
+                #:event-registry-register-contract
+                #:event-registry-find-contract
+                #:event-registry-contract-types
+                #:default-event-contract-registry)
   (:documentation "Shared event envelope, versioned descriptors, upcasters/codecs, and consumer handler registry.")
   (:export
    ;; Conditions

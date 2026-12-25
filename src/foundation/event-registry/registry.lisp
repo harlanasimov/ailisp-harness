@@ -1,6 +1,6 @@
 (in-package #:ailh-event-registry)
 
-(defclass event-descriptor ()
+(defclass event-descriptor (event-contract)
   ((type :initarg :type
          :reader event-descriptor-type)
    (version :initarg :version
@@ -27,6 +27,27 @@
              :initform nil
              :reader event-descriptor-metadata))
   (:documentation "Versioned metadata, payload schema, dispatch mode, and codec for one registered event type."))
+
+(defun %normalize-declared-dispatch-mode (mode)
+  (if (eq mode :waterfall) :cascade mode))
+
+(defmethod event-contract-type ((descriptor event-descriptor))
+  (event-descriptor-type descriptor))
+
+(defmethod validate-event-contract-dispatch ((descriptor event-descriptor) type mode payload)
+  (let ((declared (event-descriptor-dispatch-mode descriptor)))
+    (when declared
+      (unless (eq (%normalize-declared-dispatch-mode declared)
+                  (%normalize-declared-dispatch-mode mode))
+        (error 'event-contract-violation
+               :type type
+               :expected declared
+               :actual mode
+               :reason "Dispatched event mode does not match the descriptor contract."))))
+  (let ((schema (%event-descriptor-payload-schema-slot descriptor)))
+    (when schema
+      (validate-event-payload-schema schema payload :type type)))
+  nil)
 
 (defun event-descriptor-upcasters (descriptor)
   "Return the ordered upcasters registered on DESCRIPTOR."
@@ -62,17 +83,24 @@
   (:documentation "Registered consumer handler for projections, telemetry, control, NDJSON, or extensions."))
 
 (defclass event-registry ()
-  ((descriptors :initform (make-hash-table :test #'eq)
-                :reader %event-descriptors)
+  ((contract-registry :initarg :contract-registry
+                      :reader %event-contract-registry)
    (handlers :initform (make-hash-table :test #'equal)
              :reader %event-handlers))
-  (:documentation "Event type descriptors, upcasters, and consumer handlers."))
+  (:documentation "Event type descriptors, upcasters, and consumer handlers.
+
+Descriptors are stored in the backing kernel event contract registry, so kernel
+event buses can enforce descriptor dispatch mode and payload schemas directly."))
 
 (defun make-event-registry ()
-  "Create an empty EVENT-REGISTRY."
-  (make-instance 'event-registry))
+  "Create an isolated EVENT-REGISTRY backed by a bare kernel contract store."
+  (make-instance 'event-registry
+                 :contract-registry
+                 (ailh-kernel:make-event-registry :inherit-default-contracts nil)))
 
-(defvar *event-registry* (make-event-registry)
+(defvar *event-registry*
+  (make-instance 'event-registry
+                 :contract-registry (default-event-contract-registry))
   "Default event registry populated by built-in and loaded subsystem registrations.")
 
 (defun current-event-registry ()
@@ -149,12 +177,15 @@
 
 (defun register-event-type (registry &key type version class-name encoder decoder
                                           dispatch-mode payload-schema
-                                          upcasters metadata (replace nil))
+                                          upcasters metadata (replace nil)
+                                          scope owner)
   "Register event TYPE in REGISTRY and return its EVENT-DESCRIPTOR.
 
 DISPATCH-MODE and PAYLOAD-SCHEMA declare event contract metadata; metadata keys
 :DISPATCH-MODE/:PAYLOAD-SCHEMA are accepted for compatibility. Key events
-(:KEY-EVENT-P T) require a dispatch mode, payload schema, owner, and category."
+(:KEY-EVENT-P T) require a dispatch mode, payload schema, owner, and category.
+SCOPE and OWNER attach the reversible descriptor registration to a kernel
+scope/fiber so plugin stop or scope disposal removes the contract."
   (%registry registry)
   (unless (and type (keywordp type))
     (%invalid-entry type "Event type must be a keyword, got ~S." type))
@@ -171,7 +202,8 @@ DISPATCH-MODE and PAYLOAD-SCHEMA declare event contract metadata; metadata keys
     (multiple-value-bind (effective-mode effective-schema)
         (%event-descriptor-contract-options metadata dispatch-mode
                                             payload-schema encoder decoder type)
-      (let ((existing (gethash type (%event-descriptors registry))))
+      (let ((existing (ailh-kernel:event-registry-find-contract
+                       (%event-contract-registry registry) type)))
         (when (and existing (not replace))
           (error 'duplicate-event-type
                  :type type
@@ -198,13 +230,15 @@ DISPATCH-MODE and PAYLOAD-SCHEMA declare event contract metadata; metadata keys
                                :metadata metadata)))
           (dolist (entry upcasters)
             (push entry (%event-descriptor-upcasters descriptor)))
-          (setf (gethash type (%event-descriptors registry)) descriptor)
+          (ailh-kernel:event-registry-register-contract
+           (%event-contract-registry registry) descriptor
+           :replace t :scope scope :owner owner)
           descriptor)))))
 
 (defun register-event-upcaster (registry type from-version function)
   "Register an upcaster transforming payload version FROM-VERSION to the next version."
   (%registry registry)
-  (let ((descriptor (gethash type (%event-descriptors registry))))
+  (let ((descriptor (find-event-descriptor registry type)))
     (unless descriptor
       (error 'unknown-event-type :type type))
     (unless (and (integerp from-version) (plusp from-version))
@@ -232,7 +266,8 @@ DISPATCH-MODE and PAYLOAD-SCHEMA declare event contract metadata; metadata keys
 (defun find-event-descriptor (registry type)
   "Return the descriptor for TYPE, or NIL."
   (%registry registry)
-  (gethash type (%event-descriptors registry)))
+  (ailh-kernel:event-registry-find-contract
+   (%event-contract-registry registry) type))
 
 (defun %require-event-descriptor (registry type)
   (or (find-event-descriptor registry type)
@@ -248,9 +283,6 @@ When TYPE has no payload schema, PAYLOAD is returned unchanged."
     (when schema
       (validate-event-payload-schema schema payload :type type))
     payload))
-
-(defun %normalize-declared-dispatch-mode (mode)
-  (if (eq mode :waterfall) :cascade mode))
 
 (defun check-event-dispatch-mode (registry type mode)
   "Verify TYPE's descriptor declares MODE and return MODE.
@@ -282,19 +314,17 @@ EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
 (defun event-registry-descriptor-count (registry)
   "Return the number of event descriptors in REGISTRY."
   (%registry registry)
-  (hash-table-count (%event-descriptors registry)))
+  (length (event-registry-types registry :sorted nil)))
 
 (defun event-registry-types (registry &key (sorted t))
   "Return registered event type keywords."
   (%registry registry)
-  (let ((types '()))
-    (maphash (lambda (type value)
-               (declare (ignore value))
-               (push type types))
-             (%event-descriptors registry))
+  (let ((types (ailh-kernel:event-registry-contract-types
+                (%event-contract-registry registry)
+                :include-inherited nil)))
     (if sorted
-        (sort types #'string< :key #'symbol-name)
-        types)))
+        types
+        (reverse types))))
 
 (defun %handler-key (kind type)
   (cons kind type))

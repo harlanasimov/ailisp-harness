@@ -626,18 +626,13 @@ decisions, and obligations are merged without expanding authorization."))
         (let* ((event (make-runtime-event
                        +security-policy-event-type+
                        :data (list :manager manager :request request)))
-               (context (progn
-                          (check-event-dispatch-mode
-                           (current-event-registry)
-                           +security-policy-event-type+
-                           :cascade)
-                          (dispatch-event
+               (context (dispatch-event
                          registry event
                          :mode :cascade
                          :value request
                          :continuation
                          (lambda ()
-                           (%evaluate-policy-direct manager request))))))
+                           (%evaluate-policy-direct manager request)))))
           (or (%coerce-policy-decision (event-context-value context)
                                        :policy-event-chain)
               (make-policy-decision

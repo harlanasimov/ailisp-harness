@@ -531,3 +531,107 @@
       (is (null (getf report :issues)))
       (is (= 1 (getf (getf report :summary) :key-events)))
       (is (equal '(:emit) (getf report :dispatch-modes))))))
+
+(test kernel-dispatch-validates-event-contract-and-honors-scope-ownership
+  (let* ((scope (make-scope :name :m31-event-contract-scope))
+         (foundation-registry (ailh-event-registry:current-event-registry))
+         (kernel-registry (ailh-kernel:make-event-registry))
+         (calls 0)
+         (schema '(:plist :allow-unknown-p nil
+                   :fields ((:id :keyword :required-p t)
+                            (:count :integer)))))
+    (unwind-protect
+         (progn
+           (ailh-event-registry:register-event-type
+            foundation-registry
+            :type :m31/contracted
+            :version 1
+            :dispatch-mode :cascade
+            :payload-schema schema
+            :metadata '(:category :kernel-event :owner :tests
+                        :key-event-p t)
+            :scope scope)
+           (ailh-kernel:event-registry-register
+            kernel-registry :m31/contracted
+            (lambda (context &optional next)
+              (declare (ignore context))
+              (incf calls)
+              (when next (funcall next))))
+           (let ((event (make-runtime-event
+                         :m31/contracted
+                         :data '(:id :demo :count 2))))
+             (signals event-contract-violation
+               (dispatch-event kernel-registry event :mode :emit))
+             (is (zerop calls))
+             (signals invalid-event-payload
+               (dispatch-event
+                kernel-registry
+                (make-runtime-event
+                 :m31/contracted
+                 :data '(:id :demo :count "bad"))
+                :mode :cascade))
+             (is (zerop calls))
+             (dispatch-event kernel-registry event :mode :cascade)
+             (dispatch-event kernel-registry event :mode :waterfall)
+             (is (= 2 calls)))
+           (scope-dispose scope :signal-errors nil)
+           (is (null (ailh-event-registry:find-event-descriptor
+                      foundation-registry :m31/contracted)))
+           (is (null (ailh-kernel:event-registry-find-contract
+                      kernel-registry :m31/contracted)))
+           (dispatch-event
+            kernel-registry
+            (make-runtime-event :m31/contracted :data '(:id :demo))
+            :mode :cascade)
+           (is (= 3 calls)))
+      (unless (scope-disposed-p scope)
+        (scope-dispose scope :signal-errors nil)))))
+
+(test event-contract-descriptor-owned-by-effect-fiber-and-isolated-registry
+  (let ((scope (make-scope :name :m31-event-contract-fiber))
+        (kernel-registry (ailh-kernel:make-event-registry))
+        (isolated-kernel-registry
+          (ailh-kernel:make-event-registry :inherit-default-contracts nil))
+        (isolated-registry (ailh-event-registry:make-event-registry)))
+    (unwind-protect
+         (progn
+           (with-effect-fiber (fiber scope :id :m31-contract-owner)
+             (ailh-event-registry:register-event-type
+              (ailh-event-registry:current-event-registry)
+              :type :m31/fiber-contract
+              :version 1
+              :dispatch-mode :emit
+              :payload-schema '(:plist :allow-unknown-p t
+                                :fields ((:id :keyword :required-p t)))
+              :metadata '(:category :kernel-event :owner :tests
+                          :key-event-p t)))
+           (is (ailh-event-registry:find-event-descriptor
+                (ailh-event-registry:current-event-registry)
+                :m31/fiber-contract))
+           (is (typep (ailh-kernel:event-registry-find-contract
+                       kernel-registry :m31/fiber-contract)
+                      'ailh-event-registry:event-descriptor))
+           (is (null (ailh-kernel:event-registry-find-contract
+                      isolated-kernel-registry :m31/fiber-contract)))
+           (scope-dispose scope :signal-errors nil)
+           (is (null (ailh-event-registry:find-event-descriptor
+                      (ailh-event-registry:current-event-registry)
+                      :m31/fiber-contract)))
+           (is (null (ailh-kernel:event-registry-find-contract
+                      kernel-registry :m31/fiber-contract)))
+           (ailh-event-registry:register-event-type
+            isolated-registry
+            :type :m31/isolated-contract
+            :version 1
+            :dispatch-mode :emit
+            :payload-schema '(:plist :allow-unknown-p t
+                              :fields ((:id :keyword :required-p t)))
+            :metadata '(:category :kernel-event :owner :tests
+                        :key-event-p t))
+           (is (ailh-event-registry:find-event-descriptor
+                isolated-registry :m31/isolated-contract))
+           (is (null (ailh-event-registry:find-event-descriptor
+                      (ailh-event-registry:current-event-registry)
+                      :m31/isolated-contract))))
+      (unless (scope-disposed-p scope)
+        (scope-dispose scope :signal-errors nil)))))

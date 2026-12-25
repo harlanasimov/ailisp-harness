@@ -291,6 +291,13 @@ introspection, diagnostics, and plugin loading.")
    #:event-dispatch-mode-p
    #:event-registry
    #:make-event-registry
+   #:default-event-contract-registry
+   #:event-contract
+   #:event-contract-type
+   #:validate-event-contract-dispatch
+   #:event-registry-register-contract
+   #:event-registry-find-contract
+   #:event-registry-contract-types
    #:event-registry-register
    #:event-registry-listeners
    #:event-registry-listener-count

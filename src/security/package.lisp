@@ -41,8 +41,7 @@
                 #:make-definition-descriptor)
   (:import-from #:ailh-event-registry
                 #:current-event-registry
-                #:register-event-type
-                #:check-event-dispatch-mode)
+                #:register-event-type)
   (:documentation "Provider-neutral security protocol for authorization, capability lifecycle, governance/approval hooks, and correlated audit records.
 
 RFC-0017 extension seam: identity, tenant, authentication, delegation-chain, and

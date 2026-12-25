@@ -388,22 +388,17 @@ when non-NIL."
                                        :decision
                                        (security-approval-request-decision request))))
                    (context
-                     (progn
-                       (check-event-dispatch-mode
-                        (current-event-registry)
-                        +security-approval-event-type+
-                        :cascade)
-                       (dispatch-event
-                        registry event
-                        :mode :cascade
-                        :value request
-                        :continuation
-                        (lambda ()
-                          (multiple-value-bind (approved reason timed-out-p)
-                              (%invoke-security-approval-hook hook request timeout)
-                            (list :approved-p approved
-                                  :reason reason
-                                  :timed-out-p timed-out-p)))))))
+                     (dispatch-event
+                      registry event
+                      :mode :cascade
+                      :value request
+                      :continuation
+                      (lambda ()
+                        (multiple-value-bind (approved reason timed-out-p)
+                            (%invoke-security-approval-hook hook request timeout)
+                          (list :approved-p approved
+                                :reason reason
+                                :timed-out-p timed-out-p))))))
               (%normalize-approval-chain-result
                (event-context-value context)))
           (error (condition)

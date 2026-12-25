@@ -21,6 +21,7 @@
    (:file "events")
    (:file "config")
    (:file "config-protocol")
+   (:file "event-contracts")
    (:file "typed-events")
    (:file "versions")
    (:file "service-injection")

@@ -127,12 +127,7 @@ call NEXT and transform the answer or return an answer early to short-circuit.")
         (request-user-question underlying request)
         (let* ((tool-call (question-request-tool-call request))
                (tool-id (and tool-call (tool-call-name tool-call)))
-               (context (progn
-                          (check-event-dispatch-mode
-                           (current-event-registry)
-                           +tool-question-event-type+
-                           :cascade)
-                          (dispatch-event
+               (context (dispatch-event
                            registry
                            (make-runtime-event
                             +tool-question-event-type+
@@ -145,5 +140,5 @@ call NEXT and transform the answer or return an answer early to short-circuit.")
                            :value request
                            :continuation
                            (lambda ()
-                             (request-user-question underlying request))))))
+                             (request-user-question underlying request)))))
           (event-context-value context)))))

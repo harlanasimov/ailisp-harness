@@ -43,8 +43,7 @@
                 #:plugin-contribution-validation-error)
   (:import-from #:ailh-event-registry
                 #:current-event-registry
-                #:register-event-type
-                #:check-event-dispatch-mode)
+                #:register-event-type)
   (:import-from #:ailh-ir
                 #:tool-error
                 #:invalid-tool-definition

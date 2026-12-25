@@ -277,9 +277,21 @@ circuit, or fail closed uniformly through one event contract.
 
 **Decision.** `ailh-event-registry` descriptors may declare a payload schema,
 dispatch mode, and key-event marker. Key dispatch events require a payload
-schema, dispatch mode, owner/category metadata, and matching
-`check-event-dispatch-mode` calls at dispatch sites; key session events require
-a payload schema plus encoder/decoder codecs. Payload schemas use a bounded,
+schema, dispatch mode, owner/category metadata, and automatic validation at
+kernel dispatch; key session events require a payload schema plus
+encoder/decoder codecs. Kernel event registries own a contract store initialized
+from an optional parent registry; default registries inherit the process-wide
+default contract registry populated by loaded modules. Foundation
+`event-descriptor` instances subclass the kernel `event-contract` protocol and
+delegate storage and lookup to the kernel contract store. Registering a
+descriptor creates a reversible effect attached to an explicit scope and/or the
+active effect fiber, so plugin stop or scope disposal removes the contract and
+dispatch no longer validates against it. `dispatch-event` resolves the
+descriptor and validates dispatch mode and payload schema before any listener
+runs, signaling `event-contract-violation` or `invalid-event-payload` fail-closed;
+`check-event-dispatch-mode` and `validate-event-payload` remain explicit
+inspection/validation APIs. Isolated foundation registries use bare kernel
+contract stores and do not inherit global descriptors. Payload schemas use a bounded,
 domain-neutral declarative form and are validated at descriptor registration,
 `validate-event-payload`, and encode/decode boundaries for descriptors that
 declare schemas. `event-registry-contract-report` and
