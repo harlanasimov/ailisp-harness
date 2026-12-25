@@ -255,6 +255,20 @@ contract with scope-owned cleanup."))
             (execution-service-plugin-ledger plugin) ledger
             (execution-service-plugin-security-manager plugin)
             security-manager)
+      (when created-p
+        (plugin-register-effect
+         (lambda ()
+           (when (not (execution-service-closed-p service))
+             (handler-case
+                 (close-execution-service service :dispose t)
+               (error (condition)
+                 (diagnostics-emit
+                  context :warn
+                  (format nil "Execution service core plugin ~S failed to close service: ~A"
+                          (plugin-id plugin) condition)
+                  :data (list :plugin-id (plugin-id plugin)
+                              :service-id :execution-service))))))
+         :description "close execution service"))
       (plugin-provide-service :execution-service
                               :value service
                               :scope :singleton
@@ -279,17 +293,6 @@ contract with scope-owned cleanup."))
 (defmethod plugin-stop ((plugin execution-service-core-plugin) context)
   (let ((service (execution-service-plugin-service plugin)))
     (when service
-      (when (and (execution-service-plugin-created-p plugin)
-                 (not (execution-service-closed-p service)))
-        (handler-case
-            (close-execution-service service :dispose t)
-          (error (condition)
-            (diagnostics-emit
-             context :warn
-             (format nil "Execution service core plugin ~S failed to close service: ~A"
-                     (plugin-id plugin) condition)
-             :data (list :plugin-id (plugin-id plugin)
-                         :service-id :execution-service)))))
       (diagnostics-emit context :info
                         (format nil "Execution service core plugin ~S stopped."
                                 (plugin-id plugin))

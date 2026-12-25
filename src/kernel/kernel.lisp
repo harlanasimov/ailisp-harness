@@ -473,11 +473,19 @@ validate a newly started plugin without rejecting unrelated registered plugins."
       (scope-dispose scope :signal-errors nil))))
 
 (defmacro %with-plugin-lifecycle ((kernel plugin) &body body)
-  `(let ((*current-kernel* ,kernel)
-         (*current-plugin-id* (plugin-id ,plugin))
-         (*current-plugin-scope* (or (kernel-plugin-scope ,kernel (plugin-id ,plugin))
-                                     (%ensure-plugin-scope ,kernel ,plugin))))
-     ,@body))
+  (let ((plugin-var (gensym "PLUGIN"))
+        (scope-var (gensym "SCOPE")))
+    `(let* ((,plugin-var ,plugin)
+            (,scope-var (or (kernel-plugin-scope ,kernel (plugin-id ,plugin-var))
+                            (%ensure-plugin-scope ,kernel ,plugin-var)))
+            (*current-kernel* ,kernel)
+            (*current-plugin-id* (plugin-id ,plugin-var))
+            (*current-plugin-scope* ,scope-var)
+            (*current-effect-fiber*
+              (make-effect-fiber :scope ,scope-var
+                                 :id (plugin-id ,plugin-var)
+                                 :kind :plugin)))
+       ,@body)))
 
 (defun %call-plugin-initialize (kernel plugin)
   (%ensure-plugin-status plugin '(:registered :stopped :waiting) 'plugin-initialize)

@@ -285,11 +285,11 @@
                 #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context #:context-set #:context-get
                 #:context-remove #:context-has-p #:context-keys
                 #:context-service-registry #:context-bind-service-registry
-                #:context-resolve-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
+                #:context-resolve-service #:context-install-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
                 #:+diagnostics-context-key+ #:context-diagnostics-sink #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
-                #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-config
+                #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-owned-effects #:plugin-info-config
                 #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-keys
                 #:kernel-snapshot-plugin-states #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions
                 #:describe-plugin #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory
@@ -298,7 +298,9 @@
                 #:plugin-bundle-report #:validate-plugin-bundle #:load-plugin-descriptor #:discover-plugin-descriptors #:make-plugin-catalog #:catalog-register-descriptor
                 #:catalog-find-descriptor #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin #:effect
                 #:make-effect #:effect-dispose #:effect-disposed-p #:effect-failed-p #:effect-condition #:effect-description
-                #:effect-owner #:dispose-effects #:scope #:make-scope #:scope-parent #:scope-disposed-p
+                #:effect-owner #:effect-summary #:make-effect-fiber #:effect-fiber-id #:effect-fiber-scope
+                #:effect-fiber-parent #:effect-fiber-kind #:effect-fiber-own #:own-effect-in-current-fiber #:current-effect-fiber #:with-effect-fiber
+                #:dispose-effects #:scope #:make-scope #:scope-parent #:scope-disposed-p #:scope-owned-effects #:scope-effect-summaries
                 #:scope-children #:scope-child #:scope-ancestor-p #:scope-context #:scope-service-registry #:scope-isolated-p #:scope-lookup-ancestor-p #:scope-provide-service #:scope-effect #:scope-register #:scope-find
                 #:scope-get #:scope-remove #:scope-keys #:scope-effective-entries #:scope-copy-view-entries #:scope-dispose #:with-scope
                 #:isolate #:with-isolated-service
@@ -311,7 +313,7 @@
                 #:event-registry-listener-count #:dispatch-event #:kernel-dispatch-event
                 #:kernel-config #:kernel-service-registry #:kernel-event-registry #:kernel-effective-config #:kernel-plugin-scope #:kernel-root-scope #:kernel-transactions #:plugin-register-effect
                 #:plugin-contribute #:plugin-contribution-validation-error #:plugin-provide-service #:plugin-listen-event #:plugin-transaction-operation #:plugin-transaction-plugin-id #:plugin-transaction-status
-                #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:missing-context-entry #:missing-context-entry-key #:context-disposed #:context-disposed-context #:context-disposed-operation #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace #:invalid-plugin-contribution-id #:invalid-plugin-contribution-reason #:invalid-kernel-state #:duplicate-plugin
+                #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:plugin-transaction-owned-effects #:kernel-plugin-owned-effects #:missing-context-entry #:missing-context-entry-key #:context-disposed #:context-disposed-context #:context-disposed-operation #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace #:invalid-plugin-contribution-id #:invalid-plugin-contribution-reason #:invalid-kernel-state #:duplicate-plugin
                 #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error
                 #:plugin-dependency-error-dependency #:plugin-dependency-error-dependencies #:plugin-dependency-not-started #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle #:plugin-dependency-cycle-plugin-ids
                 #:plugin-has-dependents #:plugin-has-dependents-dependent-ids #:plugin-service-conflict #:plugin-service-conflict-service-id #:plugin-service-conflict-provider-ids #:plugin-service-conflict-reason #:plugin-service-cycle #:plugin-service-cycle-plugin-ids #:plugin-service-cycle-service-ids #:plugin-service-rebind-error #:plugin-service-rebind-error-service-ids #:plugin-service-rebind-error-consumer-ids #:plugin-service-rebind-error-reason #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency

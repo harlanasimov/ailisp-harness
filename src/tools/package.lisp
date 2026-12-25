@@ -9,6 +9,9 @@
                 #:context
                 #:diagnostics-emit
                 #:current-kernel
+                #:current-effect-fiber
+                #:make-effect
+                #:own-effect-in-current-fiber
                 #:kernel-service-registry
                 #:service-registry-resolve
                 #:kernel-root-scope

@@ -36,6 +36,15 @@ AGPL-3.0-only. Detailed release notes live in
 
 ### Changed
 
+- Reversible registration is now owned uniformly through kernel effect fibers:
+  plugin lifecycles bind a `:plugin` fiber over the plugin scope, context,
+  service, event, tool, and permission registrations attach their effects
+  automatically, scoped registrations share effects across explicit target
+  scopes and the active fiber, and plugin stop methods no longer duplicate
+  cleanup for effect-managed managers, gateways, and services. Plugin and
+  transaction reports now include detached owned-effect summaries via
+  `plugin-info-owned-effects`, `kernel-plugin-owned-effects`, and
+  `plugin-transaction-owned-effects`.
 - Kernel isolation is now a shared primitive: `make-scope`, `make-context`,
   and `make-service-registry` support `:isolated t` strict lookup boundaries
   without parent fallback; `isolate` and `with-isolated-service` provide

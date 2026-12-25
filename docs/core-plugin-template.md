@@ -203,11 +203,13 @@ do not create a default security manager. Runtime/core plugins inject the
    composition; external `plugin.sexp` manifests support the same validated
    `:metadata` shape; static defaults belong in `plugin-config-spec`.
 4. **Service publication and effects.** In `plugin-start`, publish services via
-   `plugin-provide-service` with explicit contract versions. Use
-   `plugin-register-effect` for provider registrations and other owned
-   resources so scope disposal and rollback are deterministic; the service
-   publication helper registers its own cleanup effect. Close
-   gateways or other owned resources in `plugin-stop`/`plugin-dispose`.
+   `plugin-provide-service` with explicit contract versions. Register owned
+   resources with reversible effects (`plugin-register-effect`, or rely on
+   fibers attached automatically by context/service/event/tool/permission
+   registration) so scope disposal and rollback are deterministic; the service
+   publication helper registers its own cleanup effect. Do not close gateways or
+   other effect-managed resources again in `plugin-stop`/`plugin-dispose`;
+   `plugin-stop` should emit diagnostics and clear plugin slots only.
 5. **Health and diagnostics.** Implement `plugin-health` to verify the live
    resources and published services (`:healthy` otherwise `:degraded`).
    Emit structured start/stop diagnostics with plugin/service/provider

@@ -1,5 +1,15 @@
 (in-package #:ailh-kernel)
 
+(defvar *current-effect-fiber* nil
+  "Effect ownership fiber bound while plugin or explicit effect-owning code runs.")
+
+(defgeneric effect-fiber-own (fiber effect &key exclude-scope)
+  (:documentation "Attach EFFECT to FIBER's owning scope and return EFFECT.
+
+When EXCLUDE-SCOPE is the fiber's own scope, no additional attachment is
+performed; callers use this when the effect already lives in that scope.
+Implementations fill an absent effect owner from the fiber identity."))
+
 (defclass effect ()
   ((function :initarg :function
              :reader %effect-function)
@@ -8,7 +18,7 @@
                 :reader effect-description)
    (owner :initarg :owner
           :initform nil
-          :reader effect-owner)
+          :accessor %effect-owner)
    (disposed-p :initform nil
                :accessor %effect-disposed-p)
    (failed-p :initform nil
@@ -49,6 +59,40 @@ contributor."
   "Return true when EFFECT has already been disposed or failed during disposal."
   (check-type effect effect)
   (%effect-disposed-p effect))
+
+(defun effect-owner (effect)
+  "Return EFFECT's owner metadata, or NIL."
+  (check-type effect effect)
+  (%effect-owner effect))
+
+(defun current-effect-fiber ()
+  "Return the dynamically bound effect ownership fiber, or NIL."
+  *current-effect-fiber*)
+
+(defun effect-summary (effect)
+  "Return a detached report plist describing EFFECT."
+  (check-type effect effect)
+  (list :description (effect-description effect)
+        :owner (effect-owner effect)
+        :disposed-p (effect-disposed-p effect)
+        :failed-p (effect-failed-p effect)
+        :condition (effect-condition effect)))
+
+(defun own-effect-in-current-fiber (effect &key exclude-scope)
+  "Attach EFFECT to the current effect fiber when one is bound.
+
+When attachment fails the effect is disposed so its registration is rolled
+back before the condition is re-signaled. Returns EFFECT."
+  (when *current-effect-fiber*
+    (handler-case
+        (effect-fiber-own *current-effect-fiber* effect
+                          :exclude-scope exclude-scope)
+      (error (condition)
+        (handler-case
+            (effect-dispose effect)
+          (error () nil))
+        (error condition))))
+  effect)
 
 (defun effect-failed-p (effect)
   "Return true when EFFECT's disposer signaled an error."

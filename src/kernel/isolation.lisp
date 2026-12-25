@@ -113,9 +113,10 @@ The isolated context, scope, and service registry are disposed afterwards."
             (progn
               (when (service-registry-find ,registry-var ,service-id)
                 (service-registry-unregister ,registry-var ,service-id))
-              (context-install-service ,context-var ,service-id ,value
-                                       :contract-version ,contract-version
-                                       :owner ,owner)
+              (let ((*current-effect-fiber* nil))
+                (context-install-service ,context-var ,service-id ,value
+                                         :contract-version ,contract-version
+                                         :owner ,owner))
               (let ((,var ,context-var))
                 ,@body))
          (scope-dispose ,scope-var :signal-errors nil)))))

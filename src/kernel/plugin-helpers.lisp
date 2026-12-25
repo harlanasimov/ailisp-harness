@@ -40,7 +40,8 @@ DUPLICATE-SCOPE-CONTRIBUTION unless :REPLACE is true."
     (let ((effect (scope-register target-scope namespace id value
                                   :owner *current-plugin-id*
                                   :replace replace)))
-      (when (not (eq target-scope plugin-scope))
+      (when (and (not (eq target-scope plugin-scope))
+                 (null (current-effect-fiber)))
         (handler-case
             (plugin-register-effect
              (lambda () (effect-dispose effect))
@@ -86,7 +87,8 @@ current plugin scope. Returns the SERVICE-DEFINITION."
                                          :owner *current-plugin-id*
                                          :contract-version contract-version)
                                    (when value-supplied-p (list :value value))))))
-        (scope-add-effect plugin-scope effect)
+        (unless (current-effect-fiber)
+          (scope-add-effect plugin-scope effect))
         (service-registry-find registry id)))))
 
 (defun plugin-listen-event (type handler &key (priority 0) once-p)
@@ -101,5 +103,6 @@ plugin scope. Returns the listener EFFECT."
                                            :priority priority
                                            :once-p once-p
                                            :owner *current-plugin-id*)))
-      (scope-add-effect plugin-scope effect)
+      (unless (current-effect-fiber)
+        (scope-add-effect plugin-scope effect))
       effect)))

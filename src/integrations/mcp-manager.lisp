@@ -283,7 +283,8 @@
 (defun %mcp-register-tool (manager server-id tool-id definition handler permission &key kind remote-tool)
   (let ((registry (%mcp-manager-registry manager))
         (executor (%mcp-manager-executor manager))
-        (scope (%mcp-manager-tool-scope manager)))
+        (scope (%mcp-manager-tool-scope manager))
+        (fiber-owned-p (not (null (ailh-kernel:current-effect-fiber)))))
     (unless (and registry executor)
       (error 'invalid-integration-config
              :reason "MCP manager tools require :REGISTRY and :EXECUTOR from MCP-MANAGER-START."))
@@ -308,7 +309,8 @@
                   :remote-tool remote-tool
                   :definition definition
                   :permission permission
-                  :scope-effect (and scope registration))))
+                  :scope-effect (and scope registration)
+                  :fiber-owned-p fiber-owned-p)))
     (setf (%mcp-manager-tool-order manager)
           (append (%mcp-manager-tool-order manager) (list tool-id)))
     (let ((server-tools (gethash server-id (%mcp-manager-server-tools manager))))
@@ -616,6 +618,8 @@
            (name (prompt-section-name section)))
       (unless (prompt-registry-find registry name)
         (let* ((scope (%mcp-manager-prompt-scope manager))
+               (fiber-owned-p
+                 (and scope (not (null (ailh-kernel:current-effect-fiber)))))
                (registration (if scope
                                  (prompt-registry-register registry section
                                                            :scope scope)
@@ -624,7 +628,8 @@
                 (append (%mcp-manager-instruction-records manager)
                         (list (list :server-id server-id
                                     :name name
-                                    :scope-effect (and scope registration))))))))
+                                    :scope-effect (and scope registration)
+                                    :fiber-owned-p fiber-owned-p)))))))
     instructions))
 
 (defun %mcp-install-lazy-loader (manager server-id config)
@@ -751,46 +756,53 @@ in diagnostics rather than aborting other servers."
                     (princ-to-string condition)))))))
   manager)
 
-(defun %mcp-cleanup-installed-tools (manager)
+(defun %mcp-cleanup-installed-tools (manager &key force-cleanup-p)
   (let ((registry (%mcp-manager-registry manager))
         (executor (%mcp-manager-executor manager)))
     (maphash (lambda (tool-id entry)
-               (let ((scope-effect (getf entry :scope-effect)))
-                 (when scope-effect
-                   (ailh-kernel:with-cleanup-errors-ignored
-                    (effect-dispose scope-effect)))
-                 (when registry
-                   (ailh-kernel:with-cleanup-errors-ignored
-                    (tool-registry-remove registry tool-id)))
-                 (when executor
-                   (ailh-kernel:with-cleanup-errors-ignored
-                    (tool-executor-unregister executor tool-id))
-                   (ailh-kernel:with-cleanup-errors-ignored
-                    (tool-executor-remove-permission executor tool-id)))))
+               (unless (and (getf entry :fiber-owned-p)
+                            (not force-cleanup-p))
+                 (let ((scope-effect (getf entry :scope-effect)))
+                   (when scope-effect
+                     (ailh-kernel:with-cleanup-errors-ignored
+                      (effect-dispose scope-effect)))
+                   (when registry
+                     (ailh-kernel:with-cleanup-errors-ignored
+                      (tool-registry-remove registry tool-id)))
+                   (when executor
+                     (ailh-kernel:with-cleanup-errors-ignored
+                      (tool-executor-unregister executor tool-id))
+                     (ailh-kernel:with-cleanup-errors-ignored
+                      (tool-executor-remove-permission executor tool-id))))))
              (%mcp-manager-tools-table manager))
     (clrhash (%mcp-manager-tools-table manager))
     (setf (%mcp-manager-tool-order manager) '())
     (clrhash (%mcp-manager-server-tools manager)))
   manager)
 
-(defun %mcp-cleanup-installed-instructions (manager)
+(defun %mcp-cleanup-installed-instructions (manager &key force-cleanup-p)
   (dolist (record (%mcp-manager-instruction-records manager))
-    (let ((scope-effect (getf record :scope-effect))
-          (registry (%mcp-manager-prompt-registry manager))
-          (name (getf record :name)))
-      (cond
-        (scope-effect
-         (ailh-kernel:with-cleanup-errors-ignored
-          (effect-dispose scope-effect)))
-        (registry
-         (ailh-kernel:with-cleanup-errors-ignored
-          (prompt-registry-retire registry name
-                                  :reason "MCP manager closed"))))))
+    (unless (and (getf record :fiber-owned-p)
+                 (not force-cleanup-p))
+      (let ((scope-effect (getf record :scope-effect))
+            (registry (%mcp-manager-prompt-registry manager))
+            (name (getf record :name)))
+        (cond
+          (scope-effect
+           (ailh-kernel:with-cleanup-errors-ignored
+            (effect-dispose scope-effect)))
+          (registry
+           (ailh-kernel:with-cleanup-errors-ignored
+            (prompt-registry-retire registry name
+                                    :reason "MCP manager closed")))))))
   (setf (%mcp-manager-instruction-records manager) '())
   manager)
 
-(defun mcp-manager-close (manager)
-  "Close all active MCP clients managed by MANAGER and remove installed tools."
+(defun mcp-manager-close (manager &key (force-cleanup-p nil))
+  "Close all active MCP clients managed by MANAGER and remove installed tools.
+
+Installations owned by an active effect fiber are left for scope disposal
+unless FORCE-CLEANUP-P is true (used by explicit runtime reloads)."
   (check-type manager mcp-manager)
   (%with-mcp-manager-lock (manager)
     (maphash (lambda (server-id client)
@@ -803,8 +815,9 @@ in diagnostics rather than aborting other servers."
           for status = (gethash server-id (%mcp-manager-statuses manager))
           when (member status '(:ready :loading) :test #'eq)
             do (setf (gethash server-id (%mcp-manager-statuses manager)) :stopped))
-    (%mcp-cleanup-installed-tools manager)
-    (%mcp-cleanup-installed-instructions manager))
+    (%mcp-cleanup-installed-tools manager :force-cleanup-p force-cleanup-p)
+    (%mcp-cleanup-installed-instructions manager
+                                         :force-cleanup-p force-cleanup-p))
   manager)
 
 (defun mcp-manager-diagnostics (manager)

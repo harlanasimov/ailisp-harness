@@ -66,7 +66,10 @@
                                       (plugin-info-degraded-reasons info))
                                      :service-providers
                                      (copy-tree
-                                      (plugin-info-service-providers info))))
+                                      (plugin-info-service-providers info))
+                                     :owned-effects
+                                     (copy-tree
+                                      (plugin-info-owned-effects info))))
                              (kernel-snapshot-plugins snapshot)))
             (health (handler-case
                         (kernel-health-check kernel)

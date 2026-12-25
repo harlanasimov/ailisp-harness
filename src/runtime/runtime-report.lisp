@@ -252,10 +252,12 @@ explicit keyword arguments take precedence over preset fields."
         (setf (%runtime-agents runtime) '())))
     (when (runtime-mcp-manager runtime)
       (ailh-kernel:with-cleanup-errors-ignored
-       (mcp-manager-close (runtime-mcp-manager runtime))))
+       (mcp-manager-close (runtime-mcp-manager runtime)
+                          :force-cleanup-p t)))
     (when (runtime-lsp-manager runtime)
       (ailh-kernel:with-cleanup-errors-ignored
-       (lsp-manager-close (runtime-lsp-manager runtime))))
+       (lsp-manager-close (runtime-lsp-manager runtime)
+                          :force-cleanup-p t)))
     (when (runtime-execution runtime)
       (ailh-kernel:with-cleanup-errors-ignored
        (advanced-execution-close (runtime-execution runtime))))
@@ -848,7 +850,7 @@ pipeline."
         (let ((started nil)
               (failure nil))
           (ailh-kernel:with-cleanup-errors-ignored
-            (mcp-manager-close manager))
+            (mcp-manager-close manager :force-cleanup-p t))
           (handler-case
               (progn
                 (mcp-manager-start manager
@@ -883,7 +885,7 @@ pipeline."
         (list :reloaded-p nil :reason :not-configured :kind :lsp :diagnostics '())
         (let ((failure nil))
           (ailh-kernel:with-cleanup-errors-ignored
-            (lsp-manager-close manager))
+            (lsp-manager-close manager :force-cleanup-p t))
           (handler-case
               (lsp-manager-start manager
                                  :registry (runtime-tool-registry runtime)

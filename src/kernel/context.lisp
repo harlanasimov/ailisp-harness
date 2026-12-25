@@ -101,13 +101,44 @@ disposal but performs no parent fallback for key or service-registry lookups."
   (when (%context-disposed-p context)
     (error 'context-disposed :context context :operation operation)))
 
-(defun context-set (context key value)
-  "Associate VALUE with KEY locally in CONTEXT and return VALUE."
+(defun %context-set-raw (context key value &optional (operation 'context-set))
   (check-type context context)
   (%check-context-key key)
   (with-lock ((%context-lock context))
-    (%context-live-p context 'context-set)
+    (%context-live-p context operation)
     (setf (gethash key (%context-services context)) value)))
+
+(defun context-set (context key value)
+  "Associate VALUE with KEY locally in CONTEXT and return VALUE.
+
+When an effect fiber is active, a reversible effect is registered on it so
+stopping the owning plugin restores the previous local value (or removes the
+key when it was absent)."
+  (check-type context context)
+  (%check-context-key key)
+  (let ((previous-value nil)
+        (previous-present-p nil))
+    (with-lock ((%context-lock context))
+      (%context-live-p context 'context-set)
+      (multiple-value-setq (previous-value previous-present-p)
+        (gethash key (%context-services context)))
+      (setf (gethash key (%context-services context)) value))
+    (when *current-effect-fiber*
+      (let ((effect
+              (make-effect
+               (lambda ()
+                 (with-lock ((%context-lock context))
+                   (when (not (%context-disposed-p context))
+                     (multiple-value-bind (current-value current-present-p)
+                         (gethash key (%context-services context))
+                       (when (and current-present-p (eq current-value value))
+                         (if previous-present-p
+                             (setf (gethash key (%context-services context))
+                                   previous-value)
+                             (remhash key (%context-services context))))))))
+               :description (format nil "context key ~S" key))))
+        (own-effect-in-current-fiber effect)))
+    value))
 
 (defun context-get (context key &optional (default nil default-supplied-p))
   "Return the value associated with KEY in CONTEXT or its ancestors.
@@ -216,7 +247,7 @@ detaches CONTEXT from its parent; returns CONTEXT."
   (dolist (key (context-keys context))
     (context-remove context key))
   (dolist (entry snapshot)
-    (context-set context (car entry) (cdr entry)))
+    (%context-set-raw context (car entry) (cdr entry) 'context-restore))
   context)
 
 (defun %context-copy-entries (target source &key (include-inherited t))
@@ -224,5 +255,5 @@ detaches CONTEXT from its parent; returns CONTEXT."
   (check-type target context)
   (check-type source context)
   (dolist (key (context-keys source :include-inherited include-inherited))
-    (context-set target key (context-get source key nil)))
+    (%context-set-raw target key (context-get source key nil) 'context-copy))
   target)

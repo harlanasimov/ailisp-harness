@@ -30,6 +30,7 @@
                 #:plugin-info-waiting-reasons
                 #:plugin-info-degraded-reasons
                 #:plugin-info-service-providers
+                #:plugin-info-owned-effects
                 #:plugin-info-config
                 #:plugin-info-class-name
                 #:kernel-config
@@ -50,6 +51,7 @@
                 #:plugin-transaction-status
                 #:plugin-transaction-condition
                 #:plugin-transaction-rollback-errors
+                #:plugin-transaction-owned-effects
                 #:ailisp-harness-runtime-info)
   (:import-from #:ailh-tools
                 #:tool-executor-set-approval-hook

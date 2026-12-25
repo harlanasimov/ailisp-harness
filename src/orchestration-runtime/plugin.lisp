@@ -31,21 +31,9 @@
            (format nil "Missing handler for orchestration tool ~S." tool-id)))
         (when (null (tool-registry-find registry tool-id))
           (tool-registry-register registry definition)
-          (plugin-register-effect
-           (lambda ()
-             (when (eq (tool-registry-find registry tool-id) definition)
-               (tool-registry-remove registry tool-id)))
-           :description
-           (format nil "remove orchestration tool definition ~S" tool-id))
           (setf contributed (append contributed (list tool-id))))
         (when (null (tool-executor-find executor tool-id))
-          (tool-executor-register executor tool-id handler)
-          (plugin-register-effect
-           (lambda ()
-             (when (eq (tool-executor-find executor tool-id) handler)
-               (tool-executor-unregister executor tool-id)))
-           :description
-           (format nil "remove orchestration tool handler ~S" tool-id)))
+          (tool-executor-register executor tool-id handler))
         (when (null (tool-executor-find-permission executor tool-id))
           (let ((permission
                   (make-tool-permission
@@ -55,14 +43,7 @@
                        :low
                        :medium)
                    :requires-approval-p nil)))
-            (tool-executor-register-permission executor permission)
-            (plugin-register-effect
-             (lambda ()
-               (when (eq (tool-executor-find-permission executor tool-id)
-                         permission)
-                 (tool-executor-remove-permission executor tool-id)))
-             :description
-             (format nil "remove orchestration tool permission ~S" tool-id))))))
+            (tool-executor-register-permission executor permission)))))
     (nreverse contributed)))
 
 (defclass orchestration-runtime-core-plugin (plugin)

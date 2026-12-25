@@ -140,6 +140,20 @@ context, and owns cleanup/health/diagnostics."))
           (null supplied-registry)
           (model-gateway-plugin-provider-registry plugin) registry
           (model-gateway-plugin-gateway plugin) gateway)
+    (when (not reuse-p)
+      (plugin-register-effect
+       (lambda ()
+         (when (not (eq (gateway-state gateway) :closed))
+           (handler-case
+               (gateway-close gateway)
+             (error (condition)
+               (diagnostics-emit
+                context :warn
+                (format nil "Model gateway core plugin ~S failed to close gateway: ~A"
+                        (plugin-id plugin) condition)
+                :data (list :plugin-id (plugin-id plugin)
+                            :service-id :model-gateway))))))
+       :description "close model gateway"))
     (plugin-provide-service :provider-registry
                             :value registry
                             :scope :singleton
@@ -157,24 +171,9 @@ context, and owns cleanup/health/diagnostics."))
                                   :gateway-health (gateway-health gateway)))
     plugin))
 
-(defun %model-gateway-plugin-close-gateway (plugin context gateway)
-  (when (and gateway
-             (%model-gateway-plugin-created-gateway-p plugin)
-             (not (eq (gateway-state gateway) :closed)))
-    (handler-case
-        (gateway-close gateway)
-      (error (condition)
-        (diagnostics-emit
-         context :warn
-         (format nil "Model gateway core plugin ~S failed to close gateway: ~A"
-                 (plugin-id plugin) condition)
-         :data (list :plugin-id (plugin-id plugin)
-                     :service-id :model-gateway))))))
-
 (defmethod plugin-stop ((plugin model-gateway-core-plugin) context)
   (let ((gateway (model-gateway-plugin-gateway plugin))
         (registry (model-gateway-plugin-provider-registry plugin)))
-    (%model-gateway-plugin-close-gateway plugin context gateway)
     (when (or gateway registry)
       (diagnostics-emit context :info
                         (format nil "Model gateway core plugin ~S stopped."
@@ -188,8 +187,7 @@ context, and owns cleanup/health/diagnostics."))
   plugin)
 
 (defmethod plugin-dispose ((plugin model-gateway-core-plugin) context)
-  (%model-gateway-plugin-close-gateway
-   plugin context (model-gateway-plugin-gateway plugin))
+  (declare (ignore context))
   (setf (model-gateway-plugin-gateway plugin) nil
         (model-gateway-plugin-provider-registry plugin) nil)
   plugin)

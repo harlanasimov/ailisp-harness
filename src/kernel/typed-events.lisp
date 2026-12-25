@@ -188,6 +188,7 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
             (append (%event-registry-listeners registry) (list listener)))
       (when scope
         (scope-add-effect scope effect))
+      (own-effect-in-current-fiber effect :exclude-scope scope)
       effect)))
 
 (defun %listener-sort-key-before-p (left right)

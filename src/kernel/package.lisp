@@ -136,6 +136,7 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-info-waiting-reasons
    #:plugin-info-degraded-reasons
    #:plugin-info-service-providers
+   #:plugin-info-owned-effects
    #:plugin-info-config
    #:plugin-info-class-name
    #:kernel-snapshot
@@ -196,6 +197,18 @@ introspection, diagnostics, and plugin loading.")
    #:effect-condition
    #:effect-description
    #:effect-owner
+   #:effect-summary
+   #:effect-fiber
+   #:make-effect-fiber
+   #:effect-fiber-id
+   #:effect-fiber-scope
+   #:effect-fiber-parent
+   #:effect-fiber-kind
+   #:effect-fiber-metadata
+   #:effect-fiber-own
+   #:own-effect-in-current-fiber
+   #:current-effect-fiber
+   #:with-effect-fiber
    #:dispose-effects
    #:scope
    #:make-scope
@@ -212,6 +225,8 @@ introspection, diagnostics, and plugin loading.")
    #:scope-provide-service
    #:scope-add-effect
    #:scope-effect
+   #:scope-owned-effects
+   #:scope-effect-summaries
    #:scope-register
    #:scope-find
    #:scope-get
@@ -290,6 +305,7 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-config
    #:kernel-effective-config
    #:kernel-plugin-scope
+   #:kernel-plugin-owned-effects
    #:kernel-transactions
    #:plugin-register-effect
    #:plugin-contribute
@@ -304,6 +320,7 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-transaction-new-plugin
    #:plugin-transaction-condition
    #:plugin-transaction-rollback-errors
+   #:plugin-transaction-owned-effects
    ;; Conditions
    #:harness-error
    #:context-error

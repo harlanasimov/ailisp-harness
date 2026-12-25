@@ -77,6 +77,7 @@
         :waiting-reasons (copy-tree (plugin-info-waiting-reasons info))
         :degraded-reasons (copy-tree (plugin-info-degraded-reasons info))
         :service-providers (copy-tree (plugin-info-service-providers info))
+        :owned-effects (copy-tree (plugin-info-owned-effects info))
         :class-name (prin1-to-string (plugin-info-class-name info))
         :config (copy-tree (plugin-info-config info))))
 
@@ -207,7 +208,9 @@ unknown kernel signals UNKNOWN-CONTROL-ENTRY."
                       :status (plugin-transaction-status transaction)
                       :condition (plugin-transaction-condition transaction)
                       :rollback-errors
-                      (copy-list (plugin-transaction-rollback-errors transaction))))
+                      (copy-list (plugin-transaction-rollback-errors transaction))
+                      :owned-effects
+                      (copy-tree (plugin-transaction-owned-effects transaction))))
               (kernel-transactions kernel)))))
 
 ;;; Session data
@@ -399,7 +402,10 @@ When AGENT-ID is NIL the first registered agent is selected."
                       (getf plugin :degraded-reasons)))
             (when (getf plugin :service-providers)
               (format stream "  service providers: ~S~%"
-                      (getf plugin :service-providers))))))))
+                      (getf plugin :service-providers)))
+            (when (getf plugin :owned-effects)
+              (format stream "  owned effects: ~S~%"
+                      (getf plugin :owned-effects))))))))
 
 (defun %control-render-config-schema-entry-p (entry)
   (and (listp entry) (getf entry :key)))
@@ -482,14 +488,15 @@ When AGENT-ID is NIL the first registered agent is selected."
       (if (null data)
           (format stream "  (none)~%")
           (dolist (transaction data)
-            (format stream "  ~S ~S status=~S condition=~S rollback-errors=~D~%"
+            (format stream "  ~S ~S status=~S condition=~S rollback-errors=~D owned-effects=~D~%"
                     (getf transaction :operation)
                     (getf transaction :plugin-id)
                     (getf transaction :status)
                     (if (getf transaction :condition)
                         (princ-to-string (getf transaction :condition))
                         :none)
-                    (length (getf transaction :rollback-errors))))))))
+                    (length (getf transaction :rollback-errors))
+                    (length (getf transaction :owned-effects))))))))
 
 (defun render-sessions (&optional plane store-id)
   "Render a readable session list string for Emacs buffers."

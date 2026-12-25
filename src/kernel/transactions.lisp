@@ -19,21 +19,51 @@
               :accessor plugin-transaction-condition)
    (rollback-errors :initarg :rollback-errors
                     :initform nil
-                    :accessor plugin-transaction-rollback-errors))
-  (:documentation "Audit record for a transactional plugin replace/unload operation."))
+                    :accessor plugin-transaction-rollback-errors)
+   (owned-effects :initform nil
+                  :accessor plugin-transaction-owned-effects)
+   (effect-objects :initarg :effect-objects
+                   :initform nil
+                   :accessor %plugin-transaction-effect-objects)
+   (kernel :initarg :kernel
+           :initform nil
+           :reader %plugin-transaction-kernel))
+  (:documentation "Audit record for a transactional plugin replace/unload operation.
+
+OWNED-EFFECTS lists detached summaries of effects captured from the operated
+plugin scope at transaction start (and, for a committed replacement, from the
+active replacement plugin scope at finish)."))
+
+(defun %plugin-scope-effect-objects (kernel plugin-id)
+  (let ((scope (and kernel (kernel-plugin-scope kernel plugin-id))))
+    (when scope
+      (scope-owned-effects scope))))
 
 (defun %begin-plugin-transaction (kernel operation plugin-id &key plugin new-plugin)
   (let ((transaction (make-instance 'plugin-transaction
                                     :operation operation
                                     :plugin-id plugin-id
                                     :plugin plugin
-                                    :new-plugin new-plugin)))
+                                    :new-plugin new-plugin
+                                    :kernel kernel
+                                    :effect-objects
+                                    (%plugin-scope-effect-objects kernel plugin-id))))
     (setf (%kernel-transactions kernel)
           (append (%kernel-transactions kernel) (list transaction)))
     transaction))
 
 (defun %finish-plugin-transaction (transaction status &key condition rollback-errors)
-  (setf (plugin-transaction-status transaction) status
-        (plugin-transaction-condition transaction) condition
-        (plugin-transaction-rollback-errors transaction) rollback-errors)
-  transaction)
+  (let* ((kernel (%plugin-transaction-kernel transaction))
+         (old-effects (%plugin-transaction-effect-objects transaction))
+         (new-plugin (plugin-transaction-new-plugin transaction))
+         (new-effects
+           (when (and kernel new-plugin
+                      (eq status :committed)
+                      (%plugin-active-status-p (plugin-status new-plugin)))
+             (%plugin-scope-effect-objects kernel (plugin-id new-plugin)))))
+    (setf (plugin-transaction-owned-effects transaction)
+          (mapcar #'effect-summary (append old-effects new-effects))
+          (plugin-transaction-status transaction) status
+          (plugin-transaction-condition transaction) condition
+          (plugin-transaction-rollback-errors transaction) rollback-errors)
+    transaction))

@@ -33,8 +33,10 @@
                 #:plugin-info-waiting-reasons
                 #:plugin-info-degraded-reasons
                 #:plugin-info-service-providers
+                #:plugin-info-owned-effects
                 #:plugin-info-config
                 #:plugin-transaction-status
+                #:plugin-transaction-owned-effects
                 #:load-plugin-descriptor
                 #:discover-plugin-descriptors
                 #:make-plugin-catalog

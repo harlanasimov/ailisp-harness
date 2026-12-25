@@ -214,7 +214,8 @@ are maintained in [Package dependencies](package-dependencies.md).
 - Configuration uses shared schemas in `ailh-config` and shell config in domain
   modules; kernel configuration remains an opaque protocol view.
 - Resource-owning code uses `unwind-protect`, explicit scopes/effects, and
-  reverse-order idempotent cleanup.
+  reverse-order idempotent cleanup; plugin-scoped registrations use the active
+  kernel effect fiber and expose summaries through plugin/transaction reports.
 
 ### 4.2 API exports, error policy, and module splits
 
@@ -307,7 +308,9 @@ preserves module boundaries:
      contracts (including version, description, and protected permission when
      applicable), register scoped contributions/events, implement
      `plugin-initialize`/`plugin-start`/`plugin-stop`/`plugin-dispose` with
-     reversible cleanup, and provide `plugin-health`/diagnostics.
+     reversible cleanup through the plugin effect fiber, and provide
+     `plugin-health`/diagnostics. Do not repeat effect-managed cleanup in
+     `plugin-stop`.
    - Register its descriptor in the owning module's core catalog manifest and
      add it to the appropriate built-in bundle(s) in `src/boot/` (or keep it
      opt-in). Update `docs/service-contracts.sexp`,

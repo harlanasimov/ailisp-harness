@@ -154,6 +154,12 @@ or rollback. Per-server failures remain isolated in diagnostics."))
       (error 'invalid-integration-config
              :reason (format nil "MCP plugin requires an MCP-MANAGER, got ~S."
                              manager)))
+    (when created-p
+      (plugin-register-effect
+       (lambda ()
+         (ailh-kernel:with-cleanup-errors-ignored
+          (mcp-manager-close manager)))
+       :description "close MCP manager"))
     (when (and created-p (plugin-config-value plugin :start-p))
       (mcp-manager-start manager
                          :registry registry
@@ -181,9 +187,6 @@ or rollback. Per-server failures remain isolated in diagnostics."))
 (defmethod plugin-stop ((plugin mcp-core-plugin) context)
   (let ((manager (mcp-plugin-manager plugin)))
     (when manager
-      (when (mcp-plugin-created-p plugin)
-        (ailh-kernel:with-cleanup-errors-ignored
-         (mcp-manager-close manager)))
       (diagnostics-emit context :info
                         (format nil "MCP integration core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -283,6 +286,12 @@ permissions) on stop or rollback."))
       (error 'invalid-integration-config
              :reason (format nil "LSP plugin requires an LSP-MANAGER, got ~S."
                              manager)))
+    (when created-p
+      (plugin-register-effect
+       (lambda ()
+         (ailh-kernel:with-cleanup-errors-ignored
+          (lsp-manager-close manager)))
+       :description "close LSP manager"))
     (when (and created-p (plugin-config-value plugin :start-p))
       (lsp-manager-start manager
                          :registry registry
@@ -309,9 +318,6 @@ permissions) on stop or rollback."))
 (defmethod plugin-stop ((plugin lsp-core-plugin) context)
   (let ((manager (lsp-plugin-manager plugin)))
     (when manager
-      (when (lsp-plugin-created-p plugin)
-        (ailh-kernel:with-cleanup-errors-ignored
-         (lsp-manager-close manager)))
       (diagnostics-emit context :info
                         (format nil "LSP integration core plugin ~S stopped."
                                 (plugin-id plugin))

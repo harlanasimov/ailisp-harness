@@ -29,6 +29,7 @@
    (executor :initform nil :accessor %lsp-manager-executor)
    (tool-scope :initform nil :accessor %lsp-manager-tool-scope)
    (tools-installed-p :initform nil :accessor %lsp-manager-tools-installed-p)
+   (tools-fiber-owned-p :initform nil :accessor %lsp-manager-tools-fiber-owned-p)
    (tool-effects :initform '() :accessor %lsp-manager-tool-effects)
    (mutex :initform (make-lock :name "lsp-manager") :accessor %lsp-manager-mutex))
   (:documentation "Settings-driven manager for local LSP servers and navigation tools."))
@@ -703,7 +704,9 @@
   (setf (%lsp-manager-registry manager) registry
         (%lsp-manager-executor manager) executor
         (%lsp-manager-tool-scope manager) scope
-        (%lsp-manager-tools-installed-p manager) t)
+        (%lsp-manager-tools-installed-p manager) t
+        (%lsp-manager-tools-fiber-owned-p manager)
+        (not (null (ailh-kernel:current-effect-fiber))))
   (let ((definitions (lsp-tool-definitions))
         (handlers (lsp-tool-handlers manager))
         (roots (%lsp-manager-read-roots manager))
@@ -760,29 +763,35 @@
       (install-lsp-tools manager registry executor :scope scope)))
   manager)
 
-(defun %lsp-cleanup-installed-tools (manager)
+(defun %lsp-cleanup-installed-tools (manager &key force-cleanup-p)
   (let ((registry (%lsp-manager-registry manager))
         (executor (%lsp-manager-executor manager)))
     (when (%lsp-manager-tools-installed-p manager)
-      (dolist (definition (lsp-tool-definitions))
-        (let ((tool-id (tool-definition-id definition)))
-          (when registry
-            (ailh-kernel:with-cleanup-errors-ignored
-             (tool-registry-remove registry tool-id)))
-          (when executor
-            (ailh-kernel:with-cleanup-errors-ignored
-             (tool-executor-unregister executor tool-id))
-            (ailh-kernel:with-cleanup-errors-ignored
-             (tool-executor-remove-permission executor tool-id)))))
-      (dolist (effect (%lsp-manager-tool-effects manager))
-        (ailh-kernel:with-cleanup-errors-ignored
-         (effect-dispose effect)))
+      (when (or force-cleanup-p
+                (not (%lsp-manager-tools-fiber-owned-p manager)))
+        (dolist (definition (lsp-tool-definitions))
+          (let ((tool-id (tool-definition-id definition)))
+            (when registry
+              (ailh-kernel:with-cleanup-errors-ignored
+               (tool-registry-remove registry tool-id)))
+            (when executor
+              (ailh-kernel:with-cleanup-errors-ignored
+               (tool-executor-unregister executor tool-id))
+              (ailh-kernel:with-cleanup-errors-ignored
+               (tool-executor-remove-permission executor tool-id)))))
+        (dolist (effect (%lsp-manager-tool-effects manager))
+          (ailh-kernel:with-cleanup-errors-ignored
+           (effect-dispose effect))))
       (setf (%lsp-manager-tool-effects manager) '()
-            (%lsp-manager-tools-installed-p manager) nil))
+            (%lsp-manager-tools-installed-p manager) nil
+            (%lsp-manager-tools-fiber-owned-p manager) nil))
     manager))
 
-(defun lsp-manager-close (manager)
-  "Close all active LSP clients managed by MANAGER and remove installed tools."
+(defun lsp-manager-close (manager &key (force-cleanup-p nil))
+  "Close all active LSP clients managed by MANAGER and remove installed tools.
+
+Installations owned by an active effect fiber are left for scope disposal
+unless FORCE-CLEANUP-P is true (used by explicit runtime reloads)."
   (check-type manager lsp-manager)
   (%with-lsp-manager-lock (manager)
     (maphash (lambda (server-id client)
@@ -795,7 +804,7 @@
           for status = (gethash server-id (%lsp-manager-statuses manager))
           when (member status '(:ready :starting) :test #'eq)
             do (setf (gethash server-id (%lsp-manager-statuses manager)) :stopped))
-    (%lsp-cleanup-installed-tools manager))
+    (%lsp-cleanup-installed-tools manager :force-cleanup-p force-cleanup-p))
   manager)
 
 (defun lsp-manager-diagnostics (manager)

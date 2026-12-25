@@ -210,3 +210,33 @@ instead of each caller maintaining independent scope logic.
 prompt, skill, and subagent paths from diverging on parent fallback, snapshot
 staleness, or sibling leakage, while preserving custom registry subtypes
 through the existing capability generics.
+
+
+## D13 — Unify reversible registration under kernel effect fibers
+
+**Decision.** Reversible registrations share one ownership path through kernel
+effect fibers. An `effect-fiber` associates an owner identity with a scope;
+plugin lifecycles bind a `:plugin` fiber over the active plugin scope.
+`context-set`, `context-install-service`/`service-registry-register`,
+`event-registry-register`, `tool-registry-register`, `tool-executor-register`,
+`tool-executor-register-permission`, and `scope-register` attach their
+reversible effects to the active fiber automatically. When a scoped
+registration targets a different scope, the same idempotent effect is owned by
+both the target scope and the active fiber, so plugin stop/unload/failure
+removes the target contribution while target-scope disposal still releases it.
+`scope-register` internal views (`scope-copy-view-entries`) suppress fiber
+ownership.
+
+Plugin stop methods no longer duplicate cleanup of effect-managed resources:
+services, context keys, listeners, tools, permissions, managers, gateways, and
+execution services register their disposer at registration/start time and are
+released by reverse-order scope disposal. `plugin-info-owned-effects`,
+`kernel-plugin-owned-effects`, and `plugin-transaction-owned-effects` list
+detached effect summaries (description, owner, disposed/failed state, and
+condition), and those summaries are included in control and management plugin
+and transaction reports.
+
+**Rationale.** A single effect ownership path prevents plugin stop rollback from
+drifting from registration rollback, makes failed start/unload/replace cleanup
+consistent, and gives operators an auditable inventory of resources owned by a
+plugin or transaction.

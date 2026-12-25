@@ -184,8 +184,9 @@ also isolated."
         thereis (eq current ancestor)))
 
 (defun %scope-add-effect-locked (scope effect)
-  (setf (%scope-effects scope)
-        (append (%scope-effects scope) (list effect)))
+  (unless (member effect (%scope-effects scope) :test #'eq)
+    (setf (%scope-effects scope)
+          (append (%scope-effects scope) (list effect))))
   effect)
 
 (defun scope-add-effect (scope effect)
@@ -202,13 +203,102 @@ also isolated."
                                        :description description
                                        :owner owner)))
 
-(defun scope-register (scope namespace id value &key owner replace)
+(defun scope-owned-effects (scope &key (include-disposed t))
+  "Return a copy of the effects attached to SCOPE in registration order.
+
+When INCLUDE-DISPOSED is NIL, omit effects that have already been disposed or
+failed during disposal."
+  (check-type scope scope)
+  (let ((effects (with-lock ((%scope-lock scope))
+                   (copy-list (%scope-effects scope)))))
+    (if include-disposed
+        effects
+        (remove-if #'effect-disposed-p effects))))
+
+(defun scope-effect-summaries (scope &key (include-disposed t))
+  "Return detached EFFECT-SUMMARY plists for SCOPE's owned effects."
+  (check-type scope scope)
+  (mapcar #'effect-summary
+          (scope-owned-effects scope :include-disposed include-disposed)))
+
+(defclass effect-fiber ()
+  ((id :initarg :id
+       :initform nil
+       :reader effect-fiber-id)
+   (scope :initarg :scope
+          :reader effect-fiber-scope)
+   (parent :initarg :parent
+           :initform nil
+           :reader effect-fiber-parent)
+   (kind :initarg :kind
+         :initform :custom
+         :reader effect-fiber-kind)
+   (metadata :initarg :metadata
+             :initform nil
+             :reader effect-fiber-metadata))
+  (:documentation "Ownership fiber routing reversible registrations to a scope.
+
+A fiber is a dynamic ownership identity; the underlying SCOPE stores effects
+and disposes them in reverse registration order. Plugin lifecycle bindings use
+one fiber per active plugin scope so context, service, event, tool, and
+permission registrations share the same ownership path."))
+
+(defun make-effect-fiber (&key id scope parent (kind :custom) metadata)
+  "Create and return an EFFECT-FIBER owning registrations in SCOPE.
+
+ID is optional owner metadata (typically a plugin id). KIND defaults to
+:CUSTOM; plugin lifecycles bind :PLUGIN fibers."
+  (check-type scope scope)
+  (check-type parent (or null effect-fiber))
+  (check-type kind symbol)
+  (when id
+    (unless (%valid-scope-key-p id)
+      (error 'invalid-scope
+             :reason (format nil "Effect fiber id must be NIL, a symbol, or a non-empty string, got ~S."
+                             id))))
+  (%require-live-scope scope 'make-effect-fiber)
+  (make-instance 'effect-fiber
+                 :id id
+                 :scope scope
+                 :parent parent
+                 :kind kind
+                 :metadata metadata))
+
+(defmethod effect-fiber-own ((fiber effect-fiber) (effect effect)
+                             &key exclude-scope)
+  (check-type exclude-scope (or null scope))
+  (when (and (null (effect-owner effect))
+             (effect-fiber-id fiber))
+    (setf (%effect-owner effect) (effect-fiber-id fiber)))
+  (unless (and exclude-scope
+               (eq exclude-scope (effect-fiber-scope fiber)))
+    (scope-add-effect (effect-fiber-scope fiber) effect))
+  effect)
+
+(defmacro with-effect-fiber ((var scope &key id parent (kind :custom))
+                             &body body)
+  "Execute BODY with VAR bound to an effect fiber over SCOPE.
+
+Registrations performed in BODY attach their reversible effects to SCOPE.
+The fiber itself does not dispose SCOPE; the scope owner remains responsible
+for disposal."
+  `(let* ((,var (make-effect-fiber :scope ,scope
+                                   :id ,id
+                                   :parent ,parent
+                                   :kind ,kind))
+          (*current-effect-fiber* ,var))
+     ,@body))
+
+(defun scope-register (scope namespace id value &key owner replace
+                                                   (own-effect-p t))
   "Register VALUE as contribution ID in NAMESPACE within SCOPE.
 
 Returns an EFFECT whose disposal removes the contribution (if it is still
 current). Replacing an existing contribution keeps its order position; the
 previous contribution's disposer becomes a no-op. Signals
-DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true."
+DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true.
+When OWN-EFFECT-P is true and an effect fiber with a different scope is active,
+the returned effect is also owned by that fiber."
   (check-type scope scope)
   (unless (and namespace (symbolp namespace))
     (error 'invalid-scope
@@ -224,7 +314,8 @@ DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true."
              :reason (format nil "Scope contribution owner must be NIL, a non-nil symbol, or a non-empty string, got ~S."
                              owner))))
   (let ((key (scope-entry-key namespace id))
-        (token (list :scope-token)))
+        (token (list :scope-token))
+        (effect nil))
     (with-lock ((%scope-lock scope))
       (when (%scope-disposed-p scope)
         (error 'scope-disposed :scope scope :operation 'scope-register))
@@ -232,18 +323,23 @@ DUPLICATE-SCOPE-CONTRIBUTION when the id already exists unless REPLACE is true."
              (existing (gethash key table)))
         (when (and existing (not replace))
           (error 'duplicate-scope-contribution :namespace namespace :id id))
-        (let* ((effect (make-effect
-                        (lambda ()
-                          (%remove-scope-entry-by-token scope namespace id token))
-                        :description (format nil "scope contribution ~S/~S" namespace id)
-                        :owner owner))
-               (entry (%make-scope-entry namespace id value owner token effect)))
+        (let* ((new-effect
+                 (make-effect
+                  (lambda ()
+                    (%remove-scope-entry-by-token scope namespace id token))
+                  :description (format nil "scope contribution ~S/~S" namespace id)
+                  :owner owner))
+               (entry (%make-scope-entry namespace id value owner token
+                                         new-effect)))
           (setf (gethash key table) entry)
           (unless existing
             (setf (%scope-contribution-order scope)
                   (append (%scope-contribution-order scope) (list key))))
-          (%scope-add-effect-locked scope effect)
-          effect)))))
+          (%scope-add-effect-locked scope new-effect)
+          (setf effect new-effect))))
+    (when (and own-effect-p effect)
+      (own-effect-in-current-fiber effect :exclude-scope scope))
+    effect))
 
 (defun scope-find (scope namespace id)
   "Look up contribution ID in NAMESPACE from SCOPE or its ancestors.
@@ -426,7 +522,8 @@ already visible through inheritance remain live and are never snapshotted."
                        :id (car entry)
                        :reason validation-error)))
             (scope-register target-scope namespace (car entry) (cdr entry)
-                            :owner :scope-view)))))
+                            :owner :scope-view
+                            :own-effect-p nil)))))
     entries))
 
 (defun scope-child (parent &key (name :child) (isolated nil))
@@ -463,13 +560,15 @@ service registry. Returns the effective SERVICE-DEFINITION."
                                :factory factory
                                :scope scope
                                :owner owner
-                               :contract-version contract-version)
+                               :contract-version contract-version
+                               :own-effect-p nil)
                          (when value-supplied-p (list :value value)))))
     (handler-case
         (scope-add-effect target-scope effect)
       (error (condition)
         (effect-dispose effect)
         (error condition)))
+    (own-effect-in-current-fiber effect :exclude-scope target-scope)
     (or (%service-registry-local-definition registry id)
         (service-registry-find registry id))))
 

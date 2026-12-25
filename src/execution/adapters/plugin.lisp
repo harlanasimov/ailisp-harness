@@ -203,6 +203,18 @@ resources on stop."))
       (setf (execution-core-plugin-execution plugin) execution
             (execution-core-plugin-execution-service plugin) service
             (execution-core-plugin-security-manager plugin) security-manager)
+      (plugin-register-effect
+       (lambda ()
+         (handler-case
+             (advanced-execution-close execution)
+           (error (condition)
+             (diagnostics-emit
+              context :warn
+              (format nil "Execution core plugin ~S failed to close advanced execution: ~A"
+                      (plugin-id plugin) condition)
+              :data (list :plugin-id (plugin-id plugin)
+                          :service-id :execution)))))
+       :description "close advanced execution")
       (plugin-provide-service :execution
                               :value execution
                               :scope :singleton
@@ -227,15 +239,6 @@ resources on stop."))
 (defmethod plugin-stop ((plugin execution-core-plugin) context)
   (let ((execution (execution-core-plugin-execution plugin)))
     (when execution
-      (handler-case
-          (advanced-execution-close execution)
-        (error (condition)
-          (diagnostics-emit
-           context :warn
-           (format nil "Execution core plugin ~S failed to close advanced execution: ~A"
-                   (plugin-id plugin) condition)
-           :data (list :plugin-id (plugin-id plugin)
-                       :service-id :execution))))
       (diagnostics-emit context :info
                         (format nil "Execution core plugin ~S stopped."
                                 (plugin-id plugin))

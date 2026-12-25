@@ -28,6 +28,9 @@
    (service-providers :initarg :service-providers
                       :initform nil
                       :reader plugin-info-service-providers)
+   (owned-effects :initarg :owned-effects
+                  :initform nil
+                  :reader plugin-info-owned-effects)
    (config :initarg :config
            :reader plugin-info-config)
    (class-name :initarg :class-name
@@ -36,14 +39,27 @@
 
 WAITING-REASONS and DEGRADED-REASONS are structured plists describing
 unavailable required dependencies/services and optional services. SERVICE-PROVIDERS
-contains per-injection provider diagnostics. They are populated when a kernel
-is supplied to MAKE-PLUGIN-INFO."))
+contains per-injection provider diagnostics. OWNED-EFFECTS lists detached
+summaries of effects attached to the plugin's active scope when a kernel is
+supplied to MAKE-PLUGIN-INFO."))
+
+(defun kernel-plugin-owned-effects (kernel plugin-id &key (include-disposed t))
+  "Return detached effect summaries owned by PLUGIN-ID's active scope in KERNEL.
+
+Returns an empty list when the plugin has no live scope. When INCLUDE-DISPOSED
+is NIL, already disposed effects are omitted."
+  (check-type kernel kernel)
+  (let ((scope (kernel-plugin-scope kernel plugin-id)))
+    (if scope
+        (scope-effect-summaries scope :include-disposed include-disposed)
+        '())))
 
 (defun make-plugin-info (plugin &optional kernel)
   "Return a detached PLUGIN-INFO snapshot of PLUGIN.
 
-When KERNEL is supplied, include current waiting/degraded reasons and provider
-diagnostics derived from KERNEL's service registry and registered plugins."
+When KERNEL is supplied, include current waiting/degraded reasons, provider
+diagnostics derived from KERNEL's service registry and registered plugins, and
+the current plugin scope's owned effect summaries."
   (check-type plugin plugin)
   (check-type kernel (or null kernel))
   (make-instance 'plugin-info
@@ -66,6 +82,9 @@ diagnostics derived from KERNEL's service registry and registered plugins."
                  :service-providers (and kernel
                                          (%plugin-service-provider-diagnostics
                                           kernel plugin))
+                 :owned-effects (and kernel
+                                     (kernel-plugin-owned-effects
+                                      kernel (plugin-id plugin)))
                  :config (plugin-config plugin)
                  :class-name (class-name (class-of plugin))))
 

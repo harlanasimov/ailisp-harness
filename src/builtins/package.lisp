@@ -20,7 +20,6 @@
                 #:plugin-dispose
                 #:plugin-health
                 #:plugin-provide-service
-                #:plugin-register-effect
                 #:plugin-contribute
                 #:make-config-spec)
   (:import-from #:ailh-tools

@@ -1013,6 +1013,17 @@ namespace before registration and invalid values signal
 created with `:scope` resolve scoped contributions over local definitions and
 fall back to local definitions after the attached scope is disposed.
 
+Plugin lifecycles bind a `:plugin` effect fiber over the plugin scope so
+context key updates, service definitions, event listeners, tool
+definitions/handlers/permissions, and scoped contributions all register
+reversible effects through one ownership path. `plugin-stop` no longer repeats
+cleanup for effect-managed resources; stopping, unloading, or rolling back a
+failed start/transaction disposes the scope's effects in reverse order.
+`plugin-info-owned-effects`, `kernel-plugin-owned-effects`, and
+`plugin-transaction-owned-effects` expose detached summaries (description,
+owner, disposed/failed state, condition), and control/management plugin and
+transaction inspection reports include them as `:owned-effects`.
+
 `make-kernel-snapshot` and control/CLI diagnostics expose plugin states
 (`:plugin-states`), the effective service graph (`:service-graph`, including
 provider/dependency/consumer edges and missing required/optional services), and

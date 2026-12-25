@@ -176,7 +176,8 @@ RETRY-P configure handler retry wrappers (default single attempt)."
   "Register HANDLER for TOOL-ID in EXECUTOR and return the handler function.
 
 Signals INVALID-TOOL-HANDLER for a bad id or handler and
-DUPLICATE-TOOL-HANDLER when TOOL-ID is already handled."
+DUPLICATE-TOOL-HANDLER when TOOL-ID is already handled. When an effect fiber is
+active, a reversible unregister effect is attached to it."
   (check-type executor tool-executor)
   (unless (and tool-id (symbolp tool-id))
     (error 'invalid-tool-handler
@@ -188,6 +189,15 @@ DUPLICATE-TOOL-HANDLER when TOOL-ID is already handled."
     (setf (gethash tool-id (%tool-executor-handlers executor)) function)
     (setf (%tool-executor-order executor)
           (append (%tool-executor-order executor) (list tool-id)))
+    (when (current-effect-fiber)
+      (own-effect-in-current-fiber
+       (make-effect
+        (lambda ()
+          (when (eq (gethash tool-id (%tool-executor-handlers executor)) function)
+            (remhash tool-id (%tool-executor-handlers executor))
+            (setf (%tool-executor-order executor)
+                  (remove tool-id (%tool-executor-order executor) :test #'eq))))
+        :description (format nil "tool handler ~S" tool-id))))
     function))
 
 (defun tool-executor-find (executor tool-id)
@@ -214,7 +224,8 @@ Return true when a handler was removed, NIL otherwise."
 (defun tool-executor-register-permission (executor permission)
   "Register permission declaration PERMISSION in EXECUTOR and return it.
 
-Signals DUPLICATE-TOOL-PERMISSION when the tool id already has a declaration."
+Signals DUPLICATE-TOOL-PERMISSION when the tool id already has a declaration.
+When an effect fiber is active, a reversible removal effect is attached to it."
   (check-type executor tool-executor)
   (check-type permission tool-permission)
   (let ((tool-id (tool-permission-tool-id permission)))
@@ -223,6 +234,17 @@ Signals DUPLICATE-TOOL-PERMISSION when the tool id already has a declaration."
     (setf (gethash tool-id (%tool-executor-permissions executor)) permission)
     (setf (%tool-executor-permission-order executor)
           (append (%tool-executor-permission-order executor) (list tool-id)))
+    (when (current-effect-fiber)
+      (own-effect-in-current-fiber
+       (make-effect
+        (lambda ()
+          (when (eq (gethash tool-id (%tool-executor-permissions executor))
+                    permission)
+            (remhash tool-id (%tool-executor-permissions executor))
+            (setf (%tool-executor-permission-order executor)
+                  (remove tool-id (%tool-executor-permission-order executor)
+                          :test #'eq))))
+        :description (format nil "tool permission ~S" tool-id))))
     permission))
 
 (defun tool-executor-find-permission (executor tool-id)

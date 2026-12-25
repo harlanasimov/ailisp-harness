@@ -550,6 +550,8 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               (and kernel-info (copy-tree (plugin-info-degraded-reasons kernel-info)))
               :service-providers
               (and kernel-info (copy-tree (plugin-info-service-providers kernel-info)))
+              :owned-effects
+              (and kernel-info (copy-tree (plugin-info-owned-effects kernel-info)))
               :dependencies (and kernel-info
                                  (copy-list (plugin-info-dependencies kernel-info)))
               :optional-dependencies

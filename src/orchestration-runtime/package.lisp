@@ -51,7 +51,7 @@
                 #:plugin-health
                 #:make-config-spec
                 #:plugin-config-value
-                #:plugin-register-effect
+
                 #:plugin-provide-service
                 #:diagnostics-emit
                 #:current-kernel
