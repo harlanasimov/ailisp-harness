@@ -972,7 +972,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Orchestration product runtime (workflows, jobs, subagents, product tools) served by the built-in :core/orchestration plugin.")
+   :notes "Orchestration product runtime (workflows, jobs, subagents, product tools) served by the built-in :core/orchestration plugin; control hosts resolve :orchestration-runtime through the service contract and use the context key only as a compatibility observation fallback.")
   (:id :host/control-plane
    :contract-version "1.0"
    :status :active

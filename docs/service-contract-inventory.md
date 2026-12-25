@@ -191,7 +191,11 @@ registry/subagent manager/orchestration runtime through these kernel service
 contracts without reverse dependencies. Runtime agent creation resolves
 `:agent-loop` through the service contract and invokes
 `agent-loop-build-runtime`; a missing service fails closed instead of reading
-the context key or calling `make-agent` directly. `make-runtime` requires a kernel service registry and
+the context key or calling `make-agent` directly. Control hosts resolve
+`:orchestration-runtime` through the host service resolver or registered kernel
+service registry first; the `:ailh-orchestration/runtime` context binding is
+only a compatibility observation fallback for hosts without a service registry.
+`make-runtime` requires a kernel service registry and
 resolves every core component through these contracts; there is no
 direct-constructor fallback. The constructor
 allowlist covers reviewed embedding/test fixtures and remaining direct

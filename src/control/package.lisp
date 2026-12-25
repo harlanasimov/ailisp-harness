@@ -5,6 +5,7 @@
                 #:context
                 #:make-context
                 #:kernel
+                #:kernel-context
                 #:make-kernel-snapshot
                 #:kernel-snapshot-state
                 #:kernel-snapshot-plugins
@@ -32,6 +33,7 @@
                 #:kernel-transactions
                 #:service-registry-ids
                 #:service-registry-find
+                #:service-registry-resolve
                 #:service-definition-id
                 #:service-definition-dependencies
                 #:service-definition-inject
@@ -69,7 +71,9 @@
                 #:tool-executor-set-question-hook
                 #:tool-question-error)
   (:import-from #:ailh-product-adapter
+                #:+orchestration-runtime-service-contract-version+
                 #:context-orchestration-runtime
+                #:orchestration-runtime
                 #:orchestration-runtime-report
                 #:orchestration-reload-skill-catalog
                 #:orchestration-inject-skill-catalog

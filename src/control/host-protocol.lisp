@@ -40,8 +40,7 @@
             :approvals approvals
             :questions questions
             :orchestration
-            (let* ((context (control-host-context host))
-                   (orchestration (context-orchestration-runtime context)))
+            (let ((orchestration (%host-orchestration-runtime host)))
               (and orchestration (orchestration-runtime-report orchestration)))))))
 
 (defun %dispatch-control-method (host method params)

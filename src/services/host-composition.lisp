@@ -133,19 +133,26 @@ memory addresses so repeated inspect calls remain equal and serializable."
          (context (bootstrap-host-context host))
          (factory (and runtime (runtime-make-agent-factory runtime)))
          (environment-provider (lambda ()
-                                 (%host-environment-inspect-data host))))
+                                 (%host-environment-inspect-data host)))
+         (service-resolver
+           (lambda (service-id &key contract-version)
+             (when (bootstrap-service-bound-p host service-id)
+               (bootstrap-resolve-service host service-id
+                                          :contract-version contract-version)))))
     (if auth-token
         (make-control-host :plane plane
                            :session-backend session-backend
                            :context context
                            :agent-factory factory
                            :environment-provider environment-provider
+                           :service-resolver service-resolver
                            :auth-token auth-token)
         (make-control-host :plane plane
                            :session-backend session-backend
                            :context context
                            :agent-factory factory
-                           :environment-provider environment-provider))))
+                           :environment-provider environment-provider
+                           :service-resolver service-resolver))))
 
 (defun %ensure-host-value-service (host service-id value)
   (let ((current

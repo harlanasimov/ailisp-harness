@@ -71,6 +71,8 @@ Bind or install it explicitly; core modules never read it.")
    (agent-factory :initarg :agent-factory :initform nil :reader control-host-agent-factory)
    (environment-provider :initarg :environment-provider :initform nil
                          :reader %control-host-environment-provider)
+   (service-resolver :initarg :service-resolver :initform nil
+                     :reader %control-host-service-resolver)
    (event-limit :initarg :event-limit :reader control-host-event-limit)
    (approval-timeout :initarg :approval-timeout :reader control-host-approval-timeout)
    (question-timeout :initarg :question-timeout :reader control-host-question-timeout)
@@ -110,6 +112,7 @@ Bind or install it explicitly; core modules never read it.")
                                (context (make-context))
                                agent-factory
                                environment-provider
+                               service-resolver
                                (human-commands (make-human-command-registry)))
   "Create a CONTROL-HOST.
 
@@ -117,7 +120,10 @@ AUTH-TOKEN defaults to a random token; a non-empty explicit token is allowed
 for local clients/CLI. Approvals and questions are bounded by their timeouts
 (NIL disables waiting limits). The event history is bounded by EVENT-LIMIT.
 ENVIRONMENT-PROVIDER is an optional function returning host-level plugin-tree,
-provider, waiting-reason, effective-config, and health inspection data."
+provider, waiting-reason, effective-config, and health inspection data.
+SERVICE-RESOLVER optionally resolves a service id through the host's service
+registry; it is called with (SERVICE-ID &key CONTRACT-VERSION) and returns the
+service value or NIL when unavailable."
   (check-type event-limit (integer 1))
   (dolist (timeout (list approval-timeout question-timeout))
     (unless (or (null timeout) (and (realp timeout) (plusp timeout)))
@@ -130,6 +136,9 @@ provider, waiting-reason, effective-config, and health inspection data."
   (when (and environment-provider (not (functionp environment-provider)))
     (error 'invalid-control-request
            :reason "Control host environment provider must be NIL or a function."))
+  (when (and service-resolver (not (functionp service-resolver)))
+    (error 'invalid-control-request
+           :reason "Control host service resolver must be NIL or a function."))
   (check-type plane control-plane)
   (check-type session-backend session-backend)
   (check-type context context)
@@ -143,6 +152,7 @@ provider, waiting-reason, effective-config, and health inspection data."
                    :context context
                    :agent-factory agent-factory
                    :environment-provider environment-provider
+                   :service-resolver service-resolver
                    :human-commands human-commands
                    :event-limit event-limit
                    :approval-timeout approval-timeout

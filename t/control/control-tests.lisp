@@ -586,3 +586,88 @@
                                  :id :missing-factory
                                  :provider-id :fake
                                  :model "test-model"))))
+
+(test control-host-orchestration-runtime-resolves-service-contract
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context))
+         (plane (make-control-plane))
+         (manager-context (make-subagent-manager :max-active-subagents 4 :max-depth 2))
+         (manager-service (make-subagent-manager :max-active-subagents 2 :max-depth 1))
+         (runtime-context
+           (make-orchestration-runtime :context context
+                                       :subagent-manager manager-context))
+         (runtime-service
+           (make-orchestration-runtime :context context
+                                       :subagent-manager manager-service))
+         (host nil))
+    (control-kernel-register plane :main kernel)
+    (service-registry-register
+     (kernel-service-registry kernel)
+     :orchestration-runtime
+     :value runtime-service
+     :contract-version "1.0")
+    (setf host (make-control-host
+                :plane plane
+                :context context
+                :session-backend (make-memory-session-backend)))
+    (let ((orchestration (control-host-orchestration host))
+          (snapshot (control-host-snapshot host)))
+      (is (= 2 (getf (getf (getf orchestration :runtime) :subagents)
+                     :max-active)))
+      (is (= 2 (getf (getf (getf snapshot :orchestration) :subagents)
+                     :max-active))))
+    ;; The context binding is only a fallback and never overrides the service.
+    (install-orchestration-runtime context runtime-context)
+    (let ((orchestration (control-host-orchestration host))
+          (snapshot (control-host-snapshot host)))
+      (is (= 2 (getf (getf (getf orchestration :runtime) :subagents)
+                     :max-active)))
+      (is (= 2 (getf (getf (getf snapshot :orchestration) :subagents)
+                     :max-active))))
+    ;; Without a service registry the context binding remains a compatibility fallback.
+    (let* ((fallback-context (make-context))
+           (fallback-host (make-control-host
+                           :context fallback-context
+                           :session-backend (make-memory-session-backend))))
+      (install-orchestration-runtime fallback-context runtime-context)
+      (is (= 4 (getf (getf (getf (control-host-orchestration fallback-host)
+                                :runtime)
+                          :subagents)
+                     :max-active)))
+      (is (= 4 (getf (getf (getf (control-host-snapshot fallback-host)
+                                :orchestration)
+                          :subagents)
+                     :max-active))))
+    ;; An explicit host service resolver is authoritative.
+    (let ((resolver-host
+            (make-control-host
+             :context context
+             :session-backend (make-memory-session-backend)
+             :service-resolver
+             (lambda (service-id &key contract-version)
+               (declare (ignore contract-version))
+               (when (eq service-id :orchestration-runtime)
+                 runtime-context)))))
+      (is (= 4 (getf (getf (getf (control-host-snapshot resolver-host)
+                                :orchestration)
+                          :subagents)
+                     :max-active))))
+    ;; A malformed service payload fails closed.
+    (let* ((invalid-context (make-context))
+           (invalid-kernel (make-kernel :context invalid-context))
+           (invalid-plane (make-control-plane))
+           (invalid-host nil))
+      (control-kernel-register invalid-plane :main invalid-kernel)
+      (service-registry-register
+       (kernel-service-registry invalid-kernel)
+       :orchestration-runtime
+       :value 42
+       :contract-version "1.0")
+      (setf invalid-host (make-control-host
+                          :plane invalid-plane
+                          :context invalid-context
+                          :session-backend (make-memory-session-backend)))
+      (signals invalid-control-request (control-host-orchestration invalid-host))
+      (signals invalid-control-request (control-host-snapshot invalid-host)))
+    (signals invalid-control-request
+      (make-control-host :service-resolver 42))))

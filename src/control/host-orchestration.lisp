@@ -60,8 +60,48 @@
 
 ;;; Orchestration product runtime support
 
+(defun %validate-host-orchestration-runtime-service (value)
+  (unless (typep value 'orchestration-runtime)
+    (error 'invalid-control-request
+           :reason (format nil "Service :orchestration-runtime must provide an ORCHESTRATION-RUNTIME, got ~S."
+                           value)))
+  value)
+
+(defun %host-orchestration-runtime-from-resolver (host)
+  (let ((resolver (%control-host-service-resolver host)))
+    (when resolver
+      (let ((value (funcall resolver
+                            :orchestration-runtime
+                            :contract-version
+                            +orchestration-runtime-service-contract-version+)))
+        (when value
+          (%validate-host-orchestration-runtime-service value))))))
+
+(defun %host-orchestration-runtime-from-kernels (host)
+  (let ((plane (control-host-plane host))
+        (fallback-context (control-host-context host)))
+    (dolist (kernel-id (control-kernel-ids plane))
+      (let* ((kernel (control-kernel-find plane kernel-id))
+             (registry (and kernel (kernel-service-registry kernel))))
+        (when (and registry
+                   (service-registry-find registry :orchestration-runtime))
+          (let ((value (service-registry-resolve
+                        registry :orchestration-runtime
+                        :context (or (and kernel (kernel-context kernel))
+                                     fallback-context))))
+            (return-from %host-orchestration-runtime-from-kernels
+              (%validate-host-orchestration-runtime-service value))))))
+    nil))
+
 (defun %host-orchestration-runtime (host)
-  (context-orchestration-runtime (control-host-context host)))
+  "Return HOST's ORCHESTRATION-RUNTIME, resolving the service contract first.
+
+Explicit host service resolvers and registered kernel service registries are
+authoritative; the context binding is only a compatibility observation
+fallback for hosts without a service registry."
+  (or (%host-orchestration-runtime-from-resolver host)
+      (%host-orchestration-runtime-from-kernels host)
+      (context-orchestration-runtime (control-host-context host))))
 
 (defun %host-project-orchestration (host target)
   (declare (ignore host))

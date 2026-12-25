@@ -13,6 +13,46 @@
 (defun host-composition-service (services id)
   (ailh-kernel:service-registry-resolve services id))
 
+(test composed-control-host-resolves-orchestration-runtime-service-without-context-binding
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile (merge-pathnames "control-orchestration-service.sexp" directory))
+           (loaded nil))
+      (ensure-directories-exist workspace)
+      (m24-write-file
+       profile
+       (format nil "(:id \"control-orchestration-service\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base :core-orchestration) :start-plugins t)~%"
+               (namestring workspace) (namestring workspace)))
+      (unwind-protect
+           (progn
+             (setf loaded (load-headless-profile profile))
+             (let* ((bootstrap-host (headless-profile-bootstrap-host loaded))
+                    (context (headless-profile-context loaded))
+                    (kernel (headless-profile-kernel loaded))
+                    (services (ailh-kernel:kernel-service-registry kernel))
+                    (factory (ailh-boot:bootstrap-resolve-service
+                              bootstrap-host :host/control-host-factory
+                              :contract-version "1.0"))
+                    (host (funcall factory :auth-token "secret")))
+               (is (eq (ailh-kernel:service-registry-resolve
+                        services :orchestration-runtime)
+                       (runtime-orchestration (headless-profile-runtime loaded))))
+               (context-remove
+                context
+                ailh-product-adapter:+orchestration-runtime-context-key+)
+               (is (not (context-has-p
+                         context
+                         ailh-product-adapter:+orchestration-runtime-context-key+)))
+               (let ((orchestration (control-host-orchestration host))
+                     (snapshot (control-host-snapshot host)))
+                 (is (not (null (getf orchestration :runtime))))
+                 (is (not (null (getf snapshot :orchestration))))
+                 (is (= 4 (getf (getf (getf orchestration :runtime) :subagents)
+                                :max-active)))
+                 (is (= 4 (getf (getf (getf snapshot :orchestration) :subagents)
+                                :max-active))))))
+        (host-composition-shutdown-profile loaded)))))
+
 (test production-profile-activates-core-plugin-tree-and-resolves-services
   (session-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))

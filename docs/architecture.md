@@ -484,7 +484,9 @@ agent, model, security, and tool services through the kernel. The subagent
 manager resolves the required `:agent-loop` service to build and run subagent
 runtimes, and creates scoped tool/provider registries through
 `tool-registry-for-scope`/`provider-registry-for-scope` so custom registry
-implementations remain effective.
+implementations remain effective. Control hosts resolve
+`:orchestration-runtime` through the host service resolver or a registered
+kernel service registry; the context binding is only a compatibility fallback.
 
 ### Security, execution, observability, and persistence boundaries
 
