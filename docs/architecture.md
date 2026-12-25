@@ -134,7 +134,6 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
 | L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, plugin-tree composition/activation, protected services, diagnostics, mode launch |
-| L3 Host and application | `ailh-product-adapter` | `src/product-adapter/`, `ailh-product-adapter.asd` | Plugin-free application-layer compatibility facade re-exporting the orchestration runtime API |
 | L3 Host and application | `ailh-runtime` | `src/runtime/`, `ailh-runtime.asd` | Service-driven runtime assembly, profile/config normalization, context service bindings, runtime reports |
 | L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Layered profile schema/control, local plugin store/management, health reports, reload helpers |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |
@@ -166,10 +165,9 @@ contracts, not direct package wiring.
    the core `ailh-orchestration-runtime` package owns the `:core/orchestration`
    plugin and its product tools, while consumers including `ailh-control`,
    `ailh-runtime`, and `ailh-application` depend only on the stable
-   `ailh-orchestration-runtime-protocol` service interface. `ailh-product-adapter`
-   is a plugin-free compatibility facade, and all host/application packages
-   remain plugin-free; no capability source may import `ailh-runtime` or
-   `ailh-product-adapter`. The All-Plugin boundary checker rejects any
+   `ailh-orchestration-runtime-protocol` service interface. All
+   host/application packages remain plugin-free; no capability source may
+   import `ailh-runtime`. The All-Plugin boundary checker rejects any
    host/application core-plugin factory.
 7. `ailh-management`, `ailh-services`, `ailh-protocols`, and `ailh-control`
    depend only on public application/service APIs. CLI and host modes resolve
@@ -204,10 +202,9 @@ systems live in top-level `ailh-*.asd` files. Major source areas are:
   durable workflows, and skills.
 - `src/integrations/`, `src/observability/` — MCP/LSP integrations and
   observability.
-- `src/boot/`, `src/runtime/`, `src/product-adapter/`, `src/application/`,
+- `src/boot/`, `src/runtime/`, `src/application/`,
   `src/services/`, `src/management/`, `src/protocols/`, `src/control/`,
-  `src/cli/` — host composition, compatibility facade, and
-  application/protocol layers.
+  `src/cli/` — host composition and application/protocol layers.
 - `examples/`, `templates/new-module/`, `t/`, `docs/`, `scripts/`, `emacs/` —
   examples, scaffolding, tests, documentation, tooling, and Emacs interface.
 

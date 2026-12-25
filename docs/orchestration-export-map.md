@@ -1,8 +1,7 @@
 # Orchestration Export and Module Map
 
 This document records the current export ownership and package budgets for
-`ailh-orchestration`, `ailh-workflow`, `ailh-skills`, and the
-`ailh-product-adapter` compatibility facade for the core
+`ailh-orchestration`, `ailh-workflow`, `ailh-skills`, and the core
 `ailh-orchestration-runtime` implementation. It is a current architecture
 reference; the code and package definitions remain the source of truth.
 
@@ -24,7 +23,7 @@ Related documents:
 | `workflow` | `ailh-workflow` | `src/workflow/` (`workflow-definition.lisp`, `workflow-run.lisp`, `workflow-version-definition.lisp`, `workflow-version-events.lisp`, `workflow-version-activity.lisp`, `workflow-version-run.lisp`, `persistence-codecs.lisp`, workflow conditions, and support) |
 | `skills` | `ailh-skills` | `src/skills/` (`skill.lisp`, `skill-catalog.lisp`, skill conditions, and local support) |
 | `subagent` | `ailh-orchestration` | `subagent.lisp`, `subagent-provider.lisp`, `subagent-runtime.lisp`, `subagent-local-provider.lisp`, `subagent-handles.lisp`, subagent conditions |
-| `product-adapter` | `ailh-orchestration-runtime` | `src/orchestration-runtime/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders); `ailh-product-adapter` is a plugin-free compatibility facade re-exporting the same symbols |
+| `product-runtime` | `ailh-orchestration-runtime` | `src/orchestration-runtime/` (`runtime.lisp`, `projection.lisp`, `planning-tools.lisp`, `subagent-tools.lisp`, `workflow-tools.lisp`, `job-task-tools.lisp`, `tools.lisp`, `support.lisp`, plus internal task/job tool builders) |
 
 ## 2. Package export budgets
 
@@ -33,28 +32,27 @@ Related documents:
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
 | `ailh-orchestration` | 480 | 480 |
-| `ailh-product-adapter` | 37 | 37 |
 | `ailh-workflow` | 105 | 105 |
 | `ailh-skills` | 58 | 58 |
 
 <!-- r401-package-budgets:end -->
 
 The `ailh-orchestration` budget is the sum of the approved protocol (132),
-task/registry (120), coordination (138), and retained subagent (92) facades.
-The core-only orchestration facade without subagent is 390 exports. The
-`ailh-product-adapter` package owns the 38-symbol product adapter facade; five
-model-tool builders are internal to it. The `ailh-workflow` package owns the
-106-symbol workflow facade; three internal durable-event/payload helpers remain
-internal.
+task/registry (120), coordination (137), and retained subagent (91) facades.
+The core-only orchestration facade without subagent is 389 exports. The
+`ailh-orchestration-runtime` package owns the 37-symbol product-runtime
+mapping group; five model-tool builders are internal to it. The
+`ailh-workflow` package owns the 105-symbol workflow facade; three internal
+durable-event/payload helpers remain internal. The `ailh-skills` package owns
+the 58-symbol skills facade.
 
 ## 3. Export ownership mapping
 
 This mapping is exhaustive and disjoint. The current `ailh-orchestration`
-external set is this mapping minus the product-adapter group, the five internal
+external set is this mapping minus the product-runtime group, the five internal
 product tool builders, the workflow group owned by `ailh-workflow`, the skills
-group owned by `ailh-skills`, and the two excluded internal helpers
-`handoff-request-transition` and `coordination-run-extension-events`; those
-482 symbols are checked by the architecture export-budget test.
+group owned by `ailh-skills`, and the seven excluded internal helpers; those
+480 symbols are checked by the architecture export-budget test.
 
 <!-- r401-mapping:start -->
 
@@ -326,7 +324,7 @@ subagent-tool-registry subagent-wait unknown-managed-subagent
 unknown-subagent-provider
 ```
 
-### product-adapter
+### product-runtime
 
 Current unique exports: 37
 
@@ -359,12 +357,12 @@ The facade inclusion rule is: keep public record types and their constructors,
 primary operations, registry/provider extension protocols, durable
 projection/restore/serialization entry points, and structured condition
 classes/readers; exclude implementation transition helpers, model tool wiring
-owned by the product adapter, and internal diagnostic/payload helpers.
+owned by the product runtime, and internal diagnostic/payload helpers.
 
 The architecture export-budget check parses these lists and budgets, verifies
 they are subsets of the mapping, and fails on drift.
 
-Excluded from the target facade (16 symbols, retained as internal or owned by
+Excluded from the target facade (15 symbols, retained as internal or owned by
 the corresponding module):
 
 - `protocol`: `handoff-request-transition` — internal transition helper;
@@ -373,7 +371,7 @@ the corresponding module):
 - `task/registry`: `task-tool-definitions`,
   `planning-tool-definitions`, `planning-tool-handlers`,
   `job-tool-definitions`, `job-tool-handlers` — model-facing tool wiring owned
-  by the product adapter and internal there; core task, planning, and job store
+  by the product runtime and internal there; core task, planning, and job store
   operations remain public.
 - `coordination`: `coordination-run-extension-events` — projection/diagnostic
   event-log helper used only by module projections and tests.
@@ -381,11 +379,11 @@ the corresponding module):
   `workflow-version-extension-events`, `workflow-version-signal-payload` —
   internal durable-event/payload helpers; public projections, decisions,
   resume, and workflow types remain in the facade.
-- `skills`: ``, `skill-catalog-add-layer`,
-  `skill-catalog-remove-layer`, `skill-catalog-layer-of`,
-  `skill-catalog-injected-p`, `invalidate-skill-catalog-visibility` —
-  internal context key and catalog-mutation/introspection helpers; public
-  context helpers, `skill-catalog-reload`, and `inject-skill-catalog` remain.
+- `skills`: `skill-catalog-add-layer`, `skill-catalog-remove-layer`,
+  `skill-catalog-layer-of`, `skill-catalog-injected-p`,
+  `invalidate-skill-catalog-visibility` — internal catalog-mutation and
+  introspection helpers; public service helpers, `skill-catalog-reload`, and
+  `inject-skill-catalog` remain.
 
 <!-- r401-facade:start -->
 
@@ -651,45 +649,20 @@ subagent-tool-registry subagent-wait unknown-managed-subagent
 unknown-subagent-provider
 ```
 
-### product-adapter
-
-Target facade budget: 37
-
-```text
-
-+orchestration-runtime-service-contract-version+ context-orchestration-runtime
-install-orchestration-runtime load-workflow-file load-workflow-registry
-make-orchestration-runtime make-orchestration-runtime-core-plugin
-orchestration-cancel-subagent orchestration-inject-skill-catalog
-orchestration-interrupt-subagent orchestration-register-job
-orchestration-register-tools orchestration-register-workflow
-orchestration-reload-skill-catalog orchestration-run-due-jobs
-orchestration-runtime orchestration-runtime-core-plugin
-orchestration-runtime-report orchestration-runtime-skill-catalog
-orchestration-runtime-subagent-list orchestration-runtime-subagent-manager
-orchestration-runtime-tool-executor orchestration-runtime-tool-registry
-orchestration-runtime-workflow-agent-factory
-orchestration-runtime-workflow-registry orchestration-session-job-manager
-orchestration-session-state-for orchestration-skill-text
-orchestration-tool-definitions orchestration-tool-id-p orchestration-tool-ids
-orchestration-workflow-result-summary project-jobs project-orchestration-state
-project-subagents resume-orchestration-workflow run-orchestration-workflow
-```
-
 <!-- r401-facade:end -->
 
 ## 5. Module boundaries and conformance
 
 - `ailh-orchestration` owns protocol, task/registry, coordination, and
-  subagent modules. It does not import workflow, skills, product-adapter,
-  runtime, or control internals.
+  subagent modules. It does not import workflow, skills, runtime, or control
+  internals.
 - `ailh-workflow` depends on capability protocols and public contracts,
   including kernel/foundation/llm/tools/agent/session/security/llm, and
   `ailh-skills`; it imports no orchestration internals and no control layer.
 - `ailh-skills` depends on kernel/foundation/llm/tools/agent/session protocols
   only and has no control/runtime/orchestration dependency. Workflow imports
-  the skill facade for step/activity skill resolution; product-adapter and
-  runtime import the skill facade for catalog/tool wiring.
+  the skill facade for step/activity skill resolution; runtime imports the
+  skill facade for catalog/tool wiring.
 - `ailh-orchestration-runtime` owns product runtime, projection, and model tool
   wiring over public orchestration/workflow/skills/tool/session protocols;
   orchestration core does not import runtime, control, or product modules.
@@ -705,16 +678,14 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
 `t/architecture/orchestration-export-budget-tests.lisp` checks that:
 
 - the ownership mapping is exhaustive and disjoint, and the expected current
-  `ailh-orchestration` external set equals the mapping minus the product
-  adapter, five internal product tool builders, workflow, skills, and excluded
+  `ailh-orchestration` external set equals the mapping minus the product-runtime
+  group, five internal product tool builders, workflow, skills, and excluded
   internal helper groups;
 - `src/orchestration/package.lisp`, `src/workflow/package.lisp`, and
   `src/skills/package.lisp` have no duplicate `:export` entries,
-  orchestration matches its approved 482-symbol facade, workflow matches its
-  approved 106-symbol facade, and skills matches its approved 59-symbol
+  orchestration matches its approved 480-symbol facade, workflow matches its
+  approved 105-symbol facade, and skills matches its approved 58-symbol
   facade;
-- `ailh-product-adapter` exports exactly its approved 38-symbol compatibility facade
-  (re-exporting `ailh-orchestration-runtime`);
 - every approved facade symbol is a member of its group mapping, every group
   budget matches its facade list, and every target package budget matches the
   corresponding facade totals;

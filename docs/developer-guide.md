@@ -114,7 +114,7 @@ ailh-platform
               -> provider/integration plugins (ailh-llm-providers, :provider/*,
                  :core/mcp, :core/lsp, ailh-plugin-hello)
                   -> host/application layers (ailh-boot, ailh-runtime,
-                     ailh-product-adapter, ailh-application, ailh-management,
+                     ailh-application, ailh-management,
                      ailh-services, ailh-protocols, ailh-control)
                       -> ailh-cli and host-launched modes
 ```
@@ -148,10 +148,9 @@ Important constraints:
   (`ailh-execution-core`); concrete terminal, browser/computer-use, worktree,
   and run-code adapters live in `ailh-execution-adapters`, which consumes
   execution/tool/security protocols without reverse imports.
-- `ailh-runtime` and `ailh-product-adapter` are application/control layers;
-  capability modules must not import them (for example, no capability domain
-  references `ailh-runtime` or `ailh-product-adapter`). Consumers of the
-  `:orchestration-runtime` service depend on
+- `ailh-runtime` is the application/control runtime layer; capability modules
+  must not import it (no capability domain references `ailh-runtime`).
+  Consumers of the `:orchestration-runtime` service depend on
   `ailh-orchestration-runtime-protocol`, not on the core plugin implementation
   package `ailh-orchestration-runtime`.
 - `ailh-management`, `ailh-services`, `ailh-protocols`, and `ailh-control`
@@ -175,8 +174,8 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-orchestration-runtime`, `ailh-workflow`, `ailh-skills`,
   `ailh-integrations`, `ailh-observability`.
 - L3 Host/application/control: `ailh-boot` (`src/boot/`),
-  `ailh-product-adapter` (`src/product-adapter/`), `ailh-runtime`
-  (`src/runtime/`), `ailh-management` (`src/management/`), `ailh-application`
+  `ailh-runtime` (`src/runtime/`), `ailh-management` (`src/management/`),
+  `ailh-application`
   (`src/application/`), `ailh-services` (`src/services/`), `ailh-protocols`
   (`src/protocols/`), `ailh-control` (`src/control/`).
 - L4 Experience: `ailh-cli`; reference plugin: `ailh-plugin-hello`.
@@ -396,8 +395,7 @@ Determine the owning layer before editing:
   `ailh-session`, `ailh-persistence`, `ailh-content`.
 - Orchestration/workflow/skills: `ailh-orchestration`,
   `ailh-orchestration-runtime-protocol`, `ailh-orchestration-runtime`,
-  `ailh-workflow`, `ailh-skills`; `ailh-product-adapter` is the plugin-free
-  application-layer compatibility facade.
+  `ailh-workflow`, `ailh-skills`.
 - Integrations/observability: `ailh-integrations`, `ailh-observability`,
   `ailh-telemetry`.
 - Application/control/protocol/CLI: `ailh-application`, `ailh-services`,

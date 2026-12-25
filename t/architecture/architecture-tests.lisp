@@ -173,7 +173,6 @@
     (dolist (required '("ailh-agent" "ailh-session"
                         "ailh-orchestration-runtime-protocol"))
       (is (member required control-deps :test #'string=)))
-    (is (not (member "ailh-product-adapter" control-deps :test #'string=)))
     (is (not (member "ailh-orchestration-runtime" control-deps :test #'string=)))
     (is (not (member "ailh-orchestration" control-deps :test #'string=)))
     (is (not (member "ailh-integrations" control-deps :test #'string=)))
@@ -790,7 +789,7 @@
                          "COORDINATOR-DISPATCH-TASK" "COORDINATOR-CANCEL-TASK"))
     (is (symbolp (find-symbol symbol-name :ailh-orchestration)))))
 
-(test r402-product-adapter-extraction-boundaries
+(test r402-product-runtime-extraction-boundaries
   (dolist (path '("src/orchestration/product-runtime.lisp"
                   "src/orchestration/product-tools.lisp"
                   "src/orchestration/product-planning-tools.lisp"
@@ -819,7 +818,7 @@
                                                  (asdf:system-source-directory "ailh"))))
     (let ((source (string-downcase (uiop:read-file-string pathname))))
       (dolist (forbidden '("product-" "orchestration-runtime" "ailh-control"
-                           "ailh-runtime" "ailh-services" "ailh-product-adapter"))
+                           "ailh-runtime" "ailh-services"))
         (is (not (search forbidden source))
             "orchestration source ~A references moved product glue ~A"
             (file-namestring pathname) forbidden))))
@@ -832,29 +831,23 @@
       (declare (ignore symbol))
       (is (not (eq status :external))
           "~A must not be exported from ailh-orchestration after R4-02" name))
-    (multiple-value-bind (symbol status) (find-symbol name :ailh-product-adapter)
+    (multiple-value-bind (symbol status) (find-symbol name :ailh-orchestration-runtime)
       (declare (ignore symbol))
       (is (eq status :external)
-          "~A must be exported from ailh-product-adapter" name)))
-  (let ((control-asd (uiop:read-file-string
-                      (merge-pathnames "ailh-control.asd"
-                                       (asdf:system-source-directory "ailh"))))
-        (product-asd (uiop:read-file-string
-                      (merge-pathnames "ailh-product-adapter.asd"
-                                       (asdf:system-source-directory "ailh"))))
-        (product-adapter-package (uiop:read-file-string
-                          (merge-pathnames "src/product-adapter/package.lisp"
-                                           (asdf:system-source-directory "ailh"))))
-        (runtime-package (uiop:read-file-string
-                          (merge-pathnames "src/orchestration-runtime/package.lisp"
-                                           (asdf:system-source-directory "ailh")))))
+          "~A must be exported from ailh-orchestration-runtime" name)))
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (control-asd (uiop:read-file-string
+                       (merge-pathnames "ailh-control.asd" root)))
+         (runtime-package (uiop:read-file-string
+                           (merge-pathnames "src/orchestration-runtime/package.lisp"
+                                            root))))
     (is (search "\"ailh-orchestration-runtime-protocol\"" control-asd))
-    (is (not (search "\"ailh-product-adapter\"" control-asd)))
     (is (not (search "\"ailh-orchestration-runtime\"" control-asd)))
-    (is (not (search "(:module \"product-adapter\"" control-asd)))
-    (is (search "src/product-adapter" product-asd))
-    (is (search "(:import-from #:ailh-orchestration-runtime" product-adapter-package))
-    (is (search "(:file \"package\")" product-asd))
+    (is (not (probe-file (merge-pathnames "ailh-product-adapter.asd" root)))
+        "ailh-product-adapter compatibility facade must be removed")
+    (is (not (uiop:directory-exists-p
+              (merge-pathnames "src/product-adapter/" root)))
+        "src/product-adapter compatibility facade directory must be removed")
     (is (search "(:import-from #:ailh-orchestration" runtime-package))
     (is (search "(:import-from #:ailh-workflow" runtime-package))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
@@ -1084,7 +1077,7 @@
   (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration")))
     (dolist (forbidden '("ailh-workflow" "ailh-skills" "ailh-control"
                          "ailh-runtime" "ailh-services" "ailh-product"
-                         "ailh-product-adapter"))
+                        ))
       (is (not (member forbidden orchestration-deps :test #'string=))
           "orchestration must not depend on ~A" forbidden)))
   (dolist (name '("HANDOFF-REQUEST-TRANSITION"
@@ -1103,7 +1096,7 @@
                                                  (asdf:system-source-directory "ailh"))))
     (let ((source (string-downcase (uiop:read-file-string pathname))))
       (dolist (forbidden '("ailh-workflow" "ailh-skills" "ailh-control"
-                           "ailh-runtime" "ailh-services" "ailh-product-adapter"))
+                           "ailh-runtime" "ailh-services"))
         (is (not (search forbidden source))
             "orchestration source ~A references out-of-scope package ~A"
             (file-namestring pathname) forbidden)))))
@@ -1140,7 +1133,7 @@
           "ailh-observability must depend on ~A" required))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
                          "ailh-protocols" "ailh-management" "ailh-product"
-                         "ailh-product-adapter" "ailh-cli" "ailh-llm"
+                         "ailh-cli" "ailh-llm"
                          "ailh-tools" "ailh-agent" "ailh-orchestration"
                          "ailh-workflow" "ailh-skills"))
       (is (not (member forbidden dependencies :test #'string=))
@@ -1178,7 +1171,7 @@
     (let ((source (string-downcase (uiop:read-file-string pathname))))
       (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
                            "ailh-protocols" "ailh-management" "ailh-product"
-                           "ailh-product-adapter" "ailh-cli" "ailh-llm"
+                           "ailh-cli" "ailh-llm"
                            "ailh-tools" "ailh-agent" "ailh-orchestration"
                            "ailh-workflow" "ailh-skills"))
         (is (not (search forbidden source))
@@ -1202,12 +1195,9 @@
 (test r502-runtime-extraction-and-dependency-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
          (runtime-dir (merge-pathnames "src/runtime/" root))
-         (product-asd (merge-pathnames "ailh-product-adapter.asd" root))
          (runtime-asd (merge-pathnames "ailh-runtime.asd" root)))
     (is (probe-file runtime-asd)
         "ailh-runtime must be a standalone ASDF system")
-    (is (probe-file product-asd)
-        "ailh-product-adapter must be a standalone ASDF system prerequisite for runtime")
     (is (uiop:directory-exists-p runtime-dir)
         "runtime sources must live under src/runtime/")
     (is (not (uiop:directory-exists-p
@@ -1228,15 +1218,9 @@
           "ailh-runtime must depend on ~A" required))
     (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
                          "ailh-protocols" "ailh-observability" "ailh-cli"
-                         "ailh-product" "ailh-product-adapter"
-                         "ailh-orchestration-runtime"))
+                         "ailh-product" "ailh-orchestration-runtime"))
       (is (not (member forbidden dependencies :test #'string=))
           "ailh-runtime must not depend on application/UI system ~A" forbidden)))
-  (let ((product-dependencies (%direct-system-dependencies "ailh-product-adapter")))
-    (is (not (member "ailh-runtime" product-dependencies :test #'string=))
-        "ailh-product-adapter must not depend on runtime")
-    (is (not (member "ailh-control" product-dependencies :test #'string=))
-        "ailh-product-adapter must not depend on control"))
   (let* ((root (asdf:system-source-directory "ailh"))
          (control-asd (uiop:read-file-string
                        (merge-pathnames "ailh-control.asd" root)))
@@ -1248,26 +1232,18 @@
         "ailh-control must not directly depend on ailh-runtime")
     (is (search "\"ailh-orchestration-runtime-protocol\"" control-asd)
         "ailh-control must depend on ailh-orchestration-runtime-protocol")
-    (is (not (search "\"ailh-product-adapter\"" control-asd))
-        "ailh-control must not depend on the product-adapter compatibility facade")
     (is (not (search "\"ailh-orchestration-runtime\"" control-asd))
         "ailh-control must not depend on the orchestration runtime implementation")
     (is (not (search "(:module \"runtime\"" control-asd))
         "ailh-control must not keep a runtime module")
-    (is (not (search "(:module \"product-adapter\"" control-asd))
-        "ailh-control must not keep a product-adapter module")
     (is (search "\"ailh-runtime\"" product-asd)
         "ailh-product must depend on ailh-runtime")
-    (is (search "\"ailh-product-adapter\"" product-asd)
-        "ailh-product must depend on ailh-product-adapter")
     (is (search "\"ailh-orchestration-runtime-protocol\"" product-asd)
         "ailh-product must depend on ailh-orchestration-runtime-protocol")
     (is (search "\"ailh-orchestration-runtime\"" product-asd)
         "ailh-product must depend on ailh-orchestration-runtime")
     (is (search "\"ailh-runtime\"" root-asd)
         "ailh.asd must register ailh-runtime for local loading")
-    (is (search "\"ailh-product-adapter\"" root-asd)
-        "ailh.asd must register ailh-product-adapter for local loading")
     (is (search "\"ailh-orchestration-runtime-protocol\"" root-asd)
         "ailh.asd must register ailh-orchestration-runtime-protocol for local loading")
     (is (search "\"ailh-orchestration-runtime\"" root-asd)
@@ -1282,23 +1258,22 @@
             "capability source ~A must not import or reference ailh-runtime"
             (namestring pathname)))))
   (dolist (pathname (append (%r501-files-under "src/runtime/")
-                            (%r501-files-under "src/product-adapter/")
                             (%r501-files-under "src/orchestration-runtime/")))
     (let ((source (uiop:read-file-string pathname)))
       (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
                            "ailh-protocols" "ailh-cli" "ailh-product"))
         (is (not (%r502-source-references-package-p source forbidden))
-            "runtime/product-adapter source ~A references out-of-scope package ~A"
+            "runtime source ~A references out-of-scope package ~A"
             (file-namestring pathname) forbidden))))
   (let* ((root (asdf:system-source-directory "ailh"))
          (architecture (uiop:read-file-string
                         (merge-pathnames "docs/architecture.md" root)))
          (guide (uiop:read-file-string
                  (merge-pathnames "docs/developer-guide.md" root))))
-    (dolist (token '("src/runtime/" "ailh-runtime" "ailh-product-adapter"))
+    (dolist (token '("src/runtime/" "ailh-runtime"))
       (is (search token architecture)
           "architecture must document runtime extraction token ~A" token))
-    (dolist (token '("src/runtime/" "ailh-runtime" "ailh-product-adapter"))
+    (dolist (token '("src/runtime/" "ailh-runtime"))
       (is (search token guide)
           "developer guide must document runtime extraction token ~A" token))))
 
@@ -1321,7 +1296,7 @@
       (is (member required dependencies :test #'string=)
           "ailh-management must depend on ~A" required))
     (dolist (forbidden '("ailh-control" "ailh-services" "ailh-protocols"
-                         "ailh-cli" "ailh-product" "ailh-product-adapter"
+                         "ailh-cli" "ailh-product"
                          "ailh-llm" "ailh-content" "ailh-security"
                          "ailh-execution-core" "ailh-execution-adapters"
                          "ailh-tools" "ailh-builtins" "ailh-agent"
@@ -1348,7 +1323,7 @@
   (dolist (pathname (%r501-files-under "src/management/"))
     (let ((source (uiop:read-file-string pathname)))
       (dolist (forbidden '("ailh-control" "ailh-services" "ailh-protocols"
-                           "ailh-cli" "ailh-product" "ailh-product-adapter"
+                           "ailh-cli" "ailh-product"
                            "ailh-llm" "ailh-content" "ailh-security"
                            "ailh-execution-core" "ailh-execution-adapters"
                            "ailh-tools" "ailh-builtins" "ailh-agent"
@@ -1373,17 +1348,13 @@
 (test r504-services-control-protocols-split-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
          (services-asd (merge-pathnames "ailh-services.asd" root))
-         (protocols-asd (merge-pathnames "ailh-protocols.asd" root))
-         (product-adapter-asd (merge-pathnames "ailh-product-adapter.asd" root)))
+         (protocols-asd (merge-pathnames "ailh-protocols.asd" root)))
     (is (probe-file services-asd)
         "ailh-services must be a standalone ASDF system")
     (is (probe-file protocols-asd)
         "ailh-protocols must be a standalone ASDF system")
-    (is (probe-file product-adapter-asd)
-        "ailh-product-adapter must remain a standalone ASDF system")
     (is (uiop:directory-exists-p (merge-pathnames "src/services/" root)))
     (is (uiop:directory-exists-p (merge-pathnames "src/protocols/" root)))
-    (is (uiop:directory-exists-p (merge-pathnames "src/product-adapter/" root)))
     (dolist (removed '("src/control/services/" "src/control/protocols/"
                        "src/control/product-adapter/"))
       (is (not (uiop:directory-exists-p (merge-pathnames removed root)))
@@ -1410,7 +1381,7 @@
     (dolist (forbidden '("ailh-protocols" "ailh-cli" "ailh-product"
                          "ailh-llm" "ailh-llm-providers" "ailh-session"
                          "ailh-context" "ailh-content" "ailh-observability"
-                         "ailh-orchestration" "ailh-product-adapter"
+                         "ailh-orchestration"
                          "ailh-persistence"))
       (is (not (member forbidden services-deps :test #'string=))
           "ailh-services must not depend on concrete capability ~A" forbidden))
@@ -1418,7 +1389,7 @@
       (is (member required protocols-deps :test #'string=)
           "ailh-protocols must depend on ~A" required))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
-                         "ailh-observability" "ailh-product-adapter"
+                         "ailh-observability"
                          "ailh-cli" "ailh-product" "ailh-llm" "ailh-tools"
                          "ailh-agent" "ailh-session" "ailh-orchestration"
                          "ailh-persistence" "ailh-security" "ailh-execution-core"
@@ -1456,7 +1427,7 @@
     (dolist (pathname protocols-dir)
       (let ((source (uiop:read-file-string pathname)))
         (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
-                             "ailh-observability" "ailh-product-adapter"
+                             "ailh-observability"
                              "ailh-cli" "ailh-product"))
           (is (not (%r502-source-references-package-p source forbidden))
               "protocol source ~A must use public services, not ~A"
@@ -1491,10 +1462,12 @@
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-orchestration-runtime-protocol" "ailh-orchestration-runtime"
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
-                      "ailh-product-adapter" "ailh-runtime" "ailh-management"
+                      "ailh-runtime" "ailh-management"
                       "ailh-control" "ailh-application" "ailh-services" "ailh-protocols" "ailh-cli"
                       "ailh-product" "ailh-plugin-hello" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
+    (is (not (member "ailh-product-adapter" registered :test #'string=))
+        "ailh-product-adapter compatibility facade must not be registered")
     (dolist (name registered)
       (when (or (string= name "ailh")
                 (uiop:string-prefix-p "ailh-" name))

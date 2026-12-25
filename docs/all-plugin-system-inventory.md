@@ -55,7 +55,6 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
 | L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, plugin-tree composition/activation, protected services, diagnostics, mode launch |
-| L3 Host and application | `ailh-product-adapter` | `src/product-adapter/`, `ailh-product-adapter.asd` | Plugin-free application-layer compatibility facade re-exporting the orchestration runtime API |
 | L3 Host and application | `ailh-runtime` | `src/runtime/`, `ailh-runtime.asd` | Service-driven runtime assembly, profile/config normalization, context service bindings, runtime reports |
 | L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Layered profile schema/control, local plugin store/management, health reports, reload helpers |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |

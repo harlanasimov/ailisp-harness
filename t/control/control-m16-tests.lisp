@@ -502,7 +502,7 @@
         (is (not (null decided-event)))
         (is (null (getf (getf decided-event :data) :approved-p)))))))
 
-(test m16-control-host-cancel-subagent-delegates-to-product-adapter
+(test m16-control-host-cancel-subagent-delegates-to-orchestration-runtime
   (let* ((provider (make-fake-provider
                     :id :echo
                     :responses (list '(:content "late" :delay 0.3))))

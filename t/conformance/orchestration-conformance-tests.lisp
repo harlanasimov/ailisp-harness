@@ -478,19 +478,17 @@
     (dolist (required '("ailh-orchestration" "ailh-skills"))
       (is (member required workflow-deps :test #'string=)))
     (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
-                         "ailh-product-adapter" "ailh-cli"))
+                         "ailh-cli"))
       (is (not (member forbidden workflow-deps :test #'string=))))
     (dolist (required '("ailh-kernel" "ailh-tools" "ailh-agent" "ailh-session"))
       (is (member required skills-deps :test #'string=)))
     (dolist (forbidden '("ailh-orchestration" "ailh-workflow" "ailh-control"
-                         "ailh-runtime" "ailh-services"
-                         "ailh-product-adapter" "ailh-cli"))
+                         "ailh-runtime" "ailh-services" "ailh-cli"))
       (is (not (member forbidden skills-deps :test #'string=)))))
   (dolist (pathname (%r406-directory-files "src/orchestration/*.lisp"))
     (let ((source (string-downcase (uiop:read-file-string pathname))))
       (dolist (forbidden '("ailh-workflow" "ailh-skills" "ailh-control"
-                           "ailh-runtime" "ailh-services"
-                           "ailh-product-adapter" "ailh-cli"))
+                           "ailh-runtime" "ailh-services" "ailh-cli"))
         (is (not (search forbidden source))
             "orchestration source ~A references ~A"
             (file-namestring pathname) forbidden))))
@@ -498,7 +496,7 @@
     (let ((source (string-downcase (uiop:read-file-string pathname))))
       (dolist (forbidden '("ailh-orchestration::" "ailh-skills::"
                            "ailh-control" "ailh-runtime" "ailh-services"
-                           "ailh-product-adapter" "ailh-cli"))
+                           "ailh-cli"))
         (is (not (search forbidden source))
             "workflow source ~A references ~A"
             (file-namestring pathname) forbidden))))
@@ -509,7 +507,6 @@
                            "ailh-control:" "#:ailh-control"
                            "ailh-runtime:" "#:ailh-runtime"
                            "ailh-services:" "#:ailh-services"
-                           "ailh-product-adapter:" "#:ailh-product-adapter"
                            "ailh-cli:" "#:ailh-cli"))
         (is (not (search forbidden source))
             "skills source ~A references ~A"

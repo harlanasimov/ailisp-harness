@@ -19,7 +19,7 @@ project root can be supplied for fixture and seeded-cycle tests.
 ## Current baseline
 
 ```text
-Package dependency graph: 41 packages, 218 edges
+Package dependency graph: 40 packages, 217 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-registry, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -50,7 +50,6 @@ Package dependency graph: 41 packages, 218 edges
   ailh-orchestration-runtime-protocol -> (none)
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
-  ailh-product-adapter -> ailh-orchestration-runtime
   ailh-protocols -> ailh-event-registry, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
   ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-agent-protocol, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-security -> ailh-definition-registry, ailh-kernel, ailh-platform
@@ -66,7 +65,7 @@ Cycles: none
 
 The architecture tests enforce the no-cycle guard on every run and use seeded
 cycle fixtures to prove that the guard fails when a cycle is introduced. The
-current graph has 39 packages, 216 edges, and zero cycles.
+current graph has 40 packages, 217 edges, and zero cycles.
 
 ## Dependency rules
 
@@ -83,17 +82,16 @@ The architecture tests enforce four rule families:
    packages, `ailh-runtime`, or `ailh-management`.
 4. **UI/public-facade boundary:** UI packages (currently `ailh-cli`) may
    import only `ailh-services` and `ailh-protocols`; direct edges to
-   `ailh-control`, kernel/foundation, capability, runtime/management,
-   product-adapter, or product packages are rejected.
+   `ailh-control`, kernel/foundation, capability, runtime/management, or
+   product packages are rejected.
 
 There are no temporary dependency exceptions. Seeded tests prove that each
 rule family rejects forbidden edges.
 
 Host/application packages are plugin-free. The built-in `:core/orchestration`
 plugin is owned by the core `ailh-orchestration-runtime` package and consumed
-through the `ailh-orchestration-runtime-protocol` interface. `ailh-product-adapter`
-remains only as a plugin-free compatibility facade. Any host-package core-plugin
-factory fails the All-Plugin boundary check.
+through the `ailh-orchestration-runtime-protocol` interface. Any host-package
+core-plugin factory fails the All-Plugin boundary check.
 
 ## ASDF system-to-package dependency contract
 

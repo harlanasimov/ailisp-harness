@@ -89,7 +89,6 @@
     "ailh-cli"
     "ailh-control"
     "ailh-management"
-    "ailh-product-adapter"
     "ailh-protocols"
     "ailh-runtime"
     "ailh-services")
@@ -126,9 +125,9 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=9 core=19 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=8 core=19 protocol/provider=2 plugin=1"
                   output))
-      (is (search "Host allowlist: 9 reviewed packages" output))
+      (is (search "Host allowlist: 8 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))

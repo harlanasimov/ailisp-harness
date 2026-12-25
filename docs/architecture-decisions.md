@@ -74,10 +74,9 @@ that consumers must not import directly. The core
 product runtime and plugin behind the stable
 `ailh-orchestration-runtime-protocol` generic-function interface; consumers
 such as `ailh-control`, `ailh-runtime`, and `ailh-application` depend only on
-that protocol package. `ailh-product-adapter` remains a plugin-free
-application-layer compatibility facade. Host/application packages are
-plugin-free, and the All-Plugin boundary checker fails on any host/application
-core-plugin factory or stale exception.
+that protocol package. Host/application packages are plugin-free, and the
+All-Plugin boundary checker fails on any host/application core-plugin factory or
+stale exception.
 
 **Rationale.** One-way dependencies keep the system inspectable, allow
 independent systems/tests, and prevent a monolithic application from forming.

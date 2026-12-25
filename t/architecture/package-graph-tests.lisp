@@ -81,7 +81,7 @@
                  "ailh-orchestration-runtime-protocol" "ailh-persistence" "ailh-security"
                  "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
     (:application "ailh-application" "ailh-boot" "ailh-control"
-                  "ailh-management" "ailh-product-adapter"
+                  "ailh-management"
                   "ailh-protocols" "ailh-runtime" "ailh-services")
     (:ui "ailh-cli")
     (:product "ailh-product")))

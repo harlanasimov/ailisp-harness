@@ -3,13 +3,16 @@
 (in-suite :ailh-architecture)
 
 (defparameter *r401-groups*
+  '("protocol" "task/registry" "coordination" "workflow" "skills" "subagent"
+    "product-runtime"))
+
+(defparameter *r401-facade-budgets*
   '(("protocol" . 132)
     ("task/registry" . 120)
     ("coordination" . 137)
     ("workflow" . 105)
     ("skills" . 58)
-    ("subagent" . 91)
-    ("product-adapter" . 37)))
+    ("subagent" . 91)))
 
 (defparameter *r401-current-export-ceiling* 480)
 
@@ -26,7 +29,7 @@
     "COORDINATION-RUN-EXTENSION-EVENTS"
     "WORKFLOW-EXTENSION-EVENTS" "WORKFLOW-VERSION-EXTENSION-EVENTS"
     "WORKFLOW-VERSION-SIGNAL-PAYLOAD"
-    "+SKILL-REGISTRY-CONTEXT-KEY+" "SKILL-CATALOG-ADD-LAYER"
+    "SKILL-CATALOG-ADD-LAYER"
     "SKILL-CATALOG-REMOVE-LAYER" "SKILL-CATALOG-LAYER-OF"
     "SKILL-CATALOG-INJECTED-P" "INVALIDATE-SKILL-CATALOG-VISIBILITY"))
 
@@ -153,12 +156,9 @@
     (let* ((sections (%r401-parse-sections (or mapping-region "")))
            (all-symbols '()))
       (is (= (length sections) (length *r401-groups*)))
-      (dolist (entry *r401-groups*)
-        (let* ((key (car entry))
-               (expected-budget (cdr entry))
-               (section (%r401-section sections key))
+      (dolist (key *r401-groups*)
+        (let* ((section (%r401-section sections key))
                (symbols (getf section :symbols)))
-          (declare (ignore expected-budget))
           (is (not (null section)) "missing mapping group ~A" key)
           (is (= (getf section :count) (length symbols))
               "mapping count for ~A must match its symbol list" key)
@@ -175,7 +175,7 @@
                                 "src/workflow/package.lisp" "AILH-WORKFLOW"))
              (skills-entries (%r401-package-export-entries
                               "src/skills/package.lisp" "AILH-SKILLS"))
-             (product-symbols (getf (%r401-section sections "product-adapter") :symbols))
+             (product-symbols (getf (%r401-section sections "product-runtime") :symbols))
              (workflow-symbols (getf (%r401-section sections "workflow") :symbols))
              (skills-symbols (getf (%r401-section sections "skills") :symbols))
              (moved (append product-symbols *r402-moved-tool-builders*
@@ -226,8 +226,8 @@
          (group-budgets '()))
     (is (not (null facade-region)))
     (is (not (null package-region)))
-    (is (= (length facades) (length *r401-groups*)))
-    (dolist (entry *r401-groups*)
+    (is (= (length facades) (length *r401-facade-budgets*)))
+    (dolist (entry *r401-facade-budgets*)
       (let* ((key (car entry))
              (approved-budget (cdr entry))
              (mapping-section (%r401-section mapping key))
@@ -248,7 +248,7 @@
         (setf all-facade-symbols (append all-facade-symbols facade-symbols))))
     (is (= (length all-facade-symbols)
            (length (remove-duplicates all-facade-symbols :test #'string=))))
-    (is (= (length all-facade-symbols) 680))
+    (is (= (length all-facade-symbols) 643))
     (dolist (symbol *r401-excluded-symbols*)
       (is (not (member symbol all-facade-symbols :test #'string=))
           "excluded symbol ~A must not be in the approved facade" symbol))
@@ -256,11 +256,11 @@
       (flet ((package-row (name)
                (find name packages :key #'first :test #'string=)))
         (let ((orchestration-row (package-row "ailh-orchestration"))
-              (product-row (package-row "ailh-product-adapter"))
               (workflow-row (package-row "ailh-workflow"))
               (skills-row (package-row "ailh-skills")))
           (is (not (null orchestration-row)))
-          (is (not (null product-row)))
+          (is (null (package-row "ailh-product-adapter")))
+          (is (= 3 (length packages)))
           (is (not (null workflow-row)))
           (is (not (null skills-row)))
           (is (= (second orchestration-row) 480))
@@ -270,14 +270,7 @@
                     (cdr (assoc "task/registry" group-budgets :test #'string=))
                     (cdr (assoc "coordination" group-budgets :test #'string=))
                     (cdr (assoc "subagent" group-budgets :test #'string=)))))
-          (is (= (second product-row) 37))
-          (is (= (third product-row)
-                 (cdr (assoc "product-adapter" group-budgets :test #'string=))))
-          (is (= (length (%r401-external-symbols :ailh-product-adapter)) 37))
-          (is (equal
-               (sort (%r401-external-symbols :ailh-product-adapter) #'string<)
-               (sort (getf (%r401-section facades "product-adapter") :symbols)
-                     #'string<)))
+          (is (null (%r401-section facades "product-runtime")))
           (is (= (second workflow-row) 105))
           (is (= (third workflow-row)
                  (cdr (assoc "workflow" group-budgets :test #'string=))))
