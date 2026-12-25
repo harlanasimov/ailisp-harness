@@ -2422,6 +2422,20 @@
     (is (search "application-service-launch-mode" (%m29-read-file
                                                    "src/cli/transport-handlers.lisp")))))
 
+(test ap6-control-host-requires-explicit-agent-factory
+  (let ((host-agent (%m29-read-file "src/control/host-agent.lisp"))
+        (control-package (%m29-read-file "src/control/package.lisp")))
+    (is (search "Control host requires an explicit agent factory" host-agent))
+    (is (not (search "(make-agent\n" host-agent)))
+    (is (not (search "(make-tool-registry" host-agent)))
+    (is (not (search "(make-tool-executor" host-agent)))
+    (is (not (search "#:make-tool-registry" control-package))
+        "control package must not import capability tool constructors")
+    (is (not (search "#:make-tool-executor" control-package))
+        "control package must not import capability tool constructors")
+    (is (not (search "#:make-agent\n" control-package))
+        "control package must not import agent constructor")))
+
 (test ap2-plugin-tree-profile-boundaries
   (let ((boot-asd (%m29-read-file "ailh-boot.asd"))
         (boot-package (%m29-read-file "src/boot/package.lisp"))

@@ -45,8 +45,6 @@
                 #:plugin-transaction-rollback-errors
                 #:ailisp-harness-runtime-info)
   (:import-from #:ailh-tools
-                #:make-tool-registry
-                #:make-tool-executor
                 #:tool-executor-set-approval-hook
                 #:tool-permission-tool-id
                 #:tool-permission-filesystem-read-roots
@@ -86,7 +84,6 @@
                 #:orchestration-workflow-result-summary)
   (:import-from #:ailh-llm
                 #:message
-                #:make-system-message
                 #:make-user-message
                 #:message-role
                 #:message-content
@@ -137,7 +134,6 @@
                 #:completion-response-usage)
   (:import-from #:ailh-agent
                 #:agent
-                #:make-agent
                 #:make-extension-event
                 #:agent-context-controller
                 #:replay-session-log
@@ -169,7 +165,6 @@
                 #:session-log-length
                 #:session-log-project-trace
                 #:session-log-append
-                #:make-message-event
                 #:conversation-messages
                 #:agent-trace-steps
                 #:agent-step-index
@@ -209,7 +204,6 @@
                 #:encode-session-event
                 #:session-handle-flush
                 #:session-handle-close
-                #:make-session-checkpoint-function
                 #:project-session-handle
                 #:session-fork
                 #:session-lineage

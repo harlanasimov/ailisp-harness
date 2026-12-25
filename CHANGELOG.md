@@ -59,6 +59,11 @@ AGPL-3.0-only. Detailed release notes live in
   host-factory audits. Headless profile creation now shares one host-service
   composition helper between `load-headless-profile` and
   `make-headless-profile`.
+- Control hosts no longer assemble fallback agents/tools: `control-host-create-agent`
+  requires an explicit `:agent-factory` supplied by host composition/runtime
+  services and fails closed when missing. Standalone tests inject an explicit
+  test factory; the reviewed replaceable-constructor allowlist tightened from
+  87 to 84 sites.
 
 ### Verification
 

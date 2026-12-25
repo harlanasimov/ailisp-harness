@@ -34,3 +34,37 @@
 
 (defun m24-hello-plugin-directory ()
   (asdf:system-relative-pathname "ailh-tests" "examples/plugins/hello/"))
+
+(defun make-test-control-agent-factory ()
+  "Return an explicit standalone test agent factory for control hosts.
+
+Tests that construct a control host without runtime/host services use this
+factory instead of relying on control-layer capability fallbacks."
+  (lambda (spec)
+    (let* ((log (getf spec :event-log))
+           (handle (getf spec :session-handle))
+           (system-prompt (getf spec :system-prompt))
+           (effective-system-prompt
+             (when system-prompt
+               (if (zerop (session-log-length log))
+                   system-prompt
+                   (progn
+                     (session-log-append
+                      log
+                      (make-message-event
+                       :message (make-system-message system-prompt)
+                       :delivery :normal))
+                     nil)))))
+      (make-agent
+       :context (getf spec :context)
+       :provider-id (getf spec :provider-id)
+       :model (getf spec :model)
+       :system-prompt effective-system-prompt
+       :event-log log
+       :tool-registry (make-tool-registry)
+       :tool-executor (make-tool-executor)
+       :hooks (getf spec :hooks)
+       :streaming-p (getf spec :streaming-p)
+       :checkpoint-function (and handle
+                                 (make-session-checkpoint-function handle))
+       :max-turns (getf spec :max-turns)))))

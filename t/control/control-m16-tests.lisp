@@ -22,6 +22,7 @@
   (make-control-host :plane plane
                      :session-backend backend
                      :context (or context (m16-provider-context provider))
+                     :agent-factory (make-test-control-agent-factory)
                      :event-limit event-limit
                      :auth-token auth-token))
 

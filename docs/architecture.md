@@ -498,7 +498,11 @@ durability; secrets and raw prompts are redacted according to policy.
 `ailh-control` provide layered application services, profile/plugin
 management, control protocol, wire/JSON-RPC codecs, ACP/SDK servers, and
 headless CLI/TUI/Emacs integration. Entrypoints resolve the bootstrap host and
-host services; missing required services fail closed.
+host services; missing required services fail closed. Control hosts treat
+agents as host-owned runtime objects: agent creation requires an explicit
+`:agent-factory` supplied by host composition/runtime services, and the
+control layer does not construct agent/tool capability components itself.
+Standalone tests inject an explicit test factory instead.
 
 ### Reference plugin
 

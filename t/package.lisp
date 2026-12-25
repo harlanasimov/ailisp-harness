@@ -681,6 +681,7 @@
                 #:session-handle-recovered-p #:session-handle-legacy-imported-p #:session-handle-flush-count
                 #:session-handle-checkpoint-count #:session-handle-append-event #:session-handle-append-events
                 #:session-handle-flush #:session-handle-checkpoint #:session-handle-materialize #:session-handle-close
+                #:make-session-checkpoint-function
                 #:session-handle-read-events #:session-handle-read-event-at #:session-fork #:session-handle-fork
                 #:session-lineage #:session-handle-export-data #:session-handle-export-markdown
                 #:make-memory-session-backend #:make-file-session-backend #:encode-session-snapshot

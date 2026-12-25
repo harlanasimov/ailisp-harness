@@ -133,6 +133,7 @@
          (host (make-control-host :plane plane
                                   :session-backend (make-memory-session-backend)
                                   :context context
+                                  :agent-factory (make-test-control-agent-factory)
                                   :auth-token token
                                   :event-limit 256))
          (service (ailh-services:ensure-application-service host)))
@@ -326,6 +327,7 @@
          (host (make-control-host :plane plane
                                   :session-backend (make-memory-session-backend)
                                   :context context
+                                  :agent-factory (make-test-control-agent-factory)
                                   :auth-token token
                                   :event-limit 256))
          (service (ailh-services:ensure-application-service host)))

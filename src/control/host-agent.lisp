@@ -125,16 +125,6 @@ requests. SESSION-ID records optional session association for diagnostics."
   (loop for value being the hash-values of (%host-agent-sessions host)
         thereis (equal value session-id)))
 
-(defun %host-agent-system-prompt (log system-prompt)
-  (cond
-    ((null system-prompt) nil)
-    ((zerop (session-log-length log)) system-prompt)
-    (t
-     (session-log-append log
-                         (make-message-event :message (make-system-message system-prompt)
-                                             :delivery :normal))
-     nil)))
-
 (defun %host-prepare-agent-session (host id session-id &key title)
   (let ((handle nil)
         (created-session-p nil))
@@ -171,12 +161,12 @@ requests. SESSION-ID records optional session association for diagnostics."
                                        (streaming-p nil) title)
   "Create and register a control-host agent, optionally bound to a durable session.
 
-When HOST has an agent factory it is called with a creation plist and must
-return an AGENT. The host prepares the durable event log/session handle and
+HOST must carry an explicit agent factory supplied by host composition/runtime
+services; a missing factory fails closed because the control layer does not
+assemble capability components. The factory is called with a creation plist and
+must return an AGENT. The host prepares the durable event log/session handle and
 passes :EVENT-LOG, :SESSION-HANDLE, :HOOKS, and :SESSION-CREATED-P so assembled
-agents keep host-owned session persistence. Otherwise a default agent is
-constructed in HOST's context with empty tool registry/executor, durable
-session event log when SESSION-ID is supplied, and host hooks/checkpointing."
+agents keep host-owned session persistence."
   (check-type host control-host)
   (unless (%valid-control-id-p id)
     (error 'invalid-control-request
@@ -200,43 +190,28 @@ session event log when SESSION-ID is supplied, and host hooks/checkpointing."
     (error 'invalid-control-request
            :reason "Agent :TITLE must be NIL or a string."))
   (let ((factory (control-host-agent-factory host)))
+    (unless factory
+      (error 'invalid-control-request
+             :reason "Control host requires an explicit agent factory supplied by host services/runtime."))
     (multiple-value-bind (handle created-session-p log)
         (%host-prepare-agent-session host id session-id :title title)
       (handler-case
           (let* ((hooks (%control-agent-hooks host id))
                  (agent
-                   (if factory
-                       (funcall factory
-                                (list :host host
-                                      :id id
-                                      :provider-id provider-id
-                                      :model model
-                                      :session-id session-id
-                                      :system-prompt system-prompt
-                                      :max-turns max-turns
-                                      :streaming-p streaming-p
-                                      :context (control-host-context host)
-                                      :event-log log
-                                      :session-handle handle
-                                      :session-created-p created-session-p
-                                      :hooks hooks))
-                       (let* ((effective-system
-                                (if system-prompt
-                                    (%host-agent-system-prompt log system-prompt)
-                                    nil)))
-                         (make-agent
-                          :context (control-host-context host)
-                          :provider-id provider-id
-                          :model model
-                          :system-prompt effective-system
-                          :event-log log
-                          :tool-registry (make-tool-registry)
-                          :tool-executor (make-tool-executor)
-                          :hooks hooks
-                          :streaming-p streaming-p
-                          :checkpoint-function (and handle
-                                                    (make-session-checkpoint-function handle))
-                          :max-turns max-turns)))))
+                   (funcall factory
+                            (list :host host
+                                  :id id
+                                  :provider-id provider-id
+                                  :model model
+                                  :session-id session-id
+                                  :system-prompt system-prompt
+                                  :max-turns max-turns
+                                  :streaming-p streaming-p
+                                  :context (control-host-context host)
+                                  :event-log log
+                                  :session-handle handle
+                                  :session-created-p created-session-p
+                                  :hooks hooks))))
             (unless (typep agent 'agent)
               (error 'invalid-control-request
                      :reason "Control host agent factory did not return an AGENT."))

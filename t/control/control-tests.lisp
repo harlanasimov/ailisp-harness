@@ -481,6 +481,7 @@
          (current (list composition))
          (host (make-control-host
                 :plane plane
+                :agent-factory (make-test-control-agent-factory)
                 :environment-provider
                 (lambda ()
                   (list :plugin-composition (copy-tree (car current)))))))
@@ -576,3 +577,12 @@
       (is (getf response :ok))
       (is (not (getf (getf data :plugin-composition-report)
                      :compatible-p))))))
+
+(test control-host-create-agent-requires-explicit-agent-factory
+  (let ((host (make-control-host
+               :session-backend (make-memory-session-backend))))
+    (signals invalid-control-request
+      (control-host-create-agent host
+                                 :id :missing-factory
+                                 :provider-id :fake
+                                 :model "test-model"))))

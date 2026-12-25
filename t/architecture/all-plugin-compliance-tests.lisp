@@ -218,7 +218,6 @@
     ("MAKE-ADVANCED-EXECUTION"
       "src/execution/adapters/plugin.lisp")
     ("MAKE-AGENT"
-      "src/control/host-agent.lisp"
       "src/orchestration/subagent-local-provider.lisp"
       "src/orchestration/subagent.lisp")
     ("MAKE-AGENT-MANAGER"
@@ -315,14 +314,12 @@
       "src/orchestration/plugin.lisp")
     ("MAKE-TOOL-EXECUTOR"
       "src/agent/agent.lisp"
-      "src/control/host-agent.lisp"
       "src/orchestration/subagent.lisp"
       "src/product-adapter/job-task-tools.lisp"
       "src/skills/skill-catalog.lisp"
       "src/tools/plugin.lisp")
     ("MAKE-TOOL-REGISTRY"
       "src/agent/agent.lisp"
-      "src/control/host-agent.lisp"
       "src/orchestration/subagent-local-provider.lisp"
       "src/orchestration/subagent.lisp"
       "src/runtime/agent-scope.lisp"
@@ -377,7 +374,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 87 (length actual)))
+    (is (= 84 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.
