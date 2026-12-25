@@ -67,7 +67,7 @@
    (cli-command-state-agent-id state)))
 
 (defun install-orchestration-commands (host state)
-  "Install M23 orchestration slash commands on HOST (host or service) using STATE."
+  "Install orchestration slash commands on HOST (host or service) using STATE."
   (let ((service (ensure-application-service host)))
   (flet ((register (name description usage handler)
            (application-service-register-human-command

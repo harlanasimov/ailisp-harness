@@ -58,7 +58,7 @@
             :compaction-state (and session-report
                                    (getf session-report :compaction-state))))))
 
-;;; Orchestration productization (M23)
+;;; Orchestration product runtime support
 
 (defun %host-orchestration-runtime (host)
   (context-orchestration-runtime (control-host-context host)))

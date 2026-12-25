@@ -35,9 +35,9 @@
     "ailh-runtime"
     "ailh-application"
     "ailh-services")
-  "Current host/application composition packages; capability, protocol, and
-plugin packages must not import these. Some entries are transitional target
-core plugins until AP4/AP5 splits them.")
+  "Host/application composition packages; capability, protocol, provider, and
+plugin packages must not import these. Host/application packages are
+plugin-free except explicitly reviewed core-plugin exceptions.")
 
 (defparameter *host-core-plugin-exceptions*
   '((:package "ailh-product-adapter"
@@ -67,12 +67,14 @@ the exact reviewed package/plugin pairs are enforced against the catalog.")
     "ailh-skills"
     "ailh-tools"
     "ailh-workflow")
-  "Core capability packages that will become built-in core plugins.")
+  "Built-in core capability packages providing core plugin implementations and
+versioned service contracts.")
 
 (defparameter *provider-packages*
   '("ailh-llm-providers"
     "ailh-execution-adapters")
-  "Concrete provider/adapter packages that will become provider plugins.")
+  "Concrete provider/adapter packages providing provider plugin implementations
+through versioned service contracts.")
 
 (defun %package-designator-name (designator)
   (etypecase designator

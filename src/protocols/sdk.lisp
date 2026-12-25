@@ -5,7 +5,7 @@
 (defclass sdk-server ()
   ((adapter :initarg :adapter)
    (shutdown-p :initform nil :accessor %sdk-server-shutdown-p))
-  (:documentation "Minimal JSON-RPC 2.0 stdio endpoint exposing the M16 control protocol."))
+  (:documentation "Minimal JSON-RPC 2.0 stdio endpoint exposing the control protocol."))
 
 (defun make-sdk-server (&key host service bootstrap-host adapter)
   "Create an SDK JSON-RPC server from HOST, SERVICE, BOOTSTRAP-HOST, or ADAPTER."

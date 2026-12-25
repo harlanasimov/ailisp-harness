@@ -2215,7 +2215,7 @@
   (let ((package-source (%m29-read-file "src/execution/core/package.lisp")))
     (is (search "#:advanced-execution-error" package-source))))
 
-(test ap2-bootstrap-host-boundaries
+(test bootstrap-host-boundaries
   (let ((boot-deps (%direct-system-dependencies "ailh-boot"))
         (boot-package (%m29-read-file "src/boot/package.lisp")))
     (is (equal '("ailh-foundation" "ailh-kernel" "ailh-platform")
@@ -2262,7 +2262,7 @@
     (is (search "ailh-boot:read-safe-bootstrap-profile-file"
                 management-source))))
 
-(test ap2-core-plugin-catalog-boundaries
+(test core-plugin-catalog-boundaries
   (let ((kernel-package (%m29-read-file "src/kernel/package.lisp"))
         (kernel-loader (%m29-read-file "src/kernel/loader.lisp"))
         (boot-package (%m29-read-file "src/boot/package.lisp"))
@@ -2312,7 +2312,7 @@
       (is (search descriptor-call boot-catalog)
           "built-in catalog must reference the exported factory ~A" descriptor-call))))
 
-(test ap6-host-composition-uses-descriptor-runtime-config-metadata
+(test host-composition-uses-descriptor-runtime-config-metadata
   (let ((host-composition (%m29-read-file "src/services/host-composition.lisp"))
         (boot-plugin-config (%m29-read-file "src/boot/plugin-config.lisp"))
         (core-catalog (%m29-read-file "src/boot/core-catalog.lisp")))
@@ -2325,7 +2325,7 @@
     (is (search "plugin-descriptor-runtime-config-defaults" boot-plugin-config))
     (is (search "runtime-config-bindings" core-catalog))))
 
-(test ap2-host-mode-composition-boundaries
+(test host-mode-composition-boundaries
   (let ((boot-package (%m29-read-file "src/boot/package.lisp"))
         (boot-conditions (%m29-read-file "src/boot/conditions.lisp"))
         (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
@@ -2422,7 +2422,7 @@
     (is (search "application-service-launch-mode" (%m29-read-file
                                                    "src/cli/transport-handlers.lisp")))))
 
-(test ap6-control-host-requires-explicit-agent-factory
+(test control-host-requires-explicit-agent-factory
   (let ((host-agent (%m29-read-file "src/control/host-agent.lisp"))
         (control-package (%m29-read-file "src/control/package.lisp")))
     (is (search "Control host requires an explicit agent factory" host-agent))
@@ -2436,7 +2436,7 @@
     (is (not (search "#:make-agent\n" control-package))
         "control package must not import agent constructor")))
 
-(test ap2-plugin-tree-profile-boundaries
+(test plugin-tree-profile-boundaries
   (let ((boot-asd (%m29-read-file "ailh-boot.asd"))
         (boot-package (%m29-read-file "src/boot/package.lisp"))
         (boot-tree (%m29-read-file "src/boot/plugin-tree.lisp"))
@@ -2486,7 +2486,7 @@
     (is (search "#:bootstrap-activate-plugin-tree" services-package))))
 
 
-(test ap2-protected-service-boundaries
+(test protected-service-boundaries
   (let ((kernel-asd (%m29-read-file "ailh-kernel.asd"))
         (kernel-package (%m29-read-file "src/kernel/package.lisp"))
         (kernel-plugin (%m29-read-file "src/kernel/plugin.lisp"))
@@ -2545,7 +2545,7 @@
     (is (search ":missing-protected-service-permission" management-plugins))
     (is (search ":protected-service-authorization-required" management-plugins))))
 
-(test ap2-fail-fast-diagnostics-boundaries
+(test fail-fast-diagnostics-boundaries
   (let ((boot-asd (%m29-read-file "ailh-boot.asd"))
         (boot-package (%m29-read-file "src/boot/package.lisp"))
         (boot-conditions (%m29-read-file "src/boot/conditions.lisp"))
@@ -2602,7 +2602,7 @@
     (is (search "bootstrap-diagnostics" services-management))
     (is (search "bootstrap-host-diagnostics" services-diagnostics))))
 
-(test ap5-application-services-capability-adapter-split
+(test application-services-capability-adapter-split
   (let* ((root (asdf:system-source-directory "ailh"))
          (services-deps (%direct-system-dependencies "ailh-services"))
          (application-deps (%direct-system-dependencies "ailh-application"))
@@ -2650,7 +2650,7 @@
                 application-sources)
           "ailh-application must own adapter ~A" adapter))))
 
-(test ap5-bootstrap-host-entrypoints-and-inspect-boundaries
+(test bootstrap-host-entrypoints-and-inspect-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
          (services-application (%m29-read-file "src/services/application.lisp"))
          (services-host-composition
@@ -2727,7 +2727,7 @@
     (is (search "plugin-tree" services-management))
     (is (probe-file (merge-pathnames "docs/architecture-decisions.md" root)))))
 
-(test ap5-compatibility-deprecation-boundaries
+(test compatibility-deprecation-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
          (boot-package (%m29-read-file "src/boot/package.lisp"))
          (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
@@ -2802,7 +2802,7 @@
                                      root)))))
 
 
-(test ap6-plugin-composition-session-surfaces
+(test plugin-composition-session-surfaces
   (let ((session-asd (%m29-read-file "ailh-session.asd"))
         (session-composition (%m29-read-file "src/session/composition.lisp"))
         (session-package (%m29-read-file "src/session/package.lisp"))

@@ -33,11 +33,11 @@
 
 (def-suite :ailh-security-review
   :in :ailh
-  :description "AP6-03 security review: manifest parsing, protected services, trust, redaction, overrides, and tool boundaries.")
+  :description "Security review: manifest parsing, protected services, trust, redaction, overrides, and tool boundaries.")
 
 (def-suite :ailh-performance-caching
   :in :ailh
-  :description "AP6-04 performance caching: scoped service resolution invalidation and prompt assembly hot paths.")
+  :description "Performance caching: scoped service resolution invalidation and prompt assembly hot paths.")
 
 (def-suite :ailh-kernel-v2
   :in :ailh-kernel
@@ -129,7 +129,7 @@
 
 (def-suite :ailh-orchestration-m15
   :in :ailh-orchestration
-  :description "M15 layered skill catalog, durable tasks, planning, background jobs, managed subagents, and durable workflows.")
+  :description "Layered skill catalog, durable tasks, planning, background jobs, managed subagents, and durable workflows.")
 
 (def-suite :ailh-observability
   :in :ailh
@@ -141,11 +141,11 @@
 
 (def-suite :ailh-control-m16
   :in :ailh-control
-  :description "M16 versioned control protocol, host, approvals, and local transports tests.")
+  :description "Versioned control protocol, host, approvals, and local transports tests.")
 
 (def-suite :ailh-cli
   :in :ailh
-  :description "M16 headless CLI and profile launcher tests.")
+  :description "Headless CLI and profile launcher tests.")
 
 (def-suite :ailh-integrations
   :in :ailh
@@ -153,7 +153,7 @@
 
 (def-suite :ailh-hardening
   :in :ailh
-  :description "M18 observability, replay/fault fixtures, error codes, OTLP export, and hardening tests.")
+  :description "Observability, replay/fault fixtures, error codes, OTLP export, and hardening tests.")
 
 (def-suite :ailh-runtime
   :in :ailh
@@ -161,23 +161,23 @@
 
 (def-suite :ailh-runtime-m19
   :in :ailh-runtime
-  :description "M19 default runtime assembly, profile v2, MCP/LSP wiring, and context governance tests.")
+  :description "Default runtime assembly, profile composition, MCP/LSP wiring, and context governance tests.")
 
 (def-suite :ailh-builtins-m20
   :in :ailh
-  :description "M20 built-in filesystem, shell, web, interaction, artifact, and quant reference tests.")
+  :description "Built-in filesystem, shell, web, interaction, artifact, and research-flow tests.")
 
 (def-suite :ailh-cli-m21
   :in :ailh
-  :description "M21 interactive CLI/TUI, live events, cancellation, approvals, and human commands tests.")
+  :description "Interactive CLI/TUI, live events, cancellation, approvals, and human commands tests.")
 
 (def-suite :ailh-cli-m22
   :in :ailh
-  :description "M22 headless NDJSON, session lifecycle UX, context/model visibility, and attachments tests.")
+  :description "Headless NDJSON, session lifecycle UX, context/model visibility, and attachments tests.")
 
 (def-suite :ailh-orchestration-m23
   :in :ailh-orchestration
-  :description "M23 orchestration productization tools, CLI, control projections, and TUI visibility tests.")
+  :description "Orchestration tools, CLI, control projections, and TUI visibility tests.")
 
 (def-suite :ailh-management
   :in :ailh
@@ -185,7 +185,7 @@
 
 (def-suite :ailh-management-m24
   :in :ailh-management
-  :description "M24 layered profiles/patches, bundles, local plugin management, health, reload, and distribution tests.")
+  :description "Layered profiles/patches, bundles, local plugin management, health, reload, and distribution tests.")
 
 (def-suite :ailh-protocols
   :in :ailh
@@ -193,23 +193,23 @@
 
 (def-suite :ailh-protocols-m25
   :in :ailh-protocols
-  :description "M25 ACP/SDK JSON-RPC stdio adapters, codec, cancellation, and control bridge tests.")
+  :description "ACP/SDK JSON-RPC stdio adapters, codec, cancellation, and control bridge tests.")
 
 (def-suite :ailh-multimodal-m25
   :in :ailh
-  :description "M25.2 multimodal attachments, bounded store, read_image, and provider payload tests.")
+  :description "Multimodal attachments, bounded store, read_image, and provider payload tests.")
 
 (def-suite :ailh-execution-adapters-m25
   :in :ailh
-  :description "M25.3 persistent terminal/PTY, sandboxed run_code, browser/computer adapters, and worktree tests.")
+  :description "Persistent terminal/PTY, sandboxed run_code, browser/computer adapters, and worktree tests.")
 
 (def-suite :ailh-integrations-m25
   :in :ailh-integrations
-  :description "M25.4 advanced LSP editing/document sync and MCP prompts, elicitation, subscriptions, sampling, auth, and roots tests.")
+  :description "Advanced LSP editing/document sync and MCP prompts, elicitation, subscriptions, sampling, auth, and roots tests.")
 
 (def-suite :ailh-ecosystem-m25
   :in :ailh
-  :description "M25.5 provider capability catalog, model routing/fallback, remote control client, and OTLP traces/metrics tests.")
+  :description "Provider capability catalog, model routing/fallback, remote control client, and OTLP traces/metrics tests.")
 
 (def-suite :ailh-acceptance
   :in :ailh
@@ -229,7 +229,7 @@
 
 (def-suite :ailh-services
   :in :ailh
-  :description "M29 application service facade, explicit CLI state, and module split tests.")
+  :description "Application service facade, explicit CLI state, and module boundary tests.")
 
 (def-suite :ailh-json
   :in :ailh
@@ -245,11 +245,11 @@
 
 (def-suite :ailh-platform
   :in :ailh
-  :description "M30 injectable platform runtime primitives and deterministic fixtures tests.")
+  :description "Injectable platform runtime primitives and deterministic fixtures tests.")
 
 (def-suite :ailh-event-registry
   :in :ailh
-  :description "M30 event descriptors, versioning/upcasting, and registered handler dispatch tests.")
+  :description "Event descriptors, versioning/upcasting, and registered handler dispatch tests.")
 
 (def-suite :ailh-definition-registry
   :in :ailh
@@ -265,19 +265,19 @@
 
 (def-suite :ailh-all-plugin-compliance
   :in :ailh
-  :description "AP6-05 consolidated dependency guards, host allowlist, no-direct-constructor checks, core plugin contract matrix, and tree boot matrix.")
+  :description "Consolidated dependency guards, host allowlist, no-direct-constructor checks, core plugin contract matrix, and tree boot matrix.")
 
 (def-suite :ailh-m31
   :in :ailh
-  :description "M31 model gateway, telemetry instrumentation, correlation, pricing, and OTLP bridge tests.")
+  :description "Model gateway, telemetry instrumentation, correlation, pricing, and OTLP bridge tests.")
 
 (def-suite :ailh-m32
   :in :ailh
-  :description "M32 unified execution backends, security manager policies, and runtime integration tests.")
+  :description "Unified execution backends, security manager policies, and runtime integration tests.")
 
 (def-suite :ailh-m33
   :in :ailh
-  :description "M33 persistence stores, transactions, leases, idempotency, reconciliation, and startup recovery tests.")
+  :description "Persistence stores, transactions, leases, idempotency, reconciliation, and startup recovery tests.")
 
 (def-suite :ailh-persistence-conformance
   :in :ailh
@@ -285,11 +285,11 @@
 
 (def-suite :ailh-m34
   :in :ailh
-  :description "M34 agent definitions/instances/runs, middleware ordering, pause/resume/recovery, plugin lifecycle completion, and runtime capability provider registration tests.")
+  :description "Agent definitions/instances/runs, middleware ordering, pause/resume/recovery, plugin lifecycle completion, and runtime capability provider registration tests.")
 
 (def-suite :ailh-m35
   :in :ailh
-  :description "M35 orchestration decomposition, hierarchical budgets, handoffs, supervisors, schedulers, and versioned workflow graphs.")
+  :description "Orchestration decomposition, hierarchical budgets, handoffs, supervisors, schedulers, and versioned workflow graphs.")
 
 (def-suite :ailh-hello-plugin
   :in :ailh
@@ -491,20 +491,20 @@ Return true when all tests pass."
 
 (def-suite :ailh-tools-integration-plugins
   :in :ailh
-  :description "AP4-04 tools, guarded executor, built-in tools, and MCP/LSP integration plugin tests.")
+  :description "Tools, guarded executor, built-in tools, and MCP/LSP integration plugin tests.")
 
 (def-suite :ailh-agent-plugins
   :in :ailh
-  :description "AP4-05 agent registry, loop, and lifecycle core plugin tests.")
+  :description "Agent registry, loop, and lifecycle core plugin tests.")
 
 (def-suite :ailh-orchestration-plugins
   :in :ailh
-  :description "AP4-06 workflow, orchestration, scheduler, and subagent core plugin tests.")
+  :description "Workflow, orchestration, scheduler, and subagent core plugin tests.")
 
 (def-suite :ailh-agent-scope-isolation
   :in :ailh
-  :description "AP4-07 per-agent context/scope isolation, preset overrides, and disposal tests.")
+  :description "Per-agent context/scope isolation, preset overrides, and disposal tests.")
 
 (def-suite :ailh-runtime-host-composition
   :in :ailh
-  :description "AP5-01 host composition, service resolution, and runtime compatibility bridge tests.")
+  :description "Host composition, service resolution, and runtime composition tests.")

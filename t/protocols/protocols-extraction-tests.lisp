@@ -55,9 +55,9 @@
       (is (not (getf response :ok)))
       (is (eq :no-host (getf (getf response :error) :code))))))
 
-;;; AP5-03 bootstrap-host entrypoints and Emacs default bridge
+;;; bootstrap-host entrypoints and Emacs default bridge
 
-(test ap5-protocol-adapters-and-default-bridge-route-through-bootstrap-host
+(test protocol-adapters-and-default-bridge-route-through-bootstrap-host
   (let* ((context (make-context))
          (config (make-runtime-config
                   :workspace-root (uiop:getcwd)
@@ -68,7 +68,7 @@
                    :service-registry
                    (make-test-runtime-services context config)))
          (profile (make-headless-profile
-                   :id "ap5-protocol-profile"
+                   :id "protocol-profile"
                    :context context
                    :runtime runtime))
          (host (headless-profile-bootstrap-host profile)))
@@ -104,11 +104,11 @@
                            (getf (getf caps :result) :protocol-version))))
                   (let ((created
                           (ailh-protocols:protocol-control-default-call
-                           :session/create '(:id "ap5-bridge-session"))))
+                           :session/create '(:id "bridge-session"))))
                     (is (getf created :ok))
                     (let ((listed
                             (ailh-protocols:protocol-control-default-call
-                             :session/list '(:id "ap5-bridge-session"))))
+                             :session/list '(:id "bridge-session"))))
                       (is (getf listed :ok))
                       (is (= 1 (length (getf listed :result)))))))
              (ailh-protocols:protocol-clear-bootstrap-host))

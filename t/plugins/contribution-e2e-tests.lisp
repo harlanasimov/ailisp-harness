@@ -75,7 +75,7 @@
       (unwind-protect
            (let* ((root-scope (kernel-root-scope kernel))
                   (config (make-runtime-config
-                           :id "ap303-scoped-runtime"
+                           :id "scoped-runtime"
                            :workspace-root (namestring workspace)
                            :workspace-directory (namestring workspace)))
                   (runtime (setf runtime
@@ -252,7 +252,7 @@
         (scope-register scope-b :skill :skill-b skill-b))
       (unwind-protect
            (let* ((config (make-runtime-config
-                           :id "ap303-isolation-runtime"
+                           :id "scope-isolation-runtime"
                            :workspace-root (namestring workspace)
                            :workspace-directory (namestring workspace)))
                   (runtime (setf runtime
@@ -375,7 +375,7 @@
       (ensure-directories-exist workspace)
       (setf config
             (make-runtime-config
-             :id "ap303-scope-validation"
+             :id "scope-validation"
              :workspace-root (namestring workspace)
              :workspace-directory (namestring workspace)))
       (let ((context (make-context)))

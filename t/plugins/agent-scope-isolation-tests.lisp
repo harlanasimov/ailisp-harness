@@ -35,7 +35,7 @@
            (skill-b (make-skill :id :skill-b
                                 :name "Skill B"
                                 :instructions "Skill B instructions."))
-           (root-scope (make-scope :name :ap407-root))
+           (root-scope (make-scope :name :isolation-root))
            (runtime nil)
            (agent-a nil)
            (agent-b nil))
@@ -49,7 +49,7 @@
       (unwind-protect
            (let* ((config
                     (make-runtime-config
-                     :id "ap407-runtime"
+                     :id "isolation-runtime"
                      :workspace-root (namestring workspace)
                      :workspace-directory (namestring workspace)))
                   (runtime
@@ -65,7 +65,7 @@
                             :start-managers nil))))
                   (preset-a
                     (ailh-runtime:make-agent-preset
-                     :id :ap407-preset-a
+                     :id :isolation-preset-a
                      :system-prompt "Preset A system prompt."
                      :provider-id :shared
                      :model "model-a"
@@ -78,7 +78,7 @@
                      :providers (list scoped-provider)))
                   (preset-b
                     (ailh-runtime:make-agent-preset
-                     :id :ap407-preset-b
+                     :id :isolation-preset-b
                      :system-prompt "Preset B system prompt."
                      :provider-id :shared
                      :model "model-b"
@@ -285,7 +285,7 @@
         (ailh-runtime:make-agent-preset :skills (list skill skill)))
       (let* ((preset
                (ailh-runtime:make-agent-preset
-                :id :ap407-data-preset
+                :id :isolation-data-preset
                 :system-prompt "Preset data prompt."
                 :provider-id :fake
                 :model "preset-model"
@@ -299,7 +299,7 @@
                 :metadata '(:owner "tests")))
              (data (ailh-runtime:agent-preset-data preset))
              (restored (ailh-runtime:agent-preset-from-data data)))
-        (is (eq :ap407-data-preset (ailh-runtime:agent-preset-id restored)))
+        (is (eq :isolation-data-preset (ailh-runtime:agent-preset-id restored)))
         (is (string= "Preset data prompt."
                      (ailh-runtime:agent-preset-system-prompt restored)))
         (is (eq :fake (ailh-runtime:agent-preset-provider-id restored)))
@@ -316,7 +316,7 @@
       (unwind-protect
            (let* ((config
                     (make-runtime-config
-                     :id "ap407-preset-runtime"
+                     :id "isolation-preset-runtime"
                      :workspace-root (namestring workspace)
                      :workspace-directory (namestring workspace)))
                   (runtime
@@ -381,11 +381,11 @@
                                :responses (list "instance-a-answer"
                                                 "instance-b-answer")))
          (manager
-           (make-agent-manager :runtime-id "ap407-lifecycle"))
+           (make-agent-manager :runtime-id "isolation-lifecycle"))
          (definition
            (make-agent-definition
-            :id :ap407-worker
-            :name "AP407 Worker"
+            :id :isolation-worker
+            :name "Scoped Worker"
             :version "1.0.0"
             :instructions "Run lifecycle work."
             :model-policy (list :provider-id :fake :model "fake-model"
@@ -398,14 +398,14 @@
     (setf instance-a
           (initialize-agent-instance
            manager
-           (create-agent-instance manager :ap407-worker
-                                  :id "ap407-instance-a"
+           (create-agent-instance manager :isolation-worker
+                                  :id "isolation-instance-a"
                                   :runtime-context context))
           instance-b
           (initialize-agent-instance
            manager
-           (create-agent-instance manager :ap407-worker
-                                  :id "ap407-instance-b"
+           (create-agent-instance manager :isolation-worker
+                                  :id "isolation-instance-b"
                                   :runtime-context context)))
     (let ((scope-a (ailh-agent-lifecycle:agent-instance-scope instance-a))
           (scope-b (ailh-agent-lifecycle:agent-instance-scope instance-b))
@@ -419,8 +419,8 @@
       (is (eq context (context-parent ctx-a)))
       (is (eq context (context-parent ctx-b)))
       (is (eq scope-a (ailh-agent-lifecycle:ensure-agent-instance-scope instance-a))))
-    (let* ((run-a (create-agent-run manager instance-a :run-id "ap407-run-a"))
-           (run-b (create-agent-run manager instance-b :run-id "ap407-run-b")))
+    (let* ((run-a (create-agent-run manager instance-a :run-id "isolation-run-a"))
+           (run-b (create-agent-run manager instance-b :run-id "isolation-run-b")))
       (run-agent-run manager run-a :prompt "hello a")
       (run-agent-run manager run-b :prompt "hello b")
       (is (eq :completed (agent-run-status run-a)))
@@ -446,7 +446,7 @@
         (is (not (context-disposed-p ctx-b)))
         (is (eq :completed (agent-run-status run-a)))
         (is (eq run-a (find-agent-run (agent-manager-registry manager)
-                                      "ap407-run-a")))
+                                      "isolation-run-a")))
         (is (eq instance-a
                 (ailh-agent-lifecycle:dispose-agent-instance manager instance-a)))
         (is (eq instance-b

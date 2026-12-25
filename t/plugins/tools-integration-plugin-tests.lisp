@@ -2,7 +2,7 @@
 
 (in-suite :ailh-tools-integration-plugins)
 
-(defun ap404-write-profile (directory name workspace &key (bundles '(:core-tools))
+(defun scoped-write-profile (directory name workspace &key (bundles '(:core-tools))
                                                        (plugins "()"))
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
@@ -11,7 +11,7 @@
              name (namestring workspace) (namestring workspace) bundles plugins))
     path))
 
-(defun ap404-build-host (directory profile)
+(defun scoped-build-host (directory profile)
   (let* ((resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
@@ -29,28 +29,28 @@
                  :context context
                  :profile-plugin-tree tree))))
 
-(defun ap404-shutdown-host (host)
+(defun scoped-shutdown-host (host)
   (when host
     (handler-case
         (ailh-boot:bootstrap-shutdown host)
       (error () nil))))
 
-(defclass ap404-tool-contributor-plugin (plugin)
-  ((definition :initarg :definition :reader ap404-tool-contributor-definition))
+(defclass scoped-tool-contributor-plugin (plugin)
+  ((definition :initarg :definition :reader scoped-tool-contributor-definition))
   (:documentation "Test plugin contributing one tool definition to the kernel root scope."))
 
-(defun make-ap404-tool-contributor-plugin (plugin-id definition)
-  (make-instance 'ap404-tool-contributor-plugin
+(defun make-scoped-tool-contributor-plugin (plugin-id definition)
+  (make-instance 'scoped-tool-contributor-plugin
                  :id plugin-id
-                 :name "AP4-04 tool contributor"
+                 :name "Scoped tool contributor"
                  :version "1.0.0"
                  :runtime-min-version ailh-kernel:+ailisp-harness-version+
                  :manifest-version 1
                  :definition definition))
 
-(defmethod plugin-start ((plugin ap404-tool-contributor-plugin) context)
+(defmethod plugin-start ((plugin scoped-tool-contributor-plugin) context)
   (declare (ignore context))
-  (let ((definition (ap404-tool-contributor-definition plugin)))
+  (let ((definition (scoped-tool-contributor-definition plugin)))
     (plugin-contribute :tool (tool-definition-id definition) definition
                        :scope (kernel-root-scope (current-kernel))))
   plugin)
@@ -193,17 +193,17 @@
            (runtime nil))
       (ensure-directories-exist workspace)
       (ensure-directories-exist additional)
-      (m24-write-file (merge-pathnames "sample.txt" workspace) "ap404 sample")
+      (m24-write-file (merge-pathnames "sample.txt" workspace) "scoped sample")
       (setf profile
-            (ap404-write-profile
-             directory "ap404-tools.sexp" workspace
+            (scoped-write-profile
+             directory "scoped-tools.sexp" workspace
              :bundles '(:core-base :core-tools)
              :plugins
              (format nil "((:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S :additional-roots (~S) :approval-policy :never :sandbox-mode :workspace-write)) (:id :core/builtin-tools :plugin :core/builtin-tools :config (:workspace-root ~S :workspace-directory ~S :auto-register-p t)))"
                      (namestring workspace) (namestring additional)
                      (namestring workspace) (namestring workspace))))
       (unwind-protect
-           (let* ((fixture (ap404-build-host directory profile))
+           (let* ((fixture (scoped-build-host directory profile))
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
@@ -288,42 +288,42 @@
                ;; registry, and execute through the guarded pipeline.
                (let* ((definition
                         (make-tool-definition
-                         :id :ap404-echo
-                         :description "AP4-04 scoped tool."
+                         :id :scoped-echo
+                         :description "Scoped tool."
                          :output-type 'string))
                       (contributor
-                        (make-ap404-tool-contributor-plugin
-                         :ap404/tool-contributor definition))
+                        (make-scoped-tool-contributor-plugin
+                         :scoped/tool-contributor definition))
                       (permission
-                        (make-tool-permission :tool-id :ap404-echo
+                        (make-tool-permission :tool-id :scoped-echo
                                               :risk-level :low
                                               :requires-approval-p nil)))
                  (kernel-register-plugin kernel contributor)
-                 (kernel-start-plugin kernel :ap404/tool-contributor)
-                 (is (not (null (tool-registry-find tools-registry :ap404-echo))))
+                 (kernel-start-plugin kernel :scoped/tool-contributor)
+                 (is (not (null (tool-registry-find tools-registry :scoped-echo))))
                  (tool-executor-register
-                  tool-executor :ap404-echo
+                  tool-executor :scoped-echo
                   (lambda (arguments execution-context)
                     (declare (ignore arguments execution-context))
-                    "ap404-executed"))
+                    "scoped-executed"))
                  (tool-executor-register-permission tool-executor permission)
                  (unwind-protect
                       (let ((result
                               (execute-tool-call
                                tool-executor
-                               (make-tool-call :id "ap404-1"
-                                               :name :ap404-echo
+                               (make-tool-call :id "scoped-1"
+                                               :name :scoped-echo
                                                :arguments nil)
                                (make-tool-execution-context
                                 :context context
                                 :definition
-                                (tool-registry-find tools-registry :ap404-echo)
+                                (tool-registry-find tools-registry :scoped-echo)
                                 :permission permission))))
-                        (is (string= "ap404-executed" result)))
-                   (tool-executor-unregister tool-executor :ap404-echo)
-                   (tool-executor-remove-permission tool-executor :ap404-echo))
-                 (kernel-stop-plugin kernel :ap404/tool-contributor)
-                 (is (null (tool-registry-find tools-registry :ap404-echo))))
+                        (is (string= "scoped-executed" result)))
+                   (tool-executor-unregister tool-executor :scoped-echo)
+                   (tool-executor-remove-permission tool-executor :scoped-echo))
+                 (kernel-stop-plugin kernel :scoped/tool-contributor)
+                 (is (null (tool-registry-find tools-registry :scoped-echo))))
                ;; Built-in plugin stop removes only its own registrations and
                ;; restart restores them.
                (kernel-stop-plugin kernel :core/builtin-tools)
@@ -345,7 +345,7 @@
                ;; Runtime resolves the plugin registry/executor services.
                (let ((runtime-config
                        (make-runtime-config
-                        :id "ap404-runtime"
+                        :id "scoped-runtime"
                         :workspace-root (namestring workspace)
                         :workspace-directory (namestring workspace)
                         :additional-roots (list (namestring additional)))))
@@ -375,13 +375,13 @@
                  (is (null (tool-registry-scope tools-registry)))
                  (is (null (tool-registry-find tools-registry :read))))))
         (when runtime (ignore-errors (runtime-close runtime)))
-        (ap404-shutdown-host host))))
+        (scoped-shutdown-host host))))
   ;; Disabled built-in plugin preserves runtime bundle gating and lets a
   ;; runtime-enabled built-in-tools bundle register into plugin tool services.
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
-           (profile (ap404-write-profile
-                     directory "ap404-tools-disabled.sexp" workspace
+           (profile (scoped-write-profile
+                     directory "scoped-tools-disabled.sexp" workspace
                      :bundles '(:core-tools)
                      :plugins "((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root \"PLACEHOLDER\")))"))
            (host nil)
@@ -389,10 +389,10 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"ap404-tools-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-tools) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S))))~%"
+       (format nil "(:id \"scoped-tools-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-tools) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S))))~%"
                (namestring workspace) (namestring workspace) (namestring workspace)))
       (unwind-protect
-           (let* ((fixture (ap404-build-host directory profile))
+           (let* ((fixture (scoped-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
@@ -416,7 +416,7 @@
                       :service-registry services
                       :config
                       (make-runtime-config
-                       :id "ap404-gated"
+                       :id "scoped-gated"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
                (is (null (tool-registry-ids tools-registry)))
@@ -431,7 +431,7 @@
                       :service-registry services
                       :config
                       (make-runtime-config
-                       :id "ap404-runtime-builtins"
+                       :id "scoped-runtime-builtins"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
                (is (null (tool-registry-ids tools-registry)))
@@ -441,18 +441,18 @@
              (ailh-boot:bootstrap-shutdown host)
              (setf host nil))
         (when runtime (ignore-errors (runtime-close runtime)))
-        (ap404-shutdown-host host)))))
+        (scoped-shutdown-host host)))))
 
 (test builtin-tools-plugin-records-injected-web-search-function
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
-           (profile (ap404-write-profile
-                     directory "ap404-injected-search.sexp" workspace
+           (profile (scoped-write-profile
+                     directory "scoped-injected-search.sexp" workspace
                      :bundles '(:core-base :core-tools)))
            (host nil))
       (ensure-directories-exist workspace)
       (unwind-protect
-           (let* ((fixture (ap404-build-host directory profile))
+           (let* ((fixture (scoped-build-host directory profile))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
                            host :start t)))
@@ -475,7 +475,7 @@
                  (is (typep service 'ailh-builtins:builtin-tools-service))
                  (is (ailh-builtins:builtin-tools-service-web-search-function-p
                       service)))))
-        (ap404-shutdown-host host)))))
+        (scoped-shutdown-host host)))))
 
 (test mcp-lsp-plugins-tools-failure-isolation-and-cleanup
   (m24-with-temp-dir (directory)
@@ -487,24 +487,24 @@
       (ensure-directories-exist workspace)
       (m17-write-file sample "(defun main () 1)\n")
       (setf profile
-            (ap404-write-profile
-             directory "ap404-integrations.sexp" workspace
+            (scoped-write-profile
+             directory "scoped-integrations.sexp" workspace
              :bundles '(:core-base :core-tools)
              :plugins
              (format nil "((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S :approval-policy :never :sandbox-mode :workspace-write)))"
                      (namestring workspace))))
       (unwind-protect
-           (let* ((fixture (ap404-build-host directory profile))
+           (let* ((fixture (scoped-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
                            host :start t))
                   (prompt-registry nil)
                   (mcp-config (m17-mcp-config
-                               :id "ap404"
+                               :id "scoped"
                                :allow-tools '("echo" "add" "write")
                                :deny-tools '("write")))
-                  (lsp-config (m17-lsp-config workspace :id "ap404lsp")))
+                  (lsp-config (m17-lsp-config workspace :id "scopedlsp")))
              (is (getf report :ok))
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
                     (root-scope (kernel-root-scope kernel))
@@ -536,26 +536,26 @@
                    (is (ailh-integrations:mcp-manager-matches-configs-p
                         manager (list mcp-config)))
                    (is (not (null (tool-registry-find
-                                   tools-registry :MCP__AP404__ECHO))))
+                                   tools-registry :MCP__SCOPED__ECHO))))
                    (is (null (tool-registry-find
-                              tools-registry :MCP__AP404__WRITE)))
-                   (is (member :MCP__AP404__ECHO
+                              tools-registry :MCP__SCOPED__WRITE)))
+                   (is (member :MCP__SCOPED__ECHO
                                (ailh-kernel:scope-keys root-scope :tool)
                                :test #'eq))
                    (is (not (null (prompt-registry-find
-                                   prompt-registry :MCP-INSTRUCTIONS-AP404))))
+                                   prompt-registry :MCP-INSTRUCTIONS-SCOPED))))
                    (let* ((definition
                             (tool-registry-find
-                             tools-registry :MCP__AP404__ECHO))
+                             tools-registry :MCP__SCOPED__ECHO))
                           (permission
                             (tool-executor-find-permission
-                             tool-executor :MCP__AP404__ECHO))
+                             tool-executor :MCP__SCOPED__ECHO))
                           (result
                             (execute-tool-call
                              tool-executor
                              (make-tool-call
-                              :id "ap404-mcp-echo"
-                              :name :MCP__AP404__ECHO
+                              :id "scoped-mcp-echo"
+                              :name :MCP__SCOPED__ECHO
                               :arguments (list :text "pipeline"))
                              (make-tool-execution-context
                               :context context
@@ -570,31 +570,31 @@
                              context
                              ailh-integrations:+mcp-manager-context-key+)))
                    (is (null (tool-registry-find
-                              tools-registry :MCP__AP404__ECHO)))
+                              tools-registry :MCP__SCOPED__ECHO)))
                    (is (null (tool-executor-find
-                              tool-executor :MCP__AP404__ECHO)))
+                              tool-executor :MCP__SCOPED__ECHO)))
                    (is (null (tool-executor-find-permission
-                              tool-executor :MCP__AP404__ECHO)))
+                              tool-executor :MCP__SCOPED__ECHO)))
                    (is (null (prompt-registry-find
-                              prompt-registry :MCP-INSTRUCTIONS-AP404)))
-                   (is (not (member :MCP__AP404__ECHO
+                              prompt-registry :MCP-INSTRUCTIONS-SCOPED)))
+                   (is (not (member :MCP__SCOPED__ECHO
                                     (ailh-kernel:scope-keys root-scope :tool)
                                     :test #'eq)))
                    (kernel-start-plugin kernel :core/mcp)
                    (is (not (null (ailh-kernel:service-registry-find
                                    services :mcp-manager))))
                    (is (not (null (tool-registry-find
-                                   tools-registry :MCP__AP404__ECHO))))
+                                   tools-registry :MCP__SCOPED__ECHO))))
                    (kernel-stop-plugin kernel :core/mcp)
                    (is (null (tool-registry-find
-                              tools-registry :MCP__AP404__ECHO)))
+                              tools-registry :MCP__SCOPED__ECHO)))
                    (kernel-unload-plugin kernel :core/mcp)))
                ;; Failed servers stay isolated while good servers remain usable.
                (let* ((good-config (m17-mcp-config
-                                    :id "ap404good"
+                                    :id "scopedgood"
                                     :allow-tools '("echo")))
                       (bad-config (m17-mcp-config
-                                   :id "ap404bad"
+                                   :id "scopedbad"
                                    :behavior "malformed_tools"))
                       (failing-plugin
                         (ailh-integrations:make-mcp-core-plugin
@@ -606,10 +606,10 @@
                           (ailh-kernel:service-registry-resolve
                            services :mcp-manager))
                         (diagnostics (mcp-manager-diagnostics manager))
-                        (good (find "ap404good" diagnostics
+                        (good (find "scopedgood" diagnostics
                                     :key (lambda (entry) (getf entry :id))
                                     :test #'string=))
-                        (bad (find "ap404bad" diagnostics
+                        (bad (find "scopedbad" diagnostics
                                    :key (lambda (entry) (getf entry :id))
                                    :test #'string=)))
                    (is (eq :ready (getf good :status)))
@@ -617,7 +617,7 @@
                    (is (eq :error (getf bad :status)))
                    (is (not (null (getf bad :last-error))))
                    (is (not (null (tool-registry-find
-                                   tools-registry :MCP__AP404GOOD__ECHO))))
+                                   tools-registry :MCP__SCOPEDGOOD__ECHO))))
                    (is (eq :degraded (plugin-health failing-plugin context))))
                  (kernel-stop-plugin kernel :core/mcp)
                  (is (null (ailh-kernel:service-registry-find
@@ -669,10 +669,10 @@
                             (execute-tool-call
                              tool-executor
                              (make-tool-call
-                              :id "ap404-lsp-def"
+                              :id "scoped-lsp-def"
                               :name :LSP_DEFINITION
                               :arguments
-                              (list :server_id "ap404lsp"
+                              (list :server_id "scopedlsp"
                                     :path (namestring sample)
                                     :line 0 :character 0))
                              (make-tool-execution-context
@@ -698,7 +698,7 @@
                             :service-registry services
                             :config
                             (make-runtime-config
-                             :id "ap404-integrations-runtime"
+                             :id "scoped-integrations-runtime"
                              :workspace-root (namestring workspace)
                              :workspace-directory (namestring workspace))))
                      (is (eq mcp-manager (runtime-mcp-manager runtime)))
@@ -712,7 +712,7 @@
                    (is (null (ailh-kernel:service-registry-find
                               services :lsp-manager)))
                    (is (null (tool-registry-find
-                              tools-registry :MCP__AP404__ECHO)))
+                              tools-registry :MCP__SCOPED__ECHO)))
                    (is (null (tool-registry-find
                               tools-registry :LSP_DEFINITION)))
                    (is (not (context-has-p
@@ -724,4 +724,4 @@
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)))
         (when runtime (ignore-errors (runtime-close runtime)))
-        (ap404-shutdown-host host)))))
+        (scoped-shutdown-host host)))))

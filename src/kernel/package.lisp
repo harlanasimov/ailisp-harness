@@ -180,7 +180,7 @@ introspection, diagnostics, and plugin loading.")
    #:load-plugin-system
    #:catalog-load-plugin-system
    #:catalog-load-plugin
-   ;; M14: effects, scopes, and active plugin context
+   ;; Effects, scopes, and active plugin context
    #:effect
    #:make-effect
    #:effect-dispose
@@ -214,7 +214,7 @@ introspection, diagnostics, and plugin loading.")
    #:current-kernel
    #:current-plugin-id
    #:current-plugin-scope
-   ;; M14: named services
+   ;; Named services
    #:service-definition
    #:service-registry
    #:make-service-registry
@@ -235,7 +235,7 @@ introspection, diagnostics, and plugin loading.")
    #:service-definition-scope
    #:service-definition-owner
    #:service-definition-contract-version
-   ;; M14: typed events and dispatch
+   ;; Typed events and dispatch
    #:runtime-event
    #:make-runtime-event
    #:runtime-event-type
@@ -269,7 +269,7 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-event-listeners
    #:kernel-dispatch-event
    #:kernel-emit-event
-   ;; M14: kernel scopes, services, events, config, transactions
+   ;; Kernel scopes, services, events, config, transactions
    #:kernel-root-scope
    #:kernel-scope
    #:kernel-service-registry

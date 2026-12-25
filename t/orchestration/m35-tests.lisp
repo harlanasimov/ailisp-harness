@@ -1937,8 +1937,8 @@
     (let* ((approval-run
              (run-coordination-strategy
               (make-dynamic-coordination-strategy)
-              (list (list :id "ap1" :agent-id :a)
-                    (list :id "ap2" :agent-id :a))
+              (list (list :id "agent-1" :agent-id :a)
+                    (list :id "agent-2" :agent-id :a))
               (list :members (list (make-agent-group-member :agent-id :a))
                     :dynamic-planner
                     (lambda (state context)

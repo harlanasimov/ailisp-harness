@@ -398,9 +398,9 @@
                     (getf (getf kernel-diagnostics :health)
                           :waiting-plugins)))))))
 
-;;; AP5-03 bootstrap-host inspect/diagnostics surface
+;;; bootstrap-host inspect/diagnostics surface
 
-(test ap5-control-host-environment-inspect-and-diagnostics
+(test control-host-environment-inspect-and-diagnostics
   (let* ((plane (make-control-plane))
          (kernel (make-kernel))
          (environment
@@ -460,7 +460,7 @@
       (make-control-host :environment-provider 42))))
 
 
-(test ap6-control-plugin-composition-session-replay-fork-export
+(test control-plugin-composition-session-replay-fork-export
   (let* ((plane (make-control-plane))
          (composition (session-test-plugin-composition))
          (changed
@@ -498,7 +498,7 @@
     (let ((diagnostics (ailh-control:control-host-diagnostics host)))
       (is (equal composition (getf diagnostics :plugin-composition))))
     (let ((summary
-            (control-host-session-create host :id "ap6-s1"
+            (control-host-session-create host :id "composition-s1"
                                               :metadata (list :owner "team"))))
       (is (equal "team" (getf (getf summary :metadata) :owner)))
       (is (equal composition
@@ -506,7 +506,7 @@
                        +session-plugin-composition-metadata-key+))))
     (let* ((response
              (ailh-control:control-host-request
-              host :session/replay :params (list :id "ap6-s1")))
+              host :session/replay :params (list :id "composition-s1")))
            (result (getf response :result)))
       (is (getf response :ok))
       (is (equal composition (getf result :plugin-composition)))
@@ -515,7 +515,7 @@
     (let* ((response
              (ailh-control:control-host-request
               host :session/export
-              :params (list :id "ap6-s1" :format :json)))
+              :params (list :id "composition-s1" :format :json)))
            (data (getf (getf response :result) :data)))
       (is (getf response :ok))
       (is (equal composition (getf data :plugin-composition)))
@@ -523,16 +523,16 @@
     (let* ((response
              (ailh-control:control-host-request
               host :session/export
-              :params (list :id "ap6-s1" :format :markdown)))
+              :params (list :id "composition-s1" :format :markdown)))
            (markdown (getf (getf response :result) :markdown)))
       (is (getf response :ok))
       (is (search "Plugin composition:" markdown)))
     (let ((agent (control-host-create-agent
-                  host :id :ap6-agent :provider-id :fake :model "test-model"
-                       :session-id "ap6-agent-session")))
+                  host :id :composition-agent :provider-id :fake :model "test-model"
+                       :session-id "composition-agent-session")))
       (is (typep agent 'agent))
       (let ((metadata (getf (control-host-session-detail
-                             host "ap6-agent-session")
+                             host "composition-agent-session")
                             :metadata)))
         (is (equal composition
                    (getf metadata +session-plugin-composition-metadata-key+)))))
@@ -540,18 +540,18 @@
     (let* ((response
              (ailh-control:control-host-request
               host :session/fork
-              :params (list :source-id "ap6-s1" :new-id "ap6-s2")))
+              :params (list :source-id "composition-s1" :new-id "composition-s2")))
            (result (getf response :result)))
       (is (getf response :ok))
       (is (equal changed
                  (getf (getf result :metadata)
                        +session-plugin-composition-metadata-key+)))
-      (is (string= "ap6-s1" (getf result :source-id))))
+      (is (string= "composition-s1" (getf result :source-id))))
     (setf (car current) incompatible)
     (let* ((diagnostics (ailh-control:control-host-diagnostics host))
            (response
              (ailh-control:control-host-request
-              host :session/replay :params (list :id "ap6-s1")))
+              host :session/replay :params (list :id "composition-s1")))
            (error (getf response :error))
            (details (getf error :details))
            (mismatches (getf details :mismatches)))
@@ -563,16 +563,16 @@
     (let ((response
             (ailh-control:control-host-request
              host :session/fork
-             :params (list :source-id "ap6-s1" :new-id "ap6-s3"))))
+             :params (list :source-id "composition-s1" :new-id "composition-s3"))))
       (is (null (getf response :ok)))
       (is (eq :composition-incompatible
               (getf (getf response :error) :code)))
       (is (not (session-backend-exists-p
-                (control-host-session-backend host) "ap6-s3"))))
+                (control-host-session-backend host) "composition-s3"))))
     (let* ((response
              (ailh-control:control-host-request
               host :session/export
-              :params (list :id "ap6-s1" :format :json)))
+              :params (list :id "composition-s1" :format :json)))
            (data (getf (getf response :result) :data)))
       (is (getf response :ok))
       (is (not (getf (getf data :plugin-composition-report)

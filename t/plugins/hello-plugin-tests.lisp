@@ -81,7 +81,7 @@
     (kernel-stop kernel)
     (is (not (context-has-p context +greeting-service-key+)))))
 
-;;; AP5-05 hello extension plugin through bundle/profile composition
+;;; Hello extension plugin through bundle/profile composition
 
 (test hello-plugin-loads-through-bootstrap-host-plugin-tree
   (let* ((root (asdf:system-source-directory "ailh"))

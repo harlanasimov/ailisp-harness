@@ -397,11 +397,11 @@
                      (invalid-plugin-instance-value condition))))
   (:documentation "Signaled when a plugin factory does not return a PLUGIN instance."))
 
-;;; M14: effects, scopes, services, typed events, layered configuration, and transactions
+;;; Effects, scopes, services, typed events, layered configuration, and transactions
 
 (define-condition kernel-v2-error (kernel-error)
   ()
-  (:documentation "Base condition for M14 kernel 2.0 facilities."))
+  (:documentation "Base condition for kernel 2.0 facilities."))
 
 (define-condition invalid-effect (kernel-v2-error)
   ((reason :initarg :reason

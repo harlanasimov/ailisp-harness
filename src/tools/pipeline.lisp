@@ -424,7 +424,7 @@
                     (error condition)))))))))
 
 (defun execute-tool-pipeline (executor tool-call execution-context)
-  "Execute TOOL-CALL through the centralized M11 pipeline.
+  "Execute TOOL-CALL through the centralized guarded pipeline.
 
 Pipeline order: handler/argument resolution -> pre-execute waterfall hooks ->
 unified security decision pipeline (authorization -> permission audit ->

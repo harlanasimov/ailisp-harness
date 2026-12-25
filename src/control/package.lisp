@@ -438,7 +438,7 @@
    #:control-socket-server-port
    #:control-socket-server-host-address
    #:control-socket-server-running-p
-   ;; Control clients (M25.5)
+   ;; Control clients
    #:control-client
    #:make-control-stream-client
    #:connect-control-socket-client
@@ -459,7 +459,7 @@
    #:control-client-transport-error
    #:control-remote-error
    #:control-remote-error-response
-   ;; M16 conditions
+   ;; Control conditions
    #:+control-methods+
    #:control-query-methods
    #:control-command-methods

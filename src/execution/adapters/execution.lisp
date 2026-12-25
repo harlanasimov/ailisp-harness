@@ -89,7 +89,7 @@
                               :initform t
                               :reader %advanced-execution-close-execution-service-p)
    (closed-p :initform nil :accessor %advanced-execution-closed-p))
-  (:documentation "Runtime-owned advanced execution services (M25.3).
+  (:documentation "Runtime-owned advanced execution services.
 
 Execution-adapter boundary: identity, authorization, trust, and governance
 extension seams live in AILH-SECURITY and the decision pipeline, not here;

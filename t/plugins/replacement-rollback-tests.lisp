@@ -2,19 +2,19 @@
 
 (in-suite :ailh-plugin-replacement)
 
-(defclass ap304-failing-replacement-plugin (plugin)
+(defclass replacement-failing-replacement-plugin (plugin)
   ((failure-message :initarg :failure-message
                     :initform "Pilot replacement failed."
-                    :reader ap304-failing-replacement-plugin-failure-message)
+                    :reader replacement-failing-replacement-plugin-failure-message)
    (leak-key :initarg :leak-key
              :initform nil
-             :reader ap304-failing-replacement-plugin-leak-key))
+             :reader replacement-failing-replacement-plugin-leak-key))
   (:documentation "Test plugin that starts, leaks a context key, then fails."))
 
-(defun make-ap304-failing-replacement-plugin
+(defun make-replacement-failing-replacement-plugin
     (&key id service-contracts required-service-injections leak-key
           (failure-message "Pilot replacement failed."))
-  (make-instance 'ap304-failing-replacement-plugin
+  (make-instance 'replacement-failing-replacement-plugin
                  :id id
                  :name "Failing pilot replacement"
                  :version "1.0.0"
@@ -25,8 +25,8 @@
                  :leak-key leak-key
                  :failure-message failure-message))
 
-(defmethod plugin-start ((plugin ap304-failing-replacement-plugin) context)
-  (let ((leak-key (ap304-failing-replacement-plugin-leak-key plugin)))
+(defmethod plugin-start ((plugin replacement-failing-replacement-plugin) context)
+  (let ((leak-key (replacement-failing-replacement-plugin-leak-key plugin)))
     (when leak-key
       (let ((marker (list :leaked (plugin-id plugin))))
         (context-set context leak-key marker)
@@ -34,40 +34,40 @@
          (lambda ()
            (when (eq (context-get context leak-key nil) marker)
              (context-remove context leak-key)))
-         :description "clean up AP3-04 replacement leak marker"))))
-  (error "~A" (ap304-failing-replacement-plugin-failure-message plugin)))
+         :description "clean up replacement replacement leak marker"))))
+  (error "~A" (replacement-failing-replacement-plugin-failure-message plugin)))
 
-(defun ap304-write-skill-fixture (directory id instruction)
+(defun replacement-write-skill-fixture (directory id instruction)
   (ensure-directories-exist (uiop:ensure-directory-pathname directory))
   (m23-write-skill directory (string-downcase (symbol-name id)) instruction)
   (namestring (uiop:ensure-directory-pathname directory)))
 
-(defun ap304-write-external-plugin
+(defun replacement-write-external-plugin
     (plugin-root subdirectory id system factory service-id)
   (let* ((directory
            (merge-pathnames (format nil "~A/" subdirectory) plugin-root))
          (manifest (merge-pathnames "plugin.sexp" directory)))
     (m24-write-file
      manifest
-     (format nil "(:id ~S :system ~S :factory ~S :description \"AP3-04 external replacement test plugin.\" :version \"1.0.0\" :runtime-min-version ~S :manifest-version 1 :service-contracts ((:id ~S :version \"1.0\")))~%"
+     (format nil "(:id ~S :system ~S :factory ~S :description \"replacement external replacement test plugin.\" :version \"1.0.0\" :runtime-min-version ~S :manifest-version 1 :service-contracts ((:id ~S :version \"1.0\")))~%"
              id system factory ailh-kernel:+ailisp-harness-version+
              service-id))
     directory))
 
-(defun ap304-write-base-profile (directory skills-directory)
-  (let ((path (merge-pathnames "ap304-base.sexp" directory)))
+(defun replacement-write-base-profile (directory skills-directory)
+  (let ((path (merge-pathnames "replacement-base.sexp" directory)))
     (m24-write-file
      path
-     (format nil "(:id \"ap304-base\" :plugin-bundles (:core-base) :plugins ((:id :ap304-provider :plugin :provider/deepseek :config (:provider-id :primary :model \"deepseek-chat\")) (:id :ap304-skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :base-skills :priority 10)) (:id :ap304-observability :plugin :core/observability :config (:service-name \"base-sink\" :otlp-endpoint \"http://127.0.0.1:4318/v1/logs\"))))~%"
+     (format nil "(:id \"replacement-base\" :plugin-bundles (:core-base) :plugins ((:id :replacement-provider :plugin :provider/deepseek :config (:provider-id :primary :model \"deepseek-chat\")) (:id :replacement-skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :base-skills :priority 10)) (:id :replacement-observability :plugin :core/observability :config (:service-name \"base-sink\" :otlp-endpoint \"http://127.0.0.1:4318/v1/logs\"))))~%"
              (namestring (uiop:ensure-directory-pathname skills-directory))))
     path))
 
-(defun ap304-write-form (directory name text)
+(defun replacement-write-form (directory name text)
   (let ((path (merge-pathnames name directory)))
     (m24-write-file path text)
     path))
 
-(defun ap304-build-host (directory plugin-root profile &optional patches)
+(defun replacement-build-host (directory plugin-root profile &optional patches)
   (let* ((catalog (ailh-kernel:make-plugin-catalog
                    :descriptors
                    (ailh-kernel:discover-plugin-descriptors plugin-root)))
@@ -90,20 +90,20 @@
                  :catalog catalog
                  :profile-plugin-tree tree))))
 
-(defun ap304-shutdown-host (host)
+(defun replacement-shutdown-host (host)
   (when host
     (handler-case
         (ailh-boot:bootstrap-shutdown host)
       (error () nil))))
 
-(defun ap304-diagnostics-data-p (sink key value)
+(defun replacement-diagnostics-data-p (sink key value)
   (some (lambda (entry)
           (equal (getf (getf entry :data) key) value))
         (recording-diagnostics-entries sink)))
 
-(defun ap304-runtime-model-report (context workspace service-registry)
+(defun replacement-runtime-model-report (context workspace service-registry)
   (let ((config (make-runtime-config
-                 :id "ap304-runtime"
+                 :id "replacement-runtime"
                  :workspace-root (namestring workspace)
                  :workspace-directory (namestring workspace)))
         (runtime nil))
@@ -118,7 +118,7 @@
             (runtime-close runtime)
           (error () nil))))))
 
-(defun ap304-assert-clean-services (kernel context)
+(defun replacement-assert-clean-services (kernel context)
   (let ((services (kernel-service-registry kernel)))
     (dolist (id '(:observability-hooks :skill-registry
                   :model-gateway :provider-registry))
@@ -133,7 +133,7 @@
     (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
     ))
 
-(defun ap304-assert-professional-context-keys-present (context)
+(defun replacement-assert-professional-context-keys-present (context)
   (is (context-has-p
        context
        ailh-observability:+observability-service-context-key+))
@@ -144,33 +144,33 @@
 (test profile-patch-swaps-pilot-provider-skills-and-observability
   (m24-with-temp-dir (directory)
     (let* ((skills-a
-             (ap304-write-skill-fixture
+             (replacement-write-skill-fixture
               (merge-pathnames "skills-a/" directory)
               :skill-a "Skill A instructions."))
            (skills-b
-             (ap304-write-skill-fixture
+             (replacement-write-skill-fixture
               (merge-pathnames "skills-b/" directory)
               :skill-b "Skill B instructions."))
            (plugin-root (merge-pathnames "plugins/" directory))
            (workspace (merge-pathnames "workspace/" directory))
-           (profile (ap304-write-base-profile directory skills-a))
+           (profile (replacement-write-base-profile directory skills-a))
            (swap-patch
-             (ap304-write-form
-              directory "ap304-swap.sexp"
-              (format nil "(:plugins ((:id :ap304-provider :plugin :provider/openai-compatible :replace t :config (:provider-id :primary :model \"gpt-4o-mini\")) (:id :ap304-skills :plugin :custom/skills :replace t :service-binding :skill-registry :config (:id :custom/skills :skill-directories (~S) :layer-name :patched-skills :priority 20)) (:id :ap304-observability :plugin :custom/observability :replace t :service-binding :observability-hooks :config (:id :custom/observability :service-name \"patched-sink\" :otlp-endpoint \"http://127.0.0.1:4319/v1/logs\" :provenance-enabled nil))))~%"
+             (replacement-write-form
+              directory "replacement-swap.sexp"
+              (format nil "(:plugins ((:id :replacement-provider :plugin :provider/openai-compatible :replace t :config (:provider-id :primary :model \"gpt-4o-mini\")) (:id :replacement-skills :plugin :custom/skills :replace t :service-binding :skill-registry :config (:id :custom/skills :skill-directories (~S) :layer-name :patched-skills :priority 20)) (:id :replacement-observability :plugin :custom/observability :replace t :service-binding :observability-hooks :config (:id :custom/observability :service-name \"patched-sink\" :otlp-endpoint \"http://127.0.0.1:4319/v1/logs\" :provenance-enabled nil))))~%"
                       skills-b)))
            (host nil))
       (ensure-directories-exist workspace)
-      (ap304-write-external-plugin
+      (replacement-write-external-plugin
        plugin-root "custom-skills" :custom/skills
        "ailh-skills" "AILH-SKILLS::MAKE-SKILLS-CORE-PLUGIN"
        :skill-registry)
-      (ap304-write-external-plugin
+      (replacement-write-external-plugin
        plugin-root "custom-observability" :custom/observability
        "ailh-observability" "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"
        :observability-hooks)
       (unwind-protect
-           (let* ((fixture (ap304-build-host directory plugin-root profile
+           (let* ((fixture (replacement-build-host directory plugin-root profile
                                               (list swap-patch)))
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
@@ -223,7 +223,7 @@
                  (is (eq :started
                          (plugin-status (kernel-find-plugin kernel id))))))
              (let ((model-report
-                     (ap304-runtime-model-report
+                     (replacement-runtime-model-report
                       context workspace
                       (kernel-service-registry
                        (ailh-boot:bootstrap-host-kernel host)))))
@@ -233,35 +233,35 @@
                           (getf model-report :registered-providers)))
                (is (eq :openai-compatible
                        (getf (getf model-report :summary) :kind))))
-             (is (ap304-diagnostics-data-p sink :provider-id :primary))
-             (is (ap304-diagnostics-data-p
+             (is (replacement-diagnostics-data-p sink :provider-id :primary))
+             (is (replacement-diagnostics-data-p
                   sink :plugin-id :custom/observability))
              (let ((kernel (ailh-boot:bootstrap-host-kernel host)))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context)))
-        (ap304-shutdown-host host)))))
+               (replacement-assert-clean-services kernel context)))
+        (replacement-shutdown-host host)))))
 
 (test profile-patch-disables-and-reenables-pilot-plugins
   (m24-with-temp-dir (directory)
     (let* ((skills-a
-             (ap304-write-skill-fixture
+             (replacement-write-skill-fixture
               (merge-pathnames "skills-a/" directory)
               :skill-a "Skill A instructions."))
            (plugin-root (merge-pathnames "plugins/" directory))
-           (profile (ap304-write-base-profile directory skills-a))
+           (profile (replacement-write-base-profile directory skills-a))
            (disable-patch
-             (ap304-write-form
-              directory "ap304-disable.sexp"
-              "(:plugins ((:id :ap304-provider :disabled t) (:id :ap304-skills :disabled t) (:id :ap304-observability :disabled t)))"))
+             (replacement-write-form
+              directory "replacement-disable.sexp"
+              "(:plugins ((:id :replacement-provider :disabled t) (:id :replacement-skills :disabled t) (:id :replacement-observability :disabled t)))"))
            (enable-patch
-             (ap304-write-form
-              directory "ap304-enable.sexp"
-              "(:plugins ((:id :ap304-provider :disabled nil) (:id :ap304-skills :disabled nil) (:id :ap304-observability :disabled nil)))"))
+             (replacement-write-form
+              directory "replacement-enable.sexp"
+              "(:plugins ((:id :replacement-provider :disabled nil) (:id :replacement-skills :disabled nil) (:id :replacement-observability :disabled nil)))"))
            (host nil))
       (unwind-protect
            (progn
-             (let* ((fixture (ap304-build-host directory plugin-root profile
+             (let* ((fixture (replacement-build-host directory plugin-root profile
                                                 (list disable-patch)))
                     (context (getf fixture :context))
                     (host (setf host (getf fixture :host)))
@@ -286,8 +286,8 @@
                    (ailh-observability:context-observability-service context)))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context))
-             (let* ((fixture (ap304-build-host directory plugin-root profile
+               (replacement-assert-clean-services kernel context))
+             (let* ((fixture (replacement-build-host directory plugin-root profile
                                                 (list disable-patch
                                                       enable-patch)))
                     (context (getf fixture :context))
@@ -315,27 +315,27 @@
                  (is (string= "base-sink"
                               (ailh-observability:observability-service-name
                                observability)))
-                 (ap304-assert-professional-context-keys-present context))
+                 (replacement-assert-professional-context-keys-present context))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context)))
-        (ap304-shutdown-host host)))))
+               (replacement-assert-clean-services kernel context)))
+        (replacement-shutdown-host host)))))
 
 (test dynamic-pilot-plugin-replacement-consumers-observed
   (m24-with-temp-dir (directory)
     (let* ((skills-a
-             (ap304-write-skill-fixture
+             (replacement-write-skill-fixture
               (merge-pathnames "skills-a/" directory)
               :skill-a "Skill A instructions."))
            (skills-b
-             (ap304-write-skill-fixture
+             (replacement-write-skill-fixture
               (merge-pathnames "skills-b/" directory)
               :skill-b "Skill B instructions."))
            (plugin-root (merge-pathnames "plugins/" directory))
-           (profile (ap304-write-base-profile directory skills-a))
+           (profile (replacement-write-base-profile directory skills-a))
            (host nil))
       (unwind-protect
-           (let* ((fixture (ap304-build-host directory plugin-root profile))
+           (let* ((fixture (replacement-build-host directory plugin-root profile))
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host))))
@@ -377,7 +377,7 @@
                                      (resolve-provider
                                       context :replacement-provider))
                                     :model))))
-               (is (ap304-diagnostics-data-p
+               (is (replacement-diagnostics-data-p
                     sink :provider-id :replacement-provider))
                (let ((transaction (car (last (kernel-transactions kernel)))))
                  (is (eq :replace (plugin-transaction-operation transaction)))
@@ -394,7 +394,7 @@
                                  skills :skill-b))))
                  (is (eq skills
                          (ailh-skills:context-skill-registry context))))
-               (is (ap304-diagnostics-data-p sink :service-id :skill-registry))
+               (is (replacement-diagnostics-data-p sink :service-id :skill-registry))
                (is (eq replacement-observability
                        (kernel-replace-plugin kernel :core/observability
                                               replacement-observability)))
@@ -408,25 +408,25 @@
                  (is (eq observability
                          (ailh-observability:context-observability-service
                           context))))
-               (is (ap304-diagnostics-data-p
+               (is (replacement-diagnostics-data-p
                     sink :service-id :observability-hooks))
-               (ap304-assert-professional-context-keys-present context)
+               (replacement-assert-professional-context-keys-present context)
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context)))
-        (ap304-shutdown-host host)))))
+               (replacement-assert-clean-services kernel context)))
+        (replacement-shutdown-host host)))))
 
 (test dynamic-pilot-replacement-failure-rolls-back-and-cleans-effects
   (m24-with-temp-dir (directory)
     (let* ((skills-a
-             (ap304-write-skill-fixture
+             (replacement-write-skill-fixture
               (merge-pathnames "skills-a/" directory)
               :skill-a "Skill A instructions."))
            (plugin-root (merge-pathnames "plugins/" directory))
-           (profile (ap304-write-base-profile directory skills-a))
+           (profile (replacement-write-base-profile directory skills-a))
            (host nil))
       (unwind-protect
-           (let* ((fixture (ap304-build-host directory plugin-root profile))
+           (let* ((fixture (replacement-build-host directory plugin-root profile))
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host))))
@@ -437,11 +437,11 @@
                      (progn
                        (kernel-replace-plugin
                         kernel :provider/deepseek
-                        (make-ap304-failing-replacement-plugin
+                        (make-replacement-failing-replacement-plugin
                          :id :provider/deepseek
                          :required-service-injections
                          '((:id :provider-registry :contract-version "1.0"))
-                         :leak-key :ap304/provider-leak))
+                         :leak-key :replacement/provider-leak))
                        (fail "Expected PLUGIN-REPLACE-ERROR."))
                    (plugin-replace-error (condition)
                      (is (eq :replace
@@ -450,7 +450,7 @@
                              (plugin-transaction-error-plugin-id condition)))
                      (is (null (plugin-transaction-error-rollback-errors
                                 condition)))))
-                 (is (not (context-has-p context :ap304/provider-leak)))
+                 (is (not (context-has-p context :replacement/provider-leak)))
                  (let* ((old-provider (kernel-find-plugin kernel :provider/deepseek))
                         (providers
                           (service-registry-resolve services :provider-registry))
@@ -469,15 +469,15 @@
                        (progn
                          (kernel-replace-plugin
                           kernel :core/skills
-                          (make-ap304-failing-replacement-plugin
+                          (make-replacement-failing-replacement-plugin
                            :id :core/skills
                            :service-contracts '((:id :skill-registry :version "1.0"))
-                           :leak-key :ap304/skills-leak))
+                           :leak-key :replacement/skills-leak))
                          (fail "Expected PLUGIN-REPLACE-ERROR."))
                      (plugin-replace-error (condition)
                        (is (null (plugin-transaction-error-rollback-errors
                                   condition)))))
-                   (is (not (context-has-p context :ap304/skills-leak)))
+                   (is (not (context-has-p context :replacement/skills-leak)))
                    (is (eq :started (plugin-status old-skills)))
                    (is (eq :rolled-back
                            (plugin-transaction-status
@@ -493,16 +493,16 @@
                        (progn
                          (kernel-replace-plugin
                           kernel :core/observability
-                          (make-ap304-failing-replacement-plugin
+                          (make-replacement-failing-replacement-plugin
                            :id :core/observability
                            :service-contracts
                            '((:id :observability-hooks :version "1.0"))
-                           :leak-key :ap304/observability-leak))
+                           :leak-key :replacement/observability-leak))
                          (fail "Expected PLUGIN-REPLACE-ERROR."))
                      (plugin-replace-error (condition)
                        (is (null (plugin-transaction-error-rollback-errors
                                   condition)))))
-                   (is (not (context-has-p context :ap304/observability-leak)))
+                   (is (not (context-has-p context :replacement/observability-leak)))
                    (is (eq :started (plugin-status old-observability)))
                    (is (eq :rolled-back
                            (plugin-transaction-status
@@ -516,32 +516,32 @@
                      (is (eq observability
                              (ailh-observability:context-observability-service
                               context)))))
-                 (is (ap304-diagnostics-data-p sink :provider-id :primary))
+                 (is (replacement-diagnostics-data-p sink :provider-id :primary))
                  (is (equal '(:primary)
                             (provider-registry-ids
                              (service-registry-resolve
                               services :provider-registry))))
-                 (ap304-assert-professional-context-keys-present context)
+                 (replacement-assert-professional-context-keys-present context)
                  (ailh-boot:bootstrap-shutdown host)
                  (setf host nil)
-                 (ap304-assert-clean-services kernel context)))
-        (ap304-shutdown-host host)))))
+                 (replacement-assert-clean-services kernel context)))
+        (replacement-shutdown-host host)))))
 
 (test profile-activation-failure-cleans-started-pilot-plugins
   (m24-with-temp-dir (directory)
     (let* ((skills-a
-             (ap304-write-skill-fixture
+             (replacement-write-skill-fixture
               (merge-pathnames "skills-a/" directory)
               :skill-a "Skill A instructions."))
            (plugin-root (merge-pathnames "plugins/" directory))
-           (profile (ap304-write-base-profile directory skills-a))
+           (profile (replacement-write-base-profile directory skills-a))
            (provider-conflict-patch
-             (ap304-write-form
-              directory "ap304-provider-conflict.sexp"
-              "(:plugins ((:id :ap304-provider-conflict :plugin :provider/openai-compatible :config (:provider-id :primary :replace-provider nil))))"))
+             (replacement-write-form
+              directory "replacement-provider-conflict.sexp"
+              "(:plugins ((:id :replacement-provider-conflict :plugin :provider/openai-compatible :config (:provider-id :primary :replace-provider nil))))"))
            (host nil))
       (unwind-protect
-           (let* ((fixture (ap304-build-host directory plugin-root profile
+           (let* ((fixture (replacement-build-host directory plugin-root profile
                                               (list provider-conflict-patch)))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
@@ -581,4 +581,4 @@
              (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
              (is (not (getf (ailh-boot:bootstrap-host-health host) :ok)))
              (setf host nil))
-        (ap304-shutdown-host host)))))
+        (replacement-shutdown-host host)))))

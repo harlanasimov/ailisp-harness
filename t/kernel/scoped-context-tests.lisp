@@ -2,7 +2,7 @@
 
 (in-suite :ailh-kernel-v2)
 
-;;; AP1-04: child contexts, scoped services, and deterministic disposal
+;;; child contexts, scoped services, and deterministic disposal
 
 (defun %scoped-test-atomic-increment (atomic)
   (loop

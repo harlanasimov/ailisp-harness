@@ -2,7 +2,7 @@
 
 (in-suite :ailh-agent-plugins)
 
-(defun ap405-write-profile (directory name workspace &key (bundles '(:core-base))
+(defun agent-write-profile (directory name workspace &key (bundles '(:core-base))
                                                        (plugins "()"))
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
@@ -11,7 +11,7 @@
              name (namestring workspace) (namestring workspace) bundles plugins))
     path))
 
-(defun ap405-build-host (directory profile &key provider-responses)
+(defun agent-build-host (directory profile &key provider-responses)
   (let* ((resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
@@ -36,47 +36,47 @@
                  :context context
                  :profile-plugin-tree tree))))
 
-(defun ap405-shutdown-host (host)
+(defun agent-shutdown-host (host)
   (when host
     (handler-case
         (ailh-boot:bootstrap-shutdown host)
       (error () nil))))
 
-(defclass ap405-mock-runtime ()
+(defclass agent-mock-runtime ()
   ((run-calls :initform '()
-              :accessor ap405-mock-runtime-run-calls))
+              :accessor agent-mock-runtime-run-calls))
   (:documentation "Protocol-only runtime used to verify loop delegation."))
 
-(defmethod agent-runtime-run ((runtime ap405-mock-runtime)
+(defmethod agent-runtime-run ((runtime agent-mock-runtime)
                               &key max-turns hooks cancellation-token
                                 (initial-turn 1))
   (declare (ignore hooks cancellation-token))
   (push (list :max-turns max-turns :initial-turn initial-turn)
-        (ap405-mock-runtime-run-calls runtime))
+        (agent-mock-runtime-run-calls runtime))
   :mock-protocol-result)
 
-(defclass ap405-mock-agent-loop (ailh-agent:agent-loop)
+(defclass agent-mock-agent-loop (ailh-agent:agent-loop)
   ((build-calls :initform '()
-                :accessor ap405-mock-agent-loop-build-calls)
+                :accessor agent-mock-agent-loop-build-calls)
    (run-calls :initform '()
-              :accessor ap405-mock-agent-loop-run-calls)
+              :accessor agent-mock-agent-loop-run-calls)
    (last-runtime :initform nil
-                 :accessor ap405-mock-agent-loop-last-runtime))
+                 :accessor agent-mock-agent-loop-last-runtime))
   (:documentation "Alternate agent loop that returns a protocol-only runtime."))
 
-(defmethod ailh-agent:agent-loop-build-runtime ((loop ap405-mock-agent-loop)
+(defmethod ailh-agent:agent-loop-build-runtime ((loop agent-mock-agent-loop)
                                                 &rest arguments)
-  (push (copy-list arguments) (ap405-mock-agent-loop-build-calls loop))
-  (let ((runtime (make-instance 'ap405-mock-runtime)))
-    (setf (ap405-mock-agent-loop-last-runtime loop) runtime)
+  (push (copy-list arguments) (agent-mock-agent-loop-build-calls loop))
+  (let ((runtime (make-instance 'agent-mock-runtime)))
+    (setf (agent-mock-agent-loop-last-runtime loop) runtime)
     runtime))
 
-(defmethod ailh-agent:agent-loop-run ((loop ap405-mock-agent-loop) runtime
+(defmethod ailh-agent:agent-loop-run ((loop agent-mock-agent-loop) runtime
                                       &key max-turns hooks cancellation-token
                                         (initial-turn 1))
   (declare (ignore runtime hooks cancellation-token))
   (push (list :max-turns max-turns :initial-turn initial-turn)
-        (ap405-mock-agent-loop-run-calls loop))
+        (agent-mock-agent-loop-run-calls loop))
   (make-instance 'agent-run-result
                  :stop-reason :completed
                  :turns 1
@@ -170,14 +170,14 @@
            (runtime nil))
       (ensure-directories-exist workspace)
       (setf profile
-            (ap405-write-profile
-             directory "ap405-core.sexp" workspace
+            (agent-write-profile
+             directory "agent-core.sexp" workspace
              :bundles '(:core-base)
              :plugins
-             "((:id :core/agent-manager :plugin :core/agent-manager :config (:runtime-id \"ap405-plugin\" :persist-p t)))"))
+             "((:id :core/agent-manager :plugin :core/agent-manager :config (:runtime-id \"agent-plugin\" :persist-p t)))"))
       (unwind-protect
            (let* ((fixture
-                    (ap405-build-host
+                    (agent-build-host
                      directory profile
                      :provider-responses (list "plugin done")))
                   (context (getf fixture :context))
@@ -202,7 +202,7 @@
                (is (typep agent-loop 'ailh-agent:default-agent-loop))
                (is (typep agent-registry 'ailh-agent-lifecycle:agent-registry))
                (is (typep manager 'ailh-agent-lifecycle:agent-manager))
-               (is (string= "ap405-plugin"
+               (is (string= "agent-plugin"
                             (ailh-agent-lifecycle:agent-manager-runtime-id
                              manager)))
                (is (eq agent-registry (agent-manager-registry manager)))
@@ -235,8 +235,8 @@
                ;; Normal managed lifecycle run through plugin services.
                (let* ((definition
                         (make-agent-definition
-                         :id :ap405-agent
-                         :name "AP405 Agent"
+                         :id :agent-agent
+                         :name "Test Agent"
                          :version "1.0.0"
                          :instructions "Run through plugins."
                          :model-policy (list :provider-id :fake
@@ -247,11 +247,11 @@
                          manager
                          (create-agent-instance
                           manager definition
-                          :id "ap405-instance"
+                          :id "agent-instance"
                           :runtime-context context)))
                       (run
                         (create-agent-run manager instance
-                                          :run-id "ap405-run"
+                                          :run-id "agent-run"
                                           :max-turns 2)))
                  (is (eq run (run-agent-run manager run :prompt "hello")))
                  (is (eq :completed (agent-run-status run)))
@@ -269,7 +269,7 @@
                       :service-registry services
                       :config
                       (make-runtime-config
-                       :id "ap405-runtime"
+                       :id "agent-runtime"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
                (is (eq manager (runtime-agent-manager runtime)))
@@ -307,7 +307,7 @@
                  (is (not (context-has-p context key))))
                ))
         (when runtime (ignore-errors (runtime-close runtime)))
-        (ap405-shutdown-host host)))))
+        (agent-shutdown-host host)))))
 
 (test agent-core-plugin-pause-resume-checkpoint-and-recovery
   (m24-with-temp-dir (directory)
@@ -316,11 +316,11 @@
            (host nil))
       (ensure-directories-exist workspace)
       (setf profile
-            (ap405-write-profile directory "ap405-pause.sexp" workspace
+            (agent-write-profile directory "agent-pause.sexp" workspace
                                  :bundles '(:core-base)))
       (unwind-protect
            (let* ((fixture
-                    (ap405-build-host
+                    (agent-build-host
                      directory profile
                      :provider-responses
                      (list (agent-core-plugin-fake-tool-call-response)
@@ -337,8 +337,8 @@
                (register-managed-agent-definition
                 manager
                 (make-agent-definition
-                 :id :ap405-pause-agent
-                 :name "AP405 Pause Agent"
+                 :id :agent-pause-agent
+                 :name "Pause Agent"
                  :version "1.0.0"
                  :instructions "Pause and resume."
                  :model-policy (list :provider-id :fake
@@ -348,12 +348,12 @@
                         (initialize-agent-instance
                          manager
                          (create-agent-instance
-                          manager :ap405-pause-agent
-                          :id "ap405-pause-instance"
+                          manager :agent-pause-agent
+                          :id "agent-pause-instance"
                           :runtime-context context)))
                       (run
                         (create-agent-run manager instance
-                                          :run-id "ap405-pause-run"
+                                          :run-id "agent-pause-run"
                                           :max-turns 3))
                       (pause-hook
                         (lambda (info)
@@ -376,7 +376,7 @@
                    (is (= 2 (getf payload :next-turn)))
                    (is (not (null (getf payload :messages)))))
                  (let ((recovery
-                         (recover-managed-agent-run manager "ap405-pause-run")))
+                         (recover-managed-agent-run manager "agent-pause-run")))
                    (is (getf recovery :restored-p))
                    (is (eq :paused (agent-run-status (getf recovery :run))))
                    (is (= 2 (getf (getf recovery :payload) :next-turn)))
@@ -392,12 +392,12 @@
                      (is (= 3 (agent-run-next-turn recovered-run)))
                      (let ((again
                              (recover-managed-agent-run
-                              manager "ap405-pause-run")))
+                              manager "agent-pause-run")))
                        (is (null (getf again :restored-p)))
                        (is (eq :completed (getf again :status))))))))
              (ailh-boot:bootstrap-shutdown host)
              (setf host nil))
-        (ap405-shutdown-host host)))))
+        (agent-shutdown-host host)))))
 
 (test agent-core-plugin-disabled-manager-fails-closed
   (m24-with-temp-dir (directory)
@@ -407,13 +407,13 @@
            (runtime nil))
       (ensure-directories-exist workspace)
       (setf profile
-            (ap405-write-profile
-             directory "ap405-disabled.sexp" workspace
+            (agent-write-profile
+             directory "agent-disabled.sexp" workspace
              :bundles '(:core-base)
              :plugins
              "((:id :core/agent-manager :plugin :core/agent-manager :disabled t))"))
       (unwind-protect
-           (let* ((fixture (ap405-build-host directory profile))
+           (let* ((fixture (agent-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
@@ -435,7 +435,7 @@
                   :service-registry services
                   :config
                   (make-runtime-config
-                   :id "ap405-disabled-runtime"
+                   :id "agent-disabled-runtime"
                    :workspace-root (namestring workspace)
                    :workspace-directory (namestring workspace))))
                (ailh-boot:bootstrap-shutdown host)
@@ -443,22 +443,22 @@
                (dolist (id '(:agent-registry :agent-loop))
                  (is (null (ailh-kernel:service-registry-find services id))))))
         (when runtime (ignore-errors (runtime-close runtime)))
-        (ap405-shutdown-host host)))))
+        (agent-shutdown-host host)))))
 
 (test agent-loop-protocol-and-alternate-loop-mount
   ;; The default loop preserves the stable agent runtime protocol entry.
-  (let* ((runtime (make-instance 'ap405-mock-runtime))
+  (let* ((runtime (make-instance 'agent-mock-runtime))
          (loop (ailh-agent:make-default-agent-loop :default-max-turns 5)))
     (is (eq :mock-protocol-result
             (ailh-agent:agent-loop-run loop runtime :initial-turn 2)))
     (is (equal '((:max-turns 5 :initial-turn 2))
-               (ap405-mock-runtime-run-calls runtime))))
+               (agent-mock-runtime-run-calls runtime))))
   ;; An alternate loop plugin can build and run a protocol-only runtime
   ;; through the core agent-manager lifecycle without concrete AGENT classes.
   (let* ((context (make-context))
          (sink (make-recording-diagnostics))
          (kernel (make-kernel :context context))
-         (mock-loop (make-instance 'ap405-mock-agent-loop))
+         (mock-loop (make-instance 'agent-mock-agent-loop))
          (registry-plugin
            (ailh-agent-lifecycle:make-agent-registry-core-plugin))
          (loop-plugin
@@ -467,7 +467,7 @@
            (ailh-llm:make-model-gateway-core-plugin))
          (manager-plugin
            (ailh-agent-lifecycle:make-agent-manager-core-plugin
-            :runtime-id "ap405-mock-loop"))
+            :runtime-id "agent-mock-loop"))
          (manager nil))
     (context-set context +diagnostics-context-key+ sink)
     (unwind-protect
@@ -490,8 +490,8 @@
              (register-managed-agent-definition
               manager
               (make-agent-definition
-               :id :ap405-mock-agent
-               :name "AP405 Mock Loop Agent"
+               :id :agent-mock-agent
+               :name "Mock Loop Agent"
                :version "1.0.0"
                :instructions "Mock loop."
                :model-policy (list :provider-id :fake
@@ -500,11 +500,11 @@
              (let* ((instance
                       (initialize-agent-instance
                        manager
-                       (create-agent-instance manager :ap405-mock-agent
-                                              :id "ap405-mock-instance")))
+                       (create-agent-instance manager :agent-mock-agent
+                                              :id "agent-mock-instance")))
                     (run
                       (create-agent-run manager instance
-                                        :run-id "ap405-mock-run"
+                                        :run-id "agent-mock-run"
                                         :max-turns 2)))
                (run-agent-run manager run :prompt "go")
                (is (eq :completed (agent-run-status run)))
@@ -513,12 +513,12 @@
                             (message-content
                              (agent-run-result-final-message
                               (agent-run-last-result run)))))
-               (is (= 1 (length (ap405-mock-agent-loop-build-calls
+               (is (= 1 (length (agent-mock-agent-loop-build-calls
                                  mock-loop))))
-               (is (= 1 (length (ap405-mock-agent-loop-run-calls mock-loop))))
-               (is (not (typep (ap405-mock-agent-loop-last-runtime mock-loop)
+               (is (= 1 (length (agent-mock-agent-loop-run-calls mock-loop))))
+               (is (not (typep (agent-mock-agent-loop-last-runtime mock-loop)
                                'agent)))
-               (let ((build-args (first (ap405-mock-agent-loop-build-calls
+               (let ((build-args (first (agent-mock-agent-loop-build-calls
                                          mock-loop))))
                  (is (eq :fake (getf build-args :provider-id)))
                  (is (string= "mock-model" (getf build-args :model)))))

@@ -2,7 +2,7 @@
 
 (in-suite :ailh-orchestration-plugins)
 
-(defun ap406-write-profile (directory name workspace &key (bundles '(:core-base))
+(defun orchestration-write-profile (directory name workspace &key (bundles '(:core-base))
                                                        (plugins "()"))
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
@@ -11,7 +11,7 @@
              name (namestring workspace) (namestring workspace) bundles plugins))
     path))
 
-(defun ap406-build-host (directory profile &key provider-responses)
+(defun orchestration-build-host (directory profile &key provider-responses)
   (let* ((resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
@@ -36,17 +36,17 @@
                  :context context
                  :profile-plugin-tree tree))))
 
-(defun ap406-shutdown-host (host)
+(defun orchestration-shutdown-host (host)
   (when host
     (handler-case
         (ailh-boot:bootstrap-shutdown host)
       (error () nil))))
 
-(defun ap406-write-core-profile (directory workspace)
-  (let ((profile (merge-pathnames "ap406-core.sexp" directory)))
+(defun orchestration-write-core-profile (directory workspace)
+  (let ((profile (merge-pathnames "orchestration-core.sexp" directory)))
     (m24-write-file
      profile
-     (format nil "(:id \"ap406-core\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-orchestration) :plugins ((:id :core/skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :ap406 :priority 5)) (:id :core/workflow :plugin :core/workflow :config (:workflow-directories (~S))) (:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :config (:max-concurrent 2 :policy :priority)) (:id :core/subagent-manager :plugin :core/subagent-manager :config (:max-active-subagents 3 :max-depth 1))))~%"
+     (format nil "(:id \"orchestration-core\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-orchestration) :plugins ((:id :core/skills :plugin :core/skills :config (:skill-directories (~S) :layer-name :orchestration :priority 5)) (:id :core/workflow :plugin :core/workflow :config (:workflow-directories (~S))) (:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :config (:max-concurrent 2 :policy :priority)) (:id :core/subagent-manager :plugin :core/subagent-manager :config (:max-active-subagents 3 :max-depth 1))))~%"
              (namestring workspace)
              (namestring workspace)
              (namestring (uiop:ensure-directory-pathname
@@ -185,9 +185,9 @@
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (skills-root (merge-pathnames "skills/" directory))
-           (skill-dir (merge-pathnames "ap406-skill/" skills-root))
+           (skill-dir (merge-pathnames "orchestration-skill/" skills-root))
            (workflows-root (merge-pathnames "workflows/" directory))
-           (workflow-dir (merge-pathnames "ap406-flow/" workflows-root))
+           (workflow-dir (merge-pathnames "orchestration-flow/" workflows-root))
            (profile nil)
            (host nil)
            (runtime nil))
@@ -196,14 +196,14 @@
       (ensure-directories-exist workflow-dir)
       (m24-write-file
        (merge-pathnames "skill.sexp" skill-dir)
-       "(:id :ap406-skill :name \"AP406 Skill\" :description \"Plugin skill.\" :instructions \"Use AP406 skill.\" :keywords (:ap406))")
+       "(:id :orchestration-skill :name \"Orchestration Skill\" :description \"Plugin skill.\" :instructions \"Use orchestration skill.\" :keywords (:orchestration))")
       (m24-write-file
        (merge-pathnames "workflow.sexp" workflow-dir)
-       "(:id :ap406-flow :description \"Plugin workflow.\" :steps ((:id :step-one :prompt \"Run {{input}}\" :skill-id :ap406-skill)))")
-      (setf profile (ap406-write-core-profile directory workspace))
+       "(:id :orchestration-flow :description \"Plugin workflow.\" :steps ((:id :step-one :prompt \"Run {{input}}\" :skill-id :orchestration-skill)))")
+      (setf profile (orchestration-write-core-profile directory workspace))
       (unwind-protect
            (let* ((fixture
-                    (ap406-build-host
+                    (orchestration-build-host
                      directory profile
                      :provider-responses (list "workflow result")))
                   (context (getf fixture :context))
@@ -245,17 +245,17 @@
                (is (eq skill-registry
                        (ailh-skills:context-skill-registry context)))
                (is (not (null (ailh-skills:skill-registry-find
-                               skill-registry :ap406-skill))))
+                               skill-registry :orchestration-skill))))
                (let ((catalog (ailh-skills:context-skill-catalog context)))
                  (is (typep catalog 'ailh-skills:skill-catalog))
                  (is (not (null (ailh-skills:skill-catalog-find
-                                 catalog :ap406-skill)))))
+                                 catalog :orchestration-skill)))))
                (is (typep workflow-registry 'ailh-workflow:workflow-registry))
                (is (eq workflow-registry
                        (context-get context
                                     ailh-workflow:+workflow-registry-context-key+)))
                (is (not (null (ailh-workflow:workflow-registry-find
-                               workflow-registry :ap406-flow))))
+                               workflow-registry :orchestration-flow))))
                (is (typep scheduler
                           'ailh-orchestration:orchestration-scheduler))
                (is (eq scheduler
@@ -323,7 +323,7 @@
                          services :session-persistence))
                       (handle
                         (ailh-session:session-service-open-handle
-                         session-service "ap406-task-session" :mode :write)))
+                         session-service "orchestration-task-session" :mode :write)))
                  (unwind-protect
                       (let* ((store (ailh-orchestration:make-task-store
                                      :handle handle)))
@@ -353,7 +353,7 @@
                    (ailh-session:session-handle-close handle))
                  (let* ((reader
                           (ailh-session:session-service-open-handle
-                           session-service "ap406-task-session" :mode :read)))
+                           session-service "orchestration-task-session" :mode :read)))
                    (unwind-protect
                         (is (= 2 (length (ailh-orchestration:task-projection
                                           reader))))
@@ -365,17 +365,17 @@
                          services :session-persistence))
                       (handle
                         (ailh-session:session-service-open-handle
-                         session-service "ap406-workflow-session" :mode :write))
+                         session-service "orchestration-workflow-session" :mode :write))
                       (workflow
                         (ailh-workflow:workflow-registry-find
-                         workflow-registry :ap406-flow)))
+                         workflow-registry :orchestration-flow)))
                  (unwind-protect
                       (let ((result
                               (ailh-workflow:run-workflow
                                workflow
                                :input "research"
                                :event-log handle
-                               :run-id "ap406-run"
+                               :run-id "orchestration-run"
                                :skill-registry skill-registry
                                :agent-factory
                                (lambda (step prompt)
@@ -393,14 +393,14 @@
                         (let ((runs
                                 (ailh-workflow:project-workflow-runs handle)))
                           (is (= 1 (length runs)))
-                          (is (string= "ap406-run"
+                          (is (string= "orchestration-run"
                                        (getf (first runs) :run-id)))
                           (is (eq :completed
                                   (getf (first runs) :status)))))
                    (ailh-session:session-handle-close handle))
                  (let* ((reader
                           (ailh-session:session-service-open-handle
-                           session-service "ap406-workflow-session" :mode :read)))
+                           session-service "orchestration-workflow-session" :mode :read)))
                    (unwind-protect
                         (is (= 1 (length (ailh-workflow:project-workflow-runs
                                           reader))))
@@ -412,14 +412,14 @@
                       :service-registry services
                       :config
                       (make-runtime-config
-                       :id "ap406-runtime"
+                       :id "orchestration-runtime"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
                (is (eq orchestration-runtime (runtime-orchestration runtime)))
                (is (eq workflow-registry (ailh-runtime:runtime-workflow-registry runtime)))
                (is (eq subagent-manager (runtime-subagent-manager runtime)))
                (is (eq skill-registry (ailh-runtime:runtime-skill-registry runtime)))
-               (is (member "AP406-FLOW"
+               (is (member "ORCHESTRATION-FLOW"
                            (getf (getf (runtime-orchestration-report runtime)
                                        :workflows)
                                  :ids)
@@ -474,10 +474,10 @@
                (is (not (null (ailh-workflow:workflow-registry-find
                                (ailh-kernel:service-registry-resolve
                                 services :workflow-registry)
-                               :ap406-flow))))
+                               :orchestration-flow))))
                (is (not (null (ailh-skills:skill-catalog-find
                                (ailh-skills:context-skill-catalog context)
-                               :ap406-skill))))
+                               :orchestration-skill))))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
                (dolist (id '(:skill-registry :workflow-registry
@@ -491,21 +491,21 @@
                                   ailh-product-adapter:+orchestration-runtime-context-key+))
                  (is (not (context-has-p context key))))))
         (when runtime (ignore-errors (runtime-close runtime)))
-        (ap406-shutdown-host host)))))
+        (orchestration-shutdown-host host)))))
 
 (test orchestration-core-plugin-optional-disable-and-service-driven-runtime
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
-           (profile (merge-pathnames "ap406-disabled.sexp" directory))
+           (profile (merge-pathnames "orchestration-disabled.sexp" directory))
            (host nil)
            (runtime nil))
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"ap406-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-orchestration) :plugins ((:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :disabled t) (:id :core/orchestration :plugin :core/orchestration :disabled t)))~%"
+       (format nil "(:id \"orchestration-disabled\" :workspace-root ~S :workspace-directory ~S :plugin-bundles (:core-base :core-orchestration) :plugins ((:id :core/orchestration-scheduler :plugin :core/orchestration-scheduler :disabled t) (:id :core/orchestration :plugin :core/orchestration :disabled t)))~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
-           (let* ((fixture (ap406-build-host directory profile))
+           (let* ((fixture (orchestration-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
@@ -538,7 +538,7 @@
                       :service-registry services
                       :config
                       (make-runtime-config
-                       :id "ap406-runtime-fallback"
+                       :id "orchestration-runtime-fallback"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
                (is (null (runtime-orchestration runtime)))
@@ -552,4 +552,4 @@
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)))
         (when runtime (ignore-errors (runtime-close runtime)))
-        (ap406-shutdown-host host)))))
+        (orchestration-shutdown-host host)))))

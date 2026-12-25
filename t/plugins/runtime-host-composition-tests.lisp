@@ -2,7 +2,7 @@
 
 (in-suite :ailh-runtime-host-composition)
 
-(defun ap501-shutdown-profile (loaded)
+(defun host-composition-shutdown-profile (loaded)
   (when loaded
     (ailh-kernel:with-cleanup-errors-ignored
       (runtime-close (headless-profile-runtime loaded)))
@@ -10,7 +10,7 @@
       (ailh-boot:bootstrap-shutdown
        (headless-profile-bootstrap-host loaded)))))
 
-(defun ap501-service (services id)
+(defun host-composition-service (services id)
   (ailh-kernel:service-registry-resolve services id))
 
 (test production-profile-activates-core-plugin-tree-and-resolves-services
@@ -29,7 +29,7 @@
        "(:id :demo-workflow :description \"Demo workflow\" :steps ((:id :first :description \"First\" :prompt \"Do {{input}}\")))")
       (m24-write-file
        profile
-       (format nil "(:id \"ap501-prod\" :workspace-root ~S :workspace-directory ~S :session-directory nil :allow-network-p t :approval-policy :never :sandbox-mode :workspace-write :plugin-bundles (:core-base :core-orchestration) :start-plugins t :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:enabled t :search-backend :none))) (:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 4096 :output-reserve 128 :pressure-threshold 0.6 :critical-threshold 0.85)) (:id :core/context-compaction :plugin :core/context-compaction :config (:keep-recent-turns 2 :keep-recent-events 3 :prune-tool-results-p nil :keep-recent-tool-results 1 :max-summary-chars 512 :spill-max-inline-bytes 128 :spill-preview-bytes 32 :spill-enabled-p nil))) :artifact-directory ~S :attachment-directory ~S)~%"
+       (format nil "(:id \"host-composition-prod\" :workspace-root ~S :workspace-directory ~S :session-directory nil :allow-network-p t :approval-policy :never :sandbox-mode :workspace-write :plugin-bundles (:core-base :core-orchestration) :start-plugins t :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:enabled t :search-backend :none))) (:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 4096 :output-reserve 128 :pressure-threshold 0.6 :critical-threshold 0.85)) (:id :core/context-compaction :plugin :core/context-compaction :config (:keep-recent-turns 2 :keep-recent-events 3 :prune-tool-results-p nil :keep-recent-tool-results 1 :max-summary-chars 512 :spill-max-inline-bytes 128 :spill-preview-bytes 32 :spill-enabled-p nil))) :artifact-directory ~S :attachment-directory ~S)~%"
                (namestring workspace) (namestring workspace)
                (namestring artifacts) (namestring attachments)))
       (unwind-protect
@@ -72,39 +72,39 @@
                    (when plugin
                      (is (eq :started (ailh-kernel:plugin-status plugin))))))
                (is (eq (runtime-prompt-registry runtime)
-                       (ap501-service services :prompt-registry)))
+                       (host-composition-service services :prompt-registry)))
                (is (eq (runtime-workspace-instruction-loader runtime)
-                       (ap501-service services :workspace-instructions)))
+                       (host-composition-service services :workspace-instructions)))
                (is (eq (runtime-budget-registry runtime)
-                       (ap501-service services :context-budgets)))
+                       (host-composition-service services :context-budgets)))
                (is (eq (runtime-compaction-policy runtime)
-                       (ap501-service services :context-compaction)))
+                       (host-composition-service services :context-compaction)))
                (is (eq (runtime-spill-policy runtime)
-                       (ap501-service services :context-spill)))
+                       (host-composition-service services :context-spill)))
                (is (eq (runtime-content-store runtime)
-                       (ap501-service services :content-store)))
+                       (host-composition-service services :content-store)))
                (is (eq (runtime-attachment-store runtime)
-                       (ap501-service services :attachment-store)))
+                       (host-composition-service services :attachment-store)))
                (is (eq (runtime-security-manager runtime)
-                       (ap501-service services :security-manager)))
+                       (host-composition-service services :security-manager)))
                (is (eq (runtime-execution-service runtime)
-                       (ap501-service services :execution-service)))
+                       (host-composition-service services :execution-service)))
                (is (eq (runtime-execution runtime)
-                       (ap501-service services :execution)))
+                       (host-composition-service services :execution)))
                (is (eq (runtime-tool-registry runtime)
-                       (ap501-service services :tool-registry)))
+                       (host-composition-service services :tool-registry)))
                (is (eq (runtime-tool-executor runtime)
-                       (ap501-service services :tool-executor)))
+                       (host-composition-service services :tool-executor)))
                (is (eq (runtime-model-gateway runtime)
-                       (ap501-service services :model-gateway)))
+                       (host-composition-service services :model-gateway)))
                (is (eq (runtime-agent-manager runtime)
-                       (ap501-service services :agent-manager)))
+                       (host-composition-service services :agent-manager)))
                (is (eq (ailh-runtime:runtime-skill-registry runtime)
-                       (ap501-service services :skill-registry)))
+                       (host-composition-service services :skill-registry)))
                (is (eq (ailh-runtime:runtime-workflow-registry runtime)
-                       (ap501-service services :workflow-registry)))
+                       (host-composition-service services :workflow-registry)))
                (is (eq (runtime-subagent-manager runtime)
-                       (ap501-service services :subagent-manager)))
+                       (host-composition-service services :subagent-manager)))
                (let ((backend (ailh-orchestration:subagent-manager-backend
                                (runtime-subagent-manager runtime))))
                  (is (typep backend 'ailh-session:file-session-backend))
@@ -113,9 +113,9 @@
                               (ailh-session:file-session-backend-directory
                                backend)))))
                (is (eq (runtime-orchestration runtime)
-                       (ap501-service services :orchestration-runtime)))
+                       (host-composition-service services :orchestration-runtime)))
                (is (eq (ailh-product-adapter:context-orchestration-runtime context)
-                       (ap501-service services :orchestration-runtime)))
+                       (host-composition-service services :orchestration-runtime)))
                (let* ((budget (ailh-context:context-budget-registry-default
                                (runtime-budget-registry runtime)))
                       (compaction (runtime-compaction-policy runtime))
@@ -174,7 +174,7 @@
                  (is (not (null content-row)))
                  (is (eq :provider/content-file
                          (getf content-row :plugin))))))
-        (ap501-shutdown-profile loaded)))))
+        (host-composition-shutdown-profile loaded)))))
 
 (test explicit-plugin-row-config-overrides-runtime-translation
   (m24-with-temp-dir (directory)
@@ -184,7 +184,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"ap501-explicit\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 2048 :output-reserve 64 :pressure-threshold 0.5 :critical-threshold 0.8))) :start-plugins t)~%"
+       (format nil "(:id \"host-composition-explicit\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :plugins ((:id :core/context-budgets :plugin :core/context-budgets :config (:context-window 2048 :output-reserve 64 :pressure-threshold 0.5 :critical-threshold 0.8))) :start-plugins t)~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
            (progn
@@ -196,14 +196,14 @@
                              (runtime-budget-registry runtime))))
                (is (ailh-kernel:kernel-running-p kernel))
                (is (eq (runtime-budget-registry runtime)
-                       (ap501-service services :context-budgets)))
+                       (host-composition-service services :context-budgets)))
                (is (= 2048
                       (ailh-context:context-budget-context-window budget)))
                (is (null (ailh-kernel:kernel-find-plugin
                           kernel :core/builtin-tools)))
                (is (null (ailh-tools:tool-registry-ids
                           (runtime-tool-registry runtime))))))
-        (ap501-shutdown-profile loaded)))))
+        (host-composition-shutdown-profile loaded)))))
 
 (test explicit-empty-plugin-tree-requires-declared-core-services
   (m24-with-temp-dir (directory)
@@ -214,7 +214,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"ap501-empty-tree\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles nil :plugins nil :start-plugins t)~%"
+       (format nil "(:id \"host-composition-empty-tree\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles nil :plugins nil :start-plugins t)~%"
                (namestring workspace) (namestring workspace)))
       (unwind-protect
            (progn
@@ -225,7 +225,7 @@
              (is (not (null caught)))
              (is (null loaded))
              (is (search "PROMPT-REGISTRY" (princ-to-string caught))))
-        (ap501-shutdown-profile loaded)))))
+        (host-composition-shutdown-profile loaded)))))
 
 (test runtime-service-registry-validates-types-and-fails-closed-when-empty
   (m24-with-temp-dir (directory)
@@ -237,7 +237,7 @@
       (ensure-directories-exist workspace)
       (setf config
             (make-runtime-config
-             :id "ap501-service-contract"
+             :id "host-composition-service-contract"
              :workspace-root (namestring workspace)
              :workspace-directory (namestring workspace)
              :artifact-directory nil
@@ -276,7 +276,7 @@
       (ensure-directories-exist workspace)
       (setf config
             (make-runtime-config
-             :id "ap501-required-registry"
+             :id "host-composition-required-registry"
              :workspace-root (namestring workspace)
              :workspace-directory (namestring workspace)
              :artifact-directory nil

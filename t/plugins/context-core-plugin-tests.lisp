@@ -2,7 +2,7 @@
 
 (in-suite :ailh-context-plugins)
 
-(defun ap403-write-profile (directory name workspace &key (plugins "()"))
+(defun context-write-profile (directory name workspace &key (plugins "()"))
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
      path
@@ -10,7 +10,7 @@
              name (namestring workspace) (namestring workspace) plugins))
     path))
 
-(defun ap403-build-host (directory profile)
+(defun context-build-host (directory profile)
   (let* ((resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
@@ -28,29 +28,29 @@
                  :context context
                  :profile-plugin-tree tree))))
 
-(defun ap403-shutdown-host (host)
+(defun context-shutdown-host (host)
   (when host
     (handler-case
         (ailh-boot:bootstrap-shutdown host)
       (error () nil))))
 
-(defclass ap403-prompt-contributor-plugin (plugin)
+(defclass context-prompt-contributor-plugin (plugin)
   ((section :initarg :section
-            :reader ap403-contributor-section))
+            :reader context-contributor-section))
   (:documentation "Test plugin contributing one prompt section to the kernel root scope."))
 
-(defun make-ap403-prompt-contributor-plugin (plugin-id section)
-  (make-instance 'ap403-prompt-contributor-plugin
+(defun make-context-prompt-contributor-plugin (plugin-id section)
+  (make-instance 'context-prompt-contributor-plugin
                  :id plugin-id
-                 :name "AP4-03 prompt contributor"
+                 :name "Context prompt contributor"
                  :version "1.0.0"
                  :runtime-min-version ailh-kernel:+ailisp-harness-version+
                  :manifest-version 1
                  :section section))
 
-(defmethod plugin-start ((plugin ap403-prompt-contributor-plugin) context)
+(defmethod plugin-start ((plugin context-prompt-contributor-plugin) context)
   (declare (ignore context))
-  (let ((section (ap403-contributor-section plugin)))
+  (let ((section (context-contributor-section plugin)))
     (plugin-contribute :prompt (prompt-section-name section) section
                        :scope (kernel-root-scope (current-kernel))))
   plugin)
@@ -194,15 +194,15 @@
            (scope-b nil))
       (ensure-directories-exist workspace)
       (m24-write-file (merge-pathnames "AGENTS.md" workspace)
-                      "AP4-03 workspace instruction marker.")
+                      "Context workspace instruction marker.")
       (setf profile
-            (ap403-write-profile
-             directory "ap403-context.sexp" workspace
+            (context-write-profile
+             directory "context-contributor.sexp" workspace
              :plugins
              (format nil "((:id :core/workspace-instructions :config (:root ~S :directory ~S)) (:id :core/context-budgets :config (:context-window 16384 :output-reserve 1024)) (:id :core/context-compaction :config (:keep-recent-turns 2 :spill-max-inline-bytes 1024)) (:id :core/context :config (:model \"test-model\")))"
                      (namestring workspace) (namestring workspace))))
       (unwind-protect
-           (let* ((fixture (ap403-build-host directory profile))
+           (let* ((fixture (context-build-host directory profile))
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
@@ -282,7 +282,7 @@
                       (instructions
                         (workspace-instruction-chain-instructions chain)))
                  (is (= 1 (length instructions)))
-                 (is (search "AP4-03 workspace instruction marker."
+                 (is (search "Context workspace instruction marker."
                              (workspace-instruction-content
                               (first instructions)))))
                (let* ((log (make-session-log))
@@ -290,7 +290,7 @@
                                workspace-service log)))
                  (is (= 1 (length events)))
                  (is (some (lambda (event)
-                             (search "AP4-03 workspace instruction marker."
+                             (search "Context workspace instruction marker."
                                      (message-content
                                       (instruction-event-message event))))
                            events)))
@@ -298,7 +298,7 @@
                    (context-artifact-service-spill-tool-output
                     artifacts
                     (make-string 2000 :initial-element #\x)
-                    :tool-id :ap403-tool :tool-call-id "call-1")
+                    :tool-id :context-tool :tool-call-id "call-1")
                  (is (not (null artifact)))
                  (is (search "Oversized content spilled to artifact"
                              observation))
@@ -336,20 +336,20 @@
                     (context (getf fixture :context))
                     (root-scope (kernel-root-scope kernel))
                     (contributor
-                      (make-ap403-prompt-contributor-plugin
-                       :ap403-root-contributor
+                      (make-context-prompt-contributor-plugin
+                       :context-root-contributor
                        (make-prompt-section
-                        :name :ap403-root-prompt
+                        :name :context-root-prompt
                         :content "Root scoped prompt marker."))))
                (kernel-register-plugin kernel contributor)
-               (kernel-start-plugin kernel :ap403-root-contributor)
+               (kernel-start-plugin kernel :context-root-contributor)
                (let ((section-names
                        (mapcar #'prompt-section-name
                                (prompt-registry-sections
                                 (service-registry-resolve
                                  (ailh-kernel:kernel-service-registry kernel)
                                  :prompt-registry)))))
-                 (is (member :ap403-root-prompt section-names :test #'eq)))
+                 (is (member :context-root-prompt section-names :test #'eq)))
                (install-provider-registry
                 context
                 (make-provider-registry
@@ -357,7 +357,7 @@
                                    :id :fake :responses (list "ok")))))
                (let* ((config
                         (make-runtime-config
-                         :id "ap403-runtime"
+                         :id "context-runtime"
                          :workspace-root (namestring workspace)
                          :workspace-directory (namestring workspace)))
                       (runtime (setf runtime
@@ -389,17 +389,17 @@
                  (is (eq spill (runtime-spill-policy runtime)))
                  (is (search "Root scoped prompt marker."
                              (getf report :prompt-text)))
-                 (is (member :ap403-root-prompt
+                 (is (member :context-root-prompt
                              (mapcar (lambda (entry) (getf entry :name))
                                      (getf report :sections))
                              :test #'eq))
                  (is (= 1 (getf (getf report :instruction-chain)
                                 :instruction-count)))
-                 (is (member :ap403-root-prompt
+                 (is (member :context-root-prompt
                              (getf (runtime-diagnostics runtime)
                                    :prompt-sections)
                              :test #'eq))
-                 (is (member :ap403-root-prompt
+                 (is (member :context-root-prompt
                              (getf (runtime-effective-config runtime)
                                    :prompt-sections)
                              :test #'eq))
@@ -429,21 +429,21 @@
                                (message-content system)))
                    (is (some (lambda (event)
                                (and (typep event 'instruction-event)
-                                    (search "AP4-03 workspace instruction marker."
+                                    (search "Context workspace instruction marker."
                                             (message-content
                                              (instruction-event-message event)))))
                              (session-log-events log))))
                  ;; Per-agent scopes isolate local prompt contributions while
                  ;; still inheriting root-scoped contributions.
-                 (setf scope-a (scope-child root-scope :name :ap403-agent-a)
-                       scope-b (scope-child root-scope :name :ap403-agent-b))
-                 (scope-register scope-a :prompt :ap403-agent-prompt-a
+                 (setf scope-a (scope-child root-scope :name :context-agent-a)
+                       scope-b (scope-child root-scope :name :context-agent-b))
+                 (scope-register scope-a :prompt :context-agent-prompt-a
                                  (make-prompt-section
-                                  :name :ap403-agent-prompt-a
+                                  :name :context-agent-prompt-a
                                   :content "Agent A prompt marker."))
-                 (scope-register scope-b :prompt :ap403-agent-prompt-b
+                 (scope-register scope-b :prompt :context-agent-prompt-b
                                  (make-prompt-section
-                                  :name :ap403-agent-prompt-b
+                                  :name :context-agent-prompt-b
                                   :content "Agent B prompt marker."))
                  (let* ((agent-a
                           (runtime-create-agent
@@ -492,11 +492,11 @@
                    (scope-dispose scope-b)
                    (setf scope-b nil))
                  ;; Stopping the root contributor unwinds prompt assembly.
-                 (kernel-stop-plugin kernel :ap403-root-contributor)
+                 (kernel-stop-plugin kernel :context-root-contributor)
                  (let ((section-names
                          (mapcar #'prompt-section-name
                                  (prompt-registry-sections prompt-registry))))
-                   (is (not (member :ap403-root-prompt
+                   (is (not (member :context-root-prompt
                                     section-names :test #'eq))))
                  (let* ((agent (runtime-create-agent
                                 runtime
@@ -567,7 +567,7 @@
           (handler-case (runtime-close runtime) (error () nil)))
         (when scope-a (handler-case (scope-dispose scope-a) (error () nil)))
         (when scope-b (handler-case (scope-dispose scope-b) (error () nil)))
-        (ap403-shutdown-host host)))))
+        (context-shutdown-host host)))))
 
 (test context-core-plugin-disable-and-runtime-fallback
   (m24-with-temp-dir (directory)
@@ -577,14 +577,14 @@
            (runtime nil))
       (ensure-directories-exist workspace)
       (m24-write-file (merge-pathnames "AGENTS.md" workspace)
-                      "AP4-03 fallback instruction marker.")
+                      "Context fallback instruction marker.")
       (setf profile
-            (ap403-write-profile
-             directory "ap403-disabled.sexp" workspace
+            (context-write-profile
+             directory "context-disabled.sexp" workspace
              :plugins
              "((:id :core/context :disabled t) (:id :core/workspace-instructions :disabled t))"))
       (unwind-protect
-           (let* ((fixture (ap403-build-host directory profile))
+           (let* ((fixture (context-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
@@ -598,7 +598,7 @@
                     (services (ailh-kernel:kernel-service-registry kernel))
                     (config
                       (make-runtime-config
-                       :id "ap403-fallback-runtime"
+                       :id "context-fallback-runtime"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
                (is (null (service-registry-find
@@ -638,7 +638,7 @@
                               runtime :include-instructions t)))
                  (is (= 1 (getf (getf report :instruction-chain)
                                 :instruction-count)))
-                 (is (search "AP4-03 fallback instruction marker."
+                 (is (search "Context fallback instruction marker."
                              (workspace-instruction-content
                               (first
                                (workspace-instruction-chain-instructions
@@ -651,4 +651,4 @@
              (setf host nil))
         (when runtime
           (handler-case (runtime-close runtime) (error () nil)))
-        (ap403-shutdown-host host)))))
+        (context-shutdown-host host)))))

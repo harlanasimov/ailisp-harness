@@ -85,7 +85,7 @@
               (getf goal :last-reason))))
 
 (defun product-planning-tool-definitions ()
-  "Return M23 model-facing planning tools (todo/plan/goal)."
+  "Return model-facing planning tools (todo/plan/goal)."
   (append
    (list
     (todo-tool-definition)

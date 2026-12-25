@@ -116,7 +116,7 @@
       :cut-sequence (%param params :cut-sequence nil)))
     (:session/replay
      (control-host-session-replay host (%require-string params :id)))
-    ;; Orchestration (M23)
+    ;; Orchestration
     (:orchestration/get
      (control-host-orchestration
       host

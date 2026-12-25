@@ -556,8 +556,8 @@
            (session-test-plugin-composition :plugins nil :service-providers nil)))
     (session-backend-import-session
      backend
-     (make-session :id "ap6-legacy" :metadata (list :owner "team")))
-    (let ((handle (open-session-handle backend "ap6-legacy" :mode :read)))
+     (make-session :id "composition-legacy" :metadata (list :owner "team")))
+    (let ((handle (open-session-handle backend "composition-legacy" :mode :read)))
       (unwind-protect
            (let* ((metadata (session-handle-metadata handle))
                   (recorded
@@ -576,25 +576,25 @@
                               +session-plugin-composition-metadata-key+)))
              (is (search "Plugin composition:" markdown)))
         (session-handle-close handle)))
-    (let ((fork (session-fork backend "ap6-legacy" "ap6-legacy-fork"
+    (let ((fork (session-fork backend "composition-legacy" "composition-legacy-fork"
                               :plugin-composition changed)))
       (unwind-protect
            (progn
              (is (equal changed
                         (getf (session-handle-metadata fork)
                               +session-plugin-composition-metadata-key+)))
-             (is (equal (list :forked-from "ap6-legacy" :fork-sequence 0)
+             (is (equal (list :forked-from "composition-legacy" :fork-sequence 0)
                         (session-lineage fork))))
         (session-handle-close fork)))
     (let ((source
             (make-session
-             :id "ap6-recorded"
+             :id "composition-recorded"
              :metadata (session-metadata-with-plugin-composition
                         nil composition))))
-      (is (string= "ap6-recorded"
+      (is (string= "composition-recorded"
                    (session-backend-import-session
                     backend source :plugin-composition changed)))
-      (let ((handle (open-session-handle backend "ap6-recorded" :mode :read)))
+      (let ((handle (open-session-handle backend "composition-recorded" :mode :read)))
         (unwind-protect
              (is (equal changed
                         (getf (session-handle-metadata handle)
@@ -604,22 +604,22 @@
         (session-backend-import-session
          backend
          (make-session
-          :id "ap6-bad-import"
+          :id "composition-bad-import"
           :metadata (session-metadata-with-plugin-composition nil composition))
          :plugin-composition incompatible))
-      (is (not (session-backend-exists-p backend "ap6-bad-import")))
+      (is (not (session-backend-exists-p backend "composition-bad-import")))
       (signals session-plugin-composition-incompatible
         (session-backend-import-session
          backend
          (make-session
-          :id "ap6-recorded"
+          :id "composition-recorded"
           :metadata (session-metadata-with-plugin-composition nil composition))
          :overwrite t
          :plugin-composition incompatible))
-      (is (session-backend-exists-p backend "ap6-recorded")))
+      (is (session-backend-exists-p backend "composition-recorded")))
     (let* ((session
              (make-session
-              :id "ap6-replay"
+              :id "composition-replay"
               :metadata (session-metadata-with-plugin-composition nil composition)))
            (replay (replay-session session))
            (report (session-replay-plugin-composition-report replay)))
@@ -628,10 +628,10 @@
     (signals invalid-session-plugin-composition
       (replay-session
        (make-session
-        :id "ap6-bad-replay"
+        :id "composition-bad-replay"
         :metadata (list +session-plugin-composition-metadata-key+
                         (list :schema-version 99)))))
-    (let ((handle (open-session-handle backend "ap6-recorded" :mode :read)))
+    (let ((handle (open-session-handle backend "composition-recorded" :mode :read)))
       (unwind-protect
            (let* ((export-data
                     (session-handle-export-data

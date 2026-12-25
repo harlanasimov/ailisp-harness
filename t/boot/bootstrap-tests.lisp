@@ -1421,7 +1421,7 @@
       (is (eq :bootstrap/partial-startup
               (getf (getf health :diagnostics) :code))))))
 
-;;; Post-AP6 internal-prototype compatibility adapter removal
+;;; Legacy compatibility adapter removal
 
 (test legacy-profile-fields-are-rejected
   (m24-with-temp-dir (directory)

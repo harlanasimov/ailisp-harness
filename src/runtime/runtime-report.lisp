@@ -736,7 +736,7 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
        (when include-prompt
          (list :prompt-text (prompt-snapshot-text snapshot)))))))
 
-;;; Orchestration runtime accessors and helpers (M23)
+;;; Orchestration runtime accessors and helpers
 
 (defun runtime-workflow-registry (runtime)
   "Return RUNTIME's workflow registry, or NIL."

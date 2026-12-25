@@ -9,7 +9,7 @@
 
 (defparameter +task-legacy-statuses+
   '(:pending :in-progress)
-  "Legacy M15 task states retained for backward compatibility.")
+  "Legacy task states retained for backward compatibility.")
 
 (defparameter +task-statuses+
   (append +task-rfc-statuses+ +task-legacy-statuses+)
@@ -27,7 +27,7 @@
     (:waiting :running :failed :cancelled :blocked)
     (:paused :running :cancelled)
     (:blocked :queued)
-    ;; Legacy M15 compatibility transitions.
+    ;; Legacy compatibility transitions.
     (:pending :created :queued :assigned :in-progress :running :waiting :paused
               :completed :failed :cancelled :blocked)
     (:in-progress :running :waiting :paused :completed :failed :cancelled

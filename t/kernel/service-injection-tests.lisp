@@ -183,7 +183,7 @@
       (is (equal '((:id :diagnostics :contract-version "1.0"))
                  (plugin-descriptor-optional-service-injections descriptor))))))
 
-;;; AP1-02: service-driven activation
+;;; service-driven activation
 
 (defclass service-activation-test-plugin (plugin)
   ((events :initarg :events :initform nil :reader service-activation-plugin-events)
@@ -616,7 +616,7 @@
                (kernel-service-registry kernel) :unload/service)))
     (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))))
 
-;;; AP1-03: dynamic service replacement/upgrade and diagnostics
+;;; dynamic service replacement/upgrade and diagnostics
 
 (test dynamic-replace-rebinds-service-consumers-and-notifies
   (let* ((kernel (make-kernel))

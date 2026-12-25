@@ -84,7 +84,7 @@
     (let ((capabilities (control-adapter-result adapter :capabilities)))
       (is (listp (getf capabilities :methods))))))
 
-(test ap2-host-profile-services-and-mode-resolution
+(test host-profile-services-and-mode-resolution
   (let* ((context (make-context))
          (config (make-runtime-config
                   :workspace-root (uiop:getcwd)
@@ -95,7 +95,7 @@
                    :service-registry
                    (make-test-runtime-services context config)))
          (profile (make-headless-profile
-                   :id "ap2-host-services"
+                   :id "host-services"
                    :auth-token "host-service-token"
                    :context context
                    :runtime runtime))
@@ -188,7 +188,7 @@
       (ignore-errors (runtime-close (headless-profile-runtime profile)))
       (ailh-boot:bootstrap-shutdown host))))
 
-(test ap2-close-service-hosts-shuts-down-owned-hosts
+(test close-service-hosts-shuts-down-owned-hosts
   (let* ((host (ailh-boot:make-bootstrap-host))
          (other (ailh-boot:make-bootstrap-host)))
     (ailh-boot:bootstrap-register-service host :host/owned :value :value)
@@ -199,7 +199,7 @@
     (is (ailh-boot:bootstrap-shutdown-p other))
     (is (null (ailh-boot:bootstrap-host-service-ids host)))))
 
-(test ap2-bootstrap-diagnostics-health-doctor-and-config-dump
+(test bootstrap-diagnostics-health-doctor-and-config-dump
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (profile-file (merge-pathnames "diagnostics.sexp" directory)))

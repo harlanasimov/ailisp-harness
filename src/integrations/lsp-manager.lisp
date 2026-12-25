@@ -208,7 +208,7 @@
       (list (cons "reason" fallback-reason))))))
 
 (defun lsp-edit-tool-definitions (&key (timeout +integration-default-timeout+))
-  "Return M25.4 LSP edit/document synchronization tool definitions."
+  "Return LSP edit/document synchronization tool definitions."
   (let ((server-param (make-tool-parameter :name :server_id :type 'string
                                            :description "Registered LSP server id."
                                            :required-p t))
@@ -485,7 +485,7 @@
             :timeout (%lsp-handler-timeout config execution-context))))))))
 
 (defun lsp-edit-tool-handlers (manager &key scope)
-  "Return a property list mapping M25.4 LSP edit tools to guarded handlers."
+  "Return a property list mapping LSP edit tools to guarded handlers."
   (declare (ignore scope))
   (check-type manager lsp-manager)
   (flet ((server-and-config (arguments)
@@ -683,12 +683,12 @@
                          :reason "Selected LSP code action has neither an edit nor a command.")))))))))))
 
 (defun lsp-tool-definitions (&key (timeout +integration-default-timeout+))
-  "Return all LSP tool definitions (navigation plus M25.4 edit tools)."
+  "Return all LSP tool definitions (navigation plus edit tools)."
   (append (lsp-navigation-tool-definitions :timeout timeout)
           (lsp-edit-tool-definitions :timeout timeout)))
 
 (defun lsp-tool-handlers (manager &key scope)
-  "Return all LSP tool handlers (navigation plus M25.4 edit handlers)."
+  "Return all LSP tool handlers (navigation plus edit handlers)."
   (append (lsp-navigation-tool-handlers manager :scope scope)
           (lsp-edit-tool-handlers manager :scope scope)))
 

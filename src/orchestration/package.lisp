@@ -139,7 +139,7 @@
    #:subagent-run-result-tool-call-count #:subagent-run-result-budget-exceeded-p #:subagent-run-result-agent #:subagent-run-result-context
    #:make-isolated-subagent-context #:run-subagent #:run-subagent-tasks #:subagent-run-result-name
    #:subagent-run-result-session-id #:subagent-run-result-depth #:subagent-run-result-forked-p
-   ;; M15 task DAG and RFC-0003 task lifecycle
+   ;; Task DAG and RFC-0003 task lifecycle
    #:task-result #:make-task-result #:task-result-task-id #:task-result-status
    #:task-result-content #:task-result-artifacts #:task-result-metadata #:task-result-from-plist
    #:task-record #:task-id #:task-title #:task-description #:task-status
@@ -153,7 +153,7 @@
    #:task-store-queue #:task-store-assign #:task-store-start #:task-store-wait
    #:task-store-pause #:task-store-resume #:task-store-block #:task-store-requeue
    #:task-store-complete #:task-store-fail #:task-store-cancel
-   ;; M15 planning and background jobs
+   ;; Planning and background jobs
    #:make-todo-item #:write-todos #:project-todos #:plan-mode-state
    #:plan-mode-p #:enter-plan-mode #:exit-plan-mode #:session-goal #:set-session-goal #:continue-session-goal
    #:complete-session-goal #:cancel-session-goal #:goal-continuation-message #:background-job
@@ -162,7 +162,7 @@
    #:job-schedule-job-id #:job-schedule-due-at #:job-manager #:make-job-manager
    #:job-manager-register #:job-manager-find #:job-manager-jobs #:job-manager-run-job #:job-manager-schedule
    #:job-manager-schedules #:job-manager-run-due-jobs
-   ;; M15 managed subagents
+   ;; Managed subagents
    #:subagent-provider #:local-subagent-provider #:subagent-provider-open-session
    #:subagent-provider-run #:subagent-provider-registry #:subagent-provider-ids #:managed-subagent
    #:managed-subagent-name #:managed-subagent-provider-id #:managed-subagent-task #:managed-subagent-forked-p
@@ -183,25 +183,25 @@
    #:duplicate-task #:task-revision-conflict #:task-dependency-cycle #:invalid-planning-state
    #:invalid-job #:unknown-job #:duplicate-job #:unknown-subagent-provider
    #:subagent-capacity-exceeded #:subagent-depth-exceeded #:unknown-managed-subagent #:duplicate-managed-subagent
-   ;; M35 budgets and deadlines
+   ;; Budgets and deadlines
    #:orchestration-budget #:make-orchestration-budget #:budget-id #:budget-parent
    #:budget-children #:budget-child #:budget-limit #:budget-used
    #:budget-remaining #:budget-deadline #:budget-expired-p #:budget-exceeded-p
    #:charge-budget #:check-budget #:budget-data #:orchestration-budget-exceeded
    #:orchestration-budget-exceeded-resource #:orchestration-budget-exceeded-limit #:orchestration-budget-exceeded-used #:orchestration-budget-exceeded-requested
-   ;; M35 agent descriptors
+   ;; Agent descriptors
    #:agent-descriptor #:make-agent-descriptor #:agent-descriptor-id #:agent-descriptor-name
    #:agent-descriptor-description #:agent-descriptor-version #:agent-descriptor-capabilities #:agent-descriptor-supported-tasks
    #:agent-descriptor-tool-ids #:agent-descriptor-metadata #:agent-descriptor-content-hash #:agent-descriptor-data
    #:agent-descriptor-from-data #:agent-descriptor-valid-p #:make-agent-descriptor-registry #:register-agent-descriptor
    #:unregister-agent-descriptor #:find-agent-descriptor #:list-agent-descriptors #:discover-agent-descriptors
    #:agent-descriptor-registry-ids
-   ;; M35 message protocol/router
+   ;; Message protocol/router
    #:orchestration-message #:make-orchestration-message #:orchestration-message-id #:orchestration-message-kind
    #:orchestration-message-payload #:orchestration-message-timestamp #:orchestration-message-sequence #:orchestration-message-metadata
    #:message-subscription-id #:message-router #:make-message-router #:message-router-subscribe
    #:message-router-unsubscribe #:message-router-publish #:message-router-history #:message-router-subscriptions
-   ;; M35 delegation and handoffs
+   ;; Delegation and handoffs
    #:delegation-context #:make-delegation-context #:delegation-context-id #:delegation-context-parent
    #:delegation-context-root-id #:delegation-context-depth #:delegation-context-child #:delegation-context-can-delegate-p
    #:delegation-context-chain #:delegation-context-data #:handoff-request #:request-handoff
@@ -210,10 +210,10 @@
    #:handoff-status #:handoff-result #:handoff-metadata #:handoff-history
    #:accept-handoff #:complete-handoff #:reject-handoff
    #:cancel-handoff #:project-handoffs
-   ;; M35 orchestration scheduler
+   ;; Orchestration scheduler
    #:orchestration-scheduler #:make-orchestration-scheduler #:scheduler-history #:scheduler-plan
    #:scheduler-run-wave #:scheduler-run-task-graph
-   ;; M35 supervisor
+   ;; Supervisor
    #:supervisor-child #:supervisor-child-id #:supervisor-child-parent-id #:supervisor-child-task
    #:supervisor-child-depth #:supervisor-child-status #:supervisor-child-budget #:supervisor-child-cancellation-token
    #:supervisor-child-result #:supervisor-child-condition-text #:supervisor #:make-supervisor
@@ -222,12 +222,12 @@
    #:project-supervisors #:restore-supervisor
    ;; Persistence codecs
    #:register-orchestration-persistence-codecs
-   ;; M35 coordinator
+   ;; Coordinator
    #:orchestration-coordinator #:make-orchestration-coordinator #:coordinator-task-store #:coordinator-supervisor
    #:coordinator-cancellation-token #:coordinator-handoffs #:coordinator-submit-task #:coordinator-dispatch-task
    #:coordinator-run-ready-tasks #:coordinator-run-task-graph #:coordinator-cancel-task #:coordinator-cancel
    #:coordinator-record-agent-usage #:coordinator-report
-   ;; M35 conditions
+   ;; Orchestration conditions
    #:invalid-delegation-context #:delegation-depth-exceeded #:invalid-agent-descriptor #:duplicate-agent-descriptor
    #:unknown-agent-descriptor #:invalid-orchestration-message #:unknown-message-subscription #:handoff-error
    #:invalid-handoff #:invalid-handoff-transition #:invalid-orchestration-scheduler #:invalid-supervisor

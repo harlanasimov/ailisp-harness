@@ -44,7 +44,7 @@
                      (subagent-budget-exceeded-tool-id condition))))
   (:documentation "Signaled when a subagent exceeds an enforced resource budget."))
 
-;;; M15 task DAG conditions
+;;; Task DAG conditions
 
 (define-condition task-error (orchestration-error)
   ()
@@ -110,7 +110,7 @@
                      (task-dependency-cycle-task-ids condition))))
   (:documentation "Signaled when blockedBy edges would form a cycle or self-dependency."))
 
-;;; M15 planning and background job conditions
+;;; Planning and background job conditions
 
 (define-condition planning-error (orchestration-error)
   ()
@@ -149,7 +149,7 @@
              (format stream "A background job with id ~S already exists." (duplicate-job-id condition))))
   (:documentation "Signaled when registering a duplicate job id."))
 
-;;; M15 managed subagent runtime conditions
+;;; Managed subagent runtime conditions
 
 (define-condition subagent-runtime-error (subagent-error)
   ()
@@ -226,7 +226,7 @@
                      (invalid-orchestration-target-reason condition))))
   (:documentation "Signaled when a durable log/handle target is malformed."))
 
-;;; M35 orchestration runtime conditions
+;;; Orchestration runtime conditions
 
 (define-condition orchestration-budget-exceeded (orchestration-error)
   ((budget-id :initarg :budget-id :reader orchestration-budget-exceeded-budget-id)

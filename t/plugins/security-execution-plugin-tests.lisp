@@ -2,7 +2,7 @@
 
 (in-suite :ailh-security-execution-plugins)
 
-(defun ap402-build-host (directory profile &optional patches)
+(defun security-build-host (directory profile &optional patches)
   (let* ((resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
@@ -21,25 +21,25 @@
                  :context context
                  :profile-plugin-tree tree))))
 
-(defun ap402-write-profile (directory name bundles)
+(defun security-write-profile (directory name bundles)
   (let ((path (merge-pathnames name directory)))
     (m24-write-file path
                     (format nil "(:id ~S :plugin-bundles ~S)~%"
                             name bundles))
     path))
 
-(defun ap402-write-form (directory name text)
+(defun security-write-form (directory name text)
   (let ((path (merge-pathnames name directory)))
     (m24-write-file path text)
     path))
 
-(defun ap402-shutdown-host (host)
+(defun security-shutdown-host (host)
   (when host
     (handler-case
         (ailh-boot:bootstrap-shutdown host)
       (error () nil))))
 
-(defun ap402-assert-clean-services (kernel context)
+(defun security-assert-clean-services (kernel context)
   (let ((services (ailh-kernel:kernel-service-registry kernel)))
     (dolist (id '(:security-manager :security-policy :policy-service :policy
                   :capability-service :capability-token
@@ -212,10 +212,10 @@
 
 (test security-execution-plugins-services-audit-capability-and-fail-closed
   (m24-with-temp-dir (directory)
-    (let* ((profile (ap402-write-profile directory "ap402-base.sexp" '(:core-base)))
+    (let* ((profile (security-write-profile directory "security-base.sexp" '(:core-base)))
            (host nil))
       (unwind-protect
-           (let* ((fixture (ap402-build-host directory profile))
+           (let* ((fixture (security-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
@@ -304,7 +304,7 @@
                  (ailh-security:register-policy
                   manager
                   (ailh-security:make-security-policy
-                   :id :ap402-deny
+                   :id :security-deny
                    :priority 100
                    :function
                    (lambda (manager request)
@@ -313,7 +313,7 @@
                                (ailh-security:security-request-action request))
                        (ailh-security:make-policy-decision
                         :decision :deny
-                        :reason "AP4-02 policy denial.")))))
+                        :reason "Security policy denial.")))))
                  ;; Policy denial + correlated audit through the plugin pipeline.
                  (let ((result
                          (ailh-security:authorize-security-request
@@ -348,10 +348,10 @@
                  ;; Capability-token lifecycle and fail-closed validation.
                  (let ((capability
                          (ailh-security:issue-capability
-                          manager :id "ap402-cap" :subject "agent"
+                          manager :id "security-cap" :subject "agent"
                           :resource :unit :actions '(:execute))))
                    (is (eq capability
-                           (ailh-security:find-capability manager "ap402-cap")))
+                           (ailh-security:find-capability manager "security-cap")))
                    (is (eq capability
                            (ailh-security:validate-capability
                             manager capability "agent" :unit :execute)))
@@ -367,7 +367,7 @@
                             :capability-token capability)))
                      (is (ailh-security:security-decision-result-allowed-p result)))
                    (ailh-security:revoke-capability
-                    manager capability :reason "AP4-02 test revocation")
+                    manager capability :reason "Security test revocation")
                    (signals ailh-security:capability-revoked
                      (ailh-security:validate-capability
                       manager capability "agent" :unit :execute))
@@ -382,8 +382,8 @@
                (let* ((calls 0)
                       (backend
                         (ailh-execution-core:make-function-execution-backend
-                         :id :ap402-echo :name "AP4-02 echo"
-                         :operations '(:ap402-echo)
+                         :id :security-echo :name "Security echo"
+                         :operations '(:security-echo)
                          :handler
                          (lambda (backend request)
                            (declare (ignore backend))
@@ -391,23 +391,23 @@
                            (ailh-execution-core:make-execution-result
                             :execution-id
                             (ailh-execution-core:execution-request-id request)
-                            :backend-id :ap402-echo
+                            :backend-id :security-echo
                             :status :completed
-                            :value :ap402-ok
+                            :value :security-ok
                             :resource-usage
                             '(:executions 1 :tokens 5 :wall-clock-time 0)))))
                       (principal
                         (ailh-security:make-security-principal :id "agent"))
                       (capability
                         (ailh-security:issue-capability
-                         manager :id "ap402-exec-cap" :subject "agent"
+                         manager :id "security-exec-cap" :subject "agent"
                          :resource :unit :actions '(:execute)))
                       (revoked-capability
                         (ailh-security:issue-capability
-                         manager :id "ap402-revoked-cap" :subject "agent"
+                         manager :id "security-revoked-cap" :subject "agent"
                          :resource :unit :actions '(:execute))))
                  (ailh-security:revoke-capability
-                  manager revoked-capability :reason "AP4-02 execution revocation")
+                  manager revoked-capability :reason "Security execution revocation")
                  (ailh-execution-core:execution-service-register-backend
                   execution-service backend)
                  (unwind-protect
@@ -418,15 +418,15 @@
                                (ailh-execution-core:execute-with-service
                                 execution-service
                                 (ailh-execution-core:make-execution-request
-                                 :operation :ap402-echo
-                                 :backend-id :ap402-echo
+                                 :operation :security-echo
+                                 :backend-id :security-echo
                                  :profile
                                  (ailh-execution-core:make-default-execution-profile)
                                  :principal principal
                                  :capability-token capability
                                  :metadata (list :security-action :execute
                                                  :security-resource :unit)))))
-                        (is (eq :ap402-ok
+                        (is (eq :security-ok
                                 (ailh-execution-core:execution-result-value
                                  result)))
                         (is (= 1 calls))
@@ -435,7 +435,7 @@
                                before-audit))
                         (let ((usage
                                 (ailh-execution-core:execution-usage-ledger-backend-usage
-                                 ledger :ap402-echo)))
+                                 ledger :security-echo)))
                           (is (= 1 (getf usage :executions)))
                           (is (= 5 (getf usage :tokens))))
                         ;; A revoked capability must fail closed before backend execution.
@@ -443,8 +443,8 @@
                           (ailh-execution-core:execute-with-service
                            execution-service
                            (ailh-execution-core:make-execution-request
-                            :operation :ap402-echo
-                            :backend-id :ap402-echo
+                            :operation :security-echo
+                            :backend-id :security-echo
                             :profile
                             (ailh-execution-core:make-default-execution-profile)
                             :principal principal
@@ -456,39 +456,39 @@
                           (ailh-execution-core:execute-with-service
                            execution-service
                            (ailh-execution-core:make-execution-request
-                            :operation :ap402-echo
-                            :backend-id :ap402-echo
+                            :operation :security-echo
+                            :backend-id :security-echo
                             :profile
                             (ailh-execution-core:make-default-execution-profile)
                             :principal principal
-                            :capability-token "ap402-missing"
+                            :capability-token "security-missing"
                             :metadata (list :security-action :execute
                                             :security-resource :unit))))
                         ;; Policy denial must fail closed before backend execution.
                         (ailh-security:register-policy
                          manager
                          (ailh-security:make-security-policy
-                          :id :ap402-deny-exec
+                          :id :security-deny-exec
                           :priority 200
                           :function
                           (lambda (manager request)
                             (declare (ignore manager))
-                            (when (eq :ap402-denied
+                            (when (eq :security-denied
                                       (ailh-security:security-request-action
                                        request))
                               (ailh-security:make-policy-decision
                                :decision :deny
-                               :reason "AP4-02 execution denial.")))))
+                               :reason "Security execution denial.")))))
                         (signals ailh-execution-core:execution-security-denied
                           (ailh-execution-core:execute-with-service
                            execution-service
                            (ailh-execution-core:make-execution-request
-                            :operation :ap402-echo
-                            :backend-id :ap402-echo
+                            :operation :security-echo
+                            :backend-id :security-echo
                             :profile
                             (ailh-execution-core:make-default-execution-profile)
                             :principal principal
-                            :metadata (list :security-action :ap402-denied
+                            :metadata (list :security-action :security-denied
                                             :security-resource :unit))))
                         (is (= 1 calls))
                         ;; Runtime capability resolution uses plugin instances.
@@ -501,7 +501,7 @@
                                         :service-registry services
                                         :config
                                         (make-runtime-config
-                                         :id "ap402-runtime"
+                                         :id "security-runtime"
                                          :workspace-root (namestring directory)
                                          :workspace-directory
                                          (namestring directory))))
@@ -539,25 +539,25 @@
                                     (ailh-execution-core:execution-service-find-backend
                                      execution-service :local-process))))))
                    (ailh-execution-core:execution-service-unregister-backend
-                    execution-service :ap402-echo))))
+                    execution-service :security-echo))))
              (ailh-boot:bootstrap-shutdown host)
              (setf host nil)
-             (ap402-assert-clean-services
+             (security-assert-clean-services
               (ailh-boot:bootstrap-host-kernel (getf fixture :host))
               context))
-        (ap402-shutdown-host host)))))
+        (security-shutdown-host host)))))
 
 (test execution-backend-provider-disable-and-fail-closed
   (m24-with-temp-dir (directory)
-    (let* ((profile (ap402-write-profile
-                     directory "ap402-execution.sexp" '(:core-execution)))
+    (let* ((profile (security-write-profile
+                     directory "security-execution.sexp" '(:core-execution)))
            (patch
-             (ap402-write-form
-              directory "ap402-disable-local.sexp"
+             (security-write-form
+              directory "security-disable-local.sexp"
               "(:plugins ((:id :provider/execution-local-process :plugin :provider/execution-local-process :disabled t)))"))
            (host nil))
       (unwind-protect
-           (let* ((fixture (ap402-build-host directory profile (list patch)))
+           (let* ((fixture (security-build-host directory profile (list patch)))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
                   (report (ailh-boot:bootstrap-activate-plugin-tree
@@ -590,7 +590,7 @@
                           services :execution-backend-local-process))))
              (ailh-boot:bootstrap-shutdown host)
              (setf host nil)
-             (ap402-assert-clean-services
+             (security-assert-clean-services
               (ailh-boot:bootstrap-host-kernel (getf fixture :host))
               context))
-        (ap402-shutdown-host host)))))
+        (security-shutdown-host host)))))

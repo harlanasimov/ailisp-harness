@@ -156,9 +156,9 @@
     (is (plusp (length
                 (ailh-services:service-control-error-reason condition))))))
 
-;;; AP5-02 application service facade and adapter split
+;;; application service facade and adapter split
 
-(test ap5-application-service-resolves-host-services-and-adapters
+(test application-service-resolves-host-services-and-adapters
   (let* ((context (make-context))
          (config (make-runtime-config
                   :workspace-root (uiop:getcwd)
@@ -169,7 +169,7 @@
                    :service-registry
                    (make-test-runtime-services context config)))
          (profile (make-headless-profile
-                   :id "ap5-adapter-profile"
+                   :id "adapter-profile"
                    :context context
                    :runtime runtime))
          (host (headless-profile-bootstrap-host profile))
@@ -184,11 +184,11 @@
             :contract-version "1.0"
             :replace t)
            (let* ((service (ailh-services:make-profile-application-service
-                            profile :auth-token "ap5-host-token"))
+                            profile :auth-token "host-token"))
                   (control-host (ailh-services:application-service-host service)))
-             (is (string= "ap5-host-token" captured-token))
+             (is (string= "host-token" captured-token))
              (is (typep control-host 'control-host))
-             (is (string= "ap5-host-token"
+             (is (string= "host-token"
                           (ailh-services:application-service-auth-token service))))
            (let ((memory (ailh-application:application-make-session-backend nil))
                  (file (ailh-application:application-make-session-backend
@@ -196,13 +196,13 @@
              (is (ailh-application:application-session-backend-p memory))
              (is (ailh-application:application-session-backend-p file)))
            (is (ailh-application:application-unknown-session-p
-                (make-condition 'unknown-session :session-id "ap5-missing")))
+                (make-condition 'unknown-session :session-id "missing")))
            (is (not (ailh-application:application-unknown-session-p
                      (make-condition 'simple-error :format-control "not-session")))))
       (ignore-errors (runtime-close (headless-profile-runtime profile)))
       (ignore-errors (ailh-boot:bootstrap-shutdown host)))))
 
-(test ap5-service-ingest-media-attachments-preserves-invalid-argument-errors
+(test service-ingest-media-attachments-preserves-invalid-argument-errors
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (bad-image (merge-pathnames "bad.png" workspace))
@@ -224,9 +224,9 @@
         (is (search "Attachment bad.png rejected:"
                     (ailh-services:cli-error-reason condition)))))))
 
-;;; AP5-03 bootstrap-host entrypoint resolution and public inspect/diagnostics
+;;; bootstrap-host entrypoint resolution and public inspect/diagnostics
 
-(test ap5-bootstrap-host-application-service-inspect-and-diagnostics
+(test bootstrap-host-application-service-inspect-and-diagnostics
   (let* ((profile (load-headless-profile nil
                                         :composition :headless
                                         :session-directory nil))

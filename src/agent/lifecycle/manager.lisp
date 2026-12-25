@@ -39,7 +39,7 @@
                              persistence-service)
   "Create an AGENT-MANAGER.
 
-Stores default to the M33 in-memory persistence implementations. When
+Stores default to the in-memory persistence implementations. When
 PERSISTENCE-SERVICE is supplied its stores are used unless a store argument is
 explicitly provided."
   (when (and persistence-service

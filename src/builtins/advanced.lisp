@@ -1,6 +1,6 @@
 (in-package #:ailh-builtins)
 
-;;; M25.3 advanced execution built-in tools
+;;; Advanced execution built-in tools
 
 (defun %advanced-json-key (key)
   (json-key-to-string key))

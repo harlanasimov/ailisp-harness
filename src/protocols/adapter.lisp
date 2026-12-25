@@ -1,6 +1,6 @@
 (in-package #:ailh-protocols)
 
-;;; In-process adapter over the M16 control host/protocol
+;;; In-process adapter over the control host/protocol
 
 (defun control-method-keyword (method)
   "Normalize a protocol method name into a control protocol keyword."

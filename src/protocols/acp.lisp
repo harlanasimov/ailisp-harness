@@ -25,7 +25,7 @@
    (client-request-counter :initform 0 :accessor %acp-server-client-request-counter)
    (workers :initform '() :accessor %acp-server-workers)
    (closing-p :initform nil :accessor acp-server-closing-p))
-  (:documentation "ACP stdio server over the M16 control host."))
+  (:documentation "ACP stdio server over the control host."))
 
 (defmacro %with-acp-lock ((server) &body body)
   `(with-lock ((%acp-server-mutex ,server))

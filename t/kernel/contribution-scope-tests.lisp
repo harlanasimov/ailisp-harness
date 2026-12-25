@@ -2,7 +2,7 @@
 
 (in-suite :ailh-kernel-v2)
 
-;;; AP1-05: plugin-contribute namespaces and scoped registry resolution
+;;; plugin-contribute namespaces and scoped registry resolution
 
 (test plugin-contribute-wires-tool-prompt-provider-and-skill-registries
   (let* ((kernel (make-kernel))

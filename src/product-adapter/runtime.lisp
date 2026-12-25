@@ -1,6 +1,6 @@
 (in-package #:ailh-product-adapter)
 
-;;; M23 orchestration productization: runtime catalog, tools, jobs, subagents, workflows
+;;; Orchestration product runtime: catalog, tools, jobs, subagents, and workflows
 
 (defparameter +orchestration-runtime-context-key+
   :ailh-orchestration/runtime

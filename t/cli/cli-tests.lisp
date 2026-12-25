@@ -465,16 +465,16 @@
           (when runtime
             (ignore-errors (runtime-close runtime))))))))
 
-;;; AP5-03 bootstrap-host CLI entrypoints and inspect output
+;;; bootstrap-host CLI entrypoints and inspect output
 
-(test ap5-cli-dump-config-shows-effective-tree-and-inspect-commands
+(test cli-dump-config-shows-effective-tree-and-inspect-commands
   (cli-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
-           (profile (merge-pathnames "ap5-inspect.sexp" directory)))
+           (profile (merge-pathnames "inspect.sexp" directory)))
       (ensure-directories-exist workspace)
       (cli-write-profile
        profile
-       (list :id "ap5-cli-inspect"
+       (list :id "cli-inspect"
              :workspace-root (namestring workspace)
              :workspace-directory (namestring workspace)))
       (multiple-value-bind (code output error)
@@ -514,7 +514,7 @@
                 "inspect ~A output missing ~A"
                 (first entry) (second entry))))))))
 
-(test ap5-cli-run-chat-and-serve-entrypoints-use-bootstrap-host
+(test cli-run-chat-and-serve-entrypoints-use-bootstrap-host
   (cli-with-temp-dir (workspace)
     (let* ((provider (make-fake-provider
                       :id :fake
@@ -540,10 +540,10 @@
              (let* ((ping
                       (ailh-control:encode-control-message
                        (ailh-control:make-control-request
-                        :ping :token "ap5-serve-token" :id "ap5-ping")))
+                        :ping :token "serve-token" :id "ping")))
                     (input (make-string-input-stream (format nil "~A~%" ping))))
                (multiple-value-bind (code output error)
-                   (m21-cli-run '("serve" "--auth-token" "ap5-serve-token")
+                   (m21-cli-run '("serve" "--auth-token" "serve-token")
                                 :profile profile
                                 :input input)
                  (is (zerop code) "serve control failed: ~A" error)

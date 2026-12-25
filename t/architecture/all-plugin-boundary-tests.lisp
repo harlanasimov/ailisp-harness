@@ -337,7 +337,6 @@
       (is (search "**Preserved**" matrix))
       (is (search "**Current composition**" matrix))
       (is (search "**Versioned breaking change**" matrix))
-      (is (not (search "AP0-04" matrix)))
       (is (search "all-plugin-compatibility-matrix.md" architecture))
       (is (search "all-plugin-compatibility-matrix.md" developer)))))
 

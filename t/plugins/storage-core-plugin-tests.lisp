@@ -2,16 +2,16 @@
 
 (in-suite :ailh-storage-plugins)
 
-(defun ap401-session-events ()
+(defun storage-session-events ()
   (list
    (make-turn-start-event :turn 1)
-   (make-message-event :message (make-user-message "ap401 prompt")
+   (make-message-event :message (make-user-message "storage prompt")
                        :delivery :normal :turn 1)
-   (make-message-event :message (make-assistant-message "ap401 answer")
+   (make-message-event :message (make-assistant-message "storage answer")
                        :delivery :normal :turn 1 :step 1)
    (make-turn-end-event :turn 1 :status :ok :stop-reason :completed)))
 
-(defun ap401-build-host (directory profile &optional patches)
+(defun storage-build-host (directory profile &optional patches)
   (let* ((resolved
            (ailh-boot:compose-bootstrap-profile
             :profile-path profile
@@ -30,27 +30,27 @@
                  :context context
                  :profile-plugin-tree tree))))
 
-(defun ap401-shutdown-host (host)
+(defun storage-shutdown-host (host)
   (when host
     (handler-case
         (ailh-boot:bootstrap-shutdown host)
       (error () nil))))
 
-(defun ap401-write-profile (directory name bundles)
+(defun storage-write-profile (directory name bundles)
   (let ((path (merge-pathnames name directory)))
     (m24-write-file
      path
      (format nil "(:id ~S :plugin-bundles ~S)~%" name bundles))
     path))
 
-(defun ap401-write-form (directory name text)
+(defun storage-write-form (directory name text)
   (let ((path (merge-pathnames name directory)))
     (m24-write-file path text)
     path))
 
-(defun ap401-file-provider-patch (directory)
-  (ap401-write-form
-   directory "ap401-file-providers.sexp"
+(defun storage-file-provider-patch (directory)
+  (storage-write-form
+   directory "storage-file-providers.sexp"
    (format nil "(:plugins ((:id :provider/content-memory :plugin :provider/content-file :replace t :config (:directory ~S)) (:id :provider/attachment-memory :plugin :provider/attachment-file :replace t :config (:directory ~S)) (:id :provider/session-memory :plugin :provider/session-file :replace t :config (:directory ~S)) (:id :provider/persistence-memory :plugin :provider/persistence-file :replace t :config (:directory ~S))))~%"
            (namestring (merge-pathnames "content/" directory))
            (namestring (merge-pathnames "attachments/" directory))
@@ -134,10 +134,10 @@
 
 (test storage-core-plugins-memory-services-lifecycle-and-operations
   (m24-with-temp-dir (directory)
-    (let* ((profile (ap401-write-profile directory "ap401-memory.sexp" '(:core-base)))
+    (let* ((profile (storage-write-profile directory "storage-memory.sexp" '(:core-base)))
            (host nil))
       (unwind-protect
-           (let* ((fixture (ap401-build-host directory profile))
+           (let* ((fixture (storage-build-host directory profile))
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
@@ -187,10 +187,10 @@
                        (getf (ailh-session:session-service-report
                               session-service)
                              :backend-kind)))
-               (let ((artifact (content-store-put content "ap401 artifact"
+               (let ((artifact (content-store-put content "storage artifact"
                                                   :kind :artifact)))
                  (is (content-store-exists-p content artifact))
-                 (is (string= "ap401 artifact" (content-store-get content artifact)))
+                 (is (string= "storage artifact" (content-store-get content artifact)))
                  (is (content-store-delete content artifact))
                  (is (not (content-store-exists-p content artifact))))
                (let* ((bytes (make-array 3 :element-type '(unsigned-byte 8)
@@ -206,49 +206,49 @@
                                 :count))))
                (let ((handle
                        (ailh-session:session-service-open-handle
-                        session-service "ap401-session"
+                        session-service "storage-session"
                         :mode :write
-                        :metadata (list :title "AP4-01 session")
+                        :metadata (list :title "Storage session")
                         :recover nil)))
                  (unwind-protect
                       (progn
                         (session-handle-append-events
-                         handle (ap401-session-events))
+                         handle (storage-session-events))
                         (session-handle-flush handle))
                    (session-handle-close handle)))
-               (is (equal '("ap401-session")
+               (is (equal '("storage-session")
                           (mapcar (lambda (entry) (getf entry :id))
                                   (ailh-session:session-service-query
-                                   session-service :id "ap401-session"))))
+                                   session-service :id "storage-session"))))
                (let ((projection
                        (ailh-session:session-service-project
-                        session-service "ap401-session")))
+                        session-service "storage-session")))
                  (is (= 2 (getf projection :message-count))))
                (let* ((replay
                         (ailh-session:session-service-replay-log
-                         session-service "ap401-session"))
+                         session-service "storage-session"))
                       (export-data
                         (ailh-session:session-service-export-data
-                         session-service "ap401-session"))
+                         session-service "storage-session"))
                       (markdown
                         (ailh-session:session-service-export-markdown
-                         session-service "ap401-session")))
+                         session-service "storage-session")))
                  (is (= 2 (conversation-length
                            (session-log-replay-conversation replay))))
-                 (is (string= "ap401-session" (getf export-data :id)))
+                 (is (string= "storage-session" (getf export-data :id)))
                  (is (= 4 (getf export-data :event-count)))
-                 (is (search "AP4-01 session" markdown)))
+                 (is (search "Storage session" markdown)))
                (let ((fork (ailh-session:session-service-fork
                             session-service
-                            "ap401-session"
-                            "ap401-session-fork"
+                            "storage-session"
+                            "storage-session-fork"
                             :cut-sequence 2
                             :metadata (list :note "forked"))))
                  (unwind-protect
                       (progn
-                        (is (string= "ap401-session-fork"
+                        (is (string= "storage-session-fork"
                                      (session-handle-id fork)))
-                        (is (equal (list :forked-from "ap401-session"
+                        (is (equal (list :forked-from "storage-session"
                                          :fork-sequence 2)
                                    (session-lineage fork))))
                    (session-handle-close fork)))
@@ -257,24 +257,24 @@
                  (repository-save
                   repository
                   (make-persistent-record
-                   :id "ap401-record" :kind :task
-                   :payload (list :status :pending :title "ap401")))
-                 (is (repository-exists-p repository "ap401-record"))
-                 (is (equal '(:status :pending :title "ap401")
+                   :id "storage-record" :kind :task
+                   :payload (list :status :pending :title "storage")))
+                 (is (repository-exists-p repository "storage-record"))
+                 (is (equal '(:status :pending :title "storage")
                             (persistent-record-payload
-                             (repository-get repository "ap401-record")))))
+                             (repository-get repository "storage-record")))))
                (let ((checkpoint
                        (create-checkpoint
                         (ailh-persistence:persistence-service-checkpoint-store persistence)
-                        (list :run-id "ap401-run" :event-position 1
+                        (list :run-id "storage-run" :event-position 1
                               :payload (list :step 1))
-                        :reason "ap401 checkpoint")))
+                        :reason "storage checkpoint")))
                  (is (not (null checkpoint)))
-                 (is (equal "ap401-run" (checkpoint-run-id checkpoint))))
-               (is (ap304-diagnostics-data-p sink :service-id :content-store))
-               (is (ap304-diagnostics-data-p sink :service-id :attachment-store))
-               (is (ap304-diagnostics-data-p sink :service-id :session-persistence))
-               (is (ap304-diagnostics-data-p sink :service-id :persistence-service))
+                 (is (equal "storage-run" (checkpoint-run-id checkpoint))))
+               (is (replacement-diagnostics-data-p sink :service-id :content-store))
+               (is (replacement-diagnostics-data-p sink :service-id :attachment-store))
+               (is (replacement-diagnostics-data-p sink :service-id :session-persistence))
+               (is (replacement-diagnostics-data-p sink :service-id :persistence-service))
                (let ((health (ailh-boot:bootstrap-host-health host)))
                  (is (getf health :ok))
                  (dolist (plugin-health
@@ -306,20 +306,20 @@
                          context
                          +persistence-service-context-key+)))
                ))
-        (ap401-shutdown-host host)))))
+        (storage-shutdown-host host)))))
 
 (test storage-profile-patch-selects-file-providers-and-persists-data
   (m24-with-temp-dir (directory)
     (let* ((profile
-             (ap401-write-profile directory "ap401-file.sexp"
+             (storage-write-profile directory "storage-file.sexp"
                                   '(:core-base)))
-           (patch (ap401-file-provider-patch directory))
+           (patch (storage-file-provider-patch directory))
            (host nil)
            (artifact-id nil)
            (attachment-id nil))
       (unwind-protect
            (progn
-             (let* ((fixture (ap401-build-host directory profile (list patch)))
+             (let* ((fixture (storage-build-host directory profile (list patch)))
                     (context (getf fixture :context))
                     (host (setf host (getf fixture :host)))
                     (report
@@ -379,20 +379,20 @@
                    (setf attachment-id (attachment-id attachment)))
                  (let ((handle
                          (ailh-session:session-service-open-handle
-                          session-service "ap401-persisted"
+                          session-service "storage-persisted"
                           :mode :write
                           :metadata (list :title "Persisted session")
                           :recover nil)))
                    (unwind-protect
                         (progn
                           (session-handle-append-events
-                           handle (ap401-session-events))
+                           handle (storage-session-events))
                           (session-handle-flush handle))
                      (session-handle-close handle)))
                  (repository-save
                   (persistence-service-state-repository persistence)
                   (make-persistent-record
-                   :id "ap401-persisted-record" :kind :task
+                   :id "storage-persisted-record" :kind :task
                    :payload (list :status :pending :title "persisted")))
                  (is (eq content
                          (context-get context
@@ -423,7 +423,7 @@
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil))
              ;; Reopen a fresh host against the same file-backed providers.
-             (let* ((fixture (ap401-build-host directory profile (list patch)))
+             (let* ((fixture (storage-build-host directory profile (list patch)))
                     (context (getf fixture :context))
                     (host (setf host (getf fixture :host)))
                     (kernel (ailh-boot:bootstrap-host-kernel host)))
@@ -440,30 +440,30 @@
                  (is (string= "persisted content"
                               (content-store-get content artifact-id)))
                  (is (attachment-store-exists-p attachments attachment-id))
-                 (is (equal '("ap401-persisted")
+                 (is (equal '("storage-persisted")
                             (mapcar (lambda (entry) (getf entry :id))
                                     (ailh-session:session-service-query
-                                     session-service :id "ap401-persisted"))))
+                                     session-service :id "storage-persisted"))))
                  (is (equal "Persisted session"
                             (getf (first (ailh-session:session-service-query
-                                          session-service :id "ap401-persisted"))
+                                          session-service :id "storage-persisted"))
                                   :title)))
                  (is (repository-exists-p
                       (persistence-service-state-repository persistence)
-                      "ap401-persisted-record")))
+                      "storage-persisted-record")))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
-               (ap304-assert-clean-services kernel context)))
-        (ap401-shutdown-host host)))))
+               (replacement-assert-clean-services kernel context)))
+        (storage-shutdown-host host)))))
 
 (test storage-disabled-backend-provider-fails-closed-with-cleanup
   (m24-with-temp-dir (directory)
-    (let* ((profile (ap401-write-profile directory "ap401-disabled.sexp"
+    (let* ((profile (storage-write-profile directory "storage-disabled.sexp"
                                         '(:core-storage)))
-           (patch (ap401-write-form
-                   directory "ap401-disable-content-provider.sexp"
+           (patch (storage-write-form
+                   directory "storage-disable-content-provider.sexp"
                    "(:plugins ((:id :provider/content-memory :disabled t)))"))
-           (fixture (ap401-build-host directory profile (list patch)))
+           (fixture (storage-build-host directory profile (list patch)))
            (context (getf fixture :context))
            (host (getf fixture :host))
            (condition-seen nil))
@@ -492,5 +492,5 @@
                (is (null (service-registry-find
                           (kernel-service-registry kernel)
                           :content-store-backend)))
-               (ap304-assert-clean-services kernel context)))
-        (ap401-shutdown-host host)))))
+               (replacement-assert-clean-services kernel context)))
+        (storage-shutdown-host host)))))

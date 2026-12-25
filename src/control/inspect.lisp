@@ -156,7 +156,7 @@ NIL. Selecting an unknown kernel signals UNKNOWN-CONTROL-ENTRY."
   "Return scoped contribution summaries for a registered kernel."
   (copy-tree (getf (kernel-data plane kernel-id) :scoped-contributions)))
 
-;;; Configuration, service, and transaction data (M14)
+;;; Configuration, service, and transaction data
 
 (defun kernel-config-data (&optional plane kernel-id)
   "Return the configuration protocol view for a registered kernel.
