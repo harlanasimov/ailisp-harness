@@ -31,6 +31,8 @@
 (defclass subagent-manager ()
   ((providers :initarg :providers :reader subagent-manager-providers)
    (backend :initarg :backend :reader subagent-manager-backend)
+   (agent-loop :initarg :agent-loop :initform nil
+               :reader subagent-manager-agent-loop)
    (max-active-subagents :initarg :max-active-subagents
                          :reader subagent-manager-max-active-subagents)
    (max-depth :initarg :max-depth
@@ -44,15 +46,18 @@
    (handles :initform (make-hash-table :test #'equal))
    (by-session :initform (make-hash-table :test #'equal))
    (order :initform '()))
-  (:documentation "Named subagent runtime with provider registry, limits, async handles, and durable sessions."))
+  (:documentation "Named subagent runtime with provider registry, execution loop, limits, async handles, and durable sessions."))
 
 (defun make-subagent-manager (&key providers backend (max-active-subagents 4)
-                                    (max-depth 2) default-context default-scope)
+                                    (max-depth 2) default-context default-scope
+                                    (agent-loop nil agent-loop-supplied-p))
   "Create a managed subagent runtime.
 
 PROVIDERS is an optional provider list; when NIL, local :LOCAL and :FORK
 providers are registered. BACKEND defaults to a fresh memory session backend.
-MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
+AGENT-LOOP supplies the execution loop; when omitted the default AGENT-LOOP
+implementation is used. MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child
+count and nesting depth."
   (unless (and (integerp max-active-subagents) (plusp max-active-subagents))
     (error 'invalid-subagent
            :reason (format nil "Max active subagents must be a positive integer, got ~S."
@@ -61,6 +66,10 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
     (error 'invalid-subagent
            :reason (format nil "Max depth must be a non-negative integer, got ~S."
                            max-depth)))
+  (when (and agent-loop-supplied-p (not (typep agent-loop 'agent-loop)))
+    (error 'invalid-subagent
+           :reason (format nil "Agent loop must be an AGENT-LOOP, got ~S."
+                           agent-loop)))
   (when (and default-scope
              (not (and (typep default-scope 'scope)
                        (not (scope-disposed-p default-scope)))))
@@ -68,7 +77,9 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
            :reason (format nil "Default scope must be a live SCOPE, got ~S."
                            default-scope)))
   (let* ((registry (make-subagent-provider-registry :providers providers))
-         (effective-registry registry))
+         (effective-registry registry)
+         (effective-agent-loop
+           (if agent-loop-supplied-p agent-loop (make-default-agent-loop))))
     (when (null providers)
       (subagent-provider-register
        effective-registry (make-local-subagent-provider :id :local :fork-p nil))
@@ -77,10 +88,19 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
     (make-instance 'subagent-manager
                    :providers effective-registry
                    :backend (or backend (make-memory-session-backend))
+                   :agent-loop effective-agent-loop
                    :max-active-subagents max-active-subagents
                    :max-depth max-depth
                    :default-context default-context
                    :default-scope default-scope)))
+
+(defun %require-subagent-agent-loop (manager)
+  (let ((loop (subagent-manager-agent-loop manager)))
+    (unless (typep loop 'agent-loop)
+      (error 'invalid-subagent-execution
+             :reason (format nil "Subagent manager requires an AGENT-LOOP, got ~S."
+                             loop)))
+    loop))
 
 (defun subagent-manager-register-provider (manager provider)
   "Register PROVIDER in MANAGER's named provider registry and return it."
@@ -180,6 +200,7 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
                                      scope session-id metadata forked-from)
   (check-type manager subagent-manager)
   (check-type spec subagent)
+  (%require-subagent-agent-loop manager)
   (unless (and (stringp name) (plusp (length name)))
     (error 'invalid-subagent
            :reason (format nil "Managed subagent name must be a non-empty string, got ~S."
@@ -241,9 +262,8 @@ MAX-ACTIVE-SUBAGENTS and MAX-DEPTH bound active child count and nesting depth."
                             :metadata metadata
                             :parent-context effective-context
                             :context-factory
-                            (if context-factory
-                                (%normalize-context-factory context-factory)
-                                #'%default-subagent-context-factory)
+                            (when context-factory
+                              (%normalize-context-factory context-factory))
                             :scope effective-scope)))
       (setf (managed-subagent-session-handle handle)
             (subagent-provider-open-session provider manager handle))

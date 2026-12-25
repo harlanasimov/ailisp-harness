@@ -217,9 +217,6 @@
       "src/tools/pipeline.lisp")
     ("MAKE-ADVANCED-EXECUTION"
       "src/execution/adapters/plugin.lisp")
-    ("MAKE-AGENT"
-      "src/orchestration/subagent-local-provider.lisp"
-      "src/orchestration/subagent.lisp")
     ("MAKE-AGENT-MANAGER"
       "src/agent/lifecycle/plugin.lisp")
     ("MAKE-AGENT-REGISTRY"
@@ -289,8 +286,7 @@
       "src/llm/plugin.lisp"
       "src/llm/provider.lisp"
       "src/llm/providers/config.lisp"
-      "src/llm/routing.lisp"
-      "src/orchestration/subagent.lisp")
+      "src/llm/routing.lisp")
     ("MAKE-RUNTIME-CONFIG"
       "src/runtime/runtime.lisp"
       "src/services/host-composition.lisp")
@@ -308,8 +304,6 @@
     ("MAKE-TOOL-EXECUTOR"
       "src/tools/plugin.lisp")
     ("MAKE-TOOL-REGISTRY"
-      "src/orchestration/subagent-local-provider.lisp"
-      "src/orchestration/subagent.lisp"
       "src/tools/plugin.lisp"
       "src/tools/registry.lisp"))
   "Replaceable core component constructors mapped to reviewed source sites.")
@@ -362,7 +356,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 73 (length actual)))
+    (is (= 68 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

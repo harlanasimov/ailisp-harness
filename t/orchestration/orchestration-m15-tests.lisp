@@ -686,3 +686,123 @@
       (is (equal '(:ok :ok)
                  (mapcar #'workflow-step-result-status
                          (workflow-run-result-step-results resumed)))))))
+
+(defclass m15-test-custom-tool-registry (tool-registry)
+  ((scoped-count :initform 0
+                 :accessor m15-test-tool-registry-scoped-count)))
+
+(defmethod tool-registry-for-scope
+    ((registry m15-test-custom-tool-registry) scope)
+  (let ((result (make-instance 'm15-test-custom-tool-registry :scope scope)))
+    (dolist (definition
+             (tool-registry-definitions registry :include-scoped-p nil))
+      (tool-registry-register result definition))
+    (incf (m15-test-tool-registry-scoped-count registry))
+    result))
+
+(defclass m15-test-custom-provider-registry (provider-registry)
+  ((scoped-count :initform 0
+                 :accessor m15-test-provider-registry-scoped-count)))
+
+(defmethod provider-registry-for-scope
+    ((registry m15-test-custom-provider-registry) scope)
+  (let ((result (make-instance 'm15-test-custom-provider-registry :scope scope)))
+    (dolist (provider (provider-registry-providers registry))
+      (provider-registry-register result provider))
+    (incf (m15-test-provider-registry-scoped-count registry))
+    result))
+
+(defclass m15-test-mock-runtime ()
+  ()
+  (:documentation "Protocol-only runtime for managed subagent loop tests."))
+
+(defmethod agent-runtime-run ((runtime m15-test-mock-runtime)
+                              &key max-turns hooks cancellation-token
+                                (initial-turn 1))
+  (declare (ignore runtime max-turns hooks cancellation-token initial-turn))
+  :mock-protocol-result)
+
+(defclass m15-test-mock-agent-loop (ailh-agent:agent-loop)
+  ((build-calls :initform '()
+                :accessor m15-test-mock-agent-loop-build-calls)
+   (run-calls :initform '()
+              :accessor m15-test-mock-agent-loop-run-calls)
+   (last-scope-tool :initform nil
+                    :accessor m15-test-mock-agent-loop-last-scope-tool)))
+
+(defmethod ailh-agent:agent-loop-build-runtime
+    ((loop m15-test-mock-agent-loop) &rest arguments)
+  (push (copy-list arguments)
+        (m15-test-mock-agent-loop-build-calls loop))
+  (setf (m15-test-mock-agent-loop-last-scope-tool loop)
+        (tool-registry-find (getf arguments :tool-registry) :scope-tool))
+  (make-instance 'm15-test-mock-runtime))
+
+(defmethod ailh-agent:agent-loop-run
+    ((loop m15-test-mock-agent-loop) runtime
+     &key max-turns hooks cancellation-token (initial-turn 1))
+  (declare (ignore runtime hooks cancellation-token initial-turn))
+  (push (list :max-turns max-turns)
+        (m15-test-mock-agent-loop-run-calls loop))
+  (make-instance 'agent-run-result
+                 :stop-reason :completed
+                 :turns 1
+                 :final-message (make-assistant-message "mock loop output")
+                 :last-response :mock-response))
+
+(test m15-managed-subagent-uses-injected-agent-loop-and-scoped-registries
+  (let* ((provider (make-fake-provider :id :fake :responses (list "unused")))
+         (context (make-context))
+         (provider-registry (make-instance 'm15-test-custom-provider-registry))
+         (surface (make-scope :name :managed-surface))
+         (local-tool (make-tool-definition :id :local-tool
+                                           :description "Local tool."))
+         (scope-tool (make-tool-definition :id :scope-tool
+                                           :description "Scoped tool."))
+         (tool-registry (make-instance 'm15-test-custom-tool-registry))
+         (loop (make-instance 'm15-test-mock-agent-loop))
+         (manager (make-subagent-manager
+                   :agent-loop loop
+                   :max-active-subagents 2
+                   :max-depth 1))
+         (spec (make-standalone-subagent
+                :id :worker
+                :provider-id :fake
+                :model "test-model"
+                :scope surface
+                :tool-registry tool-registry
+                :tool-executor (orchestration-test-echo-executor)
+                :max-turns 2)))
+    (provider-registry-register provider-registry provider)
+    (install-provider-registry context provider-registry)
+    (tool-registry-register tool-registry local-tool)
+    (scope-register surface :tool :scope-tool scope-tool)
+    (unwind-protect
+         (let* ((handle (subagent-manager-spawn manager "worker" "work" spec
+                                                :parent-context context))
+                (result (subagent-wait handle))
+                (build-args
+                  (first (m15-test-mock-agent-loop-build-calls loop)))
+                (run-scope (getf build-args :scope))
+                (effective-registry (getf build-args :tool-registry))
+                (child-registry
+                  (context-provider-registry
+                   (subagent-run-result-context result))))
+           (is (eq :ok (subagent-run-result-status result)))
+           (is (string= "mock loop output"
+                        (subagent-run-result-output result)))
+           (is (typep (subagent-run-result-agent result)
+                      'm15-test-mock-runtime))
+           (is (= 1 (length (m15-test-mock-agent-loop-run-calls loop))))
+           (is (eq surface (scope-parent run-scope)))
+           (is (= 1 (m15-test-tool-registry-scoped-count tool-registry)))
+           (is (typep effective-registry 'm15-test-custom-tool-registry))
+           (is (eq run-scope (tool-registry-scope effective-registry)))
+           (is (eq local-tool
+                   (tool-registry-find effective-registry :local-tool)))
+           (is (eq scope-tool
+                   (m15-test-mock-agent-loop-last-scope-tool loop)))
+           (is (= 1 (m15-test-provider-registry-scoped-count provider-registry)))
+           (is (typep child-registry 'm15-test-custom-provider-registry))
+           (is (eq run-scope (provider-registry-scope child-registry))))
+      (scope-dispose surface :signal-errors nil))))

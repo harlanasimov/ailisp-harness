@@ -480,7 +480,11 @@ managed/fork subagents, durable records, and `:core/orchestration-scheduler`/
 `:core/subagent-manager` plugins; `ailh-product-adapter` contributes the
 `:core/orchestration` product runtime and tools as the reviewed host/application
 core-plugin exception. All orchestration services resolve skills, workflow,
-agent, model, security, and tool services through the kernel.
+agent, model, security, and tool services through the kernel. The subagent
+manager resolves the required `:agent-loop` service to build and run subagent
+runtimes, and creates scoped tool/provider registries through
+`tool-registry-for-scope`/`provider-registry-for-scope` so custom registry
+implementations remain effective.
 
 ### Security, execution, observability, and persistence boundaries
 

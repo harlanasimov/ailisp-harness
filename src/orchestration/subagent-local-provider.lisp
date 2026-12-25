@@ -29,15 +29,18 @@
                                :metadata metadata
                                :recover nil)))))
 
-(defun %managed-subagent-context (handle spec)
+(defun %managed-subagent-context (handle spec &optional scope)
   (let ((factory (%managed-subagent-context-factory handle))
         (parent (%managed-subagent-parent-context handle)))
-    (funcall factory parent spec)))
+    (if factory
+        (funcall factory parent spec)
+        (%default-subagent-context-factory parent spec scope))))
 
 (defmethod subagent-provider-run ((provider local-subagent-provider)
                                   manager handle)
   (declare (ignore provider))
-  (let* ((spec (managed-subagent-spec handle))
+  (let* ((agent-loop (%require-subagent-agent-loop manager))
+         (spec (managed-subagent-spec handle))
          (task (managed-subagent-task handle))
          (session-handle (managed-subagent-session-handle handle))
          (log (session-handle-log session-handle))
@@ -59,7 +62,7 @@
                   log
                   (make-message-event :message (make-system-message system-prompt)
                                       :delivery :normal)))
-               (setf context (%managed-subagent-context handle spec))
+               (setf context (%managed-subagent-context handle spec effective-scope))
                (unless (typep context 'context)
                  (error 'invalid-subagent-execution
                         :reason (format nil "Subagent context factory returned ~S, not a CONTEXT."
@@ -69,28 +72,15 @@
                                     :inner (subagent-tool-executor spec)
                                     :max-tool-calls (subagent-max-tool-calls spec)))
                (let* ((tool-registry
-                        (if effective-scope
-                            (make-tool-registry
-                             :definitions (tool-registry-definitions
-                                           (subagent-tool-registry spec))
-                             :scope effective-scope)
-                            (subagent-tool-registry spec)))
+                        (%subagent-tool-registry-for-scope spec effective-scope))
                       (effective-agent
-                        (make-agent
-                         :context context
-                         :provider-id (subagent-provider-id spec)
-                         :model (subagent-model spec)
+                        (%build-subagent-runtime
+                         agent-loop context spec effective-scope
+                         tool-registry budgeted log
                          :system-prompt (if has-history-p nil system-prompt)
-                         :scope effective-scope
-                         :tool-registry tool-registry
-                         :tool-executor budgeted
                          :max-turns (subagent-max-turns spec)
-                         :temperature (subagent-temperature spec)
-                         :max-tokens (subagent-max-tokens spec)
-                         :retry-policy (subagent-retry-policy spec)
-                         :timeout (subagent-timeout spec)
-                         :event-log log
-                         :checkpoint-function (make-session-checkpoint-function session-handle))))
+                         :checkpoint-function
+                         (make-session-checkpoint-function session-handle))))
                  (setf agent effective-agent
                        (managed-subagent-agent handle) effective-agent)
                  (%append-extension
@@ -103,10 +93,10 @@
                         :task task)
                   :source "subagent-manager"
                   :flush t)
-                 (conversation-append-message (agent-conversation effective-agent)
-                                              (make-user-message task))
-                 (let* ((run-result (run-agent effective-agent
-                                               :cancellation-token token))
+                 (%append-subagent-message log (make-user-message task))
+                 (let* ((run-result (agent-loop-run agent-loop effective-agent
+                                                    :max-turns (subagent-max-turns spec)
+                                                    :cancellation-token token))
                         (stop-reason (agent-run-result-stop-reason run-result))
                         (final-message (agent-run-result-final-message run-result))
                         (output (if final-message (message-content final-message) ""))

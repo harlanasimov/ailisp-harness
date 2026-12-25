@@ -107,6 +107,7 @@
                        :core/execution-service
                        :core/tool-registry
                        :core/tool-executor
+                       :core/agent-loop
                        :core/skills
                        :core/workflow
                        :core/orchestration-scheduler

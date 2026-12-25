@@ -106,6 +106,11 @@
     (is (equal '((:id :session-persistence :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-optional-service-injections
                 subagents)))
+    (is (equal '((:id :agent-loop :contract-version "1.0"))
+               (ailh-kernel:plugin-descriptor-required-service-injections
+                subagents)))
+    (is (equal '(:core/agent-loop)
+               (ailh-kernel:plugin-descriptor-depends-on subagents)))
     (is (equal '(:session-persistence)
                (ailh-kernel:plugin-descriptor-permissions subagents)))
     (is (string= "ailh-product-adapter"
@@ -178,6 +183,12 @@
        :scheduler 42))
     (signals invalid-subagent
       (ailh-orchestration:make-subagent-manager-core-plugin :manager 42))
+    (signals invalid-subagent
+      (ailh-orchestration:make-subagent-manager-core-plugin :agent-loop 42))
+    (signals invalid-subagent
+      (make-subagent-manager :agent-loop 42))
+    (signals invalid-subagent
+      (make-subagent-manager :agent-loop nil))
     (signals ailh-orchestration:orchestration-error
       (ailh-product-adapter:make-orchestration-runtime-core-plugin :runtime 42))))
 
@@ -553,3 +564,109 @@
                (setf host nil)))
         (when runtime (ignore-errors (runtime-close runtime)))
         (orchestration-shutdown-host host)))))
+
+(defclass orchestration-plugin-test-mock-runtime ()
+  ()
+  (:documentation "Protocol-only runtime for subagent manager plugin tests."))
+
+(defmethod agent-runtime-run ((runtime orchestration-plugin-test-mock-runtime)
+                              &key max-turns hooks cancellation-token
+                                (initial-turn 1))
+  (declare (ignore runtime max-turns hooks cancellation-token initial-turn))
+  :mock-protocol-result)
+
+(defclass orchestration-plugin-test-mock-agent-loop (ailh-agent:agent-loop)
+  ((build-calls :initform '()
+                :accessor orchestration-plugin-test-build-calls)
+   (run-calls :initform '()
+              :accessor orchestration-plugin-test-run-calls)))
+
+(defmethod ailh-agent:agent-loop-build-runtime
+    ((loop orchestration-plugin-test-mock-agent-loop) &rest arguments)
+  (push (copy-list arguments) (orchestration-plugin-test-build-calls loop))
+  (make-instance 'orchestration-plugin-test-mock-runtime))
+
+(defmethod ailh-agent:agent-loop-run
+    ((loop orchestration-plugin-test-mock-agent-loop) runtime
+     &key max-turns hooks cancellation-token (initial-turn 1))
+  (declare (ignore runtime hooks cancellation-token initial-turn))
+  (push (list :max-turns max-turns) (orchestration-plugin-test-run-calls loop))
+  (make-instance 'agent-run-result
+                 :stop-reason :completed
+                 :turns 1
+                 :final-message (make-assistant-message "plugin mock output")
+                 :last-response :mock-response))
+
+(test orchestration-subagent-manager-resolves-agent-loop-service-and-fails-closed
+  ;; Missing :agent-loop service leaves the plugin waiting without publishing
+  ;; a subagent manager.
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context))
+         (plugin (ailh-orchestration:make-subagent-manager-core-plugin)))
+    (unwind-protect
+         (progn
+           (ailh-kernel:kernel-register-plugin kernel plugin)
+           (ailh-kernel:kernel-start kernel)
+           (is (eq :waiting (ailh-kernel:plugin-status plugin)))
+           (is (null (ailh-kernel:service-registry-find
+                      (ailh-kernel:kernel-service-registry kernel)
+                      :subagent-manager)))
+           (is (not (context-has-p
+                     context
+                     ailh-orchestration:+subagent-manager-context-key+))))
+      (ignore-errors (ailh-kernel:kernel-stop kernel))))
+  ;; A malformed :agent-loop service fails closed during plugin startup.
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context))
+         (plugin (ailh-orchestration:make-subagent-manager-core-plugin)))
+    (unwind-protect
+         (progn
+           (ailh-kernel:service-registry-register
+            (ailh-kernel:kernel-service-registry kernel)
+            :agent-loop
+            :value 42
+            :contract-version "1.0")
+           (ailh-kernel:kernel-register-plugin kernel plugin)
+           (signals invalid-subagent (ailh-kernel:kernel-start kernel))
+           (is (null (ailh-kernel:service-registry-find
+                      (ailh-kernel:kernel-service-registry kernel)
+                      :subagent-manager))))
+      (ignore-errors (ailh-kernel:kernel-stop kernel))))
+  ;; The resolved :agent-loop service is injected into the manager and drives
+  ;; managed subagent execution.
+  (let* ((context (make-context))
+         (sink (make-recording-diagnostics))
+         (kernel (make-kernel :context context))
+         (mock-loop (make-instance 'orchestration-plugin-test-mock-agent-loop))
+         (loop-plugin
+           (ailh-agent:make-agent-loop-core-plugin :loop mock-loop))
+         (subagent-plugin
+           (ailh-orchestration:make-subagent-manager-core-plugin)))
+    (context-set context +diagnostics-context-key+ sink)
+    (unwind-protect
+         (progn
+           (ailh-kernel:kernel-register-plugin kernel loop-plugin)
+           (ailh-kernel:kernel-register-plugin kernel subagent-plugin)
+           (ailh-kernel:kernel-start kernel)
+           (let* ((services (ailh-kernel:kernel-service-registry kernel))
+                  (manager (ailh-kernel:service-registry-resolve
+                            services :subagent-manager)))
+             (is (eq mock-loop
+                     (ailh-orchestration::subagent-manager-agent-loop
+                      manager)))
+             (let* ((spec (make-standalone-subagent
+                           :id :worker
+                           :provider-id :fake
+                           :model "test-model"))
+                    (handle (subagent-manager-spawn
+                             manager "worker" "work" spec
+                             :parent-context context))
+                    (result (subagent-wait handle)))
+               (is (eq :ok (subagent-run-result-status result)))
+               (is (string= "plugin mock output"
+                            (subagent-run-result-output result)))
+               (is (= 1 (length (orchestration-plugin-test-build-calls
+                                 mock-loop))))
+               (is (= 1 (length (orchestration-plugin-test-run-calls
+                                 mock-loop)))))))
+      (ignore-errors (ailh-kernel:kernel-stop kernel)))))

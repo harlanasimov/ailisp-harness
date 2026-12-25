@@ -971,3 +971,171 @@
   (is (null (run-subagent-tasks (make-context)
                                 (make-standalone-subagent :id :x :provider-id :fake :model "m")
                                 '()))))
+
+(defclass orchestration-test-custom-tool-registry (tool-registry)
+  ((scoped-count :initform 0
+                 :accessor orchestration-test-tool-registry-scoped-count)
+   (last-scoped :initform nil
+                :accessor orchestration-test-tool-registry-last-scoped)))
+
+(defmethod tool-registry-for-scope
+    ((registry orchestration-test-custom-tool-registry) scope)
+  (let ((result (make-instance 'orchestration-test-custom-tool-registry
+                               :scope scope)))
+    (dolist (definition
+             (tool-registry-definitions registry :include-scoped-p nil))
+      (tool-registry-register result definition))
+    (incf (orchestration-test-tool-registry-scoped-count registry))
+    (setf (orchestration-test-tool-registry-last-scoped registry) result)
+    result))
+
+(defclass orchestration-test-custom-provider-registry (provider-registry)
+  ((scoped-count :initform 0
+                 :accessor orchestration-test-provider-registry-scoped-count)
+   (last-scoped :initform nil
+                :accessor orchestration-test-provider-registry-last-scoped)))
+
+(defmethod provider-registry-for-scope
+    ((registry orchestration-test-custom-provider-registry) scope)
+  (let ((result (make-instance 'orchestration-test-custom-provider-registry
+                               :scope scope)))
+    (dolist (provider (provider-registry-providers registry))
+      (provider-registry-register result provider))
+    (incf (orchestration-test-provider-registry-scoped-count registry))
+    (setf (orchestration-test-provider-registry-last-scoped registry) result)
+    result))
+
+(defclass orchestration-test-mock-runtime ()
+  ((run-calls :initform '()
+              :accessor orchestration-test-mock-runtime-run-calls))
+  (:documentation "Protocol-only runtime for subagent loop delegation tests."))
+
+(defmethod agent-runtime-run ((runtime orchestration-test-mock-runtime)
+                              &key max-turns hooks cancellation-token
+                                (initial-turn 1))
+  (declare (ignore hooks cancellation-token))
+  (push (list :max-turns max-turns :initial-turn initial-turn)
+        (orchestration-test-mock-runtime-run-calls runtime))
+  :mock-protocol-result)
+
+(defclass orchestration-test-mock-agent-loop (ailh-agent:agent-loop)
+  ((build-calls :initform '()
+                :accessor orchestration-test-mock-agent-loop-build-calls)
+   (run-calls :initform '()
+              :accessor orchestration-test-mock-agent-loop-run-calls)
+   (last-runtime :initform nil
+                 :accessor orchestration-test-mock-agent-loop-last-runtime)
+   (last-scope-tool :initform nil
+                    :accessor orchestration-test-mock-agent-loop-last-scope-tool)))
+
+(defmethod ailh-agent:agent-loop-build-runtime
+    ((loop orchestration-test-mock-agent-loop) &rest arguments)
+  (push (copy-list arguments)
+        (orchestration-test-mock-agent-loop-build-calls loop))
+  (setf (orchestration-test-mock-agent-loop-last-scope-tool loop)
+        (tool-registry-find (getf arguments :tool-registry) :scope-tool))
+  (let ((runtime (make-instance 'orchestration-test-mock-runtime)))
+    (setf (orchestration-test-mock-agent-loop-last-runtime loop) runtime)
+    runtime))
+
+(defmethod ailh-agent:agent-loop-run
+    ((loop orchestration-test-mock-agent-loop) runtime
+     &key max-turns hooks cancellation-token (initial-turn 1))
+  (declare (ignore runtime hooks cancellation-token initial-turn))
+  (push (list :max-turns max-turns)
+        (orchestration-test-mock-agent-loop-run-calls loop))
+  (make-instance 'agent-run-result
+                 :stop-reason :completed
+                 :turns 1
+                 :final-message (make-assistant-message "mock loop output")
+                 :last-response :mock-response))
+
+(test subagent-run-uses-agent-loop-and-for-scope-registries
+  (let* ((provider
+           (make-fake-provider
+            :id :fake
+            :responses (list (list :content "unused" :finish-reason :stop))))
+         (parent (make-context))
+         (provider-registry
+           (make-instance 'orchestration-test-custom-provider-registry))
+         (surface (make-scope :name :subagent-surface))
+         (local-tool (make-tool-definition :id :local-tool
+                                           :description "Local tool."))
+         (scope-tool (make-tool-definition :id :scope-tool
+                                           :description "Scoped tool."))
+         (tool-registry
+           (make-instance 'orchestration-test-custom-tool-registry))
+         (executor (orchestration-test-echo-executor))
+         (loop (make-instance 'orchestration-test-mock-agent-loop))
+         (subagent (make-standalone-subagent
+                    :id :worker
+                    :provider-id :fake
+                    :model "test-model"
+                    :scope surface
+                    :tool-registry tool-registry
+                    :tool-executor executor
+                    :max-turns 3)))
+    (provider-registry-register provider-registry provider)
+    (install-provider-registry parent provider-registry)
+    (tool-registry-register tool-registry local-tool)
+    (scope-register surface :tool :scope-tool scope-tool)
+    (unwind-protect
+         (let* ((result (run-subagent parent subagent "do task"
+                                      :agent-loop loop))
+                (build-args
+                  (first (orchestration-test-mock-agent-loop-build-calls loop)))
+                (run-scope (getf build-args :scope))
+                (effective-registry (getf build-args :tool-registry))
+                (child-registry
+                  (context-provider-registry
+                   (subagent-run-result-context result))))
+           (is (eq :ok (subagent-run-result-status result)))
+           (is (typep (subagent-run-result-agent result)
+                      'orchestration-test-mock-runtime))
+           (is (equal "mock loop output"
+                      (subagent-run-result-output result)))
+           (is (= 1 (length (orchestration-test-mock-agent-loop-run-calls loop))))
+           (is (= 3 (getf (first (orchestration-test-mock-agent-loop-run-calls
+                                  loop))
+                          :max-turns)))
+           (is (eq :fake (getf build-args :provider-id)))
+           (is (string= "test-model" (getf build-args :model)))
+           (is (eq surface (scope-parent run-scope)))
+           (is (= 1 (orchestration-test-tool-registry-scoped-count
+                     tool-registry)))
+           (is (typep effective-registry 'orchestration-test-custom-tool-registry))
+           (is (eq run-scope (tool-registry-scope effective-registry)))
+           (is (eq local-tool (tool-registry-find effective-registry :local-tool)))
+           (is (eq scope-tool
+                   (orchestration-test-mock-agent-loop-last-scope-tool loop)))
+           (is (= 1 (orchestration-test-provider-registry-scoped-count
+                     provider-registry)))
+           (is (typep child-registry
+                      'orchestration-test-custom-provider-registry))
+           (is (not (eq parent child-registry)))
+           (is (eq run-scope (provider-registry-scope child-registry)))
+           (is (equal '(:fake)
+                      (mapcar #'provider-id
+                              (provider-registry-providers child-registry)))))
+      (scope-dispose surface :signal-errors nil))))
+
+(test subagent-run-tasks-forwards-custom-agent-loop
+  (let* ((loop (make-instance 'orchestration-test-mock-agent-loop))
+         (subagent (make-standalone-subagent
+                    :id :batch
+                    :provider-id :fake
+                    :model "test-model")))
+    (let ((results (run-subagent-tasks (make-context) subagent
+                                       (list "first" "second")
+                                       :agent-loop loop)))
+      (is (= 2 (length results)))
+      (is (equal '(:ok :ok)
+                 (mapcar #'subagent-run-result-status results)))
+      (is (equal '("mock loop output" "mock loop output")
+                 (mapcar #'subagent-run-result-output results)))
+      (is (= 2 (length (orchestration-test-mock-agent-loop-build-calls loop))))
+      (is (= 2 (length (orchestration-test-mock-agent-loop-run-calls loop)))))
+    (signals invalid-subagent-execution
+      (run-subagent (make-context) subagent "task" :agent-loop 42))
+    (signals invalid-subagent-execution
+      (run-subagent (make-context) subagent "task" :agent-loop nil))))

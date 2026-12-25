@@ -707,13 +707,13 @@
    :context-key :ailh-agent/agent-loop
    :required-services ()
    :optional-services ()
-   :consumer-systems ("ailh-agent-lifecycle" "ailh-runtime")
+   :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration" "ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Replaceable agent loop service; runtime resolves it through the service registry and invokes agent-loop-build-runtime; context key remains an observation binding. Default implementation builds AGENT runtimes and delegates run entry to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
+   :notes "Replaceable agent loop service; runtime and subagent manager resolve it through the service registry and invoke agent-loop-build-runtime/agent-loop-run; context key remains an observation binding. Default implementation builds AGENT runtimes and delegates run entry to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
   (:id :agent-manager
    :contract-version "1.0"
    :status :active
@@ -944,7 +944,7 @@
    :implementation-systems ()
    :provider-plugin :core/subagent-manager
    :context-key :ailh-orchestration/subagent-manager
-   :required-services ()
+   :required-services (:agent-loop)
    :optional-services (:session-persistence)
    :consumer-systems ("ailh-product-adapter" "ailh-runtime")
    :composition-systems ()
@@ -952,7 +952,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Managed subagent runtime and coordination provider service served by the built-in :core/subagent-manager plugin with optional session-service backend.")
+   :notes "Managed subagent runtime and coordination provider service served by the built-in :core/subagent-manager plugin; resolves :agent-loop for subagent execution and optionally uses the session-service backend.")
   (:id :orchestration-runtime
    :contract-version "1.0"
    :status :active

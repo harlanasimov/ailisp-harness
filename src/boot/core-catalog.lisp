@@ -412,6 +412,7 @@ the :BUILT-IN source type."
                "AILH-ORCHESTRATION:MAKE-SUBAGENT-MANAGER-CORE-PLUGIN"
                "Built-in core subagent manager plugin."
                :system "ailh-orchestration"
+               :depends-on '(:core/agent-loop)
                :runtime-config-bindings
                '((:config-key :max-active-subagents
                   :source :subagent-max-active)
@@ -420,6 +421,8 @@ the :BUILT-IN source type."
                   :source :subagent-session-directory))
                :service-contracts '((:id :subagent-manager :version "1.0"))
                :permissions '(:session-persistence)
+               :required-service-injections
+               '((:id :agent-loop :contract-version "1.0"))
                :optional-service-injections
                '((:id :session-persistence :contract-version "1.0")))
      (manifest :core/orchestration

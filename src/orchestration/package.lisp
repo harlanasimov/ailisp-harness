@@ -52,8 +52,7 @@
                 #:tool-executor
                 #:make-tool-executor
                 #:tool-registry
-                #:make-tool-registry
-                #:tool-registry-definitions
+                #:tool-registry-for-scope
                 #:execute-tool-call)
   (:import-from #:ailh-llm
                 #:message
@@ -62,20 +61,20 @@
                 #:retry-policy
                 #:make-retry-policy
                 #:context-provider-registry
-                #:provider-registry-providers
                 #:provider-registry-missing
-                #:make-provider-registry
+                #:provider-registry-for-scope
                 #:install-provider-registry)
   (:import-from #:ailh-agent
                 #:agent
-                #:make-agent
-                #:run-agent
+                #:agent-loop
+                #:default-agent-loop
+                #:make-default-agent-loop
+                #:agent-loop-build-runtime
+                #:agent-loop-run
                 #:agent-run-result
                 #:agent-run-result-final-message
                 #:agent-run-result-stop-reason
                 #:agent-run-result-turns
-                #:agent-conversation
-                #:conversation-append-message
                 #:make-system-message
                 #:make-message-event
                 #:extension-event

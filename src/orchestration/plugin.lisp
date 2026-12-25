@@ -37,6 +37,18 @@
           (service-registry-resolve registry service-id :context context)
         (error () nil)))))
 
+(defun %orchestration-plugin-required-service (context service-id type)
+  (let ((service (%orchestration-plugin-optional-service context service-id)))
+    (unless service
+      (error 'invalid-subagent
+             :reason (format nil "Subagent manager plugin requires the ~S service."
+                             service-id)))
+    (when (and type (not (typep service type)))
+      (error 'invalid-subagent
+             :reason (format nil "Subagent manager plugin requires ~S service to provide ~S, got ~S."
+                             service-id type service)))
+    service))
+
 (defun %orchestration-plugin-session-backend (context)
   (let ((service
           (%orchestration-plugin-optional-service context
@@ -184,6 +196,8 @@ diagnostics."))
 (defclass subagent-manager-core-plugin (plugin)
   ((manager :initarg :manager :initform nil
             :accessor subagent-manager-plugin-manager)
+   (agent-loop :initarg :agent-loop :initform nil
+               :accessor %subagent-manager-plugin-agent-loop)
    (providers :initarg :providers :initform nil
               :accessor %subagent-manager-plugin-providers)
    (backend :initarg :backend :initform nil
@@ -192,7 +206,8 @@ diagnostics."))
               :accessor %subagent-manager-plugin-created-p))
   (:documentation "Core plugin providing the :SUBAGENT-MANAGER service.
 
-The plugin reuses a supplied or context-installed SUBAGENT-MANAGER or creates
+The plugin resolves the required :AGENT-LOOP service (or uses a supplied
+AGENT-LOOP), reuses a supplied or context-installed SUBAGENT-MANAGER, or creates
 one from validated capacity/depth config and the optional session service
 backend, publishes the service, installs the context binding with scope-owned
 cleanup, and quiesces active managed subagents on stop."))
@@ -209,7 +224,7 @@ cleanup, and quiesces active managed subagents on stop."))
 (defun make-subagent-manager-core-plugin
     (&key (id :core/subagent-manager)
           (version +ailisp-harness-version+)
-          manager providers backend
+          manager agent-loop providers backend
           (session-directory nil session-directory-supplied-p)
           (max-active-subagents nil max-active-subagents-supplied-p)
           (max-depth nil max-depth-supplied-p))
@@ -218,11 +233,16 @@ cleanup, and quiesces active managed subagents on stop."))
 When :BACKEND is NIL and :SESSION-DIRECTORY is supplied, the plugin builds a
 file session backend for a non-NIL directory or a memory backend for NIL.
 Without either, plugin start resolves the optional :SESSION-PERSISTENCE
-service or falls back to memory."
+service or falls back to memory. Plugin start resolves the required
+:AGENT-LOOP service unless :AGENT-LOOP is supplied explicitly."
   (when (and manager (not (typep manager 'subagent-manager)))
     (error 'invalid-subagent
            :reason (format nil "Subagent manager plugin requires a SUBAGENT-MANAGER, got ~S."
                            manager)))
+  (when (and agent-loop (not (typep agent-loop 'agent-loop)))
+    (error 'invalid-subagent
+           :reason (format nil "Subagent manager plugin agent loop must be an AGENT-LOOP, got ~S."
+                           agent-loop)))
   (when (and providers (not (listp providers)))
     (error 'invalid-subagent
            :reason (format nil "Subagent manager plugin providers must be a list, got ~S."
@@ -249,9 +269,12 @@ service or falls back to memory."
                    :runtime-min-version +ailisp-harness-version+
                    :manifest-version 1
                    :manager manager
+                   :agent-loop agent-loop
                    :providers providers
                    :backend effective-backend
                    :permissions '(:session-persistence)
+                   :required-service-injections
+                   '((:id :agent-loop :contract-version "1.0"))
                    :optional-service-injections
                    '((:id :session-persistence :contract-version "1.0"))
                    :config
@@ -269,12 +292,17 @@ service or falls back to memory."
   nil)
 
 (defmethod plugin-start ((plugin subagent-manager-core-plugin) context)
-  (let* ((supplied (subagent-manager-plugin-manager plugin))
+  (let* ((agent-loop
+           (or (%subagent-manager-plugin-agent-loop plugin)
+               (%orchestration-plugin-required-service
+                context :agent-loop 'agent-loop)))
+         (supplied (subagent-manager-plugin-manager plugin))
          (existing (context-get context +subagent-manager-context-key+ nil))
          (manager
            (or supplied
                (and (typep existing 'subagent-manager) existing)
                (make-subagent-manager
+                :agent-loop agent-loop
                 :providers (%subagent-manager-plugin-providers plugin)
                 :backend
                 (or (%subagent-manager-plugin-backend plugin)
@@ -282,10 +310,18 @@ service or falls back to memory."
                 :max-active-subagents
                 (plugin-config-value plugin :max-active-subagents)
                 :max-depth (plugin-config-value plugin :max-depth)))))
+    (unless (typep agent-loop 'agent-loop)
+      (error 'invalid-subagent
+             :reason (format nil "Subagent manager plugin requires an AGENT-LOOP, got ~S."
+                             agent-loop)))
     (unless (typep manager 'subagent-manager)
       (error 'invalid-subagent
              :reason (format nil "Subagent manager plugin requires a SUBAGENT-MANAGER, got ~S."
                              manager)))
+    (unless (typep (subagent-manager-agent-loop manager) 'agent-loop)
+      (error 'invalid-subagent
+             :reason (format nil "Subagent manager requires an AGENT-LOOP, got ~S."
+                             (subagent-manager-agent-loop manager))))
     (setf (subagent-manager-plugin-manager plugin) manager
           (%subagent-manager-plugin-created-p plugin) (null existing))
     (%orchestration-plugin-install-context-binding
@@ -301,6 +337,7 @@ service or falls back to memory."
                               (plugin-id plugin))
                       :data (list :plugin-id (plugin-id plugin)
                                   :service-id :subagent-manager
+                                  :agent-loop-type (type-of agent-loop)
                                   :max-active-subagents
                                   (subagent-manager-max-active-subagents manager)
                                   :max-depth
@@ -335,6 +372,7 @@ service or falls back to memory."
 (defmethod plugin-dispose ((plugin subagent-manager-core-plugin) context)
   (declare (ignore context))
   (setf (subagent-manager-plugin-manager plugin) nil
+        (%subagent-manager-plugin-agent-loop plugin) nil
         (%subagent-manager-plugin-created-p plugin) nil)
   plugin)
 

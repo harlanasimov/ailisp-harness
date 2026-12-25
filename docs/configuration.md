@@ -147,9 +147,9 @@ explicit tree are discovered from the default per-user plugin store
   bundle), `:core-execution` (security, ledger, execution service/backend
   providers, and advanced execution), `:core-model`, `:core-observability`
   (`:core/observability`), `:core-skills` (`:core/skills`),
-  `:core-orchestration` (ten rows: security, execution ledger/service, tool
-  registry/executor, skills, workflow, scheduler, subagent manager, and
-  orchestration runtime), and `:core-providers` (`:core/model-gateway`,
+  `:core-orchestration` (eleven rows: security, execution ledger/service, tool
+  registry/executor, agent loop, skills, workflow, scheduler, subagent manager,
+  and orchestration runtime), and `:core-providers` (`:core/model-gateway`,
   `:provider/deepseek`, `:provider/openai-compatible`). Selecting `:core-providers` or
   `:core-storage` together with `:core-base` merges duplicate rows by plugin
   id. Default storage provider rows use the memory backends; replace them in a
@@ -168,7 +168,8 @@ explicit tree are discovered from the default per-user plugin store
   `:core/workflow` `:config (:workflow-directories (...))`,
   `:core/orchestration-scheduler` `:config (:max-concurrent N :policy
   :fifo|:priority)`, `:core/subagent-manager` `:config
-  (:max-active-subagents N :max-depth N)`, and `:core/orchestration` `:config
+  (:max-active-subagents N :max-depth N)` (requires the `:agent-loop`
+  service and fails closed when it is unavailable), and `:core/orchestration` `:config
   (:register-tools-p t|nil)`; `:core/skills` also installs the layered catalog
   at `:ailh-skills/catalog`. Disabling `:core/orchestration-scheduler` is
   independent; disabling `:core/orchestration` removes the
