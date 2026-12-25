@@ -462,6 +462,5 @@
    #:runtime-agent-manager
    #:runtime-reload-mcp
    #:runtime-reload-lsp
-   #:runtime-reload-skills
    #:runtime-model-report
    #:runtime-prompt-report))

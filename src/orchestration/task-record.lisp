@@ -43,11 +43,6 @@
                    :revision revision
                    :metadata (%validate-task-metadata metadata))))
 
-(defun task-state (task)
-  "Return TASK's lifecycle state (alias for TASK-STATUS)."
-  (check-type task task-record)
-  (task-status task))
-
 (defun task-input (task)
   "Return a fresh copy of TASK's input payload."
   (check-type task task-record)

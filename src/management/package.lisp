@@ -101,7 +101,7 @@
                 #:runtime-diagnostics
                 #:runtime-reload-mcp
                 #:runtime-reload-lsp
-                #:runtime-reload-skills
+                #:runtime-reload-skill-catalog
                 #:runtime-closed-p)
   (:documentation "Profile composition, local plugin management, bundles, health, and reload UX.")
   (:export

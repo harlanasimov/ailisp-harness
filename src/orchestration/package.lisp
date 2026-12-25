@@ -144,7 +144,7 @@
    #:task-result #:make-task-result #:task-result-task-id #:task-result-status
    #:task-result-content #:task-result-artifacts #:task-result-metadata #:task-result-from-plist
    #:task-record #:task-id #:task-title #:task-description #:task-status
-   #:task-state #:task-input #:task-assigned-agent-id #:task-parent-task-id
+   #:task-input #:task-assigned-agent-id #:task-parent-task-id
    #:task-blocked-by #:task-owner #:task-result-of #:task-error
    #:task-budget #:task-deadline #:task-created-at #:task-write-scopes
    #:task-revision #:task-metadata #:task-terminal-status-p #:valid-task-transition-p

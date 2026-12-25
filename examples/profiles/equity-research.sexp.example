@@ -17,7 +17,7 @@
 ;     "分析 GOOGL 的基本面、资金面、消息面，给出结论、关键数据和来源链接"
 ;
 ; Follow-ups reuse the durable session:
-;   ./scripts/ailisp-harness --discover-profile run --session-id googl-research "..."
+;   ./scripts/ailisp-harness --discover-profile run --session googl-research "..."
 ;   ./scripts/ailisp-harness --discover-profile run --continue "..."
 ;
 ; Validate only the market-data MCP entry (no LLM call) before the first run:

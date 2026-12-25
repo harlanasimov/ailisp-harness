@@ -127,10 +127,6 @@ are absent."
   (%atomic-write-form pathname (encode-session-fixture fixture))
   fixture)
 
-(defun save-session-fixture (pathname fixture)
-  "Alias for WRITE-SESSION-FIXTURE."
-  (write-session-fixture pathname fixture))
-
 (defun load-session-fixture (pathname)
   "Load and decode a SESSION-FIXTURE from PATHNAME."
   (unless (or (stringp pathname) (pathnamep pathname))

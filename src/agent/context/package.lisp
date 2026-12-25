@@ -209,7 +209,6 @@
    #:estimate-tool-definition-tokens
    #:estimate-request-tokens
    #:token-meter-record-usage
-   #:token-meter-request-estimate
    #:token-meter-pressure
    #:context-budget-pressure
    ;; Artifacts and spill storage

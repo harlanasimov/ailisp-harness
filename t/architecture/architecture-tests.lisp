@@ -174,6 +174,41 @@
     (is (not (search "accepted for compatibility" registry)))
     (is (search "no longer supported" registry))))
 
+(test public-api-and-cli-compatibility-aliases-are-removed
+  (dolist (spec '(("RUNTIME-RELOAD-SKILLS" :ailh-runtime
+                   "RUNTIME-RELOAD-SKILL-CATALOG")
+                  ("TOKEN-METER-REQUEST-ESTIMATE" :ailh-context
+                   "ESTIMATE-REQUEST-TOKENS")
+                  ("SESSION-HANDLE-PROJECTION" :ailh-session
+                   "PROJECT-SESSION-HANDLE")
+                  ("SAVE-SESSION-FIXTURE" :ailh-session
+                   "WRITE-SESSION-FIXTURE")
+                  ("TASK-STATE" :ailh-orchestration "TASK-STATUS")))
+    (destructuring-bind (removed package canonical) spec
+      (multiple-value-bind (symbol status)
+          (find-symbol removed package)
+        (declare (ignore symbol))
+        (is (null status)
+            "removed compatibility alias ~A::~A must stay absent"
+            package removed))
+      (multiple-value-bind (symbol status)
+          (find-symbol canonical package)
+        (is (and symbol (eq :external status))
+            "canonical API ~A::~A must remain exported"
+            package canonical))))
+  (let ((removed-strings '("runtime-reload-skills"
+                           "token-meter-request-estimate"
+                           "session-handle-projection"
+                           "save-session-fixture"
+                           "task-state"
+                           "--session-id")))
+    (dolist (pathname (%m30-source-files))
+      (let ((source (uiop:read-file-string pathname)))
+        (dolist (needle removed-strings)
+          (is (not (search needle source))
+              "removed compatibility surface ~A must not remain in ~A"
+              needle (namestring pathname)))))))
+
 (defun %m29-file-line-count (relative)
   (with-input-from-string (stream (%m29-read-file relative))
     (loop for line = (read-line stream nil nil)

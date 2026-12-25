@@ -234,9 +234,3 @@ count, total pruned tool-result count, and per-event details."
     (unless include-trace
       (remf projection :trace))
     projection))
-
-(defun session-handle-projection (handle &key (include-messages t) (include-trace t))
-  "Return projections for HANDLE; alias for PROJECT-SESSION-HANDLE."
-  (project-session-handle handle
-                          :include-messages include-messages
-                          :include-trace include-trace))

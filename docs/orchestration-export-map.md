@@ -31,15 +31,15 @@ Related documents:
 
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
-| `ailh-orchestration` | 480 | 480 |
+| `ailh-orchestration` | 479 | 479 |
 | `ailh-workflow` | 105 | 105 |
 | `ailh-skills` | 58 | 58 |
 
 <!-- r401-package-budgets:end -->
 
 The `ailh-orchestration` budget is the sum of the approved protocol (132),
-task/registry (120), coordination (137), and retained subagent (91) facades.
-The core-only orchestration facade without subagent is 389 exports. The
+task/registry (119), coordination (137), and retained subagent (91) facades.
+The core-only orchestration facade without subagent is 388 exports. The
 `ailh-orchestration-runtime` package owns the 37-symbol product-runtime
 mapping group; five model-tool builders are internal to it. The
 `ailh-workflow` package owns the 105-symbol workflow facade; three internal
@@ -52,7 +52,7 @@ This mapping is exhaustive and disjoint. The current `ailh-orchestration`
 external set is this mapping minus the product-runtime group, the five internal
 product tool builders, the workflow group owned by `ailh-workflow`, the skills
 group owned by `ailh-skills`, and the seven excluded internal helpers; those
-480 symbols are checked by the architecture export-budget test.
+479 symbols are checked by the architecture export-budget test.
 
 <!-- r401-mapping:start -->
 
@@ -107,7 +107,7 @@ validate-agent-result validate-agent-results
 
 ### task/registry
 
-Current unique exports: 125
+Current unique exports: 124
 
 ```text
 agent-descriptor agent-descriptor-capabilities agent-descriptor-content-hash
@@ -135,7 +135,7 @@ task-id task-input task-metadata task-owner task-parent-task-id task-projection
 task-record task-record-from-plist task-record-to-plist task-result
 task-result-artifacts task-result-content task-result-from-plist
 task-result-metadata task-result-of task-result-status task-result-task-id
-task-revision task-revision-conflict task-state task-status task-store
+task-revision task-revision-conflict task-status task-store
 task-store-assign task-store-block task-store-cancel task-store-complete
 task-store-create task-store-fail task-store-find task-store-pause
 task-store-query task-store-queue task-store-requeue task-store-resume
@@ -438,7 +438,7 @@ validate-agent-result validate-agent-results
 
 ### task/registry
 
-Target facade budget: 120
+Target facade budget: 119
 
 ```text
 agent-descriptor agent-descriptor-capabilities agent-descriptor-content-hash
@@ -464,7 +464,7 @@ task-description task-error task-id task-input task-metadata task-owner
 task-parent-task-id task-projection task-record task-record-from-plist
 task-record-to-plist task-result task-result-artifacts task-result-content
 task-result-from-plist task-result-metadata task-result-of task-result-status
-task-result-task-id task-revision task-revision-conflict task-state task-status
+task-result-task-id task-revision task-revision-conflict task-status
 task-store task-store-assign task-store-block task-store-cancel
 task-store-complete task-store-create task-store-fail task-store-find
 task-store-pause task-store-query task-store-queue task-store-requeue
@@ -683,7 +683,7 @@ unknown-subagent-provider
   internal helper groups;
 - `src/orchestration/package.lisp`, `src/workflow/package.lisp`, and
   `src/skills/package.lisp` have no duplicate `:export` entries,
-  orchestration matches its approved 480-symbol facade, workflow matches its
+  orchestration matches its approved 479-symbol facade, workflow matches its
   approved 105-symbol facade, and skills matches its approved 58-symbol
   facade;
 - every approved facade symbol is a member of its group mapping, every group

@@ -8,13 +8,13 @@
 
 (defparameter *r401-facade-budgets*
   '(("protocol" . 132)
-    ("task/registry" . 120)
+    ("task/registry" . 119)
     ("coordination" . 137)
     ("workflow" . 105)
     ("skills" . 58)
     ("subagent" . 91)))
 
-(defparameter *r401-current-export-ceiling* 480)
+(defparameter *r401-current-export-ceiling* 479)
 
 (defparameter *r402-moved-tool-builders*
   '("TASK-TOOL-DEFINITIONS"
@@ -165,7 +165,7 @@
           (is (= (length symbols) (length (remove-duplicates symbols :test #'string=)))
               "mapping group ~A must not contain duplicate symbols" key)
           (setf all-symbols (append all-symbols symbols))))
-      (is (= (length all-symbols) 695))
+      (is (= (length all-symbols) 694))
       (is (= (length all-symbols)
              (length (remove-duplicates all-symbols :test #'string=))))
       (let* ((current (%r401-current-external-symbols))
@@ -248,7 +248,7 @@
         (setf all-facade-symbols (append all-facade-symbols facade-symbols))))
     (is (= (length all-facade-symbols)
            (length (remove-duplicates all-facade-symbols :test #'string=))))
-    (is (= (length all-facade-symbols) 643))
+    (is (= (length all-facade-symbols) 642))
     (dolist (symbol *r401-excluded-symbols*)
       (is (not (member symbol all-facade-symbols :test #'string=))
           "excluded symbol ~A must not be in the approved facade" symbol))
@@ -263,8 +263,8 @@
           (is (= 3 (length packages)))
           (is (not (null workflow-row)))
           (is (not (null skills-row)))
-          (is (= (second orchestration-row) 480))
-          (is (= (third orchestration-row) 480))
+          (is (= (second orchestration-row) 479))
+          (is (= (third orchestration-row) 479))
           (is (= (third orchestration-row)
                  (+ (cdr (assoc "protocol" group-budgets :test #'string=))
                     (cdr (assoc "task/registry" group-budgets :test #'string=))

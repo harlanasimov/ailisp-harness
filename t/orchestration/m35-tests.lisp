@@ -1028,7 +1028,7 @@
                                      :budget budget
                                      :deadline 99.5
                                      :metadata '(:priority 2))))
-    (is (eq :created (task-state created)))
+    (is (eq :created (task-status created)))
     (is (equal input (task-input created)))
     (is (string= "parent" (task-parent-task-id created)))
     (is (equal budget (task-budget created)))
@@ -1044,7 +1044,7 @@
     (is (not (valid-task-transition-p :queued :running)))
     (is (not (valid-task-transition-p :completed :running)))
     (let ((queued (task-store-queue store "life" :reason "admit")))
-      (is (eq :queued (task-state queued)))
+      (is (eq :queued (task-status queued)))
       (let ((assigned (task-store-assign store "life" :agent-id :analyst)))
         (is (eq :assigned (task-status assigned)))
         (is (eq :analyst (task-assigned-agent-id assigned)))

@@ -83,7 +83,7 @@
                  ((string= arg "--refresh") (setf (getf options :refresh) t))
                  ((string= arg "--offline") (setf (getf options :offline) t))
                  ((member arg '("--profile" "--session-dir" "--auth-token"
-                                "--session" "--session-id" "--metadata" "--limit" "--after"
+                                "--session" "--metadata" "--limit" "--after"
                                 "--id" "--provider-id" "--model" "--system-prompt"
                                 "--max-turns" "--request-id" "--endpoint"
                                 "--header" "--max-records" "--signal" "--permission-mode"
@@ -142,8 +142,6 @@
                          (%usage-error "--file requires a non-empty file path."))
                        (setf (getf options :file)
                              (append (getf options :file) (list value))))
-                      ((string= arg "--session-id")
-                       (setf (getf options :session) value))
                       ((string= arg "--cut-sequence")
                        (setf (getf options :cut-sequence)
                              (%parse-nonnegative-int value "--cut-sequence")))

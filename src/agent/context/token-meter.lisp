@@ -262,10 +262,6 @@ BUDGETS is an association list of (MODEL-STRING . CONTEXT-BUDGET) entries."
          (factor (%token-meter-calibration-factor meter)))
     (max 1 (ceiling (* heuristic factor)))))
 
-(defun token-meter-request-estimate (meter request)
-  "Alias for ESTIMATE-REQUEST-TOKENS."
-  (estimate-request-tokens meter request))
-
 (defun %request-fingerprint (request)
   (%context-digest
    (list :model (completion-request-model request)

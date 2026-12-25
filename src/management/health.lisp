@@ -166,7 +166,7 @@
   (let* ((skill-result
            (when skills
              (handler-case
-                 (progn (runtime-reload-skills runtime)
+                 (progn (runtime-reload-skill-catalog runtime)
                         (list :reloaded-p t :kind :skills))
                (error (condition)
                  (list :reloaded-p nil :kind :skills

@@ -456,3 +456,20 @@ second metadata-based declaration path duplicated the contract and preserved
 an old registration shape with no internal callers. Explicit rejection prevents
 old plugins from silently registering descriptors without dispatch or schema
 constraints.
+
+
+## D22 — Remove public API and CLI compatibility aliases
+
+**Decision.** The compatibility aliases `runtime-reload-skills`,
+`token-meter-request-estimate`, `session-handle-projection`,
+`save-session-fixture`, and `task-state` are removed from their packages;
+consumers use `runtime-reload-skill-catalog`, `estimate-request-tokens`,
+`project-session-handle`, `write-session-fixture`, and `task-status`. The CLI
+`--session-id` alias is removed in favor of `--session`. Architecture tests
+guard the removed symbols and CLI flag, and verify the canonical APIs remain
+exported.
+
+**Rationale.** These aliases had no distinct behavior and duplicated public
+surfaces across Lisp APIs and CLI parsing. Removing them keeps one name per
+capability, avoids stale aliases in generated inventories, and makes
+user-facing behavior and errors unambiguous.

@@ -425,7 +425,7 @@
                 #:subagent-run-result-turns #:subagent-run-result-tool-call-count #:subagent-run-result-budget-exceeded-p #:subagent-run-result-agent #:subagent-run-result-context #:make-isolated-subagent-context
                 #:run-subagent #:run-subagent-tasks #:subagent-run-result-name #:subagent-run-result-session-id #:subagent-run-result-depth #:subagent-run-result-forked-p
                 #:task-result #:make-task-result #:task-result-status #:task-result-content
-                #:task-result-artifacts #:task-result-metadata #:task-result-from-plist #:task-id #:task-status #:task-state
+                #:task-result-artifacts #:task-result-metadata #:task-result-from-plist #:task-id #:task-status
                 #:task-input #:task-assigned-agent-id #:task-parent-task-id #:task-blocked-by #:task-owner #:task-result-of
                 #:task-error #:task-budget #:task-deadline #:task-created-at #:task-write-scopes #:task-revision
                 #:task-metadata #:task-terminal-status-p #:valid-task-transition-p #:task-record-to-plist #:task-record-from-plist #:task-projection
@@ -629,7 +629,7 @@
                 #:runtime-workspace-instruction-loader #:runtime-content-store #:runtime-tool-registry #:runtime-tool-executor #:runtime-mcp-manager #:runtime-lsp-manager
                 #:runtime-closed-p #:runtime-make-agent-factory #:runtime-create-agent #:runtime-close #:runtime-effective-config #:runtime-diagnostics
                 #:runtime-attachment-store #:runtime-execution #:runtime-security-manager #:runtime-execution-service #:runtime-model-gateway #:runtime-agent-manager
-                #:runtime-reload-mcp #:runtime-reload-lsp #:runtime-reload-skills #:runtime-model-report
+                #:runtime-reload-mcp #:runtime-reload-lsp #:runtime-reload-skill-catalog #:runtime-model-report
                 #:runtime-compaction-policy #:runtime-spill-policy #:runtime-prompt-report
 
 )
@@ -700,7 +700,7 @@
                 #:session-log-compaction-state #:project-session-log #:project-session-handle #:session-handle-search
                 #:+compaction-state-metadata-key+ #:session-fixture-id #:session-fixture-metadata
                 #:session-fixture-log #:session-fixture-provider-fixture #:capture-agent-session-fixture
-                #:encode-session-fixture #:decode-session-fixture #:write-session-fixture #:save-session-fixture
+                #:encode-session-fixture #:decode-session-fixture #:write-session-fixture
                 #:load-session-fixture #:refresh-session-fixture #:session-fixture-replay
                 #:make-fixture-replay-provider #:invalid-session-id #:invalid-session #:invalid-session-data
                 #:invalid-session-store  #:unknown-session #:unknown-session-id

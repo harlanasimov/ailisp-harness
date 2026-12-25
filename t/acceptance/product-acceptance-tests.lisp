@@ -431,7 +431,7 @@
               (pa-cli-subprocess
                (list "--profile" (namestring profile-file)
                      "run" "--json" "--stream"
-                     "--session-id" "accept-e2e"
+                     "--session" "accept-e2e"
                      "--title" "AAPL acceptance"
                      "Analyze AAPL and write a quant report."))
             (is (= 0 code) "subprocess acceptance run failed: ~A" error)
@@ -505,7 +505,7 @@
           (multiple-value-bind (code output error)
               (pa-cli-run (list "--profile" (namestring profile-file)
                                 "run" "--json" "--stream"
-                                "--session-id" "accept-e2e"
+                                "--session" "accept-e2e"
                                 "Follow up on the AAPL conclusion."))
             (is (zerop code) "resume run failed: ~A" error)
             (let ((finished (find "run.finished" (pa-json-lines output)
@@ -584,7 +584,7 @@
           (multiple-value-bind (code output error)
               (pa-cli-run
                (list "--profile" (namestring profile-file)
-                     "run" "--session-id" "accept-approval"
+                     "run" "--session" "accept-approval"
                      "Run the guarded shell command.")
                :input (make-string-input-stream (format nil "y~%"))
                :interactive-p t)
@@ -618,7 +618,7 @@
             :mcp-servers (list (pa-mcp-config-plist :id "mock"))))
           (multiple-value-bind (code output error)
               (pa-cli-run (list "--profile" (namestring profile-file)
-                                "run" "--json" "--session-id" "accept-mcp"
+                                "run" "--json" "--session" "accept-mcp"
                                 "Analyze AAPL with MCP data."))
             (is (zerop code) "MCP run failed: ~A" error)
             (let ((finished (find "run.finished" (pa-json-lines output)

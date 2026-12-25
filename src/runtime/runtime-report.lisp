@@ -782,10 +782,6 @@ When REFRESH is true, workspace instruction files are reloaded before reporting.
       (orchestration-reload-skill-catalog orchestration)))
   runtime)
 
-(defun runtime-reload-skills (runtime)
-  "Alias for RUNTIME-RELOAD-SKILL-CATALOG used by management reload UX."
-  (runtime-reload-skill-catalog runtime))
-
 (defun runtime-register-job (runtime id function &key (kind :task)
                                                    (output-limit 20) metadata
                                                    due-at interval)

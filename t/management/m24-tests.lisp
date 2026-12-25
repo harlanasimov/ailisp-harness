@@ -484,7 +484,7 @@
                              (tool-registry-ids (runtime-tool-registry runtime)))))
                ;; Skills catalog reload observes newly added skills.
                (m24-write-skill skills "late" "LATE_SKILL")
-               (runtime-reload-skills runtime)
+               (runtime-reload-skill-catalog runtime)
                (is (member :late (skill-catalog-ids (runtime-skill-catalog runtime))))
                ;; Manual MCP/LSP/skill reload.
                (let ((reload (runtime-reload-all runtime)))

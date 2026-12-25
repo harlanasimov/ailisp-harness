@@ -279,7 +279,6 @@ with in-memory and S-expression file implementations.")
    #:project-session-handle
    #:session-log-search
    #:session-handle-search
-   #:session-handle-projection
    #:session-handle-update-metadata
    #:session-handle-export-data
    #:session-handle-export-markdown
@@ -318,7 +317,6 @@ with in-memory and S-expression file implementations.")
    #:encode-session-fixture
    #:decode-session-fixture
    #:write-session-fixture
-   #:save-session-fixture
    #:load-session-fixture
    #:refresh-session-fixture
    #:session-fixture-replay

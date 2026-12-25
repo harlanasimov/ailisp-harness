@@ -15,6 +15,12 @@
   `:dispatch-mode` and `:payload-schema` keys in the `:metadata` argument to
   `register-event-type` are rejected with `invalid-event-catalog-entry`; pass
   them as explicit keyword arguments instead.
+- Public compatibility aliases are removed: `runtime-reload-skills`,
+  `token-meter-request-estimate`, `session-handle-projection`,
+  `save-session-fixture`, and `task-state`. Use
+  `runtime-reload-skill-catalog`, `estimate-request-tokens`,
+  `project-session-handle`, `write-session-fixture`, and `task-status`.
+- The CLI `--session-id` alias is removed; use `--session`.
 
 ## 0.3.1 — All-Plugin architecture
 

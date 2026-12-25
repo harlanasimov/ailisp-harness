@@ -295,7 +295,7 @@ if [ -n "$output_dir" ]; then
   markdown_out="$output_dir/${session_id}.md"
 fi
 
-set -- --profile "$profile" run --json --stream --session-id "$session_id" --max-turns "$max_turns"
+set -- --profile "$profile" run --json --stream --session "$session_id" --max-turns "$max_turns"
 if [ -n "$model_override" ]; then
   set -- "$@" --model "$model_override"
 fi

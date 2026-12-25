@@ -54,8 +54,8 @@ Usage:
   ailisp-harness [--profile FILE] diagnostics [report|summary]
   ailisp-harness [--profile FILE] inspect [plugin-tree|service-providers|waiting-reasons|effective-config|health]
   ailisp-harness errors
-  ailisp-harness [--profile FILE] run [--session ID|--session-id ID|--continue] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
-  ailisp-harness [--profile FILE] chat [--session ID|--session-id ID|--pick-session|--continue] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
+  ailisp-harness [--profile FILE] run [--session ID|--continue] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
+  ailisp-harness [--profile FILE] chat [--session ID|--pick-session|--continue] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
   ailisp-harness [--profile FILE] export otlp SESSION-ID --endpoint URL [--signal logs|traces|metrics] [--header K=V] [--max-records N]
 
 Options:
@@ -78,7 +78,6 @@ Options:
   --session-dir DIR    Override durable session directory (file backend).
   --auth-token TOKEN   Local control token (or AILISP_HARNESS_CONTROL_TOKEN).
   --session ID         Session id for run/chat (default generated).
-  --session-id ID      Alias for --session.
   --json               Emit versioned NDJSON run events (schema ailisp-harness.run.event v1).
   --compact            Compact the session context before the first prompt.
   --attach FILE        Repeatable bounded text file attachment (max 4 files, 64 KiB each, 128 KiB total).

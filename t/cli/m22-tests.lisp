@@ -93,13 +93,13 @@
              (progn
                (multiple-value-bind (code output error)
                    (m21-cli-run (list "run" "--json" "--stream"
-                                      "--session-id" "s1" "hello first")
+                                      "--session" "s1" "hello first")
                                 :profile profile)
                  (is (= 0 code) "first run failed: ~A" error)
                  (is (search "first answer" output)))
                (multiple-value-bind (code output error)
                    (m21-cli-run (list "run" "--json" "--stream"
-                                      "--session-id" "s1" "hello second")
+                                      "--session" "s1" "hello second")
                                 :profile profile)
                  (is (= 0 code) "second run failed: ~A" error)
                  (is (search "second answer" output)))
@@ -139,7 +139,7 @@
                  (is (search ":TITLE" output)))
                (multiple-value-bind (code output error)
                    (m21-cli-run (list "run" "--json" "--stream"
-                                      "--session-id" "s1" "run once")
+                                      "--session" "s1" "run once")
                                 :profile profile)
                  (declare (ignore output))
                  (is (= 0 code) "run failed: ~A" error))
@@ -729,7 +729,7 @@
                (is (string= "third question"
                             (message-content (car (last request))))))
              (multiple-value-bind (code output error)
-                 (m21-cli-run '("run" "--session-id" "chat-b" "other question")
+                 (m21-cli-run '("run" "--session" "chat-b" "other question")
                               :profile profile-two)
                (is (zerop code) "seed second session failed: ~A" error)
                (is (string= "fourth answer" (string-trim '(#\Newline) output))))
@@ -784,7 +784,7 @@
       (unwind-protect
            (progn
              (multiple-value-bind (code output error)
-                 (m21-cli-run '("run" "--session-id" "mem-1" "remember alpha")
+                 (m21-cli-run '("run" "--session" "mem-1" "remember alpha")
                               :profile profile)
                (is (zerop code) "memory seed run failed: ~A" error)
                (is (string= "memory one" (string-trim '(#\Newline) output))))

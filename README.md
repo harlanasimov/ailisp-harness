@@ -230,7 +230,7 @@ See [Configuration](docs/configuration.md) and the
 # Create, run, inspect, export, fork, replay, and delete a durable session.
 ./scripts/ailisp-harness --profile profile-deepseek.sexp sessions create demo \
   --title "AAPL analysis" --metadata owner=me
-./scripts/ailisp-harness --profile profile-deepseek.sexp run --session-id demo \
+./scripts/ailisp-harness --profile profile-deepseek.sexp run --session demo \
   --json --stream "Summarize AAPL fundamentals."
 ./scripts/ailisp-harness --profile profile-deepseek.sexp sessions list
 ./scripts/ailisp-harness --profile profile-deepseek.sexp sessions projection demo \
@@ -366,7 +366,7 @@ and dates while separating facts, inferences, and risks. The skill ends every
 report with a research-only/not-investment-advice disclaimer. Validate the MCP
 entry first with `./scripts/check-market-mcp.sh --profile "$config_dir/profile.sexp"`;
 adjust the `:core/mcp` row `:ALLOW-TOOLS`/`:DENY-TOOLS` to the server's read-only tool names. Use
-`--session-id ID` or `--continue` for follow-up questions, and never put API
+`--session ID` or `--continue` for follow-up questions, and never put API
 keys in the profile or wrapper file.
 
 ## Development and quality gates

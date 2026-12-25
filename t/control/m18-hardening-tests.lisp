@@ -58,7 +58,7 @@
         (is (equalp bytes (m18-file-bytes source)))
         (refresh-session-fixture copy-a)
         (is (equalp bytes (m18-file-bytes copy-a)))
-        (save-session-fixture copy-b (load-session-fixture copy-a))
+        (write-session-fixture copy-b (load-session-fixture copy-a))
         (is (equalp bytes (m18-file-bytes copy-b)))))))
 
 ;;; Deterministic mock provider fault matrix
