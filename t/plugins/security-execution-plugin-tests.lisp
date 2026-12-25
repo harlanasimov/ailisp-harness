@@ -47,7 +47,8 @@
                   :execution-service :execution-usage-ledger
                   :execution-backend-local-process :execution-backend-terminal
                   :execution-backend-browser :execution-backend-computer
-                  :execution-backend-worktree :execution))
+                  :execution-backend-worktree :browser-adapter
+                  :computer-use-adapter :execution))
       (is (null (ailh-kernel:service-registry-find services id))
           "service ~S must be unregistered after shutdown" id))
     (dolist (id '(:security-manager :execution-service :execution-usage-ledger))
@@ -79,18 +80,20 @@
          (local-process
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :provider/execution-local-process)))
-    (is (= 44 (length descriptor-ids)))
+    (is (= 46 (length descriptor-ids)))
     (dolist (id '(:core/security-manager :core/execution-usage-ledger
                   :core/execution-service :core/execution
                   :provider/execution-local-process
                   :provider/execution-terminal
                   :provider/execution-browser
                   :provider/execution-computer
-                  :provider/execution-worktree))
+                  :provider/execution-worktree
+                  :provider/browser-adapter
+                  :provider/computer-use-adapter))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 29 (length (getf base :plugin-ids))))
+    (is (= 31 (length (getf base :plugin-ids))))
     (is (= 11 (length (getf tools :plugin-ids))))
-    (is (= 9 (length (getf execution :plugin-ids))))
+    (is (= 11 (length (getf execution :plugin-ids))))
     (dolist (bundle (list base tools execution))
       (dolist (id '(:core/security-manager :core/execution-usage-ledger
                     :core/execution-service :provider/execution-local-process
@@ -98,6 +101,9 @@
                     :provider/execution-browser
                     :provider/execution-computer
                     :provider/execution-worktree))
+        (is (member id (getf bundle :plugin-ids) :test #'eq))))
+    (dolist (bundle (list base execution))
+      (dolist (id '(:provider/browser-adapter :provider/computer-use-adapter))
         (is (member id (getf bundle :plugin-ids) :test #'eq))))
     (is (member :core/execution (getf execution :plugin-ids) :test #'eq))
     (is (string= "ailh-security"
@@ -129,6 +135,10 @@
                  (ailh-kernel:plugin-descriptor-system advanced)))
     (is (equal '((:id :execution :version "1.0"))
                (ailh-kernel:plugin-descriptor-service-contracts advanced)))
+    (is (equal '((:id :browser-adapter :contract-version "1.0")
+                 (:id :computer-use-adapter :contract-version "1.0"))
+               (ailh-kernel:plugin-descriptor-optional-service-injections
+                advanced)))
     (is (equal '((:id :execution-service :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-required-service-injections
                 local-process)))
@@ -144,15 +154,38 @@
                             :execution-backend-terminal
                             :execution-backend-browser
                             :execution-backend-computer
-                            :execution-backend-worktree))
+                            :execution-backend-worktree
+                            :browser-adapter :computer-use-adapter))
       (is (ailh-boot:protected-service-p contract)
           "contract ~S must be protected" contract))
-    (is (= 23 (length (ailh-boot:protected-service-contracts))))
+    (is (= 25 (length (ailh-boot:protected-service-contracts))))
     (signals invalid-plugin-config-value
       (ailh-security:make-security-core-plugin :approval-policy :bogus))
     (signals invalid-plugin-config-value
       (ailh-execution-core:make-execution-service-core-plugin
        :approval-timeout -1))
+    (signals ailh-security:invalid-security-approval-hook
+      (ailh-security:make-security-core-plugin :approval-hook 42))
+    (signals ailh-security:invalid-security-pipeline
+      (ailh-security:make-security-core-plugin :governance-hooks :bogus))
+    (signals ailh-security:invalid-security-approval-hook
+      (ailh-execution-core:make-execution-service-core-plugin
+       :approval-hook 42))
+    (signals ailh-security:invalid-security-pipeline
+      (ailh-execution-core:make-execution-service-core-plugin
+       :governance-hooks :bogus))
+    (signals ailh-execution-adapters:execution-error
+      (ailh-execution-adapters:make-execution-core-plugin
+       :browser-adapter 42))
+    (signals ailh-execution-adapters:execution-error
+      (ailh-execution-adapters:make-execution-core-plugin
+       :computer-use-adapter 42))
+    (signals ailh-execution-adapters:execution-error
+      (ailh-execution-adapters:make-browser-adapter-provider-plugin
+       :adapter 42))
+    (signals ailh-execution-adapters:execution-error
+      (ailh-execution-adapters:make-computer-use-adapter-provider-plugin
+       :adapter 42))
     (let ((kernel (make-kernel))
           (plugin (ailh-security:make-security-core-plugin
                    :audit-max-records 0)))
@@ -586,3 +619,191 @@
               (ailh-boot:bootstrap-host-kernel (getf fixture :host))
               context))
         (security-shutdown-host host)))))
+
+
+(test core-plugin-constructor-injected-hooks-and-adapters
+  (m24-with-temp-dir (directory)
+    (let* ((profile (security-write-profile
+                     directory "injection.sexp" '(:core-base)))
+           (host nil))
+      (unwind-protect
+           (let* ((fixture (security-build-host directory profile))
+                  (context (getf fixture :context))
+                  (host (setf host (getf fixture :host)))
+                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                           host :start t)))
+             (is (getf report :ok))
+             (let* ((execution (context-resolve-service context :execution))
+                    (browser (context-resolve-service context :browser-adapter))
+                    (computer
+                      (context-resolve-service context :computer-use-adapter)))
+               (is (typep browser
+                          'ailh-execution-adapters:browser-adapter))
+               (is (not (ailh-execution-adapters:browser-adapter-available-p
+                         browser)))
+               (is (typep computer
+                          'ailh-execution-adapters:computer-use-adapter))
+               (is (not (ailh-execution-adapters:computer-use-adapter-available-p
+                         computer)))
+               (is (eq browser
+                       (ailh-execution-adapters:advanced-execution-browser-adapter
+                        execution)))
+               (is (eq computer
+                       (ailh-execution-adapters:advanced-execution-computer-use-adapter
+                        execution)))))
+        (security-shutdown-host host))))
+  ;; Explicit execution adapter injection and adapter provider plugins.
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context)))
+    (ailh-kernel:kernel-start kernel)
+    (dolist (plugin
+             (list
+              (ailh-security:make-security-core-plugin
+               :id :core/security-manager)
+              (ailh-execution-core:make-execution-usage-ledger-core-plugin
+               :id :core/execution-usage-ledger)
+              (ailh-execution-core:make-execution-service-core-plugin
+               :id :core/execution-service)))
+      (ailh-kernel:kernel-register-plugin kernel plugin)
+      (ailh-kernel:kernel-start-plugin kernel (plugin-id plugin)))
+      (let* ((provider-browser
+               (ailh-execution-adapters:make-function-browser-adapter
+                :name :provider-browser))
+             (provider-computer
+               (ailh-execution-adapters:make-function-computer-use-adapter
+                :name :provider-computer))
+             (explicit-browser
+               (ailh-execution-adapters:make-function-browser-adapter
+                :name :explicit-browser))
+             (explicit-computer
+               (ailh-execution-adapters:make-function-computer-use-adapter
+                :name :explicit-computer))
+             (browser-provider
+               (ailh-execution-adapters:make-browser-adapter-provider-plugin
+                :id :test/browser-adapter-provider
+                :adapter provider-browser))
+             (computer-provider
+               (ailh-execution-adapters:make-computer-use-adapter-provider-plugin
+                :id :test/computer-use-adapter-provider
+                :adapter provider-computer)))
+        (ailh-kernel:kernel-register-plugin kernel browser-provider)
+        (ailh-kernel:kernel-register-plugin kernel computer-provider)
+        (ailh-kernel:kernel-start-plugin kernel :test/browser-adapter-provider)
+        (ailh-kernel:kernel-start-plugin
+         kernel :test/computer-use-adapter-provider)
+        (is (eq provider-browser
+                (context-resolve-service context :browser-adapter)))
+        (is (eq provider-computer
+                (context-resolve-service context :computer-use-adapter)))
+        (is (eq :healthy (ailh-kernel:plugin-health browser-provider context)))
+        (is (eq :healthy
+                (ailh-kernel:plugin-health computer-provider context)))
+        (ailh-kernel:kernel-register-plugin
+         kernel
+         (ailh-execution-adapters:make-execution-core-plugin
+          :id :test/execution-adapters
+          :browser-adapter explicit-browser
+          :computer-use-adapter explicit-computer))
+        (ailh-kernel:kernel-start-plugin kernel :test/execution-adapters)
+        (let ((execution (context-resolve-service context :execution)))
+          (is (eq explicit-browser
+                  (ailh-execution-adapters:advanced-execution-browser-adapter
+                   execution)))
+          (is (eq explicit-computer
+                  (ailh-execution-adapters:advanced-execution-computer-use-adapter
+                   execution))))
+        (ailh-kernel:kernel-stop-plugin kernel :test/execution-adapters)
+        (ailh-kernel:kernel-stop-plugin kernel :test/browser-adapter-provider)
+        (ailh-kernel:kernel-stop-plugin
+         kernel :test/computer-use-adapter-provider))
+    (ailh-kernel:kernel-stop kernel))
+  ;; Security plugin injects approval and governance hooks.
+  (let* ((context (make-context))
+         (approval-hook
+           (ailh-security:make-function-security-approval-hook
+            (lambda (request) (declare (ignore request)) t)))
+         (governance-hook
+           (ailh-security:make-function-security-governance-hook
+            :test-governance
+            (lambda (info) (declare (ignore info)) t)))
+         (kernel (make-kernel :context context)))
+    (ailh-kernel:kernel-start kernel)
+    (ailh-kernel:kernel-register-plugin
+     kernel
+     (ailh-security:make-security-core-plugin
+      :id :test/security-hooks
+      :approval-hook approval-hook
+      :governance-hooks (list governance-hook)))
+    (ailh-kernel:kernel-start-plugin kernel :test/security-hooks)
+    (let ((pipeline (context-resolve-service context :approval)))
+      (is (eq approval-hook
+              (ailh-security:security-decision-pipeline-approval-hook pipeline)))
+      (is (equal (list governance-hook)
+                 (ailh-security:security-decision-pipeline-governance-hooks
+                  pipeline))))
+    (ailh-kernel:kernel-stop-plugin kernel :test/security-hooks)
+    (ailh-kernel:kernel-stop kernel))
+  ;; Execution service plugin injects approval and governance hooks.
+  (let* ((context (make-context))
+         (manager (ailh-security:make-security-manager))
+         (ledger (ailh-execution-core:make-execution-usage-ledger))
+         (approval-hook
+           (ailh-security:make-function-security-approval-hook
+            (lambda (request) (declare (ignore request)) t)))
+         (governance-hook
+           (ailh-security:make-function-security-governance-hook
+            :test-execution-governance
+            (lambda (info) (declare (ignore info)) t))))
+    (dolist (entry (list (cons :security-manager manager)
+                         (cons :execution-usage-ledger ledger)))
+      (ailh-kernel:context-install-service context (car entry) (cdr entry)))
+    (let ((kernel (make-kernel :context context)))
+      (ailh-kernel:kernel-start kernel)
+      (ailh-kernel:kernel-register-plugin
+       kernel
+       (ailh-execution-core:make-execution-service-core-plugin
+        :id :test/execution-service-hooks
+        :approval-hook approval-hook
+        :governance-hooks (list governance-hook)))
+      (ailh-kernel:kernel-start-plugin kernel :test/execution-service-hooks)
+      (let ((service (context-resolve-service context :execution-service)))
+        (is (eq approval-hook
+                (ailh-execution-core:execution-service-approval-hook service)))
+        (is (equal (list governance-hook)
+                   (ailh-execution-core:execution-service-governance-hooks
+                    service))))
+      (ailh-kernel:kernel-stop-plugin kernel :test/execution-service-hooks)
+      (ailh-kernel:kernel-stop kernel)))
+  ;; Tool executor plugin injects tool approval and question hooks.
+  (let* ((context (make-context))
+         (manager (ailh-security:make-security-manager))
+         (registry (ailh-tools:make-tool-registry))
+         (execution-service
+           (ailh-execution-core:make-execution-service
+            :security-manager manager))
+         (approval-hook
+           (ailh-tools:make-function-approval-hook
+            (lambda (request) (declare (ignore request)) t)))
+         (question-hook
+           (ailh-tools:make-function-question-hook
+            (lambda (request) (declare (ignore request)) "answer"))))
+    (dolist (entry (list (cons :tool-registry registry)
+                         (cons :security-manager manager)
+                         (cons :execution-service execution-service)))
+      (ailh-kernel:context-install-service context (car entry) (cdr entry)))
+    (let ((kernel (make-kernel :context context)))
+      (ailh-kernel:kernel-start kernel)
+      (ailh-kernel:kernel-register-plugin
+       kernel
+       (ailh-tools:make-tool-executor-core-plugin
+        :id :test/tool-executor-hooks
+        :approval-hook approval-hook
+        :question-hook question-hook))
+      (ailh-kernel:kernel-start-plugin kernel :test/tool-executor-hooks)
+      (let ((executor (context-resolve-service context :tool-executor)))
+        (is (eq approval-hook
+                (ailh-tools:tool-executor-approval-hook executor)))
+        (is (eq question-hook
+                (ailh-tools:tool-executor-question-hook executor))))
+      (ailh-kernel:kernel-stop-plugin kernel :test/tool-executor-hooks)
+      (ailh-kernel:kernel-stop kernel))))

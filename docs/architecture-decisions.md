@@ -165,9 +165,10 @@ standalone registry for standalone embedding/test contexts, and
 `context-install-service` installs service values into the authoritative
 registry. Kernel and runtime contexts are bound to their registry, agent and
 service scopes publish scoped overrides into owned registry overlays, and
-missing services fail closed. Context keys remain only for reviewed non-service
-injections (diagnostics, approval/question hooks, security governance hooks,
-browser/computer-use adapters). The All-Plugin
+missing services fail closed. Context keys remain only for the reviewed
+non-service diagnostics injection key; approval/question hooks, security
+governance hooks, and browser/computer-use adapters use plugin
+construction/config injection or optional adapter services. The All-Plugin
 boundary guard rejects unknown service-contract fields such as a reintroduced
 `:context-key`, context operations outside that reviewed allowlist, and dynamic
 context keys outside `src/kernel/context.lisp`.

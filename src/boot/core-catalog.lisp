@@ -244,7 +244,10 @@ the :BUILT-IN source type."
                :permissions '(:execution)
                :required-service-injections
                '((:id :execution-service :contract-version "1.0")
-                 (:id :security-manager :contract-version "1.0")))
+                 (:id :security-manager :contract-version "1.0"))
+               :optional-service-injections
+               '((:id :browser-adapter :contract-version "1.0")
+                 (:id :computer-use-adapter :contract-version "1.0")))
      (manifest :provider/execution-local-process
                "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-LOCAL-PROCESS-BACKEND-PLUGIN"
                "Built-in protected local-process execution backend provider plugin."
@@ -290,6 +293,18 @@ the :BUILT-IN source type."
                :permissions '(:execution)
                :required-service-injections
                '((:id :execution-service :contract-version "1.0")))
+     (manifest :provider/browser-adapter
+               "AILH-EXECUTION-ADAPTERS:MAKE-BROWSER-ADAPTER-PROVIDER-PLUGIN"
+               "Built-in protected optional browser adapter provider plugin."
+               :system "ailh-execution-adapters"
+               :service-contracts '((:id :browser-adapter :version "1.0"))
+               :permissions '(:execution))
+     (manifest :provider/computer-use-adapter
+               "AILH-EXECUTION-ADAPTERS:MAKE-COMPUTER-USE-ADAPTER-PROVIDER-PLUGIN"
+               "Built-in protected optional computer-use adapter provider plugin."
+               :system "ailh-execution-adapters"
+               :service-contracts '((:id :computer-use-adapter :version "1.0"))
+               :permissions '(:execution))
      (manifest :core/tool-registry
                "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
                "Built-in core scope-aware tool registry plugin."

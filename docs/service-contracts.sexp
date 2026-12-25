@@ -390,7 +390,7 @@
    :implementation-systems ("ailh-execution-adapters")
    :provider-plugin :core/execution
    :required-services (:execution-service :security-manager)
-   :optional-services (:execution-backend-local-process :execution-backend-terminal :execution-backend-browser :execution-backend-computer :execution-backend-worktree)
+   :optional-services (:execution-backend-local-process :execution-backend-terminal :execution-backend-browser :execution-backend-computer :execution-backend-worktree :browser-adapter :computer-use-adapter)
    :consumer-systems ("ailh-builtins" "ailh-tools")
    :composition-systems ("ailh-runtime")
    :events (:kernel/service-available :kernel/service-unavailable
@@ -506,6 +506,42 @@
    :protected t
    :permissions (:execution)
    :notes "Protected worktree execution backend provider contract.")
+  (:id :browser-adapter
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-adapters"
+   :interface-system "ailh-execution-adapters"
+   :implementation-systems ()
+   :provider-plugin :provider/browser-adapter
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected optional browser adapter provider contract; :core/execution resolves it from the service registry and falls back to a disabled adapter when absent.")
+  (:id :computer-use-adapter
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :execution
+   :owner-system "ailh-execution-adapters"
+   :interface-system "ailh-execution-adapters"
+   :implementation-systems ()
+   :provider-plugin :provider/computer-use-adapter
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ()
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:execution)
+   :notes "Protected optional computer-use adapter provider contract; :core/execution resolves it from the service registry and falls back to a disabled adapter when absent.")
   (:id :tool-registry
    :contract-version "1.0"
    :status :active

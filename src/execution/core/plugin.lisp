@@ -145,12 +145,17 @@ on stop/rollback."))
    (ledger :initarg :ledger :initform nil
            :accessor execution-service-plugin-ledger)
    (security-manager :initarg :security-manager :initform nil
-                     :accessor execution-service-plugin-security-manager))
+                     :accessor execution-service-plugin-security-manager)
+   (approval-hook :initarg :approval-hook :initform nil
+                  :accessor execution-service-plugin-approval-hook)
+   (governance-hooks :initarg :governance-hooks :initform nil
+                     :accessor execution-service-plugin-governance-hooks))
   (:documentation "Protected core plugin providing the :EXECUTION-SERVICE service.
 
 The plugin requires protected :SECURITY-MANAGER and :EXECUTION-USAGE-LEDGER
-services, wires the resolved audit service when present, and publishes the
-service through the kernel contract with scope-owned cleanup."))
+services, wires the resolved audit service and explicitly injected approval and
+governance hooks when present, and publishes the service through the kernel
+contract with scope-owned cleanup."))
 
 (defmethod plugin-config-spec ((plugin execution-service-core-plugin))
   (declare (ignore plugin))
@@ -170,7 +175,8 @@ service through the kernel contract with scope-owned cleanup."))
           (service nil)
           (name nil name-supplied-p)
           (approval-policy nil approval-policy-supplied-p)
-          (approval-timeout nil approval-timeout-supplied-p))
+          (approval-timeout nil approval-timeout-supplied-p)
+          approval-hook governance-hooks)
   "Create the protected built-in execution service core plugin."
   (make-instance 'execution-service-core-plugin
                  :id id
@@ -181,6 +187,9 @@ service through the kernel contract with scope-owned cleanup."))
                  :trusted-p t
                  :permissions '(:execution)
                  :service service
+                 :approval-hook (normalize-security-approval-hook approval-hook)
+                 :governance-hooks
+                 (normalize-security-governance-hooks (or governance-hooks '()))
                  :service-contracts
                  (list (list :id :execution-service
                              :version +execution-service-contract-version+))
@@ -232,11 +241,12 @@ service through the kernel contract with scope-owned cleanup."))
                   :default-profile (make-default-execution-profile)
                   :security-manager security-manager
                   :usage-ledger ledger
-                  :approval-hook (context-get context :approval-hook nil)
+                  :approval-hook
+                  (execution-service-plugin-approval-hook plugin)
                   :approval-policy (plugin-config-value plugin :approval-policy)
                   :approval-timeout (plugin-config-value plugin :approval-timeout)
                   :governance-hooks
-                  (context-get context :security-governance-hooks nil)
+                  (execution-service-plugin-governance-hooks plugin)
                   :audit-sink
                   (%execution-service-plugin-audit-sink context))))
            (created-p (null (execution-service-plugin-service plugin))))

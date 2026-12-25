@@ -26,6 +26,8 @@
                        :provider/execution-browser
                        :provider/execution-computer
                        :provider/execution-worktree
+                       :provider/browser-adapter
+                       :provider/computer-use-adapter
                        :core/execution
                        :core/tool-registry
                        :core/tool-executor
@@ -87,6 +89,8 @@
                        :provider/execution-browser
                        :provider/execution-computer
                        :provider/execution-worktree
+                       :provider/browser-adapter
+                       :provider/computer-use-adapter
                        :core/execution)
          :default-enabled-p nil)
    (list :id :core-model

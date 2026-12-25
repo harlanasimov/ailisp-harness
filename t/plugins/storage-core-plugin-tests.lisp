@@ -63,7 +63,7 @@
          (base (ailh-boot:core-plugin-bundle-assembly catalog :bundles '(:core-base)))
          (storage (ailh-boot:core-plugin-bundle-assembly catalog
                                                          :bundles '(:core-storage))))
-    (is (= 44 (length descriptor-ids)))
+    (is (= 46 (length descriptor-ids)))
     (dolist (id '(:core/content-store :provider/content-memory
                   :provider/content-file :core/attachment-store
                   :provider/attachment-memory :provider/attachment-file

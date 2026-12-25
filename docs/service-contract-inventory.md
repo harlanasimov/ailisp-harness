@@ -85,7 +85,9 @@ Dependencies are service IDs.
 | `:execution-backend-browser` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-browser` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only protected replacement contract |
 | `:execution-backend-computer` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-computer` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only protected replacement contract |
 | `:execution-backend-worktree` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-worktree` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only protected replacement contract |
-| `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`); composition: `ailh-runtime` |
+| `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`); composition: `ailh-runtime` |
+| `:browser-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/browser-adapter` / — | — / — | Yes (`:execution`) | provider-only protected replacement contract |
+| `:computer-use-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/computer-use-adapter` / — | — / — | Yes (`:execution`) | provider-only protected replacement contract |
 | `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-runtime`, `ailh-skills` (`C`) |
 | `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:execution-service` / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-runtime`, `ailh-skills` (`C`) |
 | `:builtin-tools` | `1.0` active | `ailh-builtins` / `ailh-builtins` | `:core/builtin-tools` / — | `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` / `:execution` | No | `ailh-runtime` (`C`) |
@@ -155,7 +157,8 @@ contributions, plugin-tree bundle gating, and plugin lifecycle cleanup.
 | `:core/execution-usage-ledger` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-usage-ledger` (protected) | `:limits`, `:default-limits`, `:max-records` |
 | `:core/execution-service` (`ailh-execution-core`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution-service` (protected) | `:name`, `:approval-policy`, `:approval-timeout` |
 | `:provider/execution-local-process`, `:provider/execution-terminal`, `:provider/execution-browser`, `:provider/execution-computer`, `:provider/execution-worktree` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | corresponding protected `:execution-backend-*` contract | — (required `:execution-service` injection) |
-| `:core/execution` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected) | `:workspace-root`, `:workspace-directory` |
+| `:core/execution` (`ailh-execution-adapters`) | `:core-base`, `:core-tools`, `:core-execution` | `:execution` (protected) | `:workspace-root`, `:workspace-directory`; optional `:browser-adapter`/`:computer-use-adapter` services (or constructor `:browser-adapter`/`:computer-use-adapter` injection) |
+| `:provider/browser-adapter`, `:provider/computer-use-adapter` (`ailh-execution-adapters`) | `:core-base`, `:core-execution` | `:browser-adapter`, `:computer-use-adapter` (protected) | — (disabled default adapter; optional explicit `:adapter` injection) |
 | `:core/tool-registry` (`ailh-tools`) | `:core-base`, `:core-tools` | `:tool-registry`; kernel root-scope `:TOOL` attachment | — |
 | `:core/tool-executor` (`ailh-tools`) | `:core-base`, `:core-tools` | `:tool-executor` | `:approval-policy`, `:sandbox-mode`, `:workspace-root`, `:additional-roots`, `:allow-network-p`, `:timeout`, `:max-attempts` |
 | `:core/builtin-tools` (`ailh-builtins`) | `:core-tools` | `:builtin-tools`; scoped `:TOOL` contributions | `:workspace-root`, `:workspace-directory`, `:additional-roots`, `:shell-executable`, `:auto-register-p` (requires `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` services) |
@@ -176,11 +179,11 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/content-memory` can be replaced by `:provider/content-file`, and
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
-The core catalog contains 44 built-in descriptors and the service contract
-inventory contains 56 contracts (56 active, 0 reserved, 0 planned), including
-23 protected contracts (security, policy, approval, capability, audit,
-execution service, execution usage ledger, execution backend providers, and
-session/persistence). Plugin scopes dispose backend registrations and service publications on stop/rollback; health and
+The core catalog contains 46 built-in descriptors and the service contract
+inventory contains 58 contracts (58 active, 0 reserved, 0 planned), including
+25 protected contracts (security, policy, approval, capability, audit,
+execution service, execution usage ledger, execution backend providers,
+browser/computer-use adapter providers, and session/persistence). Plugin scopes dispose backend registrations and service publications on stop/rollback; health and
 structured diagnostics report the started service/provider identity.
 
 Profile-composed runtime assembly resolves `:model-gateway`, `:content-store`,
@@ -261,13 +264,14 @@ constructors.
 - reintroduced service contract `:context-key` fields, rejected as unknown
   service-contract fields;
 - `context-get`/`context-has-p`/`context-set`/`context-remove` operations on
-  context keys outside the reviewed non-service allowlist (diagnostics,
-  approval/question hooks, security governance hooks, browser and
-  computer-use adapters) and dynamic context keys
-  outside `src/kernel/context.lisp`
-  (`:context-key-bypasses-service-registry`). Service consumers must use
-  `context-resolve-service` or a domain service helper; registry-bound
-  contexts resolve only through their authoritative service registry.
+  context keys outside the reviewed non-service allowlist (diagnostics only)
+  and dynamic context keys outside `src/kernel/context.lisp`
+  (`:context-key-bypasses-service-registry`). Approval/question hooks,
+  security governance hooks, and browser/computer-use adapters are injected
+  through plugin construction/config or the optional adapter services, not
+  context keys. Service consumers must use `context-resolve-service` or a
+  domain service helper; registry-bound contexts resolve only through their
+  authoritative service registry.
 
 The report prints the contract count/status summary and contract dependency
 cycle status; seeded fixtures in

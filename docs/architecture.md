@@ -114,7 +114,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-llm-providers` | `src/llm/providers/`, `ailh-llm-providers.asd` | Credential provider core plugin and concrete DeepSeek/OpenAI-compatible provider plugins (`:core/credential-provider`, `:provider/deepseek`, `:provider/openai-compatible`) |
 | L2 Capability domain | `ailh-security` | `src/security/`, `ailh-security.asd` | Security principal/request, policies, capability lifecycle, approval/governance hooks, audit; `:core/security-manager` |
 | L2 Capability domain | `ailh-execution-core` | `src/execution/core/`, `ailh-execution-core.asd` | Execution service/backend protocols, request/result models, quotas, and security boundary contracts |
-| L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade and local/terminal/browser/computer/worktree backend provider plugins; `:core/execution` |
+| L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy; `:core/tool-registry`, `:core/tool-executor` |
 | L2 Capability domain | `ailh-builtins` | `src/builtins/`, `ailh-builtins.asd` | Built-in filesystem/search/shell/web tools and web configuration; `:core/builtin-tools` |
 | L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, migrations, snapshots, and backend contracts; `:core/persistence` |
@@ -234,12 +234,16 @@ creation binds a fresh context or adopts an already-bound registry rather than
 replacing it; runtime and scope creation bind contexts to their authoritative
 registries, while temporary agent/service scopes publish scoped overrides into
 an owned registry overlay bound to the scoped context. Missing services fail
-closed. Context keys remain only for reviewed non-service injections such as
-diagnostics, approval/question hooks, security governance hooks, and
-browser/computer-use adapters. The
-All-Plugin boundary guard rejects unknown contract fields such as a
-reintroduced `:context-key`, context operations outside that reviewed
-non-service allowlist, and dynamic context keys outside
+closed. Context keys remain only for the reviewed non-service diagnostics
+injection key. Approval/question hooks, security governance hooks, and
+browser/computer-use adapters are injected through core plugin
+construction/config (`make-security-core-plugin`,
+`make-execution-service-core-plugin`, `make-tool-executor-core-plugin`,
+`make-execution-core-plugin`) or resolved through the optional
+`:browser-adapter`/`:computer-use-adapter` services served by their provider
+plugins. The All-Plugin boundary guard rejects unknown contract fields such as
+a reintroduced `:context-key`, context operations outside the reviewed
+diagnostics allowlist, and dynamic context keys outside
 `src/kernel/context.lisp`.
 
 Protected contracts are registered by the bootstrap host in the kernel and

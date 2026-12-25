@@ -8,6 +8,14 @@
 (defparameter +execution-backend-provider-service-contract-version+ "1.0"
   "Contract version shared by execution backend provider services.")
 
+(defparameter +execution-adapter-service-contract-version+ "1.0"
+  "Contract version shared by optional browser and computer-use adapter services.")
+
+(defun %execution-adapter-plugin-optional-service (context service-id)
+  (handler-case
+      (context-resolve-service context service-id)
+    (error () nil)))
+
 (defun %execution-adapter-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -36,14 +44,21 @@
    (run-code-config :initarg :run-code-config :initform nil
                     :accessor execution-core-plugin-run-code-config)
    (worktree-config :initarg :worktree-config :initform nil
-                    :accessor execution-core-plugin-worktree-config))
+                    :accessor execution-core-plugin-worktree-config)
+   (browser-adapter :initarg :browser-adapter :initform nil
+                    :accessor execution-core-plugin-browser-adapter)
+   (computer-use-adapter :initarg :computer-use-adapter :initform nil
+                         :accessor execution-core-plugin-computer-use-adapter))
   (:documentation "Protected core plugin providing the :EXECUTION advanced
 execution service over the injected :EXECUTION-SERVICE and :SECURITY-MANAGER.
 
 The plugin constructs the advanced terminal/browser/computer-worktree facade
 with backend auto-registration disabled so execution backend provider plugins
-remain the only path that registers backends; it publishes the service and
-closes adapter resources on stop."))
+remain the only path that registers backends. Browser and computer-use
+adapters may be injected explicitly at construction time or resolved from the
+optional :BROWSER-ADAPTER and :COMPUTER-USE-ADAPTER services; absent adapters
+fall back to disabled adapters. It publishes the service and closes adapter
+resources on stop."))
 
 (defmethod plugin-config-spec ((plugin execution-core-plugin))
   (declare (ignore plugin))
@@ -59,7 +74,8 @@ closes adapter resources on stop."))
           (workspace-root nil workspace-root-supplied-p)
           (workspace-directory nil workspace-directory-supplied-p)
           (execution nil)
-          terminal-config run-code-config worktree-config)
+          terminal-config run-code-config worktree-config
+          browser-adapter computer-use-adapter)
   "Create the protected built-in advanced execution core plugin."
   (when (and terminal-config (not (typep terminal-config 'terminal-config)))
     (error 'execution-error
@@ -73,6 +89,15 @@ closes adapter resources on stop."))
     (error 'execution-error
            :reason (format nil "Execution plugin worktree config must be NIL or a WORKTREE-CONFIG, got ~S."
                            worktree-config)))
+  (when (and browser-adapter (not (typep browser-adapter 'browser-adapter)))
+    (error 'execution-error
+           :reason (format nil "Execution plugin browser adapter must be NIL or a BROWSER-ADAPTER, got ~S."
+                           browser-adapter)))
+  (when (and computer-use-adapter
+             (not (typep computer-use-adapter 'computer-use-adapter)))
+    (error 'execution-error
+           :reason (format nil "Execution plugin computer-use adapter must be NIL or a COMPUTER-USE-ADAPTER, got ~S."
+                           computer-use-adapter)))
   (make-instance 'execution-core-plugin
                  :id id
                  :name "Core execution plugin"
@@ -85,6 +110,8 @@ closes adapter resources on stop."))
                  :terminal-config terminal-config
                  :run-code-config run-code-config
                  :worktree-config worktree-config
+                 :browser-adapter browser-adapter
+                 :computer-use-adapter computer-use-adapter
                  :depends-on '(:core/security-manager :core/execution-service)
                  :service-contracts
                  (list (list :id :execution
@@ -92,6 +119,13 @@ closes adapter resources on stop."))
                  :required-service-injections
                  (list (list :id :execution-service :contract-version "1.0")
                        (list :id :security-manager :contract-version "1.0"))
+                 :optional-service-injections
+                 (list (list :id :browser-adapter
+                             :contract-version
+                             +execution-adapter-service-contract-version+)
+                       (list :id :computer-use-adapter
+                             :contract-version
+                             +execution-adapter-service-contract-version+))
                  :config
                  (append
                   (when workspace-root-supplied-p
@@ -103,13 +137,18 @@ closes adapter resources on stop."))
   (declare (ignore plugin context))
   nil)
 
-(defun %execution-core-plugin-adapter (context key type)
-  (let ((value (ecase key
-                 (:browser-adapter
-                  (context-get context :browser-adapter nil))
-                 (:computer-use-adapter
-                  (context-get context :computer-use-adapter nil)))))
-    (and (typep value type) value)))
+(defun %execution-core-plugin-adapter (plugin context key type)
+  (let ((value (or (ecase key
+                     (:browser-adapter
+                      (execution-core-plugin-browser-adapter plugin))
+                     (:computer-use-adapter
+                      (execution-core-plugin-computer-use-adapter plugin)))
+                   (%execution-adapter-plugin-optional-service context key))))
+    (unless (or (null value) (typep value type))
+      (error 'execution-error
+             :reason (format nil "Execution plugin ~S must resolve a ~S adapter, got ~S."
+                             key type value)))
+    value))
 
 (defmethod plugin-start ((plugin execution-core-plugin) context)
   (let* ((service
@@ -139,10 +178,10 @@ closes adapter resources on stop."))
                       (uiop:ensure-directory-pathname profile-directory))
                  workspace-root))
            (browser-adapter
-             (%execution-core-plugin-adapter context :browser-adapter
+             (%execution-core-plugin-adapter plugin context :browser-adapter
                                              'browser-adapter))
            (computer-use-adapter
-             (%execution-core-plugin-adapter context :computer-use-adapter
+             (%execution-core-plugin-adapter plugin context :computer-use-adapter
                                              'computer-use-adapter))
            (execution
              (or (execution-core-plugin-execution plugin)
@@ -442,3 +481,177 @@ and restore or unregister the backend when stopped or rolled back."))
    'worktree-backend-provider-plugin
    id "Worktree execution backend provider plugin"
    :execution-backend-worktree version))
+
+;;; Optional execution adapter provider plugins
+
+(defun %validate-execution-adapter-option (adapter type label)
+  (when (and adapter (not (typep adapter type)))
+    (error 'execution-error
+           :reason (format nil "Execution adapter provider ~A must be NIL or a ~S, got ~S."
+                           label type adapter))))
+
+(defclass execution-adapter-provider-plugin (plugin)
+  ((service-contract-id :initarg :service-contract-id
+                        :reader execution-adapter-plugin-service-contract-id)
+   (adapter :initarg :adapter :initform nil
+            :accessor execution-adapter-plugin-adapter)
+   (active-p :initform nil
+             :accessor execution-adapter-plugin-active-p))
+  (:documentation "Base protected execution adapter provider plugin.
+
+Subclasses publish one browser or computer-use adapter under their adapter
+service contract. Explicitly supplied adapters override the built-in disabled
+default adapter so host integrations can inject real adapters without context
+keys."))
+
+(defgeneric %execution-adapter-plugin-build (plugin)
+  (:documentation "Build the default adapter for PLUGIN."))
+
+(defgeneric %execution-adapter-plugin-validate (plugin adapter)
+  (:documentation "Validate ADAPTER for PLUGIN or signal an EXECUTION-ERROR."))
+
+(defgeneric %execution-adapter-plugin-description (plugin adapter)
+  (:documentation "Return a plist describing ADAPTER for PLUGIN diagnostics."))
+
+(defmethod plugin-initialize ((plugin execution-adapter-provider-plugin) context)
+  (declare (ignore plugin context))
+  nil)
+
+(defmethod plugin-start ((plugin execution-adapter-provider-plugin) context)
+  (let* ((contract-id (execution-adapter-plugin-service-contract-id plugin))
+         (adapter (or (execution-adapter-plugin-adapter plugin)
+                      (%execution-adapter-plugin-build plugin))))
+    (%execution-adapter-plugin-validate plugin adapter)
+    (setf (execution-adapter-plugin-adapter plugin) adapter)
+    (plugin-provide-service contract-id
+                            :value adapter
+                            :scope :singleton
+                            :contract-version
+                            +execution-adapter-service-contract-version+)
+    (setf (execution-adapter-plugin-active-p plugin) t)
+    (diagnostics-emit context :info
+                      (format nil "Execution adapter provider ~S started."
+                              (plugin-id plugin))
+                      :data (append (list :plugin-id (plugin-id plugin)
+                                          :service-id contract-id
+                                          :adapter-type (type-of adapter))
+                                    (%execution-adapter-plugin-description
+                                     plugin adapter)))
+    plugin))
+
+(defmethod plugin-stop ((plugin execution-adapter-provider-plugin) context)
+  (when (execution-adapter-plugin-active-p plugin)
+    (diagnostics-emit context :info
+                      (format nil "Execution adapter provider ~S stopped."
+                              (plugin-id plugin))
+                      :data (list :plugin-id (plugin-id plugin)
+                                  :service-id
+                                  (execution-adapter-plugin-service-contract-id
+                                   plugin)))
+    (setf (execution-adapter-plugin-active-p plugin) nil))
+  plugin)
+
+(defmethod plugin-dispose ((plugin execution-adapter-provider-plugin) context)
+  (declare (ignore context))
+  (setf (execution-adapter-plugin-active-p plugin) nil
+        (execution-adapter-plugin-adapter plugin) nil)
+  plugin)
+
+(defmethod plugin-health ((plugin execution-adapter-provider-plugin) context)
+  (let ((adapter (execution-adapter-plugin-adapter plugin)))
+    (if (and (execution-adapter-plugin-active-p plugin)
+             adapter
+             (eq (%execution-adapter-plugin-optional-service
+                  context
+                  (execution-adapter-plugin-service-contract-id plugin))
+                 adapter))
+        :healthy
+        :degraded)))
+
+(defclass browser-adapter-provider-plugin (execution-adapter-provider-plugin)
+  ()
+  (:documentation "Protected optional browser adapter provider plugin."))
+
+(defclass computer-use-adapter-provider-plugin (execution-adapter-provider-plugin)
+  ()
+  (:documentation "Protected optional computer-use adapter provider plugin."))
+
+(defmethod %execution-adapter-plugin-build
+    ((plugin browser-adapter-provider-plugin))
+  (declare (ignore plugin))
+  (make-disabled-browser-adapter))
+
+(defmethod %execution-adapter-plugin-build
+    ((plugin computer-use-adapter-provider-plugin))
+  (declare (ignore plugin))
+  (make-disabled-computer-use-adapter))
+
+(defmethod %execution-adapter-plugin-validate
+    ((plugin browser-adapter-provider-plugin) adapter)
+  (declare (ignore plugin))
+  (unless (typep adapter 'browser-adapter)
+    (error 'execution-error
+           :reason (format nil "Browser adapter provider must publish a BROWSER-ADAPTER, got ~S."
+                           adapter)))
+  adapter)
+
+(defmethod %execution-adapter-plugin-validate
+    ((plugin computer-use-adapter-provider-plugin) adapter)
+  (declare (ignore plugin))
+  (unless (typep adapter 'computer-use-adapter)
+    (error 'execution-error
+           :reason (format nil "Computer-use adapter provider must publish a COMPUTER-USE-ADAPTER, got ~S."
+                           adapter)))
+  adapter)
+
+(defmethod %execution-adapter-plugin-description
+    ((plugin browser-adapter-provider-plugin) adapter)
+  (declare (ignore plugin))
+  (list :adapter-name (browser-adapter-name adapter)
+        :available-p (browser-adapter-available-p adapter)))
+
+(defmethod %execution-adapter-plugin-description
+    ((plugin computer-use-adapter-provider-plugin) adapter)
+  (declare (ignore plugin))
+  (list :adapter-name (computer-use-adapter-name adapter)
+        :available-p (computer-use-adapter-available-p adapter)))
+
+(defun %make-execution-adapter-provider-plugin
+    (class id name contract-id version &key adapter)
+  (make-instance class
+                 :id id
+                 :name name
+                 :version version
+                 :runtime-min-version +ailisp-harness-version+
+                 :manifest-version 1
+                 :trusted-p t
+                 :permissions '(:execution)
+                 :service-contract-id contract-id
+                 :service-contracts
+                 (list (list :id contract-id
+                             :version
+                             +execution-adapter-service-contract-version+))
+                 :adapter adapter))
+
+(defun make-browser-adapter-provider-plugin
+    (&key (id :provider/browser-adapter)
+          (version +ailisp-harness-version+)
+          adapter)
+  "Create the protected optional browser adapter provider plugin."
+  (%validate-execution-adapter-option adapter 'browser-adapter "browser adapter")
+  (%make-execution-adapter-provider-plugin
+   'browser-adapter-provider-plugin
+   id "Browser adapter provider plugin" :browser-adapter version
+   :adapter adapter))
+
+(defun make-computer-use-adapter-provider-plugin
+    (&key (id :provider/computer-use-adapter)
+          (version +ailisp-harness-version+)
+          adapter)
+  "Create the protected optional computer-use adapter provider plugin."
+  (%validate-execution-adapter-option adapter 'computer-use-adapter
+                                      "computer-use adapter")
+  (%make-execution-adapter-provider-plugin
+   'computer-use-adapter-provider-plugin
+   id "Computer-use adapter provider plugin" :computer-use-adapter version
+   :adapter adapter))

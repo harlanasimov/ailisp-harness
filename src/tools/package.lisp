@@ -4,10 +4,6 @@
                 #:context-resolve-service
                 #:+ailisp-harness-version+
                 #:context
-                #:context-get
-                #:context-set
-                #:context-has-p
-                #:context-remove
                 #:diagnostics-emit
                 #:current-kernel
                 #:kernel-service-registry

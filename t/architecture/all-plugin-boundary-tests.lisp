@@ -87,7 +87,7 @@
     (is (search "Host core plugin exceptions: none" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
-    (is (search "Service contracts: 56 (active=56, reserved=0, planned=0)" output))
+    (is (search "Service contracts: 58 (active=58, reserved=0, planned=0)" output))
     (is (search "Service contract dependency cycles: none" output))
     (is (search "Violations: none" output))
     (is (string= "" error-output))))
@@ -235,7 +235,30 @@
       (is (search "context-key-bypasses-service-registry" output))
       (is (search "ailh-llm-providers/credential-provider" output))
       (is (string= "" error-output)))
-    ;; Reviewed non-service injection keys remain allowed.
+    ;; Removed hook and adapter context keys are rejected as service-like.
+    (dolist (key '(:approval-hook
+                   :question-hook
+                   :security-governance-hooks
+                   :browser-adapter
+                   :computer-use-adapter))
+      (%all-plugin-boundary-write-file
+       directory "src/ailh-runtime/consumer.lisp"
+       "(in-package #:ailh-runtime)
+(defun ok () t)
+")
+      (%all-plugin-boundary-write-file
+       directory "src/ailh-runtime/plugin.lisp"
+       (format nil "(in-package #:ailh-runtime)
+(defun legacy-injection-read (context)
+  (ailh-kernel:context-get context ~S nil))
+" key))
+      (multiple-value-bind (code output error-output)
+          (%run-all-plugin-boundary-check (list (namestring directory)))
+        (is (= 1 code))
+        (is (search "context-key-bypasses-service-registry" output))
+        (is (search (string-downcase (symbol-name key)) output))
+        (is (string= "" error-output))))
+    ;; The reviewed diagnostics injection key remains allowed.
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/consumer.lisp"
      "(in-package #:ailh-runtime)
@@ -244,8 +267,8 @@
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/plugin.lisp"
      "(in-package #:ailh-runtime)
-(defun hook-read (context)
-  (ailh-kernel:context-get context :approval-hook nil))
+(defun diagnostics-read (context)
+  (ailh-kernel:context-get context :ailh-kernel/diagnostics nil))
 ")
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))

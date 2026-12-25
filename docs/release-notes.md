@@ -17,7 +17,7 @@ runtime architecture.
   observability are provided by built-in core plugins selected through
   `:plugin-bundles`, `:disabled-plugin-bundles`, `:trusted-plugins`, and
   `:plugins` rows.
-- **Protected service contracts.** Versioned service contracts and 23 protected
+- **Protected service contracts.** Versioned service contracts and 25 protected
   contracts enforce trusted plugin identity, manifest permissions, compatible
   versions, and explicit profile `:trusted-plugins` authorization across
   registration paths.

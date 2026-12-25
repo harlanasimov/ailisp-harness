@@ -4,10 +4,7 @@
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
-                #:context-get
-                #:context-set
-                #:context-remove
-                #:context-has-p
+                #:context-resolve-service
                 #:plugin
                 #:plugin-id
                 #:plugin-config-spec
@@ -247,12 +244,18 @@ adapters consume the final decision and constraints.")
    ;; Core execution plugin and backend provider plugins
    #:+execution-advanced-service-contract-version+
    #:+execution-backend-provider-service-contract-version+
+   #:+execution-adapter-service-contract-version+
    #:make-terminal-execution-backend
    #:make-browser-execution-backend
    #:make-computer-execution-backend
    #:make-worktree-execution-backend
    #:execution-core-plugin
    #:make-execution-core-plugin
+   #:execution-adapter-provider-plugin
+   #:browser-adapter-provider-plugin
+   #:computer-use-adapter-provider-plugin
+   #:make-browser-adapter-provider-plugin
+   #:make-computer-use-adapter-provider-plugin
    #:execution-backend-provider-plugin
    #:local-process-backend-provider-plugin
    #:terminal-backend-provider-plugin

@@ -131,7 +131,7 @@
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 56 (active=56, reserved=0, planned=0)"
+      (is (search "Service contracts: 58 (active=58, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -496,7 +496,7 @@
                   "plugin ~S factory service contracts must match descriptor ~S"
                   id id))))))
     (let ((protected-contracts (ailh-boot:protected-service-contracts)))
-      (is (= 23 (length protected-contracts)))
+      (is (= 25 (length protected-contracts)))
       (dolist (protected protected-contracts)
         (let ((entry (find (getf protected :id) contracts
                            :key (lambda (contract) (getf contract :id))

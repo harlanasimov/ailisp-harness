@@ -108,13 +108,18 @@ RECORD may be a SECURITY-AUDIT-RECORD or an already-normalized proper list."
    (approval-pipeline :initarg :approval-pipeline :initform nil
                       :accessor security-plugin-approval-pipeline)
    (manager-installed-p :initform nil
-                        :accessor security-plugin-manager-installed-p))
+                        :accessor security-plugin-manager-installed-p)
+   (approval-hook :initarg :approval-hook :initform nil
+                  :accessor security-plugin-approval-hook)
+   (governance-hooks :initarg :governance-hooks :initform nil
+                     :accessor security-plugin-governance-hooks))
   (:documentation "Protected core security plugin providing policy, approval,
 capability-token, and audit services.
 
 The plugin creates or reuses a SECURITY-MANAGER, builds a bounded
-SECURITY-AUDIT-SERVICE and SECURITY-DECISION-PIPELINE, and publishes all
-protected security contracts with scope-owned cleanup, health, and diagnostics."))
+SECURITY-AUDIT-SERVICE and SECURITY-DECISION-PIPELINE using explicitly injected
+approval and governance hooks, and publishes all protected security contracts
+with scope-owned cleanup, health, and diagnostics."))
 
 (defmethod plugin-config-spec ((plugin security-core-plugin))
   (declare (ignore plugin))
@@ -137,7 +142,8 @@ protected security contracts with scope-owned cleanup, health, and diagnostics."
           (manager-name nil manager-name-supplied-p)
           (audit-max-records nil audit-max-records-supplied-p)
           (approval-policy nil approval-policy-supplied-p)
-          (approval-timeout nil approval-timeout-supplied-p))
+          (approval-timeout nil approval-timeout-supplied-p)
+          approval-hook governance-hooks)
   "Create the protected built-in core security plugin."
   (make-instance 'security-core-plugin
                  :id id
@@ -148,6 +154,9 @@ protected security contracts with scope-owned cleanup, health, and diagnostics."
                  :trusted-p t
                  :permissions '(:security :policy :approval)
                  :manager manager
+                 :approval-hook (normalize-security-approval-hook approval-hook)
+                 :governance-hooks
+                 (normalize-security-governance-hooks (or governance-hooks '()))
                  :service-contracts
                  (list (list :id :security-manager
                              :version +security-manager-service-contract-version+)
@@ -205,10 +214,10 @@ protected security contracts with scope-owned cleanup, health, and diagnostics."
            (or (security-plugin-approval-pipeline plugin)
                (make-security-decision-pipeline
                 :security-manager manager
-                :approval-hook (context-get context :approval-hook nil)
+                :approval-hook (security-plugin-approval-hook plugin)
                 :approval-policy (plugin-config-value plugin :approval-policy)
                 :approval-timeout (plugin-config-value plugin :approval-timeout)
-                :governance-hooks (context-get context :security-governance-hooks nil)
+                :governance-hooks (security-plugin-governance-hooks plugin)
                 :audit-sink (security-audit-service-sink audit-service)))))
     (setf (security-plugin-manager plugin) manager
           (security-plugin-audit-service plugin) audit-service

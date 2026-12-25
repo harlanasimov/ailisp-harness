@@ -120,7 +120,17 @@
          :contract-version "1.0"
          :category :execution
          :permission :execution
-         :description "Protected worktree execution backend provider contract."))
+         :description "Protected worktree execution backend provider contract.")
+   (list :id :browser-adapter
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected optional browser adapter provider contract.")
+   (list :id :computer-use-adapter
+         :contract-version "1.0"
+         :category :execution
+         :permission :execution
+         :description "Protected optional computer-use adapter provider contract."))
   "Protected/trusted service contracts that require explicit trust and permission.")
 
 (defun protected-service-contracts ()

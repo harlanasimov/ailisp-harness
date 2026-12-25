@@ -134,11 +134,12 @@ explicit tree are discovered from the default per-user plugin store
 - `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
   core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
   seed default plugin rows and service bindings before profile/patch rows are
-  applied. Built-in bundles are `:core-base` (default twenty-nine core rows,
+  applied. Built-in bundles are `:core-base` (default thirty-one core rows,
   including prompt/workspace/context-budget/context-compaction/context-controller
   rows, content/attachment/session/persistence core and memory-provider rows,
-  protected security, execution usage-ledger, execution-service and execution
-  backend provider rows, advanced execution, tool registry/executor,
+  protected security, execution usage-ledger, execution-service, execution
+  backend provider, and optional browser/computer-use adapter provider rows,
+  advanced execution, tool registry/executor,
   credential provider, model gateway, and agent registry/loop/manager rows), `:core-context` (nine
   prompt/context/content/attachment rows), `:core-storage`
   (`:core/content-store`, `:core/attachment-store`, `:core/session`,
@@ -146,7 +147,8 @@ explicit tree are discovered from the default per-user plugin store
   execution service/backend providers, tool registry/executor, and
   `:core/builtin-tools`), `:core-integrations` (optional two-row MCP/LSP
   bundle), `:core-execution` (security, ledger, execution service/backend
-  providers, and advanced execution), `:core-model`, `:core-observability`
+  providers, optional browser/computer-use adapter providers, and advanced
+  execution), `:core-model`, `:core-observability`
   (`:core/observability`), `:core-skills` (`:core/skills`),
   `:core-orchestration` (eleven rows: security, execution ledger/service, tool
   registry/executor, agent loop, skills, workflow, scheduler, subagent manager,

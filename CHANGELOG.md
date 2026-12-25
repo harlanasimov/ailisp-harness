@@ -36,6 +36,14 @@ AGPL-3.0-only. Detailed release notes live in
 
 ### Changed
 
+- Browser/computer-use adapters are now published as optional
+  `:browser-adapter`/`:computer-use-adapter` services by the built-in
+  `:provider/browser-adapter`/`:provider/computer-use-adapter` plugins and may
+  also be injected through `make-execution-core-plugin`; approval, question,
+  and security-governance hooks now use core plugin construction/config
+  injection. The legacy hook and adapter context keys were removed from the
+  reviewed boundary allowlist, leaving only diagnostics as a non-service
+  context key.
 - Runtime lookup is now host-service based only: `make-runtime` no longer
   writes an `:ailh-runtime/runtime` context pointer, `context-runtime` is
   removed, and profile/application services resolve `:host/runtime` through the

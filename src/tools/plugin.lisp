@@ -127,13 +127,17 @@ publishes the service with scope-owned cleanup."))
    (security-manager :initarg :security-manager :initform nil
                      :accessor tool-executor-plugin-security-manager)
    (execution-service :initarg :execution-service :initform nil
-                      :accessor tool-executor-plugin-execution-service))
+                      :accessor tool-executor-plugin-execution-service)
+   (approval-hook :initarg :approval-hook :initform nil
+                  :accessor tool-executor-plugin-approval-hook)
+   (question-hook :initarg :question-hook :initform nil
+                  :accessor tool-executor-plugin-question-hook))
   (:documentation "Core plugin providing the guarded :TOOL-EXECUTOR pipeline.
 
 The plugin requires :TOOL-REGISTRY, :SECURITY-MANAGER, and
 :EXECUTION-SERVICE, configures approval policy and sandbox boundaries, reuses a
-host-installed executor when present, and publishes the service and context
-binding."))
+host-installed executor when present, applies explicitly injected approval and
+question hooks, and publishes the service."))
 
 (defmethod plugin-config-spec ((plugin tool-executor-core-plugin))
   (declare (ignore plugin))
@@ -175,6 +179,8 @@ binding."))
     (&key (id :core/tool-executor)
           (version +ailisp-harness-version+)
           executor
+          approval-hook
+          question-hook
           (approval-policy nil approval-policy-supplied-p)
           (sandbox-mode nil sandbox-mode-supplied-p)
           (workspace-root nil workspace-root-supplied-p)
@@ -190,6 +196,8 @@ binding."))
                  :runtime-min-version +ailisp-harness-version+
                  :manifest-version 1
                  :executor executor
+                 :approval-hook (%normalize-approval-hook approval-hook)
+                 :question-hook (%normalize-question-hook question-hook)
                  :config
                  (list :approval-policy (if approval-policy-supplied-p
                                            approval-policy :ask)
@@ -241,8 +249,8 @@ binding."))
            (executor
              (or (tool-executor-plugin-executor plugin)
                  (make-tool-executor
-                  :approval-hook (context-get context :approval-hook nil)
-                  :question-hook (context-get context :question-hook nil)
+                  :approval-hook (tool-executor-plugin-approval-hook plugin)
+                  :question-hook (tool-executor-plugin-question-hook plugin)
                   :approval-policy (plugin-config-value plugin :approval-policy)
                   :security-manager security-manager
                   :execution-service execution-service

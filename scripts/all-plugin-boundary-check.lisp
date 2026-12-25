@@ -885,17 +885,12 @@ through versioned service contracts.")
 ;;; Context usage guard
 ;;;
 ;;; The service registry is the only authoritative service source. Service
-;;; context keys are removed; context operations may only use a small reviewed
-;;; allowlist of non-service injection keys (diagnostics and hook/config
-;;; injections).
+;;; context keys are removed; hook and adapter injections use plugin
+;;; construction/config or service resolution. Context operations may only use
+;;; the reviewed diagnostics injection key.
 
 (defparameter *allowed-context-operation-keys*
-  '("ailh-kernel/diagnostics"
-    "approval-hook"
-    "question-hook"
-    "security-governance-hooks"
-    "browser-adapter"
-    "computer-use-adapter")
+  '("ailh-kernel/diagnostics")
   "Reviewed non-service context keys permitted in production source.")
 
 (defun %normalize-context-key-name (value)
