@@ -355,6 +355,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:invalid-retry-policy
    #:invalid-retry-policy-reason
    #:provider-registry-missing
+   #:model-gateway-missing
    #:unknown-provider
    #:unknown-provider-id
    #:duplicate-provider
@@ -512,6 +513,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:gateway-stream-request-context
    #:install-model-gateway
    #:context-model-gateway
+   #:install-default-model-gateway
    ;; Middleware
    #:model-middleware
    #:model-middleware-name

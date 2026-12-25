@@ -9,6 +9,7 @@
          (context (make-context)))
     (install-provider-registry
      context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (values context provider)))
 
 (defun m34-agent-builder (provider-context)

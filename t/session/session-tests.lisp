@@ -366,6 +366,7 @@
       (install-provider-registry
        context
        (make-provider-registry :providers (list provider)))
+      (install-default-model-gateway context)
       (handler-case
           (progn
             (run-agent agent)

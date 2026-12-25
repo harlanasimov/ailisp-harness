@@ -418,6 +418,7 @@
                      (install-provider-registry
                       slow-context
                       (make-provider-registry :providers (list provider)))
+                     (install-default-model-gateway slow-context)
                      (subagent-manager-spawn manager "message-target" "work" spec
                                              :parent-context slow-context)))
            (message (subagent-send-message handle "steer now" :delivery :steer))
@@ -441,6 +442,7 @@
       (install-provider-registry
        slow-context
        (make-provider-registry :providers (list provider)))
+      (install-default-model-gateway slow-context)
       (let ((handle (subagent-manager-spawn manager "cancel-me" "late" spec
                                             :parent-context slow-context)))
         (subagent-cancel handle "stop now")
@@ -470,6 +472,7 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (let* ((manager (make-subagent-manager :max-active-subagents 1 :max-depth 2))
            (spec (make-standalone-subagent :id :worker :provider-id :fake :model "test-model"))
            (first (subagent-manager-spawn manager "first" "one" spec
@@ -499,6 +502,7 @@
       (install-provider-registry
        context
        (make-provider-registry :providers (list provider)))
+      (install-default-model-gateway context)
       (let* ((handle (subagent-manager-fork
                       manager "forked" "follow up" spec "parent-session"
                       :session-id "fork-session" :parent-context context))
@@ -535,6 +539,7 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (let ((handle (subagent-manager-spawn manager "unique" "task" spec
                                           :parent-context context
                                           :session-id "unique-session")))
@@ -775,6 +780,7 @@
                 :max-turns 2)))
     (provider-registry-register provider-registry provider)
     (install-provider-registry context provider-registry)
+    (install-default-model-gateway context)
     (tool-registry-register tool-registry local-tool)
     (scope-register surface :tool :scope-tool scope-tool)
     (unwind-protect

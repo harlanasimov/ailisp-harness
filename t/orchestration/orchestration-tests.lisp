@@ -48,6 +48,7 @@
      context
      (make-provider-registry
       :providers (list (make-instance 'orchestration-echo-provider :id :echo))))
+    (install-default-model-gateway context)
     context))
 
 (defun orchestration-test-echo-definition ()
@@ -584,6 +585,7 @@
                    (install-provider-registry
                     context
                     (make-provider-registry :providers (list provider)))
+                   (install-default-model-gateway context)
                    (run-workflow
                     workflow
                     :agent-factory
@@ -650,6 +652,7 @@
                    (install-provider-registry
                     context
                     (make-provider-registry :providers (list provider)))
+                   (install-default-model-gateway context)
                    (run-workflow
                     workflow
                     :agent-factory
@@ -752,6 +755,7 @@
     (install-provider-registry
      parent
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway parent)
     (let ((child-with-provider (make-isolated-subagent-context parent)))
       (is (not (eq (context-provider-registry parent)
                    (context-provider-registry child-with-provider))))
@@ -759,6 +763,28 @@
                  (mapcar #'provider-id
                          (provider-registry-providers
                           (context-provider-registry child-with-provider))))))))
+
+(test subagent-isolated-context-derives-scoped-model-gateway
+  (let* ((provider (make-fake-provider :id :fake :responses (list "ok")))
+         (parent (make-context)))
+    (install-provider-registry
+     parent
+     (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway parent :name "parent-gateway")
+    (let* ((parent-gateway (context-model-gateway parent))
+           (child (make-isolated-subagent-context parent))
+           (child-gateway (context-model-gateway child)))
+      (is (not (eq parent child)))
+      (is (not (eq parent-gateway child-gateway)))
+      (is (eq child (ailh-llm:model-gateway-context child-gateway)))
+      (is (not (eq (context-provider-registry parent)
+                   (context-provider-registry child))))
+      (is (eq (context-provider-registry child)
+              (ailh-llm:model-gateway-provider-registry child-gateway)))))
+  (let ((parent (make-context)))
+    (install-provider-registry parent (make-provider-registry))
+    (let ((child (make-isolated-subagent-context parent)))
+      (signals model-gateway-missing (context-model-gateway child)))))
 
 (test subagent-run-success-and-budgets
   (let* ((provider
@@ -785,6 +811,7 @@
     (install-provider-registry
      parent
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway parent)
     (let ((result (run-subagent parent subagent "do task")))
       (is (eq :worker (subagent-run-result-subagent-id result)))
       (is (string= "do task" (subagent-run-result-task result)))
@@ -827,6 +854,7 @@
     (install-provider-registry
      parent
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway parent)
     (let* ((result (run-subagent parent subagent "work"))
            (steps (agent-trace-steps
                    (agent-trace (subagent-run-result-agent result)))))
@@ -867,6 +895,7 @@
     (install-provider-registry
      parent
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway parent)
     (let* ((result (run-subagent parent subagent "loop" :max-turns 2))
            (steps (agent-trace-steps
                    (agent-trace (subagent-run-result-agent result)))))
@@ -886,6 +915,7 @@
     (install-provider-registry
      parent
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway parent)
     (let ((result (run-subagent parent subagent "fail")))
       (is (eq :error (subagent-run-result-status result)))
       (is (typep (subagent-run-result-condition result)
@@ -939,6 +969,7 @@
     (install-provider-registry
      parent
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway parent)
     (let* ((results (run-subagent-tasks parent subagent (list "first task" "second task")))
            (first (first results))
            (second (second results)))
@@ -1077,6 +1108,7 @@
                     :max-turns 3)))
     (provider-registry-register provider-registry provider)
     (install-provider-registry parent provider-registry)
+    (install-default-model-gateway parent)
     (tool-registry-register tool-registry local-tool)
     (scope-register surface :tool :scope-tool scope-tool)
     (unwind-protect

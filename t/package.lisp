@@ -355,7 +355,7 @@
                 #:make-provider-error #:fake-provider #:make-fake-provider #:fake-provider-calls #:fake-provider-clear-calls #:make-recording-provider
                 #:recording-provider-calls #:recording-provider-fixture #:replay-provider #:make-replay-provider #:replay-provider-remaining #:replay-provider-rewind
                 #:invalid-llm-message #:invalid-llm-message-reason #:invalid-completion-request #:invalid-completion-response #:invalid-stream-event #:invalid-retry-policy
-                #:provider-registry-missing #:unknown-provider #:unknown-provider-id #:duplicate-provider #:duplicate-provider-id #:provider-error
+                #:provider-registry-missing #:model-gateway-missing #:unknown-provider #:unknown-provider-id #:duplicate-provider #:duplicate-provider-id #:provider-error
                 #:provider-error-provider-id #:provider-error-message #:provider-error-cause #:provider-error-status-code #:provider-error-kind #:provider-error-code
                 #:provider-error-request-id #:provider-timeout-error #:provider-rate-limit-error #:provider-rate-limit-error-retry-after #:provider-transient-error #:provider-authentication-error
                 #:provider-invalid-request-error #:provider-context-overflow-error #:provider-response-error #:provider-unexpected-error #:llm-stream-cancelled #:llm-stream-cancelled-provider-id
@@ -369,7 +369,7 @@
                 #:request-context-usage #:request-context-usage-source #:request-context-cost #:request-context-finish-reason #:request-context-duration-seconds #:request-context-retry-count
                 #:request-context-fallback-count #:request-context-stream-metrics #:request-context-ended-p #:model-request-context-data #:model-gateway #:make-model-gateway #:model-gateway-for-context
                 #:model-gateway-name #:model-gateway-stats #:gateway-state #:gateway-complete #:gateway-stream #:gateway-resolve-model
-                #:gateway-health #:gateway-close #:gateway-pricing #:gateway-stream-request-context #:context-model-gateway #:make-function-middleware
+                #:gateway-health #:gateway-close #:gateway-pricing #:gateway-stream-request-context #:context-model-gateway #:install-default-model-gateway #:make-function-middleware
                 #:make-telemetry-middleware #:model-pricing #:make-model-pricing #:model-gateway-error #:model-capability-error #:model-capability-error-feature
                 #:model-capability-error-model #:model-request-budget-error #:model-request-budget-error-kind #:model-request-budget-error-limit #:model-request-budget-error-observed)
   (:import-from #:ailh-llm-providers

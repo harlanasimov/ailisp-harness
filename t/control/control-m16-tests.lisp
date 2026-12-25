@@ -11,6 +11,7 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     context))
 
 (defun m16-make-host (&key (provider (make-fake-provider :id :fake :responses '("ok")))

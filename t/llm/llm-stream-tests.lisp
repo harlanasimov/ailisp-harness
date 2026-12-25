@@ -7,6 +7,7 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     context))
 
 (test content-block-model-and-message-blocks

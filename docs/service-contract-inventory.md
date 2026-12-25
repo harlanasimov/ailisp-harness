@@ -197,9 +197,12 @@ without a direct `make-agent`/`run-agent` fallback. Control hosts resolve
 `:orchestration-runtime` through the host service resolver or registered kernel
 service registry first; the `:ailh-orchestration/runtime` context binding is
 only a compatibility observation fallback for hosts without a service registry.
-`make-runtime` requires a kernel service registry and
-resolves every core component through these contracts; there is no
-direct-constructor fallback. The constructor
+LLM context convenience helpers require the gateway installed by the runtime or
+`:core/model-gateway` plugin and signal `model-gateway-missing` when it is
+absent; default gateway construction is limited to the explicit
+`install-default-model-gateway` standalone helper. `make-runtime` requires a
+kernel service registry and resolves every core component through these
+contracts; there is no direct-constructor fallback. The constructor
 allowlist covers reviewed embedding/test fixtures and remaining direct
 constructors.
 ## 3. Consumer and implementation boundary rules

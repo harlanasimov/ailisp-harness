@@ -210,17 +210,35 @@ symbol, or a model id string shared by a registered provider."
   (check-type gateway model-gateway)
   (context-set context +model-gateway-context-key+ gateway))
 
-(defun context-model-gateway (context &key (create t))
-  "Return GATEWAY installed in CONTEXT; when CREATE is true create and install a default gateway."
+(defun context-model-gateway (context)
+  "Return the model gateway installed in CONTEXT.
+
+Signal MODEL-GATEWAY-MISSING when no gateway is installed. Use
+INSTALL-DEFAULT-MODEL-GATEWAY or INSTALL-MODEL-GATEWAY to install one
+explicitly."
   (check-type context context)
-  (or (context-get context +model-gateway-context-key+ nil)
-      (when create
-        (install-model-gateway context
-                               (make-model-gateway :context context)))))
+  (let ((gateway (context-get context +model-gateway-context-key+ nil)))
+    (cond
+      ((typep gateway 'model-gateway) gateway)
+      ((null gateway) (error 'model-gateway-missing))
+      (t
+       (error 'model-gateway-error
+              :reason (format nil "Context model gateway must be a MODEL-GATEWAY, got ~S."
+                              gateway)
+              :code :invalid-gateway-config)))))
 
 (defun %gateway-for-context (context)
-  (or (context-get context +model-gateway-context-key+ nil)
-      (make-model-gateway :context context)))
+  (context-model-gateway context))
+
+(defun install-default-model-gateway (context &rest options)
+  "Standalone helper creating and installing a default MODEL-GATEWAY in CONTEXT.
+
+OPTIONS are passed to MAKE-MODEL-GATEWAY with :CONTEXT supplied by CONTEXT.
+Returns the installed gateway."
+  (check-type context context)
+  (install-model-gateway
+   context
+   (apply #'make-model-gateway :context context options)))
 
 ;;; Routing provider adapter methods delegate to the gateway route engine
 

@@ -128,7 +128,11 @@ rejection, publishes `:workflow-registry` with context
 `:max-concurrent`/`:policy`, context `:ailh-orchestration/scheduler`) and
 `:core/subagent-manager` (validated `:max-active-subagents`/`:max-depth`,
 optional session-service backend, context `:ailh-orchestration/subagent-manager`,
-quiescing active children on stop). `ailh-product-adapter` owns
+quiescing active children on stop). Isolated subagent contexts derive a fresh
+provider registry and model gateway from the parent context through
+`provider-registry-for-scope` and `model-gateway-for-context`, leaving the
+child gateway-less when the parent has none so model calls fail closed.
+`ailh-product-adapter` owns
 `:core/orchestration`: it resolves required tool/skill/workflow/subagent
 services, reuses or builds `orchestration-runtime`, contributes only missing
 orchestration product tools/handlers/permissions with rollback effects,
@@ -149,7 +153,10 @@ scoped construction generic: `prompt-registry-for-scope`,
 the base service instance and calls the generic; it must not construct
 capability classes directly. A custom capability can specialize the generic to
 preserve its implementation subtype and behavior. The model gateway is a
-required runtime service and has no default-controller fallback.
+required runtime service and has no default-controller fallback. Context
+convenience helpers resolve the installed gateway and fail closed with
+`model-gateway-missing`; standalone callers must install a gateway explicitly
+with `install-default-model-gateway` or `install-model-gateway`.
 
 ## 2. Implementation checklist
 

@@ -133,22 +133,32 @@ subagent. TOOL-REGISTRY and TOOL-EXECUTOR are required injected collaborators."
   "Create a fresh isolated CONTEXT for a subagent run.
 
 The child context contains a fresh provider registry derived from the parent
-context's registry through PROVIDER-REGISTRY-FOR-SCOPE when available; other
-parent context entries are not copied, and mutations to the child do not affect
-the parent. SCOPE, when supplied, is attached to the child provider registry so
-scoped :PROVIDER contributions apply."
+context's registry through PROVIDER-REGISTRY-FOR-SCOPE when available, and a
+model gateway derived through MODEL-GATEWAY-FOR-CONTEXT from the parent
+gateway when present; other parent context entries are not copied, and
+mutations to the child do not affect the parent. SCOPE, when supplied, is
+attached to the child provider registry so scoped :PROVIDER contributions
+apply. A missing parent gateway leaves the child without one so model calls
+fail closed."
   (check-type parent-context context)
   (when scope
     (unless (typep scope 'scope)
       (error 'invalid-subagent-execution
              :reason (format nil "Scope must be NIL or a SCOPE, got ~S." scope))))
-  (let ((child (make-context)))
+  (let ((child (make-context))
+        (registry nil))
     (handler-case
-        (let ((registry (context-provider-registry parent-context)))
-          (install-provider-registry
-           child
-           (provider-registry-for-scope registry scope)))
+        (let ((parent-registry (context-provider-registry parent-context)))
+          (setf registry (provider-registry-for-scope parent-registry scope))
+          (install-provider-registry child registry))
       (provider-registry-missing ()
+        nil))
+    (handler-case
+        (let ((gateway (context-model-gateway parent-context)))
+          (install-model-gateway
+           child
+           (model-gateway-for-context gateway child registry)))
+      (model-gateway-missing ()
         nil))
     child))
 

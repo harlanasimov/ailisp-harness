@@ -872,6 +872,7 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (let ((subagent (make-standalone-subagent :id :worker
                                    :provider-id :fake
                                    :model "test-model"

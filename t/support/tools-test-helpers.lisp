@@ -60,4 +60,5 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     context))

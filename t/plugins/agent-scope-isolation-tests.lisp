@@ -525,6 +525,7 @@
          (instance-b nil))
     (install-provider-registry
      context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (register-managed-agent-definition manager definition)
     (setf instance-a
           (initialize-agent-instance

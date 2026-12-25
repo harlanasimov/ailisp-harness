@@ -63,7 +63,11 @@
                 #:context-provider-registry
                 #:provider-registry-missing
                 #:provider-registry-for-scope
-                #:install-provider-registry)
+                #:install-provider-registry
+                #:context-model-gateway
+                #:model-gateway-missing
+                #:model-gateway-for-context
+                #:install-model-gateway)
   (:import-from #:ailh-agent
                 #:agent
                 #:agent-loop

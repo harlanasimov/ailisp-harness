@@ -441,6 +441,7 @@
                             (getf event :to-provider-id))
                     :data event)))))
     (install-provider-registry context registry)
+    (install-default-model-gateway context)
     (provider-registry-register registry route)
     (context-set context +diagnostics-context-key+ diagnostics)
     (let* ((request (make-completion-request
@@ -495,6 +496,7 @@
          (registry (make-provider-registry :providers (list primary backup)))
          (context (make-context)))
     (install-provider-registry context registry)
+    (install-default-model-gateway context)
     (let ((route (make-routing-provider
                   :id :strict
                   :targets '((:provider-id :primary :model "p-model")
@@ -583,6 +585,7 @@
                    :model "request-model"
                    :messages (list (make-user-message "hi")))))
     (install-provider-registry context registry)
+    (install-default-model-gateway context)
     (let ((route (make-routing-provider
                   :id :both-fail
                   :targets '((:provider-id :primary :model "p")

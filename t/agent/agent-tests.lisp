@@ -482,6 +482,20 @@
       (is (not (null (model-step-request step))))
       (is (null (model-step-response step))))))
 
+(test agent-records-missing-model-gateway-failure
+  (let* ((context (make-context))
+         (conversation (make-conversation
+                        :messages (list (make-user-message "hi"))))
+         (agent (make-standalone-agent :context context
+                            :provider-id :fake
+                            :model "m"
+                            :conversation conversation)))
+    (signals model-gateway-missing (run-agent agent))
+    (is (not (agent-running-p agent)))
+    (let ((step (first (agent-trace-steps (agent-trace agent)))))
+      (is (eq :error (agent-step-status step)))
+      (is (typep (agent-step-condition step) 'model-gateway-missing)))))
+
 (test agent-records-missing-provider-registry-failure
   (let* ((context (make-context))
          (conversation (make-conversation
@@ -490,6 +504,7 @@
                             :provider-id :fake
                             :model "m"
                             :conversation conversation)))
+    (install-default-model-gateway context)
     (signals provider-registry-missing (run-agent agent))
     (is (not (agent-running-p agent)))
     (let ((step (first (agent-trace-steps (agent-trace agent)))))

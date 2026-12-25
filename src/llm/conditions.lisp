@@ -51,6 +51,13 @@
              (format stream "No provider registry is installed in the context.")))
   (:documentation "Signaled when resolving a provider from a context without a registry."))
 
+(define-condition model-gateway-missing (llm-error)
+  ()
+  (:report (lambda (condition stream)
+             (declare (ignore condition))
+             (format stream "No model gateway is installed in the context.")))
+  (:documentation "Signaled when a context convenience API has no installed model gateway."))
+
 (define-condition unknown-provider (llm-error)
   ((provider-id :initarg :provider-id
                 :reader unknown-provider-id))

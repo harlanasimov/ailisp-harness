@@ -31,6 +31,7 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (copy-list providers)))
+    (install-default-model-gateway context)
     context))
 
 (defun m31-gateway (context &rest arguments)
@@ -779,3 +780,15 @@
           (is (eq (car pair) (model-capability-error-feature condition)))
           (is (eq :unsupported-capability (provider-error-code condition))))))
     (gateway-close gateway)))
+
+(test m31-context-model-gateway-requires-explicit-installation
+  (let ((context (make-context)))
+    (signals model-gateway-missing (context-model-gateway context))
+    (is (null (context-get context ailh-llm:+model-gateway-context-key+ nil)))
+    (let ((gateway (install-default-model-gateway context :name "standalone-test")))
+      (is (typep gateway 'model-gateway))
+      (is (eq gateway (context-model-gateway context)))
+      (is (string= "standalone-test" (model-gateway-name gateway)))))
+  (let ((context (make-context)))
+    (context-set context ailh-llm:+model-gateway-context-key+ :not-a-gateway)
+    (signals model-gateway-error (context-model-gateway context))))

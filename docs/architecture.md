@@ -416,6 +416,13 @@ catalogs, routing/fallback, retry/timeout/cancellation, middleware, token/cost
 accounting, and provider registry contracts. The built-in `:core/model-gateway`
 plugin publishes `:model-gateway` and `:provider-registry`.
 
+Context convenience APIs (`context-model-gateway`, `complete-with-context`,
+`stream-with-context`, and the agent-loop model call path) require the gateway
+installed by the runtime or `:core/model-gateway` plugin; a missing gateway
+signals `model-gateway-missing` instead of constructing a default. Standalone
+callers create and install a gateway explicitly with
+`install-default-model-gateway` or `install-model-gateway`.
+
 Concrete providers live in `ailh-llm-providers` as provider plugins
 (`:provider/deepseek`, `:provider/openai-compatible`). They resolve credentials
 only from environment or secret references, normalize HTTP/SSE failures, and

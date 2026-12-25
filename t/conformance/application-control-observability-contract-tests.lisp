@@ -9,6 +9,7 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (copy-list providers)))
+    (install-default-model-gateway context)
     context))
 
 (defun r507-request (service method params &key token)

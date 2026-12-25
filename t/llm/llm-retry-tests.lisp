@@ -213,6 +213,7 @@
          (diagnostics (make-recording-diagnostics))
          (sleeps (make-sleep-log)))
     (install-provider-registry context registry)
+    (install-default-model-gateway context)
     (context-set context +diagnostics-context-key+ diagnostics)
     (let ((response
             (complete-with-context
@@ -236,6 +237,7 @@
                     :responses (list (list :kind :authentication :message "bad key"))))
          (sleeps (make-sleep-log)))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (handler-case
         (progn
           (complete-with-context
@@ -247,15 +249,21 @@
         (is (string= "bad key" (provider-error-message condition)))))
     (is (= 1 (length (fake-provider-calls provider))))
     (is (null (coerce sleeps 'list))))
-  (signals provider-registry-missing
+  (signals model-gateway-missing
     (complete-with-context (make-context) :missing (make-test-request)))
   (let ((context (make-context)))
+    (install-default-model-gateway context)
+    (signals provider-registry-missing
+      (complete-with-context context :missing (make-test-request))))
+  (let ((context (make-context)))
     (install-provider-registry context (make-provider-registry))
+    (install-default-model-gateway context)
     (signals unknown-provider
       (complete-with-context context :missing (make-test-request))))
   (let* ((context (make-context))
          (provider (make-instance 'bad-complete-provider :id :bad)))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (signals provider-response-error
       (complete-with-context context :bad (make-test-request)))))
 
@@ -265,6 +273,7 @@
                     :id :fake
                     :responses (list (list :delay 0.5 :content "late")))))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (handler-case
         (progn
           (complete-with-context
@@ -285,6 +294,7 @@
                                                   :finish-reason :stop))))
          (sleeps (make-sleep-log)))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (let ((stream (stream-with-context
                    context :fake (make-test-request)
                    :retry-policy (make-retry-policy :max-attempts 2 :base-delay 0.5)
@@ -305,6 +315,7 @@
                                 :after 1))))
          (sleeps (make-sleep-log)))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (let ((stream (stream-with-context
                    context :fake (make-test-request)
                    :retry-policy (make-retry-policy :max-attempts 3 :base-delay 0.5)
@@ -326,6 +337,7 @@
                     :stream-responses (list (list :deltas (list "late")
                                                   :chunk-delay 0.5)))))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (let ((stream (stream-with-context
                    context :fake (make-test-request)
                    :retry-policy (make-retry-policy :max-attempts 1)
@@ -339,5 +351,6 @@
   (let* ((context (make-context))
          (provider (make-instance 'bad-stream-provider :id :bad)))
     (install-provider-registry context (make-provider-registry :providers (list provider)))
+    (install-default-model-gateway context)
     (signals provider-response-error
       (stream-with-context context :bad (make-test-request)))))
