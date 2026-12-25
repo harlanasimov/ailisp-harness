@@ -30,6 +30,9 @@ AGPL-3.0-only. Detailed release notes live in
 - `context-controller-for-run` protocol generic so the `:context-controller`
   service creates per-agent context controllers from the agent model and
   effective context budget.
+- Capability scoped-construction generics: `prompt-registry-for-scope`,
+  `provider-registry-for-scope`, `skill-catalog-for-scope`,
+  `tool-registry-for-scope`, and `model-gateway-for-context`.
 
 ### Changed
 
@@ -76,6 +79,10 @@ AGPL-3.0-only. Detailed release notes live in
   through the service registry and calls `agent-loop-build-runtime`; it no
   longer reads the agent-loop context key or falls back directly to
   `make-agent`, and remains replaceable by alternate loop plugins.
+- Runtime agent scope construction now delegates prompt/provider/skill/tool
+  registry and model gateway creation to the owning capability generic,
+  preserving custom component subtypes and removing the default model gateway
+  fallback.
 
 ### Verification
 

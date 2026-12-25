@@ -141,6 +141,7 @@
    #:prompt-registry-retire
    #:prompt-registry-find
    #:prompt-registry-sections
+   #:prompt-registry-for-scope
    #:prompt-registry-scope
    #:prompt-registry-attach-scope
    #:prompt-registry-notices

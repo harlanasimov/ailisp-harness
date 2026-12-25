@@ -275,8 +275,8 @@
       "src/session/plugin.lisp")
     ("MAKE-MODEL-GATEWAY"
       "src/llm/gateway-api.lisp"
-      "src/llm/plugin.lisp"
-      "src/runtime/agent-scope.lisp")
+      "src/llm/gateway-middleware.lisp"
+      "src/llm/plugin.lisp")
     ("MAKE-ORCHESTRATION-RUNTIME"
       "src/product-adapter/plugin.lisp")
     ("MAKE-PLUGIN-CATALOG"
@@ -289,13 +289,13 @@
       "src/services/application.lisp")
     ("MAKE-PROMPT-SECTION-REGISTRY"
       "src/agent/context/plugin.lisp"
-      "src/runtime/agent-scope.lisp")
+      "src/agent/context/prompt.lisp")
     ("MAKE-PROVIDER-REGISTRY"
       "src/llm/plugin.lisp"
+      "src/llm/provider.lisp"
       "src/llm/providers/config.lisp"
       "src/llm/routing.lisp"
       "src/orchestration/subagent.lisp"
-      "src/runtime/agent-scope.lisp"
       "src/runtime/runtime-report.lisp")
     ("MAKE-RUNTIME-CONFIG"
       "src/runtime/runtime.lisp"
@@ -304,8 +304,8 @@
       "src/security/model.lisp"
       "src/security/plugin.lisp")
     ("MAKE-SKILL-CATALOG"
-      "src/runtime/agent-scope.lisp"
-      "src/skills/plugin.lisp")
+      "src/skills/plugin.lisp"
+      "src/skills/skill-catalog.lisp")
     ("MAKE-SPILL-POLICY"
       "src/agent/context-bridge/governor.lisp"
       "src/agent/context/plugin.lisp"
@@ -322,8 +322,8 @@
       "src/agent/agent.lisp"
       "src/orchestration/subagent-local-provider.lisp"
       "src/orchestration/subagent.lisp"
-      "src/runtime/agent-scope.lisp"
-      "src/tools/plugin.lisp"))
+      "src/tools/plugin.lisp"
+      "src/tools/registry.lisp"))
   "Replaceable core component constructors mapped to reviewed source sites.")
 
 (defun %all-plugin-compliance-walk-constructor-calls (form relative constructors acc)

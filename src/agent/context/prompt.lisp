@@ -158,6 +158,17 @@ the registry's local sections are returned."
                 (setf tail cell))))))
     sections))
 
+(defgeneric prompt-registry-for-scope (registry scope)
+  (:documentation "Return a prompt registry for SCOPE with REGISTRY's local sections.
+
+Scoped :PROMPT contributions resolve through SCOPE. Custom registries may
+specialize this generic to preserve their implementation behavior."))
+
+(defmethod prompt-registry-for-scope ((registry prompt-section-registry) scope)
+  (make-prompt-section-registry
+   :scope scope
+   :sections (prompt-registry-sections registry :include-scoped-p nil)))
+
 (defun prompt-registry-notices (registry)
   "Return REGISTRY's section notices in chronological order as a fresh list."
   (check-type registry prompt-section-registry)

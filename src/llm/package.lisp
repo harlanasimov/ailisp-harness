@@ -301,6 +301,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-registry-remove
    #:provider-registry-providers
    #:provider-registry-ids
+   #:provider-registry-for-scope
    #:provider-registry-scope
    #:provider-registry-attach-scope
    #:context-provider-registry
@@ -487,6 +488,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:model-request-context-data
    #:model-gateway
    #:make-model-gateway
+   #:model-gateway-for-context
    #:model-gateway-name
    #:model-gateway-context
    #:model-gateway-provider-registry

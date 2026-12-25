@@ -64,6 +64,7 @@
    #:make-skill-loader-executor #:make-skill-registry #:render-skill-catalog #:render-skill-prompt
    #:resolve-skill #:select-skill #:select-skills #:skill
    #:skill-catalog #:skill-catalog-find #:skill-catalog-ids #:skill-catalog-layers
+   #:skill-catalog-for-scope
    #:skill-catalog-registry #:skill-catalog-reload #:skill-catalog-revision #:skill-catalog-skills
    #:skill-description #:skill-error #:skill-id #:skill-instructions
    #:skill-keywords #:skill-layer #:skill-layer-directory #:skill-layer-name

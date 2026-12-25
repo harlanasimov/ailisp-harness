@@ -34,7 +34,7 @@ Related documents:
 | `ailh-orchestration` | 482 | 482 |
 | `ailh-product-adapter` | 38 | 38 |
 | `ailh-workflow` | 106 | 106 |
-| `ailh-skills` | 58 | 58 |
+| `ailh-skills` | 59 | 59 |
 
 <!-- r401-package-budgets:end -->
 
@@ -261,7 +261,7 @@ workflow-version-signal-payload workflow-version-valid-p
 
 ### skills
 
-Current unique exports: 64
+Current unique exports: 65
 
 ```text
 +skill-catalog-context-key+ +skill-registry-context-key+ context-skill-catalog
@@ -272,7 +272,7 @@ invalidate-skill-catalog-visibility load-skill-file load-skill-registry
 make-skill make-skill-catalog make-skill-layer make-skill-loader-executor
 make-skill-registry render-skill-catalog render-skill-prompt resolve-skill
 select-skill select-skills skill skill-catalog skill-catalog-add-layer
-skill-catalog-find skill-catalog-ids skill-catalog-injected-p
+skill-catalog-find skill-catalog-for-scope skill-catalog-ids skill-catalog-injected-p
 skill-catalog-layer-of skill-catalog-layers skill-catalog-registry
 skill-catalog-reload skill-catalog-remove-layer skill-catalog-revision
 skill-catalog-skills skill-description skill-error skill-id skill-instructions
@@ -588,7 +588,7 @@ workflow-version-valid-p
 
 ### skills
 
-Target facade budget: 58
+Target facade budget: 59
 
 ```text
 +skill-catalog-context-key+ context-skill-catalog context-skill-registry
@@ -598,8 +598,8 @@ invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
 load-skill-file load-skill-registry make-skill make-skill-catalog
 make-skill-layer make-skill-loader-executor make-skill-registry
 render-skill-catalog render-skill-prompt resolve-skill select-skill
-select-skills skill skill-catalog skill-catalog-find skill-catalog-ids
-skill-catalog-layers skill-catalog-registry skill-catalog-reload
+select-skills skill skill-catalog skill-catalog-find skill-catalog-for-scope
+skill-catalog-ids skill-catalog-layers skill-catalog-registry skill-catalog-reload
 skill-catalog-revision skill-catalog-skills skill-description skill-error
 skill-id skill-instructions skill-keywords skill-layer skill-layer-directory
 skill-layer-name skill-layer-priority skill-load-error
@@ -710,7 +710,7 @@ project-subagents resume-orchestration-workflow run-orchestration-workflow
 - `src/orchestration/package.lisp`, `src/workflow/package.lisp`, and
   `src/skills/package.lisp` have no duplicate `:export` entries,
   orchestration matches its approved 482-symbol facade, workflow matches its
-  approved 106-symbol facade, and skills matches its approved 58-symbol
+  approved 106-symbol facade, and skills matches its approved 59-symbol
   facade;
 - `ailh-product-adapter` exports exactly its approved 38-symbol facade;
 - every approved facade symbol is a member of its group mapping, every group

@@ -241,3 +241,25 @@ execute tools."))
                                      max-prompt-tokens "Gateway max-prompt-tokens")
                  :max-total-tokens (%positive-optional-integer
                                     max-total-tokens "Gateway max-total-tokens")))
+
+(defgeneric model-gateway-for-context (gateway context provider-registry)
+  (:documentation "Return a model gateway bound to CONTEXT and PROVIDER-REGISTRY.
+
+The gateway preserves GATEWAY's name, middleware, configuration, pricing,
+telemetry collector, retry/timeout settings, and token limits. Custom gateway
+implementations may specialize this generic to preserve their behavior."))
+
+(defmethod model-gateway-for-context ((gateway model-gateway)
+                                      context provider-registry)
+  (make-model-gateway
+   :name (model-gateway-name gateway)
+   :context context
+   :provider-registry provider-registry
+   :middleware (model-gateway-middleware gateway)
+   :configuration (model-gateway-configuration gateway)
+   :pricing (model-gateway-pricing gateway)
+   :telemetry-collector (model-gateway-telemetry-collector gateway)
+   :default-retry-policy (model-gateway-default-retry-policy gateway)
+   :default-timeout (model-gateway-default-timeout gateway)
+   :max-prompt-tokens (model-gateway-max-prompt-tokens gateway)
+   :max-total-tokens (model-gateway-max-total-tokens gateway)))

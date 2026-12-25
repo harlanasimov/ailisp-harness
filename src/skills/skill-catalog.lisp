@@ -99,6 +99,20 @@ and records the winning layer provenance per skill."))
   (check-type catalog skill-catalog)
   (copy-list (%skill-catalog-layers catalog)))
 
+(defgeneric skill-catalog-for-scope (catalog scope)
+  (:documentation "Return a skill catalog for SCOPE with CATALOG's layers.
+
+When CATALOG is NIL, create an empty scoped catalog. Custom catalogs may
+specialize this generic to preserve their implementation behavior."))
+
+(defmethod skill-catalog-for-scope ((catalog skill-catalog) scope)
+  (make-skill-catalog
+   :layers (skill-catalog-layers catalog)
+   :scope scope))
+
+(defmethod skill-catalog-for-scope ((catalog null) scope)
+  (make-skill-catalog :scope scope))
+
 (defun skill-catalog-registry (catalog)
   "Return CATALOG's current SKILL-REGISTRY."
   (check-type catalog skill-catalog)

@@ -135,6 +135,17 @@ When INCLUDE-SCOPED-P is NIL only local definitions are returned."
       (%merge-tool-definitions-with-scope registry)
       (copy-list (%tool-registry-order registry))))
 
+(defgeneric tool-registry-for-scope (registry scope)
+  (:documentation "Return a tool registry for SCOPE with REGISTRY's local definitions.
+
+Custom registries may specialize this generic to preserve their implementation
+behavior."))
+
+(defmethod tool-registry-for-scope ((registry tool-registry) scope)
+  (make-tool-registry
+   :scope scope
+   :definitions (tool-registry-definitions registry :include-scoped-p nil)))
+
 (defun tool-registry-ids (registry)
   "Return REGISTRY's effective tool ids in deterministic order."
   (mapcar #'tool-definition-id (tool-registry-definitions registry)))

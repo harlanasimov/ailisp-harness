@@ -62,7 +62,8 @@ The service acts as a per-run factory through `context-controller-for-run`;
 the runtime calls it for each agent model and effective budget and fails closed
 when the service is absent.
 Agent-scoped prompt registries copy only local sections so root and agent scope
-contributions remain dynamic.
+contributions remain dynamic; the capability owns this via
+`prompt-registry-for-scope`.
 
 ### 1.3 Tools, built-ins, and MCP/LSP plugins
 
@@ -71,7 +72,8 @@ contributions remain dynamic.
 `:core/tool-executor` requires the registry, protected security manager, and
 execution service, validates approval/sandbox/workspace bounds through config
 specs, and builds the guarded pipeline. Agent-scoped tool registries copy only
-local definitions so root and agent `:TOOL` contributions apply and unwind.
+local definitions so root and agent `:TOOL` contributions apply and unwind;
+the capability owns this via `tool-registry-for-scope`.
 
 `ailh-builtins` owns `:core/builtin-tools` (`:builtin-tools` service): start
 resolves `:tool-registry`/`:tool-executor` and optional content/attachment/
@@ -132,6 +134,18 @@ plugin skill catalog (`:ailh-skills/catalog`), workflow registry, subagent
 manager, and orchestration runtime through their service contracts; disabling
 `:core/orchestration` makes orchestration unavailable in a profile-composed
 runtime.
+
+### 1.6 Scoped component construction
+
+Agent creation requires isolated prompt, provider, skill, tool, and model
+gateway instances for each child scope. Each owning capability exposes a
+scoped construction generic: `prompt-registry-for-scope`,
+`provider-registry-for-scope`, `skill-catalog-for-scope`,
+`tool-registry-for-scope`, and `model-gateway-for-context`. The runtime resolves
+the base service instance and calls the generic; it must not construct
+capability classes directly. A custom capability can specialize the generic to
+preserve its implementation subtype and behavior. The model gateway is a
+required runtime service and has no default-controller fallback.
 
 ## 2. Implementation checklist
 

@@ -109,6 +109,7 @@
        approval-hook question-hook
        security-manager execution-service execution
        attachment-store agent-manager persistence-service
+       prompt-registry tool-registry model-gateway skill-catalog
        browser-adapter computer-use-adapter
        mcp-http-transport mcp-sampling-handler
        mcp-sampling-provider mcp-sampling-model
@@ -133,7 +134,7 @@ LSP-SERVERS are supplied."
            (not (null (member :orchestration services :test #'eq))))
          (artifact-directory (or artifact-directory
                                  (runtime-config-artifact-directory config)))
-         (prompt-registry (make-prompt-section-registry))
+         (prompt-registry (or prompt-registry (make-prompt-section-registry)))
          (instruction-loader
            (when (and workspace-instructions-p
                       (runtime-config-instruction-filenames config))
@@ -228,7 +229,7 @@ LSP-SERVERS are supplied."
                     (ailh-agent:make-default-agent-loop))
                    ((typep existing 'ailh-agent:agent-loop) existing)
                    (t existing)))))
-         (tool-registry (make-tool-registry))
+         (tool-registry (or tool-registry (make-tool-registry)))
          (tool-executor
            (make-tool-executor
             :approval-hook approval-hook
@@ -245,9 +246,10 @@ LSP-SERVERS are supplied."
              :allow-network-p (runtime-config-allow-network-p config))))
          (effective-web-config (or web-config (make-web-config)))
          (builtin-service nil)
-         (model-gateway (make-model-gateway
-                         :name "runtime-model-gateway"
-                         :context context))
+         (model-gateway (or model-gateway
+                            (make-model-gateway
+                             :name "runtime-model-gateway"
+                             :context context)))
          (agent-manager
            (or agent-manager
                (let ((existing
@@ -288,7 +290,8 @@ LSP-SERVERS are supplied."
                                              :priority (+ 40 index))))))
              layers))
          (skill-catalog
-           (or (when orchestration-p
+           (or skill-catalog
+               (when orchestration-p
                  (ailh-skills:context-skill-catalog context))
                (when orchestration-p
                  (make-skill-catalog :layers skill-layers))))

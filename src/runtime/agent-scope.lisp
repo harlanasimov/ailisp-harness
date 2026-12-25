@@ -39,41 +39,28 @@
       (t nil))))
 
 (defun %runtime-scoped-prompt-registry (runtime scope)
-  (make-prompt-section-registry
-   :scope scope
-   :sections (prompt-registry-sections (runtime-prompt-registry runtime)
-                                        :include-scoped-p nil)))
+  (prompt-registry-for-scope (runtime-prompt-registry runtime) scope))
 
 (defun %runtime-scoped-provider-registry (context scope)
-  (let* ((base (handler-case (context-provider-registry context)
-                 (provider-registry-missing () nil)))
-         (providers (and base (provider-registry-providers base))))
-    (make-provider-registry :providers (copy-list providers) :scope scope)))
+  (let ((base (handler-case (context-provider-registry context)
+                (provider-registry-missing () nil))))
+    (provider-registry-for-scope base scope)))
 
 (defun %runtime-scoped-skill-catalog (runtime scope)
-  (let ((base (runtime-skill-catalog runtime)))
-    (if base
-        (make-skill-catalog :layers (skill-catalog-layers base) :scope scope)
-        (make-skill-catalog :scope scope))))
+  (skill-catalog-for-scope (runtime-skill-catalog runtime) scope))
 
 (defun %runtime-scoped-gateway (runtime context provider-registry)
-  (let ((base (or (runtime-model-gateway runtime)
-                  (context-get context +model-gateway-context-key+ nil))))
-    (if (typep base 'model-gateway)
-        (make-model-gateway
-         :name (model-gateway-name base)
-         :context context
-         :provider-registry provider-registry
-         :middleware (model-gateway-middleware base)
-         :configuration (model-gateway-configuration base)
-         :pricing (model-gateway-pricing base)
-         :telemetry-collector (model-gateway-telemetry-collector base)
-         :default-retry-policy (model-gateway-default-retry-policy base)
-         :default-timeout (model-gateway-default-timeout base)
-         :max-prompt-tokens (model-gateway-max-prompt-tokens base)
-         :max-total-tokens (model-gateway-max-total-tokens base))
-        (make-model-gateway :context context
-                            :provider-registry provider-registry))))
+  (let ((gateway (model-gateway-for-context
+                  (runtime-model-gateway runtime)
+                  context provider-registry)))
+    (unless (typep gateway 'model-gateway)
+      (%runtime-invalid
+       "Model gateway scoped constructor returned ~S, not a MODEL-GATEWAY."
+       gateway))
+    gateway))
+
+(defun %runtime-scoped-tool-registry (runtime scope)
+  (tool-registry-for-scope (runtime-tool-registry runtime) scope))
 
 (defun %runtime-apply-agent-preset (scope preset)
   "Contribute PRESET's scoped tools, prompts, skills, and providers into SCOPE."
@@ -102,12 +89,7 @@
          (gateway (%runtime-scoped-gateway runtime context provider-registry))
          (skill-catalog (%runtime-scoped-skill-catalog runtime scope))
          (skill-registry (skill-catalog-registry skill-catalog))
-         (tool-registry
-           (make-tool-registry
-            :scope scope
-            :definitions
-            (tool-registry-definitions (runtime-tool-registry runtime)
-                                        :include-scoped-p nil))))
+         (tool-registry (%runtime-scoped-tool-registry runtime scope)))
     (install-prompt-registry context prompt-registry)
     (install-provider-registry context provider-registry)
     (install-model-gateway context gateway)

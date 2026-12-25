@@ -145,6 +145,20 @@ Return true when a provider was removed, NIL otherwise."
   (check-type registry provider-registry)
   (%merge-providers-with-scope registry))
 
+(defgeneric provider-registry-for-scope (registry scope)
+  (:documentation "Return a provider registry for SCOPE with REGISTRY's effective providers.
+
+When REGISTRY is NIL, create an empty scoped registry. Custom registries may
+specialize this generic to preserve their implementation behavior."))
+
+(defmethod provider-registry-for-scope ((registry provider-registry) scope)
+  (make-provider-registry
+   :providers (copy-list (provider-registry-providers registry))
+   :scope scope))
+
+(defmethod provider-registry-for-scope ((registry null) scope)
+  (make-provider-registry :scope scope))
+
 (defun provider-registry-ids (registry)
   "Return REGISTRY's effective provider ids in registration order."
   (mapcar #'provider-id (provider-registry-providers registry)))

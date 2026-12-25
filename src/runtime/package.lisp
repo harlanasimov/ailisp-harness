@@ -64,8 +64,7 @@
                 #:tool-registry-scope
                 #:tool-definition
                 #:tool-registry
-                #:make-tool-registry
-                #:tool-registry-definitions
+                #:tool-registry-for-scope
                 #:tool-registry-ids
                 #:tool-registry-remove
                 #:tool-executor
@@ -92,7 +91,6 @@
                 #:completion-response-model
                 #:completion-response-finish-reason
                 #:context-provider-registry
-                #:+model-gateway-context-key+
                 #:+provider-registry-context-key+
                 #:provider-registry
                 #:make-provider-registry
@@ -101,16 +99,8 @@
                 #:provider-registry-ids
                 #:provider-registry-missing
                 #:model-gateway
-                #:make-model-gateway
-                #:model-gateway-name
-                #:model-gateway-middleware
-                #:model-gateway-configuration
-                #:model-gateway-pricing
-                #:model-gateway-telemetry-collector
-                #:model-gateway-default-retry-policy
-                #:model-gateway-default-timeout
-                #:model-gateway-max-prompt-tokens
-                #:model-gateway-max-total-tokens
+                #:model-gateway-for-context
+                #:provider-registry-for-scope
                 #:install-model-gateway
                 #:install-provider-registry
                 #:gateway-health
@@ -171,7 +161,7 @@
   (:import-from #:ailh-context
                 #:prompt-section
                 #:make-prompt-section
-                #:make-prompt-section-registry
+                #:prompt-registry-for-scope
                 #:prompt-registry-find
                 #:prompt-registry-register
                 #:prompt-registry-sections
@@ -243,10 +233,9 @@
                 #:skill-id
                 #:context-skill-catalog
                 #:install-skill-registry
-                #:make-skill-catalog
+                #:skill-catalog-for-scope
                 #:make-skill-layer
                 #:skill-catalog
-                #:skill-catalog-layers
                 #:skill-catalog-registry
                 #:skill-catalog-skills
                 #:inject-skill-catalog

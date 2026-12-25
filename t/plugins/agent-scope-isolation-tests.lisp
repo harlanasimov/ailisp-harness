@@ -2,6 +2,137 @@
 
 (in-suite :ailh-agent-scope-isolation)
 
+(defclass scope-test-prompt-registry (prompt-section-registry)
+  ((scoped-count :initform 0 :accessor scope-test-prompt-registry-scoped-count)
+   (last-scoped :initform nil :accessor scope-test-prompt-registry-last-scoped)))
+
+(defmethod prompt-registry-for-scope
+    ((registry scope-test-prompt-registry) scope)
+  (let ((result (make-instance 'scope-test-prompt-registry :scope scope)))
+    (dolist (section (prompt-registry-sections registry :include-scoped-p nil))
+      (prompt-registry-register result section))
+    (incf (scope-test-prompt-registry-scoped-count registry))
+    (setf (scope-test-prompt-registry-last-scoped registry) result)
+    result))
+
+(defclass scope-test-provider-registry (provider-registry)
+  ((scoped-count :initform 0 :accessor scope-test-provider-registry-scoped-count)
+   (last-scoped :initform nil :accessor scope-test-provider-registry-last-scoped)))
+
+(defmethod provider-registry-for-scope
+    ((registry scope-test-provider-registry) scope)
+  (let ((result (make-instance 'scope-test-provider-registry :scope scope)))
+    (dolist (provider (provider-registry-providers registry))
+      (provider-registry-register result provider))
+    (incf (scope-test-provider-registry-scoped-count registry))
+    (setf (scope-test-provider-registry-last-scoped registry) result)
+    result))
+
+(defclass scope-test-skill-catalog (skill-catalog)
+  ((scoped-count :initform 0 :accessor scope-test-skill-catalog-scoped-count)
+   (last-scoped :initform nil :accessor scope-test-skill-catalog-last-scoped)))
+
+(defmethod skill-catalog-for-scope
+    ((catalog scope-test-skill-catalog) scope)
+  (let ((result (make-instance 'scope-test-skill-catalog
+                               :scope scope
+                               :registry (make-skill-registry :scope scope))))
+    (incf (scope-test-skill-catalog-scoped-count catalog))
+    (setf (scope-test-skill-catalog-last-scoped catalog) result)
+    result))
+
+(defclass scope-test-tool-registry (tool-registry)
+  ((scoped-count :initform 0 :accessor scope-test-tool-registry-scoped-count)
+   (last-scoped :initform nil :accessor scope-test-tool-registry-last-scoped)))
+
+(defmethod tool-registry-for-scope
+    ((registry scope-test-tool-registry) scope)
+  (let ((result (make-instance 'scope-test-tool-registry :scope scope)))
+    (dolist (definition
+             (tool-registry-definitions registry :include-scoped-p nil))
+      (tool-registry-register result definition))
+    (incf (scope-test-tool-registry-scoped-count registry))
+    (setf (scope-test-tool-registry-last-scoped registry) result)
+    result))
+
+(defclass scope-test-model-gateway (model-gateway)
+  ((scoped-count :initform 0 :accessor scope-test-model-gateway-scoped-count)
+   (last-scoped :initform nil :accessor scope-test-model-gateway-last-scoped)))
+
+(defmethod model-gateway-for-context
+    ((gateway scope-test-model-gateway) context provider-registry)
+  (let ((result (make-instance 'scope-test-model-gateway
+                               :name (model-gateway-name gateway)
+                               :context context
+                               :provider-registry provider-registry)))
+    (incf (scope-test-model-gateway-scoped-count gateway))
+    (setf (scope-test-model-gateway-last-scoped gateway) result)
+    result))
+
+(test runtime-scoped-components-use-capability-interfaces
+  (session-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (context (make-context))
+           (provider (make-fake-provider :id :fake :responses (list "ok")))
+           (provider-registry (make-instance 'scope-test-provider-registry))
+           (prompt-registry (make-instance 'scope-test-prompt-registry))
+           (skill-catalog (make-instance 'scope-test-skill-catalog
+                                         :scope nil
+                                         :registry (make-skill-registry)))
+           (tool-registry (make-instance 'scope-test-tool-registry))
+           (model-gateway (make-instance 'scope-test-model-gateway
+                                         :name "scope-test-gateway"))
+           (runtime nil))
+      (ensure-directories-exist workspace)
+      (provider-registry-register provider-registry provider)
+      (install-provider-registry context provider-registry)
+      (unwind-protect
+           (let* ((config
+                    (make-runtime-config
+                     :id "scope-capability-interfaces"
+                     :workspace-root (namestring workspace)
+                     :workspace-directory (namestring workspace)))
+                  (runtime
+                    (setf runtime
+                          (make-runtime
+                           :context context
+                           :config config
+                           :service-registry
+                           (make-test-runtime-services
+                            context config
+                            :start-managers nil
+                            :prompt-registry prompt-registry
+                            :tool-registry tool-registry
+                            :model-gateway model-gateway
+                            :skill-catalog skill-catalog))))
+                  (agent
+                    (runtime-create-agent
+                     runtime
+                     :provider-id :fake
+                     :model "scoped-model"
+                     :event-log (make-session-log)
+                     :max-turns 1))
+                  (agent-context (agent-context agent)))
+             (is (= 1 (scope-test-prompt-registry-scoped-count prompt-registry)))
+             (is (= 1 (scope-test-provider-registry-scoped-count provider-registry)))
+             (is (= 1 (scope-test-skill-catalog-scoped-count skill-catalog)))
+             (is (= 1 (scope-test-tool-registry-scoped-count tool-registry)))
+             (is (= 1 (scope-test-model-gateway-scoped-count model-gateway)))
+             (is (typep (context-prompt-registry agent-context)
+                        'scope-test-prompt-registry))
+             (is (typep (context-provider-registry agent-context)
+                        'scope-test-provider-registry))
+             (is (typep (agent-tool-registry agent)
+                        'scope-test-tool-registry))
+             (is (typep (context-model-gateway agent-context)
+                        'scope-test-model-gateway))
+             (is (eq (context-skill-registry agent-context)
+                     (skill-catalog-registry
+                      (scope-test-skill-catalog-last-scoped skill-catalog)))))
+        (when runtime
+          (ailh-kernel:with-cleanup-errors-ignored
+            (runtime-close runtime)))))))
+
 (test runtime-per-agent-scope-preset-isolation-and-disposal
   (session-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))

@@ -253,7 +253,10 @@ explicit tree are discovered from the default per-user plugin store
   required service is missing. The runtime calls `context-controller-for-run`
   for each agent model and effective context budget, resolves the required
   `:agent-loop` service to build agents, and does not fall back to a context
-  binding or direct `make-agent` construction. Programmatic `make-runtime`
+  binding or direct `make-agent` construction. Per-agent prompt, provider,
+  skill catalog, tool registry, and model gateway instances are requested
+  through capability scoped-construction generics rather than runtime
+  constructors. Programmatic `make-runtime`
   requires `:service-registry` and has no direct-constructor fallback, and
   runtime configuration itself contains only core runtime settings rather than
   capability components.

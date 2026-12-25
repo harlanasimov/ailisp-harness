@@ -120,7 +120,7 @@
   (:import-from #:ailh-context
                 #:invalid-prompt-section #:duplicate-prompt-section #:unknown-prompt-section #:invalid-prompt-registry #:invalid-context-budget #:invalid-token-meter
                 #:invalid-workspace-instructions #:prompt-section #:make-prompt-section #:prompt-section-name #:prompt-section-content #:prompt-section-registry
-                #:make-prompt-section-registry #:prompt-registry-register #:prompt-registry-replace #:prompt-registry-retire #:prompt-registry-find #:prompt-registry-sections
+                #:make-prompt-section-registry #:prompt-registry-for-scope #:prompt-registry-register #:prompt-registry-replace #:prompt-registry-retire #:prompt-registry-find #:prompt-registry-sections
                 #:prompt-registry-scope #:prompt-registry-attach-scope #:prompt-registry-notices #:prompt-registry-clear-notices #:prompt-snapshot-sections #:prompt-snapshot-text
                 #:prompt-snapshot-digest #:prompt-snapshot-notices #:render-prompt-snapshot #:assemble-prompt #:prompt-snapshot-message #:install-prompt-registry
                 #:context-prompt-registry #:+prompt-registry-context-key+ #:workspace-instruction-loader #:workspace-instruction-path #:workspace-instruction-name #:workspace-instruction-content #:workspace-instruction-size #:workspace-instruction-truncated-p
@@ -352,7 +352,7 @@
                 #:collect-llm-stream #:collect-llm-stream-accumulator #:make-stream-block-assembler #:stream-block-assembler-feed #:stream-block-assembler-blocks #:stream-block-assembler-finish
                 #:make-assistant-stream-accumulator #:assistant-stream-accumulate #:assistant-stream-accumulator-events #:assistant-stream-accumulator-timing #:assistant-stream-accumulator-blocks #:assistant-stream-accumulator-terminal-p
                 #:assistant-stream-accumulator-finish-reason #:assistant-stream-accumulator-usage #:assistant-stream-accumulator-message #:assistant-stream-accumulator-response #:llm-provider #:provider-id
-                #:provider-complete #:provider-stream #:provider-stream-v2 #:+provider-registry-context-key+ #:make-provider-registry #:provider-registry-register
+                #:provider-complete #:provider-stream #:provider-stream-v2 #:+provider-registry-context-key+ #:provider-registry #:make-provider-registry #:provider-registry-for-scope #:provider-registry-register
                 #:provider-registry-find #:provider-registry-remove #:provider-registry-providers #:provider-registry-ids #:provider-registry-scope #:provider-registry-attach-scope
                 #:context-provider-registry #:install-provider-registry #:resolve-provider #:retry-policy #:make-retry-policy #:retry-policy-max-attempts
                 #:retry-policy-base-delay #:retry-policy-max-delay #:retry-policy-multiplier #:retry-policy-delay #:call-with-retry #:complete-with-context
@@ -372,7 +372,7 @@
                 #:make-routing-provider-from-config #:routing-provider-targets #:routing-provider-fallback-on #:routing-provider-default-model #:routing-provider-last-attempts #:install-model-route-from-config
                 #:invalid-provider-config #:model-request-context #:request-context-selected-provider #:request-context-selected-model #:request-context-attempts #:request-context-metadata
                 #:request-context-usage #:request-context-usage-source #:request-context-cost #:request-context-finish-reason #:request-context-duration-seconds #:request-context-retry-count
-                #:request-context-fallback-count #:request-context-stream-metrics #:request-context-ended-p #:model-request-context-data #:model-gateway #:make-model-gateway
+                #:request-context-fallback-count #:request-context-stream-metrics #:request-context-ended-p #:model-request-context-data #:model-gateway #:make-model-gateway #:model-gateway-for-context
                 #:model-gateway-name #:model-gateway-stats #:gateway-state #:gateway-complete #:gateway-stream #:gateway-resolve-model
                 #:gateway-health #:gateway-close #:gateway-pricing #:gateway-stream-request-context #:context-model-gateway #:make-function-middleware
                 #:make-telemetry-middleware #:model-pricing #:make-model-pricing #:model-gateway-error #:model-capability-error #:model-capability-error-feature
@@ -486,7 +486,7 @@
                 #:context-skill-registry #:discover-skill-files #:duplicate-skill #:duplicate-skill-id
                 #:inject-skill-catalog #:install-skill-loader #:install-skill-registry #:invalid-skill
                 #:invalid-skill-descriptor #:invalid-skill-layer #:invalid-skill-selection #:load-skill-file
-                #:load-skill-registry #:make-skill #:make-skill-catalog #:make-skill-layer
+                #:load-skill-registry #:make-skill #:make-skill-catalog #:make-skill-layer #:skill-catalog-for-scope #:skill-catalog
                 #:make-skill-loader-executor #:make-skill-registry #:render-skill-catalog #:render-skill-prompt
                 #:resolve-skill #:select-skill #:select-skills #:skill
                 #:skill-catalog-find #:skill-catalog-ids #:skill-catalog-layers #:skill-catalog-registry
@@ -724,7 +724,7 @@
                 #:record-telemetry-log #:call-with-telemetry-span)
   (:import-from #:ailh-tools
                 #:tool-definition-find-parameter #:validate-tool-arguments #:validate-tool-output
-                #:project-tool-output #:tool-registry #:make-tool-registry #:tool-registry-register
+                #:project-tool-output #:tool-registry #:make-tool-registry #:tool-registry-for-scope #:tool-registry-register
                 #:tool-registry-find #:tool-registry-remove #:tool-registry-definitions #:tool-registry-ids
                 #:tool-registry-scope #:tool-registry-attach-scope #:make-tool-permission #:tool-permission-tool-id
                 #:tool-permission-filesystem-read-roots #:tool-permission-filesystem-write-roots
