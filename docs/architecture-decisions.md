@@ -153,3 +153,25 @@ opt-in.
 **Rationale.** Reusing existing contracts keeps future modules consistent with
 the All-Plugin architecture, preserves dependency direction, and avoids
 duplicating policy or storage mechanisms.
+
+
+## D11 — Treat the service registry as the single authoritative service source
+
+**Decision.** Service resolution is authoritative through the kernel service
+registry associated with a context. Service-contract context keys are retained
+only as compatibility observation/migration projections for standalone
+contexts and legacy tooling; new code must not read them as the primary
+service lookup. `context-resolve-service` resolves through the bound registry
+and only consults a compatibility key when the context has no registry binding.
+Kernel and runtime contexts are bound to their registry, agent/service scopes
+publish scoped overrides into owned registry overlays, and registry-bound
+contexts fail closed when a required service is absent instead of silently
+falling back to a context key. The All-Plugin boundary guard scans production
+source for direct `context-get`/`context-has-p` reads of service-contract
+context keys and permits them only in plugin lifecycle compatibility bindings
+and kernel context infrastructure.
+
+**Rationale.** A single truth source prevents plugin replacement, scoped
+overrides, and service diagnostics from diverging from the compatibility
+context projection, while preserving standalone embedding and migration paths
+without leaving a hidden primary resolution path.

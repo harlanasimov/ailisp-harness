@@ -506,6 +506,57 @@ cycle tracking."
         (%service-definition-cache-set definition registry value))
       value)))
 
+
+(defun context-service-registry (context)
+  "Return the service registry associated with CONTEXT, or NIL.
+
+The lookup checks CONTEXT and its context ancestors for a bound service
+registry. A context associated with a registry treats that registry as the
+authoritative service source."
+  (check-type context context)
+  (loop for current = context then (context-parent current)
+        while current
+        for registry = (%context-local-service-registry current)
+        when registry do (return registry)))
+
+(defun context-bind-service-registry (context registry)
+  "Bind REGISTRY as CONTEXT's local authoritative service registry.
+
+Returns CONTEXT. Bindings are explicit context wiring; normal kernel and scope
+creation establish them automatically."
+  (check-type context context)
+  (check-type registry service-registry)
+  (with-lock ((%context-lock context))
+    (%context-live-p context 'context-bind-service-registry)
+    (setf (%context-local-service-registry context) registry))
+  context)
+
+(defun context-resolve-service (context id &key compatibility-key)
+  "Resolve service ID through CONTEXT's bound service registry.
+
+Returns (VALUES VALUE FOUND-P). When CONTEXT has an associated service
+registry, that registry is authoritative and COMPATIBILITY-KEY is never
+consulted. When CONTEXT has no associated service registry (standalone
+MAKE-CONTEXT compatibility/test contexts), fall back to the legacy context
+observation at COMPATIBILITY-KEY when supplied; this migration projection does
+not apply to registry-bound contexts."
+  (check-type context context)
+  (check-type id (and symbol (not null)))
+  (when compatibility-key
+    (check-type compatibility-key (and symbol (not null))))
+  (let ((registry (context-service-registry context)))
+    (if registry
+        (let ((definition (service-registry-find registry id)))
+          (if definition
+              (values (service-registry-resolve registry id :context context) t)
+              (values nil nil)))
+        (if compatibility-key
+            (let ((value (context-get context compatibility-key nil)))
+              (if (null value)
+                  (values nil nil)
+                  (values value t)))
+            (values nil nil)))))
+
 (defun service-inject (registry ids &key context)
   "Resolve IDS and return a plist mapping each id to its service value."
   (check-type registry service-registry)

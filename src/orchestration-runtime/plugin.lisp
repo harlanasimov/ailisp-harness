@@ -158,7 +158,10 @@ cleanup."))
          (subagent-manager
            (%orchestration-runtime-plugin-resolve-service context
                                                           :subagent-manager))
-         (existing (context-orchestration-runtime context))
+         (existing (let ((value (context-get
+                                 context
+                                 +orchestration-runtime-context-key+ nil)))
+                     (and (orchestration-runtime-p value) value)))
          (runtime
            (or (orchestration-runtime-plugin-runtime plugin)
                existing

@@ -116,6 +116,12 @@ is missing instead of calling `make-agent`/`run-agent` directly.
 `runtime-create-agent` resolves the required `:agent-loop` service and invokes
 `agent-loop-build-runtime`, failing closed when the service is absent; the
 context key is retained as an observation binding, not a fallback path.
+Service publication is the authoritative resolution path: the service registry
+associated with a context is authoritative, while contracted context keys are
+compatibility observation/migration projections only. Consumers use
+`context-resolve-service` or domain helpers; `context-get`/`context-has-p`
+reads of service keys are rejected outside `plugin.lisp` compatibility
+bindings and `src/kernel/` infrastructure.
 
 ### 1.5 Workflow, orchestration, scheduler, and subagent plugins
 
@@ -280,7 +286,10 @@ row without editing consumers.
 
 - Preserve existing service IDs, contract versions, context keys, and
   error/diagnostic fields; publish versioned kernel service contracts rather
-  than adding reverse dependencies.
+  than adding reverse dependencies. Publish services through
+  `plugin-provide-service` and keep context-key installation as a
+  compatibility observation projection only; never treat a context key as the
+  primary resolution path.
 - `:core-base` is the default bundle. Opt-in bundles remain additive and can
   be selected alongside `:core-base` without duplicate rows; rows can be
   disabled with `:disabled t` or replaced with `:replace t` using standard

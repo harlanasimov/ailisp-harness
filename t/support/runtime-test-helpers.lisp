@@ -96,6 +96,24 @@
 
 ;;; Explicit runtime test service registry fixture
 
+(defun install-test-providers (context providers)
+  "Register PROVIDERS into CONTEXT's effective provider registry.
+
+Uses the bound service registry registry when one exists so tests exercise the
+authoritative service path while still preserving standalone compatibility
+contexts."
+  (check-type context context)
+  (let ((registry (handler-case (context-provider-registry context)
+                    (provider-registry-missing () nil))))
+    (if registry
+        (progn
+          (dolist (provider providers)
+            (provider-registry-register registry provider :replace t))
+          registry)
+        (install-provider-registry
+         context
+         (make-provider-registry :providers providers)))))
+
 (defun make-test-runtime-services
     (context config
      &key
@@ -255,6 +273,11 @@ LSP-SERVERS are supplied."
                             (make-model-gateway
                              :name "runtime-model-gateway"
                              :context context)))
+         (provider-registry
+           (or (context-get context ailh-llm:+provider-registry-context-key+ nil)
+               (ailh-llm::model-gateway-provider-registry model-gateway)
+               (make-provider-registry)))
+         (skill-registry (and skill-catalog (skill-catalog-registry skill-catalog)))
          (agent-manager
            (or agent-manager
                (let ((existing
@@ -397,7 +420,11 @@ LSP-SERVERS are supplied."
                                         :registry tool-registry
                                         :executor tool-executor))
                    manager))))
-         (registry (make-service-registry)))
+         (bound-registry (context-service-registry context))
+         (registry (if (and bound-registry
+                            (null (service-registry-ids bound-registry)))
+                       bound-registry
+                       (make-service-registry))))
     (when orchestration-runtime
       (ailh-orchestration-runtime-protocol:orchestration-register-tools
        orchestration-runtime tool-registry tool-executor))
@@ -447,7 +474,10 @@ LSP-SERVERS are supplied."
         (register :orchestration-runtime orchestration-runtime))
       (when mcp-manager (register :mcp-manager mcp-manager))
       (when lsp-manager (register :lsp-manager lsp-manager))
+      (register :provider-registry provider-registry)
       (register :model-gateway model-gateway)
+      (when skill-registry
+        (register :skill-registry skill-registry))
       (register :agent-manager agent-manager)
       (when effective-agent-loop
         (register :agent-loop effective-agent-loop)))

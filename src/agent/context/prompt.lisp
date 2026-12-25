@@ -374,10 +374,15 @@ section metadata, and notices so dynamic content changes invalidate caches."))
   (context-set context +prompt-registry-context-key+ registry))
 
 (defun context-prompt-registry (context)
-  "Return the prompt registry installed in CONTEXT."
+  "Return the prompt registry resolved for CONTEXT.
+
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts."
   (check-type context context)
-  (let ((registry (context-get context +prompt-registry-context-key+)))
-    (unless (typep registry 'prompt-section-registry)
+  (multiple-value-bind (registry found-p)
+      (context-resolve-service context :prompt-registry
+                               :compatibility-key +prompt-registry-context-key+)
+    (unless (and found-p (typep registry 'prompt-section-registry))
       (error 'invalid-prompt-registry
              :reason (format nil "Context entry ~S is ~S, not a PROMPT-SECTION-REGISTRY."
                              +prompt-registry-context-key+ registry)))

@@ -76,14 +76,16 @@ idempotent."))
 (defun make-scope (&key parent (name :scope)
                         (context nil context-supplied-p)
                         (dispose-context-p nil)
-                        (service-registry nil service-registry-supplied-p))
+                        (service-registry nil service-registry-supplied-p)
+                        (dispose-service-registry-p nil))
   "Create and return a SCOPE, optionally attached to PARENT.
 
 NAME must be a non-nil symbol, non-empty string, or non-empty list of symbols.
 When CONTEXT is omitted and PARENT has a context, a child context is created and
 owned by the scope. When SERVICE-REGISTRY is omitted and PARENT has a service
 registry, a child overlay registry is created and its local definitions are
-disposed with the scope."
+disposed with the scope. Explicit registries are borrowed unless
+DISPOSE-SERVICE-REGISTRY-P is true."
   (when parent
     (check-type parent scope))
   (unless (%valid-scope-name-p name)
@@ -109,8 +111,13 @@ disposed with the scope."
                         :parent (scope-service-registry parent)))
                       (t nil)))
                   (registry-owned-p
-                    (and (not service-registry-supplied-p)
-                         (not (null resolved-registry)))))
+                    (and (not (null resolved-registry))
+                         (or dispose-service-registry-p
+                             (not service-registry-supplied-p)))))
+             (when (and resolved-context
+                        resolved-registry
+                        (null (%context-local-service-registry resolved-context)))
+               (context-bind-service-registry resolved-context resolved-registry))
              (make-instance 'scope
                             :name name
                             :parent parent

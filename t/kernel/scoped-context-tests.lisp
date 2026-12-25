@@ -346,3 +346,60 @@
           (is (equal '(:svc) (service-registry-ids root-registry)))
           (scope-dispose root-scope)
           (context-dispose root-context))))))
+
+(test service-registry-is-authoritative-over-context-keys
+  (let* ((context (make-context))
+         (registry (make-service-registry)))
+    (context-set context :legacy/service-value :legacy)
+    (multiple-value-bind (value found-p)
+        (context-resolve-service context :legacy-service
+                                 :compatibility-key :legacy/service-value)
+      (is (eq :legacy value))
+      (is (not (null found-p))))
+    (context-bind-service-registry context registry)
+    (is (eq registry (context-service-registry context)))
+    (multiple-value-bind (value found-p)
+        (context-resolve-service context :legacy-service
+                                 :compatibility-key :legacy/service-value)
+      (is (null value))
+      (is (not found-p)))
+    (service-registry-register registry :legacy-service :value :service)
+    (multiple-value-bind (value found-p)
+        (context-resolve-service context :legacy-service
+                                 :compatibility-key :legacy/service-value)
+      (is (eq :service value))
+      (is (not (null found-p))))
+    (let* ((scope-context (make-context))
+           (scope-registry (make-service-registry))
+           (root-scope (make-scope :name :service-root
+                                   :context scope-context
+                                   :service-registry scope-registry))
+           (child-scope (make-scope :parent root-scope :name :service-child))
+           (child-context (scope-context child-scope)))
+      (declare (ignore child-context))
+      (is (eq scope-registry (context-service-registry scope-context)))
+      (is (eq (scope-service-registry child-scope)
+              (context-service-registry (scope-context child-scope))))
+      (scope-provide-service child-scope :scoped-service :value :child)
+      (multiple-value-bind (value found-p)
+          (context-resolve-service (scope-context child-scope)
+                                   :scoped-service)
+        (is (eq :child value))
+        (is (not (null found-p))))
+      (scope-dispose root-scope))))
+
+
+(test make-kernel-adopts-context-bound-service-registry
+  (let* ((context (make-context))
+         (registry (make-service-registry)))
+    (service-registry-register registry :bound-service :value :bound)
+    (context-bind-service-registry context registry)
+    (let ((kernel (make-kernel :context context)))
+      (unwind-protect
+           (progn
+             (is (eq registry (kernel-service-registry kernel)))
+             (multiple-value-bind (value found-p)
+                 (context-resolve-service context :bound-service)
+               (is (eq :bound value))
+               (is (not (null found-p)))))
+        (kernel-stop kernel)))))

@@ -284,7 +284,9 @@
                 #:kernel-resolve-plugin #:kernel-install-plugin #:kernel-dispose-plugin #:kernel-health-check #:kernel-upgrade-plugin #:make-config-spec
                 #:kernel-configuration-p #:kernel-configuration-dump
                 #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context #:context-set #:context-get
-                #:context-remove #:context-has-p #:context-keys #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
+                #:context-remove #:context-has-p #:context-keys
+                #:context-service-registry #:context-bind-service-registry
+                #:context-resolve-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
                 #:+diagnostics-context-key+ #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name

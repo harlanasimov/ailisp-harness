@@ -136,6 +136,16 @@ through versioned service contracts.")
        #'string<
        :key #'namestring))))
 
+(defun %find-lisp-files (directory)
+  (let ((directory (uiop:ensure-directory-pathname directory)))
+    (when (uiop:directory-exists-p directory)
+      (sort
+       (append
+        (uiop:directory-files directory "*.lisp")
+        (mapcan #'%find-lisp-files (uiop:subdirectories directory)))
+       #'string<
+       :key #'namestring))))
+
 (defun %production-role (name)
   (cond
     ((member name *protocol-packages* :test #'string=) :protocol)
@@ -878,6 +888,181 @@ through versioned service contracts.")
               (terpri stream)))
           (format stream "Violations: none~%")))))
 
+;;; Service context-key usage guard
+;;;
+;;; Service registry entries are the authoritative service source. Context keys
+;;; are compatibility observation/migration projections only. Direct reads of
+;;; service-contract context keys are allowed only in plugin lifecycle
+;;; compatibility bindings and kernel context infrastructure; all other
+;;; consumers must resolve services through CONTEXT-RESOLVE-SERVICE or a
+;;; domain service helper.
+
+(defun %normalize-context-key-name (value)
+  (let* ((raw (cond
+                ((symbolp value) (symbol-name value))
+                ((stringp value) value)
+                (t (format nil "~A" value))))
+         (trimmed (string-trim '(#\Space #\Tab #\Return #\Newline) raw))
+         (without-colon (if (and (plusp (length trimmed))
+                                 (char= (char trimmed 0) #\:))
+                            (subseq trimmed 1)
+                            trimmed)))
+    (string-downcase without-colon)))
+
+(defun %service-context-key-table (root)
+  (let ((pathname (merge-pathnames "docs/service-contracts.sexp" root))
+        (table (make-hash-table :test #'equal)))
+    (when (probe-file pathname)
+      (let ((data (%read-service-contract-inventory pathname)))
+        (dolist (contract (getf data :contracts))
+          (let ((key (getf contract :context-key)))
+            (when key
+              (setf (gethash (%normalize-context-key-name key) table) t))))))
+    table))
+
+(defun %context-key-definition-value (form)
+  (let ((head (first form)))
+    (when (and (symbolp head)
+               (member (string-upcase (symbol-name head))
+                       '("DEFCONSTANT" "DEFPARAMETER" "DEFVAR")
+                       :test #'string=)
+               (symbolp (second form))
+               (cddr form))
+      (let ((value (third form)))
+        (when (and (consp value)
+                   (symbolp (first value))
+                   (string-equal (symbol-name (first value)) "QUOTE")
+                   (second value))
+          (setf value (second value)))
+        (when (or (keywordp value) (symbolp value) (stringp value))
+          (%normalize-context-key-name value))))))
+
+(defun %service-context-read-key-name (form constants)
+  (let* ((raw (third form))
+         (value (if (and (consp raw)
+                         (symbolp (first raw))
+                         (string-equal (symbol-name (first raw)) "QUOTE"))
+                    (second raw)
+                    raw)))
+    (cond
+      ((or (keywordp value) (stringp value))
+       (%normalize-context-key-name value))
+      ((symbolp value)
+       (gethash (symbol-name value) constants))
+      (t nil))))
+
+(defun %service-context-read-allowed-p (relative)
+  (let* ((normalized
+           (substitute #\/ #\\
+                       (string-downcase (enough-namestring relative))))
+         (name (file-namestring normalized)))
+    (or (string= name "plugin.lisp")
+        (uiop:string-prefix-p "src/kernel/" normalized))))
+
+(defun %source-package-symbol-char-p (character)
+  (or (alphanumericp character)
+      (find character "+-*/<>=!?%&._~$" :test #'char=)))
+
+(defun %make-placeholder-package (name placeholder-packages)
+  (let ((package-name (string-upcase name)))
+    (or (gethash package-name placeholder-packages)
+        (let ((package (find-package package-name)))
+          (if package
+              nil
+              (let ((created (make-package package-name :use '())))
+                (setf (gethash package-name placeholder-packages) created)
+                created))))))
+
+(defun %ensure-source-packages (files package-names)
+  (let ((placeholder-packages (make-hash-table :test #'equal)))
+    (dolist (name package-names)
+      (%make-placeholder-package name placeholder-packages))
+    (dolist (pathname files)
+      (let* ((text (uiop:read-file-string pathname))
+             (length (length text)))
+        (loop for index from 0 below length
+              when (char= (char text index) #\:)
+                do (let ((previous-colon-p
+                           (and (> index 0)
+                                (char= (char text (1- index)) #\:))))
+                     (unless previous-colon-p
+                       (let ((start index))
+                         (loop while (and (> start 0)
+                                          (%source-package-symbol-char-p
+                                           (char text (1- start))))
+                               do (decf start))
+                         (when (and (< start index)
+                                    (not (and (> start 0)
+                                              (char= (char text (1- start)) #\#))))
+                           (let* ((package-name
+                                    (subseq text start index))
+                                  (package
+                                    (or (gethash (string-upcase package-name)
+                                                 placeholder-packages)
+                                        (%make-placeholder-package
+                                         package-name placeholder-packages))))
+                             (when package
+                               (let ((position (1+ index)))
+                                 (loop while (and (< position length)
+                                                  (%source-package-symbol-char-p
+                                                   (char text position)))
+                                       do (incf position))
+                                 (let ((symbol-name
+                                         (subseq text (1+ index) position)))
+                                   (unless (zerop (length symbol-name))
+                                     (export
+                                      (intern (string-upcase symbol-name)
+                                              package)
+                                      package)))))))))))))))
+
+(defun %service-context-key-violations (root package-names)
+  (let* ((service-keys (%service-context-key-table root))
+         (files (%find-lisp-files (merge-pathnames "src/" root)))
+         (constants (make-hash-table :test #'equal))
+         (violations '()))
+    (when (> (hash-table-count service-keys) 0)
+      (%ensure-source-packages files package-names)
+      (dolist (pathname files)
+        (dolist (form (%read-source-forms pathname))
+          (%walk-source-conses
+           form
+           (lambda (node)
+             (let ((name (%context-key-definition-value node)))
+               (when name
+                 (setf (gethash (string-upcase (symbol-name (second node)))
+                                constants)
+                       name)))))))
+      (dolist (pathname files)
+        (let ((relative (enough-namestring pathname root)))
+          (unless (%service-context-read-allowed-p relative)
+            (dolist (form (%read-source-forms pathname))
+              (%walk-source-conses
+               form
+               (lambda (node)
+                 (when (and (symbolp (first node))
+                            (member (string-upcase (symbol-name (first node)))
+                                    '("CONTEXT-GET" "CONTEXT-HAS-P")
+                                    :test #'string=))
+                   (let ((key-name
+                           (%service-context-read-key-name node constants)))
+                     (when (and key-name
+                                (gethash key-name service-keys))
+                       (push (list :rule :service-context-key-read
+                                   :from relative
+                                   :to key-name
+                                   :from-role :context-read
+                                   :to-role :service-key
+                                   :detail
+                                   "service contract context key read outside plugin/kernel compatibility bindings; use CONTEXT-RESOLVE-SERVICE or a domain service helper")
+                             violations)))))))))))
+    (sort (remove-duplicates violations :test #'equal)
+          #'string<
+          :key (lambda (violation)
+                 (format nil "~A/~A/~A"
+                         (getf violation :rule)
+                         (or (getf violation :from) "")
+                         (or (getf violation :to) ""))))))
+
 (defun %script-root ()
   (let ((script (or *load-truename* *compile-file-truename*)))
     (if script
@@ -888,8 +1073,9 @@ through versioned service contracts.")
 (defun %print-usage (&optional (stream *standard-output*))
   (format stream "Usage: scripts/check-all-plugin-boundaries.sh [PROJECT_ROOT]~%~
 Checks All-Plugin host/protocol/capability/provider/plugin package boundaries,~%~
-forbidden imports, package cycles, plugin-manifest dependency cycles, and~%~
-service contract inventory ownership/implementation boundaries.~%"))
+forbidden imports, package cycles, plugin-manifest dependency cycles,~%~
+service contract inventory ownership/implementation boundaries, and service~%~
+context-key compatibility-only reads.~%"))
 
 (defun main (arguments)
   (cond
@@ -947,11 +1133,15 @@ service contract inventory ownership/implementation boundaries.~%"))
               (contract-report (%validate-service-contract-inventory
                                 root entries graph))
               (host-audit (%audit-host-core-plugins root entries))
+              (context-key-violations
+                (%service-context-key-violations
+                 root (mapcar (lambda (entry) (getf entry :name)) entries)))
               (violations
                 (sort (remove-duplicates
                        (append (%violations entries graph)
                                (getf contract-report :violations)
-                               (getf host-audit :violations))
+                               (getf host-audit :violations)
+                               context-key-violations)
                        :test #'equal)
                       #'string<
                       :key (lambda (violation)

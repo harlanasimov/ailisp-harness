@@ -284,8 +284,7 @@
                context config :start-managers nil)))))
     (unwind-protect
          (progn
-           (install-provider-registry
-            context (make-provider-registry :providers (list provider)))
+           (install-test-providers context (list provider))
            (let* ((report (runtime-model-report runtime
                                                 :provider-id :report-provider
                                                 :model "report-model"))

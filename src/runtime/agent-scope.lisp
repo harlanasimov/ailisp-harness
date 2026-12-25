@@ -94,6 +94,17 @@
     (install-provider-registry context provider-registry)
     (install-model-gateway context gateway)
     (install-skill-registry context skill-registry)
+    (let ((registry (scope-service-registry scope)))
+      (when registry
+        (scope-provide-service scope :prompt-registry
+                               :value prompt-registry :owner :agent-scope)
+        (scope-provide-service scope :provider-registry
+                               :value provider-registry :owner :agent-scope)
+        (scope-provide-service scope :model-gateway
+                               :value gateway :owner :agent-scope)
+        (scope-provide-service scope :skill-registry
+                               :value skill-registry :owner :agent-scope)
+        (context-bind-service-registry context registry)))
     (make-instance 'agent-scope-state
                    :runtime runtime
                    :context context

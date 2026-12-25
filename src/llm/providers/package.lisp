@@ -4,6 +4,8 @@
                 #:+ailisp-harness-version+
                 #:context
                 #:context-get
+                #:context-resolve-service
+                #:context-service-registry
                 #:context-set
                 #:+diagnostics-context-key+
                 #:diagnostics-sink
@@ -181,6 +183,7 @@
                 #:provider-adapter-error
                 #:provider-adapter-error-reason
                 #:invalid-provider-config
+                #:provider-registry-missing
                 #:model-capability
                 #:make-model-capability
                 #:model-capability-model

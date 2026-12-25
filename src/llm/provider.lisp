@@ -164,12 +164,19 @@ specialize this generic to preserve their implementation behavior."))
   (mapcar #'provider-id (provider-registry-providers registry)))
 
 (defun context-provider-registry (context)
-  "Return the provider registry installed in CONTEXT.
+  "Return the provider registry resolved for CONTEXT.
 
-Signal PROVIDER-REGISTRY-MISSING when none is installed."
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts.
+Signal PROVIDER-REGISTRY-MISSING when no registry is available."
   (check-type context context)
-  (or (context-get context +provider-registry-context-key+ nil)
-      (error 'provider-registry-missing)))
+  (multiple-value-bind (registry found-p)
+      (context-resolve-service context :provider-registry
+                               :compatibility-key +provider-registry-context-key+)
+    (cond
+      ((not found-p) (error 'provider-registry-missing))
+      ((typep registry 'provider-registry) registry)
+      (t (error 'provider-registry-missing)))))
 
 (defun install-provider-registry (context registry)
   "Install REGISTRY in CONTEXT and return REGISTRY."

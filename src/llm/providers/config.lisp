@@ -270,7 +270,17 @@ context's diagnostics sink. Returns the installed provider."
     (setf effective-config
           (%replace-config-key effective-config :diagnostics resolved-diagnostics))
     (let* ((provider (make-provider-from-config effective-config))
-           (registry (or (context-get context +provider-registry-context-key+ nil)
-                         (install-provider-registry context (make-provider-registry)))))
+           (registry
+             (multiple-value-bind (existing found-p)
+                 (context-resolve-service
+                  context :provider-registry
+                  :compatibility-key +provider-registry-context-key+)
+               (cond
+                 (found-p existing)
+                 ((context-service-registry context)
+                  (error 'provider-registry-missing))
+                 (t
+                  (install-provider-registry
+                   context (make-provider-registry)))))))
       (provider-registry-register registry provider)
       provider)))

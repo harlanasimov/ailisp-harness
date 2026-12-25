@@ -38,7 +38,7 @@ Every contract entry in `docs/service-contracts.sexp` has these fields:
 | `:implementation-systems` | Additional concrete provider/adapter systems that consumers must not import; empty when the implementation and interface are not split yet. |
 | `:provider-plugin` | Primary providing built-in core plugin, reference plugin, or `nil` for host-provided services. |
 | `:provider-plugins` | Optional additive list of all provider plugins for replaceable-provider contracts (for example memory/file storage backends); must include `:provider-plugin`. |
-| `:context-key` | Context key bound with the service, or `nil` when only kernel service/runtime accessors apply. |
+| `:context-key` | Compatibility observation/migration context key bound with the service, or `nil` when only kernel service/runtime accessors apply. The kernel service registry remains the authoritative resolution path. |
 | `:required-services` / `:optional-services` | Service contract IDs required or optional for this service. |
 | `:consumer-systems` | Systems that consume the interface contract; they must depend on `:interface-system` and must not depend on any `:implementation-systems`. |
 | `:composition-systems` | Host/application systems allowed to wire concrete providers during host composition; they must be host-role systems. |
@@ -257,9 +257,14 @@ constructors.
 - any consumer or protocol/core package edge to a declared concrete
   implementation system;
 - non-host composition systems;
-- existing package/manifest boundary violations and cycles.
+- existing package/manifest boundary violations and cycles;
+- direct `context-get`/`context-has-p` reads of service-contract context keys
+  outside `plugin.lisp` lifecycle compatibility bindings and `src/kernel/`
+  infrastructure (`:service-context-key-read`). Service consumers must use
+  `context-resolve-service` or a domain service helper; registry-bound
+  contexts resolve only through their authoritative service registry.
 
 The report prints the contract count/status summary and contract dependency
 cycle status; seeded fixtures in
 `t/architecture/all-plugin-boundary-tests.lisp` cover implementation-edge,
-interface-edge, and cycle rejection.
+interface-edge, cycle, and service context-key read rejection.

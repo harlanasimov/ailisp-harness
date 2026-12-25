@@ -40,7 +40,9 @@
   "Create and return a kernel in state :CREATED.
 
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
-kernel's dependency-injection container. OBSERVERS is an optional list of
+kernel's dependency-injection container. When CONTEXT is already bound to a
+service registry, the kernel adopts that registry as its authoritative service
+source instead of replacing the binding. OBSERVERS is an optional list of
 lifecycle observers invoked in order. CONFIG is NIL or an object implementing
 the minimal kernel configuration protocol (KERNEL-CONFIGURATION-P); schema,
 layer, and effective configuration resolution belong to AILH-CONFIG and are
@@ -53,7 +55,8 @@ provided by the composition root."
            :reason (format nil "Kernel :CONFIG must be NIL or implement KERNEL-CONFIGURATION-P, got ~S."
                            config)))
   (let* ((context (or context (make-context)))
-         (service-registry (make-service-registry))
+         (bound-registry (context-service-registry context))
+         (service-registry (or bound-registry (make-service-registry)))
          (kernel
            (make-instance 'kernel
                           :context context
@@ -64,6 +67,7 @@ provided by the composition root."
                           :service-registry service-registry
                           :event-registry (make-event-registry)
                           :config config)))
+    (context-bind-service-registry context service-registry)
     (setf (%service-registry-kernel service-registry) kernel)
     (%service-registry-add-listener
      (kernel-service-registry kernel)

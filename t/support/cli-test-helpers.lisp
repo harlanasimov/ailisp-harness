@@ -241,9 +241,23 @@
         (ignore-errors (delete-file raw-profile))))
     (let ((context (headless-profile-context loaded)))
       (unless provider-row
-        (install-provider-registry
-         context
-         (make-provider-registry :providers (list provider))))
+        (let* ((kernel (headless-profile-kernel loaded))
+               (service-registry
+                 (and kernel (ailh-kernel:kernel-service-registry kernel)))
+               (registry
+                 (and service-registry
+                      (handler-case
+                          (ailh-kernel:service-registry-resolve
+                           service-registry :provider-registry
+                           :context context)
+                        (error () nil)))))
+          (if registry
+              (progn
+                (install-provider-registry context registry)
+                (provider-registry-register registry provider :replace t))
+              (install-provider-registry
+               context
+               (make-provider-registry :providers (list provider))))))
       (make-headless-profile
        :id "m21-cli"
        :context context

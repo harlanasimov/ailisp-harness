@@ -225,6 +225,22 @@ agent registry/loop/manager, skills, workflow, orchestration scheduler/subagent
 manager/orchestration runtime, session/persistence, observability hooks, and
 host services.
 
+The **service registry is the single authoritative source** for service
+resolution. Context keys declared in the contract inventory are compatibility
+observation/migration projections only: new code must not use `context-get` or
+`context-has-p` as the primary service lookup. `context-resolve-service`
+resolves through the context's bound service registry and returns
+`(values value found-p)`; it consults a compatibility context key only when
+the context has no bound registry (standalone embedding/test contexts). Kernel
+creation binds a fresh context or adopts an already-bound registry rather than
+replacing it; runtime and scope creation bind contexts to their authoritative
+registries, while temporary agent/service scopes publish scoped overrides into
+an owned registry overlay bound to the scoped context. Missing services on
+registry-bound contexts fail closed instead of silently falling back to
+context keys. The All-Plugin boundary guard rejects direct service context-key
+reads outside plugin lifecycle compatibility bindings (`plugin.lisp`) and
+kernel infrastructure (`src/kernel/`).
+
 Protected contracts are registered by the bootstrap host in the kernel and
 enforced on every registration path (including scoped overlays and direct
 registry calls). Built-in core providers are trusted by construction;

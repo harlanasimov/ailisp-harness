@@ -6,6 +6,7 @@
                 #:plugin-id
                 #:context
                 #:context-get
+                #:context-resolve-service
                 #:context-set
                 #:context-remove
                 #:context-has-p

@@ -609,16 +609,20 @@ when called with a single argument."))
   (context-set context +security-manager-context-key+ manager))
 
 (defun context-security-manager (context)
-  "Return the SECURITY-MANAGER installed in CONTEXT.
+  "Return the SECURITY-MANAGER resolved for CONTEXT.
 
-Signal SECURITY-MANAGER-MISSING when no manager is installed. Use
-INSTALL-DEFAULT-SECURITY-MANAGER or INSTALL-SECURITY-MANAGER to install one
-explicitly."
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts.
+Signal SECURITY-MANAGER-MISSING when no manager is available. Use
+INSTALL-DEFAULT-SECURITY-MANAGER or INSTALL-SECURITY-MANAGER for explicit
+standalone installation."
   (check-type context context)
-  (let ((manager (context-get context +security-manager-context-key+ nil)))
+  (multiple-value-bind (manager found-p)
+      (context-resolve-service context :security-manager
+                               :compatibility-key +security-manager-context-key+)
     (cond
+      ((not found-p) (error 'security-manager-missing))
       ((typep manager 'security-manager) manager)
-      ((null manager) (error 'security-manager-missing))
       (t
        (error 'invalid-security-policy
               :reason (format nil "Context security manager must be a SECURITY-MANAGER, got ~S."

@@ -80,6 +80,9 @@ introspection, diagnostics, and plugin loading.")
    #:context-remove
    #:context-has-p
    #:context-keys
+   #:context-service-registry
+   #:context-bind-service-registry
+   #:context-resolve-service
    #:context-parent
    #:context-children
    #:context-child

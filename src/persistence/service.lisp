@@ -178,8 +178,19 @@ On failure after the state write the previous repository state is restored."
   (context-set context +persistence-service-context-key+ service))
 
 (defun context-persistence-service (context &key (create nil))
-  "Return the PERSISTENCE-SERVICE installed in CONTEXT, optionally creating one."
+  "Return the PERSISTENCE-SERVICE resolved for CONTEXT.
+
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts.
+When CREATE is true and CONTEXT has no bound service registry, create and
+install a standalone service; registry-bound contexts fail closed."
   (check-type context context)
-  (or (context-get context +persistence-service-context-key+ nil)
-      (when create
-        (install-persistence-service context (make-persistence-service)))))
+  (multiple-value-bind (service found-p)
+      (context-resolve-service context :persistence-service
+                               :compatibility-key +persistence-service-context-key+)
+    (cond
+      (found-p service)
+      ((not create) nil)
+      ((context-service-registry context)
+       (error 'unknown-service :service-id :persistence-service))
+      (t (install-persistence-service context (make-persistence-service))))))

@@ -414,8 +414,18 @@ Returns the list of installed ROUTING-PROVIDER instances."
                    (handler-case (progn (length configs) t)
                      (type-error () nil))))
     (%route-invalid "Profile :model-routes must be a list of route configuration plists."))
-  (let ((registry (or (context-get context +provider-registry-context-key+ nil)
-                      (install-provider-registry context (make-provider-registry))))
+  (let ((registry
+          (multiple-value-bind (existing found-p)
+              (context-resolve-service
+               context :provider-registry
+               :compatibility-key +provider-registry-context-key+)
+            (cond
+              (found-p existing)
+              ((context-service-registry context)
+               (error 'provider-registry-missing))
+              (t
+               (install-provider-registry
+                context (make-provider-registry))))))
         (installed '()))
     (dolist (config configs)
       (let* ((route (make-routing-provider-from-config

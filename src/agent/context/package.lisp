@@ -5,6 +5,7 @@
                 #:harness-error
                 #:context
                 #:context-get
+                #:context-resolve-service
                 #:context-set
                 #:scope
                 #:scope-find

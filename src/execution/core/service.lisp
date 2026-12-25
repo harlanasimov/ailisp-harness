@@ -596,17 +596,26 @@ service or its backends; this function only consumes the correlated decision."
   (context-set context +execution-service-context-key+ service))
 
 (defun context-execution-service (context &key (create nil) (security-manager nil))
-  "Return the EXECUTION-SERVICE installed in CONTEXT.
+  "Return the EXECUTION-SERVICE resolved for CONTEXT.
 
-When CREATE is true, install a fresh service using SECURITY-MANAGER or the
-manager installed in CONTEXT. Signals SECURITY-MANAGER-MISSING when neither is
-available."
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts.
+When CREATE is true and CONTEXT has no bound service registry, install a fresh
+standalone service using SECURITY-MANAGER or the manager resolved for CONTEXT.
+Registry-bound contexts fail closed instead of constructing a missing service."
   (check-type context context)
-  (or (context-get context +execution-service-context-key+ nil)
-      (when create
-        (install-execution-service
-         context
-         (make-execution-service
-          :default-profile (make-default-execution-profile)
-          :security-manager (or security-manager
-                                (context-security-manager context)))))))
+  (multiple-value-bind (service found-p)
+      (context-resolve-service context :execution-service
+                               :compatibility-key +execution-service-context-key+)
+    (cond
+      (found-p service)
+      ((not create) nil)
+      ((context-service-registry context)
+       (error 'unknown-service :service-id :execution-service))
+      (t
+       (install-execution-service
+        context
+        (make-execution-service
+         :default-profile (make-default-execution-profile)
+         :security-manager (or security-manager
+                               (context-security-manager context))))))))

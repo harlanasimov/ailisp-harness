@@ -6,6 +6,12 @@
                 #:context
                 #:context-set
                 #:context-get
+                #:context-resolve-service
+                #:context-service-registry
+                #:context-bind-service-registry
+                #:scope-provide-service
+                #:scope-service-registry
+                #:make-service-registry
                 #:context-child
                 #:context-dispose
                 #:context-disposed-p

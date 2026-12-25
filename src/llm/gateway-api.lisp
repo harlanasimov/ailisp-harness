@@ -211,16 +211,19 @@ symbol, or a model id string shared by a registered provider."
   (context-set context +model-gateway-context-key+ gateway))
 
 (defun context-model-gateway (context)
-  "Return the model gateway installed in CONTEXT.
+  "Return the model gateway resolved for CONTEXT.
 
-Signal MODEL-GATEWAY-MISSING when no gateway is installed. Use
-INSTALL-DEFAULT-MODEL-GATEWAY or INSTALL-MODEL-GATEWAY to install one
-explicitly."
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts.
+Signal MODEL-GATEWAY-MISSING when no gateway is available. Use
+INSTALL-DEFAULT-MODEL-GATEWAY or INSTALL-MODEL-GATEWAY for standalone helpers."
   (check-type context context)
-  (let ((gateway (context-get context +model-gateway-context-key+ nil)))
+  (multiple-value-bind (gateway found-p)
+      (context-resolve-service context :model-gateway
+                               :compatibility-key +model-gateway-context-key+)
     (cond
+      ((not found-p) (error 'model-gateway-missing))
       ((typep gateway 'model-gateway) gateway)
-      ((null gateway) (error 'model-gateway-missing))
       (t
        (error 'model-gateway-error
               :reason (format nil "Context model gateway must be a MODEL-GATEWAY, got ~S."

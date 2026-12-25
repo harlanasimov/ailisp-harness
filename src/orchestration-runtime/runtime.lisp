@@ -54,9 +54,14 @@
   (context-set context +orchestration-runtime-context-key+ orchestration-runtime))
 
 (defmethod context-orchestration-runtime ((context context))
-  "Return the ORCHESTRATION-RUNTIME installed in CONTEXT, or NIL."
-  (let ((value (context-get context +orchestration-runtime-context-key+ nil)))
-    (and (typep value 'orchestration-runtime) value)))
+  "Return the ORCHESTRATION-RUNTIME resolved for CONTEXT, or NIL.
+
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts."
+  (multiple-value-bind (value found-p)
+      (context-resolve-service context :orchestration-runtime
+                               :compatibility-key +orchestration-runtime-context-key+)
+    (and found-p (orchestration-runtime-p value) value)))
 
 ;;; Workflow descriptor files
 

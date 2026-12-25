@@ -42,7 +42,8 @@
                 #:message #:make-user-message #:make-assistant-message #:message-role #:message-content
                 #:token-usage #:make-token-usage #:make-completion-request #:completion-request-model #:completion-request-messages
                 #:make-completion-response #:llm-provider #:provider-id #:provider-complete #:make-provider-registry
-                #:install-provider-registry)
+                #:install-provider-registry #:context-provider-registry
+                #:provider-registry-register #:provider-registry-missing)
   (:import-from #:ailh-json
                 #:json-encode)
   (:import-from #:ailh-observability
@@ -250,9 +251,13 @@
          (context (headless-profile-context loaded))
          (runtime (headless-profile-runtime loaded))
          (results '()))
-    (install-provider-registry
-     context
-     (make-provider-registry :providers (list provider)))
+    (let ((registry
+            (handler-case (context-provider-registry context)
+              (provider-registry-missing ()
+                (let ((registry (make-provider-registry)))
+                  (install-provider-registry context registry)
+                  registry)))))
+      (provider-registry-register registry provider :replace t))
     (unwind-protect
          (let ((start (get-internal-real-time))
                (create-ms 0d0))

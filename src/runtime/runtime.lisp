@@ -249,16 +249,26 @@ bindings; it contains no plugin-id dispatch."
     (and (typep runtime 'runtime) runtime)))
 
 (defun context-runtime-tool-registry (context)
-  "Return the runtime tool registry installed in CONTEXT, or NIL."
+  "Return the runtime tool registry resolved for CONTEXT, or NIL.
+
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts."
   (check-type context context)
-  (let ((registry (context-get context +runtime-tool-registry-context-key+ nil)))
-    (and (typep registry 'tool-registry) registry)))
+  (multiple-value-bind (registry found-p)
+      (context-resolve-service context :tool-registry
+                               :compatibility-key +runtime-tool-registry-context-key+)
+    (and found-p (typep registry 'tool-registry) registry)))
 
 (defun context-runtime-tool-executor (context)
-  "Return the runtime tool executor installed in CONTEXT, or NIL."
+  "Return the runtime tool executor resolved for CONTEXT, or NIL.
+
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts."
   (check-type context context)
-  (let ((executor (context-get context +runtime-tool-executor-context-key+ nil)))
-    (and (typep executor 'tool-executor) executor)))
+  (multiple-value-bind (executor found-p)
+      (context-resolve-service context :tool-executor
+                               :compatibility-key +runtime-tool-executor-context-key+)
+    (and found-p (typep executor 'tool-executor) executor)))
 
 (defun %runtime-name-string (value)
   (cond
@@ -435,6 +445,7 @@ construction and capability bundles are not supported."
   (unless (typep service-registry 'service-registry)
     (%runtime-invalid "MAKE-RUNTIME requires a KERNEL SERVICE-REGISTRY, got ~S."
                       service-registry))
+  (context-bind-service-registry context service-registry)
   (setf agent-preset (%coerce-agent-preset agent-preset))
   (let* ((prompt-registry
            (%runtime-service-component

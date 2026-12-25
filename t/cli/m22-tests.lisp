@@ -325,8 +325,7 @@
                     :start-managers nil))))
     (unwind-protect
          (progn
-           (install-provider-registry
-            context (make-provider-registry :providers (list provider)))
+           (install-test-providers context (list provider))
            (let ((report (runtime-model-report runtime :provider-id :oa)))
              (is (getf report :provider-found-p))
              (is (eq :oa (getf report :provider-id)))

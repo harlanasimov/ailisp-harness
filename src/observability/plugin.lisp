@@ -119,10 +119,18 @@ configuration while keeping existing stateless observability APIs compatible."))
   service)
 
 (defun context-observability-service (context)
-  "Return the observability service installed in CONTEXT."
+  "Return the observability service resolved for CONTEXT.
+
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts."
   (check-type context context)
-  (or (context-get context +observability-service-context-key+ nil)
-      (%observability-plugin-invalid "No observability service is installed in the context.")))
+  (multiple-value-bind (service found-p)
+      (context-resolve-service context :observability-hooks
+                               :compatibility-key +observability-service-context-key+)
+    (if found-p
+        service
+        (%observability-plugin-invalid
+         "No observability service is installed in the context."))))
 
 (defclass observability-plugin (plugin)
   ((service :initarg :service

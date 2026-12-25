@@ -424,12 +424,16 @@ The historical keyword value is retained for context compatibility.")
   "Context key under which a layered SKILL-CATALOG is stored by the core plugin.")
 
 (defun context-skill-registry (context)
-  "Return the skill registry installed in CONTEXT.
+  "Return the skill registry resolved for CONTEXT.
 
-Signal SKILL-REGISTRY-MISSING when none is installed."
+Resolution uses CONTEXT's authoritative service registry when bound and only
+falls back to the legacy context key for standalone compatibility contexts.
+Signal SKILL-REGISTRY-MISSING when no registry is available."
   (check-type context context)
-  (or (context-get context +skill-registry-context-key+ nil)
-      (error 'skill-registry-missing)))
+  (multiple-value-bind (registry found-p)
+      (context-resolve-service context :skill-registry
+                               :compatibility-key +skill-registry-context-key+)
+    (if found-p registry (error 'skill-registry-missing))))
 
 (defun context-skill-catalog (context)
   "Return the skill catalog installed in CONTEXT, or NIL when absent."

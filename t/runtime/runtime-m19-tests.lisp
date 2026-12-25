@@ -185,8 +185,7 @@
                   (registry (context-runtime-tool-registry context))
                   (executor (context-runtime-tool-executor context))
                   (diagnostics (runtime-diagnostics runtime)))
-             (install-provider-registry
-              context (make-provider-registry :providers (list provider)))
+             (install-test-providers context (list provider))
              (is (eq runtime (context-runtime context)))
              (is (eq registry (runtime-tool-registry runtime)))
              (is (eq executor (runtime-tool-executor runtime)))
@@ -480,9 +479,7 @@
                              "profile analysis done")))
                     (profile
                       (progn
-                        (install-provider-registry
-                         context
-                         (make-provider-registry :providers (list provider)))
+                        (install-test-providers context (list provider))
                         (make-headless-profile
                          :id "m19-profile"
                          :context context

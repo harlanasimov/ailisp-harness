@@ -8,6 +8,9 @@
              :accessor %context-children)
    (services :initform (make-hash-table :test #'eq)
              :reader %context-services)
+   (service-registry :initarg :service-registry
+                     :initform nil
+                     :accessor %context-local-service-registry)
    (disposed-p :initform nil
                :accessor %context-disposed-p)
    (lock :initform (make-lock :name "kernel-context")

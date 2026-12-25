@@ -59,6 +59,14 @@
       (let ((registry (runtime-tool-registry runtime)))
         (and registry (tool-registry-scope registry)))))
 
+(defun %runtime-agent-scope-registry (parent-scope context)
+  (let ((parent-registry (and parent-scope (scope-service-registry parent-scope))))
+    (cond
+      (parent-registry (make-service-registry :parent parent-registry))
+      ((context-service-registry context)
+       (make-service-registry :parent (context-service-registry context)))
+      (t nil))))
+
 (defun runtime-create-agent (runtime
                              &key
                                context
@@ -133,15 +141,21 @@ explicit keyword arguments take precedence over preset fields."
              :reason (format nil "Scope must be NIL or a live SCOPE, got ~S."
                              parent-scope)))
     (let* ((agent-context (context-child context))
+           (agent-scope-registry (%runtime-agent-scope-registry parent-scope context))
            (agent-scope nil)
            (agent nil))
       (handler-case
           (progn
             (setf agent-scope
-                  (make-scope :parent parent-scope
-                              :name (%runtime-next-agent-name runtime)
-                              :context agent-context
-                              :dispose-context-p t))
+                  (apply #'make-scope
+                         (append
+                          (list :parent parent-scope
+                                :name (%runtime-next-agent-name runtime)
+                                :context agent-context
+                                :dispose-context-p t)
+                          (when agent-scope-registry
+                            (list :service-registry agent-scope-registry
+                                  :dispose-service-registry-p t)))))
             (let* ((log (or event-log (make-session-log)))
                    (scope-state (%runtime-prepare-agent-scope
                                  runtime agent-context agent-scope

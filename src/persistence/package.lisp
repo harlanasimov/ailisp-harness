@@ -5,6 +5,9 @@
                 #:+ailisp-harness-version+
                 #:context
                 #:context-get
+                #:context-resolve-service
+                #:context-service-registry
+                #:unknown-service
                 #:context-set
                 #:context-remove
                 #:context-has-p
