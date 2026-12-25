@@ -5,23 +5,6 @@
 (defparameter +context-controller-service-contract-version+ "1.0"
   "Contract version for the :CONTEXT-CONTROLLER service.")
 
-(defconstant +context-controller-context-key+
-  :ailh-context/context-controller
-  "Context key under which the context core plugin installs its controller.")
-
-(defun %context-core-plugin-install-context-binding
-    (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %context-core-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -43,7 +26,7 @@
 
 The plugin composes the configured :CONTEXT-BUDGETS registry,
 :CONTEXT-COMPACTION and :CONTEXT-SPILL policies, and :CONTENT-STORE into a
-CONTEXT-GOVERNOR exposed as :CONTEXT-CONTROLLER with context binding, health,
+CONTEXT-GOVERNOR exposed as the :CONTEXT-CONTROLLER service with health,
 diagnostics, and scope-owned cleanup."))
 
 (defmethod plugin-config-spec ((plugin context-core-plugin))
@@ -124,9 +107,6 @@ diagnostics, and scope-owned cleanup."))
              :reason (format nil "Context core plugin requires a CONTEXT-CONTROLLER, got ~S."
                              controller)))
     (setf (context-core-plugin-controller plugin) controller)
-    (%context-core-plugin-install-context-binding
-     context +context-controller-context-key+ controller
-     "restore context controller context binding")
     (plugin-provide-service :context-controller
                             :value controller
                             :scope :singleton
@@ -145,9 +125,6 @@ diagnostics, and scope-owned cleanup."))
 (defmethod plugin-stop ((plugin context-core-plugin) context)
   (let ((controller (context-core-plugin-controller plugin)))
     (when controller
-      (when (eq (context-get context +context-controller-context-key+ nil)
-                controller)
-        (context-remove context +context-controller-context-key+))
       (diagnostics-emit context :info
                         (format nil "Context core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -164,8 +141,6 @@ diagnostics, and scope-owned cleanup."))
 (defmethod plugin-health ((plugin context-core-plugin) context)
   (let ((controller (context-core-plugin-controller plugin)))
     (if (and controller
-             (context-has-p context +context-controller-context-key+)
-             (eq (context-get context +context-controller-context-key+ nil)
-                 controller))
+             (eq (context-resolve-service context :context-controller) controller))
         :healthy
         :degraded)))

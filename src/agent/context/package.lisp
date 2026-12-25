@@ -6,6 +6,7 @@
                 #:context
                 #:context-get
                 #:context-resolve-service
+                #:context-install-service
                 #:context-set
                 #:scope
                 #:scope-find
@@ -150,7 +151,6 @@
    #:render-prompt-snapshot
    #:assemble-prompt
    #:prompt-snapshot-message
-   #:+prompt-registry-context-key+
    #:install-prompt-registry
    #:context-prompt-registry
    ;; Workspace instructions
@@ -245,10 +245,6 @@
    #:context-overflow-kind
    #:context-overflow-condition-p
    ;; Core context plugins and services
-   #:+workspace-instructions-context-key+
-   #:+context-budgets-context-key+
-   #:+context-compaction-context-key+
-   #:+context-spill-context-key+
    #:prompt-registry-core-plugin
    #:make-prompt-registry-core-plugin
    #:workspace-instructions-core-plugin

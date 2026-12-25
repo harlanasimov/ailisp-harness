@@ -393,7 +393,8 @@ the :BUILT-IN source type."
                :system "ailh-skills"
                :runtime-config-bindings
                '((:config-key :layers :source :skill-layers))
-               :service-contracts '((:id :skill-registry :version "1.0")))
+               :service-contracts '((:id :skill-registry :version "1.0")
+                                       (:id :skill-catalog :version "1.0")))
      (manifest :core/workflow
                "AILH-WORKFLOW:MAKE-WORKFLOW-REGISTRY-CORE-PLUGIN"
                "Built-in core workflow registry plugin."
@@ -436,6 +437,7 @@ the :BUILT-IN source type."
                '((:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0")
                  (:id :skill-registry :contract-version "1.0")
+                 (:id :skill-catalog :contract-version "1.0")
                  (:id :workflow-registry :contract-version "1.0")
                  (:id :subagent-manager :contract-version "1.0"))
                :optional-service-injections

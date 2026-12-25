@@ -112,8 +112,8 @@
     (let ((plugin (catalog-load-plugin catalog :hello :kernel kernel)))
       (is (eq :registered (plugin-status plugin)))
       (is (kernel-running-p kernel))
-      (is (not (context-has-p (kernel-context kernel)
-                              +greeting-service-key+))))))
+      (is (not (context-service-present-p (kernel-context kernel)
+                                          :hello/greeting))))))
 
 (test catalog-lookup-errors
   (let ((catalog (make-plugin-catalog)))

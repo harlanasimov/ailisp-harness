@@ -5,9 +5,6 @@
 (defparameter +builtin-tools-service-contract-version+ "1.0"
   "Contract version for the :BUILTIN-TOOLS service.")
 
-(defconstant +builtin-tools-context-key+ :ailh-builtins/builtin-tools
-  "Context key under which the built-in tools core plugin installs its service.")
-
 (defclass builtin-tools-service ()
   ((workspace-root :initarg :workspace-root :reader builtin-tools-service-workspace-root)
    (workspace-directory :initarg :workspace-directory
@@ -105,18 +102,6 @@ ids contributed or observed by the plugin without duplicating tool handlers."))
       (handler-case
           (service-registry-resolve registry service-id :context context)
         (error () nil)))))
-
-(defun %builtin-plugin-install-context-binding (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
 
 (defclass builtin-tools-core-plugin (plugin)
   ((service :initarg :service :initform nil
@@ -366,9 +351,6 @@ owned by the plugin."))
       (setf (builtin-tools-plugin-service plugin) service
             (builtin-tools-plugin-registry plugin) registry
             (builtin-tools-plugin-executor plugin) executor)
-      (%builtin-plugin-install-context-binding
-       context +builtin-tools-context-key+ service
-       "restore built-in tools service context binding")
       (plugin-provide-service :builtin-tools
                               :value service
                               :scope :singleton
@@ -385,8 +367,6 @@ owned by the plugin."))
 (defmethod plugin-stop ((plugin builtin-tools-core-plugin) context)
   (let ((service (builtin-tools-plugin-service plugin)))
     (when service
-      (when (eq (context-get context +builtin-tools-context-key+ nil) service)
-        (context-remove context +builtin-tools-context-key+))
       (diagnostics-emit context :info
                         (format nil "Built-in tools core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -407,7 +387,6 @@ owned by the plugin."))
 (defmethod plugin-health ((plugin builtin-tools-core-plugin) context)
   (let ((service (builtin-tools-plugin-service plugin)))
     (if (and service
-             (context-has-p context +builtin-tools-context-key+)
-             (eq (context-get context +builtin-tools-context-key+ nil) service))
+             (eq (context-resolve-service context :builtin-tools) service))
         :healthy
         :degraded)))

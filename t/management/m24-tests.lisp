@@ -294,7 +294,7 @@
           (is (getf result :restarted-p))
           (is (not (getf result :stopped-p)))
           (is (eq :started (getf result :status))))
-        (is (context-has-p context ailh-plugin-hello:+greeting-service-key+))
+        (is (context-service-present-p context :hello/greeting))
         (let ((result (plugin-restart kernel :hello)))
           (is (getf result :restarted-p))
           (is (getf result :stopped-p))
@@ -469,11 +469,9 @@
       (setf loaded (load-headless-profile profile-file))
       (let* ((runtime (headless-profile-runtime loaded))
              (context (headless-profile-context loaded)))
-        (install-provider-registry
+        (install-test-providers
          context
-         (make-provider-registry
-          :providers (list (make-fake-provider
-                            :id :fake :responses (list "ok")))))
+         (list (make-fake-provider :id :fake :responses (list "ok"))))
         (unwind-protect
              (progn
                (let ((diagnostics (runtime-diagnostics runtime)))

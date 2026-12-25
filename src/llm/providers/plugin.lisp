@@ -47,12 +47,11 @@ and removed or restored when the plugin scope is disposed."))
          (kernel (current-kernel))
          (kernel-registry (and kernel (kernel-service-registry kernel)))
          (registry
-           (or (and kernel-registry
-                    (handler-case
-                        (service-registry-resolve
-                         kernel-registry :provider-registry :context context)
-                      (error () nil)))
-               (context-get context +provider-registry-context-key+ nil)))
+           (and kernel-registry
+                (handler-case
+                    (service-registry-resolve
+                     kernel-registry :provider-registry :context context)
+                  (error () nil))))
          (provider-id (provider-id provider))
          (replace-provider-p (plugin-config-value plugin :replace-provider)))
     (unless (typep registry 'provider-registry)

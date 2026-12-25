@@ -132,7 +132,7 @@
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 54 (active=54, reserved=0, planned=0)"
+      (is (search "Service contracts: 55 (active=55, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -237,7 +237,6 @@
     ("MAKE-EXECUTION-SERVICE"
       "src/execution/adapters/execution.lisp"
       "src/execution/core/plugin.lisp"
-      "src/execution/core/service.lisp"
       "src/tools/boundaries.lisp")
     ("MAKE-FILE-CONTENT-STORE"
       "src/content/plugin.lisp")
@@ -347,7 +346,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 59 (length actual)))
+    (is (= 58 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

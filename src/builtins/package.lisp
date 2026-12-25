@@ -1,6 +1,7 @@
 (defpackage #:ailh-builtins
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:+ailisp-harness-version+
                 #:context
                 #:context-get
@@ -202,7 +203,6 @@
    #:register-builtin-tools
    ;; Built-in tools core plugin
    #:+builtin-tools-service-contract-version+
-   #:+builtin-tools-context-key+
    #:builtin-tools-service
    #:builtin-tools-service-workspace-root
    #:builtin-tools-service-workspace-directory

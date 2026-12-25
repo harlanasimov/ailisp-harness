@@ -26,19 +26,6 @@
         :state-repository-type
         (type-of (persistence-service-state-repository service))))
 
-(defun %persistence-plugin-install-context (context service)
-  (let ((previous (context-get context +persistence-service-context-key+ nil))
-        (previous-present-p (context-has-p context +persistence-service-context-key+)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context +persistence-service-context-key+ previous)
-           (when (eq (context-get context +persistence-service-context-key+ nil)
-                     service)
-             (context-remove context +persistence-service-context-key+))))
-     :description "restore persistence service context binding")
-    (install-persistence-service context service)))
-
 (defun %persistence-core-resolve-service (context)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -65,9 +52,9 @@
             :accessor persistence-plugin-service))
   (:documentation "Core plugin providing the protected :PERSISTENCE-SERVICE service.
 
-The plugin resolves the active :PERSISTENCE-BACKEND-PROVIDER plugin, installs
-the service context binding, and publishes it through the
-kernel service registry with scope-owned cleanup, health, and diagnostics."))
+The plugin resolves the active :PERSISTENCE-BACKEND-PROVIDER plugin and
+publishes the service through the kernel service registry with scope-owned
+cleanup, health, and diagnostics."))
 
 (defun make-persistence-core-plugin
     (&key (id :core/persistence) (version +ailisp-harness-version+))
@@ -97,7 +84,6 @@ kernel service registry with scope-owned cleanup, health, and diagnostics."))
   (let ((service (or (persistence-plugin-service plugin)
                      (%persistence-core-resolve-service context))))
     (setf (persistence-plugin-service plugin) service)
-    (%persistence-plugin-install-context context service)
     (plugin-provide-service :persistence-service
                             :value service
                             :scope :singleton
@@ -115,9 +101,6 @@ kernel service registry with scope-owned cleanup, health, and diagnostics."))
 (defmethod plugin-stop ((plugin persistence-core-plugin) context)
   (let ((service (persistence-plugin-service plugin)))
     (when service
-      (when (eq (context-get context +persistence-service-context-key+ nil)
-                service)
-        (context-remove context +persistence-service-context-key+))
       (diagnostics-emit context :info
                         (format nil "Persistence core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -134,9 +117,7 @@ kernel service registry with scope-owned cleanup, health, and diagnostics."))
 (defmethod plugin-health ((plugin persistence-core-plugin) context)
   (let ((service (persistence-plugin-service plugin)))
     (if (and service
-             (context-has-p context +persistence-service-context-key+)
-             (eq (context-get context +persistence-service-context-key+ nil)
-                 service))
+             (eq (context-resolve-service context :persistence-service) service))
         :healthy
         :degraded)))
 

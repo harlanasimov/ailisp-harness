@@ -4,10 +4,6 @@
 ;;; Implementations live in the core plugin package and provide methods for
 ;;; these generic functions; consumers depend only on this package.
 
-(defparameter +orchestration-runtime-context-key+
-  :ailh-orchestration/runtime
-  "Kernel context key for the assembled ORCHESTRATION-RUNTIME.")
-
 (defparameter +orchestration-runtime-service-contract-version+ "1.0"
   "Contract version for the :ORCHESTRATION-RUNTIME service.")
 
@@ -24,7 +20,7 @@
   (:documentation "Create an orchestration runtime with explicit components."))
 
 (defgeneric install-orchestration-runtime (context orchestration-runtime)
-  (:documentation "Install ORCHESTRATION-RUNTIME in CONTEXT and return it."))
+  (:documentation "Install ORCHESTRATION-RUNTIME as CONTEXT's service and return it."))
 
 (defgeneric context-orchestration-runtime (context)
   (:documentation "Return the orchestration runtime installed in CONTEXT, or NIL."))

@@ -8,27 +8,6 @@
 (defparameter +subagent-manager-service-contract-version+ "1.0"
   "Contract version for the :SUBAGENT-MANAGER service.")
 
-(defconstant +orchestration-scheduler-context-key+
-  :ailh-orchestration/scheduler
-  "Context key under which the core scheduler plugin installs its scheduler.")
-
-(defconstant +subagent-manager-context-key+
-  :ailh-orchestration/subagent-manager
-  "Context key under which the core subagent manager plugin installs its manager.")
-
-(defun %orchestration-plugin-install-context-binding
-    (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %orchestration-plugin-optional-service (context service-id)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -74,10 +53,9 @@
               :accessor orchestration-scheduler-plugin-scheduler))
   (:documentation "Core plugin providing the :ORCHESTRATION-SCHEDULER service.
 
-The plugin reuses a supplied or context-installed scheduler or creates one from
-validated concurrency and policy config, publishes the service, installs the
-context binding with scope-owned cleanup, and reports scheduler state in
-diagnostics."))
+The plugin reuses an injected or already-published scheduler or creates one
+from validated concurrency and policy config, publishes the service with
+scope-owned cleanup, and reports scheduler state in diagnostics."))
 
 (defmethod plugin-config-spec ((plugin orchestration-scheduler-core-plugin))
   (declare (ignore plugin))
@@ -123,25 +101,18 @@ diagnostics."))
   nil)
 
 (defmethod plugin-start ((plugin orchestration-scheduler-core-plugin) context)
-  (let* ((supplied (orchestration-scheduler-plugin-scheduler plugin))
-         (existing (context-get context
-                                +orchestration-scheduler-context-key+ nil))
-         (scheduler
-           (or supplied
-               (and (typep existing 'orchestration-scheduler) existing)
-               (make-orchestration-scheduler
-                :max-concurrent
-                (plugin-config-value plugin :max-concurrent)
-                :policy (plugin-config-value plugin :policy)))))
+  (let ((scheduler
+          (or (orchestration-scheduler-plugin-scheduler plugin)
+              (make-orchestration-scheduler
+               :max-concurrent
+               (plugin-config-value plugin :max-concurrent)
+               :policy (plugin-config-value plugin :policy)))))
     (unless (typep scheduler 'orchestration-scheduler)
       (error 'invalid-orchestration-scheduler
              :reason
              (format nil "Orchestration scheduler plugin requires an ORCHESTRATION-SCHEDULER, got ~S."
                      scheduler)))
     (setf (orchestration-scheduler-plugin-scheduler plugin) scheduler)
-    (%orchestration-plugin-install-context-binding
-     context +orchestration-scheduler-context-key+ scheduler
-     "restore orchestration scheduler context binding")
     (plugin-provide-service :orchestration-scheduler
                             :value scheduler
                             :scope :singleton
@@ -162,10 +133,6 @@ diagnostics."))
 (defmethod plugin-stop ((plugin orchestration-scheduler-core-plugin) context)
   (let ((scheduler (orchestration-scheduler-plugin-scheduler plugin)))
     (when scheduler
-      (when (eq (context-get context
-                             +orchestration-scheduler-context-key+ nil)
-                scheduler)
-        (context-remove context +orchestration-scheduler-context-key+))
       (diagnostics-emit context :info
                         (format nil "Orchestration scheduler core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -183,10 +150,7 @@ diagnostics."))
   (let ((scheduler (orchestration-scheduler-plugin-scheduler plugin)))
     (if (and scheduler
              (typep scheduler 'orchestration-scheduler)
-             (context-has-p context
-                            +orchestration-scheduler-context-key+)
-             (eq (context-get context
-                              +orchestration-scheduler-context-key+ nil)
+             (eq (context-resolve-service context :orchestration-scheduler)
                  scheduler))
         :healthy
         :degraded)))
@@ -207,10 +171,10 @@ diagnostics."))
   (:documentation "Core plugin providing the :SUBAGENT-MANAGER service.
 
 The plugin resolves the required :AGENT-LOOP service (or uses a supplied
-AGENT-LOOP), reuses a supplied or context-installed SUBAGENT-MANAGER, or creates
-one from validated capacity/depth config and the optional session service
-backend, publishes the service, installs the context binding with scope-owned
-cleanup, and quiesces active managed subagents on stop."))
+AGENT-LOOP), reuses an injected or already-published SUBAGENT-MANAGER, or
+creates one from validated capacity/depth config and the optional session
+service backend, publishes the service with scope-owned cleanup, and quiesces
+active managed subagents on stop."))
 
 (defmethod plugin-config-spec ((plugin subagent-manager-core-plugin))
   (declare (ignore plugin))
@@ -296,11 +260,8 @@ service or falls back to memory. Plugin start resolves the required
            (or (%subagent-manager-plugin-agent-loop plugin)
                (%orchestration-plugin-required-service
                 context :agent-loop 'agent-loop)))
-         (supplied (subagent-manager-plugin-manager plugin))
-         (existing (context-get context +subagent-manager-context-key+ nil))
          (manager
-           (or supplied
-               (and (typep existing 'subagent-manager) existing)
+           (or (subagent-manager-plugin-manager plugin)
                (make-subagent-manager
                 :agent-loop agent-loop
                 :providers (%subagent-manager-plugin-providers plugin)
@@ -323,10 +284,7 @@ service or falls back to memory. Plugin start resolves the required
              :reason (format nil "Subagent manager requires an AGENT-LOOP, got ~S."
                              (subagent-manager-agent-loop manager))))
     (setf (subagent-manager-plugin-manager plugin) manager
-          (%subagent-manager-plugin-created-p plugin) (null existing))
-    (%orchestration-plugin-install-context-binding
-     context +subagent-manager-context-key+ manager
-     "restore subagent manager context binding")
+          (%subagent-manager-plugin-created-p plugin) t)
     (plugin-provide-service :subagent-manager
                             :value manager
                             :scope :singleton
@@ -357,9 +315,6 @@ service or falls back to memory. Plugin start resolves the required
   (let ((manager (subagent-manager-plugin-manager plugin)))
     (when manager
       (%orchestration-plugin-quiesce-subagents manager)
-      (when (eq (context-get context +subagent-manager-context-key+ nil)
-                manager)
-        (context-remove context +subagent-manager-context-key+))
       (diagnostics-emit context :info
                         (format nil "Subagent manager core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -380,8 +335,6 @@ service or falls back to memory. Plugin start resolves the required
   (let ((manager (subagent-manager-plugin-manager plugin)))
     (if (and manager
              (typep manager 'subagent-manager)
-             (context-has-p context +subagent-manager-context-key+)
-             (eq (context-get context +subagent-manager-context-key+ nil)
-                 manager))
+             (eq (context-resolve-service context :subagent-manager) manager))
         :healthy
         :degraded)))

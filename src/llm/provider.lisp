@@ -1,8 +1,5 @@
 (in-package #:ailh-llm)
 
-(defconstant +provider-registry-context-key+ :ailh-llm/provider-registry
-  "Context key under which a PROVIDER-REGISTRY is stored.")
-
 (defclass llm-provider ()
   ((id :initarg :id
        :reader provider-id))
@@ -165,24 +162,21 @@ specialize this generic to preserve their implementation behavior."))
 
 (defun context-provider-registry (context)
   "Return the provider registry resolved for CONTEXT.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts.
 Signal PROVIDER-REGISTRY-MISSING when no registry is available."
   (check-type context context)
   (multiple-value-bind (registry found-p)
-      (context-resolve-service context :provider-registry
-                               :compatibility-key +provider-registry-context-key+)
+      (context-resolve-service context :provider-registry)
     (cond
       ((not found-p) (error 'provider-registry-missing))
       ((typep registry 'provider-registry) registry)
       (t (error 'provider-registry-missing)))))
 
 (defun install-provider-registry (context registry)
-  "Install REGISTRY in CONTEXT and return REGISTRY."
+  "Install REGISTRY as CONTEXT's :PROVIDER-REGISTRY service and return REGISTRY."
   (check-type context context)
   (check-type registry provider-registry)
-  (context-set context +provider-registry-context-key+ registry))
+  (context-install-service context :provider-registry registry)
+  registry)
 
 (defun resolve-provider (context provider-id)
   "Resolve PROVIDER-ID from the provider registry installed in CONTEXT.

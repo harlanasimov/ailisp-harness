@@ -8,22 +8,6 @@
 (defparameter +execution-usage-ledger-service-contract-version+ "1.0"
   "Contract version for the :EXECUTION-USAGE-LEDGER service.")
 
-(defconstant +execution-usage-ledger-context-key+
-  :ailh-execution-core/usage-ledger
-  "Context key under which the core usage-ledger plugin installs its ledger.")
-
-(defun %execution-plugin-install-context (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %execution-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -53,9 +37,9 @@
            :accessor execution-ledger-plugin-ledger))
   (:documentation "Protected core plugin providing the :EXECUTION-USAGE-LEDGER service.
 
-The plugin validates shared config specs, publishes a bounded
-EXECUTION-USAGE-LEDGER in the kernel service registry and context, and restores
-the previous context binding on stop/rollback."))
+The plugin validates shared config specs and publishes a bounded
+EXECUTION-USAGE-LEDGER in the kernel service registry with scope-owned cleanup
+on stop/rollback."))
 
 (defmethod plugin-config-spec ((plugin execution-usage-ledger-core-plugin))
   (declare (ignore plugin))
@@ -114,9 +98,6 @@ the previous context binding on stop/rollback."))
              :reason (format nil "Execution usage ledger plugin must provide an EXECUTION-USAGE-LEDGER, got ~S."
                              ledger)))
     (setf (execution-ledger-plugin-ledger plugin) ledger)
-    (%execution-plugin-install-context
-     context +execution-usage-ledger-context-key+ ledger
-     "restore execution usage ledger context binding")
     (plugin-provide-service :execution-usage-ledger
                             :value ledger
                             :scope :singleton
@@ -134,9 +115,6 @@ the previous context binding on stop/rollback."))
 (defmethod plugin-stop ((plugin execution-usage-ledger-core-plugin) context)
   (let ((ledger (execution-ledger-plugin-ledger plugin)))
     (when ledger
-      (when (eq (context-get context +execution-usage-ledger-context-key+ nil)
-                ledger)
-        (context-remove context +execution-usage-ledger-context-key+))
       (diagnostics-emit context :info
                         (format nil "Execution usage ledger core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -153,9 +131,7 @@ the previous context binding on stop/rollback."))
 (defmethod plugin-health ((plugin execution-usage-ledger-core-plugin) context)
   (let ((ledger (execution-ledger-plugin-ledger plugin)))
     (if (and ledger
-             (context-has-p context +execution-usage-ledger-context-key+)
-             (eq (context-get context +execution-usage-ledger-context-key+ nil)
-                 ledger))
+             (eq (context-resolve-service context :execution-usage-ledger) ledger))
         :healthy
         :degraded)))
 
@@ -174,7 +150,7 @@ the previous context binding on stop/rollback."))
 
 The plugin requires protected :SECURITY-MANAGER and :EXECUTION-USAGE-LEDGER
 services, wires the resolved audit service when present, and publishes the
-service through the kernel contract and context binding."))
+service through the kernel contract with scope-owned cleanup."))
 
 (defmethod plugin-config-spec ((plugin execution-service-core-plugin))
   (declare (ignore plugin))
@@ -239,12 +215,8 @@ service through the kernel contract and context binding."))
          (ledger
            (or (execution-service-plugin-ledger plugin)
                (%execution-plugin-resolve-service
-                context :execution-usage-ledger)))
-         (existing
-           (let ((value (context-get context +execution-service-context-key+ nil)))
-             (and (typep value 'execution-service)
-                  (not (execution-service-closed-p value))
-                  value))))
+                context :execution-usage-ledger))))
+
     (unless (typep security-manager 'security-manager)
       (error 'invalid-execution-backend
              :reason (format nil "Execution service requires a SECURITY-MANAGER, got ~S."
@@ -255,7 +227,6 @@ service through the kernel contract and context binding."))
                              ledger)))
     (let* ((service
              (or (execution-service-plugin-service plugin)
-                 existing
                  (make-execution-service
                   :name (plugin-config-value plugin :name)
                   :default-profile (make-default-execution-profile)
@@ -268,16 +239,12 @@ service through the kernel contract and context binding."))
                   (context-get context :security-governance-hooks nil)
                   :audit-sink
                   (%execution-service-plugin-audit-sink context))))
-           (created-p (not (and existing (eq service existing)))))
+           (created-p (null (execution-service-plugin-service plugin))))
       (setf (execution-service-plugin-service plugin) service
             (execution-service-plugin-created-p plugin) created-p
             (execution-service-plugin-ledger plugin) ledger
             (execution-service-plugin-security-manager plugin)
             security-manager)
-      (unless (and existing (eq service existing))
-        (%execution-plugin-install-context
-         context +execution-service-context-key+ service
-         "restore execution service context binding"))
       (plugin-provide-service :execution-service
                               :value service
                               :scope :singleton
@@ -313,10 +280,6 @@ service through the kernel contract and context binding."))
                      (plugin-id plugin) condition)
              :data (list :plugin-id (plugin-id plugin)
                          :service-id :execution-service)))))
-      (when (and (execution-service-plugin-created-p plugin)
-                 (eq (context-get context +execution-service-context-key+ nil)
-                     service))
-        (context-remove context +execution-service-context-key+))
       (diagnostics-emit context :info
                         (format nil "Execution service core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -340,8 +303,6 @@ service through the kernel contract and context binding."))
   (let ((service (execution-service-plugin-service plugin)))
     (if (and service
              (not (execution-service-closed-p service))
-             (context-has-p context +execution-service-context-key+)
-             (eq (context-get context +execution-service-context-key+ nil)
-                 service))
+             (eq (context-resolve-service context :execution-service) service))
         :healthy
         :degraded)))

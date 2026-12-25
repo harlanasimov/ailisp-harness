@@ -364,26 +364,20 @@ section metadata, and notices so dynamic content changes invalidate caches."))
     (when (plusp (length text))
       (make-message role text))))
 
-(defconstant +prompt-registry-context-key+ :prompt-registry
-  "Context key for the default PROMPT-SECTION-REGISTRY.")
-
 (defun install-prompt-registry (context registry)
-  "Install REGISTRY in CONTEXT under +PROMPT-REGISTRY-CONTEXT-KEY+ and return REGISTRY."
+  "Install REGISTRY as CONTEXT's :PROMPT-REGISTRY service and return REGISTRY."
   (check-type context context)
   (check-type registry prompt-section-registry)
-  (context-set context +prompt-registry-context-key+ registry))
+  (context-install-service context :prompt-registry registry)
+  registry)
 
 (defun context-prompt-registry (context)
-  "Return the prompt registry resolved for CONTEXT.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts."
+  "Return the prompt registry resolved for CONTEXT."
   (check-type context context)
   (multiple-value-bind (registry found-p)
-      (context-resolve-service context :prompt-registry
-                               :compatibility-key +prompt-registry-context-key+)
+      (context-resolve-service context :prompt-registry)
     (unless (and found-p (typep registry 'prompt-section-registry))
       (error 'invalid-prompt-registry
-             :reason (format nil "Context entry ~S is ~S, not a PROMPT-SECTION-REGISTRY."
-                             +prompt-registry-context-key+ registry)))
+             :reason (format nil "Context :PROMPT-REGISTRY service is ~S, not a PROMPT-SECTION-REGISTRY."
+                             registry)))
     registry))

@@ -1,6 +1,7 @@
 (defpackage #:ailh-agent-lifecycle
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:compare-versions
@@ -283,8 +284,6 @@
    ;; Core agent registry and manager plugins
    #:+agent-registry-service-contract-version+
    #:+agent-manager-service-contract-version+
-   #:+agent-registry-context-key+
-   #:+agent-manager-context-key+
    #:agent-registry-core-plugin
    #:make-agent-registry-core-plugin
    #:agent-registry-plugin-registry

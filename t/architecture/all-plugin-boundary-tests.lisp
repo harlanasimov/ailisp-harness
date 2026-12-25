@@ -88,7 +88,7 @@
     (is (search "Host core plugin exceptions: none" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
-    (is (search "Service contracts: 54 (active=54, reserved=0, planned=0)" output))
+    (is (search "Service contracts: 55 (active=55, reserved=0, planned=0)" output))
     (is (search "Service contract dependency cycles: none" output))
     (is (search "Violations: none" output))
     (is (string= "" error-output))))
@@ -129,7 +129,7 @@
       (is (search "ailh-runtime -> core/unreviewed" output))
       (is (string= "" error-output)))))
 
-(test all-plugin-boundary-guard-rejects-direct-service-context-key-reads
+(test all-plugin-boundary-guard-rejects-service-context-keys
   (%all-plugin-boundary-with-temp-dir (directory)
     (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
                                         "ailh-platform")
@@ -137,6 +137,7 @@
                                         "ailh-llm")
     (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
                                         "ailh-runtime")
+    ;; Service contracts must not declare compatibility context keys anymore.
     (%all-plugin-boundary-write-contracts
      directory
      (list (%all-plugin-boundary-contract-form
@@ -144,6 +145,19 @@
             :owner "ailh-llm"
             :interface "ailh-llm"
             :context-key :ailh-llm/model-gateway)))
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "service-contract-context-key-removed" output))
+      (is (search "ailh-llm/model-gateway" output))
+      (is (string= "" error-output)))
+    (%all-plugin-boundary-write-contracts
+     directory
+     (list (%all-plugin-boundary-contract-form
+            :model-gateway
+            :owner "ailh-llm"
+            :interface "ailh-llm"
+            :context-key nil)))
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/consumer.lisp"
      "(in-package #:ailh-runtime)
@@ -153,11 +167,11 @@
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
-      (is (search "service-context-key-read" output))
+      (is (search "context-key-bypasses-service-registry" output))
       (is (search "src/ailh-runtime/consumer.lisp" output))
       (is (search "ailh-llm/model-gateway" output))
       (is (string= "" error-output)))
-    ;; Constants that alias a service context key are still direct reads.
+    ;; Constants that alias a service context key are still rejected.
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/consumer.lisp"
      "(in-package #:ailh-runtime)
@@ -168,10 +182,35 @@
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
-      (is (search "service-context-key-read" output))
+      (is (search "context-key-bypasses-service-registry" output))
       (is (string= "" error-output)))
-    ;; Plugin lifecycle compatibility bindings and kernel infrastructure are
-    ;; the only allowed direct reads of service context keys.
+    ;; Plugin lifecycle files are not exempt either.
+    (%all-plugin-boundary-write-file
+     directory "src/ailh-runtime/plugin.lisp"
+     "(in-package #:ailh-runtime)
+(defun compatibility-binding-read (context)
+  (ailh-kernel:context-get context :ailh-llm/model-gateway nil))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "context-key-bypasses-service-registry" output))
+      (is (search "src/ailh-runtime/plugin.lisp" output))
+      (is (string= "" error-output)))
+    ;; Dynamic context keys are rejected outside kernel/context.lisp.
+    (%all-plugin-boundary-write-file
+     directory "src/ailh-runtime/plugin.lisp"
+     "(in-package #:ailh-runtime)
+(defun dynamic-context-read (context key)
+  (ailh-kernel:context-get context key nil))
+")
+    (multiple-value-bind (code output error-output)
+        (%run-all-plugin-boundary-check (list (namestring directory)))
+      (is (= 1 code))
+      (is (search "context-key-bypasses-service-registry" output))
+      (is (search "dynamic context key" output))
+      (is (string= "" error-output)))
+    ;; Reviewed non-service injection keys remain allowed.
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/consumer.lisp"
      "(in-package #:ailh-runtime)
@@ -180,8 +219,8 @@
     (%all-plugin-boundary-write-file
      directory "src/ailh-runtime/plugin.lisp"
      "(in-package #:ailh-runtime)
-(defun compatibility-binding-read (context)
-  (ailh-kernel:context-get context :ailh-llm/model-gateway nil))
+(defun hook-read (context)
+  (ailh-kernel:context-get context :approval-hook nil))
 ")
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))

@@ -415,38 +415,34 @@ Skills are registered sorted by skill id for deterministic order."
 
 ;;; Skill registry in kernel context
 
-(defconstant +skill-registry-context-key+ :ailh-orchestration/skill-registry
-  "Context key under which a SKILL-REGISTRY is stored.
-
-The historical keyword value is retained for context compatibility.")
-
-(defconstant +skill-catalog-context-key+ :ailh-skills/catalog
-  "Context key under which a layered SKILL-CATALOG is stored by the core plugin.")
-
 (defun context-skill-registry (context)
   "Return the skill registry resolved for CONTEXT.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts.
 Signal SKILL-REGISTRY-MISSING when no registry is available."
   (check-type context context)
   (multiple-value-bind (registry found-p)
-      (context-resolve-service context :skill-registry
-                               :compatibility-key +skill-registry-context-key+)
+      (context-resolve-service context :skill-registry)
     (if found-p registry (error 'skill-registry-missing))))
 
-(defun context-skill-catalog (context)
-  "Return the skill catalog installed in CONTEXT, or NIL when absent."
-  (check-type context context)
-  (let ((catalog (context-get context +skill-catalog-context-key+ nil)))
-    (and (typep catalog 'skill-catalog) catalog)))
-
 (defun install-skill-registry (context registry)
-  "Install REGISTRY in CONTEXT and return REGISTRY."
+  "Install REGISTRY as CONTEXT's :SKILL-REGISTRY service and return REGISTRY."
   (check-type context context)
   (check-type registry skill-registry)
-  (context-set context +skill-registry-context-key+ registry)
+  (context-install-service context :skill-registry registry)
   registry)
+
+(defun context-skill-catalog (context)
+  "Return the skill catalog resolved for CONTEXT, or NIL when absent."
+  (check-type context context)
+  (multiple-value-bind (catalog found-p)
+      (context-resolve-service context :skill-catalog)
+    (and found-p (typep catalog 'skill-catalog) catalog)))
+
+(defun install-skill-catalog (context catalog)
+  "Install CATALOG as CONTEXT's :SKILL-CATALOG service and return CATALOG."
+  (check-type context context)
+  (check-type catalog skill-catalog)
+  (context-install-service context :skill-catalog catalog)
+  catalog)
 
 (defmethod definition-descriptor-of ((skill skill))
   (let ((metadata (skill-metadata skill)))

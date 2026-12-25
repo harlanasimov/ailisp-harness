@@ -7,7 +7,6 @@ protocol. It depends only on `ailh-kernel` and demonstrates:
   with string type checking and defaults;
 - lifecycle hooks (`plugin-initialize`, `plugin-start`, `plugin-stop`,
   `plugin-dispose`) and health reporting (`plugin-health`);
-- context publication under `+greeting-service-key+` with a reversible effect;
 - named service registration (`:hello/greeting`, contract version `"1.0"`) in
   the kernel service registry;
 - a scoped contribution (`:hello`/`:greeting`) attached to the plugin scope;
@@ -56,11 +55,7 @@ bootstrap-host plugin tree row rather than manual catalog/kernel assembly:
   (unwind-protect
        (progn
          (ailh-boot:bootstrap-activate-plugin-tree host :start t)
-         (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
-                (context (ailh-boot:bootstrap-host-context host)))
-           ;; Context publication:
-           (ailh-kernel:context-get
-            context ailh-plugin-hello:+greeting-service-key+)
+         (let* ((kernel (ailh-boot:bootstrap-host-kernel host)))
            ;; Service registry resolution:
            (ailh-kernel:service-registry-resolve
             (ailh-kernel:kernel-service-registry kernel)

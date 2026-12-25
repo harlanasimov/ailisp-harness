@@ -205,22 +205,18 @@ symbol, or a model id string shared by a registered provider."
 ;;; Context installation helpers
 
 (defun install-model-gateway (context gateway)
-  "Install GATEWAY in CONTEXT and return GATEWAY."
+  "Install GATEWAY as CONTEXT's :MODEL-GATEWAY service and return GATEWAY."
   (check-type context context)
   (check-type gateway model-gateway)
-  (context-set context +model-gateway-context-key+ gateway))
+  (context-install-service context :model-gateway gateway)
+  gateway)
 
 (defun context-model-gateway (context)
   "Return the model gateway resolved for CONTEXT.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts.
-Signal MODEL-GATEWAY-MISSING when no gateway is available. Use
-INSTALL-DEFAULT-MODEL-GATEWAY or INSTALL-MODEL-GATEWAY for standalone helpers."
+Signal MODEL-GATEWAY-MISSING when no gateway is available."
   (check-type context context)
   (multiple-value-bind (gateway found-p)
-      (context-resolve-service context :model-gateway
-                               :compatibility-key +model-gateway-context-key+)
+      (context-resolve-service context :model-gateway)
     (cond
       ((not found-p) (error 'model-gateway-missing))
       ((typep gateway 'model-gateway) gateway)

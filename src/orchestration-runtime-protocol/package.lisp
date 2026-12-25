@@ -1,7 +1,6 @@
 (defpackage #:ailh-orchestration-runtime-protocol
   (:use #:cl)
   (:export
-   #:+orchestration-runtime-context-key+
    #:+orchestration-runtime-service-contract-version+
    #:context-orchestration-runtime
    #:install-orchestration-runtime

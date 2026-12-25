@@ -531,31 +531,50 @@ creation establish them automatically."
     (setf (%context-local-service-registry context) registry))
   context)
 
-(defun context-resolve-service (context id &key compatibility-key)
-  "Resolve service ID through CONTEXT's bound service registry.
+(defun ensure-context-service-registry (context)
+  "Return CONTEXT's bound service registry, creating one when absent.
 
-Returns (VALUES VALUE FOUND-P). When CONTEXT has an associated service
-registry, that registry is authoritative and COMPATIBILITY-KEY is never
-consulted. When CONTEXT has no associated service registry (standalone
-MAKE-CONTEXT compatibility/test contexts), fall back to the legacy context
-observation at COMPATIBILITY-KEY when supplied; this migration projection does
-not apply to registry-bound contexts."
+A root standalone context receives a new authoritative registry bound locally.
+Child contexts inherit an ancestor registry when one exists. Returns the
+effective registry."
+  (check-type context context)
+  (or (context-service-registry context)
+      (let ((registry (make-service-registry)))
+        (context-bind-service-registry context registry)
+        registry)))
+
+(defun context-install-service (context id value &key (contract-version "1.0") owner)
+  "Register VALUE as service ID in CONTEXT's authoritative service registry.
+
+Creates and binds a standalone registry when CONTEXT has none. Standalone
+registries allow replacing an existing local definition; kernel-bound
+registries enforce normal duplicate/protection rules. Returns VALUE."
   (check-type context context)
   (check-type id (and symbol (not null)))
-  (when compatibility-key
-    (check-type compatibility-key (and symbol (not null))))
+  (let* ((registry (ensure-context-service-registry context))
+         (existing (%service-registry-local-definition registry id)))
+    (when (and existing (null (%service-registry-kernel registry)))
+      (service-registry-unregister registry id))
+    (service-registry-register registry id
+                               :value value
+                               :contract-version contract-version
+                               :owner owner))
+  value)
+
+(defun context-resolve-service (context id)
+  "Resolve service ID through CONTEXT's bound service registry.
+
+Returns (VALUES VALUE FOUND-P). Contexts without a bound service registry
+resolve nothing; there is no context-key fallback."
+  (check-type context context)
+  (check-type id (and symbol (not null)))
   (let ((registry (context-service-registry context)))
     (if registry
         (let ((definition (service-registry-find registry id)))
           (if definition
               (values (service-registry-resolve registry id :context context) t)
               (values nil nil)))
-        (if compatibility-key
-            (let ((value (context-get context compatibility-key nil)))
-              (if (null value)
-                  (values nil nil)
-                  (values value t)))
-            (values nil nil)))))
+        (values nil nil))))
 
 (defun service-inject (registry ids &key context)
   "Resolve IDS and return a plist mapping each id to its service value."

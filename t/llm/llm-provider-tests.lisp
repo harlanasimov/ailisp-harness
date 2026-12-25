@@ -34,7 +34,7 @@
     (signals provider-registry-missing (context-provider-registry context))
     (signals provider-registry-missing (resolve-provider context :alpha))
     (is (eq registry (install-provider-registry context registry)))
-    (is (eq registry (context-get context +provider-registry-context-key+)))
+    (is (eq registry (context-resolve-service context :provider-registry)))
     (is (eq alpha (resolve-provider context :alpha)))
     (handler-case
         (progn

@@ -7,6 +7,7 @@
                 #:config-field-spec
                 #:register-default-config-domain)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
@@ -165,8 +166,6 @@
    #:+content-store-backend-service-contract-version+
    #:+attachment-store-service-contract-version+
    #:+attachment-store-backend-service-contract-version+
-   #:+content-store-context-key+
-   #:+attachment-store-context-key+
    #:content-store-core-plugin
    #:make-content-store-core-plugin
    #:content-store-backend-provider-plugin

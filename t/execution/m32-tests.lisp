@@ -200,7 +200,7 @@
         (is (eq default (context-security-manager context))))
       (is (eq manager (install-security-manager context manager)))
       (is (eq manager (context-security-manager context)))
-      (is (eq manager (context-get context +security-manager-context-key+))))
+      (is (eq manager (context-resolve-service context :security-manager))))
     (signals invalid-security-policy
       (make-security-manager :policies (list 42)))))
 
@@ -556,16 +556,7 @@
       (is (null (context-execution-service context)))
       (is (eq installed (install-execution-service context installed)))
       (is (eq installed (context-execution-service context)))
-      (is (eq installed (context-get context +execution-service-context-key+)))
-      (signals security-manager-missing
-        (context-execution-service (make-context) :create t))
-      (let* ((create-context (make-context))
-             (create-manager (default-security-manager)))
-        (install-security-manager create-context create-manager)
-        (let ((created (context-execution-service create-context :create t)))
-          (is (typep created 'execution-service))
-          (is (eq create-manager (execution-service-security-manager created)))
-          (close-execution-service created)))
+      (is (eq installed (context-resolve-service context :execution-service)))
       (close-execution-service installed)))
   ;; evaluate-execution-security builds decisions from request metadata.
   (let* ((manager (make-security-manager :name "eval-manager"))

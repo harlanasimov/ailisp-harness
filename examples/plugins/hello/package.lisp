@@ -1,9 +1,7 @@
 (defpackage #:ailh-plugin-hello
   (:use #:cl)
   (:import-from #:ailh-kernel
-                #:context-has-p
-                #:context-remove
-                #:context-set
+                #:context-resolve-service
                 #:event-context-event
                 #:make-config-spec
                 #:plugin
@@ -22,14 +20,13 @@
   (:documentation "Small reference plugin for AILisp Harness.
 
 The HELLO plugin demonstrates the kernel plugin protocol: declarative
-configuration, lifecycle hooks, context publication, reversible effects,
-service registration, scoped contributions, typed event handling, health, and
+configuration, lifecycle hooks, service registration, reversible effects,
+scoped contributions, typed event handling, health, and
 disposal. It depends only on ailh-kernel and adds no core capability.")
   (:export
    #:+greet-event-type+
    #:+greeting-service-contract-version+
    #:+greeting-service-id+
-   #:+greeting-service-key+
    #:format-greeting
    #:greeting-message
    #:greeting-service

@@ -291,12 +291,10 @@
                (is (typep tools-registry 'tool-registry))
                (is (eq root-scope (tool-registry-scope tools-registry)))
                (is (eq tools-registry
-                       (context-get context
-                                    ailh-tools:+tool-registry-context-key+)))
+                       (context-resolve-service context :tool-registry)))
                (is (typep tool-executor 'tool-executor))
                (is (eq tool-executor
-                       (context-get context
-                                    ailh-tools:+tool-executor-context-key+)))
+                       (context-resolve-service context :tool-executor)))
                (is (eq security-manager
                        (tool-executor-security-manager tool-executor)))
                (is (eq execution-service
@@ -314,8 +312,7 @@
                                     (sandbox-policy-additional-roots polarity)))))
                (is (typep builtin-service 'ailh-builtins:builtin-tools-service))
                (is (eq builtin-service
-                       (context-get context
-                                    ailh-builtins:+builtin-tools-context-key+)))
+                       (context-resolve-service context :builtin-tools)))
                (is (string= (namestring (truename workspace))
                             (namestring
                              (truename
@@ -389,9 +386,7 @@
                (kernel-stop-plugin kernel :core/builtin-tools)
                (is (null (ailh-kernel:service-registry-find
                           services :builtin-tools)))
-               (is (not (context-has-p
-                         context
-                         ailh-builtins:+builtin-tools-context-key+)))
+               (is (not (context-service-present-p context :builtin-tools)))
                (is (null (tool-registry-find tools-registry :read)))
                (is (null (tool-executor-find tool-executor :read)))
                (is (null (tool-executor-find-permission tool-executor :read)))
@@ -427,11 +422,9 @@
                  (dolist (id '(:tool-registry :tool-executor :builtin-tools))
                    (is (null (ailh-kernel:service-registry-find services id)))
                    )
-                 (dolist (key (list ailh-tools:+tool-registry-context-key+
-                                    ailh-tools:+tool-executor-context-key+
-                                    ailh-builtins:+builtin-tools-context-key+))
-                   (is (not (context-has-p context key))
-                       "context key ~S must be removed after shutdown" key))
+                 (dolist (id '(:tool-registry :tool-executor :builtin-tools))
+                   (is (not (context-service-present-p context id))
+                       "service ~S must not resolve after shutdown" id))
                  (is (null (tool-registry-scope tools-registry)))
                  (is (null (tool-registry-find tools-registry :read))))))
         (when runtime (ignore-errors (runtime-close runtime)))
@@ -590,9 +583,7 @@
                           services :mcp-manager)))
                    (is (typep manager 'ailh-integrations:mcp-manager))
                    (is (eq manager
-                           (context-get
-                            context
-                            ailh-integrations:+mcp-manager-context-key+)))
+                           (context-resolve-service context :mcp-manager)))
                    (is (ailh-integrations:mcp-manager-matches-configs-p
                         manager (list mcp-config)))
                    (is (not (null (tool-registry-find
@@ -626,9 +617,7 @@
                    (kernel-stop-plugin kernel :core/mcp)
                    (is (null (ailh-kernel:service-registry-find
                               services :mcp-manager)))
-                   (is (not (context-has-p
-                             context
-                             ailh-integrations:+mcp-manager-context-key+)))
+                   (is (not (context-service-present-p context :mcp-manager)))
                    (is (null (tool-registry-find
                               tools-registry :MCP__SCOPED__ECHO)))
                    (is (null (tool-executor-find
@@ -694,9 +683,7 @@
                           services :lsp-manager)))
                    (is (typep manager 'ailh-integrations:lsp-manager))
                    (is (eq manager
-                           (context-get
-                            context
-                            ailh-integrations:+lsp-manager-context-key+)))
+                           (context-resolve-service context :lsp-manager)))
                    (is (ailh-integrations:lsp-manager-matches-configs-p
                         manager (list lsp-config)))
                    (dolist (tool-id '(:LSP_DEFINITION :LSP_REFERENCES
@@ -775,12 +762,8 @@
                               tools-registry :MCP__SCOPED__ECHO)))
                    (is (null (tool-registry-find
                               tools-registry :LSP_DEFINITION)))
-                   (is (not (context-has-p
-                             context
-                             ailh-integrations:+mcp-manager-context-key+)))
-                   (is (not (context-has-p
-                             context
-                             ailh-integrations:+lsp-manager-context-key+)))))
+                   (is (not (context-service-present-p context :mcp-manager)))
+                   (is (not (context-service-present-p context :lsp-manager)))))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)))
         (when runtime (ignore-errors (runtime-close runtime)))

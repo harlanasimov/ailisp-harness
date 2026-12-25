@@ -1,7 +1,6 @@
 (defpackage #:ailh-orchestration-runtime
   (:use #:cl)
   (:import-from #:ailh-orchestration-runtime-protocol
-                #:+orchestration-runtime-context-key+
                 #:+orchestration-runtime-service-contract-version+
                 #:context-orchestration-runtime
                 #:install-orchestration-runtime
@@ -42,6 +41,7 @@
                 #:context
                 #:context-get
                 #:context-resolve-service
+                #:context-install-service
                 #:context-set
                 #:context-remove
                 #:context-has-p
@@ -103,7 +103,6 @@
                 #:session-handle-flush
                 #:session-handle-log)
   (:import-from #:ailh-orchestration
-                #:+subagent-manager-context-key+
                 #:cancel-session-goal
                 #:complete-session-goal
                 #:continue-session-goal
@@ -188,7 +187,6 @@
                 #:unknown-managed-subagent
                 #:write-todos)
   (:import-from #:ailh-skills
-                #:+skill-catalog-context-key+
                 #:context-skill-catalog
                 #:context-skill-registry
                 #:inject-skill-catalog
@@ -215,7 +213,6 @@
                 #:skill-registry-skills
                 #:unknown-skill)
   (:import-from #:ailh-workflow
-                #:+workflow-registry-context-key+
                 #:invalid-workflow
                 #:invalid-workflow-execution
                 #:make-workflow
@@ -255,7 +252,7 @@
                 #:make-tool-parameter)
   (:documentation "Core orchestration runtime package implementing the :orchestration-runtime service contract, product tools, and :core/orchestration plugin.")
   (:export
-   #:+orchestration-runtime-context-key+ #:context-orchestration-runtime
+    #:context-orchestration-runtime
    #:install-orchestration-runtime #:load-workflow-file #:load-workflow-registry
    #:make-orchestration-runtime #:orchestration-cancel-subagent
    #:orchestration-inject-skill-catalog #:orchestration-interrupt-subagent

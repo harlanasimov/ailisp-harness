@@ -111,7 +111,7 @@
       (is (null (context-persistence-service context)))
       (is (eq service (install-persistence-service context service)))
       (is (eq service (context-persistence-service context)))
-      (is (eq service (context-get context +persistence-service-context-key+))))
+      (is (eq service (context-resolve-service context :persistence-service))))
     ;; File repository survives reopening.
     (session-with-temp-dir (directory)
       (let* ((path (merge-pathnames "state/" directory))

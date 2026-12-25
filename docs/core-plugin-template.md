@@ -54,7 +54,7 @@ Context primitives remain in `ailh-context`; agent-side governor behavior stays
 in `ailh-context-bridge`. The prompt registry plugin attaches the kernel root
 scope to its registry so scoped `:prompt` contributions apply and unwind.
 Workspace instructions, token budgets, compaction/spill policies, and context
-artifacts publish kernel services and context keys; the artifact service wraps
+artifacts publish kernel services; the artifact service wraps
 `:content-store` and `:context-spill` services and creates protocol artifact
 events. `:core/context` composes the budget registry, policies, and content
 store into a `context-governor` and publishes `:context-controller`.
@@ -96,7 +96,7 @@ instructions.
 
 `ailh-agent` owns `:core/agent-loop` (`:agent-loop` service): the plugin reuses
 a supplied/context `agent-loop` or creates a `default-agent-loop`, publishes
-the service and context binding with scope-owned cleanup, and validates
+the service with scope-owned cleanup, and validates
 `:default-max-turns`. `agent-loop-build-runtime` and `agent-loop-run` are
 stable CLOS generics; the default implementation builds through `make-agent`
 and delegates run entry to the unchanged `ailh-agent-protocol` generic
@@ -114,14 +114,12 @@ creation, and recovery use the lifecycle services; the lifecycle build and run
 paths always use the manager's injected `AGENT-LOOP` and fail closed when it
 is missing instead of calling `make-agent`/`run-agent` directly.
 `runtime-create-agent` resolves the required `:agent-loop` service and invokes
-`agent-loop-build-runtime`, failing closed when the service is absent; the
-context key is retained as an observation binding, not a fallback path.
-Service publication is the authoritative resolution path: the service registry
-associated with a context is authoritative, while contracted context keys are
-compatibility observation/migration projections only. Consumers use
-`context-resolve-service` or domain helpers; `context-get`/`context-has-p`
-reads of service keys are rejected outside `plugin.lisp` compatibility
-bindings and `src/kernel/` infrastructure.
+`agent-loop-build-runtime`, failing closed when the service is absent.
+Service publication is the only resolution path: the service registry
+associated with a context is authoritative, and service context keys are
+removed. Contracts declare `:context-key nil`; consumers use
+`context-resolve-service` or domain helpers, and the boundary guard rejects
+service context-key declarations and non-allowlisted context operations.
 
 ### 1.5 Workflow, orchestration, scheduler, and subagent plugins
 
@@ -142,9 +140,8 @@ child gateway-less when the parent has none so model calls fail closed.
 `:core/orchestration`: it resolves required tool/skill/workflow/subagent
 services, reuses or builds `orchestration-runtime`, contributes only missing
 orchestration product tools/handlers/permissions with rollback effects,
-publishes `:orchestration-runtime`, and installs the
-`:ailh-orchestration/runtime` context binding. Runtime assembly resolves the
-plugin skill catalog (`:ailh-skills/catalog`), workflow registry, subagent
+publishes `:orchestration-runtime`. Runtime assembly resolves the plugin
+skill catalog (`:skill-catalog`), workflow registry, subagent
 manager, and orchestration runtime through their service contracts; disabling
 `:core/orchestration` makes orchestration unavailable in a profile-composed
 runtime.
@@ -199,11 +196,12 @@ do not create a default security manager. Runtime/core plugins inject the
    `:metadata` shape; static defaults belong in `plugin-config-spec`.
 4. **Service publication and effects.** In `plugin-start`, publish services via
    `plugin-provide-service` with explicit contract versions. Use
-   `plugin-register-effect` for context bindings, provider registrations, and
-   other resources so scope disposal and rollback are deterministic. Close
+   `plugin-register-effect` for provider registrations and other owned
+   resources so scope disposal and rollback are deterministic; the service
+   publication helper registers its own cleanup effect. Close
    gateways or other owned resources in `plugin-stop`/`plugin-dispose`.
 5. **Health and diagnostics.** Implement `plugin-health` to verify the live
-   resources and context/service bindings (`:healthy` otherwise `:degraded`).
+   resources and published services (`:healthy` otherwise `:degraded`).
    Emit structured start/stop diagnostics with plugin/service/provider
    identity, never credentials or raw provider payloads.
 6. **Service contracts and boundaries.** Update
@@ -251,10 +249,6 @@ do not create a default security manager. Runtime/core plugins inject the
   (let ((service (make-example-service :enabled (plugin-config-value plugin :enabled))))
     (setf (example-plugin-service plugin) service)
     (plugin-provide-service :example-service :value service :contract-version "1.0")
-    (plugin-register-effect
-     (lambda () (context-remove context :ailh-example/service))
-     :description "remove example service context binding")
-    (context-set context :ailh-example/service service)
     (diagnostics-emit context :info
                       (format nil "Example plugin ~S started." (plugin-id plugin))
                       :data (list :plugin-id (plugin-id plugin)
@@ -284,12 +278,11 @@ row without editing consumers.
 
 ## 4. Composition and lifecycle rules
 
-- Preserve existing service IDs, contract versions, context keys, and
-  error/diagnostic fields; publish versioned kernel service contracts rather
-  than adding reverse dependencies. Publish services through
-  `plugin-provide-service` and keep context-key installation as a
-  compatibility observation projection only; never treat a context key as the
-  primary resolution path.
+- Preserve existing service IDs, contract versions, and error/diagnostic
+  fields; publish versioned kernel service contracts rather than adding
+  reverse dependencies. Publish services through `plugin-provide-service`;
+  do not install or read service context keys. Service contracts must declare
+  `:context-key nil`.
 - `:core-base` is the default bundle. Opt-in bundles remain additive and can
   be selected alongside `:core-base` without duplicate rows; rows can be
   disabled with `:disabled t` or replaced with `:replace t` using standard
@@ -298,8 +291,8 @@ row without editing consumers.
 - External replacement of a built-in row requires `:replace t`; protected
   contracts additionally require manifest permissions and explicit profile
   `:trusted-plugins` authorization.
-- Plugin stop/shutdown/rollback must remove or restore context bindings,
-  services, provider registry entries, and owned resources.
+- Plugin stop/shutdown/rollback must remove or restore services, provider
+  registry entries, and owned resources.
 - Runtime agents resolve scoped `:tool`, `:prompt`, `:skill`, and `:provider`
   contributions through the active plugin services and kernel scopes; plugin
   contributions should target the kernel root scope for global visibility or an

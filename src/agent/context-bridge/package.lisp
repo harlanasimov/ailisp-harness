@@ -1,6 +1,7 @@
 (defpackage #:ailh-context-bridge
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:+ailisp-harness-version+
                 #:plugin
                 #:plugin-id
@@ -150,6 +151,5 @@
    #:context-governor-compaction-policy
    #:context-governor-spill-policy
    #:context-governor-content-store
-   #:+context-controller-context-key+
    #:context-core-plugin
    #:make-context-core-plugin))

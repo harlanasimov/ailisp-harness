@@ -218,35 +218,34 @@
                (is (typep prompt-registry 'prompt-section-registry))
                (is (eq prompt-registry (context-prompt-registry context)))
                (is (eq prompt-registry
-                       (context-get context +prompt-registry-context-key+)))
+                       (context-resolve-service context :prompt-registry)))
                (is (eq root-scope (prompt-registry-scope prompt-registry)))
                (is (typep workspace-service 'workspace-instruction-loader))
                (is (eq workspace-service
-                       (context-get context
-                                    +workspace-instructions-context-key+)))
+                       (context-resolve-service context :workspace-instructions)))
                (is (string=
                     (namestring (truename workspace))
                     (namestring
                      (workspace-instruction-loader-root workspace-service))))
                (is (typep budgets 'context-budget-registry))
                (is (eq budgets
-                       (context-get context +context-budgets-context-key+)))
+                       (context-resolve-service context :context-budgets)))
                (is (= 16384 (context-budget-context-window
                              (context-budget-registry-default budgets))))
                (is (= 1024 (context-budget-output-reserve
                             (context-budget-registry-default budgets))))
                (is (typep compaction 'compaction-policy))
                (is (eq compaction
-                       (context-get context +context-compaction-context-key+)))
+                       (context-resolve-service context :context-compaction)))
                (is (= 2 (ailh-context:compaction-policy-keep-recent-turns
                          compaction)))
                (is (typep spill 'spill-policy))
                (is (eq spill
-                       (context-get context +context-spill-context-key+)))
+                       (context-resolve-service context :context-spill)))
                (is (= 1024 (ailh-content:spill-policy-max-inline-bytes spill)))
                (is (typep controller 'context-governor))
                (is (eq controller
-                       (context-get context +context-controller-context-key+)))
+                       (context-resolve-service context :context-controller)))
                (is (string= "test-model"
                             (token-meter-model
                              (context-governor-token-meter controller))))
@@ -313,11 +312,9 @@
                                  (ailh-kernel:kernel-service-registry kernel)
                                  :prompt-registry)))))
                  (is (member :context-root-prompt section-names :test #'eq)))
-               (install-provider-registry
+               (install-test-providers
                 context
-                (make-provider-registry
-                 :providers (list (make-fake-provider
-                                   :id :fake :responses (list "ok")))))
+                (list (make-fake-provider :id :fake :responses (list "ok"))))
                (let* ((config
                         (make-runtime-config
                          :id "context-runtime"
@@ -489,9 +486,7 @@
                  (is (eq :stopped (plugin-status plugin)))
                  (is (null (service-registry-find
                             services :workspace-instructions)))
-                 (is (not (context-has-p
-                           context
-                           +workspace-instructions-context-key+)))
+                 (is (not (context-service-present-p context :workspace-instructions)))
                  (kernel-start-plugin kernel :core/workspace-instructions)
                  (is (eq :started (plugin-status plugin)))
                  (is (eq :healthy (plugin-health plugin context)))
@@ -515,14 +510,14 @@
                                :context-controller))
                    (is (null (service-registry-find services id))
                        "service ~S must be unregistered after shutdown" id))
-                 (dolist (key (list +prompt-registry-context-key+
-                                    +workspace-instructions-context-key+
-                                    +context-budgets-context-key+
-                                    +context-compaction-context-key+
-                                    +context-spill-context-key+
-                                    +context-controller-context-key+))
-                   (is (not (context-has-p context key))
-                       "context key ~S must be removed after shutdown" key))
+                 (dolist (id '(:prompt-registry
+                               :workspace-instructions
+                               :context-budgets
+                               :context-compaction
+                               :context-spill
+                               :context-controller))
+                   (is (not (context-service-present-p context id))
+                       "service ~S must not resolve after shutdown" id))
                  )))
         (when runtime
           (handler-case (runtime-close runtime) (error () nil)))
@@ -624,10 +619,8 @@
                           services :context-controller)))
                (is (null (service-registry-find
                           services :workspace-instructions)))
-               (is (not (context-has-p
-                         context +context-controller-context-key+)))
-               (is (not (context-has-p
-                         context +workspace-instructions-context-key+)))
+               (is (not (context-service-present-p context :context-controller)))
+               (is (not (context-service-present-p context :workspace-instructions)))
                (signals invalid-runtime-config
                  (make-runtime
                   :context context

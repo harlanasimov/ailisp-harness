@@ -8,24 +8,6 @@
 (defparameter +tool-executor-service-contract-version+ "1.0"
   "Contract version for the :TOOL-EXECUTOR service.")
 
-(defconstant +tool-registry-context-key+ :AILH-RUNTIME/TOOL-REGISTRY
-  "Context key under which the tool registry core plugin installs its registry.")
-
-(defconstant +tool-executor-context-key+ :AILH-RUNTIME/TOOL-EXECUTOR
-  "Context key under which the tool executor core plugin installs its executor.")
-
-(defun %tool-plugin-install-context-binding (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %tool-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -49,9 +31,9 @@
                    :accessor tool-registry-plugin-attached-scope))
   (:documentation "Core plugin providing the scope-aware :TOOL-REGISTRY service.
 
-The plugin reuses a registry already installed in the host context or creates
-one, attaches the kernel root scope so :TOOL contributions apply and unwind,
-and publishes the service and context binding."))
+The plugin reuses an injected or already-published registry or creates one,
+attaches the kernel root scope so :TOOL contributions apply and unwind, and
+publishes the service with scope-owned cleanup."))
 
 (defun make-tool-registry-core-plugin
     (&key (id :core/tool-registry) (version +ailisp-harness-version+)
@@ -74,16 +56,8 @@ and publishes the service and context binding."))
   nil)
 
 (defmethod plugin-start ((plugin tool-registry-core-plugin) context)
-  (let* ((supplied (tool-registry-plugin-registry plugin))
-         (existing (context-get context +tool-registry-context-key+ nil))
-         (registry
-           (or supplied
-               (cond
-                 ((null existing) (make-tool-registry))
-                 ((typep existing 'tool-registry) existing)
-                 (t (error 'invalid-tool-definition
-                           :reason (format nil "Context tool registry must be a TOOL-REGISTRY, got ~S."
-                                           existing)))))))
+  (let ((registry (or (tool-registry-plugin-registry plugin)
+                      (make-tool-registry))))
     (unless (typep registry 'tool-registry)
       (error 'invalid-tool-definition
              :reason (format nil "Tool registry plugin requires a TOOL-REGISTRY, got ~S."
@@ -100,9 +74,6 @@ and publishes the service and context binding."))
                (setf (%tool-registry-scope-slot registry) nil)))
            :description "detach tool registry root scope"))))
     (setf (tool-registry-plugin-registry plugin) registry)
-    (%tool-plugin-install-context-binding
-     context +tool-registry-context-key+ registry
-     "restore tool registry context binding")
     (plugin-provide-service :tool-registry
                             :value registry
                             :scope :singleton
@@ -122,8 +93,6 @@ and publishes the service and context binding."))
 (defmethod plugin-stop ((plugin tool-registry-core-plugin) context)
   (let ((registry (tool-registry-plugin-registry plugin)))
     (when registry
-      (when (eq (context-get context +tool-registry-context-key+ nil) registry)
-        (context-remove context +tool-registry-context-key+))
       (diagnostics-emit context :info
                         (format nil "Tool registry core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -142,8 +111,7 @@ and publishes the service and context binding."))
 (defmethod plugin-health ((plugin tool-registry-core-plugin) context)
   (let ((registry (tool-registry-plugin-registry plugin)))
     (if (and registry
-             (context-has-p context +tool-registry-context-key+)
-             (eq (context-get context +tool-registry-context-key+ nil) registry))
+             (eq (context-resolve-service context :tool-registry) registry))
         :healthy
         :degraded)))
 
@@ -254,9 +222,7 @@ binding."))
          (security-manager
            (%tool-plugin-resolve-service context :security-manager))
          (execution-service
-           (%tool-plugin-resolve-service context :execution-service))
-         (existing (context-get context +tool-executor-context-key+ nil))
-         (existing (and (typep existing 'tool-executor) existing)))
+           (%tool-plugin-resolve-service context :execution-service)))
     (unless (typep registry 'tool-registry)
       (error 'invalid-tool-pipeline
              :reason (format nil "Tool executor requires :TOOL-REGISTRY to provide a TOOL-REGISTRY, got ~S."
@@ -274,7 +240,6 @@ binding."))
                  (namestring (uiop:getcwd))))
            (executor
              (or (tool-executor-plugin-executor plugin)
-                 existing
                  (make-tool-executor
                   :approval-hook (context-get context :approval-hook nil)
                   :question-hook (context-get context :question-hook nil)
@@ -291,7 +256,7 @@ binding."))
                    (plugin-config-value plugin :allow-network-p))
                   :timeout (plugin-config-value plugin :timeout)
                   :max-attempts (plugin-config-value plugin :max-attempts))))
-           (created-p (not (and existing (eq executor existing)))))
+           (created-p (not (eq executor (tool-executor-plugin-executor plugin)))))
       (unless (typep executor 'tool-executor)
         (error 'invalid-tool-pipeline
                :reason (format nil "Tool executor plugin requires a TOOL-EXECUTOR, got ~S."
@@ -301,9 +266,6 @@ binding."))
             (tool-executor-plugin-registry plugin) registry
             (tool-executor-plugin-security-manager plugin) security-manager
             (tool-executor-plugin-execution-service plugin) execution-service)
-      (%tool-plugin-install-context-binding
-       context +tool-executor-context-key+ executor
-       "restore tool executor context binding")
       (plugin-provide-service :tool-executor
                               :value executor
                               :scope :singleton
@@ -332,8 +294,6 @@ binding."))
 (defmethod plugin-stop ((plugin tool-executor-core-plugin) context)
   (let ((executor (tool-executor-plugin-executor plugin)))
     (when executor
-      (when (eq (context-get context +tool-executor-context-key+ nil) executor)
-        (context-remove context +tool-executor-context-key+))
       (diagnostics-emit context :info
                         (format nil "Tool executor core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -358,7 +318,6 @@ binding."))
 (defmethod plugin-health ((plugin tool-executor-core-plugin) context)
   (let ((executor (tool-executor-plugin-executor plugin)))
     (if (and executor
-             (context-has-p context +tool-executor-context-key+)
-             (eq (context-get context +tool-executor-context-key+ nil) executor))
+             (eq (context-resolve-service context :tool-executor) executor))
         :healthy
         :degraded)))

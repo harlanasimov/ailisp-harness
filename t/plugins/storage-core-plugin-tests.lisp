@@ -161,28 +161,22 @@
                     (persistence
                       (service-registry-resolve services :persistence-service)))
                (is (typep content 'ailh-content:memory-content-store))
-               (is (eq content (context-get
-                                context
-                                ailh-content:+content-store-context-key+)))
+               (is (eq content (context-resolve-service context :content-store)))
                (is (typep attachments 'ailh-content:attachment-store))
                (is (eq attachments
-                       (context-get
-                        context
-                        ailh-content:+attachment-store-context-key+)))
+                       (context-resolve-service context :attachment-store)))
                (is (typep session-backend 'ailh-session:memory-session-backend))
                (is (eq session-backend
-                       (context-get context
-                                    ailh-session:+session-backend-context-key+)))
+                       (context-resolve-service context :session-backend)))
                (is (typep session-service 'ailh-session:session-service))
                (is (eq session-backend
                        (ailh-session:session-service-backend session-service)))
                (is (eq session-service
-                       (context-get context
-                                    ailh-session:+session-service-context-key+)))
+                       (context-resolve-service context :session-persistence)))
                (is (typep persistence 'ailh-persistence:persistence-service))
                (is (eq persistence (context-persistence-service context)))
                (is (eq persistence
-                       (context-get context +persistence-service-context-key+)))
+                       (context-resolve-service context :persistence-service)))
                (is (eq :memory
                        (getf (ailh-session:session-service-report
                               session-service)
@@ -290,21 +284,11 @@
                                :session-backend-provider
                                :persistence-service :persistence-backend-provider))
                    (is (null (service-registry-find services id)))))
-               (is (not (context-has-p
-                         context
-                         ailh-content:+content-store-context-key+)))
-               (is (not (context-has-p
-                         context
-                         ailh-content:+attachment-store-context-key+)))
-               (is (not (context-has-p
-                         context
-                         ailh-session:+session-backend-context-key+)))
-               (is (not (context-has-p
-                         context
-                         ailh-session:+session-service-context-key+)))
-               (is (not (context-has-p
-                         context
-                         +persistence-service-context-key+)))
+               (is (not (context-service-present-p context :content-store)))
+               (is (not (context-service-present-p context :attachment-store)))
+               (is (not (context-service-present-p context :session-backend)))
+               (is (not (context-service-present-p context :session-persistence)))
+               (is (not (context-service-present-p context :persistence-service)))
                ))
         (storage-shutdown-host host)))))
 
@@ -395,14 +379,11 @@
                    :id "storage-persisted-record" :kind :task
                    :payload (list :status :pending :title "persisted")))
                  (is (eq content
-                         (context-get context
-                                      ailh-content:+content-store-context-key+)))
+                         (context-resolve-service context :content-store)))
                  (is (eq attachments
-                         (context-get context
-                                      ailh-content:+attachment-store-context-key+)))
+                         (context-resolve-service context :attachment-store)))
                  (is (eq session-service
-                         (context-get context
-                                      ailh-session:+session-service-context-key+)))
+                         (context-resolve-service context :session-persistence)))
                  (is (eq persistence (context-persistence-service context)))
                  (is (eq :file
                          (getf (ailh-session:session-service-report

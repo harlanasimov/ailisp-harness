@@ -82,6 +82,8 @@ introspection, diagnostics, and plugin loading.")
    #:context-keys
    #:context-service-registry
    #:context-bind-service-registry
+   #:ensure-context-service-registry
+   #:context-install-service
    #:context-resolve-service
    #:context-parent
    #:context-children

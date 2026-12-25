@@ -1,7 +1,6 @@
 (defpackage #:ailh-product-adapter
   (:use #:cl)
   (:import-from #:ailh-orchestration-runtime
-                #:+orchestration-runtime-context-key+
                 #:+orchestration-runtime-service-contract-version+
                 #:context-orchestration-runtime
                 #:install-orchestration-runtime
@@ -40,7 +39,7 @@
                 #:orchestration-runtime-core-plugin
                 #:make-orchestration-runtime-core-plugin)
   (:export
-   #:+orchestration-runtime-context-key+ #:context-orchestration-runtime
+    #:context-orchestration-runtime
    #:install-orchestration-runtime #:load-workflow-file #:load-workflow-registry
    #:make-orchestration-runtime #:orchestration-cancel-subagent
    #:orchestration-inject-skill-catalog #:orchestration-interrupt-subagent

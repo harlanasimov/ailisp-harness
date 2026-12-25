@@ -2,9 +2,6 @@
 
 ;;; Observability core plugin and service contract
 
-(defconstant +observability-service-context-key+ :ailh-observability/service
-  "Context key under which the observability service is installed.")
-
 (defparameter +observability-service-contract-version+ "1.0"
   "Contract version for the :OBSERVABILITY-HOOKS service.")
 
@@ -38,8 +35,8 @@
                :reader %observability-service-cost-hooks))
   (:documentation "Observability hook service provided by the core observability plugin.
 
-The service is a plain CLOS value exposed through the kernel service registry
-and context key, with optional provenance/cost collection and OTLP endpoint
+The service is a plain CLOS value exposed through the kernel service registry,
+with optional provenance/cost collection and OTLP endpoint
 configuration while keeping existing stateless observability APIs compatible."))
 
 (defun make-observability-service
@@ -112,21 +109,17 @@ configuration while keeping existing stateless observability APIs compatible."))
      :session-id session-id)))
 
 (defun install-observability-service (context service)
-  "Install SERVICE in CONTEXT under the observability service key."
+  "Install SERVICE as CONTEXT's :OBSERVABILITY-HOOKS service and return SERVICE."
   (check-type context context)
   (check-type service observability-service)
-  (context-set context +observability-service-context-key+ service)
+  (context-install-service context :observability-hooks service)
   service)
 
 (defun context-observability-service (context)
-  "Return the observability service resolved for CONTEXT.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts."
+  "Return the observability service resolved for CONTEXT."
   (check-type context context)
   (multiple-value-bind (service found-p)
-      (context-resolve-service context :observability-hooks
-                               :compatibility-key +observability-service-context-key+)
+      (context-resolve-service context :observability-hooks)
     (if found-p
         service
         (%observability-plugin-invalid
@@ -199,13 +192,6 @@ reports health and structured diagnostics."))
                      (progn
                        (plugin-initialize plugin context)
                        (observability-plugin-service plugin)))))
-    (plugin-register-effect
-     (lambda ()
-       (when (eq (context-get context +observability-service-context-key+ nil)
-                 service)
-         (context-remove context +observability-service-context-key+)))
-     :description "remove observability service from kernel context")
-    (install-observability-service context service)
     (plugin-provide-service :observability-hooks
                             :value service
                             :scope :singleton
@@ -221,9 +207,6 @@ reports health and structured diagnostics."))
 (defmethod plugin-stop ((plugin observability-plugin) context)
   (let ((service (observability-plugin-service plugin)))
     (when service
-      (when (eq (context-get context +observability-service-context-key+ nil)
-                service)
-        (context-remove context +observability-service-context-key+))
       (diagnostics-emit context :info
                         (format nil "Observability core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -240,8 +223,6 @@ reports health and structured diagnostics."))
 (defmethod plugin-health ((plugin observability-plugin) context)
   (let ((service (observability-plugin-service plugin)))
     (if (and service
-             (context-has-p context +observability-service-context-key+)
-             (eq (context-get context +observability-service-context-key+ nil)
-                 service))
+             (eq (context-resolve-service context :observability-hooks) service))
         :healthy
         :degraded)))

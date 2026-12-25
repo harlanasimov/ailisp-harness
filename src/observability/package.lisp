@@ -6,6 +6,7 @@
                 #:context
                 #:context-get
                 #:context-resolve-service
+                #:context-install-service
                 #:context-set
                 #:context-remove
                 #:context-has-p
@@ -158,7 +159,6 @@
    #:collect-cost-records
    #:aggregate-cost-records
    ;; Core plugin and service contract
-   #:+observability-service-context-key+
    #:+observability-service-contract-version+
    #:observability-service
    #:make-observability-service

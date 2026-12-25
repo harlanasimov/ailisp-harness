@@ -211,12 +211,10 @@
                  (load-headless-profile nil
                                         :composition :headless
                                         :session-directory nil))
-           (install-provider-registry
+           (install-test-providers
             (headless-profile-context profile)
-            (make-provider-registry
-             :providers
-             (list (make-fake-provider :id :caller-injected
-                                       :responses '("injected")))))
+            (list (make-fake-provider :id :caller-injected
+                                      :responses '("injected"))))
            (multiple-value-bind (new-profile owned-runtime)
                (ailh-services:resolve-service-profile
                 (list :permission-mode :read-only)

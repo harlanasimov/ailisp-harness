@@ -132,13 +132,14 @@ Important constraints:
   functions, conditions, and versioned services for public protocols.
 - Agent logic, model providers, tool definitions/execution, and session state
   remain separated; consumers use service contracts and scoped lookups.
-- Resolve services through the bound service registry (`context-resolve-service`
-  or a domain helper); service-contract context keys are compatibility
-  observation/migration projections only. Do not add `context-get`/
-  `context-has-p` reads of service keys outside `plugin.lisp` lifecycle
-  compatibility bindings or `src/kernel/` infrastructure. `make-scope`
-  overlays publish scoped services and bind scoped contexts to the overlay;
-  registry-bound contexts fail closed when a required service is missing.
+- Resolve services only through the bound service registry
+  (`context-resolve-service` or a domain helper); service context keys are
+  removed and contracts must set `:context-key nil`. Do not use
+  `context-get`/`context-has-p` for service lookup; context operations are
+  limited to the reviewed non-service keys in the boundary guard
+  (diagnostics, credential provider, runtime pointer, hooks, and runtime
+  adapters). `make-scope` overlays publish scoped services and bind scoped
+  contexts to the overlay; missing required services fail closed.
 - Do not add reverse dependencies or ASDF cycles. Dependencies and resources
   are injected through contexts and kernel scopes, not hidden mutable globals.
 - Capability modules must remain loadable and testable through their own ASDF

@@ -599,27 +599,19 @@ when called with a single argument."))
 
 ;;; Context injection
 
-(defparameter +security-manager-context-key+ :ailh-security/manager
-  "Context key under which an installed SECURITY-MANAGER is stored.")
-
 (defun install-security-manager (context manager)
-  "Install MANAGER in kernel CONTEXT and return MANAGER."
+  "Install MANAGER as CONTEXT's :SECURITY-MANAGER service and return MANAGER."
   (check-type context context)
   (check-type manager security-manager)
-  (context-set context +security-manager-context-key+ manager))
+  (context-install-service context :security-manager manager)
+  manager)
 
 (defun context-security-manager (context)
   "Return the SECURITY-MANAGER resolved for CONTEXT.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts.
-Signal SECURITY-MANAGER-MISSING when no manager is available. Use
-INSTALL-DEFAULT-SECURITY-MANAGER or INSTALL-SECURITY-MANAGER for explicit
-standalone installation."
+Signal SECURITY-MANAGER-MISSING when no manager is available."
   (check-type context context)
   (multiple-value-bind (manager found-p)
-      (context-resolve-service context :security-manager
-                               :compatibility-key +security-manager-context-key+)
+      (context-resolve-service context :security-manager)
     (cond
       ((not found-p) (error 'security-manager-missing))
       ((typep manager 'security-manager) manager)

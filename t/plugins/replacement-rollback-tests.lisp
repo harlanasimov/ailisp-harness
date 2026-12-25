@@ -123,23 +123,17 @@
     (dolist (id '(:observability-hooks :skill-registry
                   :model-gateway :provider-registry))
       (is (null (service-registry-find services id))))
-    (is (not (context-has-p
-              context
-              ailh-observability:+observability-service-context-key+)))
-    (is (not (context-has-p
-              context
-              ailh-skills::+skill-registry-context-key+)))
-    (is (not (context-has-p context ailh-llm:+model-gateway-context-key+)))
-    (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
+    (is (not (context-service-present-p context :observability-hooks)))
+    (is (not (context-service-present-p context :skill-registry)))
+    (is (not (context-service-present-p context :model-gateway)))
+    (is (not (context-service-present-p context :provider-registry)))
     ))
 
 (defun replacement-assert-professional-context-keys-present (context)
-  (is (context-has-p
-       context
-       ailh-observability:+observability-service-context-key+))
-  (is (context-has-p context ailh-skills::+skill-registry-context-key+))
-  (is (context-has-p context ailh-llm:+model-gateway-context-key+))
-  (is (context-has-p context ailh-llm:+provider-registry-context-key+)))
+  (is (context-service-present-p context :observability-hooks))
+  (is (context-service-present-p context :skill-registry))
+  (is (context-service-present-p context :model-gateway))
+  (is (context-service-present-p context :provider-registry)))
 
 (test profile-patch-swaps-pilot-provider-skills-and-observability
   (m24-with-temp-dir (directory)
@@ -571,14 +565,10 @@
                (is (null (service-registry-find
                           (kernel-service-registry kernel)
                           :provider-registry))))
-             (is (not (context-has-p
-                       context
-                       ailh-observability:+observability-service-context-key+)))
-             (is (not (context-has-p
-                       context
-                       ailh-skills::+skill-registry-context-key+)))
-             (is (not (context-has-p context ailh-llm:+model-gateway-context-key+)))
-             (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
+             (is (not (context-service-present-p context :observability-hooks)))
+             (is (not (context-service-present-p context :skill-registry)))
+             (is (not (context-service-present-p context :model-gateway)))
+             (is (not (context-service-present-p context :provider-registry)))
              (is (not (getf (ailh-boot:bootstrap-host-health host) :ok)))
              (setf host nil))
         (replacement-shutdown-host host)))))

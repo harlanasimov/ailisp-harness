@@ -14,24 +14,6 @@
 (defparameter +attachment-store-backend-service-contract-version+ "1.0"
   "Contract version for the :ATTACHMENT-STORE-BACKEND provider service.")
 
-(defconstant +content-store-context-key+ :ailh-content/content-store
-  "Context key under which the core content store plugin installs its store.")
-
-(defconstant +attachment-store-context-key+ :ailh-content/attachment-store
-  "Context key under which the core attachment store plugin installs its store.")
-
-(defun %plugin-install-context-binding (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %resolve-provider-service (context service-id condition-maker)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -53,7 +35,7 @@
   (:documentation "Core plugin providing the :CONTENT-STORE service.
 
 The plugin resolves a configured :CONTENT-STORE-BACKEND provider plugin and
-publishes the store as a kernel service and context binding."))
+publishes the store as a kernel service with scope-owned cleanup."))
 
 (defun make-content-store-core-plugin
     (&key (id :core/content-store) (version +ailisp-harness-version+))
@@ -89,9 +71,6 @@ publishes the store as a kernel service and context binding."))
                                            :content-store-backend store)))
                   store)))
     (setf (content-store-plugin-store plugin) store)
-    (%plugin-install-context-binding
-     context +content-store-context-key+ store
-     "restore content store context binding")
     (plugin-provide-service :content-store
                             :value store
                             :scope :singleton
@@ -111,8 +90,6 @@ publishes the store as a kernel service and context binding."))
 (defmethod plugin-stop ((plugin content-store-core-plugin) context)
   (let ((store (content-store-plugin-store plugin)))
     (when store
-      (when (eq (context-get context +content-store-context-key+ nil) store)
-        (context-remove context +content-store-context-key+))
       (diagnostics-emit context :info
                         (format nil "Content store core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -128,9 +105,7 @@ publishes the store as a kernel service and context binding."))
 
 (defmethod plugin-health ((plugin content-store-core-plugin) context)
   (let ((store (content-store-plugin-store plugin)))
-    (if (and store
-             (context-has-p context +content-store-context-key+)
-             (eq (context-get context +content-store-context-key+ nil) store))
+    (if (and store (eq (context-resolve-service context :content-store) store))
         :healthy
         :degraded)))
 
@@ -297,9 +272,6 @@ publishes the store as a kernel service and context binding."))
                                            :attachment-store-backend store)))
                   store)))
     (setf (attachment-store-plugin-store plugin) store)
-    (%plugin-install-context-binding
-     context +attachment-store-context-key+ store
-     "restore attachment store context binding")
     (plugin-provide-service :attachment-store
                             :value store
                             :scope :singleton
@@ -317,8 +289,6 @@ publishes the store as a kernel service and context binding."))
 (defmethod plugin-stop ((plugin attachment-store-core-plugin) context)
   (let ((store (attachment-store-plugin-store plugin)))
     (when store
-      (when (eq (context-get context +attachment-store-context-key+ nil) store)
-        (context-remove context +attachment-store-context-key+))
       (diagnostics-emit context :info
                         (format nil "Attachment store core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -334,9 +304,7 @@ publishes the store as a kernel service and context binding."))
 
 (defmethod plugin-health ((plugin attachment-store-core-plugin) context)
   (let ((store (attachment-store-plugin-store plugin)))
-    (if (and store
-             (context-has-p context +attachment-store-context-key+)
-             (eq (context-get context +attachment-store-context-key+ nil) store))
+    (if (and store (eq (context-resolve-service context :attachment-store) store))
         :healthy
         :degraded)))
 

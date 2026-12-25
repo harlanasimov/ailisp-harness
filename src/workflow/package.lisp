@@ -1,6 +1,7 @@
 (defpackage #:ailh-workflow
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:+ailisp-harness-version+
                 #:compare-versions
                 #:plugin
@@ -122,6 +123,5 @@
    #:workflow-version-signal #:workflow-version-valid-p
    ;; Workflow registry core plugin
    #:+workflow-registry-service-contract-version+
-   #:+workflow-registry-context-key+
    #:workflow-registry-core-plugin
    #:make-workflow-registry-core-plugin))

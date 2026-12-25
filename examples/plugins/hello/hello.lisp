@@ -1,8 +1,5 @@
 (in-package #:ailh-plugin-hello)
 
-(defconstant +greeting-service-key+ :ailh-plugin-hello/greeting
-  "Context key under which the HELLO plugin publishes its greeting service.")
-
 (defconstant +greeting-service-id+ :hello/greeting
   "Kernel service id under which the HELLO plugin registers its greeting service.")
 
@@ -55,8 +52,8 @@ When RECIPIENT is omitted, the configured default recipient is used."
             :accessor hello-plugin-service))
   (:documentation "Reference plugin that provides a configurable greeting service.
 
-While started it publishes a greeting service in the kernel context and service
-registry, exposes a scoped contribution, and answers :HELLO/GREET typed events.
+While started it publishes a greeting service in the kernel service registry,
+exposes a scoped contribution, and answers :HELLO/GREET typed events.
 All contributions are attached to the plugin scope and disposed on stop."))
 
 (defmethod plugin-config-spec ((plugin hello-plugin))
@@ -114,10 +111,6 @@ formatted directly from the validated configuration."
                      (progn
                        (plugin-initialize plugin context)
                        (hello-plugin-service plugin)))))
-    (plugin-register-effect
-     (lambda () (context-remove context +greeting-service-key+))
-     :description "remove HELLO greeting service from kernel context")
-    (context-set context +greeting-service-key+ service)
     (plugin-provide-service +greeting-service-id+
                             :value service
                             :scope :singleton
@@ -131,7 +124,7 @@ formatted directly from the validated configuration."
     plugin))
 
 (defmethod plugin-stop ((plugin hello-plugin) context)
-  (context-remove context +greeting-service-key+)
+  (declare (ignore context))
   (setf (hello-plugin-service plugin) nil)
   plugin)
 
@@ -141,7 +134,9 @@ formatted directly from the validated configuration."
   plugin)
 
 (defmethod plugin-health ((plugin hello-plugin) context)
-  (if (and (hello-plugin-service plugin)
-           (context-has-p context +greeting-service-key+))
-      :healthy
-      :degraded))
+  (let ((service (hello-plugin-service plugin)))
+    (if (and service
+             (eq (context-resolve-service context +greeting-service-id+)
+                 service))
+        :healthy
+        :degraded)))

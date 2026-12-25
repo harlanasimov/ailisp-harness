@@ -15,6 +15,7 @@
                 #:context-get
                 #:context-resolve-service
                 #:context-service-registry
+                #:context-install-service
                 #:context-set
                 #:context-remove
                 #:context-has-p
@@ -295,7 +296,6 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-complete
    #:provider-stream
    #:provider-stream-v2
-   #:+provider-registry-context-key+
    #:provider-registry
    #:make-provider-registry
    #:provider-registry-register
@@ -454,7 +454,6 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-adapter-error-reason
    #:invalid-provider-config
    ;; Model gateway and request lifecycle
-   #:+model-gateway-context-key+
    #:model-request-context
    #:make-model-request-context
    #:request-context-id

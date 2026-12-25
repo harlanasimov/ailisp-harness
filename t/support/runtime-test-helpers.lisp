@@ -243,15 +243,10 @@ LSP-SERVERS are supplied."
          (effective-agent-loop
            (if agent-loop-supplied-p
                agent-loop
-               (let ((existing
-                       (context-get context
-                                    ailh-agent:+agent-loop-context-key+
-                                    nil)))
-                 (cond
-                   ((null existing)
-                    (ailh-agent:make-default-agent-loop))
-                   ((typep existing 'ailh-agent:agent-loop) existing)
-                   (t existing)))))
+               (let ((existing (context-resolve-service context :agent-loop)))
+                 (if (typep existing 'ailh-agent:agent-loop)
+                     existing
+                     (ailh-agent:make-default-agent-loop)))))
          (tool-registry (or tool-registry (make-tool-registry)))
          (tool-executor
            (make-tool-executor
@@ -274,24 +269,16 @@ LSP-SERVERS are supplied."
                              :name "runtime-model-gateway"
                              :context context)))
          (provider-registry
-           (or (context-get context ailh-llm:+provider-registry-context-key+ nil)
+           (or (context-resolve-service context :provider-registry)
                (ailh-llm::model-gateway-provider-registry model-gateway)
                (make-provider-registry)))
          (skill-registry (and skill-catalog (skill-catalog-registry skill-catalog)))
          (agent-manager
            (or agent-manager
-               (let ((existing
-                       (context-get
-                        context
-                        ailh-agent-lifecycle:+agent-manager-context-key+
-                        nil)))
+               (let ((existing (context-resolve-service context :agent-manager)))
                  (and (typep existing 'ailh-agent-lifecycle:agent-manager)
                       existing))
-               (let ((registry
-                       (context-get
-                        context
-                        ailh-agent-lifecycle:+agent-registry-context-key+
-                        nil)))
+               (let ((registry (context-resolve-service context :agent-registry)))
                  (make-agent-manager
                   :registry (and (typep registry 'ailh-agent-lifecycle:agent-registry)
                                  registry)
@@ -329,11 +316,7 @@ LSP-SERVERS are supplied."
                  (make-skill-catalog :layers skill-layers))))
          (workflow-registry
            (or (when orchestration-p
-                 (let ((existing
-                         (context-get
-                          context
-                          ailh-workflow:+workflow-registry-context-key+
-                          nil)))
+                 (let ((existing (context-resolve-service context :workflow-registry)))
                    (and (typep existing 'ailh-workflow:workflow-registry) existing)))
                (when orchestration-p
                  (ailh-orchestration-runtime-protocol:load-workflow-registry
@@ -346,11 +329,7 @@ LSP-SERVERS are supplied."
                                   collect path))))))
          (subagent-manager
            (or (when orchestration-p
-                 (let ((existing
-                         (context-get
-                          context
-                          ailh-orchestration:+subagent-manager-context-key+
-                          nil)))
+                 (let ((existing (context-resolve-service context :subagent-manager)))
                    (and (typep existing 'ailh-orchestration:subagent-manager)
                         existing)))
                (when orchestration-p
@@ -377,10 +356,7 @@ LSP-SERVERS are supplied."
                   :subagent-manager subagent-manager))))
          (mcp-manager
            (or (when mcp-servers
-                 (let ((existing
-                         (context-get context
-                                      ailh-integrations:+mcp-manager-context-key+
-                                      nil)))
+                 (let ((existing (context-resolve-service context :mcp-manager)))
                    (and (typep existing 'ailh-integrations:mcp-manager)
                         (or (null mcp-servers)
                             (ailh-integrations:mcp-manager-matches-configs-p
@@ -404,10 +380,7 @@ LSP-SERVERS are supplied."
                    manager))))
          (lsp-manager
            (or (when lsp-servers
-                 (let ((existing
-                         (context-get context
-                                      ailh-integrations:+lsp-manager-context-key+
-                                      nil)))
+                 (let ((existing (context-resolve-service context :lsp-manager)))
                    (and (typep existing 'ailh-integrations:lsp-manager)
                         (or (null lsp-servers)
                             (ailh-integrations:lsp-manager-matches-configs-p
@@ -478,7 +451,14 @@ LSP-SERVERS are supplied."
       (register :model-gateway model-gateway)
       (when skill-registry
         (register :skill-registry skill-registry))
+      (when skill-catalog
+        (register :skill-catalog skill-catalog))
       (register :agent-manager agent-manager)
       (when effective-agent-loop
         (register :agent-loop effective-agent-loop)))
     registry))
+
+
+(defun context-service-present-p (context service-id)
+  "Return true when SERVICE-ID resolves through CONTEXT's bound service registry."
+  (nth-value 1 (context-resolve-service context service-id)))

@@ -30,13 +30,13 @@
     (kernel-start kernel)
     (is (kernel-running-p kernel))
     (is (eq :started (plugin-status plugin)))
-    (let ((service (context-get context +greeting-service-key+)))
+    (let ((service (context-resolve-service context :hello/greeting)))
       (is (typep service 'greeting-service))
       (is (string= "Hi, Ada?" (greeting-message service)))
       (is (string= "Hi, Grace?" (greeting-message service "Grace"))))
     (let* ((registry (kernel-service-registry kernel))
            (definition (service-registry-find registry +greeting-service-id+))
-           (service (context-get context +greeting-service-key+)))
+           (service (context-resolve-service context :hello/greeting)))
       (is (not (null definition)))
       (is (string= +greeting-service-contract-version+
                    (service-definition-contract-version definition)))
@@ -44,7 +44,7 @@
     (multiple-value-bind (contribution found-p)
         (scope-find (kernel-plugin-scope kernel :hello) :hello :greeting)
       (is (not (null found-p)))
-      (is (eq contribution (context-get context +greeting-service-key+))))
+      (is (eq contribution (context-resolve-service context :hello/greeting))))
     (let ((event-context (kernel-dispatch-event
                           kernel +greet-event-type+
                           :data (list :recipient "Grace"))))
@@ -56,7 +56,7 @@
     (kernel-stop kernel)
     (is (eq :stopped (plugin-status plugin)))
     (is (eq :degraded (plugin-health plugin context)))
-    (is (not (context-has-p context +greeting-service-key+)))
+    (is (not (context-service-present-p context :hello/greeting)))
     (is (null (service-registry-find (kernel-service-registry kernel)
                                      +greeting-service-id+)))
     (is (null (kernel-plugin-scope kernel :hello)))
@@ -68,18 +68,18 @@
          (plugin (make-hello-plugin :recipient "Restart")))
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
-    (let ((first-service (context-get context +greeting-service-key+)))
+    (let ((first-service (context-resolve-service context :hello/greeting)))
       (kernel-stop-plugin kernel :hello)
       (is (eq :stopped (plugin-status plugin)))
-      (is (not (context-has-p context +greeting-service-key+)))
+      (is (not (context-service-present-p context :hello/greeting)))
       (kernel-start-plugin kernel :hello)
       (is (eq :started (plugin-status plugin)))
-      (let ((second-service (context-get context +greeting-service-key+)))
+      (let ((second-service (context-resolve-service context :hello/greeting)))
         (is (typep second-service 'greeting-service))
         (is (not (eq first-service second-service)))
         (is (string= "Hello, Restart!" (greeting-message second-service)))))
     (kernel-stop kernel)
-    (is (not (context-has-p context +greeting-service-key+)))))
+    (is (not (context-service-present-p context :hello/greeting)))))
 
 ;;; Hello extension plugin through bundle/profile composition
 
@@ -123,7 +123,7 @@
                      +greeting-service-id+)))
              (is (typep service 'greeting-service))
              (is (string= "Hi, Ada?" (greeting-message service)))
-             (is (eq service (context-get context +greeting-service-key+)))
+             (is (eq service (context-resolve-service context :hello/greeting)))
              (is (equal '("Hi, Grace?")
                         (event-context-results
                          (kernel-dispatch-event
@@ -209,7 +209,7 @@
                  (is (eq :started (plugin-status
                                    (kernel-find-plugin kernel :hello))))
                  (is (string= "Hello, Tree?" (greeting-message service)))
-                 (is (eq service (context-get context +greeting-service-key+)))
+                 (is (eq service (context-resolve-service context :hello/greeting)))
                  (is (null (getf (ailh-boot:bootstrap-host-diagnostics
                                   host :stage :inspect) :warnings)))))
           (when loaded

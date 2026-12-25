@@ -167,30 +167,16 @@ On failure after the state write the previous repository state is restored."
                   (%repository-restore repository id previous)
                 (error () nil)))))))))
 
-(defparameter +persistence-service-context-key+
-  :ailh-persistence/service
-  "Context key under which a PERSISTENCE-SERVICE is stored.")
-
 (defun install-persistence-service (context service)
-  "Install SERVICE in kernel CONTEXT and return SERVICE."
+  "Install SERVICE as CONTEXT's :PERSISTENCE-SERVICE service and return SERVICE."
   (check-type context context)
   (check-type service persistence-service)
-  (context-set context +persistence-service-context-key+ service))
+  (context-install-service context :persistence-service service)
+  service)
 
-(defun context-persistence-service (context &key (create nil))
-  "Return the PERSISTENCE-SERVICE resolved for CONTEXT.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts.
-When CREATE is true and CONTEXT has no bound service registry, create and
-install a standalone service; registry-bound contexts fail closed."
+(defun context-persistence-service (context)
+  "Return the PERSISTENCE-SERVICE resolved for CONTEXT, or NIL when absent."
   (check-type context context)
   (multiple-value-bind (service found-p)
-      (context-resolve-service context :persistence-service
-                               :compatibility-key +persistence-service-context-key+)
-    (cond
-      (found-p service)
-      ((not create) nil)
-      ((context-service-registry context)
-       (error 'unknown-service :service-id :persistence-service))
-      (t (install-persistence-service context (make-persistence-service))))))
+      (context-resolve-service context :persistence-service)
+    (and found-p service)))

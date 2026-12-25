@@ -62,18 +62,32 @@ current plugin scope. Returns the SERVICE-DEFINITION."
         (plugin-scope (%require-plugin-scope 'plugin-provide-service)))
     (%enforce-protected-service-provision kernel id contract-version
                                           *current-plugin-id*)
-    (let ((effect (apply #'service-registry-register
-                         (kernel-service-registry kernel)
-                         id
-                         (append (list :dependencies dependencies
-                                       :inject inject
-                                       :factory factory
-                                       :scope scope
-                                       :owner *current-plugin-id*
-                                       :contract-version contract-version)
-                                 (when value-supplied-p (list :value value))))))
-      (scope-add-effect plugin-scope effect)
-      (service-registry-find (kernel-service-registry kernel) id))))
+    (let* ((registry (kernel-service-registry kernel))
+           (existing (%service-registry-local-definition registry id)))
+      (when (and existing
+                 (null (service-definition-owner existing))
+                 value-supplied-p
+                 (service-definition-value-supplied-p existing)
+                 (eq (service-definition-value existing) value))
+        (let ((effect (make-effect
+                      (lambda () (service-registry-unregister registry id))
+                      :description (format nil "adopted service ~S" id)
+                      :owner *current-plugin-id*)))
+          (scope-add-effect plugin-scope effect)
+          (return-from plugin-provide-service
+            (service-registry-find registry id))))
+      (let ((effect (apply #'service-registry-register
+                           registry
+                           id
+                           (append (list :dependencies dependencies
+                                         :inject inject
+                                         :factory factory
+                                         :scope scope
+                                         :owner *current-plugin-id*
+                                         :contract-version contract-version)
+                                   (when value-supplied-p (list :value value))))))
+        (scope-add-effect plugin-scope effect)
+        (service-registry-find registry id)))))
 
 (defun plugin-listen-event (type handler &key (priority 0) once-p)
   "Register a global typed event listener whose disposer is owned by the current

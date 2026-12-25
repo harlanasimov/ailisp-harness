@@ -1,6 +1,7 @@
 (defpackage #:ailh-integrations
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
@@ -318,8 +319,6 @@
    ;; Integration plugins
    #:+mcp-manager-service-contract-version+
    #:+lsp-manager-service-contract-version+
-   #:+mcp-manager-context-key+
-   #:+lsp-manager-context-key+
    #:mcp-manager-matches-configs-p
    #:lsp-manager-matches-configs-p
    #:mcp-core-plugin

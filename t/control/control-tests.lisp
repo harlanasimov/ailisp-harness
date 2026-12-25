@@ -616,15 +616,16 @@
                      :max-active)))
       (is (= 2 (getf (getf (getf snapshot :orchestration) :subagents)
                      :max-active))))
-    ;; The context binding is only a fallback and never overrides the service.
-    (install-orchestration-runtime context runtime-context)
+    ;; Kernel-bound service registries reject a duplicate runtime registration.
+    (signals duplicate-service
+      (install-orchestration-runtime context runtime-context))
     (let ((orchestration (control-host-orchestration host))
           (snapshot (control-host-snapshot host)))
       (is (= 2 (getf (getf (getf orchestration :runtime) :subagents)
                      :max-active)))
       (is (= 2 (getf (getf (getf snapshot :orchestration) :subagents)
                      :max-active))))
-    ;; Without a service registry the context binding remains a compatibility fallback.
+    ;; Without a host/kernel resolver, the host context service registry is consulted.
     (let* ((fallback-context (make-context))
            (fallback-host (make-standalone-control-host
                            :context fallback-context

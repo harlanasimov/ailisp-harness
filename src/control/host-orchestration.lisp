@@ -94,11 +94,11 @@
     nil))
 
 (defun %host-orchestration-runtime (host)
-  "Return HOST's ORCHESTRATION-RUNTIME, resolving the service contract first.
+  "Return HOST's ORCHESTRATION-RUNTIME from the authoritative service registry.
 
-Explicit host service resolvers and registered kernel service registries are
-authoritative; the context binding is only a compatibility observation
-fallback for hosts without a service registry."
+Explicit host service resolvers, registered kernel service registries, and the
+host context's service registry are consulted in that order; context keys are
+not used."
   (or (%host-orchestration-runtime-from-resolver host)
       (%host-orchestration-runtime-from-kernels host)
       (context-orchestration-runtime (control-host-context host))))

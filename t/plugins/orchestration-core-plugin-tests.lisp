@@ -123,6 +123,7 @@
     (is (equal '((:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0")
                  (:id :skill-registry :contract-version "1.0")
+                 (:id :skill-catalog :contract-version "1.0")
                  (:id :workflow-registry :contract-version "1.0")
                  (:id :subagent-manager :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-required-service-injections
@@ -263,22 +264,17 @@
                                  catalog :orchestration-skill)))))
                (is (typep workflow-registry 'ailh-workflow:workflow-registry))
                (is (eq workflow-registry
-                       (context-get context
-                                    ailh-workflow:+workflow-registry-context-key+)))
+                       (context-resolve-service context :workflow-registry)))
                (is (not (null (ailh-workflow:workflow-registry-find
                                workflow-registry :orchestration-flow))))
                (is (typep scheduler
                           'ailh-orchestration:orchestration-scheduler))
                (is (eq scheduler
-                       (context-get
-                        context
-                        ailh-orchestration:+orchestration-scheduler-context-key+)))
+                       (context-resolve-service context :orchestration-scheduler)))
                (is (typep subagent-manager
                           'ailh-orchestration:subagent-manager))
                (is (eq subagent-manager
-                       (context-get
-                        context
-                        ailh-orchestration:+subagent-manager-context-key+)))
+                       (context-resolve-service context :subagent-manager)))
                (is (= 3 (ailh-orchestration:subagent-manager-max-active-subagents
                          subagent-manager)))
                (is (= 1 (ailh-orchestration:subagent-manager-max-depth
@@ -291,9 +287,7 @@
                (is (typep orchestration-runtime
                           'ailh-orchestration-runtime:orchestration-runtime))
                (is (eq orchestration-runtime
-                       (context-get
-                        context
-                        ailh-orchestration-runtime:+orchestration-runtime-context-key+)))
+                       (context-resolve-service context :orchestration-runtime)))
                (let ((catalog (ailh-skills:context-skill-catalog context)))
                  (is (eq catalog
                          (ailh-orchestration-runtime:orchestration-runtime-skill-catalog
@@ -442,9 +436,7 @@
                (ailh-kernel:kernel-stop-plugin kernel :core/orchestration)
                (is (null (ailh-kernel:service-registry-find
                           services :orchestration-runtime)))
-               (is (not (context-has-p
-                         context
-                         ailh-orchestration-runtime:+orchestration-runtime-context-key+)))
+               (is (not (context-service-present-p context :orchestration-runtime)))
                (dolist (tool-id (ailh-orchestration-runtime:orchestration-tool-ids))
                  (is (null (ailh-tools:tool-registry-find tools-registry tool-id)))
                  (is (null (ailh-tools:tool-executor-find tool-executor tool-id)))
@@ -455,29 +447,21 @@
                (ailh-kernel:kernel-start-plugin kernel :core/orchestration)
                (is (not (null (ailh-kernel:service-registry-find
                                services :orchestration-runtime))))
-               (is (context-has-p
-                    context
-                    ailh-orchestration-runtime:+orchestration-runtime-context-key+))
+               (is (context-service-present-p context :orchestration-runtime))
                ;; Stop/start workflow, subagent manager, and skills plugins.
                (ailh-kernel:kernel-stop-plugin kernel :core/orchestration)
                (ailh-kernel:kernel-stop-plugin kernel :core/workflow)
                (is (null (ailh-kernel:service-registry-find
                           services :workflow-registry)))
-               (is (not (context-has-p
-                         context
-                         ailh-workflow:+workflow-registry-context-key+)))
+               (is (not (context-service-present-p context :workflow-registry)))
                (ailh-kernel:kernel-stop-plugin kernel :core/subagent-manager)
                (is (null (ailh-kernel:service-registry-find
                           services :subagent-manager)))
-               (is (not (context-has-p
-                         context
-                         ailh-orchestration:+subagent-manager-context-key+)))
+               (is (not (context-service-present-p context :subagent-manager)))
                (ailh-kernel:kernel-stop-plugin kernel :core/skills)
                (is (null (ailh-kernel:service-registry-find
                           services :skill-registry)))
-               (is (not (context-has-p
-                         context
-                         ailh-skills:+skill-catalog-context-key+)))
+               (is (not (context-service-present-p context :skill-catalog)))
                (ailh-kernel:kernel-start-plugin kernel :core/skills)
                (ailh-kernel:kernel-start-plugin kernel :core/subagent-manager)
                (ailh-kernel:kernel-start-plugin kernel :core/workflow)
@@ -495,12 +479,10 @@
                              :orchestration-scheduler :subagent-manager
                              :orchestration-runtime))
                  (is (null (ailh-kernel:service-registry-find services id))))
-               (dolist (key (list ailh-skills:+skill-catalog-context-key+
-                                  ailh-workflow:+workflow-registry-context-key+
-                                  ailh-orchestration:+orchestration-scheduler-context-key+
-                                  ailh-orchestration:+subagent-manager-context-key+
-                                  ailh-orchestration-runtime:+orchestration-runtime-context-key+))
-                 (is (not (context-has-p context key))))))
+               (dolist (id '(:skill-catalog :workflow-registry
+                             :orchestration-scheduler :subagent-manager
+                             :orchestration-runtime))
+                 (is (not (context-service-present-p context id))))))
         (when runtime (ignore-errors (runtime-close runtime)))
         (orchestration-shutdown-host host)))))
 
@@ -529,14 +511,10 @@
                     (services (ailh-kernel:kernel-service-registry kernel)))
                (is (null (ailh-kernel:service-registry-find
                           services :orchestration-scheduler)))
-               (is (not (context-has-p
-                         context
-                         ailh-orchestration:+orchestration-scheduler-context-key+)))
+               (is (not (context-service-present-p context :orchestration-scheduler)))
                (is (null (ailh-kernel:service-registry-find
                           services :orchestration-runtime)))
-               (is (not (context-has-p
-                         context
-                         ailh-orchestration-runtime:+orchestration-runtime-context-key+)))
+               (is (not (context-service-present-p context :orchestration-runtime)))
                (is (not (null (ailh-kernel:service-registry-find
                                services :skill-registry))))
                ;; Disabling the orchestration plugin removes the
@@ -611,9 +589,7 @@
            (is (null (ailh-kernel:service-registry-find
                       (ailh-kernel:kernel-service-registry kernel)
                       :subagent-manager)))
-           (is (not (context-has-p
-                     context
-                     ailh-orchestration:+subagent-manager-context-key+))))
+           (is (not (context-service-present-p context :subagent-manager))))
       (ignore-errors (ailh-kernel:kernel-stop kernel))))
   ;; A malformed :agent-loop service fails closed during plugin startup.
   (let* ((context (make-context))

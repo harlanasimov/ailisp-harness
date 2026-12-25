@@ -586,36 +586,16 @@ service or its backends; this function only consumes the correlated decision."
       (setf (execution-service-closed-p service) t))
     service))
 
-(defparameter +execution-service-context-key+ :ailh-execution-core/service
-  "Context key under which an installed EXECUTION-SERVICE is stored.")
-
 (defun install-execution-service (context service)
-  "Install SERVICE in kernel CONTEXT and return SERVICE."
+  "Install SERVICE as CONTEXT's :EXECUTION-SERVICE service and return SERVICE."
   (check-type context context)
   (check-type service execution-service)
-  (context-set context +execution-service-context-key+ service))
+  (context-install-service context :execution-service service)
+  service)
 
-(defun context-execution-service (context &key (create nil) (security-manager nil))
-  "Return the EXECUTION-SERVICE resolved for CONTEXT.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts.
-When CREATE is true and CONTEXT has no bound service registry, install a fresh
-standalone service using SECURITY-MANAGER or the manager resolved for CONTEXT.
-Registry-bound contexts fail closed instead of constructing a missing service."
+(defun context-execution-service (context)
+  "Return the EXECUTION-SERVICE resolved for CONTEXT, or NIL when absent."
   (check-type context context)
   (multiple-value-bind (service found-p)
-      (context-resolve-service context :execution-service
-                               :compatibility-key +execution-service-context-key+)
-    (cond
-      (found-p service)
-      ((not create) nil)
-      ((context-service-registry context)
-       (error 'unknown-service :service-id :execution-service))
-      (t
-       (install-execution-service
-        context
-        (make-execution-service
-         :default-profile (make-default-execution-profile)
-         :security-manager (or security-manager
-                               (context-security-manager context))))))))
+      (context-resolve-service context :execution-service)
+    (and found-p service)))

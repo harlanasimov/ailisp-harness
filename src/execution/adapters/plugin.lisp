@@ -104,7 +104,11 @@ closes adapter resources on stop."))
   nil)
 
 (defun %execution-core-plugin-adapter (context key type)
-  (let ((value (context-get context key nil)))
+  (let ((value (ecase key
+                 (:browser-adapter
+                  (context-get context :browser-adapter nil))
+                 (:computer-use-adapter
+                  (context-get context :computer-use-adapter nil)))))
     (and (typep value type) value)))
 
 (defmethod plugin-start ((plugin execution-core-plugin) context)

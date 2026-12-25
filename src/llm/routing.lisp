@@ -416,9 +416,7 @@ Returns the list of installed ROUTING-PROVIDER instances."
     (%route-invalid "Profile :model-routes must be a list of route configuration plists."))
   (let ((registry
           (multiple-value-bind (existing found-p)
-              (context-resolve-service
-               context :provider-registry
-               :compatibility-key +provider-registry-context-key+)
+              (context-resolve-service context :provider-registry)
             (cond
               (found-p existing)
               ((context-service-registry context)

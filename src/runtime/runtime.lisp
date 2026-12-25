@@ -3,8 +3,6 @@
 ;;; Runtime assembly: tools, context governance, MCP/LSP managers, agent factory
 
 (defparameter +runtime-context-key+ :ailh-runtime/runtime)
-(defparameter +runtime-tool-registry-context-key+ :ailh-runtime/tool-registry)
-(defparameter +runtime-tool-executor-context-key+ :ailh-runtime/tool-executor)
 
 (defclass runtime ()
   ((config :initarg :config :reader runtime-config)
@@ -249,25 +247,17 @@ bindings; it contains no plugin-id dispatch."
     (and (typep runtime 'runtime) runtime)))
 
 (defun context-runtime-tool-registry (context)
-  "Return the runtime tool registry resolved for CONTEXT, or NIL.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts."
+  "Return the runtime tool registry resolved for CONTEXT, or NIL."
   (check-type context context)
   (multiple-value-bind (registry found-p)
-      (context-resolve-service context :tool-registry
-                               :compatibility-key +runtime-tool-registry-context-key+)
+      (context-resolve-service context :tool-registry)
     (and found-p (typep registry 'tool-registry) registry)))
 
 (defun context-runtime-tool-executor (context)
-  "Return the runtime tool executor resolved for CONTEXT, or NIL.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts."
+  "Return the runtime tool executor resolved for CONTEXT, or NIL."
   (check-type context context)
   (multiple-value-bind (executor found-p)
-      (context-resolve-service context :tool-executor
-                               :compatibility-key +runtime-tool-executor-context-key+)
+      (context-resolve-service context :tool-executor)
     (and found-p (typep executor 'tool-executor) executor)))
 
 (defun %runtime-name-string (value)
@@ -307,27 +297,6 @@ falls back to the legacy context key for standalone compatibility contexts."
 
 (defun %runtime-install-context (runtime)
   (let ((context (runtime-context runtime)))
-    (install-prompt-registry context (runtime-prompt-registry runtime))
-    (when (runtime-skill-registry runtime)
-      (install-skill-registry context (runtime-skill-registry runtime)))
-    (when (runtime-orchestration runtime)
-      (install-orchestration-runtime context (runtime-orchestration runtime)))
-    (when (runtime-model-gateway runtime)
-      (install-model-gateway context (runtime-model-gateway runtime)))
-    (when (runtime-security-manager runtime)
-      (install-security-manager context (runtime-security-manager runtime)))
-    (when (runtime-execution-service runtime)
-      (install-execution-service context (runtime-execution-service runtime)))
-    (context-set context +runtime-tool-registry-context-key+
-                 (runtime-tool-registry runtime))
-    (context-set context +runtime-tool-executor-context-key+
-                 (runtime-tool-executor runtime))
-    (when (runtime-mcp-manager runtime)
-      (context-set context +mcp-manager-context-key+
-                   (runtime-mcp-manager runtime)))
-    (when (runtime-lsp-manager runtime)
-      (context-set context +lsp-manager-context-key+
-                   (runtime-lsp-manager runtime)))
     (context-set context +runtime-context-key+ runtime))
   runtime)
 

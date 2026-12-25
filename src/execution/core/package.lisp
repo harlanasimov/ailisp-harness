@@ -6,6 +6,7 @@
                 #:context
                 #:context-get
                 #:context-resolve-service
+                #:context-install-service
                 #:context-service-registry
                 #:unknown-service
                 #:context-set
@@ -439,13 +440,11 @@ they must not resolve identity or evaluate authorization/trust/governance policy
    #:advanced-worktree-active
    #:advanced-worktree-remove
    ;; Context injection
-   #:+execution-service-context-key+
    #:install-execution-service
    #:context-execution-service
    ;; Core execution plugins and service contracts
    #:+execution-service-contract-version+
    #:+execution-usage-ledger-service-contract-version+
-   #:+execution-usage-ledger-context-key+
    #:execution-usage-ledger-core-plugin
    #:make-execution-usage-ledger-core-plugin
    #:execution-service-core-plugin

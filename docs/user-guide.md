@@ -582,7 +582,7 @@ Profile is a safe S-expression property list (no code execution, unknown/duplica
 
 - Raw API key is not accepted; `credential-reference`/`credential-provider`/`transport`/`diagnostics` objects need to be directly passed to the constructor in Lisp.
 - Relative paths (session/plugins/workspace/commands/skills/MCP/LSP paths) are resolved relative to the directory where the profile file is located.
-- `:start-plugins t` Calls `kernel-start` after the runtime has created and installed context keys through which plugins can contribute tools.
+- `:start-plugins t` Calls `kernel-start` after runtime services are resolved so plugins can contribute tools through service registries and kernel scopes.
 - Configure schema and priority: schema registry, verification/normalization/effective dump, profile/patch/bundle/environment/secret reference priority, see [configuration.md](./configuration.md).
 - Hierarchical profile composition: profile can contain control keys `:composition`, `:extends` (parent profile path or name chain) and `:patches` (patch file path list); CLI can append `--composition` and repeatable `--patch`. The layer order is built-in default → composition → parent profile chain → current profile → profile internal patch → CLI patch, and each layer records the priority/source. Deep-merge fields are `:time-context` and plugin row `:config` plists; other fields replace. The control key is removed from the effective configuration. Relative paths are resolved in the directory containing the profile or patch file that references it (CLI `--patch` relative cwd). Detect circular inheritance, too deep a level, unknown/duplicate keys, illegal types and raw secrets. `--dump-config` checks the layer source and effective configuration, and `--dump-default-config`/`--dump-config-schema` checks the default and schema.
 
@@ -1026,9 +1026,9 @@ diagnostics, and lifecycle failure causes; `describe-kernel`, `render-kernel`,
        (kernel (ailh-kernel:make-kernel)))
   (ailh-kernel:catalog-load-plugin catalog :hello :kernel kernel)
   (ailh-kernel:kernel-start kernel)
-  (ailh-kernel:context-get
+  (ailh-kernel:context-resolve-service
    (ailh-kernel:kernel-context kernel)
-   ailh-plugin-hello:+greeting-service-key+))
+   :hello/greeting))
 ```
 
 The `:hello` reference plugin also registers the `:hello/greeting` kernel service, contributes `:hello`/`:greeting` in its plugin scope, and answers `:hello/greet` typed events (with optional `:recipient` data) while started. Its source in `examples/plugins/hello/` shows declarative configuration, lifecycle hooks, reversible effects, and disposal; it depends only on `ailh-kernel`.

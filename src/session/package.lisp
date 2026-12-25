@@ -1,6 +1,7 @@
 (defpackage #:ailh-session
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:harness-error
                 #:+ailisp-harness-version+
                 #:context
@@ -297,8 +298,6 @@ with in-memory and S-expression file implementations.")
    #:+session-service-contract-version+
    #:+session-backend-service-contract-version+
    #:+session-backend-provider-service-contract-version+
-   #:+session-backend-context-key+
-   #:+session-service-context-key+
    #:session-service
    #:make-session-service
    #:session-service-backend

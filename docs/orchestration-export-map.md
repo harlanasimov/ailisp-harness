@@ -32,9 +32,9 @@ Related documents:
 
 | Package or module | Current exports | Approved target budget |
 | --- | ---: | ---: |
-| `ailh-orchestration` | 482 | 482 |
-| `ailh-product-adapter` | 38 | 38 |
-| `ailh-workflow` | 106 | 106 |
+| `ailh-orchestration` | 480 | 480 |
+| `ailh-product-adapter` | 37 | 37 |
+| `ailh-workflow` | 105 | 105 |
 | `ailh-skills` | 58 | 58 |
 
 <!-- r401-package-budgets:end -->
@@ -149,10 +149,10 @@ unregister-agent-descriptor valid-task-transition-p write-todos
 
 ### coordination
 
-Current unique exports: 139
+Current unique exports: 138
 
 ```text
-+orchestration-scheduler-context-key+
+
 +orchestration-scheduler-service-contract-version+ add-agent-to-group
 agent-group agent-group-active-p agent-group-coordinator agent-group-disposed-p
 agent-group-id agent-group-member agent-group-member-allowed-capabilities
@@ -210,10 +210,10 @@ unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
 
 ### workflow
 
-Current unique exports: 109
+Current unique exports: 108
 
 ```text
-+workflow-registry-context-key+ +workflow-registry-service-contract-version+
++workflow-registry-service-contract-version+
 duplicate-workflow duplicate-workflow-id duplicate-workflow-step
 duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
 invalid-workflow-activity invalid-workflow-execution invalid-workflow-step
@@ -262,12 +262,12 @@ workflow-version-signal-payload workflow-version-valid-p
 
 ### skills
 
-Current unique exports: 64
+Current unique exports: 63
 
 ```text
-+skill-catalog-context-key+ +skill-registry-context-key+ context-skill-catalog
+context-skill-catalog
 context-skill-registry discover-skill-files duplicate-skill duplicate-skill-id
-inject-skill-catalog install-skill-loader install-skill-registry invalid-skill
+inject-skill-catalog install-skill-catalog install-skill-loader install-skill-registry invalid-skill
 invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
 invalidate-skill-catalog-visibility load-skill-file load-skill-registry
 make-skill make-skill-catalog make-skill-layer
@@ -287,10 +287,10 @@ skill-registry-skills unknown-skill unknown-skill-id
 
 ### subagent
 
-Current unique exports: 92
+Current unique exports: 91
 
 ```text
-+subagent-manager-context-key+ +subagent-manager-service-contract-version+
++subagent-manager-service-contract-version+
 duplicate-managed-subagent invalid-subagent invalid-subagent-execution
 local-subagent-provider make-isolated-subagent-context make-subagent
 make-subagent-manager make-subagent-manager-core-plugin managed-subagent
@@ -328,10 +328,10 @@ unknown-subagent-provider
 
 ### product-adapter
 
-Current unique exports: 38
+Current unique exports: 37
 
 ```text
-+orchestration-runtime-context-key+
+
 +orchestration-runtime-service-contract-version+ context-orchestration-runtime
 install-orchestration-runtime load-workflow-file load-workflow-registry
 make-orchestration-runtime make-orchestration-runtime-core-plugin
@@ -381,7 +381,7 @@ the corresponding module):
   `workflow-version-extension-events`, `workflow-version-signal-payload` —
   internal durable-event/payload helpers; public projections, decisions,
   resume, and workflow types remain in the facade.
-- `skills`: `+skill-registry-context-key+`, `skill-catalog-add-layer`,
+- `skills`: ``, `skill-catalog-add-layer`,
   `skill-catalog-remove-layer`, `skill-catalog-layer-of`,
   `skill-catalog-injected-p`, `invalidate-skill-catalog-visibility` —
   internal context key and catalog-mutation/introspection helpers; public
@@ -478,10 +478,10 @@ unregister-agent-descriptor valid-task-transition-p write-todos
 
 ### coordination
 
-Target facade budget: 138
+Target facade budget: 137
 
 ```text
-+orchestration-scheduler-context-key+
+
 +orchestration-scheduler-service-contract-version+ add-agent-to-group
 agent-group agent-group-active-p agent-group-coordinator agent-group-disposed-p
 agent-group-id agent-group-member agent-group-member-allowed-capabilities
@@ -538,10 +538,10 @@ unknown-supervisor-child unregister-agent-group valid-agent-group-transition-p
 
 ### workflow
 
-Target facade budget: 106
+Target facade budget: 105
 
 ```text
-+workflow-registry-context-key+ +workflow-registry-service-contract-version+
++workflow-registry-service-contract-version+
 duplicate-workflow duplicate-workflow-id duplicate-workflow-step
 duplicate-workflow-step-id duplicate-workflow-version invalid-workflow
 invalid-workflow-activity invalid-workflow-execution invalid-workflow-step
@@ -592,9 +592,9 @@ workflow-version-valid-p
 Target facade budget: 58
 
 ```text
-+skill-catalog-context-key+ context-skill-catalog context-skill-registry
+context-skill-catalog context-skill-registry
 discover-skill-files duplicate-skill duplicate-skill-id inject-skill-catalog
-install-skill-loader install-skill-registry invalid-skill
+install-skill-catalog install-skill-loader install-skill-registry invalid-skill
 invalid-skill-descriptor invalid-skill-layer invalid-skill-selection
 load-skill-file load-skill-registry make-skill make-skill-catalog
 make-skill-layer make-skill-registry
@@ -612,10 +612,10 @@ skill-registry-scope skill-registry-skills unknown-skill unknown-skill-id
 
 ### subagent
 
-Target facade budget: 92
+Target facade budget: 91
 
 ```text
-+subagent-manager-context-key+ +subagent-manager-service-contract-version+
++subagent-manager-service-contract-version+
 duplicate-managed-subagent invalid-subagent invalid-subagent-execution
 local-subagent-provider make-isolated-subagent-context make-subagent
 make-subagent-manager make-subagent-manager-core-plugin managed-subagent
@@ -653,10 +653,10 @@ unknown-subagent-provider
 
 ### product-adapter
 
-Target facade budget: 38
+Target facade budget: 37
 
 ```text
-+orchestration-runtime-context-key+
+
 +orchestration-runtime-service-contract-version+ context-orchestration-runtime
 install-orchestration-runtime load-workflow-file load-workflow-registry
 make-orchestration-runtime make-orchestration-runtime-core-plugin

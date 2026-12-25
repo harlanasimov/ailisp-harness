@@ -48,19 +48,16 @@
                  :workflow-agent-factory workflow-agent-factory))
 
 (defmethod install-orchestration-runtime (context orchestration-runtime)
-  "Install ORCHESTRATION-RUNTIME in CONTEXT and return it."
+  "Install ORCHESTRATION-RUNTIME as CONTEXT's :ORCHESTRATION-RUNTIME service."
   (check-type context context)
   (check-type orchestration-runtime orchestration-runtime)
-  (context-set context +orchestration-runtime-context-key+ orchestration-runtime))
+  (context-install-service context :orchestration-runtime orchestration-runtime)
+  orchestration-runtime)
 
 (defmethod context-orchestration-runtime ((context context))
-  "Return the ORCHESTRATION-RUNTIME resolved for CONTEXT, or NIL.
-
-Resolution uses CONTEXT's authoritative service registry when bound and only
-falls back to the legacy context key for standalone compatibility contexts."
+  "Return the ORCHESTRATION-RUNTIME resolved for CONTEXT, or NIL."
   (multiple-value-bind (value found-p)
-      (context-resolve-service context :orchestration-runtime
-                               :compatibility-key +orchestration-runtime-context-key+)
+      (context-resolve-service context :orchestration-runtime)
     (and found-p (orchestration-runtime-p value) value)))
 
 ;;; Workflow descriptor files

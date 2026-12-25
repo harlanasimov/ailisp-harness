@@ -506,9 +506,10 @@ through versioned service contracts.")
                 (push (%contract-violation :service-contract-provider-not-listed
                                            id provider-plugin provider-plugins)
                       violations)))
-            (unless (or (null context-key) (symbolp context-key))
-              (push (%contract-violation :invalid-service-contract-context-key
-                                         id "context-key" context-key)
+            (when context-key
+              (push (%contract-violation :service-contract-context-key-removed
+                                         id "context-key" context-key
+                                         :detail "service context keys are removed; resolve through the service registry")
                     violations))
             (dolist (spec (list (list :required-services required)
                                 (list :optional-services optional)))
@@ -888,14 +889,23 @@ through versioned service contracts.")
               (terpri stream)))
           (format stream "Violations: none~%")))))
 
-;;; Service context-key usage guard
+;;; Context usage guard
 ;;;
-;;; Service registry entries are the authoritative service source. Context keys
-;;; are compatibility observation/migration projections only. Direct reads of
-;;; service-contract context keys are allowed only in plugin lifecycle
-;;; compatibility bindings and kernel context infrastructure; all other
-;;; consumers must resolve services through CONTEXT-RESOLVE-SERVICE or a
-;;; domain service helper.
+;;; The service registry is the only authoritative service source. Service
+;;; context keys are removed; context operations may only use a small reviewed
+;;; allowlist of non-service injection keys (diagnostics, credentials, runtime
+;;; pointer, and hook/config injections).
+
+(defparameter *allowed-context-operation-keys*
+  '("ailh-kernel/diagnostics"
+    "ailh-llm-providers/credential-provider"
+    "ailh-runtime/runtime"
+    "approval-hook"
+    "question-hook"
+    "security-governance-hooks"
+    "browser-adapter"
+    "computer-use-adapter")
+  "Reviewed non-service context keys permitted in production source.")
 
 (defun %normalize-context-key-name (value)
   (let* ((raw (cond
@@ -908,17 +918,6 @@ through versioned service contracts.")
                             (subseq trimmed 1)
                             trimmed)))
     (string-downcase without-colon)))
-
-(defun %service-context-key-table (root)
-  (let ((pathname (merge-pathnames "docs/service-contracts.sexp" root))
-        (table (make-hash-table :test #'equal)))
-    (when (probe-file pathname)
-      (let ((data (%read-service-contract-inventory pathname)))
-        (dolist (contract (getf data :contracts))
-          (let ((key (getf contract :context-key)))
-            (when key
-              (setf (gethash (%normalize-context-key-name key) table) t))))))
-    table))
 
 (defun %context-key-definition-value (form)
   (let ((head (first form)))
@@ -937,27 +936,28 @@ through versioned service contracts.")
         (when (or (keywordp value) (symbolp value) (stringp value))
           (%normalize-context-key-name value))))))
 
-(defun %service-context-read-key-name (form constants)
-  (let* ((raw (third form))
-         (value (if (and (consp raw)
-                         (symbolp (first raw))
-                         (string-equal (symbol-name (first raw)) "QUOTE"))
-                    (second raw)
-                    raw)))
-    (cond
-      ((or (keywordp value) (stringp value))
-       (%normalize-context-key-name value))
-      ((symbolp value)
-       (gethash (symbol-name value) constants))
-      (t nil))))
+(defun %context-operation-key-name (form constants)
+  (let* ((head (first form))
+         (operation (and (symbolp head) (string-upcase (symbol-name head)))))
+    (when (member operation
+                  '("CONTEXT-GET" "CONTEXT-HAS-P" "CONTEXT-SET" "CONTEXT-REMOVE")
+                  :test #'string=)
+      (let* ((raw (third form))
+             (value (if (and (consp raw)
+                             (symbolp (first raw))
+                             (string-equal (symbol-name (first raw)) "QUOTE"))
+                        (second raw)
+                        raw)))
+        (cond
+          ((or (keywordp value) (stringp value))
+           (values (%normalize-context-key-name value) operation))
+          ((symbolp value)
+           (values (gethash (symbol-name value) constants) operation))
+          (t (values nil operation)))))))
 
-(defun %service-context-read-allowed-p (relative)
-  (let* ((normalized
-           (substitute #\/ #\\
-                       (string-downcase (enough-namestring relative))))
-         (name (file-namestring normalized)))
-    (or (string= name "plugin.lisp")
-        (uiop:string-prefix-p "src/kernel/" normalized))))
+(defun %context-operation-allowed-p (key-name)
+  (and key-name
+       (member key-name *allowed-context-operation-keys* :test #'string=)))
 
 (defun %source-package-symbol-char-p (character)
   (or (alphanumericp character)
@@ -1016,45 +1016,52 @@ through versioned service contracts.")
                                       package)))))))))))))))
 
 (defun %service-context-key-violations (root package-names)
-  (let* ((service-keys (%service-context-key-table root))
-         (files (%find-lisp-files (merge-pathnames "src/" root)))
+  (let* ((files (%find-lisp-files (merge-pathnames "src/" root)))
          (constants (make-hash-table :test #'equal))
          (violations '()))
-    (when (> (hash-table-count service-keys) 0)
-      (%ensure-source-packages files package-names)
-      (dolist (pathname files)
-        (dolist (form (%read-source-forms pathname))
-          (%walk-source-conses
-           form
-           (lambda (node)
-             (let ((name (%context-key-definition-value node)))
-               (when name
-                 (setf (gethash (string-upcase (symbol-name (second node)))
-                                constants)
-                       name)))))))
-      (dolist (pathname files)
-        (let ((relative (enough-namestring pathname root)))
-          (unless (%service-context-read-allowed-p relative)
-            (dolist (form (%read-source-forms pathname))
-              (%walk-source-conses
-               form
-               (lambda (node)
-                 (when (and (symbolp (first node))
-                            (member (string-upcase (symbol-name (first node)))
-                                    '("CONTEXT-GET" "CONTEXT-HAS-P")
-                                    :test #'string=))
-                   (let ((key-name
-                           (%service-context-read-key-name node constants)))
-                     (when (and key-name
-                                (gethash key-name service-keys))
-                       (push (list :rule :service-context-key-read
-                                   :from relative
-                                   :to key-name
-                                   :from-role :context-read
-                                   :to-role :service-key
-                                   :detail
-                                   "service contract context key read outside plugin/kernel compatibility bindings; use CONTEXT-RESOLVE-SERVICE or a domain service helper")
-                             violations)))))))))))
+    (%ensure-source-packages files package-names)
+    (dolist (pathname files)
+      (dolist (form (%read-source-forms pathname))
+        (%walk-source-conses
+         form
+         (lambda (node)
+           (let ((name (%context-key-definition-value node)))
+             (when name
+               (setf (gethash (string-upcase (symbol-name (second node)))
+                              constants)
+                     name)))))))
+    (dolist (pathname files)
+      (let ((relative (enough-namestring pathname root)))
+        (unless (string= (substitute #\/ #\\ (string-downcase relative))
+                         "src/kernel/context.lisp")
+          (dolist (form (%read-source-forms pathname))
+            (%walk-source-conses
+             form
+             (lambda (node)
+               (multiple-value-bind (key-name operation)
+                   (%context-operation-key-name node constants)
+                 (when operation
+                   (cond
+                     ((null key-name)
+                      (push (list :rule :context-key-bypasses-service-registry
+                                  :from relative
+                                  :to nil
+                                  :from-role :context-operation
+                                  :to-role :service-key
+                                  :detail
+                                  (format nil "~A uses a dynamic context key outside kernel/context.lisp; use a reviewed non-service key or the service registry"
+                                          operation))
+                            violations))
+                     ((not (%context-operation-allowed-p key-name))
+                      (push (list :rule :context-key-bypasses-service-registry
+                                  :from relative
+                                  :to key-name
+                                  :from-role :context-operation
+                                  :to-role :service-key
+                                  :detail
+                                  (format nil "~A on non-allowlisted context key ~A; services must resolve through the service registry"
+                                          operation key-name))
+                            violations)))))))))))
     (sort (remove-duplicates violations :test #'equal)
           #'string<
           :key (lambda (violation)
@@ -1062,6 +1069,7 @@ through versioned service contracts.")
                          (getf violation :rule)
                          (or (getf violation :from) "")
                          (or (getf violation :to) ""))))))
+
 
 (defun %script-root ()
   (let ((script (or *load-truename* *compile-file-truename*)))
@@ -1074,8 +1082,8 @@ through versioned service contracts.")
   (format stream "Usage: scripts/check-all-plugin-boundaries.sh [PROJECT_ROOT]~%~
 Checks All-Plugin host/protocol/capability/provider/plugin package boundaries,~%~
 forbidden imports, package cycles, plugin-manifest dependency cycles,~%~
-service contract inventory ownership/implementation boundaries, and service~%~
-context-key compatibility-only reads.~%"))
+service contract inventory ownership/implementation boundaries, and context~%~
+usage outside the reviewed non-service key allowlist.~%"))
 
 (defun main (arguments)
   (cond

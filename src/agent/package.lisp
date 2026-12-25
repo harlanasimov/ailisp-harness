@@ -1,6 +1,7 @@
 (defpackage #:ailh-agent
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:+ailisp-harness-version+
                 #:harness-error
                 #:context
@@ -436,7 +437,6 @@
    #:run-agent
    ;; Agent loop service and core plugin
    #:+agent-loop-service-contract-version+
-   #:+agent-loop-context-key+
    #:agent-loop
    #:default-agent-loop
    #:make-default-agent-loop

@@ -58,7 +58,7 @@
                   (kernel-service-registry kernel) :provider-registry
                   :context context)
                (error () nil)))
-        (context-get context +provider-registry-context-key+ nil))))
+        (context-resolve-service context :provider-registry))))
 
 (defmethod plugin-start ((plugin m21-fake-provider-plugin) context)
   (let* ((provider
@@ -252,9 +252,7 @@
                            :context context)
                         (error () nil)))))
           (if registry
-              (progn
-                (install-provider-registry context registry)
-                (provider-registry-register registry provider :replace t))
+              (provider-registry-register registry provider :replace t)
               (install-provider-registry
                context
                (make-provider-registry :providers (list provider))))))

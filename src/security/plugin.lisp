@@ -100,18 +100,6 @@ RECORD may be a SECURITY-AUDIT-RECORD or an already-normalized proper list."
   (list :record-count (security-audit-service-count service)
         :max-records (security-audit-service-max-records service)))
 
-(defun %security-plugin-install-context (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defclass security-core-plugin (plugin)
   ((manager :initarg :manager :initform nil
             :accessor security-plugin-manager)
@@ -125,9 +113,8 @@ RECORD may be a SECURITY-AUDIT-RECORD or an already-normalized proper list."
 capability-token, and audit services.
 
 The plugin creates or reuses a SECURITY-MANAGER, builds a bounded
-SECURITY-AUDIT-SERVICE and SECURITY-DECISION-PIPELINE, installs the manager
-context binding, and publishes all protected security contracts with
-scope-owned cleanup, health, and diagnostics."))
+SECURITY-AUDIT-SERVICE and SECURITY-DECISION-PIPELINE, and publishes all
+protected security contracts with scope-owned cleanup, health, and diagnostics."))
 
 (defmethod plugin-config-spec ((plugin security-core-plugin))
   (declare (ignore plugin))
@@ -198,16 +185,8 @@ scope-owned cleanup, health, and diagnostics."))
   nil)
 
 (defun %security-core-plugin-manager (plugin context)
+  (declare (ignore context))
   (let ((manager (or (security-plugin-manager plugin)
-                     (let ((existing
-                             (context-get context +security-manager-context-key+ nil)))
-                       (cond
-                         ((null existing) nil)
-                         ((typep existing 'security-manager) existing)
-                         (t (%security-invalid
-                             'invalid-security-policy
-                             (format nil "Context security manager must be a SECURITY-MANAGER, got ~S."
-                                     existing)))))
                      (make-security-manager
                       :name (plugin-config-value plugin :manager-name)))))
     (unless (typep manager 'security-manager)
@@ -234,9 +213,6 @@ scope-owned cleanup, health, and diagnostics."))
     (setf (security-plugin-manager plugin) manager
           (security-plugin-audit-service plugin) audit-service
           (security-plugin-approval-pipeline plugin) pipeline)
-    (%security-plugin-install-context
-     context +security-manager-context-key+ manager
-     "restore security manager context binding")
     (setf (security-plugin-manager-installed-p plugin) t)
     (plugin-provide-service :security-manager
                             :value manager
@@ -301,10 +277,6 @@ scope-owned cleanup, health, and diagnostics."))
   (let ((manager (security-plugin-manager plugin))
         (audit-service (security-plugin-audit-service plugin)))
     (when manager
-      (when (and (security-plugin-manager-installed-p plugin)
-                 (eq (context-get context +security-manager-context-key+ nil)
-                     manager))
-        (context-remove context +security-manager-context-key+))
       (setf (security-plugin-manager-installed-p plugin) nil)
       (diagnostics-emit context :info
                         (format nil "Security core plugin ~S stopped."
@@ -338,9 +310,6 @@ scope-owned cleanup, health, and diagnostics."))
     (if (and manager
              audit-service
              pipeline
-             (or (not (security-plugin-manager-installed-p plugin))
-                 (and (context-has-p context +security-manager-context-key+)
-                      (eq (context-get context +security-manager-context-key+ nil)
-                          manager))))
+             (eq (context-resolve-service context :security-manager) manager))
         :healthy
         :degraded)))

@@ -5,6 +5,9 @@
 (defparameter +skill-service-contract-version+ "1.0"
   "Contract version for the :SKILL-REGISTRY service.")
 
+(defparameter +skill-catalog-service-contract-version+ "1.0"
+  "Contract version for the :SKILL-CATALOG service.")
+
 (defun %skills-plugin-layer-name (base index)
   (if (zerop index)
       base
@@ -70,7 +73,9 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
                  :layers (copy-list layers)
                  :service-contracts
                  (list (list :id :skill-registry
-                             :version +skill-service-contract-version+))
+                             :version +skill-service-contract-version+)
+                       (list :id :skill-catalog
+                             :version +skill-catalog-service-contract-version+))
                  :config
                  (append
                   (when skill-directories-supplied-p
@@ -95,24 +100,14 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
     (plugin-initialize plugin context))
   (let* ((catalog (skills-plugin-catalog plugin))
          (registry (skills-plugin-registry plugin)))
-    (plugin-register-effect
-     (lambda ()
-       (when (eq (context-get context +skill-registry-context-key+ nil)
-                 registry)
-         (context-remove context +skill-registry-context-key+)))
-     :description "remove skill registry from kernel context")
-    (plugin-register-effect
-     (lambda ()
-       (when (eq (context-get context +skill-catalog-context-key+ nil)
-                 catalog)
-         (context-remove context +skill-catalog-context-key+)))
-     :description "remove skill catalog from kernel context")
-    (install-skill-registry context registry)
-    (context-set context +skill-catalog-context-key+ catalog)
     (plugin-provide-service :skill-registry
                             :value registry
                             :scope :singleton
                             :contract-version +skill-service-contract-version+)
+    (plugin-provide-service :skill-catalog
+                            :value catalog
+                            :scope :singleton
+                            :contract-version +skill-catalog-service-contract-version+)
     (diagnostics-emit context :info
                       (format nil "Skills core plugin ~S started." (plugin-id plugin))
                       :data (list :plugin-id (plugin-id plugin)
@@ -126,12 +121,6 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
 (defmethod plugin-stop ((plugin skills-plugin) context)
   (let ((registry (skills-plugin-registry plugin)))
     (when registry
-      (when (eq (context-get context +skill-registry-context-key+ nil)
-                registry)
-        (context-remove context +skill-registry-context-key+))
-      (when (eq (context-get context +skill-catalog-context-key+ nil)
-                (skills-plugin-catalog plugin))
-        (context-remove context +skill-catalog-context-key+))
       (diagnostics-emit context :info
                         (format nil "Skills core plugin ~S stopped." (plugin-id plugin))
                         :data (list :plugin-id (plugin-id plugin)
@@ -149,8 +138,6 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
 (defmethod plugin-health ((plugin skills-plugin) context)
   (let ((registry (skills-plugin-registry plugin)))
     (if (and registry
-             (context-has-p context +skill-registry-context-key+)
-             (eq (context-get context +skill-registry-context-key+ nil)
-                 registry))
+             (eq (context-resolve-service context :skill-registry) registry))
         :healthy
         :degraded)))

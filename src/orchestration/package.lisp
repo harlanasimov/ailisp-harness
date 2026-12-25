@@ -1,6 +1,7 @@
 (defpackage #:ailh-orchestration
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:+ailisp-harness-version+
                 #:harness-error
                 #:context
@@ -285,8 +286,6 @@
    ;; Scheduler and subagent manager core plugins
    #:+orchestration-scheduler-service-contract-version+
    #:+subagent-manager-service-contract-version+
-   #:+orchestration-scheduler-context-key+
-   #:+subagent-manager-context-key+
    #:orchestration-scheduler-core-plugin
    #:make-orchestration-scheduler-core-plugin
    #:subagent-manager-core-plugin

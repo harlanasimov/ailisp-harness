@@ -6,6 +6,7 @@
                 #:context
                 #:context-get
                 #:context-resolve-service
+                #:context-install-service
                 #:context-set
                 #:context-remove
                 #:context-has-p
@@ -213,7 +214,6 @@ decision and constraints, never policy or identity logic.")
    #:security-decision-pipeline-audit-sink
    #:authorize-security-request
    ;; Context injection
-   #:+security-manager-context-key+
    #:install-security-manager
    #:context-security-manager
    #:install-default-security-manager

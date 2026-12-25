@@ -37,12 +37,8 @@
                (is (eq (ailh-kernel:service-registry-resolve
                         services :orchestration-runtime)
                        (runtime-orchestration (headless-profile-runtime loaded))))
-               (context-remove
-                context
-                ailh-orchestration-runtime-protocol:+orchestration-runtime-context-key+)
-               (is (not (context-has-p
-                         context
-                         ailh-orchestration-runtime-protocol:+orchestration-runtime-context-key+)))
+               (is (not (context-has-p context :ailh-orchestration/runtime)))
+               (is (context-service-present-p context :orchestration-runtime))
                (let ((orchestration (control-host-orchestration host))
                      (snapshot (control-host-snapshot host)))
                  (is (not (null (getf orchestration :runtime))))

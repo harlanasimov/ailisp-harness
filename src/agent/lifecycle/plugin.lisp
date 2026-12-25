@@ -8,24 +8,6 @@
 (defparameter +agent-manager-service-contract-version+ "1.0"
   "Contract version for the :AGENT-MANAGER service.")
 
-(defconstant +agent-registry-context-key+ :ailh-agent-lifecycle/agent-registry
-  "Context key under which the core agent registry plugin installs its registry.")
-
-(defconstant +agent-manager-context-key+ :AILH-RUNTIME/AGENT-MANAGER
-  "Context key under which the agent manager core plugin installs its manager.")
-
-(defun %agent-plugin-install-context-binding (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %agent-plugin-resolve-service (context service-id)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -66,9 +48,9 @@
               :accessor %agent-registry-plugin-created-p))
   (:documentation "Core plugin providing the :AGENT-REGISTRY service.
 
-The plugin reuses a supplied or context-installed AGENT-REGISTRY or creates a
-fresh one, publishes the service, installs the context binding with scope-owned
-cleanup, and reports registry counts in diagnostics."))
+The plugin reuses an injected or already-published AGENT-REGISTRY or creates a
+fresh one, publishes the service with scope-owned cleanup, and reports registry
+counts in diagnostics."))
 
 (defun make-agent-registry-core-plugin
     (&key (id :core/agent-registry) (version +ailisp-harness-version+)
@@ -95,27 +77,14 @@ cleanup, and reports registry counts in diagnostics."))
   nil)
 
 (defmethod plugin-start ((plugin agent-registry-core-plugin) context)
-  (let* ((supplied (agent-registry-plugin-registry plugin))
-         (existing (context-get context +agent-registry-context-key+ nil))
-         (registry
-           (or supplied
-               (cond
-                 ((null existing) (make-agent-registry))
-                 ((typep existing 'agent-registry) existing)
-                 (t
-                  (error 'invalid-agent-definition
-                         :reason
-                         (format nil "Context agent registry must be an AGENT-REGISTRY, got ~S."
-                                 existing)))))))
+  (let ((registry (or (agent-registry-plugin-registry plugin)
+                      (make-agent-registry))))
     (unless (typep registry 'agent-registry)
       (error 'invalid-agent-definition
              :reason (format nil "Agent registry plugin requires an AGENT-REGISTRY, got ~S."
                              registry)))
     (setf (agent-registry-plugin-registry plugin) registry
-          (%agent-registry-plugin-created-p plugin) (null existing))
-    (%agent-plugin-install-context-binding
-     context +agent-registry-context-key+ registry
-     "restore agent registry context binding")
+          (%agent-registry-plugin-created-p plugin) t)
     (plugin-provide-service :agent-registry
                             :value registry
                             :scope :singleton
@@ -137,8 +106,6 @@ cleanup, and reports registry counts in diagnostics."))
 (defmethod plugin-stop ((plugin agent-registry-core-plugin) context)
   (let ((registry (agent-registry-plugin-registry plugin)))
     (when registry
-      (when (eq (context-get context +agent-registry-context-key+ nil) registry)
-        (context-remove context +agent-registry-context-key+))
       (diagnostics-emit context :info
                         (format nil "Agent registry core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -158,8 +125,7 @@ cleanup, and reports registry counts in diagnostics."))
   (let ((registry (agent-registry-plugin-registry plugin)))
     (if (and registry
              (typep registry 'agent-registry)
-             (context-has-p context +agent-registry-context-key+)
-             (eq (context-get context +agent-registry-context-key+ nil) registry))
+             (eq (context-resolve-service context :agent-registry) registry))
         :healthy
         :degraded)))
 
@@ -179,7 +145,7 @@ cleanup, and reports registry counts in diagnostics."))
 The plugin requires :AGENT-REGISTRY, :AGENT-LOOP, and :MODEL-GATEWAY, optionally
 resolves :PERSISTENCE-SERVICE, constructs or reuses an AGENT-MANAGER, and
 publishes lifecycle operations (run creation/execution, pause/resume,
-checkpoints, recovery) through the service contract and context binding."))
+checkpoints, recovery) through the service contract."))
 
 (defmethod plugin-config-spec ((plugin agent-manager-core-plugin))
   (declare (ignore plugin))
@@ -254,10 +220,8 @@ checkpoints, recovery) through the service contract and context binding."))
            (when persist-p
              (%agent-plugin-resolve-optional-service
               context :persistence-service)))
-         (existing (context-get context +agent-manager-context-key+ nil))
          (manager
            (or (agent-manager-plugin-manager plugin)
-               (and (typep existing 'agent-manager) existing)
                (make-agent-manager
                 :registry registry
                 :agent-loop loop
@@ -288,11 +252,7 @@ checkpoints, recovery) through the service contract and context binding."))
     (setf (agent-manager-plugin-manager plugin) manager
           (%agent-manager-plugin-registry plugin) registry
           (%agent-manager-plugin-loop plugin) loop
-          (%agent-manager-plugin-created-p plugin)
-          (not (and existing (eq manager existing))))
-    (%agent-plugin-install-context-binding
-     context +agent-manager-context-key+ manager
-     "restore agent manager context binding")
+          (%agent-manager-plugin-created-p plugin) t)
     (plugin-provide-service :agent-manager
                             :value manager
                             :scope :singleton
@@ -315,8 +275,6 @@ checkpoints, recovery) through the service contract and context binding."))
 (defmethod plugin-stop ((plugin agent-manager-core-plugin) context)
   (let ((manager (agent-manager-plugin-manager plugin)))
     (when manager
-      (when (eq (context-get context +agent-manager-context-key+ nil) manager)
-        (context-remove context +agent-manager-context-key+))
       (diagnostics-emit context :info
                         (format nil "Agent manager core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -340,7 +298,6 @@ checkpoints, recovery) through the service contract and context binding."))
   (let ((manager (agent-manager-plugin-manager plugin)))
     (if (and manager
              (typep manager 'agent-manager)
-             (context-has-p context +agent-manager-context-key+)
-             (eq (context-get context +agent-manager-context-key+ nil) manager))
+             (eq (context-resolve-service context :agent-manager) manager))
         :healthy
         :degraded)))

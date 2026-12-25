@@ -171,8 +171,8 @@ explicit tree are discovered from the default per-user plugin store
   :fifo|:priority)`, `:core/subagent-manager` `:config
   (:max-active-subagents N :max-depth N)` (requires the `:agent-loop`
   service and fails closed when it is unavailable), and `:core/orchestration` `:config
-  (:register-tools-p t|nil)`; `:core/skills` also installs the layered catalog
-  at `:ailh-skills/catalog`. Disabling `:core/orchestration-scheduler` is
+  (:register-tools-p t|nil)`; `:core/skills` also publishes the layered catalog as the
+  `:skill-catalog` service. Disabling `:core/orchestration-scheduler` is
   independent; disabling `:core/orchestration` removes the
   `:orchestration-runtime` service and orchestration features are unavailable
   in the composed runtime.

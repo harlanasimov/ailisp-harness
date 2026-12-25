@@ -19,21 +19,6 @@
          (format nil "Could not resolve required orchestration service ~S: ~A"
                  service-id condition))))))
 
-(defun %orchestration-runtime-plugin-install-context-binding
-    (context runtime)
-  (let ((previous (context-get context +orchestration-runtime-context-key+ nil))
-        (previous-present-p
-          (context-has-p context +orchestration-runtime-context-key+)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context +orchestration-runtime-context-key+ previous)
-           (when (eq (context-get context +orchestration-runtime-context-key+ nil)
-                     runtime)
-             (context-remove context +orchestration-runtime-context-key+))))
-     :description "restore orchestration runtime context binding")
-    (context-set context +orchestration-runtime-context-key+ runtime)))
-
 (defun %orchestration-runtime-plugin-contribute-tools
     (runtime registry executor)
   (let ((handlers (%product-handlers runtime))
@@ -90,11 +75,10 @@
   (:documentation "Core plugin providing the :ORCHESTRATION-RUNTIME service.
 
 The plugin requires :TOOL-REGISTRY, :TOOL-EXECUTOR, :SKILL-REGISTRY,
-:WORKFLOW-REGISTRY, and :SUBAGENT-MANAGER, assembles or reuses an
-ORCHESTRATION-RUNTIME, contributes missing orchestration product tools into
-the guarded tool pipeline with rollback effects, publishes the service, and
-installs the :ailh-orchestration/runtime context binding with scope-owned
-cleanup."))
+:SKILL-CATALOG, :WORKFLOW-REGISTRY, and :SUBAGENT-MANAGER, assembles or reuses
+an ORCHESTRATION-RUNTIME, contributes missing orchestration product tools into
+the guarded tool pipeline with rollback effects, and publishes the service with
+scope-owned cleanup."))
 
 (defmethod plugin-config-spec ((plugin orchestration-runtime-core-plugin))
   (declare (ignore plugin))
@@ -128,6 +112,7 @@ cleanup."))
                  '((:id :tool-registry :contract-version "1.0")
                    (:id :tool-executor :contract-version "1.0")
                    (:id :skill-registry :contract-version "1.0")
+                   (:id :skill-catalog :contract-version "1.0")
                    (:id :workflow-registry :contract-version "1.0")
                    (:id :subagent-manager :contract-version "1.0"))
                  :optional-service-injections
@@ -151,20 +136,18 @@ cleanup."))
          (skill-registry
            (%orchestration-runtime-plugin-resolve-service context
                                                           :skill-registry))
-         (skill-catalog (context-skill-catalog context))
+         (skill-catalog
+           (%orchestration-runtime-plugin-resolve-service context
+                                                          :skill-catalog))
          (workflow-registry
            (%orchestration-runtime-plugin-resolve-service context
                                                           :workflow-registry))
          (subagent-manager
            (%orchestration-runtime-plugin-resolve-service context
                                                           :subagent-manager))
-         (existing (let ((value (context-get
-                                 context
-                                 +orchestration-runtime-context-key+ nil)))
-                     (and (orchestration-runtime-p value) value)))
+         (supplied-runtime (orchestration-runtime-plugin-runtime plugin))
          (runtime
-           (or (orchestration-runtime-plugin-runtime plugin)
-               existing
+           (or supplied-runtime
                (make-orchestration-runtime
                 :context context
                 :tool-registry tool-registry
@@ -207,10 +190,9 @@ cleanup."))
                runtime tool-registry tool-executor)))
       (setf (orchestration-runtime-plugin-runtime plugin) runtime
             (%orchestration-runtime-plugin-created-p plugin)
-            (not (and existing (eq runtime existing)))
+            (null supplied-runtime)
             (%orchestration-runtime-plugin-tools-registered-p plugin)
             (not (null contributed-tool-ids)))
-      (%orchestration-runtime-plugin-install-context-binding context runtime)
       (plugin-provide-service :orchestration-runtime
                               :value runtime
                               :scope :singleton
@@ -242,10 +224,6 @@ cleanup."))
 (defmethod plugin-stop ((plugin orchestration-runtime-core-plugin) context)
   (let ((runtime (orchestration-runtime-plugin-runtime plugin)))
     (when runtime
-      (when (eq (context-get context
-                             +orchestration-runtime-context-key+ nil)
-                runtime)
-        (context-remove context +orchestration-runtime-context-key+))
       (diagnostics-emit context :info
                         (format nil "Orchestration runtime core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -267,10 +245,7 @@ cleanup."))
   (let ((runtime (orchestration-runtime-plugin-runtime plugin)))
     (if (and runtime
              (typep runtime 'orchestration-runtime)
-             (context-has-p context
-                            +orchestration-runtime-context-key+)
-             (eq (context-get context
-                              +orchestration-runtime-context-key+ nil)
+             (eq (context-resolve-service context :orchestration-runtime)
                  runtime))
         :healthy
         :degraded)))

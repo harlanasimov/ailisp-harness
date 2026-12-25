@@ -2,9 +2,6 @@
 
 ;;; Model gateway request context and gateway class
 
-(defconstant +model-gateway-context-key+ :ailh-llm/model-gateway
-  "Context key under which an installed MODEL-GATEWAY is stored.")
-
 (defun %gateway-id-string-p (value)
   (and (stringp value)
        (plusp (length value))

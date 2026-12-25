@@ -50,11 +50,9 @@
                   :execution-backend-worktree :execution))
       (is (null (ailh-kernel:service-registry-find services id))
           "service ~S must be unregistered after shutdown" id))
-    (dolist (key (list ailh-security:+security-manager-context-key+
-                       ailh-execution-core:+execution-service-context-key+
-                       ailh-execution-core:+execution-usage-ledger-context-key+))
-      (is (not (context-has-p context key))
-          "context key ~S must be removed after shutdown" key))
+    (dolist (id '(:security-manager :execution-service :execution-usage-ledger))
+      (is (not (context-service-present-p context id))
+          "service ~S must not resolve after shutdown" id))
     ))
 
 (test security-execution-plugin-catalog-config-and-protection
@@ -243,9 +241,7 @@
                        services :execution)))
                (is (typep manager 'ailh-security:security-manager))
                (is (eq manager
-                       (context-get
-                        context
-                        ailh-security:+security-manager-context-key+)))
+                       (context-resolve-service context :security-manager)))
                (dolist (id '(:security-policy :policy-service :policy
                              :capability-service :capability-token))
                  (is (eq manager
@@ -265,9 +261,7 @@
                          audit-service)))
                (is (typep execution-service 'ailh-execution-core:execution-service))
                (is (eq execution-service
-                       (context-get
-                        context
-                        ailh-execution-core:+execution-service-context-key+)))
+                       (context-resolve-service context :execution-service)))
                (is (eq manager
                        (ailh-execution-core:execution-service-security-manager
                         execution-service)))
@@ -275,9 +269,7 @@
                        (ailh-execution-core:execution-service-usage-ledger
                         execution-service)))
                (is (eq ledger
-                       (context-get
-                        context
-                        ailh-execution-core:+execution-usage-ledger-context-key+)))
+                       (context-resolve-service context :execution-usage-ledger)))
                (is (typep execution 'ailh-execution-adapters:advanced-execution))
                (is (eq execution-service
                        (ailh-execution-adapters:advanced-execution-execution-service

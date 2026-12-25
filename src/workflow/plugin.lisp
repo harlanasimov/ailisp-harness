@@ -5,9 +5,6 @@
 (defparameter +workflow-registry-service-contract-version+ "1.0"
   "Contract version for the :WORKFLOW-REGISTRY service.")
 
-(defconstant +workflow-registry-context-key+ :ailh-workflow/registry
-  "Context key under which the core workflow plugin installs its registry.")
-
 (defparameter +workflow-plugin-max-descriptor-bytes+ (* 1024 1024)
   "Maximum size in bytes accepted for one workflow.sexp descriptor.")
 
@@ -178,20 +175,6 @@
              (workflow-registry-remove registry (workflow-id workflow)))
           (workflow-registry-register registry workflow))))))
 
-(defun %workflow-plugin-install-context-binding (context registry)
-  (let ((previous (context-get context +workflow-registry-context-key+ nil))
-        (previous-present-p
-          (context-has-p context +workflow-registry-context-key+)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context +workflow-registry-context-key+ previous)
-           (when (eq (context-get context +workflow-registry-context-key+ nil)
-                     registry)
-             (context-remove context +workflow-registry-context-key+))))
-     :description "restore workflow registry context binding")
-    (context-set context +workflow-registry-context-key+ registry)))
-
 (defclass workflow-registry-core-plugin (plugin)
   ((registry :initarg :registry :initform nil
              :accessor workflow-registry-plugin-registry)
@@ -199,10 +182,9 @@
               :accessor %workflow-registry-plugin-created-p))
   (:documentation "Core plugin providing the :WORKFLOW-REGISTRY service.
 
-The plugin reuses a supplied or context-installed WORKFLOW-REGISTRY, safely
-loads configured workflow descriptor directories, publishes the service,
-installs the context binding with scope-owned cleanup, and reports descriptor
-counts in diagnostics."))
+The plugin reuses an injected or already-published WORKFLOW-REGISTRY, safely
+loads configured workflow descriptor directories, publishes the service with
+scope-owned cleanup, and reports descriptor counts in diagnostics."))
 
 (defmethod plugin-config-spec ((plugin workflow-registry-core-plugin))
   (declare (ignore plugin))
@@ -240,27 +222,17 @@ counts in diagnostics."))
   nil)
 
 (defmethod plugin-start ((plugin workflow-registry-core-plugin) context)
-  (let* ((supplied (workflow-registry-plugin-registry plugin))
-         (existing (context-get context +workflow-registry-context-key+ nil))
-         (directories (or (plugin-config-value plugin :workflow-directories)
+  (let* ((directories (or (plugin-config-value plugin :workflow-directories)
                           '()))
-         (registry
-           (or supplied
-               (cond
-                 ((null existing) (make-workflow-registry))
-                 ((typep existing 'workflow-registry) existing)
-                 (t
-                  (%workflow-plugin-invalid
-                   (format nil "Context workflow registry must be a WORKFLOW-REGISTRY, got ~S."
-                           existing)))))))
+         (registry (or (workflow-registry-plugin-registry plugin)
+                       (make-workflow-registry))))
     (unless (typep registry 'workflow-registry)
       (%workflow-plugin-invalid
        (format nil "Workflow registry plugin requires a WORKFLOW-REGISTRY, got ~S."
                registry)))
     (%workflow-plugin-load-registry directories registry)
     (setf (workflow-registry-plugin-registry plugin) registry
-          (%workflow-registry-plugin-created-p plugin) (null existing))
-    (%workflow-plugin-install-context-binding context registry)
+          (%workflow-registry-plugin-created-p plugin) t)
     (plugin-provide-service :workflow-registry
                             :value registry
                             :scope :singleton
@@ -290,9 +262,6 @@ counts in diagnostics."))
 (defmethod plugin-stop ((plugin workflow-registry-core-plugin) context)
   (let ((registry (workflow-registry-plugin-registry plugin)))
     (when registry
-      (when (eq (context-get context +workflow-registry-context-key+ nil)
-                registry)
-        (context-remove context +workflow-registry-context-key+))
       (diagnostics-emit context :info
                         (format nil "Workflow registry core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -312,8 +281,6 @@ counts in diagnostics."))
   (let ((registry (workflow-registry-plugin-registry plugin)))
     (if (and registry
              (typep registry 'workflow-registry)
-             (context-has-p context +workflow-registry-context-key+)
-             (eq (context-get context +workflow-registry-context-key+ nil)
-                 registry))
+             (eq (context-resolve-service context :workflow-registry) registry))
         :healthy
         :degraded)))

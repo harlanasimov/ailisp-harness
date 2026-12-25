@@ -90,10 +90,6 @@
          (skill-catalog (%runtime-scoped-skill-catalog runtime scope))
          (skill-registry (skill-catalog-registry skill-catalog))
          (tool-registry (%runtime-scoped-tool-registry runtime scope)))
-    (install-prompt-registry context prompt-registry)
-    (install-provider-registry context provider-registry)
-    (install-model-gateway context gateway)
-    (install-skill-registry context skill-registry)
     (let ((registry (scope-service-registry scope)))
       (when registry
         (scope-provide-service scope :prompt-registry

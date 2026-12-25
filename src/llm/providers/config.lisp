@@ -272,9 +272,7 @@ context's diagnostics sink. Returns the installed provider."
     (let* ((provider (make-provider-from-config effective-config))
            (registry
              (multiple-value-bind (existing found-p)
-                 (context-resolve-service
-                  context :provider-registry
-                  :compatibility-key +provider-registry-context-key+)
+                 (context-resolve-service context :provider-registry)
                (cond
                  (found-p existing)
                  ((context-service-registry context)

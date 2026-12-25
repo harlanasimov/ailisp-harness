@@ -217,16 +217,11 @@
                (is (eq agent-loop (ailh-agent-lifecycle:agent-manager-agent-loop
                                    manager)))
                (is (eq agent-loop
-                       (context-get context
-                                    ailh-agent:+agent-loop-context-key+)))
+                       (context-resolve-service context :agent-loop)))
                (is (eq agent-registry
-                       (context-get
-                        context
-                        ailh-agent-lifecycle:+agent-registry-context-key+)))
+                       (context-resolve-service context :agent-registry)))
                (is (eq manager
-                       (context-get
-                        context
-                        ailh-agent-lifecycle:+agent-manager-context-key+)))
+                       (context-resolve-service context :agent-manager)))
                (let ((health (ailh-boot:bootstrap-host-health host)))
                  (is (getf health :ok))
                  (dolist (entry (getf (getf health :kernel-health) :plugins))
@@ -293,9 +288,7 @@
                (kernel-stop-plugin kernel :core/agent-manager)
                (is (null (ailh-kernel:service-registry-find
                           services :agent-manager)))
-               (is (not (context-has-p
-                         context
-                         ailh-agent-lifecycle:+agent-manager-context-key+)))
+               (is (not (context-service-present-p context :agent-manager)))
                (is (not (null (ailh-kernel:service-registry-find
                                services :agent-loop))))
                (is (not (null (ailh-kernel:service-registry-find
@@ -309,10 +302,8 @@
                (setf host nil)
                (dolist (id '(:agent-registry :agent-loop :agent-manager))
                  (is (null (ailh-kernel:service-registry-find services id))))
-               (dolist (key (list ailh-agent:+agent-loop-context-key+
-                                  ailh-agent-lifecycle:+agent-registry-context-key+
-                                  ailh-agent-lifecycle:+agent-manager-context-key+))
-                 (is (not (context-has-p context key))))
+               (dolist (id '(:agent-loop :agent-registry :agent-manager))
+                 (is (not (context-service-present-p context id))))
                ))
         (when runtime (ignore-errors (runtime-close runtime)))
         (agent-shutdown-host host)))))
@@ -434,9 +425,7 @@
                     (services (ailh-kernel:kernel-service-registry kernel)))
                (is (null (ailh-kernel:service-registry-find
                           services :agent-manager)))
-               (is (not (context-has-p
-                         context
-                         ailh-agent-lifecycle:+agent-manager-context-key+)))
+               (is (not (context-service-present-p context :agent-manager)))
                (signals invalid-runtime-config
                  (make-runtime
                   :context context
@@ -464,10 +453,8 @@
                            :workspace-directory (namestring workspace))
                      :base-directory directory
                      :id "agent-loop-required")))
-        ;; A context-installed loop is only an observation binding; the runtime
-        ;; must resolve the :AGENT-LOOP service and fail closed without it.
-        (context-set context ailh-agent:+agent-loop-context-key+
-                     (ailh-agent:make-default-agent-loop))
+        ;; The runtime resolves :AGENT-LOOP from the service registry and
+        ;; fails closed when the service is absent.
         (signals invalid-runtime-config
           (make-runtime
            :context context
@@ -565,9 +552,7 @@
                   (loop-service (service-registry-resolve
                                  services :agent-loop)))
              (is (eq mock-loop loop-service))
-             (is (eq mock-loop (context-get
-                                context
-                                ailh-agent:+agent-loop-context-key+)))
+             (is (eq mock-loop (context-resolve-service context :agent-loop)))
              (setf manager (service-registry-resolve services :agent-manager))
              (is (eq mock-loop (ailh-agent-lifecycle:agent-manager-agent-loop
                                 manager)))
@@ -610,9 +595,7 @@
              (kernel-unload-plugin kernel :core/agent-manager)
              (is (null (ailh-kernel:service-registry-find
                         (kernel-service-registry kernel) :agent-manager)))
-             (is (not (context-has-p
-                       context
-                       ailh-agent-lifecycle:+agent-manager-context-key+)))))
+             (is (not (context-service-present-p context :agent-manager)))))
       (ignore-errors (kernel-stop kernel))
       (ignore-errors (kernel-unload-plugin kernel :core/agent-loop))
       (ignore-errors (kernel-unload-plugin kernel :core/agent-registry))

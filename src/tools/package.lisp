@@ -1,6 +1,7 @@
 (defpackage #:ailh-tools
   (:use #:cl)
   (:import-from #:ailh-kernel
+                #:context-resolve-service
                 #:+ailisp-harness-version+
                 #:context
                 #:context-get
@@ -353,8 +354,6 @@ and execution adapters must not evaluate policy or identity locally.")
    ;; Tool core plugins
    #:+tool-registry-service-contract-version+
    #:+tool-executor-service-contract-version+
-   #:+tool-registry-context-key+
-   #:+tool-executor-context-key+
    #:tool-registry-core-plugin
    #:make-tool-registry-core-plugin
    #:tool-executor-core-plugin

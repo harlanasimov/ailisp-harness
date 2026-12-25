@@ -8,24 +8,6 @@
 (defparameter +lsp-manager-service-contract-version+ "1.0"
   "Contract version for the :LSP-MANAGER service.")
 
-(defconstant +mcp-manager-context-key+ :ailh-integrations/mcp-manager
-  "Context key under which the MCP integration plugin installs its manager.")
-
-(defconstant +lsp-manager-context-key+ :ailh-integrations/lsp-manager
-  "Context key under which the LSP integration plugin installs its manager.")
-
-(defun %integration-plugin-install-context-binding (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %integration-plugin-resolve-service (context service-id condition-maker)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -145,16 +127,11 @@ or rollback. Per-server failures remain isolated in diagnostics."))
             context :tool-executor
             (lambda (reason)
               (error 'invalid-integration-config :reason reason))))
-         (existing (context-get context +mcp-manager-context-key+ nil))
-         (existing (and (typep existing 'mcp-manager) existing))
          (prompt-registry
            (or (mcp-plugin-prompt-registry plugin)
-               (%integration-plugin-optional-service context :prompt-registry)
-               (let ((value (context-get context :prompt-registry nil)))
-                 (and (typep value 'prompt-section-registry) value))))
+               (%integration-plugin-optional-service context :prompt-registry)))
          (manager
            (or (mcp-plugin-manager plugin)
-               existing
                (make-mcp-manager
                 :servers (plugin-config-value plugin :servers)
                 :http-transport (mcp-plugin-http-transport plugin)
@@ -164,7 +141,7 @@ or rollback. Per-server failures remain isolated in diagnostics."))
                 :sampling-handler (mcp-plugin-sampling-handler plugin)
                 :elicitation-handler
                 (mcp-plugin-elicitation-handler plugin))))
-         (created-p (not (and existing (eq manager existing)))))
+         (created-p (null (mcp-plugin-manager plugin))))
     (unless (typep registry 'tool-registry)
       (error 'invalid-integration-config
              :reason (format nil "MCP plugin requires a TOOL-REGISTRY, got ~S."
@@ -184,9 +161,6 @@ or rollback. Per-server failures remain isolated in diagnostics."))
                          :scope (%integration-plugin-root-scope)))
     (setf (mcp-plugin-manager plugin) manager
           (mcp-plugin-created-p plugin) created-p)
-    (%integration-plugin-install-context-binding
-     context +mcp-manager-context-key+ manager
-     "restore MCP manager context binding")
     (plugin-provide-service :mcp-manager
                             :value manager
                             :scope :singleton
@@ -210,8 +184,6 @@ or rollback. Per-server failures remain isolated in diagnostics."))
       (when (mcp-plugin-created-p plugin)
         (ailh-kernel:with-cleanup-errors-ignored
          (mcp-manager-close manager)))
-      (when (eq (context-get context +mcp-manager-context-key+ nil) manager)
-        (context-remove context +mcp-manager-context-key+))
       (diagnostics-emit context :info
                         (format nil "MCP integration core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -230,8 +202,7 @@ or rollback. Per-server failures remain isolated in diagnostics."))
 (defmethod plugin-health ((plugin mcp-core-plugin) context)
   (let ((manager (mcp-plugin-manager plugin)))
     (if (and manager
-             (context-has-p context +mcp-manager-context-key+)
-             (eq (context-get context +mcp-manager-context-key+ nil) manager)
+             (eq (context-resolve-service context :mcp-manager) manager)
              (%integration-plugin-healthy-p manager #'mcp-manager-diagnostics))
         :healthy
         :degraded)))
@@ -295,14 +266,11 @@ permissions) on stop or rollback."))
             context :tool-executor
             (lambda (reason)
               (error 'invalid-integration-config :reason reason))))
-         (existing (context-get context +lsp-manager-context-key+ nil))
-         (existing (and (typep existing 'lsp-manager) existing))
          (manager
            (or (lsp-plugin-manager plugin)
-               existing
                (make-lsp-manager
                 :servers (plugin-config-value plugin :servers))))
-         (created-p (not (and existing (eq manager existing)))))
+         (created-p (null (lsp-plugin-manager plugin))))
     (unless (typep registry 'tool-registry)
       (error 'invalid-integration-config
              :reason (format nil "LSP plugin requires a TOOL-REGISTRY, got ~S."
@@ -322,9 +290,6 @@ permissions) on stop or rollback."))
                          :scope (%integration-plugin-root-scope)))
     (setf (lsp-plugin-manager plugin) manager
           (lsp-plugin-created-p plugin) created-p)
-    (%integration-plugin-install-context-binding
-     context +lsp-manager-context-key+ manager
-     "restore LSP manager context binding")
     (plugin-provide-service :lsp-manager
                             :value manager
                             :scope :singleton
@@ -347,8 +312,6 @@ permissions) on stop or rollback."))
       (when (lsp-plugin-created-p plugin)
         (ailh-kernel:with-cleanup-errors-ignored
          (lsp-manager-close manager)))
-      (when (eq (context-get context +lsp-manager-context-key+ nil) manager)
-        (context-remove context +lsp-manager-context-key+))
       (diagnostics-emit context :info
                         (format nil "LSP integration core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -367,8 +330,7 @@ permissions) on stop or rollback."))
 (defmethod plugin-health ((plugin lsp-core-plugin) context)
   (let ((manager (lsp-plugin-manager plugin)))
     (if (and manager
-             (context-has-p context +lsp-manager-context-key+)
-             (eq (context-get context +lsp-manager-context-key+ nil) manager)
+             (eq (context-resolve-service context :lsp-manager) manager)
              (%integration-plugin-healthy-p manager #'lsp-manager-diagnostics))
         :healthy
         :degraded)))

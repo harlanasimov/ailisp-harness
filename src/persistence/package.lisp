@@ -6,6 +6,7 @@
                 #:context
                 #:context-get
                 #:context-resolve-service
+                #:context-install-service
                 #:context-service-registry
                 #:unknown-service
                 #:context-set
@@ -369,7 +370,6 @@
    #:persistence-service-state-repository
    #:register-state-repository
    #:find-state-repository
-   #:+persistence-service-context-key+
    #:install-persistence-service
    #:context-persistence-service
    ;; Core persistence plugin and storage backend providers

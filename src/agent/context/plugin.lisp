@@ -14,34 +14,6 @@
 (defparameter +context-compaction-service-contract-version+ "1.0"
   "Contract version for the :CONTEXT-COMPACTION and :CONTEXT-SPILL services.")
 
-(defconstant +workspace-instructions-context-key+
-  :ailh-context/workspace-instructions
-  "Context key under which the workspace instruction plugin installs its loader.")
-
-(defconstant +context-budgets-context-key+
-  :ailh-context/context-budgets
-  "Context key under which the context budget plugin installs its registry.")
-
-(defconstant +context-compaction-context-key+
-  :ailh-context/context-compaction
-  "Context key under which the compaction plugin installs its policy.")
-
-(defconstant +context-spill-context-key+
-  :ailh-context/context-spill
-  "Context key under which the compaction plugin installs its spill policy.")
-
-(defun %context-plugin-install-context-binding (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %context-plugin-resolve-service (context service-id condition-maker)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -87,16 +59,8 @@ publishes the service through the kernel contract."))
   nil)
 
 (defmethod plugin-start ((plugin prompt-registry-core-plugin) context)
-  (let* ((supplied (prompt-registry-plugin-registry plugin))
-         (existing (context-get context +prompt-registry-context-key+ nil))
-         (registry
-           (or supplied
-               (cond
-                 ((null existing) (make-prompt-section-registry))
-                 ((typep existing 'prompt-section-registry) existing)
-                 (t (error 'invalid-prompt-registry
-                           :reason (format nil "Context prompt registry must be a PROMPT-SECTION-REGISTRY, got ~S."
-                                           existing)))))))
+  (let ((registry (or (prompt-registry-plugin-registry plugin)
+                      (make-prompt-section-registry))))
     (unless (typep registry 'prompt-section-registry)
       (error 'invalid-prompt-registry
              :reason (format nil "Prompt registry plugin requires a PROMPT-SECTION-REGISTRY, got ~S."
@@ -112,9 +76,6 @@ publishes the service through the kernel contract."))
                (setf (%prompt-registry-scope-slot registry) nil)))
            :description "detach prompt registry root scope"))))
     (setf (prompt-registry-plugin-registry plugin) registry)
-    (%context-plugin-install-context-binding
-     context +prompt-registry-context-key+ registry
-     "restore prompt registry context binding")
     (plugin-provide-service :prompt-registry
                             :value registry
                             :scope :singleton
@@ -134,8 +95,6 @@ publishes the service through the kernel contract."))
 (defmethod plugin-stop ((plugin prompt-registry-core-plugin) context)
   (let ((registry (prompt-registry-plugin-registry plugin)))
     (when registry
-      (when (eq (context-get context +prompt-registry-context-key+ nil) registry)
-        (context-remove context +prompt-registry-context-key+))
       (diagnostics-emit context :info
                         (format nil "Prompt registry core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -152,8 +111,7 @@ publishes the service through the kernel contract."))
 (defmethod plugin-health ((plugin prompt-registry-core-plugin) context)
   (let ((registry (prompt-registry-plugin-registry plugin)))
     (if (and registry
-             (context-has-p context +prompt-registry-context-key+)
-             (eq (context-get context +prompt-registry-context-key+ nil) registry))
+             (eq (context-resolve-service context :prompt-registry) registry))
         :healthy
         :degraded)))
 
@@ -233,9 +191,6 @@ publishes the service through the kernel contract."))
              :reason (format nil "Workspace plugin requires a WORKSPACE-INSTRUCTION-LOADER, got ~S."
                              loader)))
     (setf (workspace-instructions-plugin-loader plugin) loader)
-    (%context-plugin-install-context-binding
-     context +workspace-instructions-context-key+ loader
-     "restore workspace instruction loader context binding")
     (plugin-provide-service :workspace-instructions
                             :value loader
                             :scope :singleton
@@ -259,9 +214,6 @@ publishes the service through the kernel contract."))
 (defmethod plugin-stop ((plugin workspace-instructions-core-plugin) context)
   (let ((loader (workspace-instructions-plugin-loader plugin)))
     (when loader
-      (when (eq (context-get context +workspace-instructions-context-key+ nil)
-                loader)
-        (context-remove context +workspace-instructions-context-key+))
       (diagnostics-emit context :info
                         (format nil "Workspace instructions core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -278,8 +230,7 @@ publishes the service through the kernel contract."))
 (defmethod plugin-health ((plugin workspace-instructions-core-plugin) context)
   (let ((loader (workspace-instructions-plugin-loader plugin)))
     (if (and loader
-             (context-has-p context +workspace-instructions-context-key+)
-             (eq (context-get context +workspace-instructions-context-key+ nil)
+             (eq (context-resolve-service context :workspace-instructions)
                  loader))
         :healthy
         :degraded)))
@@ -356,9 +307,6 @@ publishes the service through the kernel contract."))
              :reason (format nil "Context budgets plugin requires a CONTEXT-BUDGET-REGISTRY, got ~S."
                              registry)))
     (setf (context-budgets-plugin-registry plugin) registry)
-    (%context-plugin-install-context-binding
-     context +context-budgets-context-key+ registry
-     "restore context budget registry context binding")
     (plugin-provide-service :context-budgets
                             :value registry
                             :scope :singleton
@@ -376,9 +324,6 @@ publishes the service through the kernel contract."))
 (defmethod plugin-stop ((plugin context-budgets-core-plugin) context)
   (let ((registry (context-budgets-plugin-registry plugin)))
     (when registry
-      (when (eq (context-get context +context-budgets-context-key+ nil)
-                registry)
-        (context-remove context +context-budgets-context-key+))
       (diagnostics-emit context :info
                         (format nil "Context budgets core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -395,9 +340,7 @@ publishes the service through the kernel contract."))
 (defmethod plugin-health ((plugin context-budgets-core-plugin) context)
   (let ((registry (context-budgets-plugin-registry plugin)))
     (if (and registry
-             (context-has-p context +context-budgets-context-key+)
-             (eq (context-get context +context-budgets-context-key+ nil)
-                 registry))
+             (eq (context-resolve-service context :context-budgets) registry))
         :healthy
         :degraded)))
 
@@ -531,12 +474,6 @@ publishes the service through the kernel contract."))
                              spill)))
     (setf (context-compaction-plugin-policy plugin) policy
           (context-compaction-plugin-spill-policy plugin) spill)
-    (%context-plugin-install-context-binding
-     context +context-compaction-context-key+ policy
-     "restore context compaction policy context binding")
-    (%context-plugin-install-context-binding
-     context +context-spill-context-key+ spill
-     "restore context spill policy context binding")
     (plugin-provide-service :context-compaction
                             :value policy
                             :scope :singleton
@@ -562,12 +499,6 @@ publishes the service through the kernel contract."))
 (defmethod plugin-stop ((plugin context-compaction-core-plugin) context)
   (let ((policy (context-compaction-plugin-policy plugin))
         (spill (context-compaction-plugin-spill-policy plugin)))
-    (when policy
-      (when (eq (context-get context +context-compaction-context-key+ nil) policy)
-        (context-remove context +context-compaction-context-key+)))
-    (when spill
-      (when (eq (context-get context +context-spill-context-key+ nil) spill)
-        (context-remove context +context-spill-context-key+)))
     (when (or policy spill)
       (diagnostics-emit context :info
                         (format nil "Context compaction core plugin ~S stopped."
@@ -589,11 +520,7 @@ publishes the service through the kernel contract."))
   (let ((policy (context-compaction-plugin-policy plugin))
         (spill (context-compaction-plugin-spill-policy plugin)))
     (if (and policy spill
-             (context-has-p context +context-compaction-context-key+)
-             (eq (context-get context +context-compaction-context-key+ nil)
-                 policy)
-             (context-has-p context +context-spill-context-key+)
-             (eq (context-get context +context-spill-context-key+ nil)
-                 spill))
+             (eq (context-resolve-service context :context-compaction) policy)
+             (eq (context-resolve-service context :context-spill) spill))
         :healthy
         :degraded)))

@@ -125,13 +125,12 @@
              (is (eq skills (ailh-skills:context-skill-registry context)))
              (is (typep gateway 'ailh-llm:model-gateway))
              (is (eq gateway
-                     (context-get context ailh-llm:+model-gateway-context-key+)))
+                     (context-resolve-service context :model-gateway)))
              (is (eq gateway (context-model-gateway context)))
              (is (= 3 (length (ailh-llm:model-gateway-middleware gateway))))
              (is (typep providers 'ailh-llm:provider-registry))
              (is (eq providers
-                     (context-get context
-                                  ailh-llm:+provider-registry-context-key+)))
+                     (context-resolve-service context :provider-registry)))
              (is (equal '(:deepseek :openai-compatible)
                         (sort (provider-registry-ids providers)
                               #'string< :key #'symbol-name)))
@@ -157,12 +156,10 @@
                (dolist (id '(:observability-hooks :skill-registry
                              :model-gateway :provider-registry))
                  (is (null (service-registry-find services id)))))
-             (is (not (context-has-p context
-                                     ailh-observability:+observability-service-context-key+)))
-             (is (not (context-has-p context
-                                     ailh-skills::+skill-registry-context-key+)))
-             (is (not (context-has-p context ailh-llm:+model-gateway-context-key+)))
-             (is (not (context-has-p context ailh-llm:+provider-registry-context-key+)))
+             (is (not (context-service-present-p context :observability-hooks)))
+             (is (not (context-service-present-p context :skill-registry)))
+             (is (not (context-service-present-p context :model-gateway)))
+             (is (not (context-service-present-p context :provider-registry)))
              ))
       (when host
         (ignore-errors (ailh-boot:bootstrap-shutdown host))))))

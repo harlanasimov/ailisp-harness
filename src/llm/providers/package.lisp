@@ -173,7 +173,6 @@
                 #:provider-id
                 #:provider-complete
                 #:provider-stream
-                #:+provider-registry-context-key+
                 #:provider-registry
                 #:make-provider-registry
                 #:provider-registry-register

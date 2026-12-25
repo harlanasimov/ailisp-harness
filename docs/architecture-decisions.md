@@ -104,7 +104,7 @@ with `*read-eval* nil`, bounded input/nesting/size, and trailing-data
 rejection. Plugin descriptors validate identity, version bounds, dependencies,
 service contracts, permissions, and required/optional service injections.
 Plugin activation is dependency-ordered and transactional; failure rolls back
-owned scopes, context bindings, effects, service registrations, and resources.
+owned scopes, effects, service registrations, and resources.
 External plugin code is trusted in-process Lisp code; the architecture protects
 contract-level provisioning, not arbitrary Lisp execution.
 
@@ -157,21 +157,26 @@ duplicating policy or storage mechanisms.
 
 ## D11 — Treat the service registry as the single authoritative service source
 
-**Decision.** Service resolution is authoritative through the kernel service
-registry associated with a context. Service-contract context keys are retained
-only as compatibility observation/migration projections for standalone
-contexts and legacy tooling; new code must not read them as the primary
-service lookup. `context-resolve-service` resolves through the bound registry
-and only consults a compatibility key when the context has no registry binding.
-Kernel and runtime contexts are bound to their registry, agent/service scopes
-publish scoped overrides into owned registry overlays, and registry-bound
-contexts fail closed when a required service is absent instead of silently
-falling back to a context key. The All-Plugin boundary guard scans production
-source for direct `context-get`/`context-has-p` reads of service-contract
-context keys and permits them only in plugin lifecycle compatibility bindings
-and kernel context infrastructure.
+**Decision.** Service resolution is authoritative only through the kernel service
+registry associated with a context; service context-key compatibility was
+removed in one pass. Service contracts no longer declare context keys, and
+`context-resolve-service` resolves only through the bound registry, returning
+`(values value found-p)`. `ensure-context-service-registry` creates and binds a
+standalone registry for standalone embedding/test contexts, and
+`context-install-service` installs service values into the authoritative
+registry. Kernel and runtime contexts are bound to their registry, agent and
+service scopes publish scoped overrides into owned registry overlays, and
+missing services fail closed. Context keys remain only for reviewed non-service
+injections (diagnostics, credential provider, runtime pointer, approval/question
+hooks, security governance hooks, browser/computer-use adapters). The All-Plugin
+boundary guard rejects non-`nil` service-contract `:context-key` declarations,
+context operations outside that reviewed allowlist, and dynamic context keys
+outside `src/kernel/context.lisp`.
 
 **Rationale.** A single truth source prevents plugin replacement, scoped
-overrides, and service diagnostics from diverging from the compatibility
-context projection, while preserving standalone embedding and migration paths
-without leaving a hidden primary resolution path.
+overrides, and service diagnostics from diverging across layers. Removing the
+compatibility projection avoids keeping a hidden primary resolution path or an
+ambiguous ownership boundary while the project is still a prototype and can
+adopt the strict All-Plugin contract directly. Standalone contexts obtain an
+explicit standalone registry on demand instead of relying on context-key
+fallbacks.

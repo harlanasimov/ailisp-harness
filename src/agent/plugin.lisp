@@ -5,9 +5,6 @@
 (defparameter +agent-loop-service-contract-version+ "1.0"
   "Contract version for the :AGENT-LOOP service.")
 
-(defconstant +agent-loop-context-key+ :ailh-agent/agent-loop
-  "Context key under which the core agent loop plugin installs its loop service.")
-
 (defclass agent-loop ()
   ()
   (:documentation "Protocol object for an agent turn/tool loop implementation.
@@ -67,9 +64,8 @@ runtime protocol for all protocol-conforming runtimes."))
               :accessor %agent-loop-plugin-created-p))
   (:documentation "Core plugin providing the :AGENT-LOOP service.
 
-The plugin reuses a supplied or context-installed AGENT-LOOP, installs the
-context binding with scope-owned cleanup, publishes the service,
-and validates loop configuration. Replacing this plugin swaps loop behavior for
+The plugin reuses an injected or already-published AGENT-LOOP, publishes the
+service with scope-owned cleanup, and validates loop configuration. Replacing this plugin swaps loop behavior for
 all service-driven consumers."))
 
 (defmethod plugin-config-spec ((plugin agent-loop-core-plugin))
@@ -101,45 +97,21 @@ all service-driven consumers."))
                              :version
                              +agent-loop-service-contract-version+))))
 
-(defun %agent-loop-plugin-install-context-binding (context loop)
-  (let ((previous (context-get context +agent-loop-context-key+ nil))
-        (previous-present-p (context-has-p context +agent-loop-context-key+)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context +agent-loop-context-key+ previous)
-           (when (eq (context-get context +agent-loop-context-key+ nil) loop)
-             (context-remove context +agent-loop-context-key+))))
-     :description "restore agent loop context binding")
-    (context-set context +agent-loop-context-key+ loop)))
-
 (defmethod plugin-initialize ((plugin agent-loop-core-plugin) context)
   (declare (ignore plugin context))
   nil)
 
 (defmethod plugin-start ((plugin agent-loop-core-plugin) context)
-  (let* ((supplied (agent-loop-plugin-loop plugin))
-         (existing (context-get context +agent-loop-context-key+ nil))
-         (loop
-           (or supplied
-               (cond
-                 ((null existing)
-                  (make-default-agent-loop
-                   :default-max-turns
-                   (plugin-config-value plugin :default-max-turns)))
-                 ((typep existing 'agent-loop) existing)
-                 (t
-                  (error 'invalid-agent-configuration
-                         :reason
-                         (format nil "Context agent loop must be an AGENT-LOOP, got ~S."
-                                 existing)))))))
+  (let* ((loop (or (agent-loop-plugin-loop plugin)
+                   (make-default-agent-loop
+                    :default-max-turns
+                    (plugin-config-value plugin :default-max-turns)))))
     (unless (typep loop 'agent-loop)
       (error 'invalid-agent-configuration
              :reason (format nil "Agent loop plugin requires an AGENT-LOOP, got ~S."
                              loop)))
     (setf (agent-loop-plugin-loop plugin) loop
-          (%agent-loop-plugin-created-p plugin) (null existing))
-    (%agent-loop-plugin-install-context-binding context loop)
+          (%agent-loop-plugin-created-p plugin) t)
     (plugin-provide-service :agent-loop
                             :value loop
                             :scope :singleton
@@ -159,8 +131,6 @@ all service-driven consumers."))
 (defmethod plugin-stop ((plugin agent-loop-core-plugin) context)
   (let ((loop (agent-loop-plugin-loop plugin)))
     (when loop
-      (when (eq (context-get context +agent-loop-context-key+ nil) loop)
-        (context-remove context +agent-loop-context-key+))
       (diagnostics-emit context :info
                         (format nil "Agent loop core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -180,7 +150,6 @@ all service-driven consumers."))
   (let ((loop (agent-loop-plugin-loop plugin)))
     (if (and loop
              (typep loop 'agent-loop)
-             (context-has-p context +agent-loop-context-key+)
-             (eq (context-get context +agent-loop-context-key+ nil) loop))
+             (eq (context-resolve-service context :agent-loop) loop))
         :healthy
         :degraded)))

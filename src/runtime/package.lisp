@@ -44,9 +44,7 @@
                 #:agent-manager
                 #:agent-registry
                 #:make-agent-manager
-                #:agent-manager-report
-                #:+agent-registry-context-key+
-                #:+agent-manager-context-key+)
+                #:agent-manager-report)
   (:import-from #:ailh-config
                 #:config-current-error-context
                 #:config-error-reason
@@ -97,7 +95,6 @@
                 #:completion-response-model
                 #:completion-response-finish-reason
                 #:context-provider-registry
-                #:+provider-registry-context-key+
                 #:provider-registry
                 #:provider-registry-find
                 #:provider-registry-ids
@@ -186,10 +183,6 @@
                 #:workspace-instruction-loader-max-file-bytes
                 #:workspace-instruction-loader-max-total-bytes
                 #:workspace-instruction-loader-role
-                #:+workspace-instructions-context-key+
-                #:+context-budgets-context-key+
-                #:+context-compaction-context-key+
-                #:+context-spill-context-key+
                 #:workspace-instruction-loader-last-chain
                 #:sync-workspace-instructions
                 #:workspace-instruction-chain-instructions
@@ -226,7 +219,6 @@
                 #:compaction-policy-max-summary-chars
                 #:compaction-policy-summary-prefix)
   (:import-from #:ailh-orchestration
-                #:+subagent-manager-context-key+
                 #:subagent-manager
                 #:make-subagent-manager
                 #:subagent-manager-list
@@ -246,7 +238,6 @@
                 #:skill-registry
                 #:skill-registry-ids)
   (:import-from #:ailh-workflow
-                #:+workflow-registry-context-key+
                 #:workflow-registry)
   (:import-from #:ailh-orchestration-runtime-protocol
                 #:context-orchestration-runtime
@@ -312,8 +303,6 @@
                 #:lsp-manager-close
                 #:lsp-manager-diagnostics
                 #:lsp-tool-definitions
-                #:+mcp-manager-context-key+
-                #:+lsp-manager-context-key+
                 #:mcp-manager-matches-configs-p
                 #:lsp-manager-matches-configs-p)
   (:import-from #:ailh-security
@@ -424,8 +413,6 @@
    #:runtime-config-artifact-directory
    ;; Runtime assembly
    #:+runtime-context-key+
-   #:+runtime-tool-registry-context-key+
-   #:+runtime-tool-executor-context-key+
    #:context-runtime
    #:context-runtime-tool-registry
    #:context-runtime-tool-executor

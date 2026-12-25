@@ -18,21 +18,6 @@
       (push (make-telemetry-middleware) middleware))
     (nreverse middleware)))
 
-(defun %model-gateway-plugin-install-context
-    (plugin context key value install-function description)
-  "Install VALUE at CONTEXT KEY with plugin-owned cleanup that restores the previous value."
-  (declare (ignore plugin))
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (funcall install-function context value)))
-
 (defclass model-gateway-core-plugin (plugin)
   ((gateway :initarg :gateway :initform nil :accessor model-gateway-plugin-gateway)
    (provider-registry :initarg :provider-registry
@@ -73,6 +58,7 @@ context, and owns cleanup/health/diagnostics."))
 
 (defun make-model-gateway-core-plugin
     (&key (id :core/model-gateway) (version +ailisp-harness-version+)
+          gateway provider-registry
           (name nil name-supplied-p)
           (max-prompt-tokens nil max-prompt-tokens-supplied-p)
           (max-total-tokens nil max-total-tokens-supplied-p)
@@ -87,6 +73,8 @@ context, and owns cleanup/health/diagnostics."))
                  :version version
                  :runtime-min-version +ailisp-harness-version+
                  :manifest-version 1
+                 :gateway gateway
+                 :provider-registry provider-registry
                  :service-contracts
                  (list (list :id :model-gateway
                              :version +model-gateway-service-contract-version+)
@@ -108,32 +96,37 @@ context, and owns cleanup/health/diagnostics."))
                   (when telemetry-middleware-supplied-p
                     (list :telemetry-middleware telemetry-middleware)))))
 
-(defun %model-gateway-plugin-resolve-registry (plugin context)
-  (let ((existing (context-get context +provider-registry-context-key+ nil)))
-    (if (typep existing 'provider-registry)
-        (progn
-          (setf (%model-gateway-plugin-created-provider-registry-p plugin) nil)
-          existing)
-        (let ((registry (make-provider-registry)))
-          (setf (%model-gateway-plugin-created-provider-registry-p plugin) t)
-          (%model-gateway-plugin-install-context
-           plugin context +provider-registry-context-key+ registry
-           #'install-provider-registry
-           "restore provider registry context binding")
-          registry))))
+(defun %model-gateway-plugin-existing-service (context service-id)
+  (let* ((kernel (current-kernel))
+         (registry (and kernel (kernel-service-registry kernel))))
+    (when registry
+      (handler-case
+          (service-registry-resolve registry service-id :context context)
+        (error () nil)))))
 
 (defmethod plugin-initialize ((plugin model-gateway-core-plugin) context)
   (declare (ignore context))
   plugin)
 
 (defmethod plugin-start ((plugin model-gateway-core-plugin) context)
-  (let* ((registry (%model-gateway-plugin-resolve-registry plugin context))
-         (existing-gateway (context-get context +model-gateway-context-key+ nil))
-         (reuse-p (and (typep existing-gateway 'model-gateway)
-                       (not (eq (gateway-state existing-gateway) :closed))))
+  (let* ((supplied-registry
+           (or (model-gateway-plugin-provider-registry plugin)
+               (let ((existing
+                       (%model-gateway-plugin-existing-service
+                        context :provider-registry)))
+                 (and (typep existing 'provider-registry) existing))))
+         (registry (or supplied-registry (make-provider-registry)))
+         (supplied-gateway
+           (or (model-gateway-plugin-gateway plugin)
+               (let ((existing
+                       (%model-gateway-plugin-existing-service
+                        context :model-gateway)))
+                 (and (typep existing 'model-gateway) existing))))
+         (reuse-p (and (typep supplied-gateway 'model-gateway)
+                       (not (eq (gateway-state supplied-gateway) :closed))))
          (gateway
            (if reuse-p
-               existing-gateway
+               supplied-gateway
                (make-model-gateway
                 :name (plugin-config-value plugin :name)
                 :context context
@@ -142,13 +135,10 @@ context, and owns cleanup/health/diagnostics."))
                 :max-prompt-tokens (plugin-config-value plugin :max-prompt-tokens)
                 :max-total-tokens (plugin-config-value plugin :max-total-tokens)
                 :default-timeout (plugin-config-value plugin :default-timeout)))))
-    (unless reuse-p
-      (setf (%model-gateway-plugin-created-gateway-p plugin) t)
-      (%model-gateway-plugin-install-context
-       plugin context +model-gateway-context-key+ gateway
-       #'install-model-gateway
-       "restore model gateway context binding"))
-    (setf (model-gateway-plugin-provider-registry plugin) registry
+    (setf (%model-gateway-plugin-created-gateway-p plugin) (not reuse-p)
+          (%model-gateway-plugin-created-provider-registry-p plugin)
+          (null supplied-registry)
+          (model-gateway-plugin-provider-registry plugin) registry
           (model-gateway-plugin-gateway plugin) gateway)
     (plugin-provide-service :provider-registry
                             :value registry
@@ -210,9 +200,7 @@ context, and owns cleanup/health/diagnostics."))
     (if (and gateway
              registry
              (not (eq (gateway-state gateway) :closed))
-             (context-has-p context +model-gateway-context-key+)
-             (eq (context-get context +model-gateway-context-key+ nil) gateway)
-             (context-has-p context +provider-registry-context-key+)
-             (eq (context-get context +provider-registry-context-key+ nil) registry))
+             (eq (context-resolve-service context :model-gateway) gateway)
+             (eq (context-resolve-service context :provider-registry) registry))
         :healthy
         :degraded)))

@@ -7,6 +7,7 @@
                 #:context
                 #:context-get
                 #:context-resolve-service
+                #:context-install-service
                 #:context-set
                 #:context-remove
                 #:context-has-p
@@ -57,7 +58,7 @@
                 #:make-tool-parameter)
   (:documentation "Skill definitions, registries, selection, layered catalogs, lazy loading, and tool binding.")
   (:export
-   #:+skill-catalog-context-key+ #:context-skill-catalog #:context-skill-registry
+   #:context-skill-catalog #:context-skill-registry #:install-skill-catalog
    #:discover-skill-files #:duplicate-skill #:duplicate-skill-id
    #:inject-skill-catalog #:install-skill-loader #:install-skill-registry #:invalid-skill
    #:invalid-skill-descriptor #:invalid-skill-layer #:invalid-skill-selection #:load-skill-file

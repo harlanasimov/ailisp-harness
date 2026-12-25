@@ -123,7 +123,7 @@
                 #:make-prompt-section-registry #:prompt-registry-for-scope #:prompt-registry-register #:prompt-registry-replace #:prompt-registry-retire #:prompt-registry-find #:prompt-registry-sections
                 #:prompt-registry-scope #:prompt-registry-attach-scope #:prompt-registry-notices #:prompt-registry-clear-notices #:prompt-snapshot-sections #:prompt-snapshot-text
                 #:prompt-snapshot-digest #:prompt-snapshot-notices #:render-prompt-snapshot #:assemble-prompt #:prompt-snapshot-message #:install-prompt-registry
-                #:context-prompt-registry #:+prompt-registry-context-key+ #:workspace-instruction-loader #:workspace-instruction-path #:workspace-instruction-name #:workspace-instruction-content #:workspace-instruction-size #:workspace-instruction-truncated-p
+                #:context-prompt-registry  #:workspace-instruction-loader #:workspace-instruction-path #:workspace-instruction-name #:workspace-instruction-content #:workspace-instruction-size #:workspace-instruction-truncated-p
                 #:workspace-instruction-chain-instructions #:workspace-instruction-chain-truncated-p #:load-workspace-instruction-chain #:make-workspace-instruction-loader #:refresh-workspace-instructions #:record-instruction-chain
                 #:sync-workspace-instructions #:make-context-budget #:context-budget-context-window #:context-budget-output-reserve #:make-context-budget-registry #:context-budget-register
                 #:context-budget-for-model #:context-budget-entries #:make-token-meter #:make-token-meter-for-model #:token-meter-model #:token-meter-budget #:token-meter-anchors
@@ -133,8 +133,6 @@
                 #:compaction-result-event #:compaction-result-pruned-sequences #:compaction-result-summary #:compaction-result-tokens-before #:compaction-result-tokens-after #:compact-region
                 #:prune-tool-results #:compact-if-needed #:request-with-log-messages #:context-overflow-kind #:context-overflow-condition-p
                 #:context-budget-registry #:context-budget-registry-default
-                #:+workspace-instructions-context-key+ #:+context-budgets-context-key+
-                #:+context-compaction-context-key+ #:+context-spill-context-key+
                 #:prompt-registry-core-plugin #:make-prompt-registry-core-plugin
                 #:workspace-instructions-core-plugin #:make-workspace-instructions-core-plugin
                 #:workspace-instruction-loader-root #:workspace-instruction-loader-directory
@@ -146,7 +144,6 @@
                 #:context-governor #:make-context-governor #:context-governor-token-meter
                 #:context-governor-compaction-policy #:context-governor-spill-policy
                 #:context-governor-content-store
-                #:+context-controller-context-key+
                 #:context-core-plugin #:make-context-core-plugin)
   (:import-from #:ailh-control
                 #:make-control-plane #:*control-plane* #:default-control-plane #:install-control-plane #:control-kernel-register #:control-kernel-find
@@ -249,7 +246,7 @@
                 #:unregister-worker #:find-remote-worker #:list-remote-workers #:discover-workers #:make-remote-execution-message #:remote-message-data
                 #:remote-message-execution-id #:remote-message-request-id #:remote-message-correlation-id #:remote-message-timestamp #:remote-message-payload #:remote-auth-context
                 #:validate-remote-execution-message #:remote-execution-payload-digest #:make-function-remote-channel #:make-remote-worker-execution-backend #:remote-backend-active-executions #:invalid-remote-worker
-                #:remote-worker-untrusted #:remote-worker-unavailable #:remote-protocol-error #:+execution-service-context-key+ #:install-execution-service #:context-execution-service)
+                #:remote-worker-untrusted #:remote-worker-unavailable #:remote-protocol-error  #:install-execution-service #:context-execution-service)
   (:import-from #:ailh-integrations
                 #:invalid-integration-config #:mcp-error-server-id #:mcp-transport-error #:mcp-protocol-error #:mcp-negotiation-error #:mcp-json-rpc-error
                 #:mcp-json-rpc-error-code #:mcp-tool-error #:mcp-timeout #:mcp-cancelled #:mcp-authorization-error #:lsp-unknown-server
@@ -349,7 +346,7 @@
                 #:collect-llm-stream #:collect-llm-stream-accumulator #:make-stream-block-assembler #:stream-block-assembler-feed #:stream-block-assembler-blocks #:stream-block-assembler-finish
                 #:make-assistant-stream-accumulator #:assistant-stream-accumulate #:assistant-stream-accumulator-events #:assistant-stream-accumulator-timing #:assistant-stream-accumulator-blocks #:assistant-stream-accumulator-terminal-p
                 #:assistant-stream-accumulator-finish-reason #:assistant-stream-accumulator-usage #:assistant-stream-accumulator-message #:assistant-stream-accumulator-response #:llm-provider #:provider-id
-                #:provider-complete #:provider-stream #:provider-stream-v2 #:+provider-registry-context-key+ #:provider-registry #:make-provider-registry #:provider-registry-for-scope #:provider-registry-register
+                #:provider-complete #:provider-stream #:provider-stream-v2  #:provider-registry #:make-provider-registry #:provider-registry-for-scope #:provider-registry-register
                 #:provider-registry-find #:provider-registry-remove #:provider-registry-providers #:provider-registry-ids #:provider-registry-scope #:provider-registry-attach-scope
                 #:context-provider-registry #:install-provider-registry #:resolve-provider #:retry-policy #:make-retry-policy #:retry-policy-max-attempts
                 #:retry-policy-base-delay #:retry-policy-max-delay #:retry-policy-multiplier #:retry-policy-delay #:call-with-retry #:complete-with-context
@@ -549,7 +546,7 @@
                 #:make-file-reconciliation-service #:record-side-effect-intent #:side-effect-records #:find-side-effect-record
                 #:unresolved-side-effects #:reconcile-side-effect #:reconciliation-decision #:reconcile-external-execution #:persistence-now #:persistence-digest
                 #:call-with-transaction #:commit-state-transition #:make-persistence-service #:persistence-service-event-store #:persistence-service-state-repository #:register-state-repository
-                #:find-state-repository #:+persistence-service-context-key+ #:install-persistence-service #:context-persistence-service #:make-recovery-policy #:recovery-policy-value
+                #:find-state-repository  #:install-persistence-service #:context-persistence-service #:make-recovery-policy #:recovery-policy-value
                 #:default-recovery-policy #:make-recovery-candidate #:recovery-candidate-id #:recovery-candidate-session-id #:recovery-candidate-decision #:recovery-candidate-metadata
                 #:recovery-result-kind #:recovery-result-status #:recovery-result-metadata #:make-recovery-manager #:initialize-recovery-manager #:scan-incomplete-runs
                 #:scan-incomplete-tasks #:scan-incomplete-workflows #:scan-incomplete-approvals #:validate-recovery-candidate #:select-recovery-checkpoint #:restore-agent-run
@@ -588,7 +585,7 @@
                 #:cancellation-token-reason #:make-cancellation-token)
   (:import-from #:ailh-plugin-hello
                 #:+greet-event-type+ #:+greeting-service-contract-version+
-                #:+greeting-service-id+ #:+greeting-service-key+
+                #:+greeting-service-id+
                 #:format-greeting #:greeting-message #:greeting-service
                 #:hello-plugin #:hello-plugin-greeting #:hello-plugin-service
                 #:make-hello-plugin)
@@ -620,7 +617,6 @@
                 #:runtime-reload-mcp #:runtime-reload-lsp #:runtime-reload-skills #:runtime-model-report
                 #:runtime-compaction-policy #:runtime-spill-policy #:runtime-prompt-report
 
-
 )
   (:import-from #:ailh-security
                 #:invalid-security-request #:invalid-security-policy #:invalid-policy-decision #:capability-invalid #:capability-denied #:capability-expired
@@ -634,7 +630,7 @@
                 #:capability-actions #:capability-constraints #:capability-issued-at #:capability-expires-at #:capability-delegation-policy #:capability-parent-id
                 #:capability-revocation-id #:capability-revoked-p #:capability-revocation-reason #:capability-revocation-policy #:capability-metadata #:capability-constraint
                 #:capability-active-p #:register-capability #:issue-capability #:find-capability #:list-capabilities #:revoke-capability
-                #:delegate-capability #:validate-capability #:effective-capabilities #:register-capability-revocation-listener #:unregister-capability-revocation-listener #:+security-manager-context-key+
+                #:delegate-capability #:validate-capability #:effective-capabilities #:register-capability-revocation-listener #:unregister-capability-revocation-listener
                 #:install-security-manager #:context-security-manager #:install-default-security-manager #:security-manager-missing
                 #:security-approval-request #:make-security-approval-request
                 #:security-approval-request-request #:security-approval-request-decision

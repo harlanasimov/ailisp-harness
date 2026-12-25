@@ -326,8 +326,9 @@
     (is (search "execute-with-service" execution-source))
     (is (search "run-code-adapter-execute" run-code-source))
     (is (search "code-execution-error" run-code-source))
-    (is (search "install-security-manager" runtime-source))
-    (is (search "install-execution-service" runtime-source)))
+    (is (search "context-resolve-service" runtime-source))
+    (is (not (search "install-security-manager" runtime-source)))
+    (is (not (search "install-execution-service" runtime-source))))
   (dolist (symbol-name '("EVALUATE-POLICY" "EXPLAIN-POLICY-DECISION"
                          "REGISTER-POLICY" "MAKE-SECURITY-MANAGER"
                          "ISSUE-CAPABILITY" "DELEGATE-CAPABILITY"

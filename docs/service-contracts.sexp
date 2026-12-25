@@ -21,7 +21,7 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/prompt-registry
-   :context-key :prompt-registry
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-context-bridge"
@@ -31,7 +31,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Scope-aware prompt section registry served by the built-in :core/prompt-registry context plugin; runtime context key :prompt-registry.")
+   :notes "Scope-aware prompt section registry served by the built-in :core/prompt-registry context plugin; consumers resolve :prompt-registry through the service registry.")
   (:id :workspace-instructions
    :contract-version "1.0"
    :status :active
@@ -41,7 +41,7 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/workspace-instructions
-   :context-key :ailh-context/workspace-instructions
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-runtime")
@@ -60,7 +60,7 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/context-budgets
-   :context-key :ailh-context/context-budgets
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-context-bridge" "ailh-runtime")
@@ -79,7 +79,7 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/context-compaction
-   :context-key :ailh-context/context-compaction
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-context-bridge" "ailh-runtime")
@@ -98,7 +98,7 @@
    :interface-system "ailh-context"
    :implementation-systems ()
    :provider-plugin :core/context-compaction
-   :context-key :ailh-context/context-spill
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-context-bridge" "ailh-runtime")
@@ -117,7 +117,7 @@
    :interface-system "ailh-content"
    :implementation-systems ()
    :provider-plugin :core/content-store
-   :context-key :ailh-content/content-store
+   :context-key nil
    :required-services (:content-store-backend)
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-builtins" "ailh-context"
@@ -157,7 +157,7 @@
    :interface-system "ailh-content"
    :implementation-systems ()
    :provider-plugin :core/attachment-store
-   :context-key :ailh-content/attachment-store
+   :context-key nil
    :required-services (:attachment-store-backend)
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-builtins" "ailh-context"
@@ -197,7 +197,7 @@
    :interface-system "ailh-security"
    :implementation-systems ()
    :provider-plugin :core/security-manager
-   :context-key :ailh-security/manager
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-execution-core" "ailh-orchestration"
@@ -389,7 +389,7 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ()
    :provider-plugin :core/execution-service
-   :context-key :ailh-execution-core/service
+   :context-key nil
    :required-services (:security-manager :execution-usage-ledger)
    :optional-services (:security-audit)
    :consumer-systems ("ailh-builtins" "ailh-orchestration" "ailh-runtime"
@@ -428,7 +428,7 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ()
    :provider-plugin :core/execution-usage-ledger
-   :context-key :ailh-execution-core/usage-ledger
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -542,7 +542,7 @@
    :interface-system "ailh-tools"
    :implementation-systems ()
    :provider-plugin :core/tool-registry
-   :context-key :ailh-runtime/tool-registry
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
@@ -564,7 +564,7 @@
    :interface-system "ailh-tools"
    :implementation-systems ()
    :provider-plugin :core/tool-executor
-   :context-key :ailh-runtime/tool-executor
+   :context-key nil
    :required-services (:tool-registry :security-manager :execution-service)
    :optional-services ()
    :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
@@ -585,7 +585,7 @@
    :interface-system "ailh-builtins"
    :implementation-systems ()
    :provider-plugin :core/builtin-tools
-   :context-key :ailh-builtins/builtin-tools
+   :context-key nil
    :required-services (:tool-registry :tool-executor
                        :content-store :attachment-store)
    :optional-services (:execution)
@@ -605,7 +605,7 @@
    :interface-system "ailh-integrations"
    :implementation-systems ()
    :provider-plugin :core/mcp
-   :context-key :ailh-integrations/mcp-manager
+   :context-key nil
    :required-services (:tool-registry :tool-executor)
    :optional-services (:prompt-registry)
    :consumer-systems ("ailh-runtime")
@@ -624,7 +624,7 @@
    :interface-system "ailh-integrations"
    :implementation-systems ()
    :provider-plugin :core/lsp
-   :context-key :ailh-integrations/lsp-manager
+   :context-key nil
    :required-services (:tool-registry :tool-executor)
    :optional-services ()
    :consumer-systems ("ailh-runtime")
@@ -643,7 +643,7 @@
    :interface-system "ailh-llm"
    :implementation-systems ("ailh-llm-providers")
    :provider-plugin :core/model-gateway
-   :context-key :ailh-llm/model-gateway
+   :context-key nil
    :required-services ()
    :optional-services (:provider-registry)
    :consumer-systems ("ailh-agent" "ailh-agent-codec" "ailh-agent-lifecycle"
@@ -665,7 +665,7 @@
    :interface-system "ailh-llm"
    :implementation-systems ()
    :provider-plugin :core/model-gateway
-   :context-key :ailh-llm/provider-registry
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-llm-providers"
@@ -685,7 +685,7 @@
    :interface-system "ailh-agent-lifecycle"
    :implementation-systems ()
    :provider-plugin :core/agent-registry
-   :context-key :ailh-agent-lifecycle/agent-registry
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-runtime")
@@ -704,7 +704,7 @@
    :interface-system "ailh-agent"
    :implementation-systems ()
    :provider-plugin :core/agent-loop
-   :context-key :ailh-agent/agent-loop
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration" "ailh-runtime")
@@ -713,7 +713,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Replaceable agent loop service; runtime and subagent manager resolve it through the service registry and invoke agent-loop-build-runtime/agent-loop-run; context key remains an observation binding. Default implementation builds AGENT runtimes and delegates run entry to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
+   :notes "Replaceable agent loop service; runtime and subagent manager resolve it through the service registry and invoke agent-loop-build-runtime/agent-loop-run; context keys are not used. Default implementation builds AGENT runtimes and delegates run entry to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
   (:id :agent-manager
    :contract-version "1.0"
    :status :active
@@ -723,7 +723,7 @@
    :interface-system "ailh-agent-lifecycle"
    :implementation-systems ()
    :provider-plugin :core/agent-manager
-   :context-key :ailh-runtime/agent-manager
+   :context-key nil
    :required-services (:agent-registry :agent-loop :model-gateway :tool-registry :tool-executor)
    :optional-services (:persistence-service)
    :consumer-systems ("ailh-runtime")
@@ -742,7 +742,7 @@
    :interface-system "ailh-agent-protocol"
    :implementation-systems ("ailh-context-bridge")
    :provider-plugin :core/context
-   :context-key :ailh-context/context-controller
+   :context-key nil
    :required-services (:context-budgets :context-compaction
                        :context-spill :content-store)
    :optional-services ()
@@ -762,7 +762,7 @@
    :interface-system "ailh-session"
    :implementation-systems ()
    :provider-plugin :core/session
-   :context-key :ailh-session/service
+   :context-key nil
    :required-services (:session-backend-provider)
    :optional-services (:persistence-service)
    :consumer-systems ("ailh-application" "ailh-control"
@@ -784,7 +784,7 @@
    :interface-system "ailh-session"
    :implementation-systems ()
    :provider-plugin :core/session
-   :context-key :ailh-session/backend
+   :context-key nil
    :required-services (:session-backend-provider)
    :optional-services ()
    :consumer-systems ("ailh-application" "ailh-control"
@@ -825,7 +825,7 @@
    :interface-system "ailh-persistence"
    :implementation-systems ()
    :provider-plugin :core/persistence
-   :context-key :ailh-persistence/service
+   :context-key nil
    :required-services (:persistence-backend-provider)
    :optional-services ()
    :consumer-systems ("ailh-agent-lifecycle" "ailh-application"
@@ -866,7 +866,7 @@
    :interface-system "ailh-observability"
    :implementation-systems ()
    :provider-plugin :core/observability
-   :context-key :ailh-observability/service
+   :context-key nil
    :required-services ()
    :optional-services (:session-persistence)
    :consumer-systems ("ailh-application")
@@ -885,7 +885,7 @@
    :interface-system "ailh-skills"
    :implementation-systems ()
    :provider-plugin :core/skills
-   :context-key :ailh-orchestration/skill-registry
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime"
@@ -895,7 +895,26 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Skill registry/loader contract served by the built-in :core/skills plugin; historical context key is preserved.")
+   :notes "Skill registry/loader contract served by the built-in :core/skills plugin; consumers resolve :skill-registry through the service registry.")
+  (:id :skill-catalog
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category nil
+   :owner-system "ailh-skills"
+   :interface-system "ailh-skills"
+   :implementation-systems ()
+   :provider-plugin :core/skills
+   :context-key nil
+   :required-services ()
+   :optional-services ()
+   :consumer-systems ("ailh-orchestration-runtime")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected nil
+   :permissions ()
+   :notes "Layered skill catalog served by the built-in :core/skills plugin.")
   (:id :workflow-registry
    :contract-version "1.0"
    :status :active
@@ -905,7 +924,7 @@
    :interface-system "ailh-workflow"
    :implementation-systems ()
    :provider-plugin :core/workflow
-   :context-key :ailh-workflow/registry
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime")
@@ -924,7 +943,7 @@
    :interface-system "ailh-orchestration"
    :implementation-systems ()
    :provider-plugin :core/orchestration-scheduler
-   :context-key :ailh-orchestration/scheduler
+   :context-key nil
    :required-services ()
    :optional-services ()
    :consumer-systems ()
@@ -943,7 +962,7 @@
    :interface-system "ailh-orchestration"
    :implementation-systems ()
    :provider-plugin :core/subagent-manager
-   :context-key :ailh-orchestration/subagent-manager
+   :context-key nil
    :required-services (:agent-loop)
    :optional-services (:session-persistence)
    :consumer-systems ("ailh-orchestration-runtime" "ailh-runtime")
@@ -962,9 +981,9 @@
    :interface-system "ailh-orchestration-runtime-protocol"
    :implementation-systems ("ailh-orchestration-runtime")
    :provider-plugin :core/orchestration
-   :context-key :ailh-orchestration/runtime
+   :context-key nil
    :required-services (:tool-registry :tool-executor :skill-registry
-                      :workflow-registry :subagent-manager)
+                      :skill-catalog :workflow-registry :subagent-manager)
    :optional-services (:session-persistence)
    :consumer-systems ("ailh-application" "ailh-control" "ailh-runtime")
    :composition-systems ()
@@ -972,7 +991,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Orchestration product runtime (workflows, jobs, subagents, product tools) served by the built-in :core/orchestration plugin in the core ailh-orchestration-runtime package; consumers depend on ailh-orchestration-runtime-protocol and resolve :orchestration-runtime through the service contract, using the context key only as a compatibility observation fallback.")
+   :notes "Orchestration product runtime (workflows, jobs, subagents, product tools) served by the built-in :core/orchestration plugin in the core ailh-orchestration-runtime package; consumers depend on ailh-orchestration-runtime-protocol and resolve :orchestration-runtime through the service contract, using the authoritative service registry.")
   (:id :host/control-plane
    :contract-version "1.0"
    :status :active

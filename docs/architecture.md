@@ -226,20 +226,23 @@ manager/orchestration runtime, session/persistence, observability hooks, and
 host services.
 
 The **service registry is the single authoritative source** for service
-resolution. Context keys declared in the contract inventory are compatibility
-observation/migration projections only: new code must not use `context-get` or
-`context-has-p` as the primary service lookup. `context-resolve-service`
-resolves through the context's bound service registry and returns
-`(values value found-p)`; it consults a compatibility context key only when
-the context has no bound registry (standalone embedding/test contexts). Kernel
+resolution; service context-key compatibility has been removed. Service
+contracts no longer declare context keys, and `context-get`/`context-has-p`
+must not be used for service lookup. `context-resolve-service` resolves only
+through the context's bound service registry and returns `(values value found-p)`.
+`ensure-context-service-registry` creates and binds a standalone registry for
+standalone embedding/test contexts when needed, and `context-install-service`
+installs a service value into the context's authoritative registry. Kernel
 creation binds a fresh context or adopts an already-bound registry rather than
 replacing it; runtime and scope creation bind contexts to their authoritative
 registries, while temporary agent/service scopes publish scoped overrides into
-an owned registry overlay bound to the scoped context. Missing services on
-registry-bound contexts fail closed instead of silently falling back to
-context keys. The All-Plugin boundary guard rejects direct service context-key
-reads outside plugin lifecycle compatibility bindings (`plugin.lisp`) and
-kernel infrastructure (`src/kernel/`).
+an owned registry overlay bound to the scoped context. Missing services fail
+closed. Context keys remain only for reviewed non-service injections such as
+diagnostics, credential providers, the runtime pointer, approval/question
+hooks, security governance hooks, and browser/computer-use adapters. The
+All-Plugin boundary guard rejects non-`nil` contract `:context-key` fields,
+context operations outside that reviewed non-service allowlist, and dynamic
+context keys outside `src/kernel/context.lisp`.
 
 Protected contracts are registered by the bootstrap host in the kernel and
 enforced on every registration path (including scoped overlays and direct
@@ -518,7 +521,8 @@ runtimes, and creates scoped tool/provider registries through
 `tool-registry-for-scope`/`provider-registry-for-scope` so custom registry
 implementations remain effective. Control hosts resolve
 `:orchestration-runtime` through the host service resolver or a registered
-kernel service registry; the context binding is only a compatibility fallback.
+kernel service registry; the context service registry is the final
+service-only fallback for standalone hosts, with no context-key binding.
 
 ### Security, execution, observability, and persistence boundaries
 

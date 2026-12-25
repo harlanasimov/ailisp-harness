@@ -11,12 +11,6 @@
 (defparameter +session-backend-provider-service-contract-version+ "1.0"
   "Contract version for the :SESSION-BACKEND-PROVIDER service.")
 
-(defconstant +session-backend-context-key+ :ailh-session/backend
-  "Context key under which the core session plugin installs its backend.")
-
-(defconstant +session-service-context-key+ :ailh-session/service
-  "Context key under which the core session plugin installs its service.")
-
 (defun session-backend-kind (backend)
   "Return a keyword describing the storage kind of BACKEND."
   (check-type backend session-backend)
@@ -129,18 +123,6 @@ compatibility validation and recording."
                                          :plugin-composition plugin-composition)
       (session-handle-close handle))))
 
-(defun %session-plugin-install-context (context key value description)
-  (let ((previous (context-get context key nil))
-        (previous-present-p (context-has-p context key)))
-    (plugin-register-effect
-     (lambda ()
-       (if previous-present-p
-           (context-set context key previous)
-           (when (eq (context-get context key nil) value)
-             (context-remove context key))))
-     :description description)
-    (context-set context key value)))
-
 (defun %session-core-resolve-backend (context)
   (let* ((kernel (current-kernel))
          (registry (and kernel (kernel-service-registry kernel))))
@@ -167,9 +149,8 @@ compatibility validation and recording."
   (:documentation "Core session plugin providing :SESSION-PERSISTENCE and :SESSION-BACKEND.
 
 The plugin resolves the active :SESSION-BACKEND-PROVIDER plugin, exposes the
-backend as a protected kernel service/context binding, and publishes a
-SESSION-SERVICE facade covering lifecycle, projection, replay, fork, and
-export operations."))
+backend as a protected kernel service, and publishes a SESSION-SERVICE facade
+covering lifecycle, projection, replay, fork, and export operations."))
 
 (defun make-session-core-plugin
     (&key (id :core/session) (version +ailisp-harness-version+))
@@ -203,12 +184,6 @@ export operations."))
                       (make-session-service :backend backend))))
     (setf (session-plugin-backend plugin) backend
           (session-plugin-service plugin) service)
-    (%session-plugin-install-context
-     context +session-backend-context-key+ backend
-     "restore session backend context binding")
-    (%session-plugin-install-context
-     context +session-service-context-key+ service
-     "restore session service context binding")
     (plugin-provide-service :session-backend
                             :value backend
                             :scope :singleton
@@ -240,10 +215,6 @@ export operations."))
   (let ((backend (session-plugin-backend plugin))
         (service (session-plugin-service plugin)))
     (when (or backend service)
-      (when (eq (context-get context +session-backend-context-key+ nil) backend)
-        (context-remove context +session-backend-context-key+))
-      (when (eq (context-get context +session-service-context-key+ nil) service)
-        (context-remove context +session-service-context-key+))
       (diagnostics-emit context :info
                         (format nil "Session core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -266,8 +237,8 @@ export operations."))
         (service (session-plugin-service plugin)))
     (if (and backend
              service
-             (eq (context-get context +session-backend-context-key+ nil) backend)
-             (eq (context-get context +session-service-context-key+ nil) service))
+             (eq (context-resolve-service context :session-backend) backend)
+             (eq (context-resolve-service context :session-persistence) service))
         :healthy
         :degraded)))
 
