@@ -147,8 +147,10 @@ Important constraints:
   resolves scoped agent-context providers before executor hooks, while control
   hosts install per-agent scoped providers instead of mutating shared
   executors. Scope-less control-host agents receive a dedicated scope/context
-  registry overlay; agents whose existing scope has no service-registry overlay
-  fail closed. `tool-executor-set-approval-hook` and
+  registry overlay via `control-host-ensure-agent-scope`; scoped agents use
+  `make-control-host-agent-scope` before creation. Agents whose existing scope
+  has no service-registry overlay fail closed.
+  `tool-executor-set-approval-hook` and
   `tool-executor-set-question-hook` are standalone/embedding helpers only and
   are rejected by the All-Plugin compliance guard on runtime paths.
   `make-scope` overlays publish scoped services and bind scoped

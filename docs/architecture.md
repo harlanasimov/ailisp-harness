@@ -664,9 +664,11 @@ control layer does not construct agent/tool capability components itself.
 and `:context` collaborators; standalone tests supply fresh collaborators
 explicitly instead of relying on constructor defaults. Control host interaction
 providers are scoped registry services: scope-less agents receive a dedicated
-per-agent scope/context registry overlay, agents with an existing scoped
-registry receive local service overrides, and agents with a scope lacking a
-service registry fail closed without mutating shared executor hooks.
+per-agent scope/context registry overlay via
+`control-host-ensure-agent-scope`, scoped agents are constructed with
+`make-control-host-agent-scope`, agents with an existing scoped registry receive
+local service overrides, and agents with a scope lacking a service registry
+fail closed without mutating shared executor hooks.
 
 ### Reference plugin
 

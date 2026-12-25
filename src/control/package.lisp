@@ -7,6 +7,8 @@
                 #:context-service-registry
                 #:make-service-registry
                 #:make-scope
+                #:scope
+                #:scope-context
                 #:scope-provide-service
                 #:scope-service-registry
                 #:kernel
@@ -389,6 +391,8 @@
    #:control-host-session-resume
    #:control-host-session-delete
    #:control-host-session-query
+   #:make-control-host-agent-scope
+   #:control-host-ensure-agent-scope
    #:control-host-register-agent
    #:control-host-unregister-agent
    #:control-host-create-agent

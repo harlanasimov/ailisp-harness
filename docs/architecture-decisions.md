@@ -399,11 +399,13 @@ guard a concrete boundary for reviewing security-sensitive construction.
 ## D19 — Scope interaction providers and forbid runtime executor hook mutation
 
 **Decision.** Control hosts publish approval and question providers as local
-services in each agent's scoped service-registry overlay. Scope-less standalone
-agents receive a dedicated agent scope/context overlay with a service registry;
-agents whose existing scope has no service-registry overlay fail closed instead
-of falling back to mutating `agent-tool-executor`. Failed provider installation
-is rolled back from the control plane. `tool-executor-set-approval-hook` and
+services in each agent's scoped service-registry overlay. `make-control-host-agent-scope`
+is the public scoped-agent construction helper for a dedicated scope/context
+with a service registry, and `control-host-ensure-agent-scope` attaches one to
+a scope-less agent or returns an existing provider-capable scope. Agents whose
+existing scope has no service-registry overlay fail closed instead of falling
+back to mutating `agent-tool-executor`. Failed provider installation is rolled
+back from the control plane. `tool-executor-set-approval-hook` and
 `tool-executor-set-question-hook` remain exported only as standalone/embedding
 helpers for direct construction and tests; the All-Plugin compliance guard
 rejects calls to them anywhere in production `src/` so runtime paths must use

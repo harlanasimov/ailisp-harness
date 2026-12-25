@@ -875,3 +875,86 @@
         (declare (ignore provider))
         (is (not found-p))))
     (is (null executed))))
+
+(test m16-control-host-agent-scope-construction-helpers
+  (let* ((provider (make-fake-provider :id :fake :responses '("ok")))
+         (context (m16-provider-context provider))
+         (original-approval-hook
+           (make-function-approval-hook
+            (lambda (request)
+              (declare (ignore request))
+              nil)))
+         (original-question-hook
+           (make-function-question-hook
+            (lambda (request)
+              (declare (ignore request))
+              "original-question")))
+         (executor
+           (make-standalone-tool-executor
+            :approval-hook original-approval-hook
+            :question-hook original-question-hook))
+         (host (m16-make-host :provider provider :context context)))
+    (signals invalid-control-request
+      (make-control-host-agent-scope))
+    (let* ((scope (make-control-host-agent-scope
+                   :context context :name :m16-explicit-agent-scope))
+           (registry (scope-service-registry scope))
+           (agent (make-standalone-agent
+                   :context context :scope scope
+                   :provider-id :fake :model "test-model"
+                   :tool-executor executor)))
+      (is (typep scope 'scope))
+      (is (not (null registry)))
+      (is (not (eq context (scope-context scope))))
+      (is (eq scope (agent-scope agent)))
+      (is (eq original-approval-hook
+              (tool-executor-approval-hook executor)))
+      (is (eq original-question-hook
+              (tool-executor-question-hook executor)))
+      (control-host-register-agent host "scoped-helper-agent" agent)
+      (is (typep (context-resolve-service (scope-context scope)
+                                          :tool-approval-provider)
+                 'control-approval-hook))
+      (is (typep (context-resolve-service (scope-context scope)
+                                          :question-provider)
+                 'control-question-hook))
+      (is (eq original-approval-hook
+              (tool-executor-approval-hook executor)))
+      (is (eq original-question-hook
+              (tool-executor-question-hook executor))))
+    (let* ((scope-less-agent
+             (make-standalone-agent
+              :context context
+              :provider-id :fake :model "test-model"
+              :tool-executor executor))
+           (initial-scope (agent-scope scope-less-agent))
+           (attached (control-host-ensure-agent-scope scope-less-agent)))
+      (is (null initial-scope))
+      (is (typep attached 'scope))
+      (is (not (null (scope-service-registry attached))))
+      (is (eq attached (agent-scope scope-less-agent)))
+      (is (ailh-agent:agent-owns-scope-p scope-less-agent))
+      (is (eq attached (control-host-ensure-agent-scope scope-less-agent)))
+      (control-host-register-agent host "scope-less-helper-agent" scope-less-agent)
+      (is (typep (context-resolve-service (scope-context attached)
+                                          :tool-approval-provider)
+                 'control-approval-hook))
+      (is (eq original-approval-hook
+              (tool-executor-approval-hook executor)))
+      (is (eq original-question-hook
+              (tool-executor-question-hook executor))))
+    (let* ((bare-scope (make-scope :name :m16-bare-scope-for-helper-test
+                                   :context context
+                                   :service-registry nil))
+           (bare-agent (make-standalone-agent
+                        :context context :scope bare-scope
+                        :provider-id :fake :model "test-model"
+                        :tool-executor executor)))
+      (is (null (scope-service-registry bare-scope)))
+      (signals invalid-control-request
+        (control-host-ensure-agent-scope bare-agent))
+      (is (eq bare-scope (agent-scope bare-agent)))
+      (is (eq original-approval-hook
+              (tool-executor-approval-hook executor)))
+      (is (eq original-question-hook
+              (tool-executor-question-hook executor))))))

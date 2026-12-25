@@ -96,38 +96,76 @@
    :turn-stopping (lambda (info)
                     (%control-agent-turn-stopping-hook host agent-id info))))
 
+(defun make-control-host-agent-scope
+    (&key context parent (name :control-host-agent-provider))
+  "Create and return a dedicated control-host agent scope with a service registry.
+
+CONTEXT is the base context to child; when omitted, PARENT scope's context is
+used. The returned scope owns its child context and service-registry overlay so
+disposing the attached agent or scope releases both. Use this helper when
+constructing a scoped agent (pass it as :SCOPE) instead of creating a bare scope
+without a service registry."
+  (when parent
+    (unless (typep parent 'scope)
+      (error 'invalid-control-request
+             :reason (format nil "Agent scope :PARENT must be a live SCOPE, got ~S."
+                             parent))))
+  (let ((base-context (or context
+                          (and parent (scope-context parent)))))
+    (unless (typep base-context 'context)
+      (error 'invalid-control-request
+             :reason "MAKE-CONTROL-HOST-AGENT-SCOPE requires :CONTEXT or a :PARENT scope with a context."))
+    (let* ((parent-registry
+             (or (and parent (scope-service-registry parent))
+                 (context-service-registry base-context)
+                 (make-service-registry)))
+           (registry (make-service-registry :parent parent-registry))
+           (child-context (context-child base-context))
+           (scope (make-scope
+                   :parent parent
+                   :name name
+                   :context child-context
+                   :service-registry registry
+                   :dispose-context-p t
+                   :dispose-service-registry-p t)))
+      scope)))
+
+(defun control-host-ensure-agent-scope
+    (agent &key (name :control-host-agent-provider))
+  "Return AGENT's provider-capable scope, attaching one when AGENT is scope-less.
+
+If AGENT already has a scope with a service registry, that scope is returned.
+If AGENT has a bare scope without a service registry, signals
+INVALID-CONTROL-REQUEST; construct scoped agents with
+MAKE-CONTROL-HOST-AGENT-SCOPE so control-host registration can install
+approval/question provider overrides without shared executor mutation."
+  (check-type agent agent)
+  (let* ((scope (agent-scope agent))
+         (registry (and scope (scope-service-registry scope))))
+    (cond
+      ((and scope registry)
+       scope)
+      (scope
+       (error 'invalid-control-request
+              :reason "AGENT already has a scope without a service registry overlay; construct scoped agents with MAKE-CONTROL-HOST-AGENT-SCOPE before control-host registration."))
+      (t
+       (let ((new-scope
+               (make-control-host-agent-scope
+                :context (agent-context agent) :name name)))
+         (agent-attach-scope agent new-scope :owns-scope-p t)
+         new-scope)))))
+
 (defun %control-host-install-agent-providers (host agent &key (approval-p t)
                                                         (question-p t))
   "Install control host approval/question providers on AGENT's scoped registry.
 
 Returns true when scoped provider services were installed. Scope-less agents
-receive a dedicated agent scope/context service-registry overlay. Agents that
-already have a scope without a service-registry overlay fail closed; runtime
-paths never mutate a shared tool executor's approval/question hooks."
+receive a dedicated agent scope/context service-registry overlay via
+CONTROL-HOST-ENSURE-AGENT-SCOPE. Agents that already have a scope without a
+service-registry overlay fail closed; runtime paths never mutate a shared tool
+executor's approval/question hooks."
   (when (or approval-p question-p)
-    (let* ((existing-scope (agent-scope agent))
-           (registry (and existing-scope (scope-service-registry existing-scope)))
-           (scope existing-scope))
-      (cond
-        ((null existing-scope)
-         (let* ((base-context (agent-context agent))
-                (scope-context (context-child base-context))
-                (new-registry
-                  (make-service-registry
-                   :parent (or (context-service-registry base-context)
-                               (make-service-registry))))
-                (new-scope
-                  (make-scope
-                   :name :control-host-agent-provider
-                   :context scope-context
-                   :service-registry new-registry
-                   :dispose-context-p t
-                   :dispose-service-registry-p t)))
-           (agent-attach-scope agent new-scope :owns-scope-p t)
-           (setf scope new-scope)))
-        ((null registry)
-         (error 'invalid-control-request
-                :reason "Control host agent interaction providers require a scoped service registry overlay; refusing to mutate a shared tool executor for an agent whose scope has no service registry.")))
+    (let ((scope (control-host-ensure-agent-scope agent)))
       (when approval-p
         (scope-provide-service
          scope :tool-approval-provider

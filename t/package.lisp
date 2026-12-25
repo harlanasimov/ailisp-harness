@@ -159,7 +159,8 @@
                 #:control-host-session-backend #:control-host-capabilities #:control-host-register-human-command #:control-host-dispatch-human-command #:control-host-snapshot #:control-host-current-cursor
                 #:control-host-follow #:control-host-subscribe #:control-subscription-cursor #:control-subscription-poll #:control-subscription-close #:control-host-dispatch
                 #:control-host-request #:control-host-call #:control-host-result #:control-host-session-summaries #:control-host-session-detail #:control-host-session-projection
-                #:control-host-plugin-composition #:control-host-session-create #:control-host-orchestration #:control-host-reload-skills #:control-host-session-resume #:control-host-session-query #:control-host-register-agent
+                #:control-host-plugin-composition #:control-host-session-create #:control-host-orchestration #:control-host-reload-skills #:control-host-session-resume #:control-host-session-query
+                #:make-control-host-agent-scope #:control-host-ensure-agent-scope #:control-host-register-agent
                 #:control-host-unregister-agent #:control-host-create-agent #:control-host-start-agent-prompt #:control-host-prompt #:control-host-wait-for-run #:control-host-cancel-agent
                 #:control-host-approvals #:control-host-questions #:control-host-ask-question #:control-host-answer-question #:control-host-wait-for-question #:control-host-cancel-subagent #:make-human-command-registry
                 #:register-human-command #:human-command-names #:parse-human-command #:dispatch-human-command #:control-serve-stream #:start-control-socket-server
