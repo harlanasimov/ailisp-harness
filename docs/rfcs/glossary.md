@@ -49,15 +49,14 @@ Primary sources: RFC-0001, RFC-0004, RFC-0008, RFC-0010.
 | **SBCL** | Primary target Common Lisp implementation. | RFC-0001 |
 | **Lisp-native** | Using Common Lisp capabilities (CLOS, generic functions, macros, conditions/restarts, MOP, REPL) as first-class architectural building blocks. | RFC-0001 |
 | **Runtime** | The managed execution environment that owns configuration, services, components, resources, and lifecycle. | RFC-0001 |
-| **Runtime Kernel** | The minimal, capability-free core providing runtime context, service container, DI, events, effects, introspection, lifecycle, and loading; it does not know agents, model providers, tools, sessions, or workflows. | RFC-0001 |
+| **Runtime Kernel** | The minimal, capability-free core providing contexts, the service registry, DI, events, effects, introspection, lifecycle, and loading; it does not know agents, model providers, tools, sessions, or workflows. | RFC-0001 |
 | **Kernel** | Shorthand for Runtime Kernel. | RFC-0001, RFC-0014 |
 | **Bootstrap Host** | Capability-free non-plugin host (`ailh-boot`) that creates the kernel/context/plugin catalog, resolves profiles/bundles/patches, boots and shuts down the plugin tree, and launches UI/protocol modes. | RFC-0001, RFC-0004 |
 | **All-Plugin Architecture** | Runtime composition model in which every replaceable product capability is provided by a built-in core plugin or extension plugin in a service-driven plugin tree, while only the bootstrap host, kernel/platform/foundation, and protocol libraries remain non-plugin. | RFC-0001, RFC-0004 |
-| **Runtime Context** | The root container and dependency-injection boundary for runtime-managed resources and services. | RFC-0001 |
-| **Context** | An explicit container for execution data or dependencies; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. | RFC-0001, RFC-0002, RFC-0003 |
-| **Service Container** | Runtime component that registers, resolves, and manages named services. | RFC-0001 |
-| **Service Registry** | Registry of named service bindings; also used for plugin-provided services. | RFC-0001, RFC-0004 |
-| **Dependency Injection (DI)** | Explicitly supplying dependencies through Runtime Context instead of global mutable state. | RFC-0001 |
+| **Runtime Context** | A scoped dependency-injection context owned by the kernel or a plugin/agent scope, bound to the authoritative service registry or a scoped registry overlay; it does not store services as context keys. | RFC-0001 |
+| **Context** | An explicit scoped container for execution data or dependency injection; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. Service resolution uses the bound service registry. | RFC-0001, RFC-0002, RFC-0003 |
+| **Service Registry** | Authoritative registry of versioned service definitions with dependency injection, scoped parent/child overlays, and protected-contract enforcement; contexts bind to it rather than storing services under context keys. | RFC-0001, RFC-0004 |
+| **Dependency Injection (DI)** | Explicitly supplying dependencies through plugins, injected constructors, and scoped contexts/service registries instead of global mutable state. | RFC-0001 |
 | **Effect** | A runtime-registered resource or side effect with an explicit owner and reverse-order cleanup; keep `Effect` for kernel-managed objects and use `Side Effect` for external mutations. | RFC-0001 |
 | **Scope** | An ownership or access boundary for resources, memory, plugins, capabilities, or execution; use "range" only for a general range or extent. | RFC-0001, RFC-0004, RFC-0007, RFC-0017 |
 | **Lifecycle** | An explicit set of states, transitions, hooks, and cleanup rules for a runtime-managed component. | RFC-0001, RFC-0004, RFC-0010, RFC-0012 |
@@ -101,7 +100,7 @@ Primary sources: RFC-0002.
 | **Provider** | A model or API implementation behind a Provider Adapter; use Provider consistently in RFC prose. | RFC-0002 |
 | **Model Provider** | A provider of an LLM or inference endpoint. | RFC-0002 |
 | **Provider Adapter** | Component translating between canonical Message IR and a provider-specific wire protocol. | RFC-0002 |
-| **Provider Registry** | Runtime-context-scoped registry of provider instances and selection metadata. | RFC-0002 |
+| **Provider Registry** | Registry of provider instances and selection metadata provided through the `:provider-registry` service contract, with scoped overlays. | RFC-0002 |
 | **Model Capability / Provider Capability** | Normalized model features and limits vs adapter/provider-level feature support. | RFC-0002 |
 | **Model Router** | Component selecting a provider/model using routing policy and capability requirements. | RFC-0002 |
 | **Routing Policy** | Rules governing model selection, capability matching, and fallback. | RFC-0002 |

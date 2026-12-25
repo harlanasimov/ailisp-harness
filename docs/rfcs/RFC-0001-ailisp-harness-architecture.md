@@ -242,7 +242,7 @@ architecture.
 |     Kernel, Platform, Foundation & Protocol Libraries      |
 |                       (non-plugin)                         |
 |                                                            |
-| Runtime Context | Service Container | Events | Effects      |
+| Runtime Context | Service Registry  | Events | Effects      |
 | Plugin Lifecycle | Service Contracts | Shared Primitives    |
 +------------------------------------------------------------+
                             |
@@ -296,7 +296,7 @@ Responsibilities:
 
 - Layered profile/bundle/patch composition and plugin-tree boot/shutdown.
 - Runtime Context.
-- Service Container and service-driven plugin lifecycle.
+- Service Registry and service-driven plugin lifecycle.
 - Event Bus.
 - Effect Management.
 - Dependency Resolution and Runtime Introspection.
@@ -362,137 +362,146 @@ kernel/
 
 ## 5.2 Runtime Context
 
-Runtime Context is the root container for all runtime-managed resources.
+A Runtime Context is a scoped dependency-injection context owned by the kernel
+or by a plugin/agent scope. It is not a service container: services are
+published as versioned definitions in the kernel service registry, and each
+context is bound to the authoritative registry or to a scoped registry overlay.
 
 It provides:
 
-- Service Registry.
-- Plugin Registry.
-- Event Bus.
-- Effect Registry.
-- Runtime Configuration.
-- Lifecycle State.
-- Runtime Metadata.
+- Scoped dependency-injection entries and a parent/child context chain.
+- An authoritative service registry binding for service resolution.
+- Kernel-managed Plugin Registry, Event Bus, Effect Registry, Runtime
+  Configuration, Lifecycle State, and Runtime Metadata.
 
 ### CLOS Definition
 
+Conceptual shape:
+
 ```lisp
-(defclass runtime-context ()
-  ((id
-    :initarg :id
-    :reader context-id)
+(defclass context ()
+  ((parent
+    :initarg :parent
+    :initform nil
+    :reader context-parent)
 
-   (services
-    :initform (make-hash-table :test #'equal)
-    :reader context-services)
+   (children
+    :initform nil
+    :reader context-children)
 
-   (plugins
-    :initform (make-hash-table :test #'equal)
-    :reader context-plugins)
+   (service-registry
+    :initarg :service-registry
+    :initform nil
+    :reader context-service-registry)
 
-   (event-bus
-    :initarg :event-bus
-    :accessor context-event-bus)
-
-   (effect-registry
-    :initarg :effect-registry
-    :accessor context-effect-registry)
-
-   (configuration
-    :initarg :configuration
-    :accessor context-configuration)
-
-   (state
-    :initform :created
-    :accessor context-state)
-
-   (lock
-    :initform (bt:make-lock "runtime-context")
-    :reader context-lock)))
+   (disposed-p
+    :initform nil
+    :reader context-disposed-p)))
 ```
 
 ### Kernel API
 
 ```lisp
-(defgeneric initialize-context (context))
+(make-context &key parent)
 
-(defgeneric start-context (context))
+(context-child parent)
 
-(defgeneric stop-context (context))
+(context-bind-service-registry context registry)
 
-(defgeneric dispose-context (context))
+(context-service-registry context)
 
-(defgeneric context-state-of (context))
+(ensure-context-service-registry context)
 
-(defgeneric context-lookup (context key))
+(context-install-service context service-id value
+                         &key contract-version owner)
+
+(context-resolve-service context service-id)
 ```
 
-Public convenience functions:
+`context-resolve-service` resolves only through the context's bound service
+registry and returns `(values value found-p)`. Contexts without a bound
+registry resolve nothing; there is no context-key fallback.
 
-```lisp
-(make-runtime-context &key id configuration)
+Direct context-key helpers (`context-set`, `context-get`, `context-has-p`,
+`context-remove`, `context-keys`) are not a service-resolution mechanism.
+Service consumers MUST use `context-resolve-service` or a domain helper;
+context-key operations remain only for reviewed infrastructure entries (the
+kernel diagnostics sink). Direct operations on the diagnostics key are
+restricted to the diagnostics implementation.
 
-(start-runtime context)
-
-(stop-runtime context)
-
-(dispose-runtime context)
-
-(current-runtime)
-
-(with-runtime (context) &body body)
-```
+Kernel lifecycle is explicit: `kernel-start` activates the composed plugin
+tree and `kernel-stop` stops it. Host/application code that needs a runtime
+resolves the `:host/runtime` service through the bootstrap host's service
+registry; there is no global runtime pointer stored under a context key.
 
 ### Dynamic Runtime Binding
 
-The Kernel MAY expose:
+Runtime and context values MUST NOT be stored as implicit global dynamic
+pointers. Code receives the required context or runtime explicitly, or resolves
+`:host/runtime` through the host service registry.
 
-```lisp
-(defvar *runtime-context* nil)
-```
+Dynamic bindings MUST NOT be assumed to propagate automatically across threads
+or processes. Background tasks MUST explicitly capture and restore the required
+context or runtime.
 
-Dynamic bindings MUST NOT be assumed to propagate automatically across threads or processes.
+## 5.3 Service Registry
 
-Background tasks MUST explicitly capture and restore the required Runtime Context.
-
-## 5.3 Service Container
-
-Services are named runtime dependencies.
+Services are versioned runtime dependencies published by plugins through the
+kernel service registry. The registry is the single authoritative source for
+service resolution; contexts bind to the registry rather than storing services
+under context keys.
 
 ### API
 
 ```lisp
-(register-service context name service
-                  &key replace-p metadata)
+(make-service-registry &key parent)
 
-(resolve-service context name)
+(service-registry-register registry service-id
+                           &key dependencies inject factory value
+                                scope owner contract-version)
 
-(find-service context name)
+(service-registry-find registry service-id)
 
-(unregister-service context name)
+(service-registry-resolve registry service-id &key context)
 
-(list-services context)
+(service-registry-unregister registry service-id)
+
+(service-registry-ids registry &key include-inherited)
+
+(context-bind-service-registry context registry)
+
+(ensure-context-service-registry context)
+
+(context-install-service context service-id value
+                         &key contract-version owner)
+
+(context-resolve-service context service-id)
 ```
 
-### Generic Functions
+### Service Ownership
 
-```lisp
-(defgeneric service-start (service context))
-
-(defgeneric service-stop (service context))
-
-(defgeneric service-health (service context))
-```
+Service definitions declare dependencies, an injection map, a factory or
+constant value, a resolution scope (`:singleton` or `:transient`), an owner,
+and a contract version. Plugins publish services during their lifecycle
+through `plugin-provide-service` or `service-registry-register`, with
+registration cleanup owned by the plugin scope effect. Service providers are
+managed by plugin lifecycle and health; services do not have a separate
+start/stop/health lifecycle.
 
 ### Requirements
 
-1. Service names MUST be unique within a Runtime Context.
-2. Duplicate registration MUST fail unless replacement is explicitly authorized.
-3. Service resolution MUST return the registered object.
-4. Service dependencies MUST be validated.
-5. Service replacement MUST NOT silently invalidate active consumers.
-6. Services MUST declare lifecycle ownership.
-7. Service cleanup MUST be idempotent.
+1. Service IDs MUST be unique in the effective registry unless replacement or
+   local overlay semantics explicitly authorize an override.
+2. Duplicate local registration MUST fail unless replacement is explicitly
+   authorized.
+3. Service resolution MUST return the resolved service object; missing
+   required services MUST fail closed.
+4. Service dependencies MUST be validated and cycles MUST be rejected.
+5. A child registry overlay MUST shadow parent definitions without mutating the
+   parent; removing a local override restores parent resolution.
+6. Services MUST declare lifecycle ownership and cleanup MUST be idempotent.
+7. Protected service contracts MUST enforce contract version, permissions, and
+   trust authorization on every registration path, including scoped overlays.
 
 ## 5.4 Dependency Injection
 
@@ -511,12 +520,15 @@ A service MAY declare dependencies:
     :reader market-http-client)))
 ```
 
-A plugin MAY declare:
+A plugin descriptor declares service dependencies and injection mappings:
 
 ```lisp
-(:depends-on
-  :database
-  :http-client)
+(:required-service-injections
+ ((:id :database :contract-version "1.0")
+  (:id :http-client :contract-version "1.0")))
+
+(:optional-service-injections
+ ((:id :observability-hooks)))
 ```
 
 The Dependency Resolver MUST:
@@ -524,11 +536,13 @@ The Dependency Resolver MUST:
 1. Build a dependency graph.
 2. Detect missing dependencies.
 3. Detect cycles.
-4. Calculate initialization order.
-5. Calculate reverse shutdown order.
-6. Reject unresolved mandatory dependencies.
+4. Verify service contract versions and compatibility.
+5. Calculate initialization order.
+6. Calculate reverse shutdown order.
+7. Reject unresolved mandatory dependencies.
 
-Optional dependencies MAY be declared separately.
+Optional service injections MUST NOT fail startup when absent; missing required
+injections MUST fail closed in profile-composed runtimes.
 
 ## 5.5 Effect Management
 
@@ -546,35 +560,45 @@ Examples:
 ### CLOS Definition
 
 ```lisp
-(defclass runtime-effect ()
-  ((id
-    :initarg :id
-    :reader effect-id)
+(defclass effect ()
+  ((description
+    :initarg :description
+    :reader effect-description)
 
    (owner
     :initarg :owner
     :reader effect-owner)
 
-   (cleanup
-    :initarg :cleanup
-    :reader effect-cleanup)
+   (disposed-p
+    :initform nil
+    :reader effect-disposed-p)
 
-   (state
-    :initform :active
-    :accessor effect-state)))
+   (failed-p
+    :initform nil
+    :reader effect-failed-p)
+
+   (condition
+    :initarg :condition
+    :initform nil
+    :accessor effect-condition)))
 ```
 
 ### API
 
 ```lisp
-(register-effect context owner cleanup-function)
+(make-effect cleanup-function &key description owner)
 
-(dispose-effect context effect-id)
+(scope-add-effect scope effect)
 
-(dispose-effects context owner)
+(effect-dispose effect)
 
-(list-effects context owner)
+(dispose-effects effects)
+
+(plugin-register-effect cleanup-function &key description)
 ```
+
+`plugin-register-effect` attaches a cleanup effect to the current plugin scope.
+Cleanup ordering and disposal are owned by the scope.
 
 Requirements:
 
@@ -654,9 +678,9 @@ It MAY provide:
 ## 6.2 Plugin Lifecycle Generic Functions
 
 ```lisp
-(defgeneric plugin-resolve (plugin context))
+(defgeneric plugin-resolve (plugin resolver))
 
-(defgeneric plugin-install (plugin context))
+(defgeneric plugin-install-resources (plugin context))
 
 (defgeneric plugin-initialize (plugin context))
 
@@ -2537,7 +2561,7 @@ Implement:
 
 ```text
 Runtime Context
-Service Container
+Service Registry
 Dependency Resolver
 Plugin Manager
 Lifecycle Manager
@@ -2655,7 +2679,7 @@ The following decisions are binding for v0.1 unless superseded by a later RFC.
 | ADR-001 | SBCL is the primary implementation | Accepted |
 | ADR-002 | CLOS is the native Runtime object model | Accepted |
 | ADR-003 | Initial deployment is an in-process Modular Monolith; runtime composition is All-Plugin | Accepted |
-| ADR-004 | Runtime Context is the resource ownership boundary | Accepted |
+| ADR-004 | Kernel scopes and contexts define resource ownership boundaries | Accepted |
 | ADR-005 | Plugins use explicit lifecycle protocols | Accepted |
 | ADR-006 | Effects are registered and explicitly disposed | Accepted |
 | ADR-007 | Event Bus is independent of persistent Event Log | Accepted |

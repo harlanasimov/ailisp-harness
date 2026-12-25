@@ -650,7 +650,7 @@ Dynamic variables MUST use surrounding asterisks.
 Examples:
 
 ```lisp
-*current-runtime*
+*current-session*
 *current-agent*
 *request-context*
 ```

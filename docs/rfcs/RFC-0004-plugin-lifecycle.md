@@ -614,20 +614,35 @@ Each plugin has an independent resource Scope.
 An Effect represents a cleanable resource registered by a plugin.
 
 ```lisp
-(defstruct plugin-effect
-  id
-  kind
-  cleanup-function
-  metadata
-  active-p)
+(defclass effect ()
+  ((description
+    :initarg :description
+    :reader effect-description)
+
+   (owner
+    :initarg :owner
+    :reader effect-owner)
+
+   (disposed-p
+    :initform nil
+    :reader effect-disposed-p)
+
+   (failed-p
+    :initform nil
+    :reader effect-failed-p)
+
+   (condition
+    :initarg :condition
+    :initform nil
+    :accessor effect-condition)))
 ```
 
 When registering a resource, a cleanup action must be registered at the same time.
 
 ```lisp
-(defun register-plugin-effect (scope kind cleanup-function
-                               &key metadata)
-  ...)
+(plugin-register-effect cleanup-function &key description)
+
+(scope-add-effect scope effect)
 ```
 
 Cleanup order must be the reverse of registration order.
@@ -745,7 +760,7 @@ Lifecycle Generic Functions:
 ```lisp
 (defgeneric plugin-resolve (plugin resolver))
 
-(defgeneric plugin-install (plugin context))
+(defgeneric plugin-install-resources (plugin context))
 
 (defgeneric plugin-initialize (plugin context))
 
@@ -766,7 +781,7 @@ Default implementations:
 (defmethod plugin-resolve ((plugin harness-plugin) resolver)
   t)
 
-(defmethod plugin-install ((plugin harness-plugin) context)
+(defmethod plugin-install-resources ((plugin harness-plugin) context)
   t)
 
 (defmethod plugin-initialize ((plugin harness-plugin) context)
@@ -972,7 +987,8 @@ Provider Pools, load balancing, and multi-instance isolation may be supported la
 
 ## 10.5 Dependency Injection
 
-Plugin dependencies are injected through the Runtime Service Container.
+Plugin dependencies are injected through the kernel service registry bound to
+the Runtime Context.
 
 For example:
 
@@ -980,11 +996,11 @@ For example:
 (defmethod plugin-initialize ((plugin agent-runtime-plugin)
                               context)
   (let ((gateway
-          (resolve-service context :model-gateway))
-        (tool-runtime
-          (resolve-service context :tool-runtime))
-        (memory
-          (resolve-service context :memory)))
+          (context-resolve-service context :model-gateway))
+        (tool-registry
+          (context-resolve-service context :tool-registry))
+        (context-controller
+          (context-resolve-service context :context-controller)))
     ...))
 ```
 
@@ -996,44 +1012,100 @@ Plugins must not search for global variables on their own or access the internal
 
 ## 11.1 Purpose
 
-The Service Registry is responsible for registering and discovering services provided by plugins.
+The Service Registry is responsible for registering, resolving, and discovering
+versioned services provided by plugins. The service registry bound to a context
+is the single authoritative service source; context keys are not used for
+service lookup.
 
-A service registration must include:
+A service definition includes:
 
 - Service ID.
 - Contract Version.
-- Provider Plugin ID.
-- Provider Instance ID.
-- Service Object.
-- Lifecycle State.
-- Metadata.
+- Owner / provider identity.
+- Dependencies and optional injection map.
+- Factory or constant value.
+- Resolution scope (`:singleton` or `:transient`).
 
 ## 11.2 Service Registration
 
 ```lisp
-(defstruct service-registration
-  service-id
-  contract-version
-  provider-plugin-id
-  provider-instance-id
-  service-object
-  metadata)
+(defclass service-definition ()
+  ((id
+    :initarg :id
+    :reader service-definition-id)
+
+   (dependencies
+    :initarg :dependencies
+    :initform nil
+    :reader service-definition-dependencies)
+
+   (inject
+    :initarg :inject
+    :initform nil
+    :reader service-definition-inject)
+
+   (factory
+    :initarg :factory
+    :reader service-definition-factory)
+
+   (value
+    :initarg :value
+    :reader service-definition-value)
+
+   (scope
+    :initarg :scope
+    :initform :singleton
+    :reader service-definition-scope)
+
+   (owner
+    :initarg :owner
+    :reader service-definition-owner)
+
+   (contract-version
+    :initarg :contract-version
+    :initform "1.0"
+    :reader service-definition-contract-version)))
 ```
 
-Generic Functions:
+Public API:
 
 ```lisp
-(defgeneric register-service (registry service-id service
-                              &key provider version metadata))
+(make-service-registry &key parent)
 
-(defgeneric unregister-service (registry service-id
-                                &key provider))
+(service-registry-register registry service-id
+                           &key dependencies inject factory value
+                                scope owner contract-version)
 
-(defgeneric resolve-service (registry service-id
-                             &key version provider))
+(service-registry-find registry service-id)
 
-(defgeneric list-services (registry))
+(service-registry-resolve registry service-id &key context)
+
+(service-registry-unregister registry service-id)
+
+(service-registry-ids registry &key include-inherited)
 ```
+
+Context bindings:
+
+```lisp
+(context-bind-service-registry context registry)
+
+(context-service-registry context)
+
+(ensure-context-service-registry context)
+
+(context-install-service context service-id value
+                         &key contract-version owner)
+
+(context-resolve-service context service-id)
+```
+
+`context-resolve-service` resolves only through the bound service registry and
+returns `(values value found-p)`. A registry may have a parent registry; local
+definitions shadow parent definitions without mutating the parent, and removing
+a local definition restores the parent definition. Protected contracts enforce
+contract version, permission, and explicit trust authorization on every
+registration path, including scoped overlays.
 
 ### 11.3 Service Ownership
 
@@ -1071,43 +1143,50 @@ Service Contracts are separate from plugin implementations.
 
 # 12. Extension Points
 
-AILisp Harness must provide a unified Extension Point mechanism.
+AILisp Harness exposes extension points through versioned service contracts,
+profile plugin rows, and scoped contributions. There is no global mutable
+extension-point registry: plugins publish or consume service contracts, and
+scoped overrides are published as contributions in the owning plugin or agent
+scope.
 
-The initial set must support:
+Representative service-contract extension points include:
 
-| Extension Point | Purpose |
+| Service Contract | Purpose |
 |---|---|
-| `:model-provider` | Register a model Provider |
-| `:model-router` | Register a model routing strategy |
-| `:agent-runtime` | Register an Agent Runtime |
-| `:agent-strategy` | Register an Agent execution strategy |
-| `:tool-provider` | Register a Tool Provider |
-| `:memory-backend` | Register a Memory Backend |
-| `:memory-retriever` | Register a Memory Retrieval Strategy |
-| `:execution-backend` | Register an execution backend |
-| `:event-handler` | Register an event handler |
-| `:scheduler` | Register a scheduler |
-| `:persistence-backend` | Register a persistence backend |
-| `:observability-exporter` | Register an observability exporter |
+| `:model-gateway`, `:provider-registry` | Model provider and routing integration |
+| `:agent-registry`, `:agent-loop`, `:agent-manager` | Agent runtime and loop strategy |
+| `:tool-registry`, `:tool-executor` | Tool definitions and guarded execution |
+| `:execution-service`, `:execution` | Execution backends |
+| `:persistence-service`, `:session-persistence` | Persistence and session storage |
+| `:observability-hooks` | Observability hooks and exporters |
+| `:skill-registry`, `:workflow-registry` | Skills and workflow registration |
+| `:orchestration-runtime`, `:subagent-manager` | Orchestration and subagent coordination |
 
-Every Extension Point must have an explicit Protocol Definition.
+Every Service Contract and Extension Point must have an explicit Protocol
+Definition.
 
 Plugin compatibility must not be determined solely by whether a Symbol exists in a Lisp Package.
 
 ## 12.1 Provider Selection
 
-A Service may have multiple Providers, but only one Active Provider is allowed by default.
+A Service Contract has one active provider in the effective plugin tree by
+default. Alternate or replacement providers are selected through profile
+`:plugins` rows and `:replace`/`:service-binding` rules rather than runtime
+configuration globals.
 
 For example:
 
 ```lisp
-(configure-service-provider
- :model-gateway
- :provider :default)
-
-(configure-model-provider
- :default
- :provider :openai)
+(:plugin-bundles (:core-base :core-model :core-providers)
+ :plugins
+ ((:id :core/model-gateway
+   :plugin :core/model-gateway)
+  (:id :provider/openai-compatible
+   :plugin :provider/openai-compatible
+   :service-binding :provider-registry
+   :config (:provider-id :openai
+            :base-url "https://api.openai.com/v1"
+            :credential-env "OPENAI_API_KEY"))))
 ```
 
 This may be extended in the future to:
@@ -1593,10 +1672,8 @@ Configuration parsing and runtime validation must occur during explicit Lifecycl
 
     (setf (openai-provider plugin)
           (make-openai-provider
-           :api-key
-           (resolve-secret
-            context
-            (getf configuration :api-key-secret))
+           :credential-env
+           (getf configuration :credential-env)
            :base-url
            (getf configuration :base-url)
            :timeout
@@ -1605,21 +1682,14 @@ Configuration parsing and runtime validation must occur during explicit Lifecycl
 (defmethod plugin-start
     ((plugin openai-provider-plugin) context)
 
-  (let ((provider (openai-provider plugin))
-        (scope (plugin-scope plugin)))
+  (let* ((provider (openai-provider plugin))
+         (registry (context-resolve-service context :provider-registry)))
 
-    (register-model-provider
-     context
-     :openai
-     provider)
-
-    (register-plugin-effect
-     scope
-     :model-provider
+    (plugin-register-effect
      (lambda ()
-       (unregister-model-provider
-        context
-        :openai)))))
+       (provider-registry-remove registry (provider-id provider))))
+
+    (provider-registry-register registry provider)))
 
 (defmethod plugin-stop
     ((plugin openai-provider-plugin) context)
@@ -1637,7 +1707,7 @@ Agent Runtime should not know that the OpenAI plugin exists.
 It consumes only:
 
 ```lisp
-(resolve-service runtime-context :model-gateway)
+(context-resolve-service context :model-gateway)
 ```
 
 It then issues model requests through the Gateway Protocol defined by RFC-0002.
@@ -1867,9 +1937,12 @@ The following must be explicit:
 - Lifecycle operations have atomic semantics.
 - Concurrent starts or stops of the same instance must not result in duplicate resource creation.
 
-Dynamic variables such as `current-runtime` must not be treated as a context mechanism that is automatically propagated across threads.
+Runtime and context values must not be stored as implicit global dynamic
+pointers. Host/application code resolves the `:host/runtime` service through
+the bootstrap host service registry or receives an explicit runtime value.
 
-Plugin asynchronous tasks must explicitly hold the Runtime Context, Plugin Instance, and any necessary Agent Context.
+Plugin asynchronous tasks must explicitly hold the Runtime Context, Plugin
+Instance, and any necessary Agent Context.
 
 ---
 

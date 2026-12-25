@@ -214,7 +214,7 @@ The UI should not be the only way to implement extensibility.
 Under the All-Plugin Architecture (RFC-0004), Workbench services are designed
 as a built-in core plugin exposing versioned kernel service contracts, with the
 REPL/CLI/Web UI as host-launched modes. The Workbench resolves
-capabilities through kernel service contracts and scoped context lookups and
+capabilities through kernel service contracts and scoped service lookups and
 inspects the plugin tree, service providers, health, waiting reasons, and
 effective configuration through bootstrap-host diagnostics. It MUST NOT access
 concrete core plugin classes or internal state directly; Workbench extensions

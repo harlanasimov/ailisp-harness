@@ -422,6 +422,10 @@ API:
 (defgeneric list-runtimes (manager))
 ```
 
+Runtime-manager supervision is a future deployment/operations abstraction.
+Current runtime lifecycle uses the bootstrap host, `kernel-start`/`kernel-stop`,
+and `runtime-close`, with `:host/runtime` resolved through host services.
+
 ### 6.3 Runtime Shutdown
 
 Runtime Shutdown must not directly shut down the entire Lisp Image.
