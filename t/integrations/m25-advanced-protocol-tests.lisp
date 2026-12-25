@@ -636,24 +636,28 @@
     (install-provider-registry
      context (make-provider-registry :providers (list provider)))
     (unwind-protect
-         (let* ((config (runtime-config-from-profile-plist
-                         (list :id "m254"
-                               :mcp-servers
-                               (list (list :id "mock"
-                                           :transport :stdio
-                                           :command (m17-sbcl-command)
-                                           :arguments (list "--script" (m17-mock-script))
-                                           :environment (m17-environment :mode "mcp"
-                                                                         :behavior "advanced")
-                                           :working-directory (namestring (m17-repo-root))
-                                           :timeout 5
-                                           :allow-tools '("server_callback")
-                                           :sampling-policy :allow
-                                           :sampling-max-tokens 128)))
-                         :base-directory (uiop:temporary-directory)))
+         (let* ((config (make-runtime-config :id "m254"))
+                (mcp-servers
+                  (list (list :id "mock"
+                              :transport :stdio
+                              :command (m17-sbcl-command)
+                              :arguments (list "--script" (m17-mock-script))
+                              :environment (m17-environment :mode "mcp"
+                                                            :behavior "advanced")
+                              :working-directory (namestring (m17-repo-root))
+                              :timeout 5
+                              :allow-tools '("server_callback")
+                              :sampling-policy :allow
+                              :sampling-max-tokens 128)))
                 (runtime (setf runtime
-                               (make-runtime :context context :config config
-                                             :mcp-sampling-model "runtime-model")))
+                               (make-runtime
+                                :context context
+                                :config config
+                                :service-registry
+                                (make-test-runtime-services
+                                 context config
+                                 :mcp-servers mcp-servers
+                                 :mcp-sampling-model "runtime-model"))))
                 (registry (runtime-tool-registry runtime))
                 (executor (runtime-tool-executor runtime))
                 (definition (tool-registry-find registry

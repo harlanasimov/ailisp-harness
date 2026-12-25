@@ -77,16 +77,17 @@
                   (config (make-runtime-config
                            :id "ap303-scoped-runtime"
                            :workspace-root (namestring workspace)
-                           :workspace-directory (namestring workspace)
-                           :bundles '(:orchestration)
-                           :disabled-bundles '(:builtin-tools
-                                               :workspace-instructions
-                                               :mcp :lsp)))
+                           :workspace-directory (namestring workspace)))
                   (runtime (setf runtime
-                                 (make-runtime :context context
-                                               :scope root-scope
-                                               :config config
-                                               :start-managers nil)))
+                                 (make-runtime
+                                  :context context
+                                  :scope root-scope
+                                  :config config
+                                  :service-registry
+                                  (make-test-runtime-services
+                                   context config
+                                   :services '(:orchestration)
+                                   :start-managers nil))))
                   (log (make-session-log))
                   (agent (runtime-create-agent
                           runtime
@@ -253,16 +254,17 @@
            (let* ((config (make-runtime-config
                            :id "ap303-isolation-runtime"
                            :workspace-root (namestring workspace)
-                           :workspace-directory (namestring workspace)
-                           :bundles '(:orchestration)
-                           :disabled-bundles '(:builtin-tools
-                                               :workspace-instructions
-                                               :mcp :lsp)))
+                           :workspace-directory (namestring workspace)))
                   (runtime (setf runtime
-                                 (make-runtime :context context
-                                               :scope (kernel-root-scope kernel)
-                                               :config config
-                                               :start-managers nil)))
+                                 (make-runtime
+                                  :context context
+                                  :scope (kernel-root-scope kernel)
+                                  :config config
+                                  :service-registry
+                                  (make-test-runtime-services
+                                   context config
+                                   :services '(:orchestration)
+                                   :start-managers nil))))
                   (agent-a (runtime-create-agent
                             runtime
                             :scope scope-a
@@ -375,25 +377,37 @@
             (make-runtime-config
              :id "ap303-scope-validation"
              :workspace-root (namestring workspace)
-             :workspace-directory (namestring workspace)
-             :disabled-bundles '(:mcp :lsp)))
-      (signals invalid-runtime-config
-        (make-runtime :context (make-context)
-                      :scope 42
-                      :config config
-                      :start-managers nil))
-      (let ((disposed (make-scope :name :disposed-runtime-scope)))
+             :workspace-directory (namestring workspace)))
+      (let ((context (make-context)))
+        (signals invalid-runtime-config
+          (make-runtime
+           :context context
+           :scope 42
+           :config config
+           :service-registry
+           (make-test-runtime-services
+            context config :start-managers nil))))
+      (let* ((context (make-context))
+             (disposed (make-scope :name :disposed-runtime-scope)))
         (scope-dispose disposed)
         (signals invalid-runtime-config
-          (make-runtime :context (make-context)
-                        :scope disposed
-                        :config config
-                        :start-managers nil)))
+          (make-runtime
+           :context context
+           :scope disposed
+           :config config
+           :service-registry
+           (make-test-runtime-services
+            context config :start-managers nil))))
       (unwind-protect
-           (let ((runtime (setf runtime
-                                (make-runtime :context (make-context)
-                                              :config config
-                                              :start-managers nil))))
+           (let* ((context (make-context))
+                  (runtime (setf runtime
+                                 (make-runtime
+                                  :context context
+                                  :config config
+                                  :service-registry
+                                  (make-test-runtime-services
+                                   context config
+                                   :start-managers nil)))))
              (signals invalid-runtime-config
                (runtime-create-agent runtime
                                      :context (runtime-context runtime)

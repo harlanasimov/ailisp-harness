@@ -175,10 +175,19 @@
                      (make-provider-registry :providers (list provider)))
                     context))
          (backend (make-memory-session-backend))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
          (profile (make-headless-profile
                    :id "test"
                    :context context
                    :session-backend backend
+                   :runtime runtime
                    :provider-id :fake
                    :model "test-model"
                    :max-turns 4)))
@@ -398,27 +407,35 @@
                     (profile nil))
                (install-provider-registry
                 context (make-provider-registry :providers (list provider)))
-               (setf config
-                     (runtime-config-from-profile-plist
-                      (list :id "diagnostic-cli"
-                            :workspace-root (namestring workspace)
-                            :workspace-directory (namestring workspace)
-                            :allow-network-p t
-                            :web '(:enabled t
-                                   :search-backend :tavily
-                                   :search-endpoint "https://api.tavily.com/search"
-                                   :search-api-key-env "AILH_TEST_MISSING_SEARCH_KEY")
-                            :mcp-servers
-                            (list (list :id "bad"
-                                        :transport :stdio
-                                        :command "/bin/sh"
-                                        :arguments '("-c" "exit 1")
-                                        :timeout 1))
-                            :attachment-directory nil
-                            :context '(:artifact-directory nil))
-                      :base-directory directory
-                      :id "diagnostic-cli"))
-               (setf runtime (make-runtime :context context :config config))
+               (let ((web-config
+                       (make-web-config
+                        :enabled-p t
+                        :search-backend :tavily
+                        :search-endpoint "https://api.tavily.com/search"
+                        :search-api-key-env "AILH_TEST_MISSING_SEARCH_KEY"))
+                     (mcp-servers
+                       (list (list :id "bad"
+                                   :transport :stdio
+                                   :command "/bin/sh"
+                                   :arguments '("-c" "exit 1")
+                                   :timeout 1))))
+                 (setf config
+                       (make-runtime-config
+                        :id "diagnostic-cli"
+                        :workspace-root (namestring workspace)
+                        :workspace-directory (namestring workspace)
+                        :allow-network-p t
+                        :attachment-directory nil
+                        :artifact-directory nil))
+                 (setf runtime
+                       (make-runtime
+                        :context context
+                        :config config
+                        :service-registry
+                        (make-test-runtime-services
+                         context config
+                         :web-config web-config
+                         :mcp-servers mcp-servers))))
                (setf profile
                      (make-headless-profile
                       :id "diagnostic-cli"

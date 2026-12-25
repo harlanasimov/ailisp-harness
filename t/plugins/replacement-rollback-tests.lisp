@@ -105,18 +105,13 @@
   (let ((config (make-runtime-config
                  :id "ap304-runtime"
                  :workspace-root (namestring workspace)
-                 :workspace-directory (namestring workspace)
-                 :bundles '()
-                 :disabled-bundles '(:builtin-tools
-                                     :workspace-instructions
-                                     :mcp :lsp :orchestration)))
+                 :workspace-directory (namestring workspace)))
         (runtime nil))
     (unwind-protect
          (progn
            (setf runtime (make-runtime :context context
                                        :config config
-                                       :service-registry service-registry
-                                       :start-managers nil))
+                                       :service-registry service-registry))
            (runtime-model-report runtime))
       (when runtime
         (handler-case

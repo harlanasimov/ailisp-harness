@@ -348,17 +348,11 @@
                         :id "ap404-runtime"
                         :workspace-root (namestring workspace)
                         :workspace-directory (namestring workspace)
-                        :additional-roots (list (namestring additional))
-                        :bundles '()
-                        :disabled-bundles '(:builtin-tools
-                                            :workspace-instructions
-                                            :orchestration
-                                            :mcp :lsp))))
+                        :additional-roots (list (namestring additional)))))
                  (setf runtime
                        (make-runtime :context context
                                      :config runtime-config
-                                     :service-registry services
-                                     :start-managers nil))
+                                     :service-registry services))
                  (is (eq tools-registry (runtime-tool-registry runtime)))
                  (is (eq tool-executor (runtime-tool-executor runtime)))
                  (runtime-close runtime)
@@ -420,37 +414,26 @@
                      (make-runtime
                       :context context
                       :service-registry services
-                      :start-managers nil
                       :config
                       (make-runtime-config
                        :id "ap404-gated"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :bundles '()
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :orchestration
-                                           :mcp :lsp))))
+                       :workspace-directory (namestring workspace))))
                (is (null (tool-registry-ids tools-registry)))
                (runtime-close runtime)
                (setf runtime nil)
                ;; Plugin composition is authoritative: a disabled
-               ;; :core/builtin-tools row does not register built-ins even when
-               ;; the programmatic runtime bundle flag is enabled.
+               ;; :core/builtin-tools row does not register built-ins and
+               ;; runtime configuration cannot re-enable them.
                (setf runtime
                      (make-runtime
                       :context context
                       :service-registry services
-                      :start-managers nil
                       :config
                       (make-runtime-config
                        :id "ap404-runtime-builtins"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :bundles '(:builtin-tools)
-                       :disabled-bundles '(:workspace-instructions
-                                           :orchestration
-                                           :mcp :lsp))))
+                       :workspace-directory (namestring workspace))))
                (is (null (tool-registry-ids tools-registry)))
                (is (null (tool-executor-find tool-executor :read)))
                (runtime-close runtime)
@@ -458,6 +441,40 @@
              (ailh-boot:bootstrap-shutdown host)
              (setf host nil))
         (when runtime (ignore-errors (runtime-close runtime)))
+        (ap404-shutdown-host host)))))
+
+(test builtin-tools-plugin-records-injected-web-search-function
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile (ap404-write-profile
+                     directory "ap404-injected-search.sexp" workspace
+                     :bundles '(:core-base :core-tools)))
+           (host nil))
+      (ensure-directories-exist workspace)
+      (unwind-protect
+           (let* ((fixture (ap404-build-host directory profile))
+                  (host (setf host (getf fixture :host)))
+                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                           host :start t)))
+             (is (getf report :ok))
+             (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
+                    (services (ailh-kernel:kernel-service-registry kernel)))
+               (kernel-stop-plugin kernel :core/builtin-tools)
+               (kernel-unload-plugin kernel :core/builtin-tools)
+               (let ((plugin
+                       (ailh-builtins:make-builtin-tools-core-plugin
+                        :web-search-function
+                        (lambda (query limit)
+                          (declare (ignore query limit))
+                          nil))))
+                 (kernel-register-plugin kernel plugin)
+                 (kernel-start-plugin kernel :core/builtin-tools))
+               (let ((service
+                       (ailh-kernel:service-registry-resolve
+                        services :builtin-tools)))
+                 (is (typep service 'ailh-builtins:builtin-tools-service))
+                 (is (ailh-builtins:builtin-tools-service-web-search-function-p
+                      service)))))
         (ap404-shutdown-host host)))))
 
 (test mcp-lsp-plugins-tools-failure-isolation-and-cleanup
@@ -472,7 +489,7 @@
       (setf profile
             (ap404-write-profile
              directory "ap404-integrations.sexp" workspace
-             :bundles '(:core-tools)
+             :bundles '(:core-base :core-tools)
              :plugins
              (format nil "((:id :core/builtin-tools :plugin :core/builtin-tools :disabled t) (:id :core/tool-executor :plugin :core/tool-executor :config (:workspace-root ~S :approval-policy :never :sandbox-mode :workspace-write)))"
                      (namestring workspace))))
@@ -678,15 +695,12 @@
                      (setf runtime
                            (make-runtime
                             :context context
-                            :start-managers nil
+                            :service-registry services
                             :config
                             (make-runtime-config
                              :id "ap404-integrations-runtime"
                              :workspace-root (namestring workspace)
-                             :workspace-directory (namestring workspace)
-                             :bundles '(:mcp :lsp)
-                             :mcp-servers (list mcp-config)
-                             :lsp-servers (list lsp-config))))
+                             :workspace-directory (namestring workspace))))
                      (is (eq mcp-manager (runtime-mcp-manager runtime)))
                      (is (eq manager (runtime-lsp-manager runtime)))
                      (runtime-close runtime)

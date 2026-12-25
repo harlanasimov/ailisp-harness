@@ -925,14 +925,18 @@
                    :summary '(:bootstrap/missing-service 1))))
       (ensure-directories-exist workspace)
       (unwind-protect
-           (let* ((config (make-runtime-config
+           (let* ((context (make-context))
+                  (config (make-runtime-config
                            :id "diag-health"
                            :workspace-root (namestring workspace)
                            :workspace-directory (namestring workspace)))
                   (runtime (setf runtime
-                                 (make-runtime :context (make-context)
-                                               :config config
-                                               :start-managers nil)))
+                                 (make-runtime
+                                  :context context
+                                  :config config
+                                  :service-registry
+                                  (make-test-runtime-services
+                                   context config :start-managers nil))))
                   (report (management-health-report
                            runtime
                            :bootstrap-diagnostics bootstrap-diagnostics))

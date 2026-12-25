@@ -94,116 +94,39 @@
 (defun m19-tool-call-response (calls)
   (list :content "" :tool-calls calls))
 
-;;; Test-only runtime fixture composition
-;;;
-;;; Production MAKE-RUNTIME resolves every capability from plugin-provided
-;;; kernel services. Tests that exercise runtime behavior directly use this
-;;; helper to build an equivalent in-memory service registry without
-;;; reintroducing direct construction into production code.
+;;; Explicit runtime test service registry fixture
 
-(defvar *test-legacy-runtime-config-options*
-  (make-hash-table :test #'eq)
-  "Test-only captured legacy runtime config options for fixture assembly.")
+(defun make-test-runtime-services
+    (context config
+     &key
+       (services '(:builtin-tools :workspace-instructions :orchestration))
+       (start-managers t)
+       mcp-servers lsp-servers
+       web-config web-transport web-search-function
+       context-budget compaction-policy spill-policy
+       approval-hook question-hook
+       security-manager execution-service execution
+       attachment-store agent-manager persistence-service
+       browser-adapter computer-use-adapter
+       mcp-http-transport mcp-sampling-handler
+       mcp-sampling-provider mcp-sampling-model
+       skill-directories workflow-directories
+       artifact-directory)
+  "Build an explicit in-memory kernel service registry for runtime tests.
 
-(defparameter +test-legacy-runtime-config-keys+
-  '(:bundles :disabled-bundles :context :web :mcp-servers :lsp-servers
-    :skill-directories :workflow-directories
-    :context-window :context-window-explicit-p :output-reserve
-    :pressure-threshold :critical-threshold :keep-recent-turns
-    :keep-recent-events :prune-tool-results-p :keep-recent-tool-results
-    :max-summary-chars :spill-max-inline-bytes :spill-preview-bytes
-    :spill-enabled-p :spill-enabled :prune-tool-results))
-
-(defun %test-plist-key-present-p (plist key)
-  (not (null (member key plist :test #'eq))))
-
-(defun %test-runtime-arg (options key &optional default)
-  (let ((tail (member key options :test #'eq)))
-    (if tail (cadr tail) default)))
-
-(defun %test-runtime-key-present-p (options key)
-  (not (null (member key options :test #'eq))))
-
-(defun %test-legacy-options-for (config)
-  (gethash config *test-legacy-runtime-config-options*))
-
-(defun %test-remove-legacy-keys (plist)
-  (let ((core '())
-        (legacy '()))
-    (loop for (key value) on plist by #'cddr
-          do (if (member key +test-legacy-runtime-config-keys+ :test #'eq)
-                 (setf legacy (append legacy (list key value)))
-                 (setf core (append core (list key value)))))
-    (values core legacy)))
-
-(defun runtime-config-from-profile-plist (plist &key (base-directory (uiop:getcwd))
-                                                (id "default") (source "profile"))
-  "Test wrapper capturing legacy runtime sections for fixture assembly."
-  (multiple-value-bind (core legacy) (%test-remove-legacy-keys plist)
-    (let ((config (ailh-runtime:runtime-config-from-profile-plist
-                   core :base-directory base-directory :id id :source source)))
-      (when legacy
-        (setf (gethash config *test-legacy-runtime-config-options*) legacy))
-      config)))
-
-(defun make-runtime-config (&rest args)
-  "Test wrapper capturing legacy runtime options for fixture assembly."
-  (multiple-value-bind (core legacy) (%test-remove-legacy-keys args)
-    (let ((config (apply #'ailh-runtime:make-runtime-config core)))
-      (when legacy
-        (setf (gethash config *test-legacy-runtime-config-options*) legacy))
-      config)))
-
-(defun %test-web-config-from-legacy (web)
-  (cond
-    ((null web) (make-web-config))
-    ((typep web 'web-config) web)
-    ((listp web)
-     (let ((args '()))
-       (loop for (key value) on web by #'cddr
-             for target = (if (eq key :enabled) :enabled-p key)
-             do (setf args (append args (list target value))))
-       (apply #'make-web-config args)))
-    (t (error "Unsupported legacy web config ~S." web))))
-
-(defun %test-context-legacy-value (legacy context key default &optional alternate-key)
-  (cond
-    ((and context (member key context :test #'eq)) (getf context key))
-    ((and alternate-key context (member alternate-key context :test #'eq))
-     (getf context alternate-key))
-    ((member key legacy :test #'eq) (getf legacy key))
-    ((and alternate-key (member alternate-key legacy :test #'eq))
-     (getf legacy alternate-key))
-    (t default)))
-
-(defun %test-runtime-fixture-registry (context config options)
-  (let* ((legacy (%test-legacy-options-for config))
-         (legacy-context (getf legacy :context))
-         (enabled-bundles
-           (let* ((raw (if (or (%test-plist-key-present-p legacy :bundles)
-                               (%test-plist-key-present-p legacy :disabled-bundles))
-                           (getf legacy :bundles
-                                 '(:builtin-tools :workspace-instructions
-                                   :orchestration :mcp :lsp))
-                           '(:builtin-tools :workspace-instructions
-                             :orchestration :mcp :lsp)))
-                  (disabled (or (getf legacy :disabled-bundles) '())))
-             (loop for bundle in raw
-                   when (member bundle '(:builtin-tools :workspace-instructions
-                                         :orchestration :mcp :lsp)
-                                :test #'eq)
-                     unless (member bundle disabled :test #'eq)
-                       collect bundle)))
-         (builtins-p (member :builtin-tools enabled-bundles :test #'eq))
+CONTEXT and CONFIG match the production MAKE-RUNTIME arguments. SERVICES
+selects the fixture capabilities: :BUILTIN-TOOLS, :WORKSPACE-INSTRUCTIONS,
+and :ORCHESTRATION. MCP/LSP managers are created only when MCP-SERVERS or
+LSP-SERVERS are supplied."
+  (check-type context context)
+  (check-type config ailh-runtime:runtime-configuration)
+  (let* ((builtin-tools-p (not (null (member :builtin-tools services :test #'eq))))
          (workspace-instructions-p
-           (member :workspace-instructions enabled-bundles :test #'eq))
-         (orchestration-p (member :orchestration enabled-bundles :test #'eq))
-         (mcp-p (member :mcp enabled-bundles :test #'eq))
-         (lsp-p (member :lsp enabled-bundles :test #'eq))
-         (artifact-directory
-           (or (and legacy-context
-                    (getf legacy-context :artifact-directory))
-               (runtime-config-artifact-directory config)))
+           (not (null (member :workspace-instructions services :test #'eq))))
+         (orchestration-p
+           (not (null (member :orchestration services :test #'eq))))
+         (artifact-directory (or artifact-directory
+                                 (runtime-config-artifact-directory config)))
          (prompt-registry (make-prompt-section-registry))
          (instruction-loader
            (when (and workspace-instructions-p
@@ -226,33 +149,26 @@
                                (uiop:ensure-directory-pathname artifact-directory)))
                (make-memory-content-store)))
          (attachment-store
-           (or (%test-runtime-arg options :attachment-store)
+           (or attachment-store
                (make-attachment-store
                 :directory (runtime-config-attachment-directory config)
                 :max-files (runtime-config-attachment-max-files config)
                 :max-image-bytes (runtime-config-attachment-max-image-bytes config)
                 :max-file-bytes (runtime-config-attachment-max-file-bytes config)
                 :max-total-bytes (runtime-config-attachment-max-total-bytes config))))
-         (security-manager
-           (or (%test-runtime-arg options :security-manager)
-               (default-security-manager)))
-         (execution-service
-           (%test-runtime-arg options :execution-service))
+         (execution-service execution-service)
          (execution
-           (or (%test-runtime-arg options :execution)
+           (or execution
                (make-advanced-execution
                 :workspace-root (runtime-config-workspace-root config)
                 :workspace-directory (runtime-config-workspace-directory config)
                 :terminal-config (runtime-config-terminal config)
                 :run-code-config (runtime-config-run-code config)
                 :worktree-config (runtime-config-worktrees config)
-                :browser-adapter (%test-runtime-arg options :browser-adapter)
-                :computer-use-adapter
-                (%test-runtime-arg options :computer-use-adapter)
+                :browser-adapter browser-adapter
+                :computer-use-adapter computer-use-adapter
                 :execution-service execution-service
-                :security-manager
-                (unless (%test-runtime-arg options :execution)
-                  security-manager))))
+                :security-manager security-manager)))
          (execution-service
            (or execution-service
                (advanced-execution-execution-service execution)))
@@ -263,43 +179,31 @@
          (budget-registry
            (make-context-budget-registry
             :default-budget
-            (or (%test-runtime-arg options :context-budget)
+            (or context-budget
                 (make-context-budget
-                 :context-window
-                 (%test-context-legacy-value legacy legacy-context :context-window 32768)
-                 :output-reserve
-                 (%test-context-legacy-value legacy legacy-context :output-reserve 0)
-                 :pressure-threshold
-                 (%test-context-legacy-value legacy legacy-context :pressure-threshold 0.75)
-                 :critical-threshold
-                 (%test-context-legacy-value legacy legacy-context :critical-threshold 0.9)))))
+                 :context-window 32768
+                 :output-reserve 0
+                 :pressure-threshold 0.75
+                 :critical-threshold 0.9))))
          (compaction-policy
-           (or (%test-runtime-arg options :compaction-policy)
+           (or compaction-policy
                (make-compaction-policy
-                :keep-recent-turns
-                (%test-context-legacy-value legacy legacy-context :keep-recent-turns 1)
-                :keep-recent-events
-                (%test-context-legacy-value legacy legacy-context :keep-recent-events 4)
-                :prune-tool-results-p
-                (%test-context-legacy-value legacy legacy-context :prune-tool-results-p t :prune-tool-results)
-                :keep-recent-tool-results
-                (%test-context-legacy-value legacy legacy-context :keep-recent-tool-results 2)
-                :max-summary-chars
-                (%test-context-legacy-value legacy legacy-context :max-summary-chars 4000))))
+                :keep-recent-turns 1
+                :keep-recent-events 4
+                :prune-tool-results-p t
+                :keep-recent-tool-results 2
+                :max-summary-chars 4000)))
          (spill-policy
-           (or (%test-runtime-arg options :spill-policy)
+           (or spill-policy
                (make-spill-policy
-                :max-inline-bytes
-                (%test-context-legacy-value legacy legacy-context :spill-max-inline-bytes 2048)
-                :preview-bytes
-                (%test-context-legacy-value legacy legacy-context :spill-preview-bytes 256)
-                :enabled-p
-                (%test-context-legacy-value legacy legacy-context :spill-enabled-p t :spill-enabled))))
+                :max-inline-bytes 2048
+                :preview-bytes 256
+                :enabled-p t)))
          (tool-registry (make-tool-registry))
          (tool-executor
            (make-tool-executor
-            :approval-hook (%test-runtime-arg options :approval-hook)
-            :question-hook (%test-runtime-arg options :question-hook)
+            :approval-hook approval-hook
+            :question-hook question-hook
             :approval-policy (runtime-config-approval-policy config)
             :security-manager security-manager
             :execution-service execution-service
@@ -310,19 +214,13 @@
              :additional-roots
              (copy-list (runtime-config-additional-roots config))
              :allow-network-p (runtime-config-allow-network-p config))))
-         (web-config
-           (if (%test-runtime-key-present-p options :web-config)
-               (%test-runtime-arg options :web-config)
-               (if (%test-plist-key-present-p legacy :web)
-                   (%test-web-config-from-legacy (getf legacy :web))
-                   (make-web-config))))
+         (effective-web-config (or web-config (make-web-config)))
          (builtin-service nil)
-         (start-managers (%test-runtime-arg options :start-managers t))
          (model-gateway (make-model-gateway
                          :name "runtime-model-gateway"
                          :context context))
          (agent-manager
-           (or (%test-runtime-arg options :agent-manager)
+           (or agent-manager
                (let ((existing
                        (context-get
                         context
@@ -345,10 +243,7 @@
                                  registry)
                   :agent-loop loop-object
                   :runtime-id (runtime-config-id config)
-                  :persistence-service
-                  (%test-runtime-arg options :persistence-service)))))
-         (skill-directories (getf legacy :skill-directories))
-         (workflow-directories (getf legacy :workflow-directories))
+                  :persistence-service persistence-service))))
          (skill-layers
            (let ((layers (ailh-runtime:runtime-plugin-skill-layers config)))
              (loop for directory in skill-directories
@@ -416,10 +311,8 @@
                   :skill-catalog skill-catalog
                   :workflow-registry workflow-registry
                   :subagent-manager subagent-manager))))
-         (mcp-servers (getf legacy :mcp-servers))
-         (lsp-servers (getf legacy :lsp-servers))
          (mcp-manager
-           (or (when mcp-p
+           (or (when mcp-servers
                  (let ((existing
                          (context-get context
                                       ailh-integrations:+mcp-manager-context-key+
@@ -429,26 +322,24 @@
                             (ailh-integrations:mcp-manager-matches-configs-p
                              existing mcp-servers))
                         existing)))
-               (when (and mcp-p mcp-servers)
+               (when mcp-servers
                  (let ((manager (make-mcp-manager
-                             :servers mcp-servers
-                             :http-transport (%test-runtime-arg options :mcp-http-transport)
-                             :prompt-registry prompt-registry
-                             :sampling-handler
-                             (or (%test-runtime-arg options :mcp-sampling-handler)
-                                 (ailh-runtime:make-runtime-mcp-sampling-handler
-                                  context
-                                  :provider-id
-                                  (%test-runtime-arg options :mcp-sampling-provider)
-                                  :model
-                                  (%test-runtime-arg options :mcp-sampling-model))))))
+                                 :servers mcp-servers
+                                 :http-transport mcp-http-transport
+                                 :prompt-registry prompt-registry
+                                 :sampling-handler
+                                 (or mcp-sampling-handler
+                                     (ailh-runtime:make-runtime-mcp-sampling-handler
+                                      context
+                                      :provider-id mcp-sampling-provider
+                                      :model mcp-sampling-model)))))
                    (when start-managers
                      (mcp-manager-start manager
                                         :registry tool-registry
                                         :executor tool-executor))
                    manager))))
          (lsp-manager
-           (or (when lsp-p
+           (or (when lsp-servers
                  (let ((existing
                          (context-get context
                                       ailh-integrations:+lsp-manager-context-key+
@@ -458,7 +349,7 @@
                             (ailh-integrations:lsp-manager-matches-configs-p
                              existing lsp-servers))
                         existing)))
-               (when (and lsp-p lsp-servers)
+               (when lsp-servers
                  (let ((manager (make-lsp-manager :servers lsp-servers)))
                    (when start-managers
                      (lsp-manager-start manager
@@ -469,7 +360,7 @@
     (when orchestration-runtime
       (ailh-product-adapter:orchestration-register-tools
        orchestration-runtime tool-registry tool-executor))
-    (when builtins-p
+    (when builtin-tools-p
       (register-builtin-tools
        tool-registry tool-executor
        :workspace-root (runtime-config-workspace-root config)
@@ -478,9 +369,9 @@
        :content-store content-store
        :attachment-store attachment-store
        :execution-runtime execution
-       :web-config web-config
-       :web-transport (%test-runtime-arg options :web-transport)
-       :web-search-function (%test-runtime-arg options :web-search-function))
+       :web-config effective-web-config
+       :web-transport web-transport
+       :web-search-function web-search-function)
       (setf builtin-service
             (make-builtin-tools-service
              :workspace-root (runtime-config-workspace-root config)
@@ -489,7 +380,8 @@
              :content-store content-store
              :attachment-store attachment-store
              :execution-runtime execution
-             :web-config web-config
+             :web-config effective-web-config
+             :web-search-function-p (not (null web-search-function))
              :tool-ids (builtin-tool-ids)
              :registered-p t)))
     (flet ((register (id value)
@@ -515,71 +407,3 @@
       (register :model-gateway model-gateway)
       (register :agent-manager agent-manager))
     registry))
-
-(defun make-runtime (&rest options)
-  "Test wrapper around AILH-RUNTIME:MAKE-RUNTIME using a fixture registry.
-
-Accepts legacy test-only keyword overrides and forwards only the service-only
-production keyword arguments after composing or shadowing services."
-  (let* ((context (%test-runtime-arg options :context))
-         (config (%test-runtime-arg options :config (make-runtime-config)))
-         (scope (%test-runtime-arg options :scope))
-         (agent-preset (%test-runtime-arg options :agent-preset))
-         (supplied-registry (%test-runtime-arg options :service-registry))
-         (registry
-           (or supplied-registry
-               (%test-runtime-fixture-registry context config options)))
-         (effective-registry registry))
-    (when supplied-registry
-      (let ((overrides '()))
-        (dolist (entry '((:security-manager . :security-manager)
-                         (:execution . :execution)
-                         (:execution-service . :execution-service)
-                         (:attachment-store . :attachment-store)
-                         (:agent-manager . :agent-manager)))
-          (when (%test-runtime-key-present-p options (car entry))
-            (push (cons (cdr entry) (%test-runtime-arg options (car entry)))
-                  overrides)))
-        (when overrides
-          (setf effective-registry (make-service-registry :parent registry))
-          (dolist (entry overrides)
-            (when (cdr entry)
-              (service-registry-register effective-registry (car entry)
-                                         :value (cdr entry)))))))
-    (let ((runtime
-            (ailh-runtime:make-runtime
-             :context context
-             :scope scope
-             :config config
-             :agent-preset agent-preset
-             :service-registry effective-registry)))
-      (when (%test-runtime-arg options :web-search-function)
-        (setf (slot-value runtime 'ailh-runtime::web-search-function-p) t))
-      runtime)))
-
-(defun make-headless-profile (&rest options)
-  "Test wrapper around AILH-SERVICES:MAKE-HEADLESS-PROFILE with fixture runtime."
-  (let* ((id (or (getf options :id) "default"))
-         (context (getf options :context))
-         (runtime (getf options :runtime))
-         (runtime-config (getf options :runtime-config))
-         (service-registry (getf options :service-registry))
-         (bootstrap-host (getf options :bootstrap-host)))
-    (if (or runtime bootstrap-host service-registry)
-        (apply #'ailh-services:make-headless-profile options)
-        (let ((fixture-context (or context (make-context))))
-          (let* ((fixture-config
-                   (or runtime-config
-                       (make-runtime-config
-                        :id id
-                        :workspace-root (uiop:getcwd)
-                        :workspace-directory (uiop:getcwd))))
-                 (fixture-runtime
-                   (make-runtime :context fixture-context
-                                 :config fixture-config))
-                 (args (copy-list options)))
-            (remf args :runtime-config)
-            (setf args (append args (list :runtime fixture-runtime)))
-            (when context
-              (setf (getf args :context) context))
-            (apply #'ailh-services:make-headless-profile args))))))

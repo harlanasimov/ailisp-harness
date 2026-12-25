@@ -651,8 +651,13 @@
                             :approval-policy :ask)
                       :base-directory workspace :id "m25m-small"))
              (store (make-attachment-store :max-image-bytes 8))
-             (runtime (make-runtime :context small-context :config config
-                                    :attachment-store store)))
+             (runtime (make-runtime
+                       :context small-context
+                       :config config
+                       :service-registry
+                       (make-test-runtime-services
+                        small-context config
+                        :attachment-store store))))
         (unwind-protect
              (progn
                (is (eq store (runtime-attachment-store runtime)))

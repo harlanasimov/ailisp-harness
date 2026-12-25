@@ -21,6 +21,8 @@
                       :reader builtin-tools-service-execution-runtime)
    (web-config :initarg :web-config :initform nil
                :reader builtin-tools-service-web-config)
+   (web-search-function-p :initarg :web-search-function-p :initform nil
+                          :reader builtin-tools-service-web-search-function-p)
    (tool-ids :initarg :tool-ids :initform '()
              :accessor builtin-tools-service-tool-ids)
    (registered-p :initarg :registered-p :initform nil
@@ -33,6 +35,7 @@ ids contributed or observed by the plugin without duplicating tool handlers."))
 (defun make-builtin-tools-service
     (&key workspace-root workspace-directory (additional-roots '())
           content-store attachment-store execution-runtime web-config
+          web-search-function-p
           (tool-ids '()) registered-p)
   "Create a BUILTIN-TOOLS-SERVICE."
   (check-type additional-roots list)
@@ -49,6 +52,7 @@ ids contributed or observed by the plugin without duplicating tool handlers."))
                  :attachment-store attachment-store
                  :execution-runtime execution-runtime
                  :web-config web-config
+                 :web-search-function-p (not (null web-search-function-p))
                  :tool-ids (copy-list tool-ids)
                  :registered-p (not (null registered-p))))
 
@@ -321,7 +325,9 @@ owned by the plugin."))
                   :content-store content-store
                   :attachment-store attachment-store
                   :execution-runtime execution-runtime
-                  :web-config effective-web-config)))
+                  :web-config effective-web-config
+                  :web-search-function-p
+                  (not (null (builtin-tools-plugin-web-search-function plugin))))))
            (added-tool-ids '()))
       (when auto-register-p
         (dolist (entry

@@ -270,12 +270,18 @@
                               :supports-tools-p t
                               :supports-tool-choice-p t
                               :supports-system-prompt-p nil)))))
-         (runtime (make-runtime :context context
-                                :config (make-runtime-config
-                                         :id "m255-report"
-                                         :workspace-root (uiop:getcwd)
-                                         :workspace-directory (uiop:getcwd))
-                                :start-managers nil)))
+         (runtime
+           (let ((config
+                   (make-runtime-config
+                    :id "m255-report"
+                    :workspace-root (uiop:getcwd)
+                    :workspace-directory (uiop:getcwd))))
+             (make-runtime
+              :context context
+              :config config
+              :service-registry
+              (make-test-runtime-services
+               context config :start-managers nil)))))
     (unwind-protect
          (progn
            (install-provider-registry

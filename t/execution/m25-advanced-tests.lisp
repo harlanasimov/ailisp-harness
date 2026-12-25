@@ -10,30 +10,31 @@
                             (allow-network-p t)
                             (approval-hook (make-instance 'allow-all-approver))
                             (additional-roots '())
-                            spill-context)
-  (let* ((profile
-           (append
-            (list :id "m253"
-                  :workspace-root (namestring workspace)
-                  :workspace-directory (namestring workspace)
-                  :additional-roots (mapcar #'namestring additional-roots)
-                  :sandbox-mode sandbox-mode
-                  :approval-policy approval-policy
-                  :allow-network-p allow-network-p
-                  :mcp-servers '()
-                  :lsp-servers '())
-            (when terminal (list :terminal terminal))
-            (when run-code (list :run-code run-code))
-            (when worktrees (list :worktrees worktrees))
-            (when spill-context (list :context spill-context))))
-         (config (runtime-config-from-profile-plist
-                  profile :base-directory workspace :id "m253")))
-    (make-runtime :context context
-                  :config config
-                  :start-managers nil
-                  :approval-hook approval-hook
-                  :browser-adapter browser-adapter
-                  :computer-use-adapter computer-use-adapter)))
+                            spill-policy artifact-directory)
+  (let* ((config
+           (make-runtime-config
+            :id "m253"
+            :workspace-root (namestring workspace)
+            :workspace-directory (namestring workspace)
+            :additional-roots (mapcar #'namestring additional-roots)
+            :sandbox-mode sandbox-mode
+            :approval-policy approval-policy
+            :allow-network-p allow-network-p
+            :terminal terminal
+            :run-code run-code
+            :worktrees worktrees
+            :artifact-directory artifact-directory)))
+    (make-runtime
+     :context context
+     :config config
+     :service-registry
+     (make-test-runtime-services
+      context config
+      :approval-hook approval-hook
+      :browser-adapter browser-adapter
+      :computer-use-adapter computer-use-adapter
+      :spill-policy spill-policy
+      :start-managers nil))))
 
 (defun m253-json (text)
   (json-decode text))
@@ -758,11 +759,12 @@
                     (setf runtime
                           (m253-make-runtime
                            context workspace
-                           :spill-context
-                           (list :spill-max-inline-bytes 200
-                                 :spill-preview-bytes 32
-                                 :spill-enabled t
-                                 :artifact-directory (namestring artifact-dir)))))
+                           :artifact-directory (namestring artifact-dir)
+                           :spill-policy
+                           (make-spill-policy
+                            :max-inline-bytes 200
+                            :preview-bytes 32
+                            :enabled-p t))))
                   (log (make-session-log)))
              (session-log-append
               log

@@ -213,6 +213,7 @@
    #:builtin-tools-service-attachment-store
    #:builtin-tools-service-execution-runtime
    #:builtin-tools-service-web-config
+   #:builtin-tools-service-web-search-function-p
    #:builtin-tools-service-tool-ids
    #:builtin-tools-service-registered-p
    #:builtin-tools-service-report

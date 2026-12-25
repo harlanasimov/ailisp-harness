@@ -234,9 +234,7 @@
              :workspace-root (namestring workspace)
              :workspace-directory (namestring workspace)
              :artifact-directory nil
-             :attachment-directory nil
-             :bundles '(:workspace-instructions)
-             :disabled-bundles '(:builtin-tools :orchestration :mcp :lsp)))
+             :attachment-directory nil))
       (ailh-kernel:service-registry-register
        wrong-registry :prompt-registry
        :value :not-a-prompt-registry

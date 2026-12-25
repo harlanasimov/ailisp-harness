@@ -136,7 +136,19 @@
                    :never)))))
 
 (test bootstrap-profile-integration-and-service-mode-launch
-  (let* ((profile (make-headless-profile :id "boot-integration"))
+  (let* ((context (make-context))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
+         (profile (make-headless-profile
+                   :id "boot-integration"
+                   :context context
+                   :runtime runtime))
          (host (ailh-services:headless-profile-bootstrap-host profile))
          (service (ailh-services:make-profile-application-service profile)))
     (is (typep host 'ailh-boot:bootstrap-host))

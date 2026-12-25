@@ -22,17 +22,20 @@
       (signals management-health-error
         (runtime-reload-all :not-a-runtime))
       (unwind-protect
-           (let* ((config (make-runtime-config
+           (let* ((context (make-context))
+                  (config (make-runtime-config
                            :id "r503-health"
                            :workspace-root (namestring workspace)
-                           :workspace-directory (namestring workspace)
-                           :bundles '(:builtin-tools)
-                           :disabled-bundles
-                           '(:workspace-instructions :orchestration :mcp :lsp)))
+                           :workspace-directory (namestring workspace)))
                   (runtime (setf runtime
-                                 (make-runtime :context (make-context)
-                                               :config config
-                                               :start-managers nil))))
+                                 (make-runtime
+                                  :context context
+                                  :config config
+                                  :service-registry
+                                  (make-test-runtime-services
+                                   context config
+                                   :services '(:builtin-tools)
+                                   :start-managers nil)))))
              (is (getf (runtime-health-report runtime) :ok))
              (runtime-close runtime)
              (let ((report (runtime-health-report runtime)))
@@ -59,6 +62,7 @@
                         (merge-pathnames "missing-plugin/" directory)))
       (unwind-protect
            (let* ((store (make-plugin-store :directory store-directory))
+                  (context (make-context))
                   (composition (compose-profile
                                 :profile-path nil
                                 :composition :headless
@@ -66,14 +70,16 @@
                   (config (make-runtime-config
                            :id "r503-report"
                            :workspace-root (namestring workspace)
-                           :workspace-directory (namestring workspace)
-                           :bundles '(:builtin-tools)
-                           :disabled-bundles
-                           '(:workspace-instructions :orchestration :mcp :lsp)))
+                           :workspace-directory (namestring workspace)))
                   (runtime (setf runtime
-                                 (make-runtime :context (make-context)
-                                               :config config
-                                               :start-managers nil)))
+                                 (make-runtime
+                                  :context context
+                                  :config config
+                                  :service-registry
+                                  (make-test-runtime-services
+                                   context config
+                                   :services '(:builtin-tools)
+                                   :start-managers nil))))
                   (report (management-health-report
                            runtime :plugin-store store :composition composition))
                   (text (format-health-report report)))

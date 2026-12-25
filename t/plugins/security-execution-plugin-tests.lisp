@@ -499,18 +499,12 @@
                                        (make-runtime
                                         :context context
                                         :service-registry services
-                                        :start-managers nil
                                         :config
                                         (make-runtime-config
                                          :id "ap402-runtime"
                                          :workspace-root (namestring directory)
                                          :workspace-directory
-                                         (namestring directory)
-                                         :bundles '()
-                                         :disabled-bundles
-                                         '(:builtin-tools
-                                           :workspace-instructions
-                                           :mcp :lsp :orchestration))))
+                                         (namestring directory))))
                                  (is (eq manager
                                          (runtime-security-manager runtime)))
                                  (is (eq execution-service

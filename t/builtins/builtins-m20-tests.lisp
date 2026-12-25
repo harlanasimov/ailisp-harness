@@ -59,35 +59,41 @@
                            (sandbox-mode :workspace-write)
                            (approval-policy :ask)
                            (allow-network-p t)
-                           web
-                           spill-context
+                           web-config
+                           context-budget
+                           compaction-policy
+                           spill-policy
+                           artifact-directory
                            (approval-hook (make-instance 'allow-all-approver))
                            web-transport
                            web-search-function
                            mcp-servers
                            (start-managers nil))
-  (let* ((profile
-           (append
-            (list :id "m20"
-                  :workspace-root (namestring workspace)
-                  :workspace-directory (namestring workspace)
-                  :additional-roots (mapcar (lambda (root)
-                                              (namestring root))
-                                            additional-roots)
-                  :sandbox-mode sandbox-mode
-                  :approval-policy approval-policy
-                  :allow-network-p allow-network-p
-                  :mcp-servers mcp-servers)
-            (when web (list :web web))
-            (when spill-context (list :context spill-context))))
-         (config (runtime-config-from-profile-plist
-                  profile :base-directory workspace :id "m20")))
-    (make-runtime :context context
-                  :config config
-                  :start-managers start-managers
-                  :approval-hook approval-hook
-                  :web-transport web-transport
-                  :web-search-function web-search-function)))
+  (let* ((config
+           (make-runtime-config
+            :id "m20"
+            :workspace-root (namestring workspace)
+            :workspace-directory (namestring workspace)
+            :additional-roots (mapcar #'namestring additional-roots)
+            :sandbox-mode sandbox-mode
+            :approval-policy approval-policy
+            :allow-network-p allow-network-p
+            :artifact-directory artifact-directory)))
+    (make-runtime
+     :context context
+     :config config
+     :service-registry
+     (make-test-runtime-services
+      context config
+      :web-config web-config
+      :web-transport web-transport
+      :web-search-function web-search-function
+      :approval-hook approval-hook
+      :context-budget context-budget
+      :compaction-policy compaction-policy
+      :spill-policy spill-policy
+      :mcp-servers mcp-servers
+      :start-managers start-managers))))
 
 (defun m20-event-types (events)
   (mapcar (lambda (event) (getf event :event)) events))
@@ -256,12 +262,12 @@
            (let* ((runtime (setf runtime
                                  (m20-make-runtime
                                   context workspace
-                                  :spill-context
-                                  (list :spill-max-inline-bytes 200
-                                        :spill-preview-bytes 32
-                                        :spill-enabled t
-                                        :artifact-directory
-                                        (namestring artifact-dir)))))
+                                  :artifact-directory (namestring artifact-dir)
+                                  :spill-policy
+                                  (make-spill-policy
+                                   :max-inline-bytes 200
+                                   :preview-bytes 32
+                                   :enabled-p t))))
                   (log (make-session-log))
                   (agent nil)
                   (result nil))
@@ -465,13 +471,14 @@
                            :body "small-body" :url url))
                     (t (list :status 404 :body "missing" :url url)))))))
            (search-calls '())
-           (web-config '(:enabled t
-                          :search-backend :none
-                          :allowed-domains ("example.test" "other.test")
-                          :denied-domains ("bad.test")
-                          :max-redirects 1
-                          :max-bytes 64
-                          :timeout 2))
+           (web-config (make-web-config
+                        :enabled-p t
+                        :search-backend :none
+                        :allowed-domains '("example.test" "other.test")
+                        :denied-domains '("bad.test")
+                        :max-redirects 1
+                        :max-bytes 64
+                        :timeout 2))
            (runtime nil)
            (runtime-no-network nil)
            (runtime-disabled nil))
@@ -481,7 +488,7 @@
              (setf runtime
                    (m20-make-runtime
                     (make-context) workspace
-                    :web web-config
+                    :web-config web-config
                     :allow-network-p t
                     :web-transport transport
                     :web-search-function
@@ -536,18 +543,24 @@
                (is (not (search "Second title" search-result)))
                (is (equal '(("AAPL" 1)) (reverse search-calls))))
              ;; Sandbox network denial (runtime allow-network-p NIL).
-             (setf runtime-no-network
-                   (make-runtime
-                    :context (make-context)
-                    :config (make-runtime-config
-                             :id "m20-no-network"
-                             :workspace-root (namestring workspace)
-                             :workspace-directory (namestring workspace)
-                             :allow-network-p nil
-                             :web web-config)
-                    :start-managers nil
-                    :approval-hook (make-instance 'allow-all-approver)
-                    :web-transport transport))
+             (let* ((no-network-context (make-context))
+                    (no-network-config
+                      (make-runtime-config
+                       :id "m20-no-network"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :allow-network-p nil)))
+               (setf runtime-no-network
+                     (make-runtime
+                      :context no-network-context
+                      :config no-network-config
+                      :service-registry
+                      (make-test-runtime-services
+                       no-network-context no-network-config
+                       :web-config web-config
+                       :approval-hook (make-instance 'allow-all-approver)
+                       :web-transport transport
+                       :start-managers nil))))
              (signals sandbox-denied
                (m20-call runtime-no-network (runtime-context runtime-no-network)
                          :web_fetch '(:url "https://example.test/ok")))
@@ -555,7 +568,7 @@
              (setf runtime-disabled
                    (m20-make-runtime
                     (make-context) workspace
-                    :web '(:enabled nil)
+                    :web-config (make-web-config :enabled-p nil)
                     :allow-network-p t
                     :web-transport transport))
              (signals tool-permission-denied
@@ -564,9 +577,11 @@
              ;; No search backend configured.
              (let ((plain-runtime
                      (m20-make-runtime (make-context) workspace
-                                       :web '(:enabled t
-                                              :search-backend :none
-                                              :allowed-domains ("example.test"))
+                                       :web-config
+                                       (make-web-config
+                                        :enabled-p t
+                                        :search-backend :none
+                                        :allowed-domains '("example.test"))
                                        :allow-network-p t
                                        :web-transport transport)))
                (unwind-protect
@@ -748,12 +763,14 @@
              (setf runtime
                    (m20-make-runtime
                     (make-context) workspace
-                    :web '(:enabled t
-                           :search-backend :none
-                           :allowed-domains ("example.test")
-                           :max-bytes 65536
-                           :max-pdf-pages 3
-                           :timeout 2)
+                    :web-config
+                    (make-web-config
+                     :enabled-p t
+                     :search-backend :none
+                     :allowed-domains '("example.test")
+                     :max-bytes 65536
+                     :max-pdf-pages 3
+                     :timeout 2)
                     :allow-network-p t
                     :web-transport transport))
              (let* ((html-output
@@ -944,19 +961,23 @@
                    (m20-make-runtime
                     (make-context) workspace
                     :allow-network-p t
-                    :web '(:enabled t
-                           :search-backend :tavily
-                           :search-endpoint "https://api.example.test/search"
-                           :search-api-key-env "M20_TAVILY_KEY")
+                    :web-config
+                    (make-web-config
+                     :enabled-p t
+                     :search-backend :tavily
+                     :search-endpoint "https://api.example.test/search"
+                     :search-api-key-env "M20_TAVILY_KEY")
                     :web-transport transport))
              (setf brave-runtime
                    (m20-make-runtime
                     (make-context) workspace
                     :allow-network-p t
-                    :web '(:enabled t
-                           :search-backend :brave
-                           :search-endpoint "https://api.brave.test/search"
-                           :search-api-key-env "M20_BRAVE_KEY")
+                    :web-config
+                    (make-web-config
+                     :enabled-p t
+                     :search-backend :brave
+                     :search-endpoint "https://api.brave.test/search"
+                     :search-api-key-env "M20_BRAVE_KEY")
                     :web-transport transport))
              (let ((result
                      (m20-call tavily-runtime (runtime-context tavily-runtime)
@@ -1083,13 +1104,15 @@
                             (m20-make-runtime
                              (make-context) workspace
                              :allow-network-p t
-                             :web '(:enabled t
-                                    :search-backend :none
-                                    :allowed-domains ("127.0.0.1")
-                                    :allow-private-network-p t
-                                    :max-redirects 2
-                                    :max-bytes 1024
-                                    :timeout 5)))))
+                             :web-config
+                             (make-web-config
+                              :enabled-p t
+                              :search-backend :none
+                              :allowed-domains '("127.0.0.1")
+                              :allow-private-network-p t
+                              :max-redirects 2
+                              :max-bytes 1024
+                              :timeout 5)))))
                (let ((output
                        (m20-call runtime (runtime-context runtime) :web_fetch
                                  (list :url (mock-server-url server "/redirect")))))
@@ -1303,26 +1326,33 @@
                   (log (session-handle-log handle))
                   (agent nil)
                   (result nil))
-             (setf runtime
-                   (make-runtime
-                    :context context
-                    :config (runtime-config-from-profile-plist
-                             (list :id "quant"
-                                   :workspace-root (namestring workspace)
-                                   :workspace-directory (namestring workspace)
-                                   :sandbox-mode :workspace-write
-                                   :approval-policy :ask
-                                   :allow-network-p t
-                                   :mcp-servers (list (m20-quant-mcp-config))
-                                   :web '(:enabled t
-                                          :search-backend :none
-                                          :allowed-domains ("research.example.test")
-                                          :max-bytes 2048
-                                          :timeout 5))
-                             :base-directory directory)
-                    :start-managers t
-                    :approval-hook (make-instance 'allow-all-approver)
-                    :web-transport transport))
+             (let* ((quant-config
+                      (make-runtime-config
+                       :id "quant"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace)
+                       :sandbox-mode :workspace-write
+                       :approval-policy :ask
+                       :allow-network-p t))
+                    (quant-web
+                      (make-web-config
+                       :enabled-p t
+                       :search-backend :none
+                       :allowed-domains '("research.example.test")
+                       :max-bytes 2048
+                       :timeout 5)))
+               (setf runtime
+                     (make-runtime
+                      :context context
+                      :config quant-config
+                      :service-registry
+                      (make-test-runtime-services
+                       context quant-config
+                       :mcp-servers (list (m20-quant-mcp-config))
+                       :web-config quant-web
+                       :start-managers t
+                       :approval-hook (make-instance 'allow-all-approver)
+                       :web-transport transport))))
              (is (member :MCP__QUANT__MARKET_QUOTE
                          (tool-registry-ids (runtime-tool-registry runtime))))
              (is (member :MCP__QUANT__MARKET_NEWS
@@ -1454,8 +1484,13 @@
                                  :disabled-tools '("apply_patch")))
                   (config (runtime-config-from-profile-plist
                            profile :base-directory directory :id "filters")))
-             (setf runtime (make-runtime :context context :config config
-                                         :start-managers nil))
+             (setf runtime
+                   (make-runtime
+                    :context context
+                    :config config
+                    :service-registry
+                    (make-test-runtime-services
+                     context config :start-managers nil)))
              (is (equal '(:read)
                         (tool-registry-ids (runtime-tool-registry runtime))))
              (is (not (null (tool-executor-find

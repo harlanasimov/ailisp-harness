@@ -301,8 +301,7 @@
          (config (make-runtime-config
                   :id "m22-report"
                   :workspace-root (uiop:getcwd)
-                  :workspace-directory (uiop:getcwd)
-                  :context-window 4096))
+                  :workspace-directory (uiop:getcwd)))
          (provider (make-provider-from-config
                     (list :kind :openai-compatible
                           :id :oa
@@ -314,8 +313,16 @@
                                       :context-window 64000
                                       :supports-tools-p t
                                       :supports-reasoning-p t)))))
-         (runtime (make-runtime :context context :config config
-                                :start-managers nil)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services
+                    context config
+                    :context-budget (make-context-budget
+                                     :context-window 4096
+                                     :output-reserve 0)
+                    :start-managers nil))))
     (unwind-protect
          (progn
            (install-provider-registry

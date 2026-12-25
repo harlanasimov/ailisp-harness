@@ -363,6 +363,7 @@
                 #:builtin-tool-ids
                 #:builtin-tools-service
                 #:builtin-tools-service-web-config
+                #:builtin-tools-service-web-search-function-p
                 #:register-builtin-tools)
   (:import-from #:ailh-ir
                 #:tool-definition-id)

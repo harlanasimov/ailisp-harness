@@ -266,17 +266,12 @@
                (setf runtime
                      (make-runtime
                       :context context
-                      :start-managers nil
+                      :service-registry services
                       :config
                       (make-runtime-config
                        :id "ap405-runtime"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :bundles '()
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :orchestration
-                                           :mcp :lsp))))
+                       :workspace-directory (namestring workspace))))
                (is (eq manager (runtime-agent-manager runtime)))
                (let ((agent (runtime-create-agent
                              runtime
@@ -404,7 +399,7 @@
              (setf host nil))
         (ap405-shutdown-host host)))))
 
-(test agent-core-plugin-disabled-manager-fallback-and-cleanup
+(test agent-core-plugin-disabled-manager-fails-closed
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (profile nil)
@@ -428,39 +423,21 @@
                               (getf report :loaded-plugin-ids)
                               :test #'eq)))
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
-                    (services (ailh-kernel:kernel-service-registry kernel))
-                    (agent-loop (ailh-kernel:service-registry-resolve
-                                 services :agent-loop))
-                    (agent-registry (ailh-kernel:service-registry-resolve
-                                     services :agent-registry)))
+                    (services (ailh-kernel:kernel-service-registry kernel)))
                (is (null (ailh-kernel:service-registry-find
                           services :agent-manager)))
                (is (not (context-has-p
                          context
                          ailh-agent-lifecycle:+agent-manager-context-key+)))
-               (setf runtime
-                     (make-runtime
-                      :context context
-                      :start-managers nil
-                      :config
-                      (make-runtime-config
-                       :id "ap405-disabled-runtime"
-                       :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :bundles '()
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :orchestration
-                                           :mcp :lsp))))
-               (let ((manager (runtime-agent-manager runtime)))
-                 (is (not (null manager)))
-                 (is (eq agent-registry (agent-manager-registry manager)))
-                 (is (eq agent-loop (ailh-agent-lifecycle:agent-manager-agent-loop
-                                     manager)))
-                 (is (not (null (getf (runtime-effective-config runtime)
-                                      :agent-manager)))))
-               (runtime-close runtime)
-               (setf runtime nil)
+               (signals invalid-runtime-config
+                 (make-runtime
+                  :context context
+                  :service-registry services
+                  :config
+                  (make-runtime-config
+                   :id "ap405-disabled-runtime"
+                   :workspace-root (namestring workspace)
+                   :workspace-directory (namestring workspace))))
                (ailh-boot:bootstrap-shutdown host)
                (setf host nil)
                (dolist (id '(:agent-registry :agent-loop))

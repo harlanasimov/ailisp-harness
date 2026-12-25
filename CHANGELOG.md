@@ -42,6 +42,10 @@ AGPL-3.0-only. Detailed release notes live in
   only core runtime settings, and legacy flat runtime capability keys
   (`:bundles`, `:disabled-bundles`, `:mcp-servers`, `:lsp-servers`, `:web`,
   `:skill-directories`, `:workflow-directories`, `:context`) are rejected.
+- Runtime test fixtures build explicit service registries and call production
+  runtime/profile constructors directly; legacy flat-option capture wrappers
+  were removed from the test support layer. Built-in tools services now record
+  injected web-search function availability for runtime readiness reports.
 
 ### Verification
 

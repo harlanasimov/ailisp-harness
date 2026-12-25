@@ -405,22 +405,16 @@
                         (is (= 1 (length (ailh-workflow:project-workflow-runs
                                           reader))))
                      (ailh-session:session-handle-close reader))))
-               ;; Runtime assembly reuses plugin orchestration services.
+               ;; Runtime assembly resolves plugin orchestration services.
                (setf runtime
                      (make-runtime
                       :context context
-                      :start-managers nil
+                      :service-registry services
                       :config
                       (make-runtime-config
                        :id "ap406-runtime"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :skill-directories '()
-                       :workflow-directories '()
-                       :bundles '(:orchestration)
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :mcp :lsp))))
+                       :workspace-directory (namestring workspace))))
                (is (eq orchestration-runtime (runtime-orchestration runtime)))
                (is (eq workflow-registry (ailh-runtime:runtime-workflow-registry runtime)))
                (is (eq subagent-manager (runtime-subagent-manager runtime)))
@@ -499,7 +493,7 @@
         (when runtime (ignore-errors (runtime-close runtime)))
         (ap406-shutdown-host host)))))
 
-(test orchestration-core-plugin-optional-disable-and-runtime-fallback
+(test orchestration-core-plugin-optional-disable-and-service-driven-runtime
   (m24-with-temp-dir (directory)
     (let* ((workspace (merge-pathnames "workspace/" directory))
            (profile (merge-pathnames "ap406-disabled.sexp" directory))
@@ -521,13 +515,7 @@
              (is (not (member :core/orchestration
                               (getf report :loaded-plugin-ids) :test #'eq)))
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
-                    (services (ailh-kernel:kernel-service-registry kernel))
-                    (workflow-registry
-                      (ailh-kernel:service-registry-resolve
-                       services :workflow-registry))
-                    (subagent-manager
-                      (ailh-kernel:service-registry-resolve
-                       services :subagent-manager)))
+                    (services (ailh-kernel:kernel-service-registry kernel)))
                (is (null (ailh-kernel:service-registry-find
                           services :orchestration-scheduler)))
                (is (not (context-has-p
@@ -540,49 +528,25 @@
                          ailh-product-adapter:+orchestration-runtime-context-key+)))
                (is (not (null (ailh-kernel:service-registry-find
                                services :skill-registry))))
-               ;; Runtime falls back to assembling an orchestration runtime
-               ;; from the still-active plugin services.
+               ;; Disabling the orchestration plugin removes the
+               ;; :ORCHESTRATION-RUNTIME service; runtime assembly remains
+               ;; service-driven and does not synthesize an orchestration
+               ;; facade or its tool contributions.
                (setf runtime
                      (make-runtime
                       :context context
-                      :start-managers nil
+                      :service-registry services
                       :config
                       (make-runtime-config
                        :id "ap406-runtime-fallback"
                        :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :skill-directories '()
-                       :workflow-directories '()
-                       :bundles '(:orchestration)
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :mcp :lsp))))
-               (is (not (null (runtime-orchestration runtime))))
-               (is (eq workflow-registry (ailh-runtime:runtime-workflow-registry runtime)))
-               (is (eq subagent-manager (runtime-subagent-manager runtime)))
-               (dolist (tool-id (ailh-product-adapter:orchestration-tool-ids))
-                 (is (not (null (ailh-tools:tool-registry-find
-                                 (runtime-tool-registry runtime) tool-id)))))
-               (runtime-close runtime)
-               (setf runtime nil)
-               ;; Disabled runtime bundle still suppresses orchestration.
-               (setf runtime
-                     (make-runtime
-                      :context context
-                      :start-managers nil
-                      :config
-                      (make-runtime-config
-                       :id "ap406-runtime-disabled"
-                       :workspace-root (namestring workspace)
-                       :workspace-directory (namestring workspace)
-                       :skill-directories '()
-                       :workflow-directories '()
-                       :bundles '(:orchestration)
-                       :disabled-bundles '(:builtin-tools
-                                           :workspace-instructions
-                                           :orchestration
-                                           :mcp :lsp))))
+                       :workspace-directory (namestring workspace))))
                (is (null (runtime-orchestration runtime)))
+               (is (null (ailh-runtime:runtime-workflow-registry runtime)))
+               (is (null (runtime-subagent-manager runtime)))
+               (dolist (tool-id (ailh-product-adapter:orchestration-tool-ids))
+                 (is (null (ailh-tools:tool-registry-find
+                            (runtime-tool-registry runtime) tool-id))))
                (runtime-close runtime)
                (setf runtime nil)
                (ailh-boot:bootstrap-shutdown host)

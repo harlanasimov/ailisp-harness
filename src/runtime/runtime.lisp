@@ -493,7 +493,10 @@ construction and capability bundles are not supported."
                                :tool-registry tool-registry
                                :tool-executor tool-executor
                                :web-config effective-web-config
-                               :web-search-function-p nil
+                               :web-search-function-p
+                               (and builtin-tools-service
+                                    (builtin-tools-service-web-search-function-p
+                                     builtin-tools-service))
                                :mcp-manager mcp-manager
                                :mcp-sampling-handler mcp-sampling-handler
                                :lsp-manager lsp-manager

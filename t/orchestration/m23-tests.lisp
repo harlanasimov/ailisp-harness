@@ -92,44 +92,64 @@
    :finish-reason :tool-calls
    :model (completion-request-model request)))
 
-(defun m23-runtime-config (workspace &key (skill-directories '())
-                                           (workflow-directories '())
-                                           (subagent-max-active 4)
+(defun m23-runtime-config (workspace &key (subagent-max-active 4)
                                            (subagent-max-depth 2)
                                            subagent-session-directory)
   (make-runtime-config
    :id "m23-test"
    :workspace-root workspace
    :workspace-directory workspace
-   :skill-directories skill-directories
-   :workflow-directories workflow-directories
    :subagent-max-active subagent-max-active
    :subagent-max-depth subagent-max-depth
    :subagent-session-directory subagent-session-directory
    :sandbox-mode :workspace-write
-   :approval-policy :ask
-   :context-window 32768
-   :output-reserve 0
-   :pressure-threshold 0.95
-   :critical-threshold 0.99))
+   :approval-policy :ask))
+
+(defun m23-make-runtime (context config
+                         &key skill-directories workflow-directories)
+  (make-runtime
+   :context context
+   :config config
+   :service-registry
+   (make-test-runtime-services
+    context config
+    :skill-directories skill-directories
+    :workflow-directories workflow-directories
+    :context-budget
+    (make-context-budget
+     :context-window 32768
+     :output-reserve 0
+     :pressure-threshold 0.95
+     :critical-threshold 0.99))))
 
 (defun m23-make-profile (provider config &key (session-backend nil)
-                                           (max-turns 12))
+                                           (max-turns 12)
+                                           skill-directories
+                                           workflow-directories)
   (let* ((context (m23-provider-context provider))
-         (kernel (make-kernel :context context)))
+         (kernel (make-kernel :context context))
+         (runtime (m23-make-runtime
+                   context config
+                   :skill-directories skill-directories
+                   :workflow-directories workflow-directories)))
     (make-headless-profile :id "m23-profile"
                            :context context
                            :kernel kernel
                            :session-backend (or session-backend
                                                 (make-memory-session-backend))
+                           :runtime runtime
                            :provider-id :fake
                            :model "m23-model"
-                           :max-turns max-turns
-                           :runtime-config config)))
+                           :max-turns max-turns)))
 
-(defun m23-make-control-host (provider config &key (event-limit 1024))
+(defun m23-make-control-host (provider config &key (event-limit 1024)
+                                                skill-directories
+                                                workflow-directories)
   (let* ((context (m23-provider-context provider))
-         (runtime (make-runtime :context context :config config))
+         (runtime (m23-make-runtime
+                   context config
+                   :skill-directories skill-directories
+                   :workflow-directories workflow-directories))
          (host (make-control-host
                 :context context
                 :agent-factory (runtime-make-agent-factory runtime)
@@ -206,12 +226,15 @@
                        (m23-text-completion request "shared loaded"))
                       (t (m23-text-completion request "done")))))))
              (context (m23-provider-context provider))
-             (config (m23-runtime-config
-                      workspace :skill-directories (list profile-skills)))
+             (config (m23-runtime-config workspace))
+             (skill-directories (list profile-skills))
              (runtime nil))
         (unwind-protect
              (progn
-               (setf runtime (make-runtime :context context :config config))
+               (setf runtime
+                     (m23-make-runtime
+                      context config
+                      :skill-directories skill-directories))
                (let* ((registry (runtime-tool-registry runtime))
                       (report (runtime-orchestration-report runtime))
                       (skills (getf report :skills))
@@ -248,8 +271,10 @@
                                  (decode-session-log (encode-session-log log))))))))
                ;; Slash commands and reload through the runtime/cli host.
                (let* ((backend (make-memory-session-backend))
-                      (profile (m23-make-profile provider config
-                                                 :session-backend backend)))
+                      (profile (m23-make-profile
+                                provider config
+                                :session-backend backend
+                                :skill-directories skill-directories)))
                  (unwind-protect
                       (progn
                         ;; Add a skill after runtime creation; reload must observe it.
@@ -297,7 +322,9 @@
                                                :responder (lambda (request)
                                                             (m23-text-completion request "ok")))))
                           (multiple-value-bind (host host-runtime host-context)
-                              (m23-make-control-host control-provider config)
+                              (m23-make-control-host
+                               control-provider config
+                               :skill-directories skill-directories)
                             (declare (ignore host-context))
                             (unwind-protect
                                  (let* ((reload-result (control-host-reload-skills host))
@@ -370,7 +397,7 @@
       (ensure-directories-exist workspace)
       (unwind-protect
            (let* ((config (m23-runtime-config workspace))
-                  (runtime (setf runtime (make-runtime :context context :config config)))
+                  (runtime (setf runtime (m23-make-runtime context config)))
                   (log (make-session-log)))
              (runtime-register-job runtime "j1"
                                    (lambda (job)
@@ -552,7 +579,7 @@
       (ensure-directories-exist workspace)
       (setf config (m23-runtime-config workspace))
       (unwind-protect
-           (let ((runtime (setf runtime (make-runtime :context context :config config))))
+           (let ((runtime (setf runtime (m23-make-runtime context config))))
              ;; Basic spawn, wait, list/status tool wiring and projection.
              (let* ((log (make-session-log)))
                (m23-run-agent runtime context log "spawn task" :max-turns 8)
@@ -664,8 +691,7 @@
                                              (list :id "bounded" :timeout 5)))
                                            (t (m23-text-completion request "ok"))))))))
                (let* ((depth-context (m23-provider-context depth-provider))
-                      (depth-runtime (make-runtime :context depth-context
-                                                   :config depth-config))
+                      (depth-runtime (m23-make-runtime depth-context depth-config))
                       (log (make-session-log)))
                  (unwind-protect
                       (progn
@@ -737,12 +763,15 @@
                            (m23-text-completion request "ok")))
                       (t (m23-text-completion request "ok")))))))
              (context (m23-provider-context provider))
-             (config (m23-runtime-config
-                      workspace :workflow-directories (list profile-workflows)))
+             (config (m23-runtime-config workspace))
+             (workflow-directories (list profile-workflows))
              (runtime nil))
         (unwind-protect
              (progn
-               (setf runtime (make-runtime :context context :config config))
+               (setf runtime
+                     (m23-make-runtime
+                      context config
+                      :workflow-directories workflow-directories))
                (let* ((report (runtime-orchestration-report runtime))
                       (workflows (getf report :workflows))
                       (definitions (getf workflows :definitions))
@@ -839,8 +868,10 @@
                                     (encode-session-log log))))))))
                ;; CLI and slash command workflow surfaces.
                (let* ((backend (make-file-session-backend :directory sessions))
-                      (profile (m23-make-profile provider config
-                                                 :session-backend backend)))
+                      (profile (m23-make-profile
+                                provider config
+                                :session-backend backend
+                                :workflow-directories workflow-directories)))
                  (unwind-protect
                       (progn
                         (multiple-value-bind (code output error)
@@ -899,7 +930,9 @@
                                               (m23-text-completion request "step-two"))
                                              (t (m23-text-completion request "ok"))))))))
                       (multiple-value-bind (host host-runtime host-context)
-                          (m23-make-control-host control-provider config)
+                          (m23-make-control-host
+                           control-provider config
+                           :workflow-directories workflow-directories)
                         (declare (ignore host-context))
                         (unwind-protect
                              (let ((response

@@ -3,7 +3,19 @@
 (in-suite :ailh-services)
 
 (test application-service-profile-facade-and-session-delegation
-  (let* ((profile (make-headless-profile :id "m29-service"))
+  (let* ((context (make-context))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
+         (profile (make-headless-profile
+                   :id "m29-service"
+                   :context context
+                   :runtime runtime))
          (service (ailh-services:make-profile-application-service profile))
          (host (ailh-services:application-service-host service)))
     (is (typep service 'ailh-services:application-service))
@@ -29,7 +41,19 @@
   (let* ((host (make-control-host))
          (from-host (ailh-services:ensure-application-service host))
          (same (ailh-services:ensure-application-service from-host))
-         (profile (make-headless-profile :id "m29-coerce"))
+         (context (make-context))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
+         (profile (make-headless-profile
+                   :id "m29-coerce"
+                   :context context
+                   :runtime runtime))
          (from-profile (ailh-services:ensure-application-service profile)))
     (is (eq same from-host))
     (is (eq host (ailh-services:application-service-host from-host)))
@@ -37,7 +61,19 @@
             (ailh-services:application-service-profile from-profile)))))
 
 (test protocols-accept-application-service-facade
-  (let* ((profile (make-headless-profile :id "m29-protocol"))
+  (let* ((context (make-context))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
+         (profile (make-headless-profile
+                   :id "m29-protocol"
+                   :context context
+                   :runtime runtime))
          (service (ailh-services:make-profile-application-service profile))
          (adapter (make-control-adapter :service service))
          (sdk (make-sdk-server :service service))
@@ -49,8 +85,20 @@
       (is (listp (getf capabilities :methods))))))
 
 (test ap2-host-profile-services-and-mode-resolution
-  (let* ((profile (make-headless-profile :id "ap2-host-services"
-                                         :auth-token "host-service-token"))
+  (let* ((context (make-context))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
+         (profile (make-headless-profile
+                   :id "ap2-host-services"
+                   :auth-token "host-service-token"
+                   :context context
+                   :runtime runtime))
          (host (headless-profile-bootstrap-host profile))
          (service (ailh-services:make-profile-application-service profile))
          (control-host (ailh-services:application-service-host service)))

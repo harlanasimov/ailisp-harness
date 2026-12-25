@@ -221,17 +221,20 @@
                      (pa-read-text (merge-pathnames "instructions.md" source-dir)))
       (ailh-platform:with-runtime-adapter (adapter)
         (unwind-protect
-             (let* ((config (make-runtime-config
+             (let* ((context (make-context))
+                    (config (make-runtime-config
                              :id "equity-skill-test"
                              :workspace-root (namestring workspace)
-                             :workspace-directory (namestring workspace)
-                             :disabled-bundles '(:builtin-tools
-                                                 :workspace-instructions
-                                                 :mcp :lsp)))
+                             :workspace-directory (namestring workspace)))
                     (runtime (setf runtime
-                                   (make-runtime :context (make-context)
-                                                 :config config
-                                                 :start-managers nil)))
+                                   (make-runtime
+                                    :context context
+                                    :config config
+                                    :service-registry
+                                    (make-test-runtime-services
+                                     context config
+                                     :services '(:orchestration)
+                                     :start-managers nil))))
                     (catalog (runtime-skill-catalog runtime)))
                (is (not (null catalog)))
                (let ((skill (skill-catalog-find catalog :equity-research)))

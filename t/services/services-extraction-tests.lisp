@@ -24,7 +24,19 @@
 (test r504-services-facade-coerces-host-and-profile
   (let* ((host (make-control-host :auth-token "r504-coerce"))
          (from-host (ailh-services:ensure-application-service host))
-         (profile (make-headless-profile :id "r504-service"))
+         (context (make-context))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
+         (profile (make-headless-profile
+                   :id "r504-service"
+                   :context context
+                   :runtime runtime))
          (from-profile (ailh-services:ensure-application-service profile)))
     (is (eq host (ailh-services:application-service-host from-host)))
     (is (eq profile (ailh-services:application-service-profile from-profile)))
@@ -147,7 +159,19 @@
 ;;; AP5-02 application service facade and adapter split
 
 (test ap5-application-service-resolves-host-services-and-adapters
-  (let* ((profile (make-headless-profile :id "ap5-adapter-profile"))
+  (let* ((context (make-context))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
+         (profile (make-headless-profile
+                   :id "ap5-adapter-profile"
+                   :context context
+                   :runtime runtime))
          (host (headless-profile-bootstrap-host profile))
          (captured-token nil))
     (unwind-protect

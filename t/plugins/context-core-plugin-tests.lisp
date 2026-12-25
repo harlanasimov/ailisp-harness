@@ -356,27 +356,16 @@
                  :providers (list (make-fake-provider
                                    :id :fake :responses (list "ok")))))
                (let* ((config
-                        (runtime-config-from-profile-plist
-                         (list :id "ap403-runtime"
-                               :workspace-root (namestring workspace)
-                               :workspace-directory (namestring workspace)
-                               :bundles '(:workspace-instructions)
-                               :disabled-bundles '(:builtin-tools
-                                                   :orchestration
-                                                   :mcp :lsp)
-                               :context '(:context-window 16384
-                                          :output-reserve 1024
-                                          :keep-recent-turns 2
-                                          :spill-max-inline-bytes 1024))
-                         :base-directory directory
-                         :id "ap403-runtime"))
+                        (make-runtime-config
+                         :id "ap403-runtime"
+                         :workspace-root (namestring workspace)
+                         :workspace-directory (namestring workspace)))
                       (runtime (setf runtime
                                      (make-runtime
                                       :context context
                                       :config config
                                       :service-registry
-                                      (ailh-kernel:kernel-service-registry kernel)
-                                      :start-managers nil)))
+                                      (ailh-kernel:kernel-service-registry kernel))))
                       (services (ailh-kernel:kernel-service-registry kernel))
                       (prompt-registry
                         (service-registry-resolve services :prompt-registry))
@@ -608,16 +597,10 @@
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
                     (services (ailh-kernel:kernel-service-registry kernel))
                     (config
-                      (runtime-config-from-profile-plist
-                       (list :id "ap403-fallback-runtime"
-                             :workspace-root (namestring workspace)
-                             :workspace-directory (namestring workspace)
-                             :bundles '(:workspace-instructions)
-                             :disabled-bundles '(:builtin-tools
-                                                 :orchestration
-                                                 :mcp :lsp))
-                       :base-directory directory
-                       :id "ap403-fallback-runtime")))
+                      (make-runtime-config
+                       :id "ap403-fallback-runtime"
+                       :workspace-root (namestring workspace)
+                       :workspace-directory (namestring workspace))))
                (is (null (service-registry-find
                           services :context-controller)))
                (is (null (service-registry-find
@@ -626,8 +609,15 @@
                          context +context-controller-context-key+)))
                (is (not (context-has-p
                          context +workspace-instructions-context-key+)))
-               (setf runtime (make-runtime :context context :config config
-                                           :start-managers nil))
+               (setf runtime
+                     (make-runtime
+                      :context context
+                      :config config
+                      :service-registry
+                      (make-test-runtime-services
+                       context config
+                       :services '(:workspace-instructions)
+                       :start-managers nil)))
                (is (typep (runtime-workspace-instruction-loader runtime)
                           'workspace-instruction-loader))
                (is (typep (runtime-compaction-policy runtime)

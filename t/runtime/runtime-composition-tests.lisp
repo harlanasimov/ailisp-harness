@@ -20,9 +20,12 @@
       (unwind-protect
            (let* ((config (r502-runtime-config workspace workspace))
                   (context (make-context)))
-             (setf runtime (make-runtime :context context
-                                         :config config
-                                         :start-managers nil))
+             (setf runtime (make-runtime
+                            :context context
+                            :config config
+                            :service-registry
+                            (make-test-runtime-services
+                             context config :start-managers nil)))
              (let ((effective (runtime-effective-config runtime))
                    (diagnostics (runtime-diagnostics runtime)))
                (is (eq runtime (context-runtime context)))
@@ -196,10 +199,13 @@
                                   "ailisp-harness/artifacts/" xdg-cache))
                            (trim (runtime-config-artifact-directory config))))
               (unwind-protect
-                   (progn
-                     (setf runtime (make-runtime :context (make-context)
-                                                 :config config
-                                                 :start-managers nil))
+                   (let ((context (make-context)))
+                     (setf runtime (make-runtime
+                                    :context context
+                                    :config config
+                                    :service-registry
+                                    (make-test-runtime-services
+                                     context config :start-managers nil)))
                      (is (string= (trim (merge-pathnames
                                          "ailisp-harness/attachments/" xdg-state))
                                   (trim (uiop:ensure-directory-pathname
@@ -234,10 +240,14 @@
                                                    :market-session-p t))
                              :base-directory directory
                              :id "time-context-test"))
+                    (context (make-context))
                     (runtime (setf runtime
-                                   (make-runtime :context (make-context)
-                                                 :config config
-                                                 :start-managers nil)))
+                                   (make-runtime
+                                    :context context
+                                    :config config
+                                    :service-registry
+                                    (make-test-runtime-services
+                                     context config :start-managers nil))))
                     (snapshot (assemble-prompt (runtime-prompt-registry runtime)
                                                (runtime-context runtime)))
                     (text (prompt-snapshot-text snapshot))
@@ -300,10 +310,14 @@
                (is (equal '(:enabled t :timezones (:utc :us-eastern)
                             :market-session-p t)
                           defaults))
-               (setf runtime
-                     (make-runtime :context (make-context)
-                                   :config config
-                                   :start-managers nil))
+               (let ((context (make-context)))
+                 (setf runtime
+                       (make-runtime
+                        :context context
+                        :config config
+                        :service-registry
+                        (make-test-runtime-services
+                         context config :start-managers nil))))
                (is (member :TIME-CONTEXT
                            (mapcar #'prompt-section-name
                                    (prompt-registry-sections
@@ -315,10 +329,14 @@
                              (append base (list :time-context '(:enabled nil)))
                              :base-directory directory
                              :id "time-context-off")))
-               (setf runtime
-                     (make-runtime :context (make-context)
-                                   :config config
-                                   :start-managers nil))
+               (let ((context (make-context)))
+                 (setf runtime
+                       (make-runtime
+                        :context context
+                        :config config
+                        :service-registry
+                        (make-test-runtime-services
+                         context config :start-managers nil))))
                (is (not (member :TIME-CONTEXT
                                 (mapcar #'prompt-section-name
                                         (prompt-registry-sections
@@ -392,9 +410,12 @@
                  (setf runtime
                        (make-runtime
                         :context context :config config
-                        :context-budget
-                        (make-context-budget :context-window 32768
-                                             :output-reserve 2048)))
+                        :service-registry
+                        (make-test-runtime-services
+                         context config
+                         :context-budget
+                         (make-context-budget :context-window 32768
+                                              :output-reserve 2048))))
                  (let ((budget (agent-budget runtime "auto-model")))
                    (is (= 64000 (context-budget-context-window
                                  (context-budget-for-model
@@ -414,9 +435,12 @@
                  (setf runtime
                        (make-runtime
                         :context context :config config
-                        :context-budget
-                        (make-context-budget :context-window 6000
-                                             :output-reserve 1024)))
+                        :service-registry
+                        (make-test-runtime-services
+                         context config
+                         :context-budget
+                         (make-context-budget :context-window 6000
+                                              :output-reserve 1024))))
                  (let ((budget (agent-budget runtime "auto-model")))
                    (is (= 6000 (context-budget-context-window budget)))
                    (is (= 1024 (context-budget-output-reserve budget))))
@@ -431,9 +455,12 @@
                  (setf runtime
                        (make-runtime
                         :context context :config config
-                        :context-budget
-                        (make-context-budget :context-window 100000
-                                             :output-reserve 4096)))
+                        :service-registry
+                        (make-test-runtime-services
+                         context config
+                         :context-budget
+                         (make-context-budget :context-window 100000
+                                              :output-reserve 4096))))
                  (let ((budget (agent-budget runtime "auto-model")))
                    (is (= 64000 (context-budget-context-window budget))))
                  (let ((report (runtime-model-report runtime :provider-id :cap
@@ -479,12 +506,16 @@
                  :base-directory directory :id "web-readiness")
                 web)))
         (flet ((diagnostics-for (runtime-config web-config &optional search-function)
-                 (let ((runtime (make-runtime
-                                 :context (make-context)
-                                 :config runtime-config
-                                 :web-config web-config
-                                 :start-managers nil
-                                 :web-search-function search-function)))
+                 (let* ((context (make-context))
+                        (runtime (make-runtime
+                                  :context context
+                                  :config runtime-config
+                                  :service-registry
+                                  (make-test-runtime-services
+                                   context runtime-config
+                                   :web-config web-config
+                                   :web-search-function search-function
+                                   :start-managers nil))))
                    (unwind-protect (runtime-diagnostics runtime)
                      (runtime-close runtime)))))
           (with-runtime-adapter (adapter-missing)

@@ -551,10 +551,16 @@
                        :id "m19-xdg"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace)))
+                    (context (make-context))
                     (runtime (setf runtime
-                                   (make-runtime :context (make-context)
-                                                 :config config
-                                                 :start-managers nil)))
+                                   (make-runtime
+                                    :context context
+                                    :config config
+                                    :service-registry
+                                    (make-test-runtime-services
+                                     context config
+                                     :services '(:orchestration)
+                                     :start-managers nil))))
                     (catalog (runtime-skill-catalog runtime))
                     (registry (ailh-runtime:runtime-workflow-registry runtime)))
                (is (not (null catalog)))
@@ -593,10 +599,16 @@
                        :id "m19-legacy"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace)))
+                    (context (make-context))
                     (runtime (setf runtime
-                                   (make-runtime :context (make-context)
-                                                 :config config
-                                                 :start-managers nil)))
+                                   (make-runtime
+                                    :context context
+                                    :config config
+                                    :service-registry
+                                    (make-test-runtime-services
+                                     context config
+                                     :services '(:orchestration)
+                                     :start-managers nil))))
                     (catalog (runtime-skill-catalog runtime))
                     (registry (ailh-runtime:runtime-workflow-registry runtime)))
                (is (not (null catalog)))
@@ -639,10 +651,16 @@
                        :id "m19-user-locations"
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace)))
+                    (context (make-context))
                     (runtime (setf runtime
-                                   (make-runtime :context (make-context)
-                                                 :config config
-                                                 :start-managers nil)))
+                                   (make-runtime
+                                    :context context
+                                    :config config
+                                    :service-registry
+                                    (make-test-runtime-services
+                                     context config
+                                     :services '(:orchestration)
+                                     :start-managers nil))))
                     (catalog (runtime-skill-catalog runtime)))
                (is (string= "FROM_LEGACY"
                             (skill-instructions

@@ -58,7 +58,19 @@
 ;;; AP5-03 bootstrap-host entrypoints and Emacs default bridge
 
 (test ap5-protocol-adapters-and-default-bridge-route-through-bootstrap-host
-  (let* ((profile (make-headless-profile :id "ap5-protocol-profile"))
+  (let* ((context (make-context))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services context config)))
+         (profile (make-headless-profile
+                   :id "ap5-protocol-profile"
+                   :context context
+                   :runtime runtime))
          (host (headless-profile-bootstrap-host profile)))
     (unwind-protect
          (progn

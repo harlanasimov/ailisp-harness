@@ -51,17 +51,18 @@
                     (make-runtime-config
                      :id "ap407-runtime"
                      :workspace-root (namestring workspace)
-                     :workspace-directory (namestring workspace)
-                     :bundles '(:orchestration)
-                     :disabled-bundles '(:builtin-tools
-                                         :workspace-instructions
-                                         :mcp :lsp)))
+                     :workspace-directory (namestring workspace)))
                   (runtime
                     (setf runtime
-                          (make-runtime :context context
-                                        :scope root-scope
-                                        :config config
-                                        :start-managers nil)))
+                          (make-runtime
+                           :context context
+                           :scope root-scope
+                           :config config
+                           :service-registry
+                           (make-test-runtime-services
+                            context config
+                            :services '(:orchestration)
+                            :start-managers nil))))
                   (preset-a
                     (ailh-runtime:make-agent-preset
                      :id :ap407-preset-a
@@ -317,17 +318,17 @@
                     (make-runtime-config
                      :id "ap407-preset-runtime"
                      :workspace-root (namestring workspace)
-                     :workspace-directory (namestring workspace)
-                     :bundles '()
-                     :disabled-bundles '(:builtin-tools
-                                         :workspace-instructions
-                                         :mcp :lsp)))
+                     :workspace-directory (namestring workspace)))
                   (runtime
                     (setf runtime
                           (make-runtime
                            :context context
                            :config config
-                           :start-managers nil
+                           :service-registry
+                           (make-test-runtime-services
+                            context config
+                            :services '()
+                            :start-managers nil)
                            :agent-preset
                            (ailh-runtime:make-agent-preset
                             :provider-id :fake

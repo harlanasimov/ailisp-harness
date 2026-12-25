@@ -723,7 +723,15 @@
 (test m31-runtime-installs-model-gateway
   (let* ((provider (m31-make-provider :id :m31 :responses (list "hello")))
          (context (m31-context provider))
-         (runtime (make-runtime :context context :start-managers nil)))
+         (config (make-runtime-config
+                  :workspace-root (uiop:getcwd)
+                  :workspace-directory (uiop:getcwd)))
+         (runtime (make-runtime
+                   :context context
+                   :config config
+                   :service-registry
+                   (make-test-runtime-services
+                    context config :start-managers nil))))
     (unwind-protect
          (progn
            (is (typep (runtime-model-gateway runtime) 'model-gateway))

@@ -767,23 +767,23 @@
                                        (declare (ignore arguments))
                                        "browser-session-1"))))
            (context (make-context))
-           (profile (list :id "m32"
-                          :workspace-root (namestring workspace)
-                          :workspace-directory (namestring workspace)
-                          :sandbox-mode :workspace-write
-                          :approval-policy :ask
-                          :allow-network-p t
-                          :mcp-servers '()
-                          :lsp-servers '()))
-           (config (runtime-config-from-profile-plist
-                    profile :base-directory workspace :id "m32"))
+           (config (make-runtime-config
+                    :id "m32"
+                    :workspace-root (namestring workspace)
+                    :workspace-directory (namestring workspace)
+                    :sandbox-mode :workspace-write
+                    :approval-policy :ask
+                    :allow-network-p t))
            (runtime (make-runtime
                      :context context
                      :config config
-                     :start-managers nil
-                     :security-manager manager
-                     :browser-adapter browser-adapter
-                     :approval-hook (make-instance 'allow-all-approver))))
+                     :service-registry
+                     (make-test-runtime-services
+                      context config
+                      :security-manager manager
+                      :browser-adapter browser-adapter
+                      :approval-hook (make-instance 'allow-all-approver)
+                      :start-managers nil))))
       (unwind-protect
            (let* ((service (runtime-execution-service runtime))
                   (execution (runtime-execution runtime))
@@ -852,22 +852,22 @@
                                        (declare (ignore arguments))
                                        "browser-session-2"))))
            (context (make-context))
-           (profile (list :id "m32-ok"
-                          :workspace-root (namestring workspace)
-                          :workspace-directory (namestring workspace)
-                          :sandbox-mode :workspace-write
-                          :approval-policy :ask
-                          :allow-network-p t
-                          :mcp-servers '()
-                          :lsp-servers '()))
-           (config (runtime-config-from-profile-plist
-                    profile :base-directory workspace :id "m32-ok"))
+           (config (make-runtime-config
+                    :id "m32-ok"
+                    :workspace-root (namestring workspace)
+                    :workspace-directory (namestring workspace)
+                    :sandbox-mode :workspace-write
+                    :approval-policy :ask
+                    :allow-network-p t))
            (runtime (make-runtime
                      :context context
                      :config config
-                     :start-managers nil
-                     :browser-adapter browser-adapter
-                     :approval-hook (make-instance 'allow-all-approver))))
+                     :service-registry
+                     (make-test-runtime-services
+                      context config
+                      :browser-adapter browser-adapter
+                      :approval-hook (make-instance 'allow-all-approver)
+                      :start-managers nil))))
       (unwind-protect
            (let* ((executor (runtime-tool-executor runtime))
                   (service (runtime-execution-service runtime))

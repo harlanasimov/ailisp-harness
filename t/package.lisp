@@ -105,7 +105,8 @@
                 #:builtin-tool-error #:builtin-tool-error-reason #:web-config #:make-web-config #:web-config-enabled-p #:web-config-allowed-domains #:web-config-denied-domains
                 #:web-config-max-redirects #:web-config-max-bytes #:web-config-max-pdf-pages #:web-config-timeout #:web-config-search-backend #:web-config-search-endpoint #:web-config-search-api-key-env
                 #:web-config-allow-private-network-p #:web-request-method #:web-request-url #:web-request-headers #:web-request-body #:web-transport #:make-function-web-transport
-                #:builtin-tool-ids #:register-builtin-tools #:make-builtin-tools-service)
+                #:builtin-tool-ids #:register-builtin-tools #:make-builtin-tools-service
+                #:builtin-tools-service-web-search-function-p)
   (:import-from #:ailh-cli
                 #:+exit-error+ #:+exit-usage+ #:+exit-not-found+ #:run-cli #:make-cli-event-renderer
                 #:cli-render-event #:make-cli-tui #:cli-tui-enter #:cli-tui-leave #:cli-tui-snapshot
@@ -599,6 +600,7 @@
                 #:make-sdk-server #:sdk-serve-stream #:acp-server #:make-acp-server #:acp-serve-stream
                 #:acp-server-sessions)
   (:import-from #:ailh-runtime
+                #:make-runtime #:make-runtime-config #:runtime-config-from-profile-plist
                 #:invalid-runtime-config #:+runtime-profile-keys+
                 #:runtime-config-instruction-max-file-bytes #:runtime-config-instruction-max-total-bytes
                 #:runtime-config-additional-roots #:runtime-config-terminal #:runtime-config-run-code
@@ -773,6 +775,7 @@
                 #:tool-parameter-default-supplied-p #:tool-parameter-description #:tool-parameter-name
                 #:tool-parameter-required-p #:tool-parameter-type)
   (:import-from #:ailh-services
+                #:make-headless-profile
                 #:service-attachment-complete #:service-ingest-attachments #:headless-profile-composition
                 #:headless-profile-context #:headless-profile-effective-plist #:headless-profile-id
                 #:headless-profile-kernel #:headless-profile-max-turns #:headless-profile-model

@@ -104,7 +104,11 @@
     (install-provider-registry
      context
      (make-provider-registry :providers (list provider)))
-    (let* ((runtime (make-runtime :context context :config config))
+    (let* ((runtime (make-runtime
+                     :context context
+                     :config config
+                     :service-registry
+                     (make-test-runtime-services context config)))
            (host (make-control-host
                   :context context
                   :agent-factory (runtime-make-agent-factory runtime)
