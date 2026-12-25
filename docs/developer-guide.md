@@ -249,9 +249,10 @@ Existing shared contracts are the attachment points for future modules:
   scope `event-contract-registry` for isolation; `dispatch-event` validates
   dispatch mode and payload schema automatically (with `:waterfall` as the
   `:cascade` alias and Cordis-compatible `(handler context next)` middleware).
-  `check-event-dispatch-mode` is a transitional explicit check helper;
-  `event-catalog-contract-report` generates descriptor diagnostics. Security
-  policy, approval, and tool question interception chains use injected event
+  `event-descriptor-dispatch-mode` and `event-descriptor-payload-schema`
+  expose descriptor contracts, `validate-event-payload` validates explicitly,
+  and `event-catalog-contract-report` generates descriptor diagnostics.
+  Security policy, approval, and tool question interception chains use injected event
   buses and `:security/policy`, `:security/approval`, and `:tool/question`
   cascade events.
 - Versioned definitions use `ailh-definition-registry`:

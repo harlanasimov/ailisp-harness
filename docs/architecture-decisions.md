@@ -291,11 +291,10 @@ stop or scope disposal removes the contract and dispatch no longer validates
 against it. `dispatch-event` resolves the descriptor through the scope overlay
 or bus contract registry and validates dispatch mode and payload schema before
 any listener runs, signaling `event-contract-violation` or
-`invalid-event-payload` fail-closed; `check-event-dispatch-mode` remains a
-transitional explicit helper and `validate-event-payload` an explicit
-inspection/validation API. Session and domain codec functions accept either an
-`event-catalog` or kernel `event-contract-registry`, letting isolated kernels
-and hosts reuse the same descriptor catalog. Payload schemas use a bounded,
+`invalid-event-payload` fail-closed; `validate-event-payload` remains an
+explicit inspection/validation API. Session and domain codec functions accept
+either an `event-catalog` or kernel `event-contract-registry`, letting isolated
+kernels and hosts reuse the same descriptor catalog. Payload schemas use a bounded,
 domain-neutral declarative form and are validated at descriptor registration,
 `validate-event-payload`, and encode/decode boundaries for descriptors that
 declare schemas. `event-catalog-contract-report` and
@@ -439,3 +438,21 @@ per service gives provider replacement, documentation generation, and external
 plugin authoring one clear contract surface. This is an intentional breaking
 service-ID change documented for the current prototype release; external
 plugins must bind to the canonical IDs.
+
+
+## D21 — Remove event-catalog metadata and transitional validation shims
+
+**Decision.** `ailh-event-catalog` no longer exports
+`check-event-dispatch-mode`; kernel `dispatch-event` resolves descriptor
+contracts and validates dispatch mode/payload schema automatically.
+`register-event-type` accepts `:dispatch-mode` and `:payload-schema` only as
+explicit keyword arguments; those keys inside `:metadata` are rejected with
+`invalid-event-catalog-entry`. Architecture tests guard against reintroducing
+the removed symbol and metadata compatibility fallback.
+
+**Rationale.** The descriptor contract is the authoritative declaration, and
+dispatch already fail-closes on mismatches. Keeping a manual checker and a
+second metadata-based declaration path duplicated the contract and preserved
+an old registration shape with no internal callers. Explicit rejection prevents
+old plugins from silently registering descriptors without dispatch or schema
+constraints.

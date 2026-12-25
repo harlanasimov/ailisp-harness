@@ -30,14 +30,7 @@
           (is (eq expected-mode
                   (ailh-event-catalog:event-descriptor-dispatch-mode descriptor)))
           (is (not (null (ailh-event-catalog:event-descriptor-payload-schema
-                          descriptor))))
-          (is (eq expected-mode
-                  (ailh-event-catalog:check-event-dispatch-mode
-                   registry type expected-mode)))
-          (when (eq expected-mode :cascade)
-            (is (eq :cascade
-                    (ailh-event-catalog:check-event-dispatch-mode
-                     registry type :waterfall)))))))
+                          descriptor)))))))
     (dolist (type *contract-matrix-critical-session-events*)
       (let ((descriptor (ailh-event-catalog:find-event-descriptor registry type)))
         (is (typep descriptor 'ailh-event-catalog:event-descriptor)

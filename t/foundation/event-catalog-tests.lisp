@@ -462,14 +462,20 @@
                            :version 1
                            :dispatch-mode :emit
                            :payload-schema '(:plist :fields ((:id :bogus)))))
-    (signals event-contract-violation
-      (check-event-dispatch-mode registry :m30-key-event :emit))
-    (is (eq :cascade
-            (check-event-dispatch-mode registry :m30-key-event :cascade)))
-    (is (eq :cascade
-            (check-event-dispatch-mode registry :m30-key-event :waterfall)))
-    (signals unknown-event-type
-      (check-event-dispatch-mode registry :m30-unknown :emit))))
+    (signals invalid-event-catalog-entry
+      (register-event-type registry
+                           :type :m30-legacy-metadata-contract
+                           :version 1
+                           :metadata '(:category :kernel-event
+                                       :owner :tests
+                                       :key-event-p t
+                                       :dispatch-mode :emit
+                                       :payload-schema (:type :plist))))
+    (signals invalid-event-catalog-entry
+      (register-event-type registry
+                           :type :m30-legacy-metadata-schema
+                           :version 1
+                           :metadata '(:payload-schema (:type :plist))))))
 
 (test event-payload-schema-validation-and-codec-enforcement
   (let* ((registry (ailh-event-catalog:make-event-catalog))

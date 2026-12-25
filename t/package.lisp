@@ -209,7 +209,7 @@
                 #:event-descriptor-key-event-p #:invalid-event-payload
                 #:event-contract-violation #:validate-event-payload-schema
                 #:event-payload-schema-valid-p #:validate-event-payload
-                #:check-event-dispatch-mode #:event-catalog-contract-report
+                #:event-catalog-contract-report
                 #:event-catalog-diagnostics)
   (:import-from #:ailh-execution-adapters
                 #:invalid-execution-config #:worktree-error #:find-executable #:+terminal-config-keys+ #:+run-code-config-keys+ #:+run-code-language-keys+

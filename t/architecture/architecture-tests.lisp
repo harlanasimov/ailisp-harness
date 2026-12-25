@@ -159,6 +159,21 @@
   (uiop:read-file-string
    (merge-pathnames relative (asdf:system-source-directory "ailh"))))
 
+(test event-catalog-contract-compatibility-shims-are-removed
+  (multiple-value-bind (symbol status)
+      (find-symbol "CHECK-EVENT-DISPATCH-MODE" :ailh-event-catalog)
+    (declare (ignore symbol))
+    (is (null status)
+        "transitional CHECK-EVENT-DISPATCH-MODE symbol must stay removed"))
+  (let ((package (%m29-read-file "src/foundation/event-catalog/package.lisp"))
+        (registry (%m29-read-file "src/foundation/event-catalog/registry.lisp")))
+    (is (not (search "check-event-dispatch-mode" package)))
+    (is (not (search "check-event-dispatch-mode" registry)))
+    (is (not (search "metadata-mode" registry)))
+    (is (not (search "metadata-schema" registry)))
+    (is (not (search "accepted for compatibility" registry)))
+    (is (search "no longer supported" registry))))
+
 (defun %m29-file-line-count (relative)
   (with-input-from-string (stream (%m29-read-file relative))
     (loop for line = (read-line stream nil nil)

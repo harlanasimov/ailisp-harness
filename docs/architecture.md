@@ -299,11 +299,10 @@ required backend/provider fails closed.
   or scope overlays via `scope-event-contract-registry`) that stop parent
   fallback. `dispatch-event` resolves contracts from the scope overlay when
   supplied or the bus contract registry and validates dispatch mode/payload
-  schema before listeners run. `check-event-dispatch-mode` remains only as a
-  transitional explicit validation helper; runtime dispatch never depends on
-  callers invoking it. Session and domain codec registration/functions accept
-  either an `event-catalog` or a kernel `event-contract-registry`, so codecs
-  reuse the same descriptor catalog for host, kernel, context, and scope
+  schema before listeners run; `validate-event-payload` remains an explicit
+  inspection/validation API. Session and domain codec registration/functions
+  accept either an `event-catalog` or a kernel `event-contract-registry`, so
+  codecs reuse the same descriptor catalog for host, kernel, context, and scope
   isolation. Kernel event dispatch supports `:emit`, `:cascade`, `:parallel`,
   `:serial`, and `:bail`; `:waterfall` is a Cordis-compatible alias for
   `:cascade`.

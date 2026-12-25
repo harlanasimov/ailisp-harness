@@ -166,20 +166,19 @@ host descriptors by default."
                       current-version entry)))
   upcasters)
 
+(defun %event-metadata-key-present-p (metadata key)
+  (loop for tail on metadata by #'cddr
+        thereis (eq (first tail) key)))
+
 (defun %event-descriptor-contract-options (metadata dispatch-mode payload-schema encoder decoder type)
-  (let* ((metadata-mode (getf metadata :dispatch-mode))
-         (metadata-schema (getf metadata :payload-schema))
-         (effective-mode (or dispatch-mode metadata-mode))
-         (effective-schema (or payload-schema metadata-schema)))
-    (when (and dispatch-mode metadata-mode
-               (not (eq dispatch-mode metadata-mode)))
-      (%invalid-entry type
-                      "Dispatch mode ~S conflicts with metadata :DISPATCH-MODE ~S."
-                      dispatch-mode metadata-mode))
-    (when (and payload-schema metadata-schema
-               (not (equal payload-schema metadata-schema)))
-      (%invalid-entry type
-                      "Payload schema conflicts with metadata :PAYLOAD-SCHEMA."))
+  (when (%event-metadata-key-present-p metadata :dispatch-mode)
+    (%invalid-entry type
+                    "Event metadata :DISPATCH-MODE is no longer supported; pass :DISPATCH-MODE directly to REGISTER-EVENT-TYPE."))
+  (when (%event-metadata-key-present-p metadata :payload-schema)
+    (%invalid-entry type
+                    "Event metadata :PAYLOAD-SCHEMA is no longer supported; pass :PAYLOAD-SCHEMA directly to REGISTER-EVENT-TYPE."))
+  (let ((effective-mode dispatch-mode)
+        (effective-schema payload-schema))
     (unless (or (null effective-mode)
                 (event-dispatch-mode-p effective-mode))
       (%invalid-entry type
@@ -217,8 +216,8 @@ host descriptors by default."
                                           scope owner)
   "Register event TYPE in REGISTRY and return its EVENT-DESCRIPTOR.
 
-DISPATCH-MODE and PAYLOAD-SCHEMA declare event contract metadata; metadata keys
-:DISPATCH-MODE/:PAYLOAD-SCHEMA are accepted for compatibility. Key events
+DISPATCH-MODE and PAYLOAD-SCHEMA declare event contract metadata and must be
+supplied as keyword arguments rather than inside METADATA. Key events
 (:KEY-EVENT-P T) require a dispatch mode, payload schema, owner, and category.
 SCOPE and OWNER attach the reversible descriptor registration to a kernel
 scope/fiber so plugin stop or scope disposal removes the contract. REGISTRY may
@@ -325,35 +324,6 @@ When TYPE has no payload schema, PAYLOAD is returned unchanged."
     (when schema
       (validate-event-payload-schema schema payload :type type))
     payload))
-
-(defun check-event-dispatch-mode (registry type mode)
-  "Verify TYPE's descriptor declares MODE and return MODE.
-
-This is a transitional explicit validation helper: kernel DISPATCH-EVENT
-resolves the descriptor and validates mode and payload schema automatically.
-Signals UNKNOWN-EVENT-TYPE when no descriptor exists and
-EVENT-CONTRACT-VIOLATION when the declared dispatch mode differs from MODE."
-  (%event-contract-registry-for-descriptors registry)
-  (unless (event-dispatch-mode-p mode)
-    (error 'invalid-event
-           :reason (format nil "Unknown event dispatch mode ~S (expected one of ~S)."
-                           mode +event-dispatch-modes+)))
-  (let* ((descriptor (%require-event-descriptor registry type))
-         (declared (event-descriptor-dispatch-mode descriptor)))
-    (unless declared
-      (error 'event-contract-violation
-             :type type
-             :expected mode
-             :actual nil
-             :reason "Event descriptor does not declare a dispatch mode."))
-    (unless (eq (%normalize-declared-dispatch-mode declared)
-                (%normalize-declared-dispatch-mode mode))
-      (error 'event-contract-violation
-             :type type
-             :expected declared
-             :actual mode
-             :reason "Dispatched event mode does not match the descriptor contract."))
-    (%normalize-declared-dispatch-mode mode)))
 
 (defun event-catalog-descriptor-count (registry)
   "Return the number of event descriptors in REGISTRY."

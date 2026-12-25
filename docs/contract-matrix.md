@@ -229,5 +229,5 @@ Event contract diagnostics: `ok` (0 issues).
 | --- | --- | --- | --- |
 | Service contracts | `docs/service-contracts.sexp` + core catalog | provider/version/protected/required-service parity | `bootstrap-service-contract-diagnostics`, `t/architecture/service-contract-tests.lisp`, `./scripts/check-all-plugin-boundaries.sh` |
 | Event descriptors | `ailh-event-catalog` | descriptor presence, codec, schema validation | `event-catalog-contract-report`, `t/foundation/event-catalog-tests.lisp` |
-| Key events | `:key-event-p` descriptors | payload schema + owner/category + dispatch mode or codec | `check-event-dispatch-mode`, `validate-event-payload`, `t/architecture/contract-matrix-tests.lisp` |
+| Key events | `:key-event-p` descriptors | payload schema + owner/category + dispatch mode or codec | `event-descriptor-dispatch-mode`, `validate-event-payload`, `t/architecture/contract-matrix-tests.lisp` |
 | Generated docs | `scripts/contract-matrix.lisp` | inventory/export-map/matrix counts | `./scripts/contract-matrix.sh --check` |

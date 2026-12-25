@@ -10,6 +10,11 @@
   compatibility aliases `:policy-service`, `:policy`, `:capability-token`,
   `:approval`, and `:security-audit` are removed from `:core/security-manager`.
   External plugins and profile service bindings must use the canonical IDs.
+- `ailh-event-catalog` no longer exports `check-event-dispatch-mode`;
+  `dispatch-event` validates descriptor contracts automatically. The
+  `:dispatch-mode` and `:payload-schema` keys in the `:metadata` argument to
+  `register-event-type` are rejected with `invalid-event-catalog-entry`; pass
+  them as explicit keyword arguments instead.
 
 ## 0.3.1 — All-Plugin architecture
 

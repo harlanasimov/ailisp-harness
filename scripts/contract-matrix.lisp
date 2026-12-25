@@ -321,7 +321,7 @@
       (format stream "| --- | --- | --- | --- |~%")
       (format stream "| Service contracts | `docs/service-contracts.sexp` + core catalog | provider/version/protected/required-service parity | `bootstrap-service-contract-diagnostics`, `t/architecture/service-contract-tests.lisp`, `./scripts/check-all-plugin-boundaries.sh` |~%")
       (format stream "| Event descriptors | `ailh-event-catalog` | descriptor presence, codec, schema validation | `event-catalog-contract-report`, `t/foundation/event-catalog-tests.lisp` |~%")
-      (format stream "| Key events | `:key-event-p` descriptors | payload schema + owner/category + dispatch mode or codec | `check-event-dispatch-mode`, `validate-event-payload`, `t/architecture/contract-matrix-tests.lisp` |~%")
+      (format stream "| Key events | `:key-event-p` descriptors | payload schema + owner/category + dispatch mode or codec | `event-descriptor-dispatch-mode`, `validate-event-payload`, `t/architecture/contract-matrix-tests.lisp` |~%")
       (format stream "| Generated docs | `scripts/contract-matrix.lisp` | inventory/export-map/matrix counts | `./scripts/contract-matrix.sh --check` |~%"))))
 
 (defun %replace-region (text start-marker end-marker replacement)

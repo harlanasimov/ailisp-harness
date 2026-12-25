@@ -100,6 +100,5 @@
    #:validate-event-payload-schema
    #:event-payload-schema-valid-p
    #:validate-event-payload
-   #:check-event-dispatch-mode
    #:event-catalog-contract-report
    #:event-catalog-diagnostics))
