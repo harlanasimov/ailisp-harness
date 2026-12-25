@@ -209,8 +209,9 @@ implementation behavior."))
 
 With :SCOPE supplied register a reversible :PROMPT contribution in that scope
 and return its EFFECT instead; :REPLACE controls replacement of an existing
-same-name contribution. Signals DUPLICATE-PROMPT-SECTION when the local name is
-already registered."
+same-name contribution. Local registrations made while an effect fiber is
+active attach a reversible removal effect to that fiber. Signals
+DUPLICATE-PROMPT-SECTION when the local name is already registered."
   (check-type registry prompt-section-registry)
   (check-type section prompt-section)
   (if scope
@@ -218,11 +219,22 @@ already registered."
         (check-type scope scope)
         (scope-register scope :prompt (prompt-section-name section) section
                         :replace replace))
-      (progn
-        (when (%prompt-section-index registry (prompt-section-name section))
-          (error 'duplicate-prompt-section :name (prompt-section-name section)))
+      (let ((name (prompt-section-name section)))
+        (when (%prompt-section-index registry name)
+          (error 'duplicate-prompt-section :name name))
         (setf (%prompt-registry-sections registry)
               (append (%prompt-registry-sections registry) (list section)))
+        (when (current-effect-fiber)
+          (own-effect-in-current-fiber
+           (make-effect
+            (lambda ()
+              (let ((index (%prompt-section-index registry name))
+                    (sections (%prompt-registry-sections registry)))
+                (when (and index (eq (nth index sections) section))
+                  (setf (%prompt-registry-sections registry)
+                        (append (subseq sections 0 index)
+                                (subseq sections (1+ index)))))))
+            :description (format nil "prompt section ~S" name))))
         section)))
 
 (defun prompt-registry-replace (registry section &key reason)

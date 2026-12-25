@@ -18,6 +18,9 @@
                 #:plugin-config-value
                 #:plugin-register-effect
                 #:plugin-provide-service
+                #:current-effect-fiber
+                #:make-effect
+                #:own-effect-in-current-fiber
                 #:diagnostics-emit
                 #:current-plugin-scope
                 #:scope

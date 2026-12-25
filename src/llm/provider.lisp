@@ -71,8 +71,9 @@ SCOPE, when supplied, layers :PROVIDER contributions over local providers."
 
 With :SCOPE supplied, register a reversible :PROVIDER contribution in that
 scope and return its EFFECT instead; :REPLACE controls replacement of an
-existing same-id contribution. Signals DUPLICATE-PROVIDER when a local id is
-already registered."
+existing same-id contribution. Local registrations made while an effect fiber
+is active attach a reversible removal effect to that fiber. Signals
+DUPLICATE-PROVIDER when a local id is already registered."
   (check-type registry provider-registry)
   (let ((id (provider-id provider)))
     (check-type id (and symbol (not null)))
@@ -86,6 +87,17 @@ already registered."
           (setf (gethash id (%provider-registry-providers registry)) provider)
           (setf (%provider-registry-order registry)
                 (append (%provider-registry-order registry) (list provider)))
+          (when (current-effect-fiber)
+            (own-effect-in-current-fiber
+             (make-effect
+              (lambda ()
+                (when (eq (gethash id (%provider-registry-providers registry))
+                          provider)
+                  (remhash id (%provider-registry-providers registry))
+                  (setf (%provider-registry-order registry)
+                        (remove provider (%provider-registry-order registry)
+                                :test #'eq))))
+              :description (format nil "provider ~S" id))))
           provider))))
 
 (defun %scoped-provider (value provider-id)

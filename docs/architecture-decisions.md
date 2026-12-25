@@ -219,13 +219,14 @@ effect fibers. An `effect-fiber` associates an owner identity with a scope;
 plugin lifecycles bind a `:plugin` fiber over the active plugin scope.
 `context-set`, `context-install-service`/`service-registry-register`,
 `event-registry-register`, `tool-registry-register`, `tool-executor-register`,
-`tool-executor-register-permission`, and `scope-register` attach their
-reversible effects to the active fiber automatically. When a scoped
-registration targets a different scope, the same idempotent effect is owned by
-both the target scope and the active fiber, so plugin stop/unload/failure
-removes the target contribution while target-scope disposal still releases it.
-`scope-register` internal views (`scope-copy-view-entries`) suppress fiber
-ownership.
+`tool-executor-register-permission`, `provider-registry-register`,
+`prompt-registry-register`, `skill-registry-register`, and `scope-register`
+attach their reversible effects to the active fiber automatically for both
+local and scoped registrations. When a scoped registration targets a different
+scope, the same idempotent effect is owned by both the target scope and the
+active fiber, so plugin stop/unload/failure removes the target contribution
+while target-scope disposal still releases it. `scope-register` internal views
+(`scope-copy-view-entries`) suppress fiber ownership.
 
 Plugin stop methods no longer duplicate cleanup of effect-managed resources:
 services, context keys, listeners, tools, permissions, managers, gateways, and

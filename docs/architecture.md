@@ -448,10 +448,10 @@ Effect ownership is unified through kernel effect fibers. `effect-fiber` binds
 an owner identity to a scope, and `with-effect-fiber` / `own-effect-in-current-fiber`
 route reversible registrations to that scope. Plugin lifecycles bind a
 `:plugin` fiber over the plugin scope, so context keys, service definitions,
-event listeners, tool definitions/handlers/permissions, and scoped
-contributions all register effects through the same ownership path. A scoped
-registration whose target scope differs from the active fiber scope is owned by
-both scopes via the same idempotent effect. `plugin-stop` performs only
+event listeners, tool definitions/handlers/permissions, provider definitions,
+prompt sections, skills, and scoped contributions all register effects through
+the same ownership path. A scoped registration whose target scope differs from
+the active fiber scope is owned by both scopes via the same idempotent effect. `plugin-stop` performs only
 plugin-specific diagnostics and slot clearing; resources, gateways, managers,
 services, listeners, tools, permissions, and context overrides registered by a
 plugin are disposed by its effect scope. `plugin-info-owned-effects`,

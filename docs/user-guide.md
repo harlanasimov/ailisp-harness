@@ -1015,8 +1015,9 @@ fall back to local definitions after the attached scope is disposed.
 
 Plugin lifecycles bind a `:plugin` effect fiber over the plugin scope so
 context key updates, service definitions, event listeners, tool
-definitions/handlers/permissions, and scoped contributions all register
-reversible effects through one ownership path. `plugin-stop` no longer repeats
+definitions/handlers/permissions, local or scoped provider definitions, prompt
+sections, skills, and scoped contributions all register reversible effects
+through one ownership path. `plugin-stop` no longer repeats
 cleanup for effect-managed resources; stopping, unloading, or rolling back a
 failed start/transaction disposes the scope's effects in reverse order.
 `plugin-info-owned-effects`, `kernel-plugin-owned-effects`, and

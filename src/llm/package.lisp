@@ -26,6 +26,9 @@
                 #:plugin-config-value
                 #:plugin-register-effect
                 #:plugin-provide-service
+                #:current-effect-fiber
+                #:make-effect
+                #:own-effect-in-current-fiber
                 #:current-kernel
                 #:kernel-service-registry
                 #:service-registry-resolve

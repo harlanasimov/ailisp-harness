@@ -1159,6 +1159,68 @@
       (declare (ignore value))
       (is (not found-p)))))
 
+(test m14-plugin-owns-local-provider-prompt-and-skill-registrations
+  (let* ((kernel (make-kernel :context (make-context)))
+         (provider-registry (make-provider-registry))
+         (prompt-registry (make-prompt-section-registry))
+         (skill-registry (make-skill-registry))
+         (provider (make-fake-provider :id :local-provider
+                                       :responses (list "ok")))
+         (prompt (make-prompt-section :name :local-prompt :content "Prompt."))
+         (skill (make-skill :id :local-skill :instructions "Skill."))
+         (plugin
+           (make-kernel-v2-plugin
+            :local-owner
+            :on-start
+            (lambda (plugin context)
+              (declare (ignore plugin context))
+              (provider-registry-register provider-registry provider)
+              (prompt-registry-register prompt-registry prompt)
+              (skill-registry-register skill-registry skill)))))
+    (kernel-register-plugin kernel plugin)
+    (kernel-start kernel)
+    (is (eq provider
+            (provider-registry-find provider-registry :local-provider)))
+    (is (eq prompt
+            (prompt-registry-find prompt-registry :local-prompt)))
+    (is (eq skill
+            (skill-registry-find skill-registry :local-skill)))
+    (let* ((info (make-plugin-info plugin kernel))
+           (effects (plugin-info-owned-effects info))
+           (descriptions (mapcar (lambda (entry)
+                                   (getf entry :description))
+                                 effects)))
+      (is (= 3 (length effects)))
+      (is-true (every (lambda (entry)
+                        (and (eq :local-owner (getf entry :owner))
+                             (not (getf entry :disposed-p))))
+                      effects))
+      (is-true (some (lambda (description)
+                       (search "PROVIDER :LOCAL-PROVIDER"
+                               (string-upcase description)))
+                     descriptions))
+      (is-true (some (lambda (description)
+                       (search "PROMPT SECTION :LOCAL-PROMPT"
+                               (string-upcase description)))
+                     descriptions))
+      (is-true (some (lambda (description)
+                       (search "SKILL :LOCAL-SKILL"
+                               (string-upcase description)))
+                     descriptions))
+      (is (equal effects
+                 (kernel-plugin-owned-effects kernel :local-owner))))
+    (is (eq plugin (kernel-unload-plugin kernel :local-owner)))
+    (is (null (provider-registry-find provider-registry :local-provider)))
+    (is (null (prompt-registry-find prompt-registry :local-prompt)))
+    (is (null (skill-registry-find skill-registry :local-skill)))
+    (let* ((transaction (car (last (kernel-transactions kernel))))
+           (effects (plugin-transaction-owned-effects transaction)))
+      (is (eq :unload (plugin-transaction-operation transaction)))
+      (is (eq :committed (plugin-transaction-status transaction)))
+      (is (= 3 (length effects)))
+      (is-true (every (lambda (entry) (getf entry :disposed-p)) effects)))
+    (kernel-stop kernel)))
+
 (test m14-plugin-transaction-report-lists-owned-effects
   (let* ((plane (make-control-plane))
          (context (make-context))
