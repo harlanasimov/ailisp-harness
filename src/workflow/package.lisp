@@ -26,7 +26,7 @@
                 #:security-approval-hook
                 #:request-security-approval
                 #:make-security-request
-                #:make-security-decision-pipeline
+                #:security-decision-pipeline-for-context
                 #:authorize-security-request
                 #:security-decision-result-allowed-p
                 #:security-decision-result-decision

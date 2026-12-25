@@ -172,10 +172,16 @@ with `install-default-model-gateway` or `install-model-gateway`.
 Security-sensitive constructors (`make-security-decision-pipeline`,
 `make-tool-executor`, `make-execution-service`, and `make-advanced-execution`)
 do not create a default security manager. Runtime/core plugins inject the
-`:security-manager` service; standalone callers use
-`install-default-security-manager` or `default-security-manager` explicitly.
-`make-control-host` requires explicit `:plane`, `:session-backend`, and
-`:context` collaborators.
+`:security-manager` and `:security-pipeline` services; workflow, execution,
+tool boundary, and tool executor consumers build decision pipelines through
+`security-pipeline-service-for-context` / `security-decision-pipeline-for-context`
+or `security-pipeline-service-make-pipeline` so the service injects the event
+bus, audit sink, and governance/approval defaults. `make-security-decision-pipeline`
+is the explicit standalone embedding helper inside `ailh-security`; the
+All-Plugin direct-constructor compliance allowlist permits it only in the
+security package. Standalone callers use `default-security-manager` /
+`install-default-security-manager` explicitly. `make-control-host` requires
+explicit `:plane`, `:session-backend`, and `:context` collaborators.
 
 ## 2. Implementation checklist
 

@@ -367,3 +367,30 @@ a catalog or a contract registry.
 descriptor contracts, and codec/handler facades, while preserving one shared
 catalog and explicit isolation boundaries for host, kernel, context, and
 scope.
+
+
+## D18 — Serve the security decision pipeline as a protected service
+
+**Decision.** `:core/security-manager` publishes the protected
+`:security-pipeline` contract backed by a `security-pipeline-service` that owns
+the injected security manager, event bus, audit sink, and configured
+governance/approval defaults. `security-pipeline-service-make-pipeline` and
+`security-decision-pipeline-for-context` build per-request
+`security-decision-pipeline` instances from that service, with event bus and
+manager always injected and request-specific approval/governance overrides
+merged or replaced explicitly. The security manager retains a manager-owned
+pipeline service for standalone embedding and fallback resolution.
+
+`:core/execution-service` and `:core/tool-executor` declare
+`:security-pipeline` as a required service injection; workflow approval,
+execution authorization, tool boundary, and tool executor entry points resolve
+the service rather than constructing pipelines. `make-security-decision-pipeline`
+remains the explicit standalone embedding helper inside `ailh-security`, and
+the All-Plugin compliance direct-constructor allowlist permits it only there.
+
+**Rationale.** Direct construction duplicated audit-sink, event-bus, and
+governance/approval wiring across workflow, execution, and tool layers and
+bypassed replacement of the security provider's pipeline configuration.
+Publishing a versioned protected service keeps those defaults consistent,
+makes provider replacement reactive for consumers, and gives the architecture
+guard a concrete boundary for reviewing security-sensitive construction.

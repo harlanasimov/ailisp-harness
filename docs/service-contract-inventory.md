@@ -83,7 +83,8 @@ Dependencies are service IDs.
 | `:capability-token` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:capability-service` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
 | `:audit-service` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
 | `:security-audit` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:audit-service` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-runtime`, `ailh-tools` (`C`) |
-| `:execution-service` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | `:security-manager`, `:execution-usage-ledger` / `:security-audit` | Yes (`:execution`) | `ailh-builtins`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools` (`C`) |
+| `:security-pipeline` | `1.0` active | `ailh-security` / `ailh-security` | `:core/security-manager` / — | `:security-manager` / — | Yes (`:security`) | `ailh-execution-core`, `ailh-tools`, `ailh-workflow` (`C`) |
+| `:execution-service` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-service` / — | `:security-manager`, `:security-pipeline`, `:execution-usage-ledger` / — | Yes (`:execution`) | `ailh-builtins`, `ailh-orchestration`, `ailh-runtime`, `ailh-tools` (`C`) |
 | `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`) |
 | `:execution-usage-ledger` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-usage-ledger` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:execution-backend-local-process` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-local-process` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only replacement contract |
@@ -94,7 +95,7 @@ Dependencies are service IDs.
 | `:browser-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/browser-adapter` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:computer-use-adapter` | `1.0` active | `ailh-execution-adapters` / `ailh-execution-adapters` | `:provider/computer-use-adapter` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:tool-registry` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-registry` / — | — / — | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-execution-adapters`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-runtime`, `ailh-skills` (`C`) |
-| `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:execution-service` / `:tool-approval-provider`, `:question-provider` | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-runtime`, `ailh-skills` (`C`) |
+| `:tool-executor` | `1.0` active | `ailh-tools` / `ailh-tools` | `:core/tool-executor` / — | `:tool-registry`, `:security-manager`, `:security-pipeline`, `:execution-service` / `:tool-approval-provider`, `:question-provider` | No | `ailh-agent`, `ailh-builtins`, `ailh-control`, `ailh-integrations`, `ailh-orchestration`, `ailh-orchestration-runtime`, `ailh-runtime`, `ailh-skills` (`C`) |
 | `:tool-approval-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/tool-approval-provider` / — | — / — | No | provider-only replacement contract |
 | `:question-provider` | `1.0` active | `ailh-tools` / `ailh-tools` | `:provider/question-provider` / — | — / — | No | provider-only replacement contract |
 | `:builtin-tools` | `1.0` active | `ailh-builtins` / `ailh-builtins` | `:core/builtin-tools` / — | `:tool-registry`, `:tool-executor`, `:content-store`, `:attachment-store` / `:execution` | No | `ailh-runtime` (`C`) |
@@ -190,8 +191,8 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 
 <!-- generated-service-contract-summary:start -->
 The core catalog contains 48 built-in descriptors and the service contract
-inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
-25 protected contracts. The table above and these counts are generated from
+inventory contains 61 contracts (61 active, 0 reserved, 0 planned), including
+26 protected contracts. The table above and these counts are generated from
 `docs/service-contracts.sexp` and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. Plugin scopes dispose backend registrations
 and service publications on stop/rollback; health and structured diagnostics

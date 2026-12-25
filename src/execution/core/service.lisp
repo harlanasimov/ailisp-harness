@@ -13,6 +13,9 @@
    (security-manager :initarg :security-manager
                      :initform nil
                      :accessor execution-service-security-manager)
+   (security-pipeline :initarg :security-pipeline
+                      :initform nil
+                      :accessor execution-service-security-pipeline)
    (usage-ledger :initarg :usage-ledger
                  :initform nil
                  :accessor execution-service-usage-ledger)
@@ -200,30 +203,47 @@ without error. Backend cancellation failures are isolated per execution."
   (%install-execution-service-revocation-listener service))
 
 (defun make-execution-service (&key (name "execution-service") backends default-profile
-                                    security-manager usage-ledger
+                                    security-manager security-pipeline usage-ledger
                                     approval-hook (approval-policy :ask)
                                     approval-timeout governance-hooks audit-sink)
-  "Create an EXECUTION-SERVICE with explicit SECURITY-MANAGER and optional settings.
+  "Create an EXECUTION-SERVICE with explicit SECURITY-MANAGER or SECURITY-PIPELINE.
 
-Signals SECURITY-MANAGER-MISSING when SECURITY-MANAGER is omitted."
-  (when backends
-    (unless (listp backends)
-      (%execution-invalid-backend "Execution service backends must be a list."))
-    (dolist (backend backends)
-      (unless (typep backend 'execution-backend)
-        (%execution-invalid-backend
-         (format nil "Expected an EXECUTION-BACKEND, got ~S." backend)))))
-  (make-instance 'execution-service
-                 :name name
-                 :backends (copy-list backends)
-                 :default-profile default-profile
-                 :security-manager security-manager
-                 :usage-ledger usage-ledger
-                 :approval-hook approval-hook
-                 :approval-policy approval-policy
-                 :approval-timeout approval-timeout
-                 :governance-hooks governance-hooks
-                 :audit-sink audit-sink))
+Signals SECURITY-MANAGER-MISSING when neither a manager nor a pipeline service
+can supply one."
+  (when (and security-pipeline
+             (not (typep security-pipeline 'security-pipeline-service)))
+    (%execution-invalid-backend
+     (format nil "Execution service security pipeline must be NIL or a SECURITY-PIPELINE-SERVICE, got ~S."
+             security-pipeline)))
+  (let ((effective-manager
+          (or security-manager
+              (and security-pipeline
+                   (security-pipeline-service-security-manager security-pipeline)))))
+    (when (and security-manager security-pipeline
+               (not (eq security-manager
+                        (security-pipeline-service-security-manager
+                         security-pipeline))))
+      (%execution-invalid-backend
+       "Execution service security manager must match the security pipeline service manager."))
+    (when backends
+      (unless (listp backends)
+        (%execution-invalid-backend "Execution service backends must be a list."))
+      (dolist (backend backends)
+        (unless (typep backend 'execution-backend)
+          (%execution-invalid-backend
+           (format nil "Expected an EXECUTION-BACKEND, got ~S." backend)))))
+    (make-instance 'execution-service
+                   :name name
+                   :backends (copy-list backends)
+                   :default-profile default-profile
+                   :security-manager effective-manager
+                   :security-pipeline security-pipeline
+                   :usage-ledger usage-ledger
+                   :approval-hook approval-hook
+                   :approval-policy approval-policy
+                   :approval-timeout approval-timeout
+                   :governance-hooks governance-hooks
+                   :audit-sink audit-sink)))
 
 (defun execution-service-register-backend (service backend &key replace)
   "Register BACKEND in SERVICE."
@@ -387,7 +407,8 @@ operation; otherwise the first available backend supporting the operation is use
                                 :timeout effective-timeout
                                 :resource-limits effective-limits))))
 
-(defun evaluate-execution-security (request &key security-manager existing-decision
+(defun evaluate-execution-security (request &key security-manager security-pipeline
+                                             existing-decision
                                              approval-hook approval-policy
                                              approval-timeout governance-hooks
                                              audit-sink)
@@ -397,7 +418,11 @@ Returns an allowed POLICY-DECISION plus the audit correlation id and
 SECURITY-DECISION-RESULT as secondary values, or signals
 EXECUTION-SECURITY-DENIED. Capability validation conditions propagate unchanged."
   (check-type request execution-request)
-  (let* ((manager (or security-manager (error 'security-manager-missing)))
+  (let* ((manager (or security-manager
+                      (and security-pipeline
+                           (security-pipeline-service-security-manager
+                            security-pipeline))
+                      (error 'security-manager-missing)))
          (metadata (execution-request-metadata request))
          (principal (execution-request-principal request))
          (action (or (getf metadata :security-action)
@@ -419,13 +444,21 @@ EXECUTION-SECURITY-DENIED. Capability validation conditions propagate unchanged.
             :requires-approval-p (and (getf metadata :requires-approval-p) t)
             :metadata (getf metadata :security-context)))
          (pipeline
-           (make-security-decision-pipeline
-            :security-manager manager
-            :approval-hook approval-hook
-            :approval-policy (or approval-policy :ask)
-            :approval-timeout approval-timeout
-            :governance-hooks governance-hooks
-            :audit-sink audit-sink))
+           (apply #'security-decision-pipeline-for-context
+                  (execution-request-context request)
+                  :security-manager manager
+                  :security-pipeline security-pipeline
+                  (append
+                   (when approval-hook
+                     (list :approval-hook approval-hook))
+                   (when approval-policy
+                     (list :approval-policy approval-policy))
+                   (when approval-timeout
+                     (list :approval-timeout approval-timeout))
+                   (when governance-hooks
+                     (list :governance-hooks governance-hooks))
+                   (when audit-sink
+                     (list :audit-sink audit-sink)))))
          (result
            (authorize-security-request
             pipeline security-request
@@ -448,7 +481,8 @@ EXECUTION-SECURITY-DENIED. Capability validation conditions propagate unchanged.
             result)))
 
 (defun execute-with-service (service request
-                             &key security-manager approval-hook approval-policy
+                             &key security-manager security-pipeline
+                                  approval-hook approval-policy
                                   approval-timeout governance-hooks audit-sink)
   "Route REQUEST through SERVICE and execute it on the selected backend.
 
@@ -486,6 +520,8 @@ service or its backends; this function only consumes the correlated decision."
           (evaluate-execution-security
            request
            :security-manager manager
+           :security-pipeline (or security-pipeline
+                                  (execution-service-security-pipeline service))
            :existing-decision existing
            :approval-hook (or approval-hook
                               (execution-service-approval-hook service))

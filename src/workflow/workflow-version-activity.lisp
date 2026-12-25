@@ -93,7 +93,8 @@
                                           agent-factory approval-hook
                                           security-manager principal
                                           approval-decisions signal-values now
-                                          budget cancellation-token attempt)
+                                          budget cancellation-token attempt
+                                          security-pipeline)
   (declare (ignore skill-registry))
   (let ((kind (workflow-activity-kind activity)))
     (handler-case
@@ -160,7 +161,8 @@
                      :resource key
                      :requires-approval-p t
                      :metadata request-metadata
-                     :resolved-approval resolved-approval))
+                     :resolved-approval resolved-approval
+                     :security-pipeline security-pipeline))
                   (emit-decision-event-p
                     (and (null resolved-approval)
                          (security-decision-result-approval-required-p result)))
@@ -260,7 +262,8 @@
                                           outputs prompt skill-registry agent-factory
                                           approval-hook security-manager principal
                                           approval-decisions signal-values
-                                          now budget cancellation-token)
+                                          now budget cancellation-token
+                                          security-pipeline)
   (let ((events '())
         (attempt 0)
         (max-attempts (workflow-activity-max-attempts activity))
@@ -305,13 +308,15 @@
                                  previous outputs prompt skill-registry agent-factory
                                  approval-hook security-manager principal
                                  approval-decisions signal-values now
-                                 budget cancellation-token attempt)))
+                                 budget cancellation-token attempt
+                                 security-pipeline)))
                              (%wv-run-attempt
                               workflow-version activity index run-id input
                               previous outputs prompt skill-registry agent-factory
                               approval-hook security-manager principal
                               approval-decisions signal-values now
-                              budget cancellation-token attempt))))
+                              budget cancellation-token attempt
+                              security-pipeline))))
                    (when (getf attempt-result :events)
                      (setf events
                            (append events (getf attempt-result :events))))

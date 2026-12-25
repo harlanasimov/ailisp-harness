@@ -612,18 +612,31 @@ service-only fallback for standalone hosts, with no context-key binding.
 ### Security, execution, observability, and persistence boundaries
 
 `:core/security-manager` publishes protected security, policy, capability,
-approval, and audit services; `:core/execution-usage-ledger` records backend
-usage; `:core/execution-service` provides the guarded execution entry point;
-`:core/execution` and `:provider/execution-*` plugins provide execution
-backends. Security decisions precede execution; execution adapters never
-authorize themselves or expand capabilities.
+approval, audit, and `:security-pipeline` services; `:core/execution-usage-ledger`
+records backend usage; `:core/execution-service` provides the guarded execution
+entry point; `:core/execution` and `:provider/execution-*` plugins provide
+execution backends. Security decisions precede execution; execution adapters
+never authorize themselves or expand capabilities.
+
+`SECURITY-PIPELINE-SERVICE` is the centralized pipeline provider owned by
+`:core/security-manager` (and attached to the security manager for standalone
+manager-owned fallback). It injects the security manager, event bus, audit sink,
+and configured governance/approval defaults. Workflow approval, execution
+authorization, tool boundary, and tool executor entry points resolve the
+pipeline through `security-pipeline-service-for-context`,
+`security-decision-pipeline-for-context`, or the `:security-pipeline` service
+instead of assembling pipelines directly; `:core/execution-service` and
+`:core/tool-executor` declare `:security-pipeline` as a required service
+injection. `make-security-decision-pipeline` remains the explicit standalone
+embedding constructor inside `ailh-security` and is guarded by the All-Plugin
+direct-constructor compliance allowlist.
 
 `SECURITY-MANAGER` is an explicit capability: `context-security-manager`,
-`make-security-decision-pipeline`, tool pipelines, and execution services fail
-closed with `security-manager-missing` when no manager is installed or
-injected. Default manager construction is limited to the explicit
-`default-security-manager` / `install-default-security-manager` standalone
-helpers and test fixtures.
+`security-decision-pipeline-for-context`, tool pipelines, and execution services
+fail closed with `security-manager-missing` when no manager or pipeline service
+is installed or injected. Default manager construction is limited to the
+explicit `default-security-manager` / `install-default-security-manager`
+standalone helpers and test fixtures.
 
 `:core/observability` publishes observability hooks and event/span/metric
 integration through `ailh-observability` and `ailh-telemetry`. OTLP exporters,

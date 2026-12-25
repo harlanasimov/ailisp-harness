@@ -361,6 +361,24 @@
    :protected t
    :permissions (:security)
    :notes "Protected security audit record/sink contract.")
+  (:id :security-pipeline
+   :contract-version "1.0"
+   :status :active
+   :kind :core-service
+   :category :security
+   :owner-system "ailh-security"
+   :interface-system "ailh-security"
+   :implementation-systems ()
+   :provider-plugin :core/security-manager
+   :required-services (:security-manager)
+   :optional-services ()
+   :consumer-systems ("ailh-execution-core" "ailh-tools" "ailh-workflow")
+   :composition-systems ()
+   :events (:kernel/service-available :kernel/service-unavailable
+            :kernel/service-rebound)
+   :protected t
+   :permissions (:security)
+   :notes "Protected security pipeline service and factory; injects security manager, event bus, audit sink, and governance/approval defaults for workflow, execution, and tool consumers.")
   (:id :execution-service
    :contract-version "1.0"
    :status :active
@@ -370,8 +388,8 @@
    :interface-system "ailh-execution-core"
    :implementation-systems ()
    :provider-plugin :core/execution-service
-   :required-services (:security-manager :execution-usage-ledger)
-   :optional-services (:security-audit)
+   :required-services (:security-manager :security-pipeline :execution-usage-ledger)
+   :optional-services ()
    :consumer-systems ("ailh-builtins" "ailh-orchestration" "ailh-runtime"
                       "ailh-tools")
    :composition-systems ()
@@ -379,7 +397,7 @@
             :kernel/service-rebound)
    :protected t
    :permissions (:execution)
-   :notes "Protected execution service core plugin contract; consumes the protected security manager, usage ledger, and optional security audit services.")
+   :notes "Protected execution service core plugin contract; consumes the protected security manager, security pipeline, and usage ledger services.")
   (:id :execution
    :contract-version "1.0"
    :status :active
@@ -572,7 +590,7 @@
    :interface-system "ailh-tools"
    :implementation-systems ()
    :provider-plugin :core/tool-executor
-   :required-services (:tool-registry :security-manager :execution-service)
+   :required-services (:tool-registry :security-manager :security-pipeline :execution-service)
    :optional-services (:tool-approval-provider :question-provider)
    :consumer-systems ("ailh-agent" "ailh-builtins" "ailh-control"
                       "ailh-integrations" "ailh-orchestration"
@@ -582,7 +600,7 @@
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "Centralized guarded tool execution pipeline served by :core/tool-executor over :tool-registry, :security-manager, and :execution-service.")
+   :notes "Centralized guarded tool execution pipeline served by :core/tool-executor over :tool-registry, :security-manager, :security-pipeline, and :execution-service.")
   (:id :tool-approval-provider
    :contract-version "1.0"
    :status :active

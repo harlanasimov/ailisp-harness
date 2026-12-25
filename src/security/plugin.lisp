@@ -17,6 +17,9 @@
 (defparameter +security-audit-service-contract-version+ "1.0"
   "Contract version for the :AUDIT-SERVICE and :SECURITY-AUDIT services.")
 
+(defparameter +security-pipeline-service-contract-version+ "1.0"
+  "Contract version for the :SECURITY-PIPELINE service.")
+
 (defclass security-audit-service ()
   ((records :initform '() :accessor %security-audit-service-records)
    (max-records :initarg :max-records :initform 1000
@@ -105,6 +108,8 @@ RECORD may be a SECURITY-AUDIT-RECORD or an already-normalized proper list."
             :accessor security-plugin-manager)
    (audit-service :initarg :audit-service :initform nil
                   :accessor security-plugin-audit-service)
+   (pipeline-service :initarg :pipeline-service :initform nil
+                     :accessor security-plugin-pipeline-service)
    (approval-pipeline :initarg :approval-pipeline :initform nil
                       :accessor security-plugin-approval-pipeline)
    (manager-installed-p :initform nil
@@ -177,7 +182,9 @@ with scope-owned cleanup, health, and diagnostics."))
                        (list :id :audit-service
                              :version +security-audit-service-contract-version+)
                        (list :id :security-audit
-                             :version +security-audit-service-contract-version+))
+                             :version +security-audit-service-contract-version+)
+                       (list :id :security-pipeline
+                             :version +security-pipeline-service-contract-version+))
                  :config
                  (append
                   (when manager-name-supplied-p
@@ -213,16 +220,19 @@ with scope-owned cleanup, health, and diagnostics."))
            (or (security-plugin-audit-service plugin)
                (make-security-audit-service
                 :max-records (plugin-config-value plugin :audit-max-records))))
-         (pipeline
-           (or (security-plugin-approval-pipeline plugin)
-               (make-security-decision-pipeline
+         (pipeline-service
+           (or (security-plugin-pipeline-service plugin)
+               (make-security-pipeline-service
                 :security-manager manager
+                :event-bus event-bus
+                :audit-sink (security-audit-service-sink audit-service)
                 :approval-hook (security-plugin-approval-hook plugin)
                 :approval-policy (plugin-config-value plugin :approval-policy)
                 :approval-timeout (plugin-config-value plugin :approval-timeout)
-                :governance-hooks (security-plugin-governance-hooks plugin)
-                :audit-sink (security-audit-service-sink audit-service)
-                :event-bus event-bus))))
+                :governance-hooks (security-plugin-governance-hooks plugin))))
+         (pipeline
+           (or (security-plugin-approval-pipeline plugin)
+               (security-pipeline-service-make-pipeline pipeline-service))))
     (when (and event-bus
                (null (%security-manager-event-bus manager)))
       (setf (%security-manager-event-bus manager) event-bus))
@@ -230,8 +240,10 @@ with scope-owned cleanup, health, and diagnostics."))
                (null (%security-decision-pipeline-event-bus pipeline)))
       (setf (%security-decision-pipeline-event-bus pipeline)
             event-bus))
-    (setf (security-plugin-manager plugin) manager
+    (setf (%security-manager-pipeline-service manager) pipeline-service
+          (security-plugin-manager plugin) manager
           (security-plugin-audit-service plugin) audit-service
+          (security-plugin-pipeline-service plugin) pipeline-service
           (security-plugin-approval-pipeline plugin) pipeline)
     (setf (security-plugin-manager-installed-p plugin) t)
     (plugin-provide-service :security-manager
@@ -274,6 +286,10 @@ with scope-owned cleanup, health, and diagnostics."))
                             :value audit-service
                             :scope :singleton
                             :contract-version +security-audit-service-contract-version+)
+    (plugin-provide-service :security-pipeline
+                            :value pipeline-service
+                            :scope :singleton
+                            :contract-version +security-pipeline-service-contract-version+)
     (diagnostics-emit context :info
                       (format nil "Security core plugin ~S started."
                               (plugin-id plugin))
@@ -284,7 +300,8 @@ with scope-owned cleanup, health, and diagnostics."))
                                      :policy-service :policy
                                      :capability-service :capability-token
                                      :approval-service :approval
-                                     :audit-service :security-audit)
+                                     :audit-service :security-audit
+                                     :security-pipeline)
                                    :manager-name (security-manager-name manager)
                                    :policy-count
                                    (length (security-manager-policies manager))
@@ -295,9 +312,12 @@ with scope-owned cleanup, health, and diagnostics."))
 
 (defmethod plugin-stop ((plugin security-core-plugin) context)
   (let ((manager (security-plugin-manager plugin))
-        (audit-service (security-plugin-audit-service plugin)))
+        (audit-service (security-plugin-audit-service plugin))
+        (pipeline-service (security-plugin-pipeline-service plugin)))
     (when manager
       (setf (security-plugin-manager-installed-p plugin) nil)
+      (when (eq (%security-manager-pipeline-service manager) pipeline-service)
+        (setf (%security-manager-pipeline-service manager) nil))
       (diagnostics-emit context :info
                         (format nil "Security core plugin ~S stopped."
                                 (plugin-id plugin))
@@ -307,29 +327,41 @@ with scope-owned cleanup, health, and diagnostics."))
                                       :policy-service :policy
                                       :capability-service :capability-token
                                       :approval-service :approval
-                                      :audit-service :security-audit)
+                                      :audit-service :security-audit
+                                      :security-pipeline)
                                     :audit-record-count
                                     (and audit-service
                                          (security-audit-service-count audit-service)))))
     (setf (security-plugin-manager plugin) nil
           (security-plugin-audit-service plugin) nil
+          (security-plugin-pipeline-service plugin) nil
           (security-plugin-approval-pipeline plugin) nil)
     plugin))
 
 (defmethod plugin-dispose ((plugin security-core-plugin) context)
   (declare (ignore context))
+  (let ((manager (security-plugin-manager plugin))
+        (pipeline-service (security-plugin-pipeline-service plugin)))
+    (when (and manager pipeline-service
+               (eq (%security-manager-pipeline-service manager) pipeline-service))
+      (setf (%security-manager-pipeline-service manager) nil)))
   (setf (security-plugin-manager plugin) nil
         (security-plugin-audit-service plugin) nil
+        (security-plugin-pipeline-service plugin) nil
         (security-plugin-approval-pipeline plugin) nil)
   plugin)
 
 (defmethod plugin-health ((plugin security-core-plugin) context)
   (let ((manager (security-plugin-manager plugin))
         (audit-service (security-plugin-audit-service plugin))
+        (pipeline-service (security-plugin-pipeline-service plugin))
         (pipeline (security-plugin-approval-pipeline plugin)))
     (if (and manager
              audit-service
+             pipeline-service
              pipeline
-             (eq (context-resolve-service context :security-manager) manager))
+             (eq (context-resolve-service context :security-manager) manager)
+             (eq (context-resolve-service context :security-pipeline)
+                 pipeline-service))
         :healthy
         :degraded)))

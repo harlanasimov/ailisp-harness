@@ -120,6 +120,8 @@ publishes the service with scope-owned cleanup."))
                    :accessor tool-executor-plugin-registry)
    (security-manager :initarg :security-manager :initform nil
                      :accessor tool-executor-plugin-security-manager)
+   (security-pipeline :initarg :security-pipeline :initform nil
+                      :accessor tool-executor-plugin-security-pipeline)
    (execution-service :initarg :execution-service :initform nil
                       :accessor tool-executor-plugin-execution-service)
    (approval-hook :initarg :approval-hook :initform nil
@@ -128,7 +130,7 @@ publishes the service with scope-owned cleanup."))
                   :accessor tool-executor-plugin-question-hook))
   (:documentation "Core plugin providing the guarded :TOOL-EXECUTOR pipeline.
 
-The plugin requires :TOOL-REGISTRY, :SECURITY-MANAGER, and
+The plugin requires :TOOL-REGISTRY, :SECURITY-MANAGER, :SECURITY-PIPELINE, and
 :EXECUTION-SERVICE, configures approval policy and sandbox boundaries, reuses a
 host-installed executor when present, applies explicitly injected approval and
 question hooks, and publishes the service."))
@@ -209,6 +211,7 @@ question hooks, and publishes the service."))
                  :required-service-injections
                  '((:id :tool-registry :contract-version "1.0")
                    (:id :security-manager :contract-version "1.0")
+                   (:id :security-pipeline :contract-version "1.0")
                    (:id :execution-service :contract-version "1.0"))
                  :optional-service-injections
                  (list (list :id :tool-approval-provider
@@ -230,6 +233,8 @@ question hooks, and publishes the service."))
   (let* ((registry (%tool-plugin-resolve-service context :tool-registry))
          (security-manager
            (%tool-plugin-resolve-service context :security-manager))
+         (security-pipeline
+           (%tool-plugin-resolve-service context :security-pipeline))
          (execution-service
            (%tool-plugin-resolve-service context :execution-service)))
     (unless (typep registry 'tool-registry)
@@ -240,6 +245,10 @@ question hooks, and publishes the service."))
       (error 'invalid-tool-pipeline
              :reason (format nil "Tool executor requires :SECURITY-MANAGER to provide a SECURITY-MANAGER, got ~S."
                              security-manager)))
+    (unless (typep security-pipeline 'security-pipeline-service)
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Tool executor requires :SECURITY-PIPELINE to provide a SECURITY-PIPELINE-SERVICE, got ~S."
+                             security-pipeline)))
     (unless (typep execution-service 'execution-service)
       (error 'invalid-tool-pipeline
              :reason (format nil "Tool executor requires :EXECUTION-SERVICE to provide an EXECUTION-SERVICE, got ~S."
@@ -281,6 +290,7 @@ question hooks, and publishes the service."))
             (tool-executor-plugin-created-p plugin) created-p
             (tool-executor-plugin-registry plugin) registry
             (tool-executor-plugin-security-manager plugin) security-manager
+            (tool-executor-plugin-security-pipeline plugin) security-pipeline
             (tool-executor-plugin-execution-service plugin) execution-service)
       (plugin-provide-service :tool-executor
                               :value executor
@@ -319,6 +329,7 @@ question hooks, and publishes the service."))
           (tool-executor-plugin-created-p plugin) nil
           (tool-executor-plugin-registry plugin) nil
           (tool-executor-plugin-security-manager plugin) nil
+          (tool-executor-plugin-security-pipeline plugin) nil
           (tool-executor-plugin-execution-service plugin) nil)
     plugin))
 
@@ -328,6 +339,7 @@ question hooks, and publishes the service."))
         (tool-executor-plugin-created-p plugin) nil
         (tool-executor-plugin-registry plugin) nil
         (tool-executor-plugin-security-manager plugin) nil
+        (tool-executor-plugin-security-pipeline plugin) nil
         (tool-executor-plugin-execution-service plugin) nil)
   plugin)
 

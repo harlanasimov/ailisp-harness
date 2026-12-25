@@ -42,7 +42,7 @@
 (defun %workflow-authorize-approval (security-manager principal approval-function
                                      approval-policy info-function
                                      &key action resource requires-approval-p
-                                       metadata resolved-approval)
+                                       metadata resolved-approval security-pipeline)
   (let* ((request
            (make-security-request
             :principal principal
@@ -52,14 +52,16 @@
             (and (or requires-approval-p approval-function) t)
             :metadata metadata))
          (pipeline
-           (make-security-decision-pipeline
-            :security-manager security-manager
-            :approval-hook
-            (and approval-function
-                 (make-instance 'workflow-security-approval-hook
-                                :approval-function approval-function
-                                :info-function info-function))
-            :approval-policy approval-policy)))
+           (apply #'security-decision-pipeline-for-context nil
+                  :security-manager security-manager
+                  :security-pipeline security-pipeline
+                  (append
+                   (when approval-function
+                     (list :approval-hook
+                           (make-instance 'workflow-security-approval-hook
+                                          :approval-function approval-function
+                                          :info-function info-function)))
+                   (list :approval-policy approval-policy)))))
     (authorize-security-request
      pipeline request
      :resolved-approval resolved-approval
@@ -104,7 +106,7 @@
 (defun %run-workflow-loop (workflow &key input agent-factory skill-registry event-log
                                       run-id cancellation-token approval-hook
                                       security-manager principal
-                                      resume-state)
+                                      security-pipeline resume-state)
   (let* ((factory (%normalize-workflow-factory agent-factory))
          (approval (%workflow-normalize-approval-hook approval-hook))
          (steps (workflow-steps workflow))
@@ -171,7 +173,7 @@
                        (%workflow-step-skill-prompt step raw-prompt skill-registry)))
                 (setf rendered rendered-prompt)
                 (let ((approval-denied-reason nil))
-                  (when (or approval security-manager)
+                  (when (or approval security-manager security-pipeline)
                     (let* ((request-metadata
                              (list :component :orchestration
                                    :workflow-id (workflow-id workflow)
@@ -196,7 +198,8 @@
                               :action :workflow-approval
                               :resource (workflow-step-id step)
                               :requires-approval-p (not (null approval))
-                              :metadata request-metadata)))
+                              :metadata request-metadata
+                              :security-pipeline security-pipeline)))
                       (unless (security-decision-result-allowed-p result)
                         (setf approval-denied-reason
                               (or (security-decision-result-approval-reason result)
@@ -453,7 +456,7 @@
 
 (defun run-workflow (workflow &key (input "") agent-factory skill-registry
                              event-log run-id cancellation-token approval-hook
-                             security-manager principal)
+                             security-manager security-pipeline principal)
   "Execute WORKFLOW sequentially and return a WORKFLOW-RUN-RESULT.
 
 AGENT-FACTORY is called as (funcall agent-factory step prompt) and must return
@@ -504,12 +507,13 @@ structured outputs persisted in results/events."
                         :cancellation-token cancellation-token
                         :approval-hook approval-hook
                         :security-manager security-manager
+                        :security-pipeline security-pipeline
                         :principal principal
                         :resume-state nil)))
 
 (defun resume-workflow (workflow &key run-id event-log agent-factory skill-registry
                                      cancellation-token approval-hook
-                                     security-manager principal)
+                                     security-manager security-pipeline principal)
   "Resume an incomplete durable workflow run from its projected next step.
 
 EVENT-LOG and RUN-ID are required. Prior completed steps are included in the
@@ -546,5 +550,6 @@ Cancelled, approval-denied, error, or interrupted running runs can be resumed."
                         :cancellation-token cancellation-token
                         :approval-hook approval-hook
                         :security-manager security-manager
+                        :security-pipeline security-pipeline
                         :principal principal
                         :resume-state state)))

@@ -669,7 +669,7 @@
         (is (equal '(:security-manager :security-policy :policy-service :policy
                      :capability-service :capability-token
                      :approval-service :approval
-                     :audit-service :security-audit)
+                     :audit-service :security-audit :security-pipeline)
                    (mapcar (lambda (contract) (getf contract :id))
                            (getf why :protected-services))))
         (is (null (getf why :issues))))

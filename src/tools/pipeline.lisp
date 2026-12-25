@@ -359,15 +359,20 @@
            (and approval-hook
                 (make-tool-security-approval-hook
                  approval-hook tool-call definition permission
-                 frozen-arguments execution-context))))
-    (make-security-decision-pipeline
-     :security-manager manager
-     :approval-hook security-approval-hook
-     :approval-policy (tool-executor-approval-policy executor)
-     :governance-hooks
-     (%tool-governance-hooks executor tool-call execution-context
-                             frozen-arguments)
-     :event-bus (tool-executor-event-bus executor))))
+                 frozen-arguments execution-context)))
+         (pipeline-service
+           (security-pipeline-service-for-context
+            (tool-execution-context-context execution-context)
+            :security-manager manager))
+         (governance-hooks
+           (%tool-governance-hooks executor tool-call execution-context
+                                   frozen-arguments)))
+    (apply #'security-pipeline-service-make-pipeline pipeline-service
+           (append
+            (when security-approval-hook
+              (list :approval-hook security-approval-hook))
+            (list :approval-policy (tool-executor-approval-policy executor)
+                  :governance-hooks governance-hooks)))))
 
 (defun %tool-call-security-request (tool-call definition permission
                                     execution-context frozen-arguments)

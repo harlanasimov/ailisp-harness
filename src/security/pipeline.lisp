@@ -159,17 +159,9 @@ request, capability, and policy inputs; RFC-0018 layers attach through
 governance/approval hooks and audit sinks. Authorization and governance remain
 separate decisions, and execution adapters receive only the final result."))
 
-(defun make-security-decision-pipeline (&key security-manager approval-hook
-                                            (approval-policy :ask)
-                                            approval-timeout governance-hooks
-                                            audit-sink event-bus)
-  "Create a validated SECURITY-DECISION-PIPELINE with explicit SECURITY-MANAGER.
-
-Signals SECURITY-MANAGER-MISSING when SECURITY-MANAGER is omitted.
-APPROVAL-POLICY is :ASK (invoke APPROVAL-HOOK), :NEVER (deny without asking),
-or :DEFER (return an unresolved approval decision for durable waiters such as
-workflow approval activities). APPROVAL-TIMEOUT bounds approval hook invocation
-when non-NIL."
+(defun %validate-security-pipeline-options
+    (security-manager approval-hook approval-policy approval-timeout
+     governance-hooks audit-sink event-bus)
   (cond
     ((null security-manager)
      (error 'security-manager-missing))
@@ -195,15 +187,210 @@ when non-NIL."
       (error 'invalid-security-pipeline
              :reason (format nil "Audit sink must be NIL, a function, or an fbound symbol, got ~S."
                              audit-sink)))
+    (values (normalize-security-approval-hook approval-hook)
+            approval-policy
+            approval-timeout
+            (normalize-security-governance-hooks (or governance-hooks '()))
+            callable-sink
+            event-bus)))
+
+(defun make-security-decision-pipeline (&key security-manager approval-hook
+                                            (approval-policy :ask)
+                                            approval-timeout governance-hooks
+                                            audit-sink event-bus)
+  "Create a validated SECURITY-DECISION-PIPELINE with explicit SECURITY-MANAGER.
+
+Signals SECURITY-MANAGER-MISSING when SECURITY-MANAGER is omitted.
+APPROVAL-POLICY is :ASK (invoke APPROVAL-HOOK), :NEVER (deny without asking),
+or :DEFER (return an unresolved approval decision for durable waiters such as
+workflow approval activities). APPROVAL-TIMEOUT bounds approval hook invocation
+when non-NIL.
+
+This is the low-level standalone embedding constructor; runtime consumers build
+pipelines through SECURITY-DECISION-PIPELINE-FOR-CONTEXT or a
+SECURITY-PIPELINE-SERVICE so event bus, audit sink, and governance/approval
+defaults are injected centrally."
+  (multiple-value-bind (normalized-hook normalized-policy normalized-timeout
+                        normalized-governance callable-sink normalized-bus)
+      (%validate-security-pipeline-options
+       security-manager approval-hook approval-policy approval-timeout
+       governance-hooks audit-sink event-bus)
     (make-instance 'security-decision-pipeline
                    :security-manager security-manager
-                   :approval-hook (normalize-security-approval-hook approval-hook)
-                   :approval-policy approval-policy
-                   :approval-timeout approval-timeout
-                   :governance-hooks (normalize-security-governance-hooks
-                                      (or governance-hooks '()))
+                   :approval-hook normalized-hook
+                   :approval-policy normalized-policy
+                   :approval-timeout normalized-timeout
+                   :governance-hooks normalized-governance
                    :audit-sink callable-sink
-                   :event-bus event-bus)))
+                   :event-bus normalized-bus)))
+
+(defclass security-pipeline-service ()
+  ((security-manager :initarg :security-manager
+                     :reader security-pipeline-service-security-manager)
+   (event-bus :initarg :event-bus
+              :initform nil
+              :accessor %security-pipeline-service-event-bus)
+   (audit-sink :initarg :audit-sink
+               :initform nil
+               :reader security-pipeline-service-audit-sink)
+   (approval-hook :initarg :approval-hook
+                  :initform nil
+                  :reader security-pipeline-service-approval-hook)
+   (approval-policy :initarg :approval-policy
+                    :initform :ask
+                    :reader security-pipeline-service-approval-policy)
+   (approval-timeout :initarg :approval-timeout
+                     :initform nil
+                     :reader security-pipeline-service-approval-timeout)
+   (governance-hooks :initarg :governance-hooks
+                     :initform nil
+                     :reader security-pipeline-service-governance-hooks))
+  (:documentation "Reusable provider of security decision pipeline configuration.
+
+Owns the injected security manager, event bus, audit sink, and default
+governance/approval settings. Consumers build per-request pipelines through
+SECURITY-PIPELINE-SERVICE-MAKE-PIPELINE or
+SECURITY-DECISION-PIPELINE-FOR-CONTEXT instead of assembling dependencies."))
+
+(defun make-security-pipeline-service
+    (&key security-manager event-bus audit-sink approval-hook
+          (approval-policy :ask) approval-timeout governance-hooks)
+  "Create a validated SECURITY-PIPELINE-SERVICE with injected defaults."
+  (multiple-value-bind (normalized-hook normalized-policy normalized-timeout
+                        normalized-governance callable-sink normalized-bus)
+      (%validate-security-pipeline-options
+       security-manager approval-hook approval-policy approval-timeout
+       governance-hooks audit-sink event-bus)
+    (make-instance 'security-pipeline-service
+                   :security-manager security-manager
+                   :event-bus normalized-bus
+                   :audit-sink callable-sink
+                   :approval-hook normalized-hook
+                   :approval-policy normalized-policy
+                   :approval-timeout normalized-timeout
+                   :governance-hooks normalized-governance)))
+
+(defun security-pipeline-service-event-bus (service)
+  "Return SERVICE's injected event bus, if any."
+  (check-type service security-pipeline-service)
+  (%security-pipeline-service-event-bus service))
+
+(defun security-pipeline-service-make-pipeline
+    (service &key
+               (approval-hook nil approval-hook-supplied-p)
+               (approval-policy nil approval-policy-supplied-p)
+               (approval-timeout nil approval-timeout-supplied-p)
+               (governance-hooks nil governance-hooks-supplied-p)
+               (audit-sink nil audit-sink-supplied-p))
+  "Build a SECURITY-DECISION-PIPELINE from SERVICE with request overrides.
+
+The security manager and event bus always come from SERVICE; audit sink,
+approval settings, and governance hooks default to SERVICE values. Request
+governance hooks are appended to SERVICE governance hooks."
+  (check-type service security-pipeline-service)
+  (make-security-decision-pipeline
+   :security-manager (security-pipeline-service-security-manager service)
+   :event-bus (security-pipeline-service-event-bus service)
+   :approval-hook (if approval-hook-supplied-p
+                       approval-hook
+                       (security-pipeline-service-approval-hook service))
+   :approval-policy (if approval-policy-supplied-p
+                         approval-policy
+                         (security-pipeline-service-approval-policy service))
+   :approval-timeout (if approval-timeout-supplied-p
+                          approval-timeout
+                          (security-pipeline-service-approval-timeout service))
+   :governance-hooks
+   (append (copy-list (security-pipeline-service-governance-hooks service))
+           (if governance-hooks-supplied-p
+               (copy-list governance-hooks)
+               '()))
+   :audit-sink (if audit-sink-supplied-p
+                   audit-sink
+                   (security-pipeline-service-audit-sink service))))
+
+(defun security-pipeline-service-for-manager (manager)
+  "Return MANAGER's attached SECURITY-PIPELINE-SERVICE, creating a standalone one if absent."
+  (check-type manager security-manager)
+  (let ((service (%security-manager-pipeline-service manager)))
+    (cond
+      (service
+       (when (and (null (security-pipeline-service-event-bus service))
+                  (%security-manager-event-bus manager))
+         (setf (%security-pipeline-service-event-bus service)
+               (%security-manager-event-bus manager)))
+       service)
+      (t
+       (setf (%security-manager-pipeline-service manager)
+             (make-security-pipeline-service
+              :security-manager manager
+              :event-bus (%security-manager-event-bus manager)))))))
+
+(defun %context-security-pipeline-service (context)
+  (when context
+    (check-type context context)
+    (multiple-value-bind (service found-p)
+        (context-resolve-service context :security-pipeline)
+      (when found-p
+        (unless (typep service 'security-pipeline-service)
+          (error 'invalid-security-pipeline
+                 :reason (format nil "Context :SECURITY-PIPELINE service must be a SECURITY-PIPELINE-SERVICE, got ~S."
+                                 service)))
+        service))))
+
+(defun security-pipeline-service-for-context (context &key security-manager)
+  "Return the SECURITY-PIPELINE-SERVICE for CONTEXT or SECURITY-MANAGER.
+
+When CONTEXT publishes :SECURITY-PIPELINE and it matches SECURITY-MANAGER (or
+no explicit manager is supplied), the published service is used. Otherwise a
+manager-owned service is resolved. Signals SECURITY-MANAGER-MISSING when neither
+service nor manager is available."
+  (let ((service (%context-security-pipeline-service context)))
+    (cond
+      ((and service
+            (or (null security-manager)
+                (eq security-manager
+                    (security-pipeline-service-security-manager service))))
+       service)
+      ((or security-manager context)
+       (security-pipeline-service-for-manager
+        (or security-manager
+            (context-security-manager context))))
+      (t
+       (error 'security-manager-missing)))))
+
+(defun security-decision-pipeline-for-context
+    (context &key security-manager security-pipeline
+                  (approval-hook nil approval-hook-supplied-p)
+                  (approval-policy nil approval-policy-supplied-p)
+                  (approval-timeout nil approval-timeout-supplied-p)
+                  (governance-hooks nil governance-hooks-supplied-p)
+                  (audit-sink nil audit-sink-supplied-p))
+  "Build a SECURITY-DECISION-PIPELINE from the context/manager security pipeline service.
+
+Runtime entry points call this instead of constructing pipelines directly so
+the service injects the security manager, event bus, audit sink, and configured
+governance/approval defaults. Explicit keyword overrides are supplied only for
+request-specific behavior."
+  (let ((service (or security-pipeline
+                     (security-pipeline-service-for-context
+                      context :security-manager security-manager))))
+    (unless (typep service 'security-pipeline-service)
+      (error 'invalid-security-pipeline
+             :reason (format nil "Security pipeline override must be a SECURITY-PIPELINE-SERVICE, got ~S."
+                             service)))
+    (apply #'security-pipeline-service-make-pipeline service
+           (append
+            (when approval-hook-supplied-p
+              (list :approval-hook approval-hook))
+            (when approval-policy-supplied-p
+              (list :approval-policy approval-policy))
+            (when approval-timeout-supplied-p
+              (list :approval-timeout approval-timeout))
+            (when governance-hooks-supplied-p
+              (list :governance-hooks governance-hooks))
+            (when audit-sink-supplied-p
+              (list :audit-sink audit-sink))))))
 
 (defun %security-decision-non-empty-string-p (value)
   (and (stringp value) (plusp (length value))))

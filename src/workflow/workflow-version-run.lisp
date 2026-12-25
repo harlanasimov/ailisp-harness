@@ -192,7 +192,8 @@
 
 (defun %wv-execute (workflow-version &key input agent-factory skill-registry
                                          event-log run-id cancellation-token
-                                         approval-hook security-manager principal
+                                         approval-hook security-manager
+                                         security-pipeline principal
                                          now budget resume-state)
   (let* ((approval (%wv-normalize-hook approval-hook))
          (effective-now (or now (platform-monotonic-seconds)))
@@ -411,7 +412,7 @@
                                    agent-factory approval security-manager
                                    principal approval-decisions
                                    signal-values effective-now budget
-                                   cancellation-token))))
+                                   cancellation-token security-pipeline))))
                             rendered))
                          (outcomes
                            (if (and (> parallel-limit 1)
@@ -593,7 +594,8 @@
 (defun run-workflow-version (workflow-version
                              &key (input "") agent-factory skill-registry event-log
                                   run-id cancellation-token approval-hook
-                                  security-manager principal now budget)
+                                  security-manager security-pipeline principal
+                                  now budget)
   "Execute a versioned DAG workflow and return a WORKFLOW-VERSION-RUN-RESULT."
   (let ((effective-run-id (or run-id (%wv-next-run-id workflow-version event-log))))
     (%wv-validate-common workflow-version input event-log effective-run-id
@@ -623,6 +625,7 @@
                  :cancellation-token cancellation-token
                  :approval-hook approval-hook
                  :security-manager security-manager
+                 :security-pipeline security-pipeline
                  :principal principal
                  :now now
                  :budget budget
@@ -631,7 +634,8 @@
 (defun resume-workflow-version (workflow-version
                                 &key run-id event-log agent-factory skill-registry
                                      cancellation-token approval-hook
-                                     security-manager principal now budget)
+                                     security-manager security-pipeline principal
+                                     now budget)
   "Resume a durable versioned workflow run after waiting, failure, or cancellation.
 
 The workflow version and content hash must match the pinned definition recorded
@@ -670,6 +674,7 @@ when the run started."
                  :cancellation-token cancellation-token
                  :approval-hook approval-hook
                  :security-manager security-manager
+                 :security-pipeline security-pipeline
                  :principal principal
                  :now now
                  :budget budget

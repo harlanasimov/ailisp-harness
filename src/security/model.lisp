@@ -442,6 +442,8 @@ Returns NIL or a POLICY-DECISION (or a decision plist accepted by
    (event-bus :initarg :event-bus
                    :initform nil
                    :accessor %security-manager-event-bus)
+   (pipeline-service :initform nil
+                     :accessor %security-manager-pipeline-service)
    (capabilities :initform (make-hash-table :test #'equal)
                  :reader %security-manager-capabilities)
    (capability-order :initform nil

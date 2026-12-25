@@ -103,6 +103,7 @@
                  (ailh-kernel:plugin-descriptor-factory tool-executor)))
     (is (equal '((:id :tool-registry :contract-version "1.0")
                  (:id :security-manager :contract-version "1.0")
+                 (:id :security-pipeline :contract-version "1.0")
                  (:id :execution-service :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-required-service-injections
                 tool-executor)))

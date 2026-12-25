@@ -48,14 +48,14 @@
                 #:context-security-manager
                 #:normalize-security-approval-hook
                 #:normalize-security-governance-hooks
-                #:make-security-decision-pipeline
+                #:security-pipeline-service
+                #:security-pipeline-service-security-manager
+                #:security-decision-pipeline-for-context
                 #:authorize-security-request
                 #:security-decision-result-decision
                 #:security-decision-result-correlation-id
                 #:security-decision-result-audit-record
                 #:security-audit-record-data
-                #:security-audit-service
-                #:security-audit-service-sink
                 #:security-manager-name)
   (:documentation "Unified execution backend protocol, profiles, requests, results, execution service, and fail-closed authorization enforcement.
 
@@ -194,6 +194,7 @@ they must not resolve identity or evaluate authorization/trust/governance policy
    #:execution-service-name
    #:execution-service-default-profile
    #:execution-service-security-manager
+   #:execution-service-security-pipeline
    #:execution-service-usage-ledger
    #:execution-service-approval-hook
    #:execution-service-approval-policy

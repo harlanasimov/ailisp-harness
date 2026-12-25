@@ -221,6 +221,19 @@ decision and constraints, never policy or identity logic.")
    #:security-decision-pipeline-governance-hooks
    #:security-decision-pipeline-audit-sink
    #:authorize-security-request
+   #:security-pipeline-service
+   #:make-security-pipeline-service
+   #:security-pipeline-service-security-manager
+   #:security-pipeline-service-event-bus
+   #:security-pipeline-service-audit-sink
+   #:security-pipeline-service-approval-hook
+   #:security-pipeline-service-approval-policy
+   #:security-pipeline-service-approval-timeout
+   #:security-pipeline-service-governance-hooks
+   #:security-pipeline-service-make-pipeline
+   #:security-pipeline-service-for-manager
+   #:security-pipeline-service-for-context
+   #:security-decision-pipeline-for-context
    ;; Context injection
    #:install-security-manager
    #:context-security-manager
@@ -231,6 +244,7 @@ decision and constraints, never policy or identity logic.")
    #:+approval-service-contract-version+
    #:+capability-service-contract-version+
    #:+security-audit-service-contract-version+
+   #:+security-pipeline-service-contract-version+
    #:security-audit-service
    #:make-security-audit-service
    #:security-audit-service-max-records

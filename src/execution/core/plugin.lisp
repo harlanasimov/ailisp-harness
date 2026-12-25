@@ -16,14 +16,6 @@
              :reason (format nil "Could not resolve required execution service ~S: ~A"
                              service-id condition)))))
 
-(defun %execution-plugin-optional-service (context service-id)
-  (let* ((kernel (current-kernel))
-         (registry (and kernel (kernel-service-registry kernel))))
-    (when registry
-      (handler-case
-          (service-registry-resolve registry service-id :context context)
-        (error () nil)))))
-
 ;;; Execution usage ledger core plugin
 
 (defclass execution-usage-ledger-core-plugin (plugin)
@@ -140,16 +132,18 @@ on stop/rollback."))
            :accessor execution-service-plugin-ledger)
    (security-manager :initarg :security-manager :initform nil
                      :accessor execution-service-plugin-security-manager)
+   (security-pipeline :initarg :security-pipeline :initform nil
+                      :accessor execution-service-plugin-security-pipeline)
    (approval-hook :initarg :approval-hook :initform nil
                   :accessor execution-service-plugin-approval-hook)
    (governance-hooks :initarg :governance-hooks :initform nil
                      :accessor execution-service-plugin-governance-hooks))
   (:documentation "Protected core plugin providing the :EXECUTION-SERVICE service.
 
-The plugin requires protected :SECURITY-MANAGER and :EXECUTION-USAGE-LEDGER
-services, wires the resolved audit service and explicitly injected approval and
-governance hooks when present, and publishes the service through the kernel
-contract with scope-owned cleanup."))
+The plugin requires protected :SECURITY-MANAGER, :SECURITY-PIPELINE, and
+:EXECUTION-USAGE-LEDGER services, injects the resolved security pipeline
+service and explicitly configured approval/governance overrides when present,
+and publishes the service through the kernel contract with scope-owned cleanup."))
 
 (defmethod plugin-config-spec ((plugin execution-service-core-plugin))
   (declare (ignore plugin))
@@ -190,6 +184,8 @@ contract with scope-owned cleanup."))
                  :required-service-injections
                  (list (list :id :security-manager
                              :contract-version "1.0")
+                       (list :id :security-pipeline
+                             :contract-version "1.0")
                        (list :id :execution-usage-ledger
                              :contract-version
                              +execution-usage-ledger-service-contract-version+))
@@ -205,16 +201,13 @@ contract with scope-owned cleanup."))
   (declare (ignore plugin context))
   nil)
 
-(defun %execution-service-plugin-audit-sink (context)
-  (let ((audit-service
-          (%execution-plugin-optional-service context :security-audit)))
-    (when (typep audit-service 'security-audit-service)
-      (security-audit-service-sink audit-service))))
-
 (defmethod plugin-start ((plugin execution-service-core-plugin) context)
   (let* ((security-manager
            (or (execution-service-plugin-security-manager plugin)
                (%execution-plugin-resolve-service context :security-manager)))
+         (security-pipeline
+           (or (execution-service-plugin-security-pipeline plugin)
+               (%execution-plugin-resolve-service context :security-pipeline)))
          (ledger
            (or (execution-service-plugin-ledger plugin)
                (%execution-plugin-resolve-service
@@ -224,6 +217,14 @@ contract with scope-owned cleanup."))
       (error 'invalid-execution-backend
              :reason (format nil "Execution service requires a SECURITY-MANAGER, got ~S."
                              security-manager)))
+    (unless (typep security-pipeline 'security-pipeline-service)
+      (error 'invalid-execution-backend
+             :reason (format nil "Execution service requires a SECURITY-PIPELINE-SERVICE, got ~S."
+                             security-pipeline)))
+    (unless (eq security-manager
+                (security-pipeline-service-security-manager security-pipeline))
+      (error 'invalid-execution-backend
+             :reason "Execution service security manager must match the security pipeline service manager."))
     (unless (typep ledger 'execution-usage-ledger)
       (error 'invalid-execution-backend
              :reason (format nil "Execution service requires an EXECUTION-USAGE-LEDGER, got ~S."
@@ -234,21 +235,26 @@ contract with scope-owned cleanup."))
                   :name (plugin-config-value plugin :name)
                   :default-profile (make-default-execution-profile)
                   :security-manager security-manager
+                  :security-pipeline security-pipeline
                   :usage-ledger ledger
                   :approval-hook
                   (execution-service-plugin-approval-hook plugin)
                   :approval-policy (plugin-config-value plugin :approval-policy)
                   :approval-timeout (plugin-config-value plugin :approval-timeout)
                   :governance-hooks
-                  (execution-service-plugin-governance-hooks plugin)
-                  :audit-sink
-                  (%execution-service-plugin-audit-sink context))))
+                  (execution-service-plugin-governance-hooks plugin))))
            (created-p (null (execution-service-plugin-service plugin))))
+      (when (null (execution-service-security-pipeline service))
+        (setf (execution-service-security-pipeline service) security-pipeline))
+      (when (null (execution-service-security-manager service))
+        (setf (execution-service-security-manager service) security-manager))
       (setf (execution-service-plugin-service plugin) service
             (execution-service-plugin-created-p plugin) created-p
             (execution-service-plugin-ledger plugin) ledger
             (execution-service-plugin-security-manager plugin)
-            security-manager)
+            security-manager
+            (execution-service-plugin-security-pipeline plugin)
+            security-pipeline)
       (when created-p
         (plugin-register-effect
          (lambda ()
@@ -295,7 +301,8 @@ contract with scope-owned cleanup."))
       (setf (execution-service-plugin-service plugin) nil
             (execution-service-plugin-created-p plugin) nil
             (execution-service-plugin-ledger plugin) nil
-            (execution-service-plugin-security-manager plugin) nil))
+            (execution-service-plugin-security-manager plugin) nil
+            (execution-service-plugin-security-pipeline plugin) nil))
     plugin))
 
 (defmethod plugin-dispose ((plugin execution-service-core-plugin) context)
@@ -303,7 +310,8 @@ contract with scope-owned cleanup."))
   (setf (execution-service-plugin-service plugin) nil
         (execution-service-plugin-created-p plugin) nil
         (execution-service-plugin-ledger plugin) nil
-        (execution-service-plugin-security-manager plugin) nil)
+        (execution-service-plugin-security-manager plugin) nil
+        (execution-service-plugin-security-pipeline plugin) nil)
   plugin)
 
 (defmethod plugin-health ((plugin execution-service-core-plugin) context)

@@ -209,7 +209,8 @@ the :BUILT-IN source type."
                  (:id :approval-service :version "1.0")
                  (:id :approval :version "1.0")
                  (:id :audit-service :version "1.0")
-                 (:id :security-audit :version "1.0"))
+                 (:id :security-audit :version "1.0")
+                 (:id :security-pipeline :version "1.0"))
                :permissions '(:security :policy :approval))
      (manifest :core/execution-usage-ledger
                "AILH-EXECUTION-CORE:MAKE-EXECUTION-USAGE-LEDGER-CORE-PLUGIN"
@@ -228,6 +229,7 @@ the :BUILT-IN source type."
                :permissions '(:execution)
                :required-service-injections
                '((:id :security-manager :contract-version "1.0")
+                 (:id :security-pipeline :contract-version "1.0")
                  (:id :execution-usage-ledger :contract-version "1.0")))
      (manifest :core/execution
                "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-CORE-PLUGIN"
@@ -335,6 +337,7 @@ the :BUILT-IN source type."
                :required-service-injections
                '((:id :tool-registry :contract-version "1.0")
                  (:id :security-manager :contract-version "1.0")
+                 (:id :security-pipeline :contract-version "1.0")
                  (:id :execution-service :contract-version "1.0"))
                :optional-service-injections
                '((:id :tool-approval-provider :contract-version "1.0")

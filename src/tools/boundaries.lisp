@@ -74,10 +74,13 @@ attach inside AILH-SECURITY's policy/governance/approval pipeline."
             :risk-level effective-risk
             :requires-approval-p (and effective-approval t)
             :metadata metadata))
+         (pipeline-service
+           (security-pipeline-service-for-context
+            (tool-execution-context-context execution-context)
+            :security-manager manager))
          (pipeline
-           (make-security-decision-pipeline
-            :security-manager manager
-            :approval-policy :defer))
+           (security-pipeline-service-make-pipeline
+            pipeline-service :approval-policy :defer))
          (result (authorize-security-request pipeline request))
          (decision (security-decision-result-decision result)))
     (cond

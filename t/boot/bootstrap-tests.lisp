@@ -862,7 +862,7 @@
     (dolist (id '(:security-manager :security-policy :policy-service :policy
                   :approval-service :approval
                   :capability-service :capability-token
-                  :audit-service :security-audit
+                  :audit-service :security-audit :security-pipeline
                   :execution-service :execution-usage-ledger
                   :execution-backend-local-process :execution-backend-terminal
                   :execution-backend-browser :execution-backend-computer
@@ -894,12 +894,13 @@
                  (:id :approval-service :version "1.0")
                  (:id :approval :version "1.0")
                  (:id :audit-service :version "1.0")
-                 (:id :security-audit :version "1.0"))
+                 (:id :security-audit :version "1.0")
+                 (:id :security-pipeline :version "1.0"))
                (ailh-kernel:plugin-descriptor-service-contracts security)))
     (is (equal '(:security-manager :security-policy :policy-service :policy
                  :capability-service :capability-token
                  :approval-service :approval
-                 :audit-service :security-audit)
+                 :audit-service :security-audit :security-pipeline)
                (mapcar (lambda (contract) (getf contract :id))
                        (ailh-boot:plugin-descriptor-protected-services
                         security)))))

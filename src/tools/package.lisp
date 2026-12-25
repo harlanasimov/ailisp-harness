@@ -82,7 +82,9 @@
                 #:security-approval-hook
                 #:request-security-approval
                 #:make-function-security-governance-hook
-                #:make-security-decision-pipeline
+                #:security-pipeline-service
+                #:security-pipeline-service-for-context
+                #:security-pipeline-service-make-pipeline
                 #:authorize-security-request
                 #:security-decision-result-initial-decision
                 #:security-decision-result-decision

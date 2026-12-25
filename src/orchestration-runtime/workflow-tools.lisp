@@ -25,6 +25,13 @@
                               (workflow-max-turns workflow)
                               4)))))
 
+(defun %workflow-security-pipeline (orchestration-runtime)
+  (let ((context (orchestration-runtime-context orchestration-runtime)))
+    (when context
+      (multiple-value-bind (service found-p)
+          (context-resolve-service context :security-pipeline)
+        (and found-p service)))))
+
 (defmethod run-orchestration-workflow (orchestration-runtime workflow-id
                                    &key (input "") target provider-id model
                                         cancellation-token run-id)
@@ -42,7 +49,9 @@
                   :skill-registry (and catalog (skill-catalog-registry catalog))
                   :event-log target
                   :cancellation-token cancellation-token
-                  :run-id run-id)))
+                  :run-id run-id
+                  :security-pipeline
+                  (%workflow-security-pipeline orchestration-runtime))))
 
 (defmethod resume-orchestration-workflow (orchestration-runtime workflow-id
                                       &key run-id target provider-id model
@@ -60,7 +69,9 @@
                                      orchestration-runtime workflow provider-id model)
                      :skill-registry (and catalog (skill-catalog-registry catalog))
                      :event-log target
-                     :cancellation-token cancellation-token)))
+                     :cancellation-token cancellation-token
+                     :security-pipeline
+                     (%workflow-security-pipeline orchestration-runtime))))
 
 (defun %preview-text (value limit)
   (let ((text (cond

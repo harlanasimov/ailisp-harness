@@ -131,7 +131,7 @@
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 60 (active=60, reserved=0, planned=0)"
+      (is (search "Service contracts: 61 (active=61, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -196,6 +196,7 @@
     "MAKE-PROMPT-SECTION-REGISTRY"
     "MAKE-PROVIDER-REGISTRY"
     "MAKE-RUNTIME-CONFIG"
+    "MAKE-SECURITY-DECISION-PIPELINE"
     "MAKE-SECURITY-MANAGER"
     "MAKE-SKILL-CATALOG"
     "MAKE-SPILL-POLICY"
@@ -280,6 +281,8 @@
     ("MAKE-RUNTIME-CONFIG"
       "src/runtime/runtime.lisp"
       "src/services/host-composition.lisp")
+    ("MAKE-SECURITY-DECISION-PIPELINE"
+      "src/security/pipeline.lisp")
     ("MAKE-SECURITY-MANAGER"
       "src/security/model.lisp"
       "src/security/plugin.lisp")
@@ -346,7 +349,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 59 (length actual)))
+    (is (= 60 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.
@@ -497,7 +500,7 @@
                   "plugin ~S factory service contracts must match descriptor ~S"
                   id id))))))
     (let ((protected-contracts (ailh-boot:protected-service-contracts)))
-      (is (= 25 (length protected-contracts)))
+      (is (= 26 (length protected-contracts)))
       (dolist (protected protected-contracts)
         (let ((entry (find (getf protected :id) contracts
                            :key (lambda (contract) (getf contract :id))

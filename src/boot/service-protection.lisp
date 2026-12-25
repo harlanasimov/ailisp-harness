@@ -91,6 +91,11 @@
          :category :security
          :permission :security
          :description "Protected security audit sink and record contract.")
+   (list :id :security-pipeline
+         :contract-version "1.0"
+         :category :security
+         :permission :security
+         :description "Protected security decision pipeline service and factory contract.")
    (list :id :execution-usage-ledger
          :contract-version "1.0"
          :category :execution

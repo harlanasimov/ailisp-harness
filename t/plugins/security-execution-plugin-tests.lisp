@@ -44,6 +44,7 @@
     (dolist (id '(:security-manager :security-policy :policy-service :policy
                   :capability-service :capability-token
                   :approval-service :approval :audit-service :security-audit
+                  :security-pipeline
                   :execution-service :execution-usage-ledger
                   :execution-backend-local-process :execution-backend-terminal
                   :execution-backend-browser :execution-backend-computer
@@ -51,7 +52,8 @@
                   :computer-use-adapter :execution))
       (is (null (ailh-kernel:service-registry-find services id))
           "service ~S must be unregistered after shutdown" id))
-    (dolist (id '(:security-manager :execution-service :execution-usage-ledger))
+    (dolist (id '(:security-manager :security-pipeline :execution-service
+                  :execution-usage-ledger))
       (is (not (context-service-present-p context id))
           "service ~S must not resolve after shutdown" id))
     ))
@@ -117,7 +119,8 @@
                  (:id :approval-service :version "1.0")
                  (:id :approval :version "1.0")
                  (:id :audit-service :version "1.0")
-                 (:id :security-audit :version "1.0"))
+                 (:id :security-audit :version "1.0")
+                 (:id :security-pipeline :version "1.0"))
                (ailh-kernel:plugin-descriptor-service-contracts security)))
     (dolist (permission '(:security :policy :approval))
       (is (member permission
@@ -126,6 +129,7 @@
     (is (string= "ailh-execution-core"
                  (ailh-kernel:plugin-descriptor-system execution-service)))
     (is (equal '((:id :security-manager :contract-version "1.0")
+                 (:id :security-pipeline :contract-version "1.0")
                  (:id :execution-usage-ledger :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-required-service-injections
                 execution-service)))
@@ -149,6 +153,7 @@
                             :capability-service :capability-token
                             :approval-service :approval
                             :audit-service :security-audit
+                            :security-pipeline
                             :execution-service :execution-usage-ledger
                             :execution-backend-local-process
                             :execution-backend-terminal
@@ -158,7 +163,7 @@
                             :browser-adapter :computer-use-adapter))
       (is (ailh-boot:protected-service-p contract)
           "contract ~S must be protected" contract))
-    (is (= 25 (length (ailh-boot:protected-service-contracts))))
+    (is (= 26 (length (ailh-boot:protected-service-contracts))))
     (signals invalid-plugin-config-value
       (ailh-security:make-security-core-plugin :approval-policy :bogus))
     (signals invalid-plugin-config-value
@@ -735,12 +740,20 @@
       :approval-hook approval-hook
       :governance-hooks (list governance-hook)))
     (ailh-kernel:kernel-start-plugin kernel :test/security-hooks)
-    (let ((pipeline (context-resolve-service context :approval)))
+    (let ((pipeline (context-resolve-service context :approval))
+          (pipeline-service (context-resolve-service context :security-pipeline)))
       (is (eq approval-hook
               (ailh-security:security-decision-pipeline-approval-hook pipeline)))
       (is (equal (list governance-hook)
                  (ailh-security:security-decision-pipeline-governance-hooks
-                  pipeline))))
+                  pipeline)))
+      (is (typep pipeline-service 'ailh-security:security-pipeline-service))
+      (is (eq approval-hook
+              (ailh-security:security-pipeline-service-approval-hook
+               pipeline-service)))
+      (is (equal (list governance-hook)
+                 (ailh-security:security-pipeline-service-governance-hooks
+                  pipeline-service))))
     (ailh-kernel:kernel-stop-plugin kernel :test/security-hooks)
     (ailh-kernel:kernel-stop kernel))
   ;; Execution service plugin injects approval and governance hooks.
@@ -755,6 +768,9 @@
             :test-execution-governance
             (lambda (info) (declare (ignore info)) t))))
     (dolist (entry (list (cons :security-manager manager)
+                         (cons :security-pipeline
+                               (ailh-security:make-security-pipeline-service
+                                :security-manager manager))
                          (cons :execution-usage-ledger ledger)))
       (ailh-kernel:context-install-service context (car entry) (cdr entry)))
     (let ((kernel (make-kernel :context context)))
@@ -789,6 +805,9 @@
             (lambda (request) (declare (ignore request)) "answer"))))
     (dolist (entry (list (cons :tool-registry registry)
                          (cons :security-manager manager)
+                         (cons :security-pipeline
+                               (ailh-security:make-security-pipeline-service
+                                :security-manager manager))
                          (cons :execution-service execution-service)))
       (ailh-kernel:context-install-service context (car entry) (cdr entry)))
     (let ((kernel (make-kernel :context context)))
@@ -852,16 +871,26 @@
                                             replacement)))
              (let ((registered-manager
                      (context-resolve-service context :security-manager))
+                   (registered-pipeline
+                     (context-resolve-service context :security-pipeline))
                    (new-execution (context-resolve-service
                                    context :execution-service))
                    (new-executor (context-resolve-service
                                   context :tool-executor)))
                (is (eq new-manager registered-manager))
+               (is (typep registered-pipeline
+                          'ailh-security:security-pipeline-service))
+               (is (eq new-manager
+                       (ailh-security:security-pipeline-service-security-manager
+                        registered-pipeline)))
                (is (not (eq old-execution new-execution)))
                (is (not (eq old-executor new-executor)))
                (is (execution-service-closed-p old-execution))
                (is (eq new-manager
                        (execution-service-security-manager new-execution)))
+               (is (eq registered-pipeline
+                       (ailh-execution-core:execution-service-security-pipeline
+                        new-execution)))
                (is (eq new-manager
                        (tool-executor-security-manager new-executor)))
                (is (eq new-execution
@@ -872,4 +901,310 @@
                (is (member (plugin-status
                             (kernel-find-plugin kernel :core/tool-executor))
                            '(:started :degraded))))))
+      (ignore-errors (kernel-stop kernel)))))
+
+(test security-pipeline-service-injects-defaults-and-resolves-from-context
+  (let* ((event-bus (make-event-bus))
+         (audit-service (ailh-security:make-security-audit-service))
+         (approval-hook
+           (ailh-security:make-function-security-approval-hook
+            (lambda (request)
+              (declare (ignore request))
+              (values t "factory-approved"))))
+         (governance-hook
+           (ailh-security:make-function-security-governance-hook
+            :factory-governance
+            (lambda (info)
+              (declare (ignore info))
+              t)))
+         (manager (make-security-manager :event-bus event-bus))
+         (service
+           (ailh-security:make-security-pipeline-service
+            :security-manager manager
+            :event-bus event-bus
+            :audit-sink (ailh-security:security-audit-service-sink audit-service)
+            :approval-hook approval-hook
+            :approval-policy :ask
+            :governance-hooks (list governance-hook)))
+         (pipeline
+           (ailh-security:security-pipeline-service-make-pipeline service)))
+    (is (eq manager
+            (ailh-security:security-decision-pipeline-security-manager pipeline)))
+    (is (eq event-bus
+            (ailh-security:security-pipeline-service-event-bus service)))
+    (is (eq approval-hook
+            (ailh-security:security-decision-pipeline-approval-hook pipeline)))
+    (is (equal (list governance-hook)
+               (ailh-security:security-decision-pipeline-governance-hooks
+                pipeline)))
+    (let* ((context (make-context))
+           (result nil))
+      (context-install-service context :security-manager manager)
+      (context-install-service context :security-pipeline service)
+      (let ((pipeline
+              (ailh-security:security-decision-pipeline-for-context context)))
+        (setf result
+              (authorize-security-request
+               pipeline
+               (make-security-request
+                :action :security-pipeline-factory-test
+                :resource :factory
+                :requires-approval-p t)
+               :force-approval-p t)))
+      (is (security-decision-result-allowed-p result))
+      (is (string= "factory-approved"
+                   (security-decision-result-approval-reason result)))
+      (is (= 1 (length (security-decision-result-governance-results result))))
+      (is (= 1 (ailh-security:security-audit-service-count audit-service))))
+    (let* ((fallback-manager (make-security-manager :event-bus event-bus))
+           (fallback-service
+             (ailh-security:security-pipeline-service-for-manager
+              fallback-manager)))
+      (is (typep fallback-service 'ailh-security:security-pipeline-service))
+      (is (eq fallback-service
+              (ailh-security:security-pipeline-service-for-manager
+               fallback-manager)))
+      (is (eq event-bus
+              (ailh-security:security-pipeline-service-event-bus
+               fallback-service))))
+    (signals security-manager-missing
+      (ailh-security:make-security-pipeline-service))
+    (signals ailh-security:invalid-security-pipeline
+      (ailh-security:make-security-pipeline-service
+       :security-manager manager :event-bus :not-a-bus))
+    (let ((context (make-context)))
+      (context-install-service context :security-manager manager)
+      (context-install-service context :security-pipeline :not-a-service)
+      (signals ailh-security:invalid-security-pipeline
+        (ailh-security:security-pipeline-service-for-context
+         context :security-manager manager)))))
+
+(test security-pipeline-service-workflow-approval-event-chain
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context))
+         (manager
+           (make-security-manager
+            :name "workflow-chain-manager"
+            :policies
+            (list
+             (make-security-policy
+              :id :workflow-chain-approval
+              :function
+              (lambda (manager request)
+                (declare (ignore manager))
+                (when (eq :workflow-approval (security-request-action request))
+                  (make-policy-decision
+                   :decision :require-approval
+                   :reason "workflow approval required"
+                   :approval-required-p t)))))))
+         (approval-chain-calls 0)
+         (policy-chain-calls 0))
+    (unwind-protect
+         (progn
+           (kernel-register-plugin
+            kernel
+            (ailh-security:make-security-core-plugin
+             :id :test/security-workflow-chain
+             :manager manager))
+           (kernel-start kernel)
+           (let ((audit-service
+                   (context-resolve-service context :security-audit)))
+             (is (typep (context-resolve-service context :security-pipeline)
+                        'ailh-security:security-pipeline-service))
+             (event-bus-register
+              (kernel-event-bus kernel)
+              +security-policy-event-type+
+              (lambda (event-context next)
+                (incf policy-chain-calls)
+                (let ((request (event-context-value event-context)))
+                  (is (typep request 'ailh-security:security-request))
+                  (funcall next))))
+             (event-bus-register
+              (kernel-event-bus kernel)
+              +security-approval-event-type+
+              (lambda (event-context next)
+                (incf approval-chain-calls)
+                (is (typep (event-context-value event-context)
+                           'security-approval-request))
+                (let ((result (funcall next)))
+                  (list :approved-p (getf result :approved-p)
+                        :reason (format nil "workflow-chain:~A"
+                                        (getf result :reason))
+                        :timed-out-p (getf result :timed-out-p)))))
+             (let* ((log (make-session-log))
+                    (workflow
+                      (make-workflow-version
+                       :id :security-workflow-chain
+                       :version "1.0.0"
+                       :activities
+                       (list (make-workflow-activity
+                              :id :gate
+                              :kind :approval
+                              :approval-id :release))))
+                    (result
+                      (run-workflow-version
+                       workflow
+                       :event-log log
+                       :run-id "workflow-chain-run"
+                       :approval-hook
+                       (lambda (info)
+                         (declare (ignore info))
+                         (values t "workflow-approved"))
+                       :security-manager manager)))
+               (is (eq :completed
+                       (workflow-version-run-result-stop-reason result)))
+               (is (string= "workflow-chain:workflow-approved"
+                            (workflow-version-run-result-final-output
+                             result)))
+               (is (= 1 approval-chain-calls))
+               (is (>= policy-chain-calls 1))
+               (is (>= (ailh-security:security-audit-service-count audit-service)
+                       1))
+               (let ((record
+                       (first (last
+                               (ailh-security:security-audit-service-records
+                                audit-service)))))
+                 (is (eq :allowed (getf record :outcome)))
+                 (is (string= "workflow-chain:workflow-approved"
+                              (getf (getf record :approval) :reason)))))))
+      (ignore-errors (kernel-stop kernel)))))
+
+(test security-pipeline-service-execution-authorization-event-chain
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context))
+         (manager
+           (make-security-manager
+            :name "execution-chain-manager"
+            :policies
+            (list
+             (make-security-policy
+              :id :execution-chain-approval
+              :function
+              (lambda (manager request)
+                (declare (ignore manager))
+                (when (eq :execution-chain (security-request-action request))
+                  (make-policy-decision
+                   :decision :require-approval
+                   :reason "execution approval required"
+                   :approval-required-p t)))))))
+         (approval-hook
+           (ailh-security:make-function-security-approval-hook
+            (lambda (request)
+              (declare (ignore request))
+              (values t "execution-approved"))))
+         (approval-chain-calls 0))
+    (unwind-protect
+         (progn
+           (kernel-register-plugin
+            kernel
+            (ailh-security:make-security-core-plugin
+             :id :test/security-execution-chain
+             :manager manager
+             :approval-hook approval-hook))
+           (kernel-register-plugin
+            kernel
+            (ailh-execution-core:make-execution-usage-ledger-core-plugin
+             :id :test/execution-chain-ledger))
+           (kernel-register-plugin
+            kernel
+            (ailh-execution-core:make-execution-service-core-plugin
+             :id :test/execution-chain-service))
+           (kernel-start kernel)
+           (let* ((audit-service
+                    (context-resolve-service context :security-audit))
+                  (execution-service
+                    (context-resolve-service context :execution-service))
+                  (security-pipeline
+                    (context-resolve-service context :security-pipeline))
+                  (request
+                    (make-execution-request
+                     :operation :process
+                     :context context
+                     :metadata
+                     (list :security-action :execution-chain
+                           :security-resource :execution-chain
+                           :security-context
+                           (list :correlation-id
+                                 "execution-chain-correlation")))))
+             (is (eq security-pipeline
+                     (ailh-execution-core:execution-service-security-pipeline
+                      execution-service)))
+             (event-bus-register
+              (kernel-event-bus kernel)
+              +security-approval-event-type+
+              (lambda (event-context next)
+                (incf approval-chain-calls)
+                (is (typep (event-context-value event-context)
+                           'security-approval-request))
+                (let ((result (funcall next)))
+                  (list :approved-p (getf result :approved-p)
+                        :reason (format nil "execution-chain:~A"
+                                        (getf result :reason))
+                        :timed-out-p (getf result :timed-out-p)))))
+             (multiple-value-bind (decision correlation security-result)
+                 (ailh-execution-core:evaluate-execution-security
+                  request :security-pipeline security-pipeline)
+               (is (policy-decision-allowed-p decision))
+               (is (string= "execution-chain-correlation" correlation))
+               (is (security-decision-result-allowed-p security-result))
+               (is (string= "execution-chain:execution-approved"
+                            (security-decision-result-approval-reason
+                             security-result)))
+               (is (= 1 approval-chain-calls))
+               (is (>= (ailh-security:security-audit-service-count
+                        audit-service)
+                       1)))))
+      (ignore-errors (kernel-stop kernel)))))
+
+(test security-pipeline-service-tool-boundary-event-chain
+  (let* ((context (make-context))
+         (kernel (make-kernel :context context))
+         (manager (make-security-manager :name "boundary-chain-manager"))
+         (policy-chain-calls 0))
+    (unwind-protect
+         (progn
+           (kernel-register-plugin
+            kernel
+            (ailh-security:make-security-core-plugin
+             :id :test/security-boundary-chain
+             :manager manager))
+           (kernel-start kernel)
+           (let ((audit-service
+                   (context-resolve-service context :security-audit)))
+             (event-bus-register
+              (kernel-event-bus kernel)
+              +security-policy-event-type+
+              (lambda (event-context next)
+                (incf policy-chain-calls)
+                (let ((request (event-context-value event-context)))
+                  (if (eq :boundary-chain
+                          (security-request-action request))
+                      (make-policy-decision
+                       :decision :deny
+                       :reason "blocked by boundary policy chain"
+                       :matched-rules (list :boundary-chain))
+                      (funcall next)))))
+             (let* ((execution-context
+                      (make-tool-execution-context :context context))
+                    (condition
+                      (handler-case
+                          (progn
+                            (ailh-tools:authorize-tool-operation
+                             execution-context :boundary-chain "resource-1")
+                            nil)
+                        (security-policy-denied (caught) caught))))
+               (is (not (null condition)))
+               (is (string= "blocked by boundary policy chain"
+                            (tool-permission-denied-reason condition)))
+               (is (member :boundary-chain
+                           (policy-decision-matched-rules
+                            (security-policy-denied-decision condition))
+                           :test #'equal))
+               (is (= 1 policy-chain-calls))
+               (is (= 1 (ailh-security:security-audit-service-count
+                         audit-service)))
+               (let ((record
+                       (first (ailh-security:security-audit-service-records
+                               audit-service))))
+                 (is (eq :denied (getf record :outcome)))))))
       (ignore-errors (kernel-stop kernel)))))
