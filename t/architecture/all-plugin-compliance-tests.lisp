@@ -225,8 +225,6 @@
     ("MAKE-AGENT-REGISTRY"
       "src/agent/lifecycle/manager.lisp"
       "src/agent/lifecycle/plugin.lisp")
-    ("MAKE-ATTACHMENT-STORE"
-      "src/builtins/catalog.lisp")
     ("MAKE-COMPACTION-POLICY"
       "src/agent/context-bridge/governor.lisp"
       "src/agent/context/compaction.lisp"
@@ -266,7 +264,6 @@
       "src/integrations/plugin.lisp")
     ("MAKE-MEMORY-CONTENT-STORE"
       "src/agent/context-bridge/governor.lisp"
-      "src/builtins/catalog.lisp"
       "src/content/plugin.lisp")
     ("MAKE-MEMORY-SESSION-BACKEND"
       "src/control/host.lisp"
@@ -374,7 +371,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 84 (length actual)))
+    (is (= 82 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

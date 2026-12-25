@@ -605,15 +605,16 @@
    :implementation-systems ()
    :provider-plugin :core/builtin-tools
    :context-key :ailh-builtins/builtin-tools
-   :required-services (:tool-registry :tool-executor)
-   :optional-services (:content-store :attachment-store :execution)
+   :required-services (:tool-registry :tool-executor
+                       :content-store :attachment-store)
+   :optional-services (:execution)
    :consumer-systems ("ailh-runtime")
    :composition-systems ()
    :events (:kernel/service-available :kernel/service-unavailable
             :kernel/service-rebound)
    :protected nil
    :permissions ()
-   :notes "First-party built-in tool bundle service; definitions are contributed as scoped :TOOL entries and handlers/permissions register through the guarded executor.")
+   :notes "First-party built-in tool bundle service; requires tool registry/executor and content/attachment store services; definitions are contributed as scoped :TOOL entries and handlers/permissions register through the guarded executor.")
   (:id :mcp-manager
    :contract-version "1.0"
    :status :active

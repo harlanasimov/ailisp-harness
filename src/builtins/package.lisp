@@ -67,7 +67,6 @@
                 #:request-user-question)
   (:import-from #:ailh-content
                 #:content-store
-                #:make-memory-content-store
                 #:content-store-get
                 #:content-store-put
                 #:artifact-not-found
@@ -76,7 +75,6 @@
                 #:artifact-metadata
                 #:base64-encode-bytes
                 #:attachment-store
-                #:make-attachment-store
                 #:attachment-store-ingest-file
                 #:attachment-id
                 #:attachment-locator

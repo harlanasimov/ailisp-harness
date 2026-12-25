@@ -237,10 +237,12 @@ explicit tree are discovered from the default per-user plugin store
   core plugins validate their config through shared specs: `:core/tool-executor`
   accepts `:approval-policy`, `:sandbox-mode`, `:workspace-root`,
   `:additional-roots`, `:allow-network-p`, `:timeout`, and `:max-attempts`;
-  `:core/builtin-tools` accepts `:workspace-root`, `:workspace-directory`,
-  `:additional-roots`, `:shell-executable`, `:auto-register-p`, and
-  `:web-config` (safe plist with the web policy/search keys such as `:enabled`
-  → `:enabled-p`, `:allowed-domains`, `:search-backend`, `:search-api-key-env`);
+  `:core/builtin-tools` requires `:tool-registry`, `:tool-executor`,
+  `:content-store`, and `:attachment-store` services and accepts
+  `:workspace-root`, `:workspace-directory`, `:additional-roots`,
+  `:shell-executable`, `:auto-register-p`, and `:web-config` (safe plist with
+  the web policy/search keys such as `:enabled` → `:enabled-p`,
+  `:allowed-domains`, `:search-backend`, `:search-api-key-env`);
   `:core/mcp` and `:core/lsp` accept `:servers` and `:start-p`; orchestration
   core plugins validate `:workflow-directories`, `:max-concurrent`, `:policy`,
   `:max-active-subagents`, `:max-depth`, and `:register-tools-p`. A disabled row

@@ -1580,6 +1580,8 @@
              (register-builtin-tools registry executor
                                      :workspace-root workspace
                                      :workspace-directory workspace
+                                     :content-store (make-memory-content-store)
+                                     :attachment-store (make-attachment-store)
                                      :execution-runtime execution)
              (dolist (tool-id (builtin-tool-ids))
                (is (not (null (tool-registry-find registry tool-id)))

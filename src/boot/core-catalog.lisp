@@ -330,7 +330,9 @@ the :BUILT-IN source type."
                  (:config-key :additional-roots :source :additional-roots))
                :required-service-injections
                '((:id :tool-registry :contract-version "1.0")
-                 (:id :tool-executor :contract-version "1.0"))
+                 (:id :tool-executor :contract-version "1.0")
+                 (:id :content-store :contract-version "1.0")
+                 (:id :attachment-store :contract-version "1.0"))
                :service-contracts '((:id :builtin-tools :version "1.0")))
      (manifest :core/mcp
                "AILH-INTEGRATIONS:MAKE-MCP-CORE-PLUGIN"

@@ -105,7 +105,9 @@
     (is (equal '((:id :builtin-tools :version "1.0"))
                (ailh-kernel:plugin-descriptor-service-contracts builtins)))
     (is (equal '((:id :tool-registry :contract-version "1.0")
-                 (:id :tool-executor :contract-version "1.0"))
+                 (:id :tool-executor :contract-version "1.0")
+                 (:id :content-store :contract-version "1.0")
+                 (:id :attachment-store :contract-version "1.0"))
                (ailh-kernel:plugin-descriptor-required-service-injections
                 builtins)))
     (is (string= "ailh-integrations"
@@ -183,6 +185,64 @@
       (ailh-integrations:make-lsp-core-plugin :servers :nope))
     (signals invalid-plugin-config-value
       (ailh-integrations:make-lsp-core-plugin :start-p :maybe))))
+
+(test register-builtin-tools-requires-explicit-stores
+  (session-with-temp-dir (directory)
+    (let ((workspace (merge-pathnames "workspace/" directory)))
+      (ensure-directories-exist workspace)
+      (let ((registry (make-tool-registry))
+            (executor (make-tool-executor)))
+        (signals ailh-builtins:builtin-tool-error
+          (register-builtin-tools registry executor
+                                  :workspace-root workspace
+                                  :workspace-directory workspace))
+        (signals ailh-builtins:builtin-tool-error
+          (register-builtin-tools registry executor
+                                  :workspace-root workspace
+                                  :workspace-directory workspace
+                                  :content-store (make-memory-content-store)))
+        (signals ailh-builtins:builtin-tool-error
+          (register-builtin-tools registry executor
+                                  :workspace-root workspace
+                                  :workspace-directory workspace
+                                  :attachment-store (make-attachment-store)))
+        (register-builtin-tools registry executor
+                                :workspace-root workspace
+                                :workspace-directory workspace
+                                :content-store (make-memory-content-store)
+                                :attachment-store (make-attachment-store))
+        (is (not (null (tool-registry-find registry :read))))
+        (is (not (null (tool-executor-find executor :read))))))))
+
+(test builtin-tools-plugin-disabled-store-service-fails-closed
+  (m24-with-temp-dir (directory)
+    (let* ((workspace (merge-pathnames "workspace/" directory))
+           (profile (scoped-write-profile
+                     directory "builtin-missing-store.sexp" workspace
+                     :bundles '(:core-base :core-tools)
+                     :plugins
+                     "((:id :core/content-store :plugin :core/content-store :disabled t))"))
+           (host nil)
+           (fails-fast-p nil))
+      (ensure-directories-exist workspace)
+      (unwind-protect
+           (let* ((fixture (scoped-build-host directory profile))
+                  (host (setf host (getf fixture :host))))
+             (handler-case
+                 (progn
+                   (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+                   (fail "Expected built-in tools to fail without :content-store."))
+               (ailh-boot:bootstrap-fail-fast-error (condition)
+                 (setf fails-fast-p t)
+                 (is (some (lambda (issue)
+                             (and (eq :core/builtin-tools
+                                      (getf issue :plugin-id))
+                                  (eq :content-store
+                                      (getf issue :service-id))))
+                           (ailh-boot:bootstrap-fail-fast-error-issues
+                            condition))))))
+        (is (not (null fails-fast-p)))
+        (scoped-shutdown-host host)))))
 
 (test tools-builtins-plugins-services-scope-runtime-and-cleanup
   (m24-with-temp-dir (directory)

@@ -238,7 +238,9 @@ owned by the plugin."))
                          :web-config web-config)
                    :required-service-injections
                    '((:id :tool-registry :contract-version "1.0")
-                     (:id :tool-executor :contract-version "1.0"))
+                     (:id :tool-executor :contract-version "1.0")
+                     (:id :content-store :contract-version "1.0")
+                     (:id :attachment-store :contract-version "1.0"))
                    :service-contracts
                    (list (list :id :builtin-tools
                                :version
@@ -297,9 +299,10 @@ owned by the plugin."))
            (or (plugin-config-value plugin :additional-roots) '()))
          (shell-executable
            (plugin-config-value plugin :shell-executable))
-         (content-store (%builtin-plugin-optional-service context :content-store))
+         (content-store
+           (%builtin-plugin-resolve-service context :content-store))
          (attachment-store
-           (%builtin-plugin-optional-service context :attachment-store))
+           (%builtin-plugin-resolve-service context :attachment-store))
          (execution-runtime
            (%builtin-plugin-optional-service context :execution))
          (auto-register-p (builtin-tools-plugin-auto-register-p plugin)))
@@ -311,6 +314,14 @@ owned by the plugin."))
       (error 'builtin-tool-error
              :reason (format nil "Built-in tools plugin requires a TOOL-EXECUTOR, got ~S."
                              executor)))
+    (unless (typep content-store 'content-store)
+      (error 'builtin-tool-error
+             :reason (format nil "Built-in tools plugin requires a CONTENT-STORE, got ~S."
+                             content-store)))
+    (unless (typep attachment-store 'attachment-store)
+      (error 'builtin-tool-error
+             :reason (format nil "Built-in tools plugin requires an ATTACHMENT-STORE, got ~S."
+                             attachment-store)))
     (let* ((kernel (current-kernel))
            (root-scope (and kernel (kernel-root-scope kernel)))
            (effective-web-config

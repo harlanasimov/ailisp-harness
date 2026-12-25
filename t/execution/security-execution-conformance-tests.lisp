@@ -780,6 +780,8 @@
                (register-builtin-tools registry executor
                                        :workspace-root workspace
                                        :workspace-directory workspace
+                                       :content-store (make-memory-content-store)
+                                       :attachment-store (make-attachment-store)
                                        :execution-runtime execution)
                (setf definition (tool-registry-find registry :browser))
                (tool-executor-set-sandbox

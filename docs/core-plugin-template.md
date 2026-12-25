@@ -76,11 +76,13 @@ local definitions so root and agent `:TOOL` contributions apply and unwind;
 the capability owns this via `tool-registry-for-scope`.
 
 `ailh-builtins` owns `:core/builtin-tools` (`:builtin-tools` service): start
-resolves `:tool-registry`/`:tool-executor` and optional content/attachment/
-execution services, contributes missing built-in definitions as scoped `:TOOL`
-entries, registers handlers and permissions in the guarded executor, preserves
-existing host registrations to avoid boot-order duplicates, and cleans up only
-entries owned by the plugin when stopped.
+requires `:tool-registry`, `:tool-executor`, `:content-store`, and
+`:attachment-store` services, optionally resolves `:execution`, contributes
+missing built-in definitions as scoped `:TOOL` entries, registers handlers and
+permissions in the guarded executor, preserves existing host registrations to
+avoid boot-order duplicates, and cleans up only entries owned by the plugin
+when stopped. Missing store services fail closed instead of creating fallback
+in-memory stores.
 
 `ailh-integrations` owns `:core/mcp`/`:core/lsp` (`:mcp-manager`/
 `:lsp-manager` services): plugins require tool registry/executor services,

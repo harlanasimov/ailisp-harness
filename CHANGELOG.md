@@ -83,6 +83,11 @@ AGPL-3.0-only. Detailed release notes live in
   registry and model gateway creation to the owning capability generic,
   preserving custom component subtypes and removing the default model gateway
   fallback.
+- `:core/builtin-tools` now requires `:content-store` and `:attachment-store`
+  services and fails closed when they are missing; the built-in registration
+  catalog no longer creates fallback in-memory stores, while explicit
+  standalone/test callers pass memory stores deliberately. The reviewed
+  replaceable-constructor allowlist tightened from 84 to 82 sites.
 
 ### Verification
 

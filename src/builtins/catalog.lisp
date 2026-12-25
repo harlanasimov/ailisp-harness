@@ -147,10 +147,6 @@
            (%canonical-workspace-directory
             (or workspace-directory workspace-root)
             "Workspace directory"))
-         (effective-content-store
-           (or content-store (make-memory-content-store)))
-         (effective-attachment-store
-           (or attachment-store (make-attachment-store)))
          (effective-transport
            (or web-transport (make-curl-web-transport)))
          (shell (%resolve-shell-executable shell-executable))
@@ -172,20 +168,23 @@
                  workspace-directory)))
          (handlers (append (make-filesystem-handlers workspace-provider)
                            (make-image-handlers workspace-provider
-                                                effective-attachment-store)
+                                                attachment-store)
                            (make-process-handlers workspace-provider shell)
                            (make-advanced-handlers workspace-provider
                                                    effective-execution)
                            (make-web-handlers web-config effective-transport
                                               web-search-function
-                                              effective-content-store)
-                           (make-interaction-handlers effective-content-store))))
+                                              content-store)
+                           (make-interaction-handlers content-store))))
+    (unless (typep content-store 'content-store)
+      (%builtin-error "Content store must satisfy CONTENT-STORE, got ~S."
+                      content-store))
+    (unless (typep attachment-store 'attachment-store)
+      (%builtin-error "Attachment store must satisfy ATTACHMENT-STORE, got ~S."
+                      attachment-store))
     (unless (typep effective-transport 'web-transport)
       (%builtin-error "Web transport must satisfy WEB-TRANSPORT, got ~S."
                       effective-transport))
-    (unless (typep effective-attachment-store 'attachment-store)
-      (%builtin-error "Attachment store must satisfy ATTACHMENT-STORE, got ~S."
-                      effective-attachment-store))
     (loop for definition in (%builtin-definitions)
           for tool-id = (tool-definition-id definition)
           for handler = (getf handlers tool-id)
@@ -211,9 +210,11 @@
                                  shell-executable)
   "Register all built-in tools, handlers, and permissions in REGISTRY/EXECUTOR.
 
-Only the assembled runtime should call this; original tool definitions remain
-descriptive metadata and all execution still flows through the centralized
-tool pipeline, permissions, approval, and sandbox policy."
+Only the assembled runtime or explicit standalone/test callers should call
+this; CONTENT-STORE and ATTACHMENT-STORE must be supplied explicitly and no
+fallback stores are created. Original tool definitions remain descriptive
+metadata and all execution still flows through the centralized tool pipeline,
+permissions, approval, and sandbox policy."
   (check-type registry ailh-tools:tool-registry)
   (check-type executor ailh-tools:tool-executor)
   (dolist (entry
