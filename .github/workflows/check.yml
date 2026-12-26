@@ -21,11 +21,17 @@ jobs:
           curl -fsSL https://beta.quicklisp.org/quicklisp.lisp -o /tmp/quicklisp.lisp
           sbcl --noinform --non-interactive --load /tmp/quicklisp.lisp \
             --eval '(quicklisp-quickstart:install)' \
-            --eval '(ql:quickload :fiveam :silent t)' \
-            --eval '(ql:add-to-init-file)'
+            --eval '(ql:quickload :fiveam :silent t)'
+          cat >> "$HOME/.sbclrc" <<'EOF'
+          #-quicklisp
+          (let ((quicklisp-init (merge-pathnames "quicklisp/setup.lisp"
+                                                 (user-homedir-pathname))))
+            (when (probe-file quicklisp-init)
+              (load quicklisp-init)))
+          EOF
       - name: Verify toolchain
         run: |
-          sbcl --noinform --non-interactive --eval '(format t "SBCL ~A~%" (lisp-implementation-version))'
+          sbcl --noinform --non-interactive --eval '(format t "SBCL ~A~%" (lisp-implementation-version))' --eval '(ql:quickload :fiveam :silent t)' --eval '(format t "FiveAM loaded~%")'
           emacs --version | head -n 1
           curl --version | head -n 1
       - name: Run quality gate
