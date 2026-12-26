@@ -1,11 +1,11 @@
-# RFC-0003: Agent Runtime and Context Management
+# RFC-0007: Agent Runtime and Context Management
 
 - **Status:** Draft
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Version:** 0.1
 - **Date:** 2026-12-22
 - **Depends on:** RFC-0001 — AILisp Harness Architecture
-- **Depends on:** RFC-0002 — Model Gateway and Provider Protocol
+- **Depends on:** RFC-0006 — Model Gateway and Provider Protocol
 - **Target Implementation:** Common Lisp / SBCL
 - **Object Model:** CLOS
 - **Concurrency:** Bordeaux-Threads
@@ -38,7 +38,7 @@ It defines:
 14. Agent configuration and policies.
 15. Observability and execution tracing.
 
-The Agent Runtime MUST consume the provider-independent interfaces defined in RFC-0002.
+The Agent Runtime MUST consume the provider-independent interfaces defined in RFC-0006.
 
 It MUST NOT depend on provider-specific APIs or directly implement model communication.
 
@@ -47,7 +47,7 @@ The Agent Runtime MUST also delegate external capability execution to Tool Runti
 The initial implementation SHOULD be a single-process Modular Monolith
 implementation built on SBCL, CLOS, and Bordeaux-Threads, with replaceable
 agent, context, model, tool, security, and persistence capabilities composed as
-built-in core plugins in the All-Plugin service-driven plugin tree (RFC-0004).
+built-in core plugins in the All-Plugin service-driven plugin tree (RFC-0008).
 
 The architecture MUST preserve the possibility of moving Agent execution to external workers in future versions.
 
@@ -187,7 +187,7 @@ Every model invocation, tool execution, handoff, and context update MUST be obse
 
 # 5. High-Level Architecture
 
-In the All-Plugin Architecture (RFC-0004), the components in this
+In the All-Plugin Architecture (RFC-0008), the components in this
 diagram are service-provider domains composed as built-in core plugins rather
 than hardwired runtime modules: `:core/agent-registry`, `:core/agent-loop`,
 `:core/agent-manager`, `:core/context`, `:core/prompt-registry`,
@@ -226,7 +226,7 @@ rows select the effective tree and missing required services fail closed.
              |                           |
              v                           |
         Model Gateway                    |
-        (RFC-0002)                       |
+        (RFC-0006)                       |
              |                           |
              v                           |
         Model Response                   |
@@ -1080,7 +1080,7 @@ The implementation MUST ensure that streaming and non-streaming model calls prod
 
 ## 12.1 Response Types
 
-Agent Runtime MUST interpret normalized Model Response objects from RFC-0002.
+Agent Runtime MUST interpret normalized Model Response objects from RFC-0006.
 
 The response processor MUST distinguish:
 
@@ -1292,7 +1292,7 @@ The initial default ordering SHOULD be:
 
 Tool definitions MUST be supplied through the Model Request's `tools` field rather than embedded as ordinary text where supported.
 
-Provider-specific message constraints MUST be handled by RFC-0002 adapters.
+Provider-specific message constraints MUST be handled by RFC-0006 adapters.
 
 ## 13.5 Context Builder API
 
@@ -1429,7 +1429,7 @@ This is required for debugging and later evaluation of context quality.
 
 # 14. Model Gateway Integration
 
-The Agent Runtime MUST use the public APIs defined by RFC-0002.
+The Agent Runtime MUST use the public APIs defined by RFC-0006.
 
 The principal integration points are:
 
@@ -1450,7 +1450,7 @@ The Agent Runtime MUST NOT instantiate provider adapters directly.
 
 This function MUST:
 
-1. Convert Context Snapshot messages into RFC-0002 Message IR.
+1. Convert Context Snapshot messages into RFC-0006 Message IR.
 2. Attach available Tool Definitions.
 3. Select the configured model policy.
 4. Apply sampling parameters.
@@ -1461,7 +1461,7 @@ This function MUST:
 
 ## 14.2 Streaming Consumption
 
-When streaming is enabled, Agent Runtime MUST consume RFC-0002 Stream Events.
+When streaming is enabled, Agent Runtime MUST consume RFC-0006 Stream Events.
 
 The response processor SHOULD emit corresponding Agent Runtime events:
 
@@ -1502,7 +1502,7 @@ The Agent Runtime orchestrates tool execution.
 
 The Tool Runtime implements and executes tools.
 
-RFC-0002 defines Tool Call and Tool Result representations.
+RFC-0006 defines Tool Call and Tool Result representations.
 
 The Tool Runtime owns:
 
@@ -2378,7 +2378,7 @@ The initial implementation MAY use ordinary relational persistence plus append-o
 
 # 21. Memory Integration
 
-Memory implementation belongs to RFC-0007.
+Memory implementation belongs to RFC-0013.
 
 Agent Runtime defines only the integration boundary.
 
@@ -2685,7 +2685,7 @@ The initial implementation SHOULD use a bounded worker pool.
 
 A Bordeaux-Threads thread is not a security boundary.
 
-Untrusted or potentially dangerous tool execution MUST use the Execution Backend defined by RFC-0006.
+Untrusted or potentially dangerous tool execution MUST use the Execution Backend defined by RFC-0012.
 
 The Agent Runtime MUST NOT treat thread isolation as process or container isolation.
 
@@ -2952,7 +2952,7 @@ Tests MUST simulate:
 
 # 30. Acceptance Criteria
 
-RFC-0003 is considered implemented when:
+RFC-0007 is considered implemented when:
 
 - [ ] Agent Definition is implemented.
 - [ ] Agent instance lifecycle is implemented.
@@ -2960,7 +2960,7 @@ RFC-0003 is considered implemented when:
 - [ ] Agent State Machine is enforced.
 - [ ] Task State Machine is enforced.
 - [ ] Agent Loop is implemented.
-- [ ] Model Gateway integration uses RFC-0002 interfaces.
+- [ ] Model Gateway integration uses RFC-0006 interfaces.
 - [ ] Streaming events are consumed correctly.
 - [ ] Context Assembly is deterministic.
 - [ ] Context Snapshot is immutable.
@@ -3176,16 +3176,17 @@ Reason:
 
 The following RFCs SHOULD extend this specification:
 
-- **RFC-0004:** Plugin Packaging and Lifecycle.
-- **RFC-0005:** Multi-Agent Orchestration and Scheduling.
-- **RFC-0006:** Execution Backend and Security.
-- **RFC-0007:** Memory and Retrieval Architecture.
-- **RFC-0008:** Lisp-native DSL.
-- **RFC-0009:** Persistence and Recovery.
-- **RFC-0010:** Live Programming and Lisp Image Management.
-- **RFC-0011:** Model Context and Prompt Assembly.
-- **RFC-0012:** Model Evaluation and Benchmarking.
-- **RFC-0013:** Real-Time and Multimodal Agent Interaction.
+- **RFC-0008:** Plugin Packaging and Lifecycle.
+- **RFC-0011:** Multi-Agent Orchestration and Scheduling.
+- **RFC-0012:** Execution Backend and Security.
+- **RFC-0013:** Memory and Retrieval Architecture.
+- **RFC-0014:** Lisp-native DSL.
+- **RFC-0015:** Persistence and Recovery.
+- **RFC-0016:** Lisp Image Lifecycle, Live Programming and Development Environment.
+- **RFC-0017:** Observability, Tracing, Evaluation and Agent Quality.
+- **RFC-0019:** Developer Experience, Interactive Debugging and Agent Development Workbench.
+- **RFC-0021:** Agent Workflow, Planning and Durable Execution.
+- **RFC-0027:** RLM and Recursive Inference Runtime.
 
 ---
 

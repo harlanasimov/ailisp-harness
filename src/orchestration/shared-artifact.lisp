@@ -1,6 +1,6 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 shared context artifact model and access policy
+;;; RFC-0011 shared context artifact model and access policy
 
 (defparameter +blackboard-access-modes+
   '(:public :group :private)
@@ -60,7 +60,7 @@
    (updated-at :initarg :updated-at :reader shared-artifact-updated-at)
    (content :initarg :content :initform nil :reader %shared-artifact-content)
    (metadata :initarg :metadata :initform nil :reader %shared-artifact-metadata))
-  (:documentation "Immutable versioned artifact in an RFC-0005 shared blackboard."))
+  (:documentation "Immutable versioned artifact in an RFC-0011 shared blackboard."))
 
 (defun make-shared-artifact (&key id (version 1) owner (access-policy :group)
                                   schema provenance (trust-level :untrusted)

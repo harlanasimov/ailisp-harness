@@ -4,7 +4,7 @@
 - **Status:** Proposed
 - **Category:** Core Architecture
 - **Version:** 1.0
-- **Depends On:** RFC-0019, RFC-0020, RFC-0021, RFC-0022, RFC-0016, RFC-0017, RFC-0018
+- **Depends On:** RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0022, RFC-0023, RFC-0024
 
 ## 1. Abstract
 
@@ -156,7 +156,7 @@ Resolution MUST NOT silently substitute an incompatible implementation.
 
 Runtime Composition assembles selected capabilities into an executable environment.
 
-It builds upon RFC-0022, which defines Profiles, Bundles, and plugin composition.
+It builds upon RFC-0005, which defines Profiles, Bundles, and plugin composition.
 
 The architecture distinguishes:
 
@@ -222,7 +222,7 @@ Before invocation, the runtime MUST verify:
 - Execution Context and Scope.
 - Applicable approval requirements.
 
-Capability invocation SHOULD use the unified Effect execution and governance mechanisms defined in RFC-0020 and RFC-0018.
+Capability invocation SHOULD use the unified Effect execution and governance mechanisms defined in RFC-0003 and RFC-0024.
 
 Capability delegation MUST preserve identity and authorization constraints.
 
@@ -241,7 +241,7 @@ The runtime SHOULD expose:
 
 Composition Plans SHOULD be reproducible from their declared inputs and version constraints.
 
-Runtime capability changes SHOULD generate events through RFC-0021.
+Runtime capability changes SHOULD generate events through RFC-0004.
 
 The registry MUST avoid exposing stale capabilities as available after their providers have been unloaded or deactivated.
 
@@ -295,17 +295,17 @@ An implementation conforms to this RFC when:
 
 ## 13. Relationship to Other RFCs
 
-- **RFC-0016:** Defines Agent Skills, Tool Discovery, and Capability Marketplace.
-- **RFC-0017:** Defines Identity, Authorization, and Trust Management.
-- **RFC-0018:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
-- **RFC-0019:** Defines the Minimal Kernel and Runtime Architecture.
-- **RFC-0020:** Defines Plugin Lifecycle, Context, Scope, and Effects.
-- **RFC-0021:** Defines Service Registry and Event System.
-- **RFC-0022:** Defines Plugin Composition, Profiles, and Bundles.
+- **RFC-0022:** Defines Agent Skills, Tool Discovery, and Capability Marketplace.
+- **RFC-0023:** Defines Identity, Authorization, and Trust Management.
+- **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
+- **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
+- **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
+- **RFC-0004:** Defines Service Registry and Event System.
+- **RFC-0005:** Defines Plugin Composition, Profiles, and Bundles.
 
 This RFC provides the general capability discovery and composition infrastructure.
 
-RFC-0016 defines how Agent-facing Skills and Tools use discoverable capabilities. RFC-0022 defines reusable runtime composition through Profiles and Bundles.
+RFC-0022 defines how Agent-facing Skills and Tools use discoverable capabilities. RFC-0005 defines reusable runtime composition through Profiles and Bundles.
 
 Neither Capability nor Composition replaces the domain-specific models defined by those RFCs.
 

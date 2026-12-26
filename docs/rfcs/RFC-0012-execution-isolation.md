@@ -1,4 +1,4 @@
-# RFC-0006: Execution Backend and Security Isolation
+# RFC-0012: Execution Backend and Security Isolation
 
 - **Status:** Draft
 - **Version:** 0.1.0
@@ -7,7 +7,7 @@
 - **Object Model:** CLOS
 - **Initial Deployment:** Single-machine bootstrap host + service-driven All-Plugin tree
 - **Persistence:** PostgreSQL
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0007, RFC-0008, RFC-0011
 
 ---
 
@@ -185,13 +185,13 @@ This RFC defines:
 
 | Area | Specification |
 |---|---|
-| Agent Lifecycle | RFC-0003 |
-| Agent-to-Agent Coordination | RFC-0005 |
-| Plugin Lifecycle | RFC-0004 |
-| Model Provider | RFC-0002 |
-| Memory | RFC-0007 |
-| Persistence Schema | RFC-0009 |
-| Agent DSL | RFC-0008 |
+| Agent Lifecycle | RFC-0007 |
+| Agent-to-Agent Coordination | RFC-0011 |
+| Plugin Lifecycle | RFC-0008 |
+| Model Provider | RFC-0006 |
+| Memory | RFC-0013 |
+| Persistence Schema | RFC-0015 |
+| Agent DSL | RFC-0014 |
 | Specific container runtime implementation | Backend Adapter |
 | Full enterprise IAM system | Future Extension |
 
@@ -273,7 +273,7 @@ In particular, multiple untrusted Agents must not be placed in the same Lisp Ima
 
 ## 5.1 Architecture Overview
 
-In the All-Plugin Architecture (RFC-0004), Security Manager, Policy
+In the All-Plugin Architecture (RFC-0008), Security Manager, Policy
 Engine, capability/approval services, Execution Service, and the usage ledger
 are provided by built-in core plugins and protected service contracts, while
 concrete execution backends are provider plugins. The diagram is a logical
@@ -1718,7 +1718,7 @@ Each execution records:
 - Output Size.
 - Process Count.
 
-Resource usage may be fed back to the RFC-0005 Scheduler for subsequent task scheduling and budget control.
+Resource usage may be fed back to the RFC-0011 Scheduler for subsequent task scheduling and budget control.
 
 ---
 
@@ -1989,8 +1989,8 @@ For example, `request-user-approval` must go through an independent approval pro
 # 24. Plugin Integration
 
 Execution and security capabilities are installed and managed through the
-RFC-0004 kernel plugin lifecycle as part of the All-Plugin Architecture
-(RFC-0004). The built-in core catalog provides `:core/security-manager`
+RFC-0008 kernel plugin lifecycle as part of the All-Plugin Architecture
+(RFC-0008). The built-in core catalog provides `:core/security-manager`
 (publishing the protected security, policy, capability, approval, and audit
 service contracts), `:core/execution-usage-ledger`,
 `:core/execution-service`, and `:core/execution`. Concrete backends are
@@ -2405,7 +2405,7 @@ Must test:
 
 # 30. Acceptance Criteria
 
-Completion of RFC-0006 must satisfy:
+Completion of RFC-0012 must satisfy:
 
 1. All external execution goes uniformly through the Execution Service.
 2. All execution requests must verify the Principal.
@@ -2547,18 +2547,18 @@ RFC-0001: Runtime Architecture
        +--------------------------+
        |                          |
        v                          v
-RFC-0004: Plugin Lifecycle   RFC-0002: Model Gateway
+RFC-0008: Plugin Lifecycle   RFC-0006: Model Gateway
        |                          |
        +------------+-------------+
                     |
                     v
-             RFC-0003: Agent Runtime
+             RFC-0007: Agent Runtime
                     |
                     v
-          RFC-0005: Multi-Agent
+          RFC-0011: Multi-Agent
                     |
                     v
-         RFC-0006: Execution Backend
+         RFC-0012: Execution Backend
               and Security Isolation
                     |
           +---------+----------+
@@ -2601,7 +2601,7 @@ RFC-0004: Plugin Lifecycle   RFC-0002: Model Gateway
 | Recovery | Idempotency + Reconciliation |
 | Audit | Structured Execution Audit |
 | Runtime Composition | All-Plugin Architecture: bootstrap host + service-driven plugin tree |
-| Extensibility | RFC-0004 kernel plugin system with core/protected and provider/extension plugins |
+| Extensibility | RFC-0008 kernel plugin system with core/protected and provider/extension plugins |
 | Initial Deployment | Single-machine bootstrap host + service-driven All-Plugin tree |
 | Future Deployment | Distributed Execution Fabric |
 

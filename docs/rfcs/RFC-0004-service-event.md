@@ -1,8 +1,8 @@
-# RFC-0021: Service Registry and Event System
+# RFC-0004: Service Registry and Event System
 
 | Field | Value |
 |---|---|
-| RFC | 0021 |
+| RFC | 0004 |
 | Title | Service Registry and Event System |
 | Status | Proposed |
 | Category | Core Runtime |
@@ -260,7 +260,7 @@ Errors SHOULD include service or event identity, plugin ownership, execution Con
 
 ## 6. Lifecycle Integration
 
-Service and event registrations MUST integrate with the Plugin Lifecycle defined in RFC-0020.
+Service and event registrations MUST integrate with the Plugin Lifecycle defined in RFC-0003.
 
 ### 6.1 Plugin Activation
 
@@ -352,12 +352,12 @@ The implementation is compliant when:
 
 | RFC | Relationship |
 |---|---|
-| RFC-0019 | Defines the Minimal Kernel and foundational Runtime contracts |
-| RFC-0020 | Defines Plugin Lifecycle, Context, Scope, and Effects |
-| RFC-0008 | Defines Lisp-native DSL for service and event declarations |
-| RFC-0016 | Defines Tools, Skills, and Capability Discovery |
-| RFC-0017 | Defines Identity, Authorization, and Trust Management |
-| RFC-0018 | Defines Governance and Policy Enforcement |
+| RFC-0002 | Defines the Minimal Kernel and foundational Runtime contracts |
+| RFC-0003 | Defines Plugin Lifecycle, Context, Scope, and Effects |
+| RFC-0014 | Defines Lisp-native DSL for service and event declarations |
+| RFC-0022 | Defines Tools, Skills, and Capability Discovery |
+| RFC-0023 | Defines Identity, Authorization, and Trust Management |
+| RFC-0024 | Defines Governance and Policy Enforcement |
 
 This RFC defines in-memory service and event infrastructure. Durable messaging, distributed event delivery, and application-level registries SHOULD be specified separately.
 

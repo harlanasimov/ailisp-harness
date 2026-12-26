@@ -59,7 +59,7 @@
                 #:security-manager-name)
   (:documentation "Unified execution backend protocol, profiles, requests, results, execution service, and fail-closed authorization enforcement.
 
-RFC-0017/RFC-0018 extension boundary: identity, tenant, authorization, trust,
+RFC-0023/RFC-0024 extension boundary: identity, tenant, authorization, trust,
 governance, and human-oversight policy belong to the security protocol and
 future owner modules. Execution backends and the service consume the final
 POLICY-DECISION, constraints, profile/isolation plan, and cancellation signals;

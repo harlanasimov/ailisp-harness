@@ -1,6 +1,6 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 result aggregation
+;;; RFC-0011 result aggregation
 
 (defun %merge-plist-values (left right)
   (let ((result (copy-list left)))

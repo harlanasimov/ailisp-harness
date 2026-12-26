@@ -1,6 +1,6 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 agent result model and validation
+;;; RFC-0011 agent result model and validation
 
 (defvar *agent-result-id-lock* (make-lock :name "agent-result-id"))
 
@@ -26,7 +26,7 @@
    (created-at :initarg :created-at :initform nil
                :reader agent-result-created-at)
    (metadata :initarg :metadata :initform nil :reader %agent-result-metadata))
-  (:documentation "RFC-0005 agent result with validation, provenance, and aggregation metadata."))
+  (:documentation "RFC-0011 agent result with validation, provenance, and aggregation metadata."))
 
 (defun %agent-result-invalid (reason)
   (error 'invalid-agent-result :reason reason))

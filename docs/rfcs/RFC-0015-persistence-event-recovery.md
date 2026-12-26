@@ -1,6 +1,6 @@
-# RFC-0009: Persistence, Event Sourcing and Runtime Recovery
+# RFC-0015: Persistence, Event Sourcing and Runtime Recovery
 
-- **RFC:** 0009
+- **RFC:** 0015
 - **Title:** Persistence, Event Sourcing and Runtime Recovery
 - **Status:** Draft
 - **Version:** 0.1.0
@@ -8,7 +8,7 @@
 - **Target Implementation:** Common Lisp / SBCL / CLOS
 - **Primary Database:** PostgreSQL
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007, RFC-0008
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0007, RFC-0008, RFC-0011, RFC-0012, RFC-0013, RFC-0014
 
 ---
 
@@ -64,11 +64,11 @@ The system MUST support:
 
 This RFC is not responsible for:
 
-- Redefining the complete execution loop of the Agent Runtime (RFC-0003).
-- Redefining Multi-Agent Orchestration (RFC-0005).
-- Redefining Tool Security and Execution Isolation (RFC-0006).
-- Redefining Memory Retrieval and the Knowledge Graph (RFC-0007).
-- Redefining the Definition DSL and Live Programming (RFC-0008).
+- Redefining the complete execution loop of the Agent Runtime (RFC-0007).
+- Redefining Multi-Agent Orchestration (RFC-0011).
+- Redefining Tool Security and Execution Isolation (RFC-0012).
+- Redefining Memory Retrieval and the Knowledge Graph (RFC-0013).
+- Redefining the Definition DSL and Live Programming (RFC-0014).
 - Providing distributed transactions across multiple independent databases.
 - Providing strict Exactly-once external execution guarantees.
 - Forcing all database entities to use Event Sourcing.
@@ -85,7 +85,7 @@ plugins (`:provider/session-*`, `:provider/persistence-*`). The bootstrap host
 resolves profile `:plugin-bundles`/`:plugins` rows, boots the service-driven
 plugin tree, and records the effective plugin composition in session metadata;
 replay, fork, export, and import validate or migrate that recorded composition
-(RFC-0004). The diagram and packages below are logical service
+(RFC-0008). The diagram and packages below are logical service
 domains and implementation substrate, not fixed composition-root wiring.
 
 ### 3.1 High-level Architecture
@@ -157,7 +157,7 @@ Different data types have different authoritative sources:
 | Recoverable execution snapshots | Checkpoint Store |
 | Definition Version | Definition Store |
 | True external execution outcomes | Execution Backend / External System |
-| Memory Records | RFC-0007 Memory Store |
+| Memory Records | RFC-0013 Memory Store |
 
 The Event Log records committed facts, but this does not mean that every business table must be rebuilt through event replay.
 
@@ -242,7 +242,7 @@ At minimum, the following must be persisted:
 - Recovery Attempt
 - Idempotency Record
 
-Agent Runtime objects defined by RFC-0003 must be associated with these persistent records through stable IDs.
+Agent Runtime objects defined by RFC-0007 must be associated with these persistent records through stable IDs.
 
 ---
 
@@ -417,7 +417,7 @@ CREATE TABLE agent_steps (
 );
 ```
 
-Message IR uses the normalized structure defined in RFC-0002.
+Message IR uses the normalized structure defined in RFC-0006.
 
 When a Message is persisted, its Schema Version must be stored.
 
@@ -462,7 +462,7 @@ CREATE TABLE tasks (
 );
 ```
 
-Task states are constrained by the lifecycles defined in RFC-0003 and RFC-0005.
+Task states are constrained by the lifecycles defined in RFC-0007 and RFC-0011.
 
 The database must reject illegal state transitions, at least by enforcing validation at the Repository layer.
 
@@ -476,7 +476,7 @@ Stores the Workflow Definition Snapshot, status, inputs/outputs, and execution p
 
 Stores the stable identity, execution order, dependencies, and status of Workflow Steps.
 
-Workflow state and recovery semantics follow RFC-0005.
+Workflow state and recovery semantics follow RFC-0011.
 
 Workflow execution state cannot be kept solely in local variables or Closures of the Lisp Image.
 
@@ -497,7 +497,7 @@ It is recommended to store:
 - Execution Status
 - Result Artifact Reference
 
-Specific Execution Request and Session states follow RFC-0006.
+Specific Execution Request and Session states follow RFC-0012.
 
 An external Tool must not be considered unexecuted merely because the Agent Step is incomplete.
 
@@ -531,7 +531,7 @@ The following data does not require full Event Sourcing:
 - Derived Search Index
 - Recomputable statistical data
 
-The lifecycle and audit of Memory Records are defined by RFC-0007; this RFC only provides the common event infrastructure.
+The lifecycle and audit of Memory Records are defined by RFC-0013; this RFC only provides the common event infrastructure.
 
 ### 6.2 Event Structure
 
@@ -1147,7 +1147,7 @@ A Checkpoint should not contain:
 - Memory addresses of arbitrary Closures.
 - Dynamic variables that have not been persisted.
 - Raw Secrets.
-- Capabilities that can bypass RFC-0006.
+- Capabilities that can bypass RFC-0012.
 - External process states that cannot be safely recovered.
 
 ### 9.5 Checkpoint Consistency
@@ -1214,7 +1214,7 @@ Checkpoint frequency is determined by configuration; a large number of redundant
 
 ### 10.1 Requirement
 
-According to RFC-0008, Definitions can be dynamically modified and new versions can be activated.
+According to RFC-0014, Definitions can be dynamically modified and new versions can be activated.
 
 However, a running Agent Run must preserve its original execution semantics.
 
@@ -1506,7 +1506,7 @@ Lease transfer must be implemented through transactions or Conditional Update.
 
 When an old Runtime resumes running, it must check whether the Lease is still valid. A Runtime that has lost its Lease must not continue claiming tasks or committing new authoritative state changes.
 
-For external side effects, a Lease cannot guarantee that an already-started old process stops immediately, so Backend Fencing and execution status verification from RFC-0006 are still required.
+For external side effects, a Lease cannot guarantee that an already-started old process stops immediately, so Backend Fencing and execution status verification from RFC-0012 are still required.
 
 ### 11.7 Recovery Checkpoint Selection
 
@@ -1598,7 +1598,7 @@ Recovery logic:
 6. If it cannot be confirmed, mark it as `INDETERMINATE`.
 7. Enter manual handling according to the risk policy.
 
-For Execution Sessions in RFC-0006, follow their `INDETERMINATE` semantics.
+For Execution Sessions in RFC-0012, follow their `INDETERMINATE` semantics.
 
 ### 11.10 Recovery Policy
 
@@ -1626,9 +1626,9 @@ It is recommended to provide:
    :on-unavailable-backend :manual))
 ```
 
-This DSL is implemented by extending `define-policy` from RFC-0008.
+This DSL is implemented by extending `define-policy` from RFC-0014.
 
-Recovery Policy must not override the mandatory security constraints of RFC-0006.
+Recovery Policy must not override the mandatory security constraints of RFC-0012.
 
 ---
 
@@ -1703,7 +1703,7 @@ A Retry Policy contains at least:
 
 ## 13. Persistence of Memory
 
-The Memory Architecture is the responsibility of RFC-0007.
+The Memory Architecture is the responsibility of RFC-0013.
 
 This RFC defines common persistence constraints:
 
@@ -1718,7 +1718,7 @@ This RFC defines common persistence constraints:
 
 Temporary results of Memory Retrieval need not all be persisted, but input context that affects important decisions should have auditable references.
 
-Deletion and retention policies follow RFC-0007.
+Deletion and retention policies follow RFC-0013.
 
 ---
 
@@ -1825,7 +1825,7 @@ Accept New Tasks
 ```
 
 The bootstrap host owns profile/plugin-tree boot and shutdown; the plugin
-lifecycle follows RFC-0004. Persistence, event, scheduler, and recovery
+lifecycle follows RFC-0008. Persistence, event, scheduler, and recovery
 capabilities are services supplied by selected plugins rather than fixed
 initialization steps.
 
@@ -1943,7 +1943,7 @@ The initial implementation should maintain a unified interface.
 
 ## 18. Security and Audit
 
-The persistence system must integrate with the RFC-0006 Security Architecture.
+The persistence system must integrate with the RFC-0012 Security Architecture.
 
 ### 18.1 Security Requirements
 
@@ -1955,7 +1955,7 @@ The persistence system must integrate with the RFC-0006 Security Architecture.
 - Event Payloads must undergo sensitive field filtering.
 - Checkpoints must enforce data access control.
 - Artifact References must be protected by authorization.
-- Cross-Agent Memory and Task Access must follow RFC-0005 and RFC-0007.
+- Cross-Agent Memory and Task Access must follow RFC-0011 and RFC-0013.
 
 ### 18.2 Audit Integrity
 
@@ -2205,15 +2205,15 @@ The Event Log and Immutable Definition Snapshots must not be modified through or
 | RFC | Integration |
 |---|---|
 | RFC-0001 | Runtime Lifecycle, Event Bus, Runtime Context |
-| RFC-0002 | Message IR, Model Request/Response, Stream Event Protocol |
-| RFC-0003 | Agent Run, Turn, Step, Context Snapshot, Checkpoint, Handoff |
-| RFC-0004 | Plugin Lifecycle, Plugin Version, Migration |
-| RFC-0005 | Multi-Agent Task, Workflow, Coordination, Handoff |
-| RFC-0006 | Execution Session, Security Audit, Capability, Reconciliation |
-| RFC-0007 | Memory Record, Episode, Knowledge Graph, Consolidation |
-| RFC-0008 | Definition, Definition Snapshot, DSL, Live Programming |
+| RFC-0006 | Message IR, Model Request/Response, Stream Event Protocol |
+| RFC-0007 | Agent Run, Turn, Step, Context Snapshot, Checkpoint, Handoff |
+| RFC-0008 | Plugin Lifecycle, Plugin Version, Migration |
+| RFC-0011 | Multi-Agent Task, Workflow, Coordination, Handoff |
+| RFC-0012 | Execution Session, Security Audit, Capability, Reconciliation |
+| RFC-0013 | Memory Record, Episode, Knowledge Graph, Consolidation |
+| RFC-0014 | Definition, Definition Snapshot, DSL, Live Programming |
 
-### 22.1 RFC-0003
+### 22.1 RFC-0007
 
 The Agent Runtime no longer treats in-memory Agent Run state as the sole state.
 
@@ -2221,7 +2221,7 @@ Runs, Turns, Steps, and Checkpoints must be managed through the Persistence Serv
 
 During recovery, state is reconstructed through Snapshot + Event Replay.
 
-### 22.2 RFC-0004
+### 22.2 RFC-0008
 
 Plugins must declare:
 
@@ -2237,23 +2237,23 @@ and import can validate or migrate the composition. Uninstalling a Plugin must
 not delete historical data still referenced by Agent Runs or Definition
 Snapshots.
 
-### 22.3 RFC-0005
+### 22.3 RFC-0011
 
 Multiple Agents share the Task Store and Event Infrastructure.
 
 Task Ownership, Leases, Handoffs, and Recovery must be persisted.
 
-### 22.4 RFC-0006
+### 22.4 RFC-0012
 
 Execution Results and Session states must be able to correspond to Agent Steps.
 
 Unknown Outcomes must enter Reconciliation and must not be bypassed through ordinary Agent Retry.
 
-### 22.5 RFC-0007
+### 22.5 RFC-0013
 
-Memory Persistence uses the same database infrastructure, but Memory Lifecycle, Scope, Retention, and Retrieval are still managed by RFC-0007.
+Memory Persistence uses the same database infrastructure, but Memory Lifecycle, Scope, Retention, and Retrieval are still managed by RFC-0013.
 
-### 22.6 RFC-0008
+### 22.6 RFC-0014
 
 Definition Snapshots serve as immutable dependencies of Agent Runs.
 
@@ -2628,7 +2628,7 @@ Kafka, a standalone Event Store, or distributed microservices are not needed.
 
 ## 27. Acceptance Criteria
 
-Completion of the RFC-0009 implementation must satisfy:
+Completion of the RFC-0015 implementation must satisfy:
 
 1. Agent Runs, Tasks, Turns, and Steps have persistent identities.
 2. Run state and event records can be committed in the same transaction.
@@ -2712,6 +2712,6 @@ Final architecture:
 
 Recommended follow-up designs:
 
-- **RFC-0010: Lisp Image Lifecycle, Live Programming and Development Environment**: Defines the long-running Lisp Image, REPL, Live Programming, controlled code loading, hot reload, Runtime Introspection, and development environment.
-- **RFC-0011: Observability, Tracing, Evaluation and Agent Quality**: Defines Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmark, and quality evaluation systems.
-- **RFC-0012: Runtime Deployment, Operations and High Availability**: Defines multi-process deployment, Worker Pool, database high availability, backup and restore, and operational maintenance strategies.
+- **RFC-0016: Lisp Image Lifecycle, Live Programming and Development Environment**: Defines the long-running Lisp Image, REPL, Live Programming, controlled code loading, hot reload, Runtime Introspection, and development environment.
+- **RFC-0017: Observability, Tracing, Evaluation and Agent Quality**: Defines Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmark, and quality evaluation systems.
+- **RFC-0018: Runtime Deployment, Operations and High Availability**: Defines multi-process deployment, Worker Pool, database high availability, backup and restore, and operational maintenance strategies.

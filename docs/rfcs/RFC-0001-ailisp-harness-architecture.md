@@ -1,4 +1,4 @@
-# AILisp Harness Architecture RFC v0.1
+# RFC-0001: AILisp Harness Architecture
 
 **Title:** AILisp Harness — Architecture and Runtime Specification  
 **RFC:** 0001  
@@ -167,7 +167,7 @@ The implementation substrate MUST remain an in-process Modular Monolith.
 
 Replaceable product capabilities MUST be composed at runtime as built-in core
 plugins or extension plugins through the bootstrap host and kernel service
-contracts (RFC-0004). Except for the minimal bootstrap host,
+contracts (RFC-0008). Except for the minimal bootstrap host,
 kernel/platform/foundation code, and protocol/service-definition libraries,
 every product capability is provided by a plugin in a service-driven plugin
 tree.
@@ -2095,7 +2095,7 @@ Profiles MUST NOT override hard security restrictions.
 ASDF is the primary system construction and code-loading mechanism. ASDF
 systems, packages, and protocol libraries are the implementation substrate;
 runtime composition is the bootstrap host plus the service-driven plugin tree
-(RFC-0004). The system roles below define the required dependency direction;
+(RFC-0008). The system roles below define the required dependency direction;
 the concrete system list is implementation-defined.
 
 The project MUST be organized into independently loadable systems with one-way
@@ -2708,39 +2708,39 @@ The following decisions are binding for v0.1 unless superseded by a later RFC.
 
 The following topics require separate design documents.
 
-### RFC-0002: Model Gateway and Provider Protocol
+### RFC-0006: Model Gateway and Provider Protocol
 
 Detailed normalized message representation, streaming protocol, tool calling, multimodal content, provider routing, and fallback.
 
-### RFC-0003: Agent Runtime and Context Engineering
+### RFC-0007: Agent Runtime and Context Engineering
 
 Detailed Agent state machine, Agent execution semantics, Context Builder, Token Budget, Hooks, and recovery.
 
-### RFC-0004: Plugin Packaging and Distribution
+### RFC-0008: Plugin Packaging and Distribution
 
 Manifest schema, package installation, version resolution, dependency locking, signature verification, and external plugin compatibility.
 
-### RFC-0005: Multi-Agent Orchestration
+### RFC-0011: Multi-Agent Orchestration
 
 Task model, Scheduler, Agent Message Protocol, concurrency, delegation, coordination, and budgets.
 
-### RFC-0006: Execution Backend and Security
+### RFC-0012: Execution Backend and Security
 
 Process isolation, container execution, filesystem policy, network restrictions, browser execution, and remote workers.
 
-### RFC-0007: Memory and Knowledge Architecture
+### RFC-0013: Memory and Knowledge Architecture
 
 Working, episodic, semantic, and procedural memory; retrieval; consolidation; provenance; and long-term knowledge.
 
-### RFC-0008: Lisp-native DSL
+### RFC-0014: Lisp-native DSL
 
 Agent DSL, Plugin DSL, Tool DSL, Workflow DSL, Policy DSL, macro expansion, validation, and compilation.
 
-### RFC-0009: Persistence and Recovery
+### RFC-0015: Persistence and Recovery
 
 Database schema, Event Log, task checkpointing, crash recovery, migrations, and state restoration.
 
-### RFC-0010: Live Programming and Lisp Image
+### RFC-0016: Live Programming and Lisp Image
 
 REPL integration, runtime inspection, hot updates, transactional plugin upgrades, image deployment, and controlled Agent-assisted code evolution.
 
@@ -2781,4 +2781,4 @@ The long-term objective is to create a system in which humans and AI Agents can 
 
 **Version:** 0.1.0  
 **Status:** Accepted
-**Next Milestone:** RFC-0002 — Model Gateway and Provider Protocol
+**Next Milestone:** RFC-0006 — Model Gateway and Provider Protocol

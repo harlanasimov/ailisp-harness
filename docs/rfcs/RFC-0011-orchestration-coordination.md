@@ -1,4 +1,4 @@
-# RFC-0005: Multi-Agent Orchestration and Coordination
+# RFC-0011: Multi-Agent Orchestration and Coordination
 
 - **Status:** Draft
 - **Version:** 0.1.0
@@ -6,7 +6,7 @@
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition; shared Runtime, multi-Agent, task-oriented Orchestration
 - **Object Model:** CLOS
 - **Persistence:** PostgreSQL
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0007, RFC-0008
 
 ---
 
@@ -197,14 +197,14 @@ This RFC defines:
 
 | Area | Specification |
 |---|---|
-| Single-Agent lifecycle and Agent Loop | RFC-0003 |
-| Plugin Packaging and Lifecycle | RFC-0004 |
-| Model Provider and Message IR | RFC-0002 |
-| Tool execution and permissions | Tool Runtime / RFC-0006 |
-| Memory data model | RFC-0007 |
-| Execution Backend security isolation | RFC-0006 |
-| DSL and macros | RFC-0008 |
-| Persistence and recovery | RFC-0009 |
+| Single-Agent lifecycle and Agent Loop | RFC-0007 |
+| Plugin Packaging and Lifecycle | RFC-0008 |
+| Model Provider and Message IR | RFC-0006 |
+| Tool execution and permissions | Tool Runtime / RFC-0012 |
+| Memory data model | RFC-0013 |
+| Execution Backend security isolation | RFC-0012 |
+| DSL and macros | RFC-0014 |
+| Persistence and recovery | RFC-0015 |
 
 This RFC defines the Multi-Agent collaboration layer and does not reimplement the single-Agent Runtime.
 
@@ -247,7 +247,7 @@ The following must be distinguished:
 
 # 5. Architecture Overview
 
-In the All-Plugin Architecture (RFC-0004), the Multi-Agent Runtime
+In the All-Plugin Architecture (RFC-0008), the Multi-Agent Runtime
 components below are service-provider domains composed as built-in core plugins
 in the bootstrap-host plugin tree, not hardwired modules. `:core/agent-registry`,
 `:core/agent-loop`, `:core/agent-manager`, `:core/skills`, `:core/workflow`,
@@ -277,7 +277,7 @@ The Multi-Agent Runtime consists of the following components:
               |           |           |
            Agent A     Agent B     Agent C
               |           |           |
-           Agent Runtime (RFC-0003)
+           Agent Runtime (RFC-0007)
                           |
                   Shared Runtime Services
                           |
@@ -318,7 +318,7 @@ Responsible for controlling the entire multi-Agent collaboration flow.
 
 ### Agent Runtime
 
-The actual execution engine of each Agent, defined by RFC-0003.
+The actual execution engine of each Agent, defined by RFC-0007.
 
 ---
 
@@ -864,11 +864,11 @@ The specific policy is determined by the Scheduling Policy.
 
 Inter-Agent communication uses an independent structured Message Protocol.
 
-This protocol is different from the Model Message IR of RFC-0002.
+This protocol is different from the Model Message IR of RFC-0006.
 
-RFC-0002 defines model input/output messages.
+RFC-0006 defines model input/output messages.
 
-RFC-0005 defines control messages and collaboration messages between Agents.
+RFC-0011 defines control messages and collaboration messages between Agents.
 
 The two can be converted through explicit Adapters, but must not be mixed into a single data structure.
 
@@ -1081,7 +1081,7 @@ Delegation must create a formal Task Assignment.
 
 Handoff means the transfer of execution control from one Agent Run to another Agent Run.
 
-Handoff must follow RFC-0003.
+Handoff must follow RFC-0007.
 
 ```text
 Agent A Run
@@ -1157,7 +1157,7 @@ The following must be obeyed:
 
 Multi-Agent collaboration must not be limited to a single fixed collaboration pattern.
 
-RFC-0005 defines a unified Coordination Strategy Interface.
+RFC-0011 defines a unified Coordination Strategy Interface.
 
 ## 14.1 Strategy Interface
 
@@ -1563,7 +1563,7 @@ When an Agent fails:
 7. Notify the Coordinator.
 8. Publish an event.
 
-If an Agent crashes while performing external side effects, the Idempotency and Indeterminate Execution handling rules of RFC-0003 must be followed.
+If an Agent crashes while performing external side effects, the Idempotency and Indeterminate Execution handling rules of RFC-0007 must be followed.
 
 ---
 
@@ -1889,13 +1889,13 @@ It will be extended later based on actual recovery requirements.
                :policy policy)
 ```
 
-The Checkpoint, state transition, and recovery of the actual Handoff are executed by the Agent Runtime interfaces of RFC-0003.
+The Checkpoint, state transition, and recovery of the actual Handoff are executed by the Agent Runtime interfaces of RFC-0007.
 
 ---
 
 # 22. DSL
 
-The Multi-Agent DSL should be built on top of the generic DSL foundation of RFC-0008.
+The Multi-Agent DSL should be built on top of the generic DSL foundation of RFC-0014.
 
 Example:
 
@@ -2248,9 +2248,9 @@ multi-agent.protocol
        +---- orchestration
 ```
 
-The Multi-Agent modules depend on the Agent Runtime Protocol of RFC-0003.
+The Multi-Agent modules depend on the Agent Runtime Protocol of RFC-0007.
 
-RFC-0003 must not depend in reverse on the Multi-Agent Orchestration implementation.
+RFC-0007 must not depend in reverse on the Multi-Agent Orchestration implementation.
 
 ---
 
@@ -2385,7 +2385,7 @@ Performance targets should be determined based on real benchmarks after implemen
 
 # 29. Acceptance Criteria
 
-The completed implementation of RFC-0005 must satisfy:
+The completed implementation of RFC-0011 must satisfy:
 
 1. Multiple Agent Instances can share the Runtime.
 2. Each Agent has an independent Context and Run.
@@ -2515,7 +2515,7 @@ Cross-process and remote Agent collaboration is supported.
 | Scheduling | Shared Scheduler |
 | Communication | Structured Message Protocol |
 | Message Delivery | At-least-once + Idempotency |
-| Handoff | RFC-0003 Handoff Contract |
+| Handoff | RFC-0007 Handoff Contract |
 | Shared Context | Versioned Artifacts |
 | Aggregation | Pluggable Aggregator |
 | Supervision | Agent Supervisor |
@@ -2536,15 +2536,15 @@ RFC-0001: Runtime Architecture
        +--------------------------------+
        |                                |
        v                                v
-RFC-0004: Plugin Lifecycle        RFC-0002: Model Gateway
+RFC-0008: Plugin Lifecycle        RFC-0006: Model Gateway
        |                                |
        +----------------+---------------+
                         |
                         v
-                RFC-0003: Agent Runtime
+                RFC-0007: Agent Runtime
                         |
                         v
-             RFC-0005: Multi-Agent
+             RFC-0011: Multi-Agent
                  Orchestration
                         |
           +-------------+-------------+

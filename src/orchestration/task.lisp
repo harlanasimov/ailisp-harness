@@ -1,15 +1,15 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0003 durable task DAG records and task lifecycle
+;;; RFC-0007 durable task DAG records and task lifecycle
 
 (defparameter +task-rfc-statuses+
   '(:created :queued :assigned :running :waiting :paused
     :completed :failed :cancelled :blocked)
-  "Task states defined by RFC-0003 section 9.2.")
+  "Task states defined by RFC-0007 section 9.2.")
 
 (defparameter +task-statuses+
   +task-rfc-statuses+
-  "All accepted RFC-0003 task states.")
+  "All accepted RFC-0007 task states.")
 
 (defparameter +task-terminal-statuses+
   '(:completed :failed :cancelled)
@@ -40,7 +40,7 @@
    (metadata :initarg :metadata
              :initform nil
              :reader %task-result-metadata))
-  (:documentation "Immutable RFC-0003 task result object."))
+  (:documentation "Immutable RFC-0007 task result object."))
 
 (defclass task-record ()
   ((id :initarg :id :reader task-id)
@@ -64,7 +64,7 @@
    (write-scopes :initarg :write-scopes :initform nil)
    (revision :initarg :revision :initform 1 :reader task-revision)
    (metadata :initarg :metadata :initform nil))
-  (:documentation "Durable task DAG record with RFC-0003 lifecycle state, result, structured error, assignment, budget, and deadline."))
+  (:documentation "Durable task DAG record with RFC-0007 lifecycle state, result, structured error, assignment, budget, and deadline."))
 
 (defun %task-invalid (reason)
   (error 'invalid-task :reason reason))
@@ -91,7 +91,7 @@
   status)
 
 (defun task-terminal-status-p (status)
-  "Return true when STATUS is a terminal RFC-0003 task state."
+  "Return true when STATUS is a terminal RFC-0007 task state."
   (member status +task-terminal-statuses+ :test #'eq))
 
 (defun valid-task-transition-p (task-or-from &optional (old-or-to nil old-or-to-supplied-p) new)

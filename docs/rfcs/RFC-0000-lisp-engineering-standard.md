@@ -93,7 +93,7 @@ Each module SHOULD have:
 In AILisp Harness, ASDF systems and Common Lisp packages are the
 implementation substrate. Replaceable product capabilities are composed at
 runtime as built-in core plugins or extension plugins through the bootstrap
-host and service-driven plugin tree (RFC-0004). Package boundaries do not
+host and service-driven plugin tree (RFC-0008). Package boundaries do not
 replace versioned service contracts, and ASDF loading does not manage plugin
 lifecycle.
 

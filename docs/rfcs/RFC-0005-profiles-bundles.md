@@ -1,8 +1,8 @@
-# RFC-0022: Plugin Composition, Profiles and Bundles
+# RFC-0005: Plugin Composition, Profiles and Bundles
 
 | Field | Value |
 |---|---|
-| RFC | 0022 |
+| RFC | 0005 |
 | Title | Plugin Composition, Profiles and Bundles |
 | Status | Proposed |
 | Category | Core Architecture |
@@ -207,7 +207,7 @@ The lock manifest enables reproducible deployments and runtime diagnostics.
 
 ## 7. Runtime Activation and Updates
 
-The Composition Manager MUST coordinate with the Plugin Manager defined in RFC-0020.
+The Composition Manager MUST coordinate with the Plugin Manager defined in RFC-0003.
 
 ### 7.1 Activation
 
@@ -304,14 +304,14 @@ The implementation is compliant when:
 
 | RFC | Relationship |
 |---|---|
-| RFC-0019 | Defines the Minimal Kernel and Runtime architecture |
-| RFC-0020 | Defines Plugin Lifecycle, Context, Scope, and Effects |
-| RFC-0021 | Defines Service Registry and Event System |
+| RFC-0002 | Defines the Minimal Kernel and Runtime architecture |
+| RFC-0003 | Defines Plugin Lifecycle, Context, Scope, and Effects |
+| RFC-0004 | Defines Service Registry and Event System |
 | RFC-0000 | Defines engineering and project conventions |
-| RFC-0008 | Defines Lisp-native declarative DSL |
-| RFC-0016 | Defines Skills, Tools, and Capability Discovery |
-| RFC-0017 | Defines Identity, Authorization, and Trust Management |
-| RFC-0018 | Defines Governance and Policy Lifecycle |
+| RFC-0014 | Defines Lisp-native declarative DSL |
+| RFC-0022 | Defines Skills, Tools, and Capability Discovery |
+| RFC-0023 | Defines Identity, Authorization, and Trust Management |
+| RFC-0024 | Defines Governance and Policy Lifecycle |
 
 This RFC defines composition and configuration contracts. Plugin packaging formats, repositories, distribution protocols, and marketplace operations SHOULD be specified separately.
 

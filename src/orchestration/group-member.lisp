@@ -1,13 +1,13 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 agent group member model and lifecycle state helpers
+;;; RFC-0011 agent group member model and lifecycle state helpers
 
 (defparameter +agent-group-types+ '(:static :dynamic :hierarchical :peer)
-  "Recognized RFC-0005 agent group types.")
+  "Recognized RFC-0011 agent group types.")
 
 (defparameter +agent-group-states+
   '(:created :initialized :active :draining :stopped :disposed)
-  "Explicit RFC-0005 agent group lifecycle states.")
+  "Explicit RFC-0011 agent group lifecycle states.")
 
 (defparameter +agent-group-transition-table+
   '((:created :initialized :disposed)
@@ -66,7 +66,7 @@ Supports both (valid-agent-group-transition-p group old new) and
                            :reader %agent-group-member-task-assignment-policy)
    (metadata :initarg :metadata :initform nil
              :reader %agent-group-member-metadata))
-  (:documentation "Explicit RFC-0005 agent group membership record."))
+  (:documentation "Explicit RFC-0011 agent group membership record."))
 
 (defun make-agent-group-member (&key agent-id (role :worker) allowed-capabilities
                                      communication-policy task-assignment-policy

@@ -1,4 +1,4 @@
-# RFC-0002: Model Gateway and Provider Protocol
+# RFC-0006: Model Gateway and Provider Protocol
 
 - **Status:** Draft
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
@@ -91,7 +91,7 @@ The Model Gateway MUST NOT execute tool calls itself. It only normalizes tool-ca
 
 ## 4. Architectural Overview
 
-In the All-Plugin Architecture (RFC-0004), the model gateway and
+In the All-Plugin Architecture (RFC-0008), the model gateway and
 router are provided by the built-in `:core/model-gateway` core plugin, which
 publishes the `:model-gateway` and `:provider-registry` kernel services.
 Concrete provider adapters are extension plugins (for example
@@ -2651,7 +2651,7 @@ Integration tests SHOULD be configurable so they can run without production cred
 
 # 24. Acceptance Criteria
 
-RFC-0002 is considered implemented when:
+RFC-0006 is considered implemented when:
 
 - [ ] Message IR is independent of provider APIs.
 - [ ] All core message roles are supported.
@@ -2867,17 +2867,17 @@ Reason:
 
 The following RFCs SHOULD build on this specification:
 
-- **RFC-0003:** Agent Runtime and Context Management.
-- **RFC-0004:** Plugin Packaging and Lifecycle.
-- **RFC-0005:** Multi-Agent Orchestration.
-- **RFC-0006:** Execution Backend and Security.
-- **RFC-0007:** Memory and Retrieval Architecture.
-- **RFC-0008:** Lisp-native DSL.
-- **RFC-0009:** Persistence and Recovery.
-- **RFC-0010:** Live Programming and Lisp Image Management.
-- **RFC-0011:** Model Context and Prompt Assembly.
-- **RFC-0012:** Model Evaluation and Benchmarking.
-- **RFC-0013:** Advanced Multimodal and Real-Time Interaction.
+- **RFC-0007:** Agent Runtime and Context Management.
+- **RFC-0008:** Plugin Packaging and Lifecycle.
+- **RFC-0011:** Multi-Agent Orchestration.
+- **RFC-0012:** Execution Backend and Security.
+- **RFC-0013:** Memory and Retrieval Architecture.
+- **RFC-0014:** Lisp-native DSL.
+- **RFC-0015:** Persistence and Recovery.
+- **RFC-0016:** Lisp Image Lifecycle, Live Programming and Development Environment.
+- **RFC-0017:** Observability, Tracing, Evaluation and Agent Quality.
+- **RFC-0019:** Developer Experience, Interactive Debugging and Agent Development Workbench.
+- **RFC-0027:** RLM and Recursive Inference Runtime.
 
 ---
 

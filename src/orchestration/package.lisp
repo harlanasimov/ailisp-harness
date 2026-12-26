@@ -140,7 +140,7 @@
    #:subagent-run-result-tool-call-count #:subagent-run-result-budget-exceeded-p #:subagent-run-result-agent #:subagent-run-result-context
    #:make-isolated-subagent-context #:run-subagent #:run-subagent-tasks #:subagent-run-result-name
    #:subagent-run-result-session-id #:subagent-run-result-depth #:subagent-run-result-forked-p
-   ;; Task DAG and RFC-0003 task lifecycle
+   ;; Task DAG and RFC-0007 task lifecycle
    #:task-result #:make-task-result #:task-result-task-id #:task-result-status
    #:task-result-content #:task-result-artifacts #:task-result-metadata #:task-result-from-plist
    #:task-record #:task-id #:task-title #:task-description #:task-status
@@ -234,14 +234,14 @@
    #:invalid-handoff #:invalid-handoff-transition #:invalid-orchestration-scheduler #:invalid-supervisor
    #:duplicate-supervisor-child #:unknown-supervisor-child
    #:invalid-coordinator
-   ;; RFC-0005 result aggregation
+   ;; RFC-0011 result aggregation
    #:agent-result #:make-agent-result #:agent-result-id #:agent-result-task-id
    #:agent-result-agent-id #:agent-result-run-id #:agent-result-status #:agent-result-output
    #:agent-result-output-schema #:agent-result-artifacts #:agent-result-provenance #:agent-result-confidence
    #:agent-result-created-at #:agent-result-metadata #:agent-result-completed-p #:agent-result-to-plist
    #:agent-result-from-plist #:validate-agent-result #:validate-agent-results #:results-conflict-p
    #:resolve-result-conflicts #:aggregate-results
-   ;; RFC-0005 shared blackboard
+   ;; RFC-0011 shared blackboard
    #:shared-artifact #:shared-artifact-id #:shared-artifact-version #:shared-artifact-owner
    #:shared-artifact-access-policy #:shared-artifact-schema #:shared-artifact-provenance #:shared-artifact-trust-level
    #:shared-artifact-created-at #:shared-artifact-updated-at #:shared-artifact-content #:shared-artifact-metadata
@@ -249,13 +249,13 @@
    #:blackboard-metadata #:blackboard-artifact #:blackboard-artifacts #:blackboard-snapshot
    #:blackboard-artifact-history #:blackboard-publish #:blackboard-update #:create-shared-context
    #:publish-task-artifact #:retrieve-task-artifact #:share-agent-context #:update-shared-context
-   ;; RFC-0005 coordination strategies
+   ;; RFC-0011 coordination strategies
    #:coordination-strategy #:make-sequential-coordination-strategy #:make-parallel-coordination-strategy #:make-hierarchical-coordination-strategy
    #:make-supervisor-worker-coordination-strategy #:make-debate-review-coordination-strategy #:make-blackboard-coordination-strategy #:make-dynamic-coordination-strategy
    #:make-coordination-strategy #:coordination-strategy-name #:coordination-strategy-kind #:coordination-strategy-policy
    #:initialize-coordination #:plan-coordination #:dispatch-coordination #:collect-coordination-results
    #:aggregate-coordination-results #:finalize-coordination #:run-coordination-strategy
-   ;; RFC-0005 agent groups
+   ;; RFC-0011 agent groups
    #:agent-group-member #:make-agent-group-member #:agent-group-member-role #:agent-group-member-allowed-capabilities
    #:agent-group-member-communication-policy #:agent-group-member-task-assignment-policy #:agent-group-member-metadata #:agent-group-member-to-plist
    #:agent-group-member-from-plist #:agent-group #:make-agent-group #:create-agent-group
@@ -267,15 +267,15 @@
    #:stop-agent-group #:dispose-agent-group #:agent-group-report #:coordinate-agent-group
    #:make-agent-group-registry #:register-agent-group #:find-agent-group #:agent-group-registry-groups
    #:agent-group-registry-ids #:unregister-agent-group
-   ;; RFC-0005 security-aware selection and execution budget feedback
+   ;; RFC-0011 security-aware selection and execution budget feedback
    #:coordination-budget-feedback #:make-coordination-budget-feedback #:coordination-budget-feedback-snapshot #:coordination-budget-feedback-sync-execution-ledger
    #:coordination-budget-feedback-record-execution-result #:coordinator-sync-execution-ledger #:evaluate-agent-selection-security #:authorize-agent-selection
    #:coordination-result-usage
-   ;; RFC-0005 persistence projections and restore
+   ;; RFC-0011 persistence projections and restore
    #:project-agent-groups #:project-agent-group #:restore-agent-group #:project-blackboards
    #:restore-blackboard #:project-coordination-runs #:project-coordination-run
    #:restore-coordination-run #:restore-coordination-runs
-   ;; RFC-0005 conditions
+   ;; RFC-0011 conditions
    #:invalid-blackboard #:unknown-blackboard-artifact #:blackboard-version-conflict #:blackboard-access-denied
    #:invalid-agent-result #:aggregation-conflict #:invalid-coordination #:agent-selection-denied
    #:agent-selection-denied-reason #:agent-selection-denied-agent-id #:agent-selection-denied-task-id #:agent-selection-denied-decision

@@ -1,8 +1,8 @@
-# RFC-0020: Plugin Lifecycle, Context, Scope and Effects
+# RFC-0003: Plugin Lifecycle, Context, Scope and Effects
 
 | Field | Value |
 |---|---|
-| RFC | 0020 |
+| RFC | 0003 |
 | Title | Plugin Lifecycle, Context, Scope and Effects |
 | Status | Proposed |
 | Category | Core Runtime |
@@ -14,7 +14,7 @@ This RFC defines the operational contracts for plugin lifecycle management, exec
 
 It establishes how plugins are initialized, activated, executed, deactivated, and unloaded; how execution state and resources are propagated; and how runtime operations are controlled.
 
-These contracts build upon the Minimal Kernel defined in RFC-0019.
+These contracts build upon the Minimal Kernel defined in RFC-0002.
 
 ## 2. Design Principles
 
@@ -366,12 +366,12 @@ The implementation is compliant when:
 
 | RFC | Relationship |
 |---|---|
-| RFC-0019 | Defines the Minimal Kernel and foundational Runtime contracts |
-| RFC-0008 | Defines Lisp-native DSL for declaring runtime components |
-| RFC-0016 | Defines Skills, Tools, and Capability Discovery |
-| RFC-0017 | Defines Identity, Authorization, and Trust Management |
-| RFC-0018 | Defines Governance and Human Oversight |
-| RFC-0021 | Defines Service Registry and Event System |
+| RFC-0002 | Defines the Minimal Kernel and foundational Runtime contracts |
+| RFC-0014 | Defines Lisp-native DSL for declaring runtime components |
+| RFC-0022 | Defines Skills, Tools, and Capability Discovery |
+| RFC-0023 | Defines Identity, Authorization, and Trust Management |
+| RFC-0024 | Defines Governance and Human Oversight |
+| RFC-0004 | Defines Service Registry and Event System |
 
 This RFC defines lifecycle and execution semantics. Detailed service discovery, event delivery guarantees, and plugin packaging SHOULD be specified separately.
 

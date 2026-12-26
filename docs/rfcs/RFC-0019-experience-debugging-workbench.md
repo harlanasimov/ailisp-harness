@@ -1,4 +1,4 @@
-# RFC-0013: Developer Experience, Interactive Debugging and Agent Development Workbench
+# RFC-0019: Developer Experience, Interactive Debugging and Agent Development Workbench
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -9,7 +9,7 @@
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001 ~ RFC-0012
+- **Dependencies**: RFC-0001 ~ RFC-0018
 
 ---
 
@@ -17,7 +17,7 @@
 
 This document defines the Developer Experience (DX), Interactive Debugging, and Agent Development Workbench of AILisp Harness.
 
-RFC-0013 unifies the scattered capabilities of development, debugging, observation, evaluation, and operations into a single Lisp-native Agent Development Environment, enabling developers to complete the full lifecycle of an Agent system—from definition, development, execution, debugging, and evaluation to deployment—through the Common Lisp REPL, CLI, optional Web UI, and management API.
+RFC-0019 unifies the scattered capabilities of development, debugging, observation, evaluation, and operations into a single Lisp-native Agent Development Environment, enabling developers to complete the full lifecycle of an Agent system—from definition, development, execution, debugging, and evaluation to deployment—through the Common Lisp REPL, CLI, optional Web UI, and management API.
 
 The Workbench is not merely a graphical management interface; it is the unified development console of AILisp Harness.
 
@@ -40,16 +40,16 @@ The core design goal is:
 
 The Workbench must follow the responsibility boundaries of the existing RFCs:
 
-- RFC-0003 is responsible for the Agent Runtime.
-- RFC-0006 is responsible for execution security and permission isolation.
-- RFC-0007 is responsible for the Memory Architecture.
-- RFC-0008 is responsible for the Definition DSL.
-- RFC-0009 is responsible for Persistence, Event Sourcing, and Recovery.
-- RFC-0010 is responsible for the Lisp Image Lifecycle and Live Programming.
-- RFC-0011 is responsible for Observability, Tracing, and Evaluation.
-- RFC-0012 is responsible for Deployment and Operations.
+- RFC-0007 is responsible for the Agent Runtime.
+- RFC-0012 is responsible for execution security and permission isolation.
+- RFC-0013 is responsible for the Memory Architecture.
+- RFC-0014 is responsible for the Definition DSL.
+- RFC-0015 is responsible for Persistence, Event Sourcing, and Recovery.
+- RFC-0016 is responsible for the Lisp Image Lifecycle and Live Programming.
+- RFC-0017 is responsible for Observability, Tracing, and Evaluation.
+- RFC-0018 is responsible for Deployment and Operations.
 
-RFC-0013 does not reimplement these subsystems; it provides them with unified interaction, inspection, debugging, and development workflows.
+RFC-0019 does not reimplement these subsystems; it provides them with unified interaction, inspection, debugging, and development workflows.
 
 ---
 
@@ -192,7 +192,7 @@ External side effects must have independent authorization.
 
 Production environments are read-only by default.
 
-All administrative operations must pass through the authorization system of RFC-0006 and follow the operational boundaries of RFC-0012.
+All administrative operations must pass through the authorization system of RFC-0012 and follow the operational boundaries of RFC-0018.
 
 ### 3.7 Lisp-Native Extensibility
 
@@ -211,7 +211,7 @@ The UI should not be the only way to implement extensibility.
 
 # 4. Architecture
 
-Under the All-Plugin Architecture (RFC-0004), Workbench services are designed
+Under the All-Plugin Architecture (RFC-0008), Workbench services are designed
 as a built-in core plugin exposing versioned kernel service contracts, with the
 REPL/CLI/Web UI as host-launched modes. The Workbench resolves
 capabilities through kernel service contracts and scoped service lookups and
@@ -318,7 +318,7 @@ Direct PostgreSQL UPDATE
 Agent Runtime Internal State
 ```
 
-For modifications to persistent state, the corresponding Repository, Domain Service, or the transaction flow defined by RFC-0009 must be used.
+For modifications to persistent state, the corresponding Repository, Domain Service, or the transaction flow defined by RFC-0015 must be used.
 
 ---
 
@@ -451,7 +451,7 @@ Session Modes:
 - `:production-admin`
 - `:read-only`
 
-A Workbench Session MUST be associated with the Security Principal of RFC-0006.
+A Workbench Session MUST be associated with the Security Principal of RFC-0012.
 
 Permission decisions must not rely solely on role names in the UI.
 
@@ -825,7 +825,7 @@ Inspector MUST display:
 
 ## 7.4 Context Inspection
 
-Context Inspector MUST be based on the Context Snapshot of RFC-0003 and the Message IR of RFC-0002.
+Context Inspector MUST be based on the Context Snapshot of RFC-0007 and the Message IR of RFC-0006.
 
 Displayed content:
 
@@ -866,7 +866,7 @@ Subscription sources:
 - Checkpoint.
 - Run Completed / Failed.
 
-Event data comes from RFC-0009 and RFC-0011.
+Event data comes from RFC-0015 and RFC-0017.
 
 The Workbench should not replace Event Subscription with high-frequency polling of the database.
 
@@ -913,7 +913,7 @@ Image
                       +-- Final Response
 ```
 
-This hierarchy is consistent with the Trace/Span model of RFC-0011.
+This hierarchy is consistent with the Trace/Span model of RFC-0017.
 
 ## 8.3 Trace Query API
 
@@ -987,7 +987,7 @@ A Model Span SHOULD display:
 - Retry Count.
 - Finish Reason.
 
-The storage and display of Model content must follow the content collection policy of RFC-0011.
+The storage and display of Model content must follow the content collection policy of RFC-0017.
 
 ## 8.6 Tool Trace
 
@@ -1213,7 +1213,7 @@ Rules:
 4. Modifications must record secure digests of the old and new values.
 5. Modifications must trigger object consistency checks.
 6. Modifying object Slots must not be used to bypass Policy or Capability.
-7. Modifications to persisted facts must go through Domain Services and the RFC-0009 transaction boundary.
+7. Modifications to persisted facts must go through Domain Services and the RFC-0015 transaction boundary.
 
 The Debugger must not package arbitrary `SLOT-VALUE` modification as a safe runtime operation.
 
@@ -1258,7 +1258,7 @@ The Debugger SHOULD provide:
 
 `SB-THREAD:TERMINATE-THREAD` must not be used as a normal debugging control mechanism.
 
-Thread management must follow RFC-0010.
+Thread management must follow RFC-0016.
 
 ---
 
@@ -1364,7 +1364,7 @@ If real execution is enabled:
 
 1. Create a new Agent Run.
 2. Use a new Execution ID.
-3. Re-run RFC-0006 authorization.
+3. Re-run RFC-0012 authorization.
 4. Use an independent Capability.
 5. Use an independent Execution Profile.
 6. Generate a new Audit Record.
@@ -1378,7 +1378,7 @@ If real execution is enabled:
 
 Definition Studio provides a declarative development and management interface for Agent systems.
 
-It must fully support the Definition Model and DSL of RFC-0008.
+It must fully support the Definition Model and DSL of RFC-0014.
 
 Supports:
 
@@ -1428,7 +1428,7 @@ OBSERVE
 
 Definition Studio should not implement a new Definition Lifecycle of its own.
 
-The lifecycle follows RFC-0008.
+The lifecycle follows RFC-0014.
 
 ## 11.3 Source Editor
 
@@ -1446,7 +1446,7 @@ The Source Editor SHOULD support:
 - Git Diff.
 - Definition Version Diff.
 
-The editor may be implemented using Web technologies, but its semantics must come from the Common Lisp Reader, Compiler, ASDF, and the RFC-0008 Definition Model.
+The editor may be implemented using Web technologies, but its semantics must come from the Common Lisp Reader, Compiler, ASDF, and the RFC-0014 Definition Model.
 
 ## 11.4 Macro Expansion Viewer
 
@@ -1504,7 +1504,7 @@ Validation API:
     (definition-version environment))
 ```
 
-The above APIs should adapt to the Registry and Lifecycle APIs of RFC-0008 and must not produce a second authoritative state machine.
+The above APIs should adapt to the Registry and Lifecycle APIs of RFC-0014 and must not produce a second authoritative state machine.
 
 ## 11.6 Definition Versioning
 
@@ -1572,7 +1572,7 @@ Test results must be associated with a Definition Version.
 
 Model Playground provides an independent debugging entry point for the Model Gateway.
 
-It must follow RFC-0002.
+It must follow RFC-0006.
 
 ## 12.2 Features
 
@@ -1605,7 +1605,7 @@ Displays:
 
 ## 12.4 Stream Event Viewer
 
-Displays the Stream Events defined by RFC-0002.
+Displays the Stream Events defined by RFC-0006.
 
 The Workbench SHOULD support:
 
@@ -1672,7 +1672,7 @@ Supports:
 
 `tool-preview-policy` can only represent a policy pre-check result and does not constitute final execution authorization.
 
-Real Tool Invocation MUST go through the RFC-0006 Security Manager.
+Real Tool Invocation MUST go through the RFC-0012 Security Manager.
 
 ## 13.4 Tool Invocation History
 
@@ -1695,7 +1695,7 @@ Redaction must be applied to Tool Input/Output.
 
 ## 14.1 Goals
 
-Memory Explorer is the development and debugging interface for RFC-0007.
+Memory Explorer is the development and debugging interface for RFC-0013.
 
 It must not create a second Memory data model.
 
@@ -1746,7 +1746,7 @@ It must be able to explain why a particular memory entered the Context.
 
 ## 14.5 Memory Isolation
 
-Memory Explorer MUST follow the Scope and Access Control of RFC-0007.
+Memory Explorer MUST follow the Scope and Access Control of RFC-0013.
 
 Displaying all Memory of all Agents by default through an administrator UI is forbidden.
 
@@ -1763,7 +1763,7 @@ Supports controlled:
 - Reindex.
 - Consolidate.
 
-All modifications must go through the Memory API of RFC-0007 and the persistence boundary of RFC-0009.
+All modifications must go through the Memory API of RFC-0013 and the persistence boundary of RFC-0015.
 
 ---
 
@@ -1773,7 +1773,7 @@ All modifications must go through the Memory API of RFC-0007 and the persistence
 
 Evaluation Workbench is used to systematically evaluate Agent quality.
 
-It must remain consistent with the Evaluation Model of RFC-0011.
+It must remain consistent with the Evaluation Model of RFC-0017.
 
 ## 15.2 Evaluation Workflow
 
@@ -2042,7 +2042,7 @@ The Activation Policy can set:
 
 The values above are configuration examples only, not system default thresholds.
 
-An Evaluation Failure can block Definition Activation, but final activation is still managed by the Definition Lifecycle of RFC-0008.
+An Evaluation Failure can block Definition Activation, but final activation is still managed by the Definition Lifecycle of RFC-0014.
 
 ---
 
@@ -2050,7 +2050,7 @@ An Evaluation Failure can block Definition Activation, but final activation is s
 
 ## 16.1 Goals
 
-Runtime Console provides a unified management entry point for RFC-0010 and RFC-0012.
+Runtime Console provides a unified management entry point for RFC-0016 and RFC-0018.
 
 ## 16.2 Image View
 
@@ -2111,7 +2111,7 @@ Displays:
 
 The Workbench cannot by itself mark an `INDETERMINATE` Execution as successful.
 
-All Recovery Actions must go through the Recovery Manager of RFC-0009 and RFC-0012.
+All Recovery Actions must go through the Recovery Manager of RFC-0015 and RFC-0018.
 
 ## 16.6 Deployment View
 
@@ -2129,7 +2129,7 @@ Displays:
 
 The Workbench should not directly execute arbitrary system-level deployment commands.
 
-Deployment requests must enter the Deployment Workflow defined by RFC-0012.
+Deployment requests must enter the Deployment Workflow defined by RFC-0018.
 
 ---
 
@@ -2187,7 +2187,7 @@ Displays:
 
 ## 17.4 Event Mutation
 
-The Event Log is the persistent record of facts defined by RFC-0009.
+The Event Log is the persistent record of facts defined by RFC-0015.
 
 The Workbench MUST NOT provide ordinary users with the ability to modify or delete historical Events.
 
@@ -2263,7 +2263,7 @@ The Workbench must not directly write Security State.
 
 The Workbench must allow Plugins to extend it with new development tools and views.
 
-The extension mechanism should be consistent with the Plugin Packaging and Lifecycle of RFC-0004.
+The extension mechanism should be consistent with the Plugin Packaging and Lifecycle of RFC-0008.
 
 ## 19.2 Extension Types
 
@@ -2327,7 +2327,7 @@ An Extension MUST:
 - Register as a scoped contribution owned by its owner plugin's kernel scope;
   it MUST NOT manage an independent lifecycle or resources outside the plugin
   runtime.
-- Follow the RFC-0004 Plugin Lifecycle.
+- Follow the RFC-0008 Plugin Lifecycle.
 - Support health checks.
 - Support uninstallation and failure cleanup through plugin scope/effect
   disposal.
@@ -2633,7 +2633,7 @@ The Workbench MUST hide by default:
 - Secret Environment Variables.
 - Sensitive Personal Information.
 
-The storage and display of Traces, Prompts, and Tool Input and Output must follow the collection policy of RFC-0011 and the security requirements of RFC-0006.
+The storage and display of Traces, Prompts, and Tool Input and Output must follow the collection policy of RFC-0017 and the security requirements of RFC-0012.
 
 ---
 
@@ -3078,7 +3078,7 @@ Test:
 
 # 28. Acceptance Criteria
 
-After the implementation of RFC-0013 is complete, at least the following must be satisfied:
+After the implementation of RFC-0019 is complete, at least the following must be satisfied:
 
 1. Provide a unified Workbench Session.
 2. Provide Workspace and Project management.
@@ -3111,7 +3111,7 @@ After the implementation of RFC-0013 is complete, at least the following must be
 29. Support Evaluation Regression Reports.
 30. Support Plugin Extensions.
 31. Production is read-only by default.
-32. All administrative operations pass through RFC-0006 authorization.
+32. All administrative operations pass through RFC-0012 authorization.
 33. All important administrative operations generate Audit Records.
 34. The Workbench does not directly modify the authoritative state of other subsystems.
 35. The Workbench can be used through the REPL and CLI without starting the Web UI.
@@ -3123,19 +3123,19 @@ After the implementation of RFC-0013 is complete, at least the following must be
 | RFC | Integration |
 |---|---|
 | RFC-0001 | Core Architecture, Runtime Context, Event Bus |
-| RFC-0002 | Message IR, Model Gateway, Stream Event |
-| RFC-0003 | Agent Runtime, Agent Run, Context Snapshot, Handoff |
-| RFC-0004 | Plugin Lifecycle, Workbench Extensions |
-| RFC-0005 | Multi-Agent Inspection, Task Coordination |
-| RFC-0006 | Security Manager, Capability, Execution Profile |
-| RFC-0007 | Memory Explorer, Retrieval Debugging |
-| RFC-0008 | Definition Studio, DSL, Macro Expansion |
-| RFC-0009 | Event Explorer, Persistence, Replay, Recovery |
-| RFC-0010 | REPL, Image Lifecycle, Live Programming, Debugger |
-| RFC-0011 | Trace Explorer, Evaluation, Metrics |
-| RFC-0012 | Runtime Console, Worker Console, Deployment, Operations |
+| RFC-0006 | Message IR, Model Gateway, Stream Event |
+| RFC-0007 | Agent Runtime, Agent Run, Context Snapshot, Handoff |
+| RFC-0008 | Plugin Lifecycle, Workbench Extensions |
+| RFC-0011 | Multi-Agent Inspection, Task Coordination |
+| RFC-0012 | Security Manager, Capability, Execution Profile |
+| RFC-0013 | Memory Explorer, Retrieval Debugging |
+| RFC-0014 | Definition Studio, DSL, Macro Expansion |
+| RFC-0015 | Event Explorer, Persistence, Replay, Recovery |
+| RFC-0016 | REPL, Image Lifecycle, Live Programming, Debugger |
+| RFC-0017 | Trace Explorer, Evaluation, Metrics |
+| RFC-0018 | Runtime Console, Worker Console, Deployment, Operations |
 
-RFC-0013 is the unified developer-facing entry point for these capabilities.
+RFC-0019 is the unified developer-facing entry point for these capabilities.
 
 ---
 
@@ -3146,15 +3146,15 @@ This RFC finalizes the following architectural decisions:
 1. **REPL First**: The Common Lisp REPL is the core development interface; the Web UI and CLI are supplementary.
 2. **Unified Workbench Service**: All development interfaces use the unified Service API.
 3. **Agent Inspector**: Provides structured inspection of Agent Runtime objects and state.
-4. **Trace Explorer**: Displays the complete execution chain based on the Trace/Span model of RFC-0011.
+4. **Trace Explorer**: Displays the complete execution chain based on the Trace/Span model of RFC-0017.
 5. **Interactive Debugger**: Implements controlled debugging through Debug Adapters and Runtime Debug Hooks.
 6. **Replay Separation**: Historical inspection, simulated replay, and true re-execution must be strictly distinguished.
-7. **Definition Studio**: Fully follows the Definition Model, DSL, and Lifecycle of RFC-0008.
-8. **Model Playground**: Fully follows the Message IR and Stream Event Protocol of RFC-0002.
-9. **Tool Explorer**: All real Tool Invocations must still go through RFC-0006.
-10. **Memory Explorer**: Fully follows the Memory Model and Access Control of RFC-0007.
-11. **Evaluation Workbench**: Fully follows the Evaluation Model of RFC-0011.
-12. **Runtime Console**: Fully follows the Runtime, Worker, and Deployment Lifecycle of RFC-0010 and RFC-0012.
+7. **Definition Studio**: Fully follows the Definition Model, DSL, and Lifecycle of RFC-0014.
+8. **Model Playground**: Fully follows the Message IR and Stream Event Protocol of RFC-0006.
+9. **Tool Explorer**: All real Tool Invocations must still go through RFC-0012.
+10. **Memory Explorer**: Fully follows the Memory Model and Access Control of RFC-0013.
+11. **Evaluation Workbench**: Fully follows the Evaluation Model of RFC-0017.
+12. **Runtime Console**: Fully follows the Runtime, Worker, and Deployment Lifecycle of RFC-0016 and RFC-0018.
 13. **Data Ownership**: The Workbench does not own the authoritative business state of other subsystems.
 14. **Security by Default**: Production is read-only by default, and all administrative operations must be authorized and audited.
 15. **Lisp-Native Extensibility**: Extend through the kernel plugin lifecycle, service contracts/scoped contributions, and CLOS/Generic Function/Macro/Condition/Restart protocols; ASDF loads code only.
@@ -3165,7 +3165,7 @@ This RFC finalizes the following architectural decisions:
 
 # 31. Conclusion
 
-RFC-0013 elevates AILisp Harness from a set of Agent Runtime, Model Gateway, Tool, Memory, and Execution Backend components into a complete Lisp-native Agent Development Environment.
+RFC-0019 elevates AILisp Harness from a set of Agent Runtime, Model Gateway, Tool, Memory, and Execution Backend components into a complete Lisp-native Agent Development Environment.
 
 Its core is not adding a Web Dashboard, but combining Common Lisp's interactive programming capabilities with modern Agent engineering systems.
 

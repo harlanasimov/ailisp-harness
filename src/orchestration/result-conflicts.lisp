@@ -1,6 +1,6 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 result conflict detection and resolution
+;;; RFC-0011 result conflict detection and resolution
 
 (defun %agent-result-priority (result)
   (let ((priority (getf (agent-result-metadata result) :priority)))

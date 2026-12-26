@@ -1,4 +1,4 @@
-# RFC-0012: Deployment, Operations and High Availability
+# RFC-0018: Deployment, Operations and High Availability
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -7,7 +7,7 @@
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition + Isolated Execution Workers
 - **Primary Database**: PostgreSQL
 - **Deployment Model**: Single Node → Multi-Node → High Availability
-- **Dependencies**: RFC-0001 to RFC-0011
+- **Dependencies**: RFC-0001 to RFC-0017
 
 ---
 
@@ -15,7 +15,7 @@
 
 This RFC defines the production deployment, operations and maintenance, release and upgrade, high availability, fault recovery, and capacity management architecture for AILisp Harness.
 
-RFC-0001 through RFC-0011 have established the core capabilities of AILisp Harness:
+RFC-0001 through RFC-0017 have established the core capabilities of AILisp Harness:
 
 - Runtime Architecture.
 - Model Gateway.
@@ -29,7 +29,7 @@ RFC-0001 through RFC-0011 have established the core capabilities of AILisp Harne
 - Lisp Image Lifecycle and Live Programming.
 - Observability and Agent Quality.
 
-RFC-0012 integrates these capabilities into a complete production deployment system.
+RFC-0018 integrates these capabilities into a complete production deployment system.
 
 The goal is to evolve AILisp Harness from an Agent Runtime that can run in an SBCL REPL into a production system capable of long-term operation, reliable recovery, smooth upgrades, horizontal scaling, and continuous operations.
 
@@ -123,7 +123,7 @@ Phase 5: Multi-Region / Disaster Recovery
 
 The initial deployment SHOULD remain a single SBCL Image running the
 capability-free bootstrap host and a profile-composed All-Plugin tree
-(RFC-0004).
+(RFC-0008).
 
 Independent services should be split out only when actual throughput, fault isolation, or resource isolation requirements are clear.
 
@@ -221,7 +221,7 @@ The Control Plane is responsible for decision-making, authorization, scheduling,
 
 The Execution Plane is responsible for controlled execution.
 
-The Execution Plane must not expand its own privileges or bypass RFC-0006.
+The Execution Plane must not expand its own privileges or bypass RFC-0012.
 
 ### 3.4 Failure Domains
 
@@ -499,7 +499,7 @@ FASLs must not be downloaded directly from untrusted remote addresses and execut
 
 ### 6.1 Image Lifecycle
 
-Following RFC-0010:
+Following RFC-0016:
 
 ```text
 CREATED
@@ -533,7 +533,7 @@ Error states:
 - `UPDATE_FAILED`
 - `SHUTDOWN_FAILED`
 
-RFC-0012 does not redefine this state machine; it defines its production deployment and operations behavior.
+RFC-0018 does not redefine this state machine; it defines its production deployment and operations behavior.
 
 ### 6.2 Runtime Lifecycle
 
@@ -792,7 +792,7 @@ LIMIT 1;
 
 After claiming a task, the Owner, Lease, and status change must be written in the same transaction.
 
-Actual field and status names should remain consistent with the persistence definitions in RFC-0003 and RFC-0009.
+Actual field and status names should remain consistent with the persistence definitions in RFC-0007 and RFC-0015.
 
 ### 8.3 Task Execution Semantics
 
@@ -848,7 +848,7 @@ Initial types:
 - Remote Execution Worker.
 - GPU Worker.
 
-Specific Worker execution capabilities follow RFC-0006.
+Specific Worker execution capabilities follow RFC-0012.
 
 ### 9.2 Worker Registry
 
@@ -1293,8 +1293,8 @@ Rollback cannot be considered complete simply because the Image has been switche
 ### 12.7 Rollback Rules
 
 - Image Rollback SHOULD retain the old Artifact.
-- Definition Rollback should follow RFC-0008.
-- Live Update Rollback should follow RFC-0010.
+- Definition Rollback should follow RFC-0014.
+- Live Update Rollback should follow RFC-0016.
 - The database Schema must support a compatibility window.
 - External side effects that have already occurred cannot be undone by code rollback.
 - Running Agent Runs must continue to be bound to the original Definition Snapshot, or be handled according to an explicit migration strategy.
@@ -1449,7 +1449,7 @@ After restoring the database, the following must be executed:
 
 ### 14.1 Recovery Principles
 
-Agent Run recovery must follow RFC-0003 and RFC-0009.
+Agent Run recovery must follow RFC-0007 and RFC-0015.
 
 This RFC is responsible for integrating it into the deployment fault-handling process.
 
@@ -1620,7 +1620,7 @@ Configuration updates should:
 
 ### 15.4 Hot Reload
 
-Configuration hot reload follows RFC-0010.
+Configuration hot reload follows RFC-0016.
 
 The following configurations SHOULD support hot reload:
 
@@ -1922,7 +1922,7 @@ Each drill must record:
 
 ### 19.1 Operational Security
 
-Operational privileges themselves must be governed by RFC-0006.
+Operational privileges themselves must be governed by RFC-0012.
 
 The system SHOULD adopt:
 
@@ -1981,7 +1981,7 @@ All operations must:
 
 ### 19.4 Production REPL
 
-The production REPL follows RFC-0010.
+The production REPL follows RFC-0016.
 
 Requirements:
 
@@ -1998,9 +1998,9 @@ Requirements:
 
 ### 20.1 Observability Integration
 
-RFC-0011 provides unified Logs, Metrics, Traces, and Evaluation.
+RFC-0017 provides unified Logs, Metrics, Traces, and Evaluation.
 
-RFC-0012 defines the operational metrics required for production deployment.
+RFC-0018 defines the operational metrics required for production deployment.
 
 Must monitor:
 
@@ -2489,7 +2489,7 @@ Tests must be conducted in an isolated environment and must not inject uncontrol
 
 ### 24.5 Acceptance Criteria
 
-Once RFC-0012 is complete, at least the following must be satisfied:
+Once RFC-0018 is complete, at least the following must be satisfied:
 
 1. The Lisp Image can be generated through a reproducible build process.
 2. Image Artifacts have versions, Hashes, and Manifests.
@@ -2520,7 +2520,7 @@ Once RFC-0012 is complete, at least the following must be satisfied:
 27. RTO/RPO objective definitions are supported.
 28. Split-Brain Prevention is supported.
 29. Operational actions have authorization and audit records.
-30. Traces, Metrics, and Logs integrate with RFC-0011.
+30. Traces, Metrics, and Logs integrate with RFC-0017.
 31. Agent Quality Regression can participate in deployment decisions.
 32. The production REPL does not expose unauthorized arbitrary EVAL.
 33. Every critical failure has a corresponding Runbook.
@@ -2635,25 +2635,25 @@ Objective: Establish a complete production operations system.
 
 ## 26. Integration with Previous RFCs
 
-| RFC | RFC-0012 Integration |
+| RFC | RFC-0018 Integration |
 |---|---|
 | RFC-0001 | Image, Runtime, Plugin, and basic lifecycle |
-| RFC-0002 | Model Provider Failover, Rate Limit, and Gateway Health |
-| RFC-0003 | Agent Run, Task, Checkpoint, and Recovery |
-| RFC-0004 | Plugin Version, Compatibility, and Lifecycle |
-| RFC-0005 | Multi-Agent Task Ownership and Coordination |
-| RFC-0006 | Worker Isolation, Security Policy, and Execution Reconciliation |
-| RFC-0007 | Memory Persistence, Index Recovery, and Data Consistency |
-| RFC-0008 | Definition Version, Activation, and Rollback |
-| RFC-0009 | Event Log, Outbox, Checkpoint, Recovery, and Idempotency |
-| RFC-0010 | Image Lifecycle, Live Update, Runtime Management, and Blue-Green Image |
-| RFC-0011 | Logs, Metrics, Traces, Evaluation, SLO, and Regression Detection |
+| RFC-0006 | Model Provider Failover, Rate Limit, and Gateway Health |
+| RFC-0007 | Agent Run, Task, Checkpoint, and Recovery |
+| RFC-0008 | Plugin Version, Compatibility, and Lifecycle |
+| RFC-0011 | Multi-Agent Task Ownership and Coordination |
+| RFC-0012 | Worker Isolation, Security Policy, and Execution Reconciliation |
+| RFC-0013 | Memory Persistence, Index Recovery, and Data Consistency |
+| RFC-0014 | Definition Version, Activation, and Rollback |
+| RFC-0015 | Event Log, Outbox, Checkpoint, Recovery, and Idempotency |
+| RFC-0016 | Image Lifecycle, Live Update, Runtime Management, and Blue-Green Image |
+| RFC-0017 | Logs, Metrics, Traces, Evaluation, SLO, and Regression Detection |
 
 ---
 
 ## 27. Final Architecture Decisions
 
-RFC-0012 establishes the following final architecture principles:
+RFC-0018 establishes the following final architecture principles:
 
 ### 27.1 Lisp Image Is Replaceable
 
@@ -2782,7 +2782,7 @@ contracts rather than constructing replaceable implementations directly.
 
 ## 28. Conclusion
 
-RFC-0012 advances the AILisp Harness architecture from a Runtime and Agent Framework to a complete Production System.
+RFC-0018 advances the AILisp Harness architecture from a Runtime and Agent Framework to a complete Production System.
 
 The entire system forms the following closed loop:
 

@@ -3,7 +3,7 @@
 ;;; Task result model and plist codec
 
 (defun make-task-result (&key task-id (status :completed) content artifacts metadata)
-  "Create a validated RFC-0003 TASK-RESULT."
+  "Create a validated RFC-0007 TASK-RESULT."
   (%validate-task-id task-id "Task result task-id")
   (unless (member status +task-terminal-statuses+ :test #'eq)
     (%task-invalid

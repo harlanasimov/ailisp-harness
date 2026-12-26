@@ -43,7 +43,7 @@ decision is :DENY, or when approval is required and ALLOW-REQUIRE-APPROVAL-P is
 false. Resource metadata is passed to policies as :METADATA.
 
 This tool boundary is a caller of the security protocol, not an extension
-point for identity/trust/governance logic; future RFC-0017/RFC-0018 layers
+point for identity/trust/governance logic; future RFC-0023/RFC-0024 layers
 attach inside AILH-SECURITY's policy/governance/approval pipeline."
   (check-type execution-context tool-execution-context)
   (let* ((action-key (cond

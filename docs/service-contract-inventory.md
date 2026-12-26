@@ -21,7 +21,7 @@ Related documents:
 - [Generated Contract and Event Matrix](contract-matrix.md)
 - [Cross-Domain Contract Inventory](contract-inventory.md)
 - [Developer Guide](developer-guide.md)
-- [RFC-0004: Plugin Packaging and Lifecycle](rfcs/RFC-0004-plugin-lifecycle.md)
+- [RFC-0008: Plugin Packaging and Lifecycle](rfcs/RFC-0008-plugin-lifecycle.md)
 
 ## 1. Contract model
 

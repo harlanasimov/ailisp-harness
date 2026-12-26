@@ -1,13 +1,13 @@
-# RFC-0010: Lisp Image Lifecycle, Live Programming and Development Environment
+# RFC-0016: Lisp Image Lifecycle, Live Programming and Development Environment
 
-- **RFC:** 0010
+- **RFC:** 0016
 - **Title:** Lisp Image Lifecycle, Live Programming and Development Environment
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Created:** 2026-12-22
 - **Target Implementation:** Common Lisp / SBCL / CLOS
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001 through RFC-0009
+- **Dependencies:** RFC-0001 through RFC-0015
 
 ---
 
@@ -35,7 +35,7 @@ This RFC defines:
 10. The three runtime modes: Development, Staging, and Production.
 11. Code Provenance, Versioning, and Rollback.
 12. Secure remote REPL and management control interfaces.
-13. Integration of Crash Recovery with RFC-0009.
+13. Integration of Crash Recovery with RFC-0015.
 
 Core principle:
 
@@ -71,11 +71,11 @@ The system MUST support:
 
 This RFC is not responsible for:
 
-- Redefining the Agent DSL (RFC-0008).
-- Redefining Definition Snapshots (RFC-0009).
-- Redefining Plugin Manifests and Plugin Lifecycle (RFC-0004).
-- Redefining the Agent Run State Machine (RFC-0003).
-- Redefining the Execution Sandbox (RFC-0006).
+- Redefining the Agent DSL (RFC-0014).
+- Redefining Definition Snapshots (RFC-0015).
+- Redefining Plugin Manifests and Plugin Lifecycle (RFC-0008).
+- Redefining the Agent Run State Machine (RFC-0007).
+- Redefining the Execution Sandbox (RFC-0012).
 - Providing a secure sandbox for arbitrary Common Lisp code.
 - Guaranteeing lossless hot updates for arbitrary CLOS Class changes.
 - Guaranteeing that arbitrary running threads can be safely migrated.
@@ -162,7 +162,7 @@ Do not rely on implicit cleanup when the Lisp Image exits.
 
 ## 4. Core Architecture
 
-Under the All-Plugin Architecture (RFC-0004), the Lisp Image hosts the
+Under the All-Plugin Architecture (RFC-0008), the Lisp Image hosts the
 capability-free bootstrap host and kernel, which resolve a profile plugin tree.
 Agent, workflow, scheduler, observability, persistence, and resource-management
 capabilities are provided by built-in core plugins behind kernel service
@@ -347,7 +347,7 @@ Connect PostgreSQL via persistence service
        |
 Verify Schema Compatibility
        |
-Run RFC-0009 Recovery
+Run RFC-0015 Recovery
        |
 Start Scheduler and Event Consumers
        |
@@ -387,7 +387,7 @@ This RFC adds:
 - A Runtime Context can be stopped and recreated.
 - A Runtime Context can be updated within the same Image.
 - A Runtime Context does not depend on a fixed Image Instance.
-- Runtime State is persisted by RFC-0009.
+- Runtime State is persisted by RFC-0015.
 - Runtime Resources are managed by the Resource Manager.
 
 ### 6.2 Runtime Manager
@@ -528,7 +528,7 @@ Therefore:
 
 - Development Mode may allow broad Lisp operations.
 - Production Admin Mode should operate through controlled APIs.
-- Untrusted user code must execute in an external isolated environment per RFC-0006.
+- Untrusted user code must execute in an external isolated environment per RFC-0012.
 
 ### 7.4 REPL Commands
 
@@ -922,7 +922,7 @@ Plugins extend behavior by adding Methods.
 
 Security-critical logic must not depend on Method execution order.
 
-The Security Manager in RFC-0006 must enforce independently.
+The Security Manager in RFC-0012 must enforce independently.
 
 ### 10.6 MOP Policy
 
@@ -962,7 +962,7 @@ L3 requires the Runtime Update Protocol.
 
 ### 11.2 Definition Live Update
 
-Dynamic modification of Definitions follows RFC-0008.
+Dynamic modification of Definitions follows RFC-0014.
 
 ```text
 Create Definition
@@ -1137,19 +1137,19 @@ These migrations cannot be handled uniformly by a single generic Serializer.
 
 ### 12.2 Database Migration
 
-Follows RFC-0009.
+Follows RFC-0015.
 
 Schema Migration must be executed through versioned Migration files.
 
 ### 12.3 Definition Migration
 
-Follows RFC-0008 and RFC-0009.
+Follows RFC-0014 and RFC-0015.
 
 Definition Snapshots must retain historical versions.
 
 ### 12.4 Agent Run Migration
 
-The persisted state of Agent Runs is managed by RFC-0009.
+The persisted state of Agent Runs is managed by RFC-0015.
 
 A new Runtime can read old Checkpoints, but must verify:
 
@@ -1312,7 +1312,7 @@ When a thread cannot exit normally, an explicit fault-handling procedure should 
 
 ### 14.1 Plugin Lifecycle Integration
 
-Plugin lifecycle follows RFC-0004; hot update applies to plugin rows in the
+Plugin lifecycle follows RFC-0008; hot update applies to plugin rows in the
 effective profile-composed plugin tree through bootstrap-host/kernel
 transactional replacement, not global registry mutation.
 
@@ -1419,7 +1419,7 @@ Prohibited by default:
 
 Production environments may expose a read-only REPL and controlled management interfaces.
 
-Code execution must follow the trust boundaries in RFC-0006.
+Code execution must follow the trust boundaries in RFC-0012.
 
 ### 15.4 Mode Configuration
 
@@ -1434,7 +1434,7 @@ Code execution must follow the trust boundaries in RFC-0006.
   (:audit :required))
 ```
 
-This DSL is an extension of RFC-0008.
+This DSL is an extension of RFC-0014.
 
 ---
 
@@ -1488,7 +1488,7 @@ Management operations must distinguish:
 - Security Policy Management.
 - Database Migration.
 
-High-risk operations must undergo Policy Evaluation per RFC-0006.
+High-risk operations must undergo Policy Evaluation per RFC-0012.
 
 ---
 
@@ -1540,7 +1540,7 @@ Conditions/Restarts must not become a means to bypass Authorization.
 
 ## 18. Persistence and Audit Integration
 
-The lifecycle management data in this RFC must be persisted using RFC-0009.
+The lifecycle management data in this RFC must be persisted using RFC-0015.
 
 The following data tables are recommended:
 
@@ -1633,7 +1633,7 @@ Recommended events:
 - `resource.registered`
 - `resource.released`
 
-These events are managed through the Event Log and Transactional Outbox of RFC-0009.
+These events are managed through the Event Log and Transactional Outbox of RFC-0015.
 
 ---
 
@@ -1874,7 +1874,7 @@ Expected: The old Plugin remains available, or the system enters an explicit una
 
 **Scenario D: Image Restart**
 
-Expected: The Runtime can be rebuilt through RFC-0009, and Agent Runs do not depend on in-memory objects from the old Image.
+Expected: The Runtime can be rebuilt through RFC-0015, and Agent Runs do not depend on in-memory objects from the old Image.
 
 **Scenario E: Code Update Encountered by an Active Agent Run**
 
@@ -1938,7 +1938,7 @@ Acceptance:
 
 Implementation:
 
-- RFC-0008 DSL Integration.
+- RFC-0014 DSL Integration.
 - Definition Validation.
 - Snapshot Creation.
 - Runtime Activation.
@@ -2025,7 +2025,7 @@ Update flow:
 
 Blue and Green must not own the same Runtime Lease simultaneously.
 
-Switching must use the Runtime Lease and Epoch from RFC-0009.
+Switching must use the Runtime Lease and Epoch from RFC-0015.
 
 Before Blue releases or loses its valid Lease, Green must not commit authoritative state changes for the same Runtime.
 
@@ -2046,7 +2046,7 @@ Do not directly execute a Schema Migration that would break the old Image before
 
 ## 24. Acceptance Criteria
 
-Completion of RFC-0010 implementation must satisfy:
+Completion of RFC-0016 implementation must satisfy:
 
 1. Lisp Image and Runtime Context lifecycles are separated.
 2. Runtimes can be stopped, started, and rebuilt independently.
@@ -2058,9 +2058,9 @@ Completion of RFC-0010 implementation must satisfy:
 8. Packages and Symbols have explicit ownership constraints.
 9. CLOS Class Migration has explicit compatibility checks.
 10. Generic Function extensions have Method Ownership and Version Tracking.
-11. Definition Live Updates follow RFC-0008 and RFC-0009.
-12. Plugin Hot Reload follows RFC-0004.
-13. Runtime State Migration follows RFC-0009.
+11. Definition Live Updates follow RFC-0014 and RFC-0015.
+12. Plugin Hot Reload follows RFC-0008.
+13. Runtime State Migration follows RFC-0015.
 14. The Resource Manager can manage threads, connections, and background tasks.
 15. Production Mode does not allow unauthorized arbitrary code execution.
 16. Live Update failures can be identified, audited, and handled.
@@ -2078,22 +2078,22 @@ This RFC establishes the following architectural decisions:
 1. SBCL is the initial primary Lisp Runtime.
 2. Lisp Image and Runtime Context are separated.
 3. An Image can run for a long time but cannot serve as the persistent source of truth.
-4. PostgreSQL and RFC-0009 are the authoritative source of runtime state.
+4. PostgreSQL and RFC-0015 are the authoritative source of runtime state.
 5. The REPL is a first-class development and management interface.
 6. ASDF is the primary System Loader for implementation substrate; runtime composition is the bootstrap host plus the service-driven All-Plugin tree.
 7. Package Namespace is used for module organization and does not constitute a security boundary.
 8. CLOS and Generic Functions define service contracts and extension protocols inside core/extension plugins; runtime extension uses the kernel plugin lifecycle.
 9. MOP is initially an optional capability.
-10. Definition Live Updates follow RFC-0008.
-11. Definition Snapshots and Runtime Recovery follow RFC-0009.
-12. Plugin Hot Reload follows RFC-0004.
+10. Definition Live Updates follow RFC-0014.
+11. Definition Snapshots and Runtime Recovery follow RFC-0015.
+12. Plugin Hot Reload follows RFC-0008.
 13. CLOS Class Migration must have an explicit Migration Plan.
 14. No commitment is made that arbitrary Lisp Code can be atomically hot-updated.
 15. Production Code Updates must undergo authorization, validation, and auditing.
 16. The Resource Manager is responsible for explicitly managing long-lived resources.
 17. Runtime Updates should prioritize safety boundaries and Logical Activation.
 18. When the core runtime environment is incompatible, prioritize Blue-Green Image Deployment.
-19. Untrusted code can run only in the isolated execution environment defined by RFC-0006.
+19. Untrusted code can run only in the isolated execution environment defined by RFC-0012.
 
 The final architecture is:
 
@@ -2121,7 +2121,7 @@ The final architecture is:
                       |
                   PostgreSQL
                       |
-                RFC-0009 Recovery
+                RFC-0015 Recovery
 ```
 
 **Final Principle: Keep the Lisp Image dynamic, keep the Runtime manageable, keep persistent state independent, keep code updates auditable, and ensure that the system can re-establish a consistent runtime environment after any Image restart.**
@@ -2132,6 +2132,6 @@ The final architecture is:
 
 It is recommended to form the following in the next stage:
 
-- **RFC-0011: Observability, Tracing, Evaluation and Agent Quality**: Unify Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmarking, and quality assessment.
-- **RFC-0012: Runtime Deployment, Operations and High Availability**: Define multi-Image deployment, Worker Pools, Blue-Green Deployment, database high availability, backup and recovery, and operations.
-- **RFC-0013: AILisp Harness Developer Experience and Interactive Debugging**: Define in depth the REPL workflow, condition system debugging, Agent Trace, interactive debugger, Inspector, and visual development tools.
+- **RFC-0017: Observability, Tracing, Evaluation and Agent Quality**: Unify Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmarking, and quality assessment.
+- **RFC-0018: Runtime Deployment, Operations and High Availability**: Define multi-Image deployment, Worker Pools, Blue-Green Deployment, database high availability, backup and recovery, and operations.
+- **RFC-0019: AILisp Harness Developer Experience and Interactive Debugging**: Define in depth the REPL workflow, condition system debugging, Agent Trace, interactive debugger, Inspector, and visual development tools.

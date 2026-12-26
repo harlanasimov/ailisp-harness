@@ -46,7 +46,7 @@
          :reader %execution-service-lock))
   (:documentation "Backend registry, router, and fail-closed security enforcement point.
 
-RFC-0017/RFC-0018 extension seam: identity/tenant/trust inputs and
+RFC-0023/RFC-0024 extension seam: identity/tenant/trust inputs and
 governance/oversight policies attach through request inputs, capability
 tokens, SECURITY-MANAGER policies, governance/approval hooks, and audit sinks
 provided to EVALUATE-EXECUTION-SECURITY/EXECUTE-WITH-SERVICE. The service and
@@ -492,7 +492,7 @@ governance, and audit settings default to the service configuration. Decision
 obligations are normalized into request timeout/resource constraints before
 isolation planning and backend execution.
 
-RFC-0017 identity/tenant/trust and RFC-0018 governance/oversight extension
+RFC-0023 identity/tenant/trust and RFC-0024 governance/oversight extension
 points live in the supplied security protocol/request/hooks, not in this
 service or its backends; this function only consumes the correlated decision."
   (check-type service execution-service)

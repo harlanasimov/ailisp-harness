@@ -1,4 +1,4 @@
-# RFC-0011: Observability, Tracing, Evaluation and Agent Quality
+# RFC-0017: Observability, Tracing, Evaluation and Agent Quality
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -6,8 +6,8 @@
 - **Target Implementation**: Common Lisp / SBCL / CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001 to RFC-0010
-- **Related RFCs**: RFC-0002 Model Gateway, RFC-0003 Agent Runtime, RFC-0005 Multi-Agent Orchestration, RFC-0006 Execution Backend and Security Isolation, RFC-0007 Memory Architecture, RFC-0008 Agent DSL, RFC-0009 Persistence and Runtime Recovery, RFC-0010 Lisp Image Lifecycle
+- **Dependencies**: RFC-0001 to RFC-0016
+- **Related RFCs**: RFC-0006 Model Gateway, RFC-0007 Agent Runtime, RFC-0011 Multi-Agent Orchestration, RFC-0012 Execution Backend and Security Isolation, RFC-0013 Memory Architecture, RFC-0014 Agent DSL, RFC-0015 Persistence and Runtime Recovery, RFC-0016 Lisp Image Lifecycle
 
 ---
 
@@ -33,7 +33,7 @@ plugin that instruments core plugin services (agent, model gateway, tools,
 memory, execution, session/persistence, security, control) and extension
 plugins through kernel service contracts and scoped contribution hooks, rather
 than as an isolated logging module or fixed cross-cutting infrastructure
-(RFC-0004). Exporters, evaluators, metric providers, and trace
+(RFC-0008). Exporters, evaluators, metric providers, and trace
 backends are replaceable extension plugins behind versioned contracts.
 
 The core objective is to establish a complete quality feedback loop:
@@ -124,7 +124,7 @@ This RFC is not responsible for:
 
 ## 3. Architecture Overview
 
-The All-Plugin Architecture (RFC-0004) composes observability and
+The All-Plugin Architecture (RFC-0008) composes observability and
 instrumented capabilities through the bootstrap host and service-driven plugin
 tree. The bootstrap host creates the kernel/context/catalog; core plugins
 publish service contracts and scoped instrumentation hooks; extension plugins
@@ -597,7 +597,7 @@ Controlled content snapshots may be stored only when the corresponding Trace Pol
 
 ### 5.5 Security Decision Instrumentation
 
-The Security Manager from RFC-0006 MUST output a correlatable Decision Record.
+The Security Manager from RFC-0012 MUST output a correlatable Decision Record.
 
 Recommended fields:
 
@@ -684,7 +684,7 @@ By default, Memory content is not written to ordinary Trace Attributes.
 
 ### 5.7 Multi-Agent Instrumentation
 
-Agent Collaboration in RFC-0005 MUST be able to form correlated Traces.
+Agent Collaboration in RFC-0011 MUST be able to form correlated Traces.
 
 Typical structure:
 
@@ -1093,7 +1093,7 @@ The same Child Cost MUST NOT be counted more than once during aggregation.
 
 ### 8.4 Budget Observability
 
-Budget limits and resource limits from RFC-0003 and RFC-0006 MUST be correlatable to Metrics and Traces.
+Budget limits and resource limits from RFC-0007 and RFC-0012 MUST be correlatable to Metrics and Traces.
 
 The system SHOULD support:
 
@@ -1969,7 +1969,7 @@ Should use:
 - Dry Run.
 - Explicit Approval.
 
-Unknown side effects must follow the `INDETERMINATE` handling semantics of RFC-0006 and RFC-0009.
+Unknown side effects must follow the `INDETERMINATE` handling semantics of RFC-0012 and RFC-0015.
 
 ### 14.7 Replay Integrity
 
@@ -2254,7 +2254,7 @@ Hiding sensitive information solely in the backend presentation layer is not suf
 
 ### 16.5 Access Control
 
-Access to Trace and Evaluation data MUST follow RFC-0006.
+Access to Trace and Evaluation data MUST follow RFC-0012.
 
 Access principals:
 
@@ -2436,7 +2436,7 @@ Restarts MUST NOT bypass Security Policy or delete required audit records.
 
 ## 18. DSL Integration
 
-This RFC extends the Agent DSL of RFC-0008.
+This RFC extends the Agent DSL of RFC-0014.
 
 ### 18.1 define-observer
 
@@ -2556,7 +2556,7 @@ This RFC extends the Agent DSL of RFC-0008.
 
 The DSL MUST:
 
-- Be managed through the RFC-0008 Definition Registry.
+- Be managed through the RFC-0014 Definition Registry.
 - Support Definition Version.
 - Support static structural validation.
 - Not perform external operations during Macro Expansion.
@@ -2569,7 +2569,7 @@ The DSL MUST:
 
 ### 19.1 Storage Principles
 
-RFC-0009 defines persistence facts and event recovery mechanisms.
+RFC-0015 defines persistence facts and event recovery mechanisms.
 
 This RFC does not redefine Event Sourcing.
 
@@ -2677,7 +2677,7 @@ Brief inconsistency between business-critical events and Traces is allowed, but 
 
 These identifiers establish the correlation.
 
-If business events must be written reliably, use the Transactional Outbox mechanism from RFC-0009.
+If business events must be written reliably, use the Transactional Outbox mechanism from RFC-0015.
 
 Ordinary Telemetry Export should not block core business transactions.
 
@@ -2942,7 +2942,7 @@ Goal: Support a long-running production-grade Agent system.
 
 ## 23. Acceptance Criteria
 
-After RFC-0011 is implemented, it must satisfy at least the following acceptance criteria:
+After RFC-0017 is implemented, it must satisfy at least the following acceptance criteria:
 
 1. Every Agent Run has a unique Trace ID.
 2. Every Turn and Step can be correlated to an Agent Run.
@@ -2987,17 +2987,17 @@ After RFC-0011 is implemented, it must satisfy at least the following acceptance
 | RFC | Integration |
 |---|---|
 | RFC-0001 | Runtime, Plugin, Event Bus, and infrastructure observability |
-| RFC-0002 | Model Gateway, Provider, Token Usage, and Streaming Trace |
-| RFC-0003 | Agent Run, Turn, Step, Context, Checkpoint, and Handoff |
-| RFC-0004 | Plugin Lifecycle, Plugin Health, and Exporter Plugin |
-| RFC-0005 | Multi-Agent Trace, Task Coordination, and Collaboration Quality |
-| RFC-0006 | Security Decision, Execution Trace, Capability, and Audit |
-| RFC-0007 | Memory Retrieval, Provenance, Memory Quality |
-| RFC-0008 | Observer, Metric, Evaluation, and Trace Policy DSL |
-| RFC-0009 | Event Log, Outbox, Checkpoint, Recovery, and Replay |
-| RFC-0010 | Image Lifecycle, Runtime Lifecycle, Live Update, and REPL Debugging |
+| RFC-0006 | Model Gateway, Provider, Token Usage, and Streaming Trace |
+| RFC-0007 | Agent Run, Turn, Step, Context, Checkpoint, and Handoff |
+| RFC-0008 | Plugin Lifecycle, Plugin Health, and Exporter Plugin |
+| RFC-0011 | Multi-Agent Trace, Task Coordination, and Collaboration Quality |
+| RFC-0012 | Security Decision, Execution Trace, Capability, and Audit |
+| RFC-0013 | Memory Retrieval, Provenance, Memory Quality |
+| RFC-0014 | Observer, Metric, Evaluation, and Trace Policy DSL |
+| RFC-0015 | Event Log, Outbox, Checkpoint, Recovery, and Replay |
+| RFC-0016 | Image Lifecycle, Runtime Lifecycle, Live Update, and REPL Debugging |
 
-### 24.1 Integration with RFC-0003
+### 24.1 Integration with RFC-0007
 
 The Agent Runtime MUST call the Observability API during the Run, Turn, and Step lifecycle.
 
@@ -3005,31 +3005,31 @@ The built-in `:core/observability` plugin publishes the observability hooks
 service; trace backends and exporters are extension plugins. A particular Trace
 Backend MUST NOT be hardcoded in the Agent Loop or in core plugin services.
 
-### 24.2 Integration with RFC-0006
+### 24.2 Integration with RFC-0012
 
 The Security Manager MUST output an independent Authorization Decision Record.
 
 Observability is responsible for correlation and querying, not for deciding whether an operation is allowed.
 
-### 24.3 Integration with RFC-0007
+### 24.3 Integration with RFC-0013
 
 Memory Retrieval MUST produce a correlatable Retrieval Trace.
 
 The Memory Quality Evaluator should be able to evaluate using Provenance and Retrieval Results.
 
-### 24.4 Integration with RFC-0008
+### 24.4 Integration with RFC-0014
 
 Observer, Metric, Evaluation, and Trace Policy are all Definitions.
 
 They must follow the Definition Version and Activation mechanisms.
 
-### 24.5 Integration with RFC-0009
+### 24.5 Integration with RFC-0015
 
 Trace is diagnostic data, not an authoritative source for business state recovery.
 
-Replay must use the persisted events, Checkpoints, and state recovery mechanisms of RFC-0009.
+Replay must use the persisted events, Checkpoints, and state recovery mechanisms of RFC-0015.
 
-### 24.6 Integration with RFC-0010
+### 24.6 Integration with RFC-0016
 
 Image Bootstrap, Runtime Lifecycle, Live Update, and Plugin Reload must all produce observable records.
 
@@ -3039,7 +3039,7 @@ The REPL SHOULD provide Trace Inspection and Evaluation query interfaces.
 
 ## 25. Final Design Decisions
 
-RFC-0011 establishes the following architectural principles:
+RFC-0017 establishes the following architectural principles:
 
 1. **Unified Telemetry Model**: Logs, Metrics, and Traces share a unified Context and Correlation Model.
 2. **End-to-End Agent Trace**: Everything from Runtime to Model, Tool, Memory, Execution, and Multi-Agent collaboration is traceable.

@@ -71,7 +71,7 @@
    (metadata :initarg :metadata
              :initform nil
              :reader container-profile-metadata))
-  (:documentation "Declarative container security profile (RFC-0006 section 15.3)."))
+  (:documentation "Declarative container security profile (RFC-0012 section 15.3)."))
 
 (defun %container-invalid (reason)
   (error 'invalid-container-profile :reason reason))
@@ -249,7 +249,7 @@
 (defun validate-container-profile (profile
                                   &key registry-allowlist runtime-allowlist
                                     (require-digest-p t) (require-seccomp-p t))
-  "Validate PROFILE against RFC-0006 container security rules.
+  "Validate PROFILE against RFC-0012 container security rules.
 
 Signals CONTAINER-SECURITY-VIOLATION when privileged mode, root user,
 writable root filesystem, host/socket mounts, host networking, unsafe

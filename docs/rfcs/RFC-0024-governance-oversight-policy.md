@@ -1,16 +1,16 @@
-# RFC-0018: Agent Governance, Human Oversight and Policy Lifecycle Management
+# RFC-0024: Agent Governance, Human Oversight and Policy Lifecycle Management
 
 **Specification for Agent Governance, Human Oversight, and Policy Lifecycle Management**
 
 | Attribute | Content |
 |---|---|
-| RFC Number | RFC-0018 |
+| RFC Number | RFC-0024 |
 | Title | Agent Governance, Human Oversight and Policy Lifecycle Management |
 | Status | Draft |
 | Version | 0.1.0 |
 | Created | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
-| Dependent Specifications | RFC-0001 – RFC-0017 |
+| Dependent Specifications | RFC-0001 – RFC-0023 |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 | Core Modules | Governance, Human Oversight, Policy Lifecycle, Risk Management, Approval, Compliance |
 
@@ -60,7 +60,7 @@ Governance mechanisms must not rely on the Agent voluntarily following rules in 
 
 ## 2.1 From Agent Security to Agent Governance
 
-RFC-0017 establishes:
+RFC-0023 establishes:
 
 - Identity
 - Principal
@@ -143,12 +143,12 @@ The goals of this RFC are:
 
 This RFC does not redefine:
 
-- Agent Loop: RFC-0003.
-- Multi-Agent Orchestration: RFC-0005.
-- Execution Isolation: RFC-0006.
-- Memory Architecture: RFC-0007.
-- Workflow Execution: RFC-0015.
-- Identity and Authorization: RFC-0017.
+- Agent Loop: RFC-0007.
+- Multi-Agent Orchestration: RFC-0011.
+- Execution Isolation: RFC-0012.
+- Memory Architecture: RFC-0013.
+- Workflow Execution: RFC-0021.
+- Identity and Authorization: RFC-0023.
 
 This RFC defines how these modules accept governance constraints and human oversight.
 
@@ -274,7 +274,7 @@ Policies must be verifiable through simulation, testing, and regression validati
 
 # 5. Governance Architecture
 
-Under the All-Plugin Architecture (RFC-0004), governance, risk, oversight,
+Under the All-Plugin Architecture (RFC-0008), governance, risk, oversight,
 approval, policy lifecycle, behavior-boundary, and emergency-control
 capabilities are designed as service-provider domains composed as built-in core
 plugins and protected service contracts. Approval, policy, and audit contracts are
@@ -671,7 +671,7 @@ Five autonomy profiles are defined:
 
 A4 does not mean the Agent gains higher privileges; it indicates a stricter governance mode for specific critical tasks.
 
-An Autonomy Profile cannot override the authorization constraints of RFC-0017.
+An Autonomy Profile cannot override the authorization constraints of RFC-0023.
 
 ## 7.5 Budget Controls
 
@@ -1320,7 +1320,7 @@ Lower-level Profiles may only further tighten higher-level restrictions.
 | Financial Ops | A1 | H2/H3 | Financial operations |
 | Security Admin | A0/A1 | H3 | Security administration |
 
-Actual permissions are still determined by RFC-0017.
+Actual permissions are still determined by RFC-0023.
 
 ---
 
@@ -1626,7 +1626,7 @@ RECONCILIATION_REQUIRED
 
 Operations that may cause duplicate side effects must not be retried automatically because of a timeout.
 
-This mechanism is consistent with the durable recovery mechanism in RFC-0009 and the `INDETERMINATE` execution semantics in RFC-0006.
+This mechanism is consistent with the durable recovery mechanism in RFC-0015 and the `INDETERMINATE` execution semantics in RFC-0012.
 
 ---
 
@@ -1843,7 +1843,7 @@ Stopping an Agent must not be described as revoking all external side effects th
 
 ## 17.1 New DSL Forms
 
-Extend RFC-0008:
+Extend RFC-0014:
 
 - `define-governance-profile`
 - `define-risk-policy`
@@ -2472,7 +2472,7 @@ The explanation must be based on actual policies and decision records and must n
 
 # 24. Testing and Reliability
 
-All tests are included in the unified testing system of RFC-0014.
+All tests are included in the unified testing system of RFC-0020.
 
 ## 24.1 Unit Tests
 
@@ -2628,7 +2628,7 @@ Dependency Principles:
 - The Risk Engine does not depend on a specific model provider.
 - The Approval Manager does not depend on Agent Prompts.
 - Policy Lifecycle does not call the Execution Backend directly.
-- Emergency Control may call the Capability Revocation interface of RFC-0017.
+- Emergency Control may call the Capability Revocation interface of RFC-0023.
 - The Governance Manager does not directly execute Tools.
 - Human Oversight does not directly operate databases or modify Capabilities.
 - The Policy Engine does not depend on the Marketplace.
@@ -2839,7 +2839,7 @@ Approval is not a simple Boolean, but a durable workflow with state, parameter b
 
 ## AD-004: Approval Does Not Replace Capability
 
-Human approval cannot replace the identity and authorization mechanisms of RFC-0017.
+Human approval cannot replace the identity and authorization mechanisms of RFC-0023.
 
 ## AD-005: Policy Is Immutable After Publication
 
@@ -2881,7 +2881,7 @@ infrastructure.
 
 # 30. Final Architecture
 
-Once RFC-0018 is complete, the entire Agent Harness will form a three-layer security and governance system:
+Once RFC-0024 is complete, the entire Agent Harness will form a three-layer security and governance system:
 
 ```text
 +------------------------------------------------------+
@@ -2980,9 +2980,9 @@ Evaluate Governance Policy
   Policy Improvement
 ```
 
-**The core achievement of RFC-0018 is establishing controllable autonomy for Agents: Agents can work autonomously within explicit identity, permission, risk, budget, and behavior boundaries; when behavior exceeds those boundaries, the system can reliably pause, approve, restrict, or terminate execution while fully preserving the basis for decisions and the chain of accountability.**
+**The core achievement of RFC-0024 is establishing controllable autonomy for Agents: Agents can work autonomously within explicit identity, permission, risk, budget, and behavior boundaries; when behavior exceeds those boundaries, the system can reliably pause, approve, restrict, or terminate execution while fully preserving the basis for decisions and the chain of accountability.**
 
-Its division of responsibilities with RFC-0017 is:
+Its division of responsibilities with RFC-0023 is:
 
-- RFC-0017: Determines who is who, who can do what, and how permissions are delegated.
-- RFC-0018: Determines which behaviors can execute autonomously, which behaviors require approval, which behaviors must be prohibited, and how these rules safely enter the production environment.
+- RFC-0023: Determines who is who, who can do what, and how permissions are delegated.
+- RFC-0024: Determines which behaviors can execute autonomously, which behaviors require approval, which behaviors must be prohibited, and how these rules safely enter the production environment.

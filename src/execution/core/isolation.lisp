@@ -4,7 +4,7 @@
 
 (defparameter +execution-isolation-levels+
   '(:l0 :l1 :l2 :l3 :l4 :l5)
-  "Ordered RFC-0006 isolation levels from in-process to remote isolated worker.")
+  "Ordered RFC-0012 isolation levels from in-process to remote isolated worker.")
 
 (defun execution-isolation-level-rank (level)
   "Return the numeric rank of isolation LEVEL (:L0 through :L5)."
@@ -143,7 +143,7 @@
         default)))
 
 (defgeneric backend-declared-isolation-level (backend)
-  (:documentation "Return the RFC-0006 isolation level BACKEND declares (default :L0)."))
+  (:documentation "Return the RFC-0012 isolation level BACKEND declares (default :L0)."))
 
 (defmethod backend-declared-isolation-level ((backend execution-backend))
   (let* ((capability-value (%backend-capability-value backend :isolation-level))

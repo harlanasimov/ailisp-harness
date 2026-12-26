@@ -262,14 +262,15 @@ Existing shared contracts are the attachment points for future modules:
   `agent-context-prepare-request`.
 - Protocol conformance fixtures live under `t/conformance/` and use
   `ailh-protocol-conformance` with `ailh-conformance-sample`.
-- Security/governance extension seams (RFC-0017/RFC-0018) use
+- Security/governance extension seams (RFC-0023/RFC-0024) use
   `security-governance-hook`, `security-approval-hook`,
   `authorize-security-request`, and `execution-adapters` boundaries without
   allowing execution backends to authorize themselves.
 - Observability/evaluation seams use `ailh-observability`,
   `provenance-record`, `cost-record`, `future-evaluation`, and
   `future-quality` through injected hooks and session-event consumers.
-- Runtime architecture seams (RFC-0019–RFC-0030) build on kernel
+- Runtime architecture seams (RFC-0002–RFC-0005, RFC-0009–RFC-0010,
+  RFC-0025–RFC-0030) build on kernel
   context/service/event/scope/effect/plugin-lifecycle contracts,
   `ailh-event-catalog` descriptors, `ailh-boot` composition,
   `ailh-agent-protocol` run contracts, `ailh-persistence` snapshots, and

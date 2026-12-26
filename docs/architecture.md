@@ -303,7 +303,7 @@ capability modules, and session history is never mutated.
 ### Future identity, authorization, trust, and governance/oversight extension seams
 
 `ailh-security` provides the existing authorization pipeline and protected
-services for future RFC-0017 identity/tenant/trust and RFC-0018
+services for future RFC-0023 identity/tenant/trust and RFC-0024
 governance/oversight modules. Future modules attach through validated
 principals, request metadata, policy and capability contracts,
 `security-governance-hook`/`security-approval-hook`,
@@ -312,24 +312,26 @@ evaluate identity or policy; authorization and governance remain separate and
 only narrow or deny. No new protocol, registry, package, or feature
 implementation is part of this seam definition.
 
-### Future runtime architecture contracts and seams (RFC-0019–RFC-0030)
+### Runtime architecture contracts and seams (RFC-0002–RFC-0005, RFC-0009–RFC-0010, RFC-0025–RFC-0030)
 
-RFC-0019–RFC-0030 refine the minimal-kernel, plugin-runtime, composition,
-agent-domain, live-programming, recursive-inference, recovery, capability, and
-isolation contracts above the current All-Plugin runtime. They preserve the
-current boundaries: the kernel stays capability-free, profiles continue to
-compose the plugin tree through `ailh-boot`, capability modules communicate
-through versioned service contracts, and Lisp packages, symbols, and lexical
-scope are never treated as security boundaries.
+RFC-0002–RFC-0005 and RFC-0009–RFC-0010, together with RFC-0025–RFC-0030,
+define the kernel, plugin-runtime, composition, agent-run, domain-model,
+live-programming, self-modification, recursive-inference, recovery,
+capability-discovery, and isolation contracts that refine the current
+All-Plugin runtime. They preserve the current boundaries: the kernel stays
+capability-free, profiles continue to compose the plugin tree through
+`ailh-boot`, capability modules communicate through versioned service
+contracts, and Lisp packages, symbols, and lexical scope are never treated as
+security boundaries.
 
 | RFC | Design surface | Current anchor / future owner |
 | --- | --- | --- |
-| RFC-0019 | Minimal kernel and runtime mechanisms (context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle) | `ailh-kernel`, `ailh-platform`, foundation contracts |
-| RFC-0020 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin lifecycle/effect fibers/scopes, `ailh-boot` activation transaction |
-| RFC-0021 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog` |
-| RFC-0022 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot`, `ailh-config`, `ailh-management`, `ailh-runtime` |
-| RFC-0023 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`, `ailh-agent`, `ailh-agent-lifecycle` |
-| RFC-0024 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-orchestration`; future `ailh-workspace` |
+| RFC-0002 | Minimal kernel and runtime mechanisms (context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle) | `ailh-kernel`, `ailh-platform`, foundation contracts |
+| RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin lifecycle/effect fibers/scopes, `ailh-boot` activation transaction |
+| RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog` |
+| RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot`, `ailh-config`, `ailh-management`, `ailh-runtime` |
+| RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`, `ailh-agent`, `ailh-agent-lifecycle` |
+| RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-orchestration`; future `ailh-workspace` |
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
 | RFC-0026 | Governed self-modification, validation pipeline, deployment, rollback/recovery | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
 | RFC-0027 | RLM / recursive inference runtime, programmable context environment, inference budgets/traces | future `ailh-inference` |
@@ -377,7 +379,7 @@ coverage, and plugin-tree boot matrices.
 ### Future RFC module ownership
 
 Owner modules, dependency directions, and boundaries for future RFC domains
-(M36–M44) are maintained in the [Future RFC Module Map](future-module-map.md).
+(M36–M48) are maintained in the [Future RFC Module Map](future-module-map.md).
 Future implementations must use the `templates/new-module/` structure and
 update the package layer map and documentation guards before adding code.
 
@@ -638,14 +640,14 @@ typed event handling, health reporting, and reversible cleanup.
   hosting the bootstrap host and plugin tree; external workers and relational
   persistence backends are optional deployments, not requirements for core
   operation.
-- Cross-session memory/knowledge (RFC-0007), DSL authoring (RFC-0008),
-  identity/governance extensions (RFC-0017/RFC-0018), image lifecycle and
-  operations/HA (RFC-0010/RFC-0012), evaluation/workbench/simulation
-  extensions (RFC-0011/RFC-0013/RFC-0014), and runtime architecture
+- Cross-session memory/knowledge (RFC-0013), DSL authoring (RFC-0014),
+  identity/governance extensions (RFC-0023/RFC-0024), image lifecycle and
+  operations/HA (RFC-0016/RFC-0018), evaluation/workbench/simulation
+  extensions (RFC-0017/RFC-0019/RFC-0020), and runtime architecture
   refinements for the minimal kernel, plugin lifecycle, and service/event
-  contracts (RFC-0019–RFC-0021), profiles/bundles and capability discovery
-  (RFC-0022/RFC-0029), agent runs, domain entities, recursive inference, and
-  checkpoint/undo/recovery (RFC-0023/RFC-0024/RFC-0027/RFC-0028), and live
+  contracts (RFC-0002–RFC-0004), profiles/bundles and capability discovery
+  (RFC-0005/RFC-0029), agent runs, domain entities, recursive inference, and
+  checkpoint/undo/recovery (RFC-0009/RFC-0010/RFC-0027/RFC-0028), and live
   programming, self-modification, and runtime isolation
   (RFC-0025/RFC-0026/RFC-0030) remain future modules mapped in the
   [Future RFC Module Map](future-module-map.md).

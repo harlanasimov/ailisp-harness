@@ -1,4 +1,4 @@
-# RFC-0008: Agent DSL and Lisp-Native Programming Model
+# RFC-0014: Agent DSL and Lisp-Native Programming Model
 
 - **Status:** Draft
 - **Version:** 0.1.0
@@ -10,7 +10,7 @@
 - **Macro System:** Common Lisp Macros
 - **Module System:** ASDF
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001 through RFC-0007
+- **Dependencies:** RFC-0001 through RFC-0013
 
 ---
 
@@ -132,7 +132,7 @@ The DSL is an interface that improves expressiveness and development efficiency;
 ## 3. Architectural Foundation
 
 DSL definitions are compile-time syntax and definition objects over the
-All-Plugin Architecture (RFC-0004): they describe agents, tools,
+All-Plugin Architecture (RFC-0008): they describe agents, tools,
 workflows, policies, plugins, and profiles, but runtime capabilities are still
 composed as built-in core plugins or extension plugins in the service-driven
 plugin tree booted by the bootstrap host. Definitions reference versioned
@@ -239,7 +239,7 @@ For example:
 
 This declares the Agent's model, tools, and memory scope.
 
-The concrete Agent Loop is still implemented by RFC-0003.
+The concrete Agent Loop is still implemented by RFC-0007.
 
 ### 4.2 Runtime Should Be Object-Oriented
 
@@ -705,7 +705,7 @@ An Agent Definition should contain:
 
 An Agent Definition does not directly store runtime state.
 
-Agent Instances and Agent Runs are managed by RFC-0003.
+Agent Instances and Agent Runs are managed by RFC-0007.
 
 ### 7.3 Agent Composition
 
@@ -762,7 +762,7 @@ Run:
   :input "Research Lisp Machine architecture.")
 ```
 
-The detailed semantics of the run interface follow RFC-0003.
+The detailed semantics of the run interface follow RFC-0007.
 
 ---
 
@@ -852,7 +852,7 @@ However, the following must be distinguished:
 
 Only Tools that are explicitly trusted and do not execute untrusted code can run inside the Lisp Image.
 
-Operations involving Shell, filesystem, browser, container, and external code execution must follow RFC-0006.
+Operations involving Shell, filesystem, browser, container, and external code execution must follow RFC-0012.
 
 Tool Handlers must not bypass the Tool Runtime to call Backends directly.
 
@@ -865,7 +865,7 @@ Tool Handlers must not bypass the Tool Runtime to call Backends directly.
 (validate-tool-input tool arguments)
 ```
 
-Actual invocation must pass authorization checks by the RFC-0006 Security Manager.
+Actual invocation must pass authorization checks by the RFC-0012 Security Manager.
 
 ---
 
@@ -988,9 +988,9 @@ For Conditions that may execute arbitrary code, their trust level must be made e
 
 ### 9.6 Workflow Runtime
 
-Workflow Definitions are executed by the RFC-0005 Orchestration Runtime.
+Workflow Definitions are executed by the RFC-0011 Orchestration Runtime.
 
-RFC-0008 only defines the declaration syntax and compilation interface.
+RFC-0014 only defines the declaration syntax and compilation interface.
 
 The Workflow Runtime must support:
 
@@ -1071,7 +1071,7 @@ Security restrictions follow:
 
 Policy DSL is only a declarative expression of policy.
 
-Final authorization is enforced by the RFC-0006 Security Manager.
+Final authorization is enforced by the RFC-0012 Security Manager.
 
 ### 10.4 Policy Compilation
 
@@ -1087,7 +1087,7 @@ All Policy Evaluation must have auditable results.
 
 ### 11.1 define-plugin
 
-Plugin DSL follows RFC-0004.
+Plugin DSL follows RFC-0008.
 
 ```lisp
 (define-plugin postgres-memory
@@ -1133,7 +1133,7 @@ A Plugin Definition must contain:
 - Configuration Schema.
 - Metadata.
 
-Plugin Lifecycle is still managed by RFC-0004.
+Plugin Lifecycle is still managed by RFC-0008.
 
 The DSL must not initialize plugins during macro expansion.
 
@@ -1220,7 +1220,7 @@ Simply deleting the Plugin Registry Entry cannot be treated as the plugin having
   (:detect-conflicts t))
 ```
 
-All Memory DSLs must remain consistent with the Memory Object Model and Memory API of RFC-0007.
+All Memory DSLs must remain consistent with the Memory Object Model and Memory API of RFC-0013.
 
 ---
 
@@ -1261,7 +1261,7 @@ Execution Profile cannot directly grant execution permission.
 
 It only describes execution environment constraints available for evaluation by the Security Manager.
 
-Final authorization must comply with RFC-0006.
+Final authorization must comply with RFC-0012.
 
 Modifying an Execution Profile to bypass Capability, Approval, or Runtime Policy is forbidden.
 
@@ -1285,7 +1285,7 @@ Modifying an Execution Profile to bypass Capability, Approval, or Runtime Policy
 
 Model DSL only declares model configuration and Provider References.
 
-Provider API, Message IR, Request Normalization, and Stream Event Protocol must follow RFC-0002.
+Provider API, Message IR, Request Normalization, and Stream Event Protocol must follow RFC-0006.
 
 A Model Definition should not directly contain Provider HTTP Client implementations.
 
@@ -1339,13 +1339,13 @@ Supports:
 - `:consensus`
 - `:pipeline`
 
-These strategies are declaration-level orchestration choices; concrete execution is still the responsibility of RFC-0005.
+These strategies are declaration-level orchestration choices; concrete execution is still the responsibility of RFC-0011.
 
 ### 15.3 Memory Isolation
 
 Team DSL does not automatically grant all Agents access to each other's private memory.
 
-Shared memory must be authorized through RFC-0007 Scopes and RFC-0006 Capabilities.
+Shared memory must be authorized through RFC-0013 Scopes and RFC-0012 Capabilities.
 
 ### 15.4 Team Definition Object
 
@@ -2016,7 +2016,7 @@ Before execution, it must pass through:
 4. Compilation in an approved environment.
 5. Runtime Activation Approval.
 
-Actual execution of untrusted code must follow the external isolation principles of RFC-0006.
+Actual execution of untrusted code must follow the external isolation principles of RFC-0012.
 
 ---
 
@@ -2163,7 +2163,7 @@ Must test:
 
 ### 25.6 Acceptance Criteria
 
-The initial implementation of RFC-0008 must at least satisfy:
+The initial implementation of RFC-0014 must at least satisfy:
 
 1. Can use `define-agent` to create an Agent Definition.
 2. Can use `define-tool` to create a Tool Definition.
@@ -2181,8 +2181,8 @@ The initial implementation of RFC-0008 must at least satisfy:
 14. Definition updates support atomic switching.
 15. Active Runs use immutable Definition Snapshots.
 16. Definitions can be inspected and debugged through the REPL.
-17. The DSL can integrate with RFC-0001 through RFC-0007.
-18. Untrusted code cannot bypass RFC-0006 through the DSL.
+17. The DSL can integrate with RFC-0001 through RFC-0013.
+18. Untrusted code cannot bypass RFC-0012 through the DSL.
 19. Security Policies and Capabilities are not allowed to bypass authorization through ordinary DSL updates.
 20. Failed Definition updates can be rolled back.
 
@@ -2467,7 +2467,7 @@ Goal: Further enhance the system's extensibility.
 
 ## 30. Final Design Principles
 
-RFC-0008 ultimately establishes:
+RFC-0014 ultimately establishes:
 
 1. Common Lisp is the primary programming language of AILisp Harness, not a peripheral language used only for writing Agent Prompts.
 2. Agents, Tools, Workflows, Policies, Plugins, Memory, and Execution Profiles are all first-class Lisp definition objects.
@@ -2483,7 +2483,7 @@ RFC-0008 ultimately establishes:
 12. Agent Runs must bind immutable Definition Snapshots.
 13. Live Programming must support validation, atomic activation, and rollback.
 14. MOP is an optional enhancement capability and should not become a mandatory dependency of the initial version.
-15. The DSL cannot bypass the RFC-0006 Security Manager.
+15. The DSL cannot bypass the RFC-0012 Security Manager.
 16. Untrusted code cannot obtain default execution permission in the Lisp Image.
 17. The concrete behavior of Runtime, Agent, Memory, and Execution is still defined by their respective RFCs.
 18. Developers must be able to inspect, debug, and modify the Harness through the REPL.
@@ -2494,9 +2494,9 @@ RFC-0008 ultimately establishes:
 
 ## 31. Future RFC Candidates
 
-After RFC-0008 is completed, the following subsequent designs are recommended:
+After RFC-0014 is completed, the following subsequent designs are recommended:
 
-### RFC-0009: Persistence, Event Sourcing and Runtime Recovery
+### RFC-0015: Persistence, Event Sourcing and Runtime Recovery
 
 Defines:
 
@@ -2511,7 +2511,7 @@ Defines:
 - Idempotency.
 - Distributed State Reconciliation.
 
-### RFC-0010: Lisp Image, Live Programming and Development Environment
+### RFC-0016: Lisp Image, Live Programming and Development Environment
 
 Defines:
 
@@ -2525,7 +2525,7 @@ Defines:
 - Development Console.
 - Production Image Management.
 
-### RFC-0011: Agent Observability and Evaluation
+### RFC-0017: Agent Observability and Evaluation
 
 Defines:
 

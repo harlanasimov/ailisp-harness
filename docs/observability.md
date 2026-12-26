@@ -57,7 +57,7 @@ standalone `ailh-observability` system (`src/observability/`):
 
 ## Provenance records and hooks
 
-RFC-0011 provenance contracts live in `provenance.lisp`:
+RFC-0017 provenance contracts live in `provenance.lisp`:
 
 - `provenance-record` carries `id`, `run-id`, `source-type` (`:agent-definition`,
   `:model-definition`, `:prompt`, `:context-snapshot`, `:memory-item`,
@@ -80,7 +80,7 @@ RFC-0011 provenance contracts live in `provenance.lisp`:
 
 ## Cost records, hooks, and aggregation
 
-RFC-0011 cost/resource accounting lives in `cost.lisp`:
+RFC-0017 cost/resource accounting lives in `cost.lisp`:
 
 - `cost-record` carries `id`, `run-id`, optional `operation-id`, `cost-type`
   (`:model-input`, `:model-output`, `:model-cache`, `:tool`, `:external-api`,

@@ -1,16 +1,16 @@
-# RFC-0017: Agent Identity, Authorization and Trust Management
+# RFC-0023: Agent Identity, Authorization and Trust Management
 
 **Agent Identity, Authorization and Trust Management Specification**
 
 | Attribute | Content |
 |---|---|
-| RFC Number | RFC-0017 |
+| RFC Number | RFC-0023 |
 | Title | Agent Identity, Authorization and Trust Management |
 | Status | Draft |
 | Version | 0.1.0 |
 | Created Date | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
-| Dependencies | RFC-0001 - RFC-0016 |
+| Dependencies | RFC-0001 - RFC-0022 |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 | Core Modules | Identity, Authorization, Trust, Tenant, Delegation, Governance |
 
@@ -58,7 +58,7 @@ An Agent cannot declare its own identity, create permissions, elevate its trust 
 
 ## 2.1 Problems Faced by Existing Agent Architectures
 
-RFC-0001 - RFC-0016 have established infrastructure including Agent Runtime, Tools, Plugins, Memory, Workflow, Execution, Skills, and the Marketplace.
+RFC-0001 - RFC-0022 have established infrastructure including Agent Runtime, Tools, Plugins, Memory, Workflow, Execution, Skills, and the Marketplace.
 
 However, these modules require a unified security subject system.
 
@@ -158,15 +158,15 @@ Establish a unified Identity and Trust Plane:
 
 This RFC does not redefine:
 
-- Agent Loop and Agent lifecycle: RFC-0003.
-- Plugin installation and lifecycle: RFC-0004.
-- Multi-Agent orchestration and collaboration protocols: RFC-0005.
-- Execution Sandbox and execution isolation: RFC-0006.
-- Memory data model: RFC-0007.
-- Definition DSL: RFC-0008.
-- Persistence and event recovery: RFC-0009.
-- Workflow execution semantics: RFC-0015.
-- Skill and Tool Marketplace: RFC-0016.
+- Agent Loop and Agent lifecycle: RFC-0007.
+- Plugin installation and lifecycle: RFC-0008.
+- Multi-Agent orchestration and collaboration protocols: RFC-0011.
+- Execution Sandbox and execution isolation: RFC-0012.
+- Memory data model: RFC-0013.
+- Definition DSL: RFC-0014.
+- Persistence and event recovery: RFC-0015.
+- Workflow execution semantics: RFC-0021.
+- Skill and Tool Marketplace: RFC-0022.
 
 This RFC provides these modules with unified identity, authorization, trust, and tenant governance interfaces.
 
@@ -357,7 +357,7 @@ Every identity verification, authorization decision, permission delegation, cros
 
 # 5. Architecture
 
-Under the All-Plugin Architecture (RFC-0004), identity,
+Under the All-Plugin Architecture (RFC-0008), identity,
 authorization, trust, tenant, delegation, and governance capabilities are
 provided by built-in core plugins and protected service contracts, principally
 `:core/security-manager` (security, policy, approval, capability, and audit
@@ -1602,9 +1602,9 @@ The Agent Registry should distinguish:
 
 ## 13.5 Agent Handoff
 
-RFC-0005 defines Agent Handoff and collaboration mechanisms.
+RFC-0011 defines Agent Handoff and collaboration mechanisms.
 
-RFC-0017 is responsible for verifying the security conditions of Handoff.
+RFC-0023 is responsible for verifying the security conditions of Handoff.
 
 Handoff must complete the following:
 
@@ -2074,7 +2074,7 @@ It is responsible for verification and authorization and for providing a verifie
 
 ## 18.1 Design
 
-This RFC extends the Agent DSL from RFC-0008.
+This RFC extends the Agent DSL from RFC-0014.
 
 Additions:
 
@@ -2212,11 +2212,11 @@ The DSL is responsible only for definitions and static validation; it does not d
 ## 19.1 RFC-0001 Architecture
 
 Add the Identity and Trust Plane as service contracts provided by built-in
-core plugins in the All-Plugin tree (RFC-0004).
+core plugins in the All-Plugin tree (RFC-0008).
 
 Runtime Context must carry a verified Principal Context and Tenant Context.
 
-## 19.2 RFC-0003 Agent Runtime
+## 19.2 RFC-0007 Agent Runtime
 
 Every Agent Run must be bound to:
 
@@ -2231,7 +2231,7 @@ Every Agent Run must be bound to:
 
 The Agent Loop must perform an authorization check before every Tool Invocation.
 
-## 19.3 RFC-0004 Plugin
+## 19.3 RFC-0008 Plugin
 
 Plugins must have independent identities.
 
@@ -2239,13 +2239,13 @@ Installing a Plugin does not mean that runtime permissions are automatically gra
 
 A Plugin's Tool Providers and Skills must be registered and authorized separately.
 
-## 19.4 RFC-0005 Multi-Agent
+## 19.4 RFC-0011 Multi-Agent
 
 Agent Handoff must go through the Delegation Manager.
 
 The Multi-Agent Orchestrator is responsible for collaboration scheduling, but it must not expand a child Agent's permissions on its own.
 
-## 19.5 RFC-0006 Execution
+## 19.5 RFC-0012 Execution
 
 The Execution Service must verify:
 
@@ -2258,7 +2258,7 @@ The Execution Service must verify:
 
 Execution Backends must not issue permissions on their own.
 
-## 19.6 RFC-0007 Memory
+## 19.6 RFC-0013 Memory
 
 Memory Access Control must support:
 
@@ -2271,25 +2271,25 @@ Memory Access Control must support:
 
 Memory Retrieval must use the currently valid authorization context.
 
-## 19.7 RFC-0008 DSL
+## 19.7 RFC-0014 DSL
 
 All identity, policy, and delegation DSL forms must be converted into Definition Objects.
 
 Macro expansion must not directly perform permission changes.
 
-## 19.8 RFC-0009 Persistence
+## 19.8 RFC-0015 Persistence
 
 Identity, Capability, Delegation, Trust, and Policy state must be persisted.
 
 The database is the authoritative source of persistent state; Runtime Cache must not be the sole source of authorization truth.
 
-## 19.9 RFC-0010 Lisp Image
+## 19.9 RFC-0016 Lisp Image
 
 After a Lisp Image restarts, identity and policy state must be restored from persistent storage.
 
 Dynamic variables in the Lisp Image must not be relied upon as the sole security boundary.
 
-## 19.10 RFC-0011 Observability
+## 19.10 RFC-0017 Observability
 
 Add identity- and authorization-related Traces:
 
@@ -2313,7 +2313,7 @@ Agent Run
    +---- Tool Invocation
 ```
 
-## 19.11 RFC-0012 Deployment
+## 19.11 RFC-0018 Deployment
 
 Multi-Runtime deployment must support:
 
@@ -2325,23 +2325,23 @@ Multi-Runtime deployment must support:
 - Tenant Isolation
 - Runtime Lease and Epoch
 
-## 19.12 RFC-0014 Testing
+## 19.12 RFC-0020 Testing
 
 All authorization policies must undergo unit tests, integration tests, and security tests.
 
 High-risk policy changes must undergo regression verification.
 
-## 19.13 RFC-0015 Workflow
+## 19.13 RFC-0021 Workflow
 
 Each execution node in a Workflow must use an explicit Principal and Capability Context.
 
 A Workflow must not automatically propagate the creator's permissions to all execution nodes.
 
-## 19.14 RFC-0016 Skills and Tool Discovery
+## 19.14 RFC-0022 Skills and Tool Discovery
 
 Skills and Tools can only declare permission requirements.
 
-Whether a Capability is issued is determined by RFC-0017's Authorization Engine and Capability Manager.
+Whether a Capability is issued is determined by RFC-0023's Authorization Engine and Capability Manager.
 
 The identity and package trust of Marketplace Publishers must also be verified by the Trust Engine.
 
@@ -2791,7 +2791,7 @@ The Workbench should support:
 
 # 25. Testing and Reliability
 
-All tests are included in the unified testing system of RFC-0014.
+All tests are included in the unified testing system of RFC-0020.
 
 ## 25.1 Unit Tests
 
@@ -3070,7 +3070,7 @@ Goal: Security policies can be observed, tested, debugged, and audited.
 
 # 28. Acceptance Criteria
 
-The first implementation of RFC-0017 must pass at least the following acceptance criteria:
+The first implementation of RFC-0023 must pass at least the following acceptance criteria:
 
 | # | Acceptance Criterion |
 |---:|---|
@@ -3246,7 +3246,7 @@ systems.
 
 # 31. Final Architecture
 
-Once RFC-0017 is complete, the security architecture of the Agent Harness will form the following structure:
+Once RFC-0023 is complete, the security architecture of the Agent Harness will form the following structure:
 
 ```text
                        Human Users
@@ -3334,6 +3334,6 @@ Audit
 Revocation / Governance
 ```
 
-**The core achievement of RFC-0017 is not adding an IAM module, but ensuring that every subject, every permission transfer, every cross-Agent call, and every resource access in the entire Agent Harness has a clear identity, authorization source, trust basis, and auditable chain of responsibility.**
+**The core achievement of RFC-0023 is not adding an IAM module, but ensuring that every subject, every permission transfer, every cross-Agent call, and every resource access in the entire Agent Harness has a clear identity, authorization source, trust basis, and auditable chain of responsibility.**
 
-A subsequent RFC can be developed: **RFC-0018: Agent Governance, Human Oversight and Policy Lifecycle Management**, to further unify human approval, policy changes, risk classification, Agent behavior boundaries, and production environment governance.
+A subsequent RFC can be developed: **RFC-0024: Agent Governance, Human Oversight and Policy Lifecycle Management**, to further unify human approval, policy changes, risk classification, Agent behavior boundaries, and production environment governance.

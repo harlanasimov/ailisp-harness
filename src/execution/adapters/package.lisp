@@ -100,8 +100,8 @@
   (:documentation "Advanced execution: persistent terminal/PTY sessions, sandboxed run_code languages, browser/computer-use adapters, and workspace worktrees.
 
 Extension boundary: these concrete execution adapters provide transport and
-execution mechanics only. RFC-0017 identity/tenant/authorization/trust and
-RFC-0018 governance/risk/oversight policies attach through AILH-SECURITY and
+execution mechanics only. RFC-0023 identity/tenant/authorization/trust and
+RFC-0024 governance/risk/oversight policies attach through AILH-SECURITY and
 the tool/execution decision pipeline, never inside adapter or backend code;
 adapters consume the final decision and constraints.")
   (:export

@@ -266,7 +266,7 @@ The runtime SHOULD support recovery from a known valid image followed by control
 
 ## 9. Security and Governance
 
-Live Programming and Runtime Introspection MUST integrate with RFC-0017 and RFC-0018.
+Live Programming and Runtime Introspection MUST integrate with RFC-0023 and RFC-0024.
 
 The implementation MUST support policies controlling:
 
@@ -334,13 +334,13 @@ The implementation is compliant when:
 | RFC | Relationship |
 |---|---|
 | RFC-0000 | Defines Common Lisp engineering standards |
-| RFC-0008 | Defines Lisp-native DSL and runtime declarations |
-| RFC-0017 | Defines Identity, Authorization, and Trust Management |
-| RFC-0018 | Defines Governance and Policy Lifecycle |
-| RFC-0019 | Defines the Minimal Kernel and Runtime Architecture |
-| RFC-0020 | Defines Plugin Lifecycle, Context, Scope, and Effects |
-| RFC-0022 | Defines Plugin Composition, Profiles, and Bundles |
-| RFC-0023 | Defines Agent Execution Runtime and Run Lifecycle |
+| RFC-0014 | Defines Lisp-native DSL and runtime declarations |
+| RFC-0023 | Defines Identity, Authorization, and Trust Management |
+| RFC-0024 | Defines Governance and Policy Lifecycle |
+| RFC-0002 | Defines the Minimal Kernel and Runtime Architecture |
+| RFC-0003 | Defines Plugin Lifecycle, Context, Scope, and Effects |
+| RFC-0005 | Defines Plugin Composition, Profiles, and Bundles |
+| RFC-0009 | Defines Agent Execution Runtime and Run Lifecycle |
 
 This RFC defines image and live-programming contracts. Agent self-modification, autonomous code evolution, and advanced recovery strategies SHOULD be specified separately.
 

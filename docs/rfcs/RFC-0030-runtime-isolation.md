@@ -4,7 +4,7 @@
 - **Status:** Proposed
 - **Category:** Security and Runtime Architecture
 - **Version:** 1.0
-- **Depends On:** RFC-0017, RFC-0018, RFC-0019, RFC-0020, RFC-0022, RFC-0023, RFC-0024, RFC-0026, RFC-0028, RFC-0029
+- **Depends On:** RFC-0023, RFC-0024, RFC-0002, RFC-0003, RFC-0005, RFC-0009, RFC-0010, RFC-0026, RFC-0028, RFC-0029
 
 ## 1. Abstract
 
@@ -111,7 +111,7 @@ A plugin's registration MUST NOT automatically grant access to all runtime servi
 
 Untrusted plugins MUST execute in an appropriate OS-level isolation boundary.
 
-Plugin lifecycle operations MUST follow RFC-0020.
+Plugin lifecycle operations MUST follow RFC-0003.
 
 ## 7. Agent and Tenant Isolation
 
@@ -306,13 +306,13 @@ An implementation conforms to this RFC when:
 
 ## 15. Relationship to Other RFCs
 
-- **RFC-0017:** Defines Identity, Authorization, and Trust Management.
-- **RFC-0018:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
-- **RFC-0019:** Defines the Minimal Kernel and Runtime Architecture.
-- **RFC-0020:** Defines Plugin Lifecycle, Context, Scope, and Effects.
-- **RFC-0022:** Defines Plugin Composition, Profiles, and Bundles.
-- **RFC-0023:** Defines Agent Execution Runtime and Run Lifecycle.
-- **RFC-0024:** Defines Session, Workspace, Task, and Artifact.
+- **RFC-0023:** Defines Identity, Authorization, and Trust Management.
+- **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
+- **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
+- **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
+- **RFC-0005:** Defines Plugin Composition, Profiles, and Bundles.
+- **RFC-0009:** Defines Agent Execution Runtime and Run Lifecycle.
+- **RFC-0010:** Defines Session, Workspace, Task, and Artifact.
 - **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
 - **RFC-0028:** Defines Execution Checkpoint, Undo, and Recovery.
 - **RFC-0029:** Defines Capability Discovery and Runtime Composition.

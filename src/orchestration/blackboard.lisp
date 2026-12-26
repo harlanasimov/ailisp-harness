@@ -1,6 +1,6 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 versioned blackboard operations
+;;; RFC-0011 versioned blackboard operations
 
 (defclass blackboard ()
   ((id :initarg :id :reader blackboard-id)
@@ -15,7 +15,7 @@
    (target :initarg :target :initform nil :accessor %blackboard-target)
    (lock :initform (make-lock :name "blackboard")
          :reader %blackboard-lock))
-  (:documentation "Thread-safe versioned shared workspace for RFC-0005 blackboard collaboration."))
+  (:documentation "Thread-safe versioned shared workspace for RFC-0011 blackboard collaboration."))
 
 (defun make-blackboard (&key id (default-access-policy :group) metadata
                              target log handle)

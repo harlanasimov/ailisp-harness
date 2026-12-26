@@ -6,7 +6,7 @@
   '(:agent-definition :model-definition :prompt :context-snapshot :memory-item
     :tool-definition :tool-result :execution-result :external-document
     :human-input :evaluation-record)
-  "Recognized execution provenance source types from RFC-0011.")
+  "Recognized execution provenance source types from RFC-0017.")
 
 (defclass provenance-record ()
   ((id :initarg :id :reader provenance-record-id)
@@ -25,7 +25,7 @@
               :reader provenance-record-timestamp)
    (metadata :initarg :metadata :initform nil
              :reader %provenance-record-metadata))
-  (:documentation "Immutable RFC-0011 execution provenance record.
+  (:documentation "Immutable RFC-0017 execution provenance record.
 
 Provenance records link a run to the definitions, context snapshots, tool
 results, external documents, and human/evaluation inputs that influenced it."))

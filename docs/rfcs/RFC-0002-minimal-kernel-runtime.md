@@ -1,8 +1,8 @@
-# RFC-0019: Minimal Kernel and Runtime Architecture
+# RFC-0002: Minimal Kernel and Runtime Architecture
 
 | Field | Value |
 |---|---|
-| RFC | 0019 |
+| RFC | 0002 |
 | Title | Minimal Kernel and Runtime Architecture |
 | Status | Proposed |
 | Category | Core Architecture |
@@ -395,12 +395,12 @@ The implementation is considered compliant when:
 | RFC | Relationship |
 |---|---|
 | RFC-0000 | Engineering standards and implementation conventions |
-| RFC-0008 | Lisp-native DSL built on Runtime contracts |
-| RFC-0016 | Skills, tools, discovery, and capability registration |
-| RFC-0017 | Identity, authorization, and trust enforcement |
-| RFC-0018 | Governance, human oversight, and policy lifecycle |
-| RFC-0020 | Plugin lifecycle and extension architecture |
-| RFC-0021 | Service Registry and Event System |
+| RFC-0014 | Lisp-native DSL built on Runtime contracts |
+| RFC-0022 | Skills, tools, discovery, and capability registration |
+| RFC-0023 | Identity, authorization, and trust enforcement |
+| RFC-0024 | Governance, human oversight, and policy lifecycle |
+| RFC-0003 | Plugin lifecycle and extension architecture |
+| RFC-0004 | Service Registry and Event System |
 
 This RFC defines foundational contracts only. Detailed plugin packaging, dependency resolution, service semantics, event delivery guarantees, and scheduling strategies SHOULD be specified in their respective RFCs.
 

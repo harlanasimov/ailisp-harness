@@ -1,6 +1,6 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 agent group lifecycle and coordination
+;;; RFC-0011 agent group lifecycle and coordination
 
 (defclass agent-group ()
   ((id :initarg :id :reader agent-group-id)
@@ -18,7 +18,7 @@
    (target :initarg :target :initform nil :reader %agent-group-target)
    (lock :initform (make-lock :name "agent-group")
          :reader %agent-group-lock))
-  (:documentation "RFC-0005 agent group with explicit membership, strategy, policy, and lifecycle."))
+  (:documentation "RFC-0011 agent group with explicit membership, strategy, policy, and lifecycle."))
 
 (defun %agent-group-normalize-member (agent)
   (cond
@@ -426,7 +426,7 @@
     group))
 
 (defun transition-agent-group (group target-state &key reason)
-  "Transition GROUP to TARGET-STATE using the explicit RFC-0005 lifecycle table."
+  "Transition GROUP to TARGET-STATE using the explicit RFC-0011 lifecycle table."
   (check-type group agent-group)
   (unless (member target-state +agent-group-states+ :test #'eq)
     (%agent-group-invalid

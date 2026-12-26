@@ -1,8 +1,8 @@
-# RFC-0023: Agent Execution Runtime and Run Lifecycle
+# RFC-0009: Agent Execution Runtime and Run Lifecycle
 
 | Field | Value |
 |---|---|
-| RFC | 0023 |
+| RFC | 0009 |
 | Title | Agent Execution Runtime and Run Lifecycle |
 | Status | Proposed |
 | Category | Agent Runtime |
@@ -282,7 +282,7 @@ Tool invocations MUST be independently identifiable and traceable to their paren
 
 ## 12. Events and Observability
 
-The Agent Runtime MUST integrate with the Event System defined in RFC-0021.
+The Agent Runtime MUST integrate with the Event System defined in RFC-0004.
 
 It SHOULD publish lifecycle events including:
 
@@ -344,7 +344,7 @@ The implementation SHOULD expose stable interfaces with the following conceptual
 
 These names define conceptual interfaces, not mandatory function signatures.
 
-The implementation SHOULD support declarative Agent and Agent Loop definitions through the Lisp-native DSL defined in RFC-0008.
+The implementation SHOULD support declarative Agent and Agent Loop definitions through the Lisp-native DSL defined in RFC-0014.
 
 Agent execution MUST remain separate from Agent definition and registration.
 
@@ -367,14 +367,14 @@ The implementation is compliant when:
 
 | RFC | Relationship |
 |---|---|
-| RFC-0008 | Defines Agent and execution-related Lisp DSL |
-| RFC-0016 | Defines Skills, Tools, and Capability Discovery |
-| RFC-0017 | Defines Agent Identity and Authorization |
-| RFC-0018 | Defines Governance and Human Oversight |
-| RFC-0019 | Defines the Minimal Kernel and Runtime Architecture |
-| RFC-0020 | Defines Plugin Lifecycle, Context, Scope, and Effects |
-| RFC-0021 | Defines Service Registry and Event System |
-| RFC-0022 | Defines Plugin Composition, Profiles, and Bundles |
+| RFC-0014 | Defines Agent and execution-related Lisp DSL |
+| RFC-0022 | Defines Skills, Tools, and Capability Discovery |
+| RFC-0023 | Defines Agent Identity and Authorization |
+| RFC-0024 | Defines Governance and Human Oversight |
+| RFC-0002 | Defines the Minimal Kernel and Runtime Architecture |
+| RFC-0003 | Defines Plugin Lifecycle, Context, Scope, and Effects |
+| RFC-0004 | Defines Service Registry and Event System |
+| RFC-0005 | Defines Plugin Composition, Profiles, and Bundles |
 
 This RFC defines Agent execution and Run lifecycle contracts. Session management, workspace management, task coordination, and artifact management SHOULD be specified separately.
 

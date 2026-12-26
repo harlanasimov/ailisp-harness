@@ -154,8 +154,8 @@
 Ordering: optional capability validation and optional identity/tenant/trust
 inputs prepared by callers -> SECURITY-MANAGER policy authorization -> ordered
 SECURITY-GOVERNANCE-HOOK evaluation -> SECURITY-APPROVAL-HOOK resolution ->
-merged obligations and correlated audit. RFC-0017 layers attach before/within
-request, capability, and policy inputs; RFC-0018 layers attach through
+merged obligations and correlated audit. RFC-0023 layers attach before/within
+request, capability, and policy inputs; RFC-0024 layers attach through
 governance/approval hooks and audit sinks. Authorization and governance remain
 separate decisions, and execution adapters receive only the final result."))
 
@@ -678,7 +678,7 @@ to :REQUIRE-APPROVAL (for example workflow approval gates). Capability
 validation errors retain their structured conditions; approval hook
 errors/timeouts and governance failures fail closed.
 
-RFC-0017 identity/tenant/trust providers and RFC-0018 governance/oversight
+RFC-0023 identity/tenant/trust providers and RFC-0024 governance/oversight
 systems must attach through request/capability inputs, policy callbacks,
 governance hooks, approval hooks, or audit sinks around this entry; they must
 not bypass it or add policy evaluation inside execution adapters or backends."))

@@ -198,7 +198,7 @@ NIL PROFILE means no profile-level restriction."
    :audit-policy '(:level :elevated)))
 
 (defun make-container-sandbox-execution-profile ()
-  "Return a container-sandbox execution profile (RFC-0006 L3)."
+  "Return a container-sandbox execution profile (RFC-0012 L3)."
   (make-execution-profile
    :id :container-sandbox
    :name "Container sandbox execution profile"
@@ -216,7 +216,7 @@ NIL PROFILE means no profile-level restriction."
    :audit-policy '(:level :elevated)))
 
 (defun make-remote-worker-execution-profile ()
-  "Return a remote-worker execution profile (RFC-0006 L5)."
+  "Return a remote-worker execution profile (RFC-0012 L5)."
   (make-execution-profile
    :id :remote-worker
    :name "Remote worker execution profile"

@@ -21,10 +21,11 @@ Context is a core plugin service, while Session is the sole business persistence
 core: durable messages, turns, tool calls, trace/history, recovery,
 projections, fork/export/replay, and fixtures. Cross-session memory, long-term
 project management, and personal knowledge bases are intentionally deferred to
-later RFCs (for example RFC-0007).
+later RFCs (for example RFC-0013).
 
-The capabilities of RFC-0001 through RFC-0006 are implemented with documented
-partial and deferred areas.
+RFC-0001 through RFC-0012 form the implemented baseline with documented partial
+and deferred areas; later RFCs are tracked by completion status in the
+[Roadmap](docs/roadmap.md).
 
 ## Highlights
 

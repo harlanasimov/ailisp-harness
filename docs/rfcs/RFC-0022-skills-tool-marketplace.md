@@ -1,4 +1,4 @@
-# RFC-0016: Agent Skills, Tool Discovery and Capability Marketplace
+# RFC-0022: Agent Skills, Tool Discovery and Capability Marketplace
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -9,7 +9,7 @@
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001 – RFC-0015
+- **Dependencies**: RFC-0001 – RFC-0021
 
 ---
 
@@ -156,7 +156,7 @@ These capabilities cannot be accomplished solely by relying on ASDF or manually 
 
 ## 3.1 Goals
 
-RFC-0016 must implement:
+RFC-0022 must implement:
 
 1. A unified Skill Definition Model.
 2. A unified Tool Definition Model.
@@ -183,11 +183,11 @@ RFC-0016 must implement:
 
 This RFC is not responsible for:
 
-- Replacing the Security Manager of RFC-0006.
-- Replacing the Plugin Lifecycle of RFC-0004.
-- Replacing the Definition Registry of RFC-0008.
-- Replacing the Workflow Engine of RFC-0015.
-- Replacing the Agent Runtime of RFC-0003.
+- Replacing the Security Manager of RFC-0012.
+- Replacing the Plugin Lifecycle of RFC-0008.
+- Replacing the Definition Registry of RFC-0014.
+- Replacing the Workflow Engine of RFC-0021.
+- Replacing the Agent Runtime of RFC-0007.
 - Providing a complete code sandbox.
 - Guaranteeing that the content of third-party Skills is absolutely trustworthy.
 - Guaranteeing that Tool Providers are always online.
@@ -300,7 +300,7 @@ Capability:
     - expires-at: ...
 ```
 
-Capability must follow RFC-0006.
+Capability must follow RFC-0012.
 
 Skills and Tools may declare required permissions, but must not grant permissions themselves.
 
@@ -405,7 +405,7 @@ The Marketplace is not responsible for:
 
 # 5. Architecture
 
-Under the All-Plugin Architecture (RFC-0004), skill registry, tool
+Under the All-Plugin Architecture (RFC-0008), skill registry, tool
 registry/executor, built-in tools, and MCP/LSP integrations are built-in core
 plugin services (`:core/skills`, `:core/tool-registry`, `:core/tool-executor`,
 `:core/builtin-tools`, `:core/mcp`, `:core/lsp`). The Marketplace, remote
@@ -413,7 +413,7 @@ providers, and installed skill/tool packages are extension plugins or
 distribution packages composing through the same kernel lifecycle. In this
 RFC, "Capability Registry" refers to capability/catalog metadata managed by
 skill/tool contracts and authorization capabilities owned by
-`:core/security-manager` (RFC-0006/RFC-0017); it is not a general runtime
+`:core/security-manager` (RFC-0012/RFC-0023); it is not a general runtime
 capability registry.
 
 ## 5.1 Architecture Overview
@@ -556,7 +556,7 @@ The Marketplace is a capability distribution entry point, not a necessary depend
     :reader skill-metadata)))
 ```
 
-Skill Definition should follow the Definition Model and Versioning of RFC-0008.
+Skill Definition should follow the Definition Model and Versioning of RFC-0014.
 
 ## 6.2 Skill Metadata
 
@@ -603,7 +603,7 @@ quality:
   test-suite: web-research-tests
 ```
 
-This YAML only represents the logical structure. The formal Package Manifest must use the normalized data model defined by RFC-0016.
+This YAML only represents the logical structure. The formal Package Manifest must use the normalized data model defined by RFC-0022.
 
 ## 6.3 Skill Categories
 
@@ -640,7 +640,7 @@ Performs concrete operations through Tools.
 
 ### Workflow-backed Skill
 
-References one or more RFC-0015 Workflows.
+References one or more RFC-0021 Workflows.
 
 ### Composite Skill
 
@@ -650,7 +650,7 @@ Composes other Skills, Tools, and Workflows.
 
 Contains executable code or external programs.
 
-Executable Skills must follow the isolation and execution requirements of RFC-0006.
+Executable Skills must follow the isolation and execution requirements of RFC-0012.
 
 ### Adaptive Skill
 
@@ -825,7 +825,7 @@ Recommended:
 | `:destructive` | May cause irreversible data loss |
 | `:administrative` | Modifies system or account administrative state |
 
-Classification is risk metadata and does not replace the Policy Evaluation of RFC-0006.
+Classification is risk metadata and does not replace the Policy Evaluation of RFC-0012.
 
 ## 8.4 Idempotency Classification
 
@@ -906,9 +906,9 @@ Multiple discovery sources should be supported:
 | Source | Description |
 |---|---|
 | Native Registry | Local Lisp Tools |
-| Plugin Registry | RFC-0004 Plugins |
+| Plugin Registry | RFC-0008 Plugins |
 | MCP Registry | MCP Server Tools |
-| Remote Worker Registry | RFC-0012 Workers |
+| Remote Worker Registry | RFC-0018 Workers |
 | HTTP Catalog | External API Catalogs |
 | Marketplace | Published Tool Packages |
 | User Workspace | User-private Tools |
@@ -1091,7 +1091,7 @@ Combines Metadata, Lexical, and Semantic Retrieval.
 
 Filters candidate Skills based on Agent Role, Workflow Step, Task Context, and historical execution outcomes.
 
-Semantic retrieval and hybrid retrieval may use the Memory Retrieval infrastructure of RFC-0007, but the Skill Registry must maintain an independent authoritative data model.
+Semantic retrieval and hybrid retrieval may use the Memory Retrieval infrastructure of RFC-0013, but the Skill Registry must maintain an independent authoritative data model.
 
 ## 10.3 Skill Selection
 
@@ -1278,7 +1278,7 @@ technical-research
        +---- invokes ------> research-workflow
 ```
 
-The Capability Graph is a dependency and relationship model and should not replace the general Knowledge Graph of RFC-0007.
+The Capability Graph is a dependency and relationship model and should not replace the general Knowledge Graph of RFC-0013.
 
 ## 11.5 Composition Output
 
@@ -1302,7 +1302,7 @@ Composition results must preserve the version and content Hash.
 
 This RFC does not create a second authorization system.
 
-RFC-0006 is the sole security authorization specification.
+RFC-0012 is the sole security authorization specification.
 
 Skills, Tools, and Bundles may only declare permission requirements; they cannot create authorization on their own.
 
@@ -1388,7 +1388,7 @@ At execution time, the minimum permission should be determined again based on th
 
 ## 12.6 Capability Delegation
 
-When an Agent delegates a Skill or Tool to a child Agent, permissions follow RFC-0006:
+When an Agent delegates a Skill or Tool to a child Agent, permissions follow RFC-0012:
 
 ```text
 Child Capability
@@ -1440,7 +1440,7 @@ When a Capability is revoked:
 
 - New Tool Invocations must re-check permissions.
 - Queued operations that have not yet executed must be re-authorized.
-- Operations currently executing are handled according to the cancellation and recovery rules of RFC-0006.
+- Operations currently executing are handled according to the cancellation and recovery rules of RFC-0012.
 - Completed operations retain audit records.
 - Long-running Workflows must re-check permissions.
 - Relying solely on the permission snapshot taken at startup is not allowed.
@@ -2267,7 +2267,7 @@ The signature should bind the Package Content Hash and the Manifest.
 
 ## 19.4 Executable Skill Security
 
-Executable Skills must follow RFC-0006.
+Executable Skills must follow RFC-0012.
 
 Arbitrary Lisp Code in a third-party Skill is prohibited from being loaded directly into the production Lisp Image.
 
@@ -2394,11 +2394,11 @@ Recommended metrics:
 
 ## 20.3 Evaluation Integration
 
-RFC-0011 is responsible for the Evaluation Framework.
+RFC-0017 is responsible for the Evaluation Framework.
 
-RFC-0014 is responsible for testing and reliability verification.
+RFC-0020 is responsible for testing and reliability verification.
 
-RFC-0016 is responsible for associating these results with Skill/Tool/Package Versions.
+RFC-0022 is responsible for associating these results with Skill/Tool/Package Versions.
 
 Every quality report must be bound to a specific version and content Hash.
 
@@ -2422,7 +2422,7 @@ Quality, identity, integrity, and security review must be presented as independe
 
 ## 21.1 Design Principles
 
-The Skill and Tool DSLs must follow RFC-0008:
+The Skill and Tool DSLs must follow RFC-0014:
 
 - Macro Expansion only builds Definitions.
 - Does not perform external operations.
@@ -2849,7 +2849,7 @@ capability_evaluation_references
 
 ## 24.3 Event Integration
 
-Published through the RFC-0009 Event Log and Outbox:
+Published through the RFC-0015 Event Log and Outbox:
 
 ```text
 skill.registered
@@ -2898,7 +2898,7 @@ Sensitive configuration and Secrets must not enter event Payloads.
 
 ## 25.1 Agent Definition
 
-The Agent Definition of RFC-0003 may declare:
+The Agent Definition of RFC-0007 may declare:
 
 - Required Skills.
 - Optional Skills.
@@ -2976,7 +2976,7 @@ It is generated dynamically.
 
 ## 26.1 Workflow Step References
 
-An RFC-0015 Workflow Step may reference Skills, Tools, or Capability Bundles.
+An RFC-0021 Workflow Step may reference Skills, Tools, or Capability Bundles.
 
 For example:
 
@@ -3034,7 +3034,7 @@ Dynamic discovery must not directly turn candidate Tools into authorized executi
 
 ## 26.4 Plan Integration
 
-The RFC-0015 Planner may recommend Skills and Tools according to task needs.
+The RFC-0021 Planner may recommend Skills and Tools according to task needs.
 
 The Planner's output must include:
 
@@ -3051,7 +3051,7 @@ The Plan Validator must validate these references.
 
 # 27. Developer Workbench Integration
 
-The RFC-0013 Workbench should provide a unified capability management interface.
+The RFC-0019 Workbench should provide a unified capability management interface.
 
 ## 27.1 Skill Explorer
 
@@ -3163,7 +3163,7 @@ CLI commands must call the same Package Manager and Security APIs and must not d
 
 # 28. Testing and Quality Assurance
 
-The test system of RFC-0016 must integrate with RFC-0014.
+The test system of RFC-0022 must integrate with RFC-0020.
 
 ## 28.1 Skill Tests
 
@@ -3252,7 +3252,7 @@ When Skills, Tools, and Packages are updated, the following must be checked:
 - Dependency Regression.
 - Runtime Compatibility Regression.
 
-Updates to critical Packages in production environments should pass the RFC-0014 Quality Gate.
+Updates to critical Packages in production environments should pass the RFC-0020 Quality Gate.
 
 ---
 
@@ -3353,7 +3353,7 @@ Implement:
 - Marketplace Browser.
 - Package Manager UI.
 - Discovery Evaluation.
-- RFC-0014 Quality Gate.
+- RFC-0020 Quality Gate.
 
 Goal: deliver visual capability management and quality verification.
 
@@ -3375,12 +3375,12 @@ Goal: form a scalable Agent Capability Ecosystem.
 
 # 30. Acceptance Criteria
 
-Once RFC-0016 is implemented, at least the following must be satisfied:
+Once RFC-0022 is implemented, at least the following must be satisfied:
 
 1. Provide a unified Skill Definition Model.
 2. Provide a unified Tool Definition Model.
 3. Skills and Tools have independent versions.
-4. Definitions follow RFC-0008.
+4. Definitions follow RFC-0014.
 5. Support Skill Registry.
 6. Support Tool Registry.
 7. Support Native Tool Provider.
@@ -3422,8 +3422,8 @@ Once RFC-0016 is implemented, at least the following must be satisfied:
 43. Support Local Marketplace.
 44. Support Private Marketplace.
 45. Support Quality Metadata.
-46. Support RFC-0011 Evaluation Integration.
-47. Support RFC-0014 Testing Integration.
+46. Support RFC-0017 Evaluation Integration.
+47. Support RFC-0020 Testing Integration.
 48. Support Agent Runtime Integration.
 49. Support Workflow Integration.
 50. Support Workbench Capability Management.
@@ -3440,26 +3440,26 @@ Once RFC-0016 is implemented, at least the following must be satisfied:
 | RFC | Integration |
 |---|---|
 | RFC-0001 | Runtime, Plugin, Service Architecture |
-| RFC-0002 | Model Gateway, Tool Calling Protocol |
-| RFC-0003 | Agent Runtime, Context Assembly, Tool Invocation |
-| RFC-0004 | Plugin Packaging, Provider Lifecycle |
-| RFC-0005 | Multi-Agent Capability Sharing and Delegation |
-| RFC-0006 | Capability Authorization, Execution Security, Trust Boundaries |
-| RFC-0007 | Skill Semantic Retrieval, Knowledge, Memory |
-| RFC-0008 | Skill/Tool/Bundle Definition, DSL, Versioning |
-| RFC-0009 | Package State, Installation Events, Audit, Recovery |
-| RFC-0010 | Live Programming, ASDF Loading, Runtime Update |
-| RFC-0011 | Skill/Tool Evaluation, Quality Metrics |
-| RFC-0012 | Provider Deployment, Worker Discovery, Operations |
-| RFC-0013 | Skill Explorer, Tool Explorer, Marketplace Workbench |
-| RFC-0014 | Package Tests, Contract Tests, Security Tests |
-| RFC-0015 | Workflow References, Dynamic Planning, Activity Binding |
+| RFC-0006 | Model Gateway, Tool Calling Protocol |
+| RFC-0007 | Agent Runtime, Context Assembly, Tool Invocation |
+| RFC-0008 | Plugin Packaging, Provider Lifecycle |
+| RFC-0011 | Multi-Agent Capability Sharing and Delegation |
+| RFC-0012 | Capability Authorization, Execution Security, Trust Boundaries |
+| RFC-0013 | Skill Semantic Retrieval, Knowledge, Memory |
+| RFC-0014 | Skill/Tool/Bundle Definition, DSL, Versioning |
+| RFC-0015 | Package State, Installation Events, Audit, Recovery |
+| RFC-0016 | Live Programming, ASDF Loading, Runtime Update |
+| RFC-0017 | Skill/Tool Evaluation, Quality Metrics |
+| RFC-0018 | Provider Deployment, Worker Discovery, Operations |
+| RFC-0019 | Skill Explorer, Tool Explorer, Marketplace Workbench |
+| RFC-0020 | Package Tests, Contract Tests, Security Tests |
+| RFC-0021 | Workflow References, Dynamic Planning, Activity Binding |
 
 ---
 
 # 32. Final Architectural Decisions
 
-RFC-0016 finalizes the following architectural decisions:
+RFC-0022 finalizes the following architectural decisions:
 
 1. **Skill First-class Object**: A Skill is independent, versionable, reusable task knowledge and execution specification.
 2. **Tool First-class Object**: A Tool is an independent operation interface with an explicit Contract.
@@ -3475,11 +3475,11 @@ RFC-0016 finalizes the following architectural decisions:
 12. **Marketplace Separation**: The Marketplace does not assume runtime authorization responsibilities.
 13. **Supply-chain Security**: Packages must undergo integrity, signature, dependency, and compatibility verification.
 14. **Untrusted Skill Instructions**: Skill instructions must not override system security policy.
-15. **Executable Isolation**: Third-party executable code must follow RFC-0006.
+15. **Executable Isolation**: Third-party executable code must follow RFC-0012.
 16. **Dynamic Discovery**: Agents may dynamically discover capabilities based on the task, but must not automatically install or authorize arbitrary capabilities.
 17. **Version-bound Execution**: Agent Runs and Workflows must bind explicit Skill, Tool Contract, and Bundle versions.
-18. **Quality Evidence**: Capability quality provides traceable evidence through RFC-0011 and RFC-0014.
-19. **Workbench Integration**: Capability discovery, composition, installation, debugging, and auditing all enter RFC-0013 uniformly.
+18. **Quality Evidence**: Capability quality provides traceable evidence through RFC-0017 and RFC-0020.
+19. **Workbench Integration**: Capability discovery, composition, installation, debugging, and auditing all enter RFC-0019 uniformly.
 20. **Built-in Core Plugin First**: The initial implementation is provided as built-in skills/tools core plugins in the service-driven All-Plugin tree; the Marketplace and remote Providers are extension plugins deployed independently on demand.
 21. **All-Plugin Composition**: Skills, tools, providers, MCP/LSP integrations, and Marketplace components compose through the bootstrap host, kernel plugin lifecycle, and versioned service contracts; profiles select active rows and missing required services fail closed.
 
@@ -3487,7 +3487,7 @@ RFC-0016 finalizes the following architectural decisions:
 
 # 33. Conclusion
 
-RFC-0016 establishes a unified Agent Capability Management System for AILisp Harness.
+RFC-0022 establishes a unified Agent Capability Management System for AILisp Harness.
 
 The overall capability system forms the following structure:
 

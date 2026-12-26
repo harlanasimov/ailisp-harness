@@ -4,7 +4,7 @@
 - **Status:** Proposed
 - **Category:** Lisp Runtime and Governance
 - **Version:** 1.0
-- **Depends On:** RFC-0019, RFC-0020, RFC-0017, RFC-0018, RFC-0023, RFC-0025
+- **Depends On:** RFC-0002, RFC-0003, RFC-0023, RFC-0024, RFC-0009, RFC-0025
 
 ## 1. Abstract
 
@@ -211,7 +211,7 @@ If recovery cannot establish a known-good state, the runtime MUST enter a contro
 
 ## 10. Security and Governance
 
-Self-modification MUST integrate with RFC-0017 and RFC-0018.
+Self-modification MUST integrate with RFC-0023 and RFC-0024.
 
 The following operations MUST be governed:
 
@@ -299,11 +299,11 @@ An implementation conforms to this RFC when:
 
 ## 14. Relationship to Other RFCs
 
-- **RFC-0019:** Defines the Minimal Kernel and Runtime Architecture.
-- **RFC-0020:** Defines Plugin Lifecycle, Context, Scope, and Effects.
-- **RFC-0017:** Defines Identity, Authorization, and Trust Management.
-- **RFC-0018:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
-- **RFC-0023:** Defines Agent Execution Runtime and Run Lifecycle.
+- **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
+- **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
+- **RFC-0023:** Defines Identity, Authorization, and Trust Management.
+- **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
+- **RFC-0009:** Defines Agent Execution Runtime and Run Lifecycle.
 - **RFC-0025:** Defines Lisp Image, Live Programming, and Runtime Introspection.
 
 This RFC builds upon RFC-0025 by defining how runtime evolution is validated, authorized, deployed, and recovered.

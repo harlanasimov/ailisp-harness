@@ -130,7 +130,7 @@
                                              reason)
   "Compare-and-set update TASK-ID using EXPECTED-REVISION and return the new record.
 
-When STATUS changes, the RFC-0003 task transition table is enforced. Completed
+When STATUS changes, the RFC-0007 task transition table is enforced. Completed
 RFC tasks require a TASK-RESULT; failed tasks require a structured error."
   (check-type store task-store)
   (let* ((records (%project-task-records (task-store-log store)))

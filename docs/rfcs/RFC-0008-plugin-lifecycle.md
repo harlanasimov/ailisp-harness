@@ -1,4 +1,4 @@
-# RFC-0004: Plugin Packaging and Lifecycle
+# RFC-0008: Plugin Packaging and Lifecycle
 
 - **Status:** Draft
 - **Version:** 0.1.0
@@ -7,7 +7,7 @@
 - **Persistence:** PostgreSQL
 - **Primary Object Model:** CLOS
 - **Package Management:** ASDF + AILisp Harness Plugin Registry
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0007
 
 ---
 
@@ -189,14 +189,14 @@ The following are defined by other RFCs:
 | Subsystem | Specification |
 |---|---|
 | Runtime Context and overall lifecycle | RFC-0001 |
-| Model Gateway and Provider Protocol | RFC-0002 |
-| Agent Runtime and Context Management | RFC-0003 |
+| Model Gateway and Provider Protocol | RFC-0006 |
+| Agent Runtime and Context Management | RFC-0007 |
 | Detailed execution protocol for Tool Runtime | Subsequent Tool Runtime specification |
-| Memory data model and retrieval strategy | RFC-0007 |
-| DSL and macro system | RFC-0008 |
-| Persistence and Crash Recovery | RFC-0009 |
-| Live Programming and Image Management | RFC-0010 |
-| Execution Backend security isolation | RFC-0006 |
+| Memory data model and retrieval strategy | RFC-0013 |
+| DSL and macro system | RFC-0014 |
+| Persistence and Crash Recovery | RFC-0015 |
+| Live Programming and Image Management | RFC-0016 |
+| Execution Backend security isolation | RFC-0012 |
 
 This RFC defines how these subsystems are installed and run as plugins; it does not redefine their internal business protocols.
 
@@ -935,7 +935,7 @@ Bootstrap Host + kernel/platform/foundation/protocol libraries (non-plugin)
     |        +---- :core/mcp
     |        +---- custom tool plugins
     |
-    +---- memory-core (built-in core plugin, RFC-0007)
+    +---- memory-core (built-in core plugin, RFC-0013)
     |        |
     |        +---- memory provider plugins
     |
@@ -1132,13 +1132,13 @@ For example:
 
 | Service | Contract |
 |---|---|
-| Model Gateway | RFC-0002 |
-| Agent Runtime | RFC-0003 |
+| Model Gateway | RFC-0006 |
+| Agent Runtime | RFC-0007 |
 | Tool Runtime | Tool Runtime Protocol |
-| Memory | RFC-0007 |
-| Execution Backend | RFC-0006 |
+| Memory | RFC-0013 |
+| Execution Backend | RFC-0012 |
 | Event Bus | RFC-0001 |
-| Persistence | RFC-0009 |
+| Persistence | RFC-0015 |
 
 Service Contracts are separate from plugin implementations.
 
@@ -1201,7 +1201,7 @@ This may be extended in the future to:
 - Cost-based Routing.
 - Latency-based Routing.
 
-Specific model routing is still defined by RFC-0002.
+Specific model routing is still defined by RFC-0006.
 
 ---
 
@@ -1701,7 +1701,7 @@ Configuration parsing and runtime validation must occur during explicit Lifecycl
    (openai-provider plugin)))
 ```
 
-The example illustrates the lifecycle structure. The actual Provider Interface must follow RFC-0002.
+The example illustrates the lifecycle structure. The actual Provider Interface must follow RFC-0006.
 
 ## 19.2 Agent Runtime Consumption
 
@@ -1713,7 +1713,7 @@ It consumes only:
 (context-resolve-service context :model-gateway)
 ```
 
-It then issues model requests through the Gateway Protocol defined by RFC-0002.
+It then issues model requests through the Gateway Protocol defined by RFC-0006.
 
 ---
 
@@ -1828,7 +1828,7 @@ Events must include:
 
 Event publication must not block critical cleanup flows.
 
-Lifecycle events that require reliable recording should use the persistence mechanism defined by RFC-0009.
+Lifecycle events that require reliable recording should use the persistence mechanism defined by RFC-0015.
 
 The Event Bus and the Durable Event Log must maintain a separation of responsibilities.
 
@@ -2190,7 +2190,7 @@ The following must be covered:
 
 # 28. Acceptance Criteria
 
-Completion of the RFC-0004 implementation must satisfy the following:
+Completion of the RFC-0008 implementation must satisfy the following:
 
 1. Plugins can be described through a Manifest.
 2. Built-in and local plugins can be discovered.
@@ -2250,7 +2250,7 @@ A plugin can be installed, initialized, started, stopped, and destroyed.
 Goal: Unify core modules under the plugin architecture. Core modules remain
 layered ASDF substrate wrapped by `:core/*` plugins; profiles select them
 through `:plugin-bundles`/`:plugins` rows, and the bootstrap host boots the
-tree. Memory core plugins are specified by RFC-0007.
+tree. Memory core plugins are specified by RFC-0013.
 
 Implement:
 
@@ -2258,7 +2258,7 @@ Implement:
 - Agent Runtime Plugins (`:core/agent-registry`, `:core/agent-loop`,
   `:core/agent-manager`).
 - Tool Runtime Plugins (`:core/tool-registry`, `:core/tool-executor`).
-- Memory Plugin (RFC-0007).
+- Memory Plugin (RFC-0013).
 - Execution Backend Plugins (`:core/security-manager`,
   `:core/execution-service`, `:core/execution`, `:provider/execution-*`).
 - Persistence Plugins (`:core/session`, `:core/persistence`,
@@ -2339,12 +2339,12 @@ This RFC finalizes the following architecture decisions:
 RFC-0001 Runtime Architecture
           |
           v
-RFC-0004 Plugin Packaging & Lifecycle
+RFC-0008 Plugin Packaging & Lifecycle
           |
           +-------------------------------+
           |               |               |
           v               v               v
-RFC-0002              RFC-0003        Tool Runtime
+RFC-0006              RFC-0007        Tool Runtime
 Model Gateway         Agent Runtime    Protocol
           |               |               |
           +---------------+---------------+
@@ -2352,14 +2352,14 @@ Model Gateway         Agent Runtime    Protocol
              +------------+------------+
              |            |            |
              v            v            v
-          RFC-0006      RFC-0007      RFC-0009
+          RFC-0012      RFC-0013      RFC-0015
           Execution     Memory        Persistence
           Backend       System        & Recovery
 ```
 
-RFC-0004 is the system extension infrastructure and does not own the core protocols of other business modules.
+RFC-0008 is the system extension infrastructure and does not own the core protocols of other business modules.
 
-Other RFCs define their own business interfaces, and RFC-0004 is responsible for turning those interfaces into manageable Plugin Services.
+Other RFCs define their own business interfaces, and RFC-0008 is responsible for turning those interfaces into manageable Plugin Services.
 
 ## 32. Final Architectural Principle
 

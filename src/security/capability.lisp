@@ -132,7 +132,7 @@
          :reader %capability-lock))
   (:documentation "Issued authorization credential bound to subject, resource, actions, constraints, expiry, delegation policy, and revocation state.
 
-RFC-0017 extension seam: future tenant, issuer, delegation-chain, and signed or
+RFC-0023 extension seam: future tenant, issuer, delegation-chain, and signed or
 persistent capability adapters may populate/validate these fields, but a
 capability remains a finite authorization credential whose delegation only
 narrows scope. Trust evaluation is separate from capability validity, approval
@@ -633,7 +633,7 @@ the revoked capability or NIL when it is not registered."
   "Delegate CAPABILITY to TARGET with a subset of actions, constraints, and expiry.
 
 Signals capability-delegation-denied when delegation is disallowed or would
-broaden the parent's authority. RFC-0017 extension seam: future delegation-chain
+broaden the parent's authority. RFC-0023 extension seam: future delegation-chain
 and tenant validation may gate the call, but this operation remains
 narrowing-only and propagates revocation policy to descendants."
   (check-type manager security-manager)

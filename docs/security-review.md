@@ -360,7 +360,7 @@ security-relevant change is complete.
   network, and credentials; run only trusted server commands and wrappers.
 - **Control/ACP/SDK local auth is local-trust oriented.** Control HTTP/TCP is
   loopback/local-token oriented; remote multi-user TLS/authorization and
-  signatures/remote capabilities remain out of scope (RFC-0006 future work).
+  signatures/remote capabilities remain out of scope (RFC-0012 future work).
 - **Future production isolation (RFC-0030) is not implemented yet.** RFC-0030
   plans explicit isolation levels (logical Context/Scope through OS processes,
   sandboxes/containers, and VMs/microVMs) and trust boundaries; the current

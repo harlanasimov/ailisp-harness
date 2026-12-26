@@ -165,7 +165,7 @@ external plugin authoring share one contract surface.
 
 ## D21 — Keep the minimal kernel runtime contract capability-free
 
-RFC-0019 formalizes the kernel/runtime boundary: Context, Service Registry,
+RFC-0002 formalizes the kernel/runtime boundary: Context, Service Registry,
 Event Dispatcher, Fiber Management, Effect Handling, Scope Management, and
 Plugin Lifecycle are mechanisms only. Higher-level capabilities (agents,
 providers, tools, sessions, memory, workflows, UI) stay plugins; the kernel
@@ -174,7 +174,7 @@ security boundary. `ailh-kernel` remains the current anchor.
 
 ## D22 — Make plugin lifecycle, scope ownership, and effects explicit
 
-RFC-0020 defines plugin lifecycle states from Discovered through Unloaded
+RFC-0003 defines plugin lifecycle states from Discovered through Unloaded
 (with Failed), dependency-aware activation and shutdown, plugin-owned Scopes,
 context propagation and cancellation, and controlled Effect execution through
 registered handlers after authorization and policy checks. Effect construction
@@ -183,7 +183,7 @@ individual cleanup failures.
 
 ## D23 — Treat service registry and event system as in-memory kernel infrastructure
 
-RFC-0021 defines service registration/lifecycle/replacement and typed event
+RFC-0004 defines service registration/lifecycle/replacement and typed event
 publication/subscription with synchronous and asynchronous dispatch. In-memory
 delivery is process-local and best-effort unless a dedicated plugin provides
 durable delivery; handler failures are isolated and observable; registration
@@ -192,7 +192,7 @@ imply authorization.
 
 ## D24 — Compose runtime from declarative profiles, bundles, and capability plans
 
-RFC-0022 requires declarative Profiles and Bundles, deterministic dependency
+RFC-0005 requires declarative Profiles and Bundles, deterministic dependency
 resolution, configuration precedence (Plugin Defaults → Bundle → Profile →
 Environment → Explicit Runtime Overrides), validated composition lock
 manifests, controlled profile switching, and one shared kernel implementation
@@ -202,7 +202,7 @@ authorization Capability, and discovery never grants invocation permission.
 
 ## D25 — Execute agents as bounded Runs with replaceable Agent Loops
 
-RFC-0023 separates Agent definition from Run execution: every Run has unique
+RFC-0009 separates Agent definition from Run execution: every Run has unique
 identity, lifecycle, Context, Scope, cancellation signal, execution limits,
 observable events, and a terminal state. The Run Manager owns lifecycle
 validation and cleanup; Agent Loop implementations are replaceable through
@@ -211,7 +211,7 @@ independently traceable, and routed through Effect/governance controls.
 
 ## D26 — Keep Session, Workspace, Task, and Artifact as distinct domain entities
 
-RFC-0024 defines independent identities and lifecycles for Sessions
+RFC-0010 defines independent identities and lifecycles for Sessions
 (interaction context), Workspaces (resource environment), Tasks (bounded work),
 Artifacts (persistent outputs with provenance and versioning), and Runs (one
 Agent execution). Cross-entity links use stable identifiers, closing one

@@ -15,7 +15,7 @@
     :execution-heartbeat :execution-completed :execution-failed
     :execution-cancel :execution-cancelled :execution-status
     :artifact-upload :artifact-download)
-  "Remote execution protocol message types (RFC-0006 section 16.5).")
+  "Remote execution protocol message types (RFC-0012 section 16.5).")
 
 (defparameter +remote-health-statuses+
   '(:healthy :degraded :unhealthy :offline))

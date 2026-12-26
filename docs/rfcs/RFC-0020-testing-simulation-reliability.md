@@ -1,4 +1,4 @@
-# RFC-0014: Agent Testing, Simulation and Reliability Engineering
+# RFC-0020: Agent Testing, Simulation and Reliability Engineering
 
 - **Status**: Draft
 - **Version**: 0.1.0
@@ -9,7 +9,7 @@
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
-- **Dependencies**: RFC-0001 ~ RFC-0013
+- **Dependencies**: RFC-0001 ~ RFC-0019
 
 ---
 
@@ -21,7 +21,7 @@ Agent systems exhibit complexity beyond that of traditional software testing. Th
 
 Traditional unit testing and integration testing cannot cover these behaviors on their own.
 
-RFC-0014 establishes a unified Agent Quality Engineering (AQE) system that integrates the following capabilities into a single testing platform:
+RFC-0020 establishes a unified Agent Quality Engineering (AQE) system that integrates the following capabilities into a single testing platform:
 
 1. **Unit Testing**: test Common Lisp functions, CLOS objects, Generic Functions, state machines, and core business logic.
 2. **Contract Testing**: test the interface contracts between Model Provider, Tool, Plugin, Execution Backend, Memory Provider, and external services.
@@ -34,7 +34,7 @@ RFC-0014 establishes a unified Agent Quality Engineering (AQE) system that integ
 9. **Regression Testing**: verify that updates to Definition, Model, Prompt, Tool, Memory, and Runtime do not introduce quality regressions.
 10. **Production Validation**: verify system behavior through Shadow, Canary, Synthetic Workload, and controlled production regression.
 
-This RFC does not create a second Evaluation system independent of RFC-0011; instead, it defines testing organization, test execution protocols, simulation capabilities, fault injection mechanisms, and reliability validation processes on top of the Evaluation Model of RFC-0011.
+This RFC does not create a second Evaluation system independent of RFC-0017; instead, it defines testing organization, test execution protocols, simulation capabilities, fault injection mechanisms, and reliability validation processes on top of the Evaluation Model of RFC-0017.
 
 Core goal:
 
@@ -182,7 +182,7 @@ Test-only Capabilities must not automatically inherit production Capabilities.
 
 # 4. Testing Architecture
 
-Under the All-Plugin Architecture (RFC-0004), tests boot a
+Under the All-Plugin Architecture (RFC-0008), tests boot a
 profile-composed plugin tree through the capability-free bootstrap host and
 exercise capabilities through kernel service contracts. The System Under Test
 is a set of built-in core plugin services, with extension/provider plugins
@@ -253,22 +253,22 @@ kernel/runtime fixture) and resolve services through kernel contracts.
 | Test Reporter | Test reporting |
 | Quality Gate | Quality gates |
 
-## 4.3 Boundary with RFC-0011
+## 4.3 Boundary with RFC-0017
 
-RFC-0011 defines Evaluation, Metrics, and Quality Observation.
+RFC-0017 defines Evaluation, Metrics, and Quality Observation.
 
-RFC-0014 defines how tests are organized and executed.
+RFC-0020 defines how tests are organized and executed.
 
 The relationship is as follows:
 
 ```text
-RFC-0014 Test Execution
+RFC-0020 Test Execution
         |
         v
 Test Results
         |
         v
-RFC-0011 Evaluation
+RFC-0017 Evaluation
         |
         v
 Metrics / Quality Analysis
@@ -606,7 +606,7 @@ For situations such as process crashes or forced termination, ordinary Lisp Clea
 
 Provide a Lisp-native Test DSL using Common Lisp macros.
 
-The Test DSL must follow the macro design principles of RFC-0008:
+The Test DSL must follow the macro design principles of RFC-0014:
 
 - Macro Expansion does not perform external side effects.
 - Definition is separated from Runtime Execution.
@@ -1374,7 +1374,7 @@ Test:
 - Duplicate Work.
 - Conflicting Results.
 
-Multi-Agent Simulation must follow the Task Ownership and Handoff semantics of RFC-0005.
+Multi-Agent Simulation must follow the Task Ownership and Handoff semantics of RFC-0011.
 
 ---
 
@@ -2302,9 +2302,9 @@ A Quality Gate can block Definition Activation or Deployment.
 
 However, it cannot modify the Definition Lifecycle on its own.
 
-Final activation still goes through the Definition Activation API of RFC-0008.
+Final activation still goes through the Definition Activation API of RFC-0014.
 
-Deployment still goes through the Deployment Workflow of RFC-0012.
+Deployment still goes through the Deployment Workflow of RFC-0018.
 
 Quality Gate results should serve as auditable Activation Evidence.
 
@@ -2312,7 +2312,7 @@ Quality Gate results should serve as auditable Activation Evidence.
 
 # 22. Persistence Model
 
-The testing system of RFC-0014 needs to store test definitions, execution records, and results.
+The testing system of RFC-0020 needs to store test definitions, execution records, and results.
 
 Recommended PostgreSQL Tables:
 
@@ -2357,13 +2357,13 @@ test_artifact_references
 | Test Definition | Test Registry |
 | Test Run | Test Service |
 | Test Result | Test Service |
-| Evaluation Result | RFC-0011 Evaluation Service |
-| Trace | RFC-0011 Observability |
-| Agent Run | RFC-0003 / RFC-0009 |
-| Definition | RFC-0008 |
+| Evaluation Result | RFC-0017 Evaluation Service |
+| Trace | RFC-0017 Observability |
+| Agent Run | RFC-0007 / RFC-0015 |
+| Definition | RFC-0014 |
 | Fault Experiment | Fault Injection Service |
-| Execution Session | RFC-0006 |
-| Deployment | RFC-0012 |
+| Execution Session | RFC-0012 |
+| Deployment | RFC-0018 |
 
 ## 22.2 Transaction Boundaries
 
@@ -2376,7 +2376,7 @@ Recommended:
 - Test Run creation uses a short transaction.
 - Test Case state updates use short transactions.
 - Result storage uses short transactions.
-- Events are published via the RFC-0009 Outbox.
+- Events are published via the RFC-0015 Outbox.
 - Artifacts use an independent Artifact Store.
 - Final aggregation is performed when the Test Run completes.
 
@@ -2826,7 +2826,7 @@ Goal: continuously verify production system quality.
 
 # 27. Acceptance Criteria
 
-After the implementation of RFC-0014 is complete, the following must be satisfied at a minimum:
+After the implementation of RFC-0020 is complete, the following must be satisfied at a minimum:
 
 1. Provide a unified Test Case Model.
 2. Provide a Test Suite Model.
@@ -2876,20 +2876,20 @@ After the implementation of RFC-0014 is complete, the following must be satisfie
 | RFC | Integration |
 |---|---|
 | RFC-0001 | Runtime Architecture, Event Bus, Dependency Management |
-| RFC-0002 | Model Provider Contract, Message IR, Stream Testing |
-| RFC-0003 | Agent Loop, State Machine, Context, Checkpoint |
-| RFC-0004 | Plugin Contract, Lifecycle Testing |
-| RFC-0005 | Multi-Agent Coordination, Handoff Testing |
-| RFC-0006 | Security Testing, Capability, Execution Isolation |
-| RFC-0007 | Memory Retrieval, Isolation, Consolidation Testing |
-| RFC-0008 | Definition Validation, DSL Testing, Activation Gate |
-| RFC-0009 | Persistence, Recovery, Idempotency, Replay |
-| RFC-0010 | Image Lifecycle, Live Update, Runtime Debugging |
-| RFC-0011 | Evaluation, Metrics, Trace, Quality Analysis |
-| RFC-0012 | Deployment, Failover, Worker, Production Validation |
-| RFC-0013 | Workbench, Test Explorer, Simulation Explorer, Test Debugging |
+| RFC-0006 | Model Provider Contract, Message IR, Stream Testing |
+| RFC-0007 | Agent Loop, State Machine, Context, Checkpoint |
+| RFC-0008 | Plugin Contract, Lifecycle Testing |
+| RFC-0011 | Multi-Agent Coordination, Handoff Testing |
+| RFC-0012 | Security Testing, Capability, Execution Isolation |
+| RFC-0013 | Memory Retrieval, Isolation, Consolidation Testing |
+| RFC-0014 | Definition Validation, DSL Testing, Activation Gate |
+| RFC-0015 | Persistence, Recovery, Idempotency, Replay |
+| RFC-0016 | Image Lifecycle, Live Update, Runtime Debugging |
+| RFC-0017 | Evaluation, Metrics, Trace, Quality Analysis |
+| RFC-0018 | Deployment, Failover, Worker, Production Validation |
+| RFC-0019 | Workbench, Test Explorer, Simulation Explorer, Test Debugging |
 
-RFC-0013 should provide a unified interaction interface for RFC-0014.
+RFC-0019 should provide a unified interaction interface for RFC-0020.
 
 The Workbench can view the following through the Test Explorer:
 
@@ -2921,8 +2921,8 @@ This RFC finalizes the following architectural decisions:
 12. **Regression Testing**: updates to Definition, Model, Tool, Memory, and Runtime must undergo regression verification.
 13. **Production Validation**: verify real-environment behavior through Shadow, Canary, and Synthetic Testing.
 14. **Evidence-based Quality Gate**: activation and release must be based on traceable test evidence.
-15. **RFC-0011 Integration**: Evaluation and Metrics are not rebuilt.
-16. **RFC-0013 Integration**: all testing activities can be managed and debugged in a unified Workbench.
+15. **RFC-0017 Integration**: Evaluation and Metrics are not rebuilt.
+16. **RFC-0019 Integration**: all testing activities can be managed and debugged in a unified Workbench.
 17. **Security Isolation**: the testing system cannot become an entry point for bypassing production security boundaries.
 18. **Single-Image Plugin Tree First**: no independent distributed testing platform is introduced in the initial phase; testing capabilities compose as built-in core plugin services on the bootstrap host/profile plugin tree.
 19. **All-Plugin Boot Matrix**: contract, integration, and simulation tests cover profile plugin-tree boot, service resolution, missing-service fail-closed behavior, and plugin cleanup through the bootstrap host.
@@ -2931,7 +2931,7 @@ This RFC finalizes the following architectural decisions:
 
 # 30. Conclusion
 
-RFC-0014 establishes a complete Agent Quality Engineering system for AILisp Harness.
+RFC-0020 establishes a complete Agent Quality Engineering system for AILisp Harness.
 
 It combines traditional software engineering testing methods with Agent-system-specific behavior testing, model simulation, fault injection, and reliability engineering.
 

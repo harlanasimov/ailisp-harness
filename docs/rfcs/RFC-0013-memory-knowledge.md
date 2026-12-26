@@ -1,4 +1,4 @@
-# RFC-0007: Memory Architecture and Knowledge Management
+# RFC-0013: Memory Architecture and Knowledge Management
 
 - **Status:** Draft
 - **Version:** 0.1.0
@@ -9,7 +9,7 @@
 - **Object System:** CLOS
 - **Persistence:** PostgreSQL
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006
+- **Dependencies:** RFC-0001, RFC-0006, RFC-0007, RFC-0008, RFC-0011, RFC-0012
 
 ---
 
@@ -66,7 +66,7 @@ In multi-Agent environments, memory is private by default. Sharing must be expli
 
 **Memory Must Be Model-Agnostic.**
 
-Capabilities such as Embedding, Reranking, Summarization, and Extraction are provided through the Model Gateway in RFC-0002 and the Plugin System in RFC-0004.
+Capabilities such as Embedding, Reranking, Summarization, and Extraction are provided through the Model Gateway in RFC-0006 and the Plugin System in RFC-0008.
 
 ---
 
@@ -102,13 +102,13 @@ This RFC is not responsible for:
 - Allowing an Agent to access other Agents' memory without restriction.
 - Treating Memory as the Agent's sole source of knowledge.
 
-The capabilities above are supported by the infrastructure provided by RFC-0002, RFC-0003, RFC-0004, RFC-0005, and RFC-0006, respectively.
+The capabilities above are supported by the infrastructure provided by RFC-0006, RFC-0007, RFC-0008, RFC-0011, and RFC-0012, respectively.
 
 ---
 
 ## 3. Architecture Overview
 
-Under the All-Plugin Architecture (RFC-0004), the Memory System
+Under the All-Plugin Architecture (RFC-0008), the Memory System
 belongs to the replaceable capability tree as a built-in memory core
 plugin, with storage, vector, embedding, reranking, and knowledge-graph
 providers as extension plugins behind versioned kernel service contracts. The
@@ -179,8 +179,8 @@ The Memory System is divided into seven logical layers:
 | Embedding | Model Gateway plugin |
 | Reranking | Model Gateway plugin |
 | Processing | Shared Scheduler |
-| Access control | RFC-0006 Security Manager |
-| Multi-Agent sharing | RFC-0005 coordination + explicit Memory ACL |
+| Access control | RFC-0012 Security Manager |
+| Multi-Agent sharing | RFC-0011 coordination + explicit Memory ACL |
 
 The initial version uses PostgreSQL for primary persistence.
 
@@ -242,7 +242,7 @@ Characteristics:
 
 Working Memory can be kept in memory or persisted through Context Snapshots and Checkpoints.
 
-It is consistent with `agent-context` and `context-snapshot` in RFC-0003.
+It is consistent with `agent-context` and `context-snapshot` in RFC-0007.
 
 **Working Memory is not equivalent to Conversation History.**
 
@@ -335,7 +335,7 @@ Procedural memory may contain:
 
 Procedural memory cannot automatically grant execution permission.
 
-Execution must still go through the Execution Service and Security Manager defined in RFC-0006.
+Execution must still go through the Execution Service and Security Manager defined in RFC-0012.
 
 ### 4.5 Entity and Relational Knowledge
 
@@ -809,7 +809,7 @@ An Episode Event should retain:
 - Result.
 - Related Tool Execution ID.
 
-### 6.3 Integration with RFC-0003
+### 6.3 Integration with RFC-0007
 
 The Agent Runtime should generate an Episode Event when the following events occur:
 
@@ -1483,11 +1483,11 @@ Reranking must not alter the provenance and credibility information of memory.
 
 ## 11. Memory Context Assembly
 
-### 11.1 Integration with RFC-0003
+### 11.1 Integration with RFC-0007
 
 The Memory System does not directly modify Agent Context.
 
-It provides retrieval results, and the Context Manager in RFC-0003 decides how to incorporate them into `agent-context` and `context-snapshot`.
+It provides retrieval results, and the Context Manager in RFC-0007 decides how to incorporate them into `agent-context` and `context-snapshot`.
 
 ```text
 Agent Run
@@ -1502,7 +1502,7 @@ Context Budgeting
     |
 Context Snapshot
     |
-RFC-0002 Message IR
+RFC-0006 Message IR
     |
 Model Gateway
 ```
@@ -1791,7 +1791,7 @@ Default policies:
 
 ### 13.3 Memory Access Control
 
-Memory Access Control must call the RFC-0006 Security Manager.
+Memory Access Control must call the RFC-0012 Security Manager.
 
 Supported operations:
 
@@ -1823,7 +1823,7 @@ Parent Agent
             +-- Write Task Memory
 ```
 
-Delegated permissions must follow the Capability Model in RFC-0006.
+Delegated permissions must follow the Capability Model in RFC-0012.
 
 Effective permissions must not exceed:
 
@@ -2067,7 +2067,7 @@ If a standalone vector database is needed later, only an Adapter needs to be add
 
 Large documents, images, code files, datasets, and other attachments should not be placed directly into ordinary Memory Records.
 
-Use an Artifact Store compatible with RFC-0006.
+Use an Artifact Store compatible with RFC-0012.
 
 The Memory Record stores an Artifact Reference:
 
@@ -2311,7 +2311,7 @@ Restarts must not bypass the Security Manager or data integrity constraints.
 
 ### 17.1 Memory as Plugin
 
-The Memory System itself is installed and managed through the RFC-0004 Plugin System.
+The Memory System itself is installed and managed through the RFC-0008 Plugin System.
 
 Plugin types:
 
@@ -2353,7 +2353,7 @@ specific external vector database or model service.
 
 ### 17.4 Plugin Lifecycle
 
-All Memory Plugins must follow the RFC-0004 lifecycle:
+All Memory Plugins must follow the RFC-0008 lifecycle:
 
 - DISCOVERED
 - RESOLVED
@@ -2427,7 +2427,7 @@ The Event Bus and persistent Event Log are implemented according to the separati
 
 ### 19.1 Security Principles
 
-The Memory System must follow RFC-0006:
+The Memory System must follow RFC-0012:
 
 - Default Deny.
 - Least Privilege.
@@ -2913,7 +2913,7 @@ Must test:
 
 ### 24.6 Acceptance Criteria
 
-The initial implementation of RFC-0007 must at least satisfy:
+The initial implementation of RFC-0013 must at least satisfy:
 
 1. Can create, read, update, and delete Memory Records.
 2. Can distinguish Working, Episodic, Semantic, and Procedural Memory.
@@ -2931,8 +2931,8 @@ The initial implementation of RFC-0007 must at least satisfy:
 14. Can perform Scope and ACL checks.
 15. Can prevent unauthorized cross-Agent reads.
 16. Can prevent unauthorized cross-Tenant reads.
-17. Can provide retrieval results through the RFC-0003 Context Manager.
-18. Can integrate with the RFC-0006 Security Manager.
+17. Can provide retrieval results through the RFC-0007 Context Manager.
+18. Can integrate with the RFC-0012 Security Manager.
 19. Deletion operations can handle original records, indexes, and derived memory.
 20. Index failure does not cause loss of the original memory.
 
@@ -3010,7 +3010,7 @@ Implement:
 - Delegated Memory Capability.
 - Cross-Agent Isolation Tests.
 
-Goal: Support the multi-Agent collaboration defined in RFC-0005.
+Goal: Support the multi-Agent collaboration defined in RFC-0011.
 
 ### Phase 6: Advanced Memory Management
 
@@ -3100,31 +3100,31 @@ Particular attention must be paid to the unauthorized memory leakage rate, whose
 | RFC | Integration |
 |---|---|
 | RFC-0001 Architecture | Runtime, Event Bus, Persistence, Scheduler |
-| RFC-0002 Model Gateway | Embedding, Summarization, Extraction, Reranking |
-| RFC-0003 Agent Runtime | Agent Context, Context Snapshot, Run, Turn, Checkpoint |
-| RFC-0004 Plugin System | Memory Provider, Vector Store, Embedding Plugin |
-| RFC-0005 Multi-Agent | Agent Scope, Task Scope, Shared Memory, Delegation |
-| RFC-0006 Execution and Security | Capability, ACL, Secret Protection, Artifact Store |
+| RFC-0006 Model Gateway | Embedding, Summarization, Extraction, Reranking |
+| RFC-0007 Agent Runtime | Agent Context, Context Snapshot, Run, Turn, Checkpoint |
+| RFC-0008 Plugin System | Memory Provider, Vector Store, Embedding Plugin |
+| RFC-0011 Multi-Agent | Agent Scope, Task Scope, Shared Memory, Delegation |
+| RFC-0012 Execution and Security | Capability, ACL, Secret Protection, Artifact Store |
 
-### 27.1 RFC-0003 Integration
+### 27.1 RFC-0007 Integration
 
 The Memory System provides memory to the Context Manager through `retrieve-context`.
 
 The Memory System is not responsible for building the final Message IR.
 
-The final model context remains the responsibility of RFC-0003 and RFC-0002.
+The final model context remains the responsibility of RFC-0007 and RFC-0006.
 
-### 27.2 RFC-0004 Integration
+### 27.2 RFC-0008 Integration
 
 All external Memory Providers and Index Providers must be managed through the Plugin System.
 
-### 27.3 RFC-0005 Integration
+### 27.3 RFC-0011 Integration
 
 Multi-Agent shared memory must use explicit Scopes and Capabilities.
 
 Handoff does not automatically grant Memory Access.
 
-### 27.4 RFC-0006 Integration
+### 27.4 RFC-0012 Integration
 
 All Memory APIs must perform Security Authorization.
 
@@ -3149,7 +3149,7 @@ These questions do not affect the implementation of the initial Memory Core.
 
 ## 29. Final Design Principles
 
-RFC-0007 establishes the following final principles:
+RFC-0013 establishes the following final principles:
 
 1. Memory is a structured knowledge system, not simple chat history storage.
 2. Working Memory and Long-term Memory must be separated.
@@ -3165,7 +3165,7 @@ RFC-0007 establishes the following final principles:
 12. Handoff does not represent a Memory Access Grant.
 13. Memory Retrieval must obey the Security Manager.
 14. Memory Content can never override System Policy.
-15. The Memory System connects to Agent Context through the RFC-0003 Context Manager.
+15. The Memory System connects to Agent Context through the RFC-0007 Context Manager.
 16. The Memory System must support idempotent writes, asynchronous indexing, and reliable deletion.
 17. The initial architecture remains a single-machine runtime composed through the bootstrap host and a service-driven All-Plugin tree and does not prematurely introduce unnecessary distributed infrastructure.
 

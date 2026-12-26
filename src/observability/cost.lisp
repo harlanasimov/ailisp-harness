@@ -5,11 +5,11 @@
 (defparameter +cost-types+
   '(:model-input :model-output :model-cache :tool :external-api :execution
     :storage :infrastructure)
-  "Recognized RFC-0011 cost record types.")
+  "Recognized RFC-0017 cost record types.")
 
 (defparameter +cost-calculation-sources+
   '(:provider-reported :pricing-table :estimated :allocated)
-  "Recognized RFC-0011 cost calculation sources.")
+  "Recognized RFC-0017 cost calculation sources.")
 
 (defclass cost-record ()
   ((id :initarg :id :reader cost-record-id)
@@ -33,7 +33,7 @@
               :reader cost-record-timestamp)
    (metadata :initarg :metadata :initform nil
              :reader %cost-record-metadata))
-  (:documentation "Immutable RFC-0011 cost/resource accounting record.
+  (:documentation "Immutable RFC-0017 cost/resource accounting record.
 
 Cost types and calculation sources stay separate so estimated model costs,
 provider-reported charges, tool/external API costs, execution resources, and

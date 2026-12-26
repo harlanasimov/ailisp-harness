@@ -24,7 +24,7 @@ automation built on the All-Plugin architecture:
   history without introducing another persistence model.
 - **Scope:** session management, recovery, and history are complete. Future RFC
   domains (memory, DSL, deployment, evaluation, identity/governance, and the
-  runtime architecture refinements RFC-0019–RFC-0030) are tracked in the
+  runtime/domain architecture RFCs) are tracked in the
   [Roadmap](roadmap.md) and [Future RFC Module Map](future-module-map.md).
 
 ## 1. Quick start

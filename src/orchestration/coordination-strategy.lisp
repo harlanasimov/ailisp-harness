@@ -1,6 +1,6 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 coordination strategy interface and member model
+;;; RFC-0011 coordination strategy interface and member model
 
 (defparameter +coordination-strategy-kinds+
   '(:sequential :parallel :hierarchical :supervisor-worker :debate-review
@@ -27,7 +27,7 @@
          :accessor %coordination-strategy-kind)
    (policy :initarg :policy :initform nil
            :accessor %coordination-strategy-policy-slot))
-  (:documentation "Base RFC-0005 coordination strategy with pluggable plan/dispatch/aggregate phases."))
+  (:documentation "Base RFC-0011 coordination strategy with pluggable plan/dispatch/aggregate phases."))
 
 (defclass sequential-coordination-strategy (coordination-strategy) ()
   (:documentation "Coordination strategy that runs members sequentially."))

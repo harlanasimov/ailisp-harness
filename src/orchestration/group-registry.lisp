@@ -1,6 +1,6 @@
 (in-package #:ailh-orchestration)
 
-;;; RFC-0005 agent group registry
+;;; RFC-0011 agent group registry
 
 ;;; Agent group registry
 
@@ -10,7 +10,7 @@
    (order :initform '() :accessor %agent-group-registry-order)
    (lock :initform (make-lock :name "agent-group-registry")
          :reader %agent-group-registry-lock))
-  (:documentation "Thread-safe registry of RFC-0005 agent groups."))
+  (:documentation "Thread-safe registry of RFC-0011 agent groups."))
 
 (defun make-agent-group-registry (&key groups)
   "Create an AGENT-GROUP-REGISTRY seeded with GROUPS."

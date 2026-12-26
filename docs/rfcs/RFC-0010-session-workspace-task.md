@@ -1,8 +1,8 @@
-# RFC-0024: Session, Workspace, Task and Artifact Domain Model
+# RFC-0010: Session, Workspace, Task and Artifact Domain Model
 
 | Field | Value |
 |---|---|
-| RFC | 0024 |
+| RFC | 0010 |
 | Title | Session, Workspace, Task and Artifact Domain Model |
 | Status | Proposed |
 | Category | Agent Runtime |
@@ -41,7 +41,7 @@ The implementation MUST follow these principles:
 | Workspace | Represents an isolated environment containing resources and working data |
 | Task | Represents a bounded unit of work with explicit objectives and outcomes |
 | Artifact | Represents a persistent output or resource produced, referenced, or consumed during execution |
-| Run | Represents one execution instance of an Agent, as defined in RFC-0023 |
+| Run | Represents one execution instance of an Agent, as defined in RFC-0009 |
 
 ### 3.2 Entity Relationships
 
@@ -369,16 +369,16 @@ The implementation is compliant when:
 
 | RFC | Relationship |
 |---|---|
-| RFC-0007 | Defines Memory Architecture and Knowledge Management |
-| RFC-0008 | Defines Lisp-native domain and Agent DSL |
-| RFC-0016 | Defines Skills, Tools, and Capability Discovery |
-| RFC-0017 | Defines Identity, Authorization, and Trust Management |
-| RFC-0018 | Defines Governance and Policy Lifecycle |
-| RFC-0019 | Defines the Minimal Kernel and Runtime Architecture |
-| RFC-0020 | Defines Plugin Lifecycle, Context, Scope, and Effects |
-| RFC-0021 | Defines Service Registry and Event System |
-| RFC-0022 | Defines Plugin Composition, Profiles, and Bundles |
-| RFC-0023 | Defines Agent Execution Runtime and Run Lifecycle |
+| RFC-0013 | Defines Memory Architecture and Knowledge Management |
+| RFC-0014 | Defines Lisp-native domain and Agent DSL |
+| RFC-0022 | Defines Skills, Tools, and Capability Discovery |
+| RFC-0023 | Defines Identity, Authorization, and Trust Management |
+| RFC-0024 | Defines Governance and Policy Lifecycle |
+| RFC-0002 | Defines the Minimal Kernel and Runtime Architecture |
+| RFC-0003 | Defines Plugin Lifecycle, Context, Scope, and Effects |
+| RFC-0004 | Defines Service Registry and Event System |
+| RFC-0005 | Defines Plugin Composition, Profiles, and Bundles |
+| RFC-0009 | Defines Agent Execution Runtime and Run Lifecycle |
 
 This RFC defines domain entities and their relationships. Conversation message schemas, workflow orchestration, Memory implementation, and Artifact storage backends SHOULD be specified separately.
 

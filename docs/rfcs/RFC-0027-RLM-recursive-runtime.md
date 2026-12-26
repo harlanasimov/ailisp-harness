@@ -4,7 +4,7 @@
 - **Status:** Proposed
 - **Category:** AI Runtime
 - **Version:** 1.0
-- **Depends On:** RFC-0019, RFC-0020, RFC-0021, RFC-0023, RFC-0024, RFC-0026
+- **Depends On:** RFC-0002, RFC-0003, RFC-0004, RFC-0009, RFC-0010, RFC-0026
 
 ## 1. Abstract
 
@@ -105,7 +105,7 @@ The Context Environment MUST distinguish between:
 - **Working State:** Temporary variables and execution state.
 - **Inference Results:** Outputs produced by inference nodes.
 
-The Context Environment is not a replacement for RFC-0007 Memory Architecture or RFC-0024 Artifact Management.
+The Context Environment is not a replacement for RFC-0013 Memory Architecture or RFC-0010 Artifact Management.
 
 ## 6. Recursive Execution Model
 
@@ -198,7 +198,7 @@ The runtime MUST preserve provenance so that final outputs can be traced to thei
 
 ## 10. Execution Isolation and Governance
 
-RLM execution MUST integrate with RFC-0017, RFC-0018, RFC-0020, and RFC-0026.
+RLM execution MUST integrate with RFC-0023, RFC-0024, RFC-0003, and RFC-0026.
 
 Requirements:
 
@@ -276,12 +276,12 @@ An implementation conforms to this RFC when:
 
 ## 14. Relationship to Other RFCs
 
-- **RFC-0007:** Defines persistent Memory and Knowledge Management.
-- **RFC-0019:** Defines the Minimal Kernel and Runtime Architecture.
-- **RFC-0020:** Defines Plugin Lifecycle, Context, Scope, and Effects.
-- **RFC-0021:** Defines Service Registry and Event System.
-- **RFC-0023:** Defines Agent Execution Runtime and Run Lifecycle.
-- **RFC-0024:** Defines Session, Workspace, Task, and Artifact.
+- **RFC-0013:** Defines persistent Memory and Knowledge Management.
+- **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
+- **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
+- **RFC-0004:** Defines Service Registry and Event System.
+- **RFC-0009:** Defines Agent Execution Runtime and Run Lifecycle.
+- **RFC-0010:** Defines Session, Workspace, Task, and Artifact.
 - **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
 
 An Agent Run MAY invoke one or more Inferences. An Inference MAY contain recursive child inferences, but MUST remain an independent execution domain with its own lifecycle and budgets.

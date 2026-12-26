@@ -73,7 +73,7 @@ and ends as a plist (:APPROVED-P ... :REASON ... :TIMED-OUT-P ...).")
                :reader security-principal-attributes))
   (:documentation "Stable authorization subject for a security policy request.
 
-RFC-0017 extension seam: identity, tenant, and trust layers should resolve and
+RFC-0023 extension seam: identity, tenant, and trust layers should resolve and
 verify subjects before constructing this principal (using KIND/ATTRIBUTES or a
 future principal subtype). Identity proves the subject; this class carries no
 permissions or trust score, and execution adapters must never resolve identity."))
@@ -140,7 +140,7 @@ ACTION is a keyword such as :TOOL-CALL, :FILESYSTEM-READ, :FILESYSTEM-WRITE,
 RESOURCE is the target object/path/program/URL/tool id. CONTEXT is opaque to
 the security package and may carry an execution context or runtime context.
 
-RFC-0017 extension seam: future tenant context, authentication context,
+RFC-0023 extension seam: future tenant context, authentication context,
 delegation chain, or trust evidence should be validated before authorization
 and carried through METADATA or a future request subtype. It must not bypass
 AUTHORIZE-SECURITY-REQUEST or be evaluated inside execution adapters."))
@@ -232,7 +232,7 @@ DECISION is :ALLOW, :DENY, :REQUIRE-APPROVAL, or :ALLOW-WITH-CONSTRAINTS.
 OBLIGATIONS is a property list of constraints (for example :MAX-OUTPUT-BYTES)
 that callers may enforce; it never expands permissions.
 
-This is an authorization decision, separate from RFC-0018 governance/oversight:
+This is an authorization decision, separate from RFC-0024 governance/oversight:
 governance hooks and approval resolution run after policy evaluation and may
 only deny, request approval, or narrow constraints. Execution adapters consume
 the final decision/constraints and never evaluate authorization or governance."))
@@ -454,10 +454,10 @@ Returns NIL or a POLICY-DECISION (or a decision plist accepted by
          :reader %security-manager-lock))
   (:documentation "Central authorization policy manager evaluating ordered policies and baseline restrictions.
 
-RFC-0017 authorization extension seam: future identity-, tenant-, role-, or
+RFC-0023 authorization extension seam: future identity-, tenant-, role-, or
 trust-aware authorization engines compose through SECURITY-POLICY callbacks or
 a future manager subtype while keeping this protocol free of concrete identity
-or trust dependencies. RFC-0018 governance/risk/oversight is deliberately not
+or trust dependencies. RFC-0024 governance/risk/oversight is deliberately not
 implemented here; it attaches through SECURITY-GOVERNANCE-HOOK,
 SECURITY-APPROVAL-HOOK, and audit sinks after authorization."))
 

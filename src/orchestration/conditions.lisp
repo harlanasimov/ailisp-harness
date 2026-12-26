@@ -382,7 +382,7 @@
                      (invalid-coordinator-reason condition))))
   (:documentation "Signaled when coordinator input or state is malformed."))
 
-;;; RFC-0005 shared blackboard conditions
+;;; RFC-0011 shared blackboard conditions
 
 (define-condition blackboard-error (orchestration-error)
   ()
@@ -426,7 +426,7 @@
                      (blackboard-access-denied-artifact-id condition))))
   (:documentation "Signaled when a blackboard read violates the artifact access policy."))
 
-;;; RFC-0005 result aggregation conditions
+;;; RFC-0011 result aggregation conditions
 
 (define-condition invalid-agent-result (orchestration-error)
   ((reason :initarg :reason :reader invalid-agent-result-reason))
@@ -443,7 +443,7 @@
                      (aggregation-conflict-conflicts condition))))
   (:documentation "Signaled when conflict policy requires failing on conflicting results."))
 
-;;; RFC-0005 coordination strategy conditions
+;;; RFC-0011 coordination strategy conditions
 
 (define-condition coordination-error (orchestration-error)
   ()
@@ -467,7 +467,7 @@
                      (invalid-coordination-transition-to condition))))
   (:documentation "Signaled when a coordination run or group transition is not allowed."))
 
-;;; RFC-0005 agent group conditions
+;;; RFC-0011 agent group conditions
 
 (define-condition agent-group-error (orchestration-error)
   ()

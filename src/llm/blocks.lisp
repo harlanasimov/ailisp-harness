@@ -56,7 +56,7 @@
 
 (defparameter +audio-block-modes+
   '(:input :output :transcription :perception :speech-generation :text-audio)
-  "Supported audio content modes from RFC-0002.")
+  "Supported audio content modes from RFC-0006.")
 
 (defclass audio-block (content-block)
   ((uri :initarg :uri
