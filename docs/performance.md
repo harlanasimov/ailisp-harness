@@ -1,6 +1,6 @@
 # Performance and Stability Baseline
 
-This document describes the deterministic synthetic benchmark, its structural invariants and digests, the coverage gate used alongside it, and how to interpret timing values. It is aligned with the current implementation (Harness `0.3.1`).
+This document describes the deterministic synthetic benchmark, its structural invariants and digests, the coverage gate used alongside it, and how to interpret timing values. It is aligned with the current implementation (Harness `0.4.0`).
 
 The benchmark primarily gates structural invariants and deterministic output; wall-clock timing is not an SLA. Compare results on the same machine, with the same commands and similar load, and distinguish behavioral changes from environmental noise.
 
@@ -25,7 +25,7 @@ The benchmark prints one Lisp plist (readable with `read`/`with-standard-io-synt
 
 | Key | Meaning |
 | --- | --- |
-| `:benchmark`, `:version` | Fixed tag `:ailh` and Harness version (`0.3.1`). |
+| `:benchmark`, `:version` | Fixed tag `:ailh` and Harness version (`0.4.0`). |
 | `:turns` | Synthetic `TURNS` value. |
 | `:events` | Event count in the generated synthetic session log (`turns * 13`). |
 | `:iterations` | Requested `ITERATIONS` value. |
@@ -97,7 +97,7 @@ The digest algorithm is FNV-1a-64 over canonical `prin1` output using `*print-re
 
 ## 6. Example reference baseline
 
-Reference run in the development environment used for this revision (macOS arm64, SBCL `2.6.11`, Harness `0.3.1`, default `TURNS=40`, `ITERATIONS=2`):
+Reference run in the development environment used for this revision (macOS arm64, SBCL `2.6.11`, Harness `0.4.0`, default `TURNS=40`, `ITERATIONS=2`):
 
 | Field | Value |
 | --- | --- |

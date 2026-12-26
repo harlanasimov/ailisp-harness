@@ -7,7 +7,7 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.3.1` (see [CHANGELOG.md](CHANGELOG.md) and
+Version `0.4.0` (see [CHANGELOG.md](CHANGELOG.md) and
 [Release notes](docs/release-notes.md)). The runtime uses the All-Plugin
 architecture: a capability-free bootstrap host composes layered profiles into a
 service-driven plugin tree, and built-in core plugins and extension plugins
@@ -79,7 +79,7 @@ Run the CLI wrapper:
 
 `version` prints the product version from `VERSION` and the Git commit ID
 injected by the wrapper/build scripts (`git describe --tags --always --dirty`),
-for example `ailisp-harness 0.3.1 (commit 65af6fd)`.
+for example `ailisp-harness 0.4.0 (commit 65af6fd)`.
 
 Create `profile-deepseek.sexp` (never put API keys in a profile):
 

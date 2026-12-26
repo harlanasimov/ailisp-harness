@@ -4,7 +4,7 @@ All notable changes to AILisp Harness are documented in this file. The project
 uses Semantic Versioning and is licensed under AGPL-3.0-only. Detailed release
 notes live in [docs/release-notes.md](docs/release-notes.md).
 
-## [Unreleased]
+## [0.4.0]
 
 ### Highlights
 

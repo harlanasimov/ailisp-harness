@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unreleased
+## 0.4.0
 
 ### Highlights
 

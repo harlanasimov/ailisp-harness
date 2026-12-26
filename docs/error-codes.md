@@ -1,6 +1,6 @@
 # Error Codes and Exit Codes
 
-This reference documents the stable, machine-readable error codes, CLI exit codes, and provider failure kinds exposed by AILisp Harness. It is aligned with the current implementation (Harness `0.3.1`).
+This reference documents the stable, machine-readable error codes, CLI exit codes, and provider failure kinds exposed by AILisp Harness. It is aligned with the current implementation (Harness `0.4.0`).
 
 Error reports must distinguish control protocol, CLI, provider, and module conditions and must be redacted. When adding public error codes, exit codes, or compatibility mappings, update the implementation, tests, and this reference together.
 
