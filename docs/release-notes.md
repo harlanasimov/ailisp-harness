@@ -27,6 +27,10 @@
   `:migration` field, task `:pending`/`:in-progress` status aliases, and legacy
   content/path digest fallbacks. Use the current session generation format,
   recorded composition schema, RFC-0003 task states, and canonical digests.
+- Legacy LLM profile and stream compatibility values are removed: provider
+  `:kind` aliases `:deepseek-messages`, `:openai`, and `:openai-chat`, plus the
+  stream finish-reason `:length` alias. Use `:deepseek`, `:openai-compatible`,
+  and `:max-tokens`.
 
 ## 0.3.1 — All-Plugin architecture
 

@@ -262,6 +262,18 @@
     (is (not (search ":pending" scheduler-source)))
     (is (not (search ":in-progress" scheduler-source)))))
 
+(test llm-profile-and-stream-compatibility-aliases-are-removed
+  (dolist (kind '(:deepseek-messages :openai :openai-chat))
+    (signals invalid-provider-config
+      (make-provider-from-config (list :kind kind))))
+  (signals invalid-stream-event
+    (make-stream-finish :finish-reason :length))
+  (let ((model-source (%m29-read-file "src/llm/model.lisp"))
+        (config-source (%m29-read-file "src/llm/providers/config.lisp")))
+    (is (not (search ":length" model-source)))
+    (is (not (search ":deepseek-messages" config-source)))
+    (is (not (search ":openai-chat" config-source)))))
+
 (defun %m29-file-line-count (relative)
   (with-input-from-string (stream (%m29-read-file relative))
     (loop for line = (read-line stream nil nil)

@@ -98,11 +98,11 @@
          (usage (make-token-usage :prompt-tokens 1 :completion-tokens 2))
          (response (make-completion-response
                     :message message
-                    :finish-reason :length
+                    :finish-reason :max-tokens
                     :model "test-model"
                     :usage usage)))
     (is (eq message (completion-response-message response)))
-    (is (eq :length (completion-response-finish-reason response)))
+    (is (eq :max-tokens (completion-response-finish-reason response)))
     (is (string= "test-model" (completion-response-model response)))
     (is (eq usage (completion-response-usage response))))
   (signals invalid-completion-response

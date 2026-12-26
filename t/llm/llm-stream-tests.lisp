@@ -101,7 +101,7 @@
     (is (= 3 (token-usage-total-tokens (usage-event-usage usage))))
     (is (eq :tool-calls (stream-finish-finish-reason finish)))
     (is (null (stream-finish-error finish)))
-    (dolist (reason '(:stop :tool-calls :max-tokens :length :error :aborted))
+    (dolist (reason '(:stop :tool-calls :max-tokens :error :aborted))
       (is (eq reason (stream-finish-finish-reason (make-stream-finish :finish-reason reason))))))
   (signals invalid-stream-event (make-block-start -1 :text))
   (signals invalid-stream-event (make-block-start 0 :bogus))
@@ -114,6 +114,7 @@
   (signals invalid-stream-event (make-tool-call-delta :block-index 0 :tool-call-name "echo"))
   (signals invalid-stream-event (make-usage-event :bad))
   (signals invalid-stream-event (make-stream-finish :finish-reason :bogus))
+  (signals invalid-stream-event (make-stream-finish :finish-reason :length))
   (signals invalid-stream-event
     (make-stream-finish :finish-reason :stop :error (make-condition 'simple-error)))
   (signals invalid-stream-event (make-text-delta "x" :index -1))

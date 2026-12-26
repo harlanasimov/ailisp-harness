@@ -12,10 +12,7 @@
                  (t nil))))
     (case value
       (:deepseek :deepseek)
-      (:deepseek-messages :deepseek)
       (:openai-compatible :openai-compatible)
-      (:openai :openai-compatible)
-      (:openai-chat :openai-compatible)
       (otherwise
        (error 'invalid-provider-config
               :reason (format nil "Unknown provider kind ~S (expected :deepseek or :openai-compatible)."

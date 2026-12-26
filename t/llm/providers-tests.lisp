@@ -313,6 +313,9 @@
                                                 :credential-env "K"))))
     (signals invalid-provider-config
       (make-provider-from-config '(:kind :unknown)))
+    (dolist (legacy-kind '(:deepseek-messages :openai :openai-chat))
+      (signals invalid-provider-config
+        (make-provider-from-config (list :kind legacy-kind))))
     (signals invalid-provider-config
       (make-provider-from-config '(:kind :deepseek :unknown-key 1)))
     (signals invalid-provider-config

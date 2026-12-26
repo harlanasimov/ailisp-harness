@@ -49,7 +49,7 @@
             :id :fake
             :responses (list "first"
                              (list :content "second"
-                                   :finish-reason :length
+                                   :finish-reason :max-tokens
                                    :usage (list :prompt-tokens 3
                                                 :completion-tokens 2)))))
          (request (make-test-request :model "m1"))
@@ -61,7 +61,7 @@
     (is (null (completion-response-usage first)))
     (let ((second (provider-complete provider request)))
       (is (string= "second" (message-content (completion-response-message second))))
-      (is (eq :length (completion-response-finish-reason second)))
+      (is (eq :max-tokens (completion-response-finish-reason second)))
       (is (= 5 (token-usage-total-tokens (completion-response-usage second)))))
     (let ((third (provider-complete provider request)))
       (is (string= "second" (message-content (completion-response-message third)))))
@@ -148,7 +148,7 @@
             (list "one"
                   (list :events (list (make-text-delta "explicit")
                                       (make-stream-finish
-                                       :finish-reason :length)))))))
+                                       :finish-reason :max-tokens)))))))
     (multiple-value-bind (text finish)
         (collect-llm-stream (provider-stream provider (make-test-request)))
       (is (string= "one" text))
@@ -156,7 +156,7 @@
     (multiple-value-bind (text finish)
         (collect-llm-stream (provider-stream provider (make-test-request)))
       (is (string= "explicit" text))
-      (is (eq :length finish)))))
+      (is (eq :max-tokens finish)))))
 
 (test fake-provider-stream-errors
   (let ((provider
