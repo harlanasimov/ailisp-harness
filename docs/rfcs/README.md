@@ -7,7 +7,16 @@ identifiers, code blocks, diagrams, and DSL/JSON/Lisp examples are preserved
 verbatim.
 
 See the [RFC Glossary](./glossary.md) for canonical terminology used across the
-19 RFCs (term, definition, and primary RFC references).
+31 RFCs (RFC-0000–RFC-0030; term, definition, and primary RFC references).
+
+RFC-0019–RFC-0030 refine the foundational runtime architecture on top of
+RFC-0001–RFC-0018: the minimal kernel and runtime contracts, plugin lifecycle
+and effects, service registry and event system, profiles and bundles, agent run
+lifecycle, the session/workspace/task/artifact domain model, Lisp live
+programming and introspection, governed self-modification, recursive inference
+(RLM), execution checkpoint/undo/recovery, capability discovery and
+composition, and production runtime isolation. They are implementation-oriented
+contracts that remain consistent with the All-Plugin composition model below.
 
 All RFCs use the All-Plugin Runtime composition model (RFC-0004):
 replaceable product capabilities are provided by built-in core plugins or
@@ -38,11 +47,23 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0016 | [RFC-0016](./RFC-0016-skills-tool-marketplace.md) | Agent Skills, Tool Discovery and Capability Marketplace | Draft |
 | RFC-0017 | [RFC-0017](./RFC-0017-identity-authorization-trust.md) | Agent Identity, Authorization and Trust Management | Draft |
 | RFC-0018 | [RFC-0018](./RFC-0018-governance-oversight-policy.md) | Agent Governance, Human Oversight and Policy Lifecycle Management | Draft |
+| RFC-0019 | [RFC-0019](./RFC-0019-minimal-kernel-runtime.md) | Minimal Kernel and Runtime Architecture | Proposed |
+| RFC-0020 | [RFC-0020](./RFC-0020-plugin-lifecycle.md) | Plugin Lifecycle, Context, Scope and Effects | Proposed |
+| RFC-0021 | [RFC-0021](./RFC-0021-service-event.md) | Service Registry and Event System | Proposed |
+| RFC-0022 | [RFC-0022](./RFC-0022-profiles-bundles.md) | Plugin Composition, Profiles and Bundles | Proposed |
+| RFC-0023 | [RFC-0023](./RFC-0023-agent-runtime-lifecycle.md) | Agent Execution Runtime and Run Lifecycle | Proposed |
+| RFC-0024 | [RFC-0024](./RFC-0024-session-workspace-task.md) | Session, Workspace, Task and Artifact Domain Model | Proposed |
+| RFC-0025 | [RFC-0025](./RFC-0025-lisp-live-programming.md) | Lisp Image, Live Programming and Runtime Introspection | Proposed |
+| RFC-0026 | [RFC-0026](./RFC-0026-self-modification.md) | Self-Modification, Code Validation and Recovery | Proposed |
+| RFC-0027 | [RFC-0027](./RFC-0027-RLM-recursive-runtime.md) | RLM and Recursive Inference Runtime | Proposed |
+| RFC-0028 | [RFC-0028](./RFC-0028-checkpoint-undo-recovery.md) | Execution Checkpoint, Undo and Recovery | Proposed |
+| RFC-0029 | [RFC-0029](./RFC-0029-discovery-composition.md) | Capability Discovery and Runtime Composition | Proposed |
+| RFC-0030 | [RFC-0030](./RFC-0030-runtime-isolation.md) | Production Runtime Isolation and Security Boundaries | Proposed |
 
 ## Conventions
 
 - Canonical filename: `RFC-NNNN-topic.md`.
 - RFCs retain consistent heading structure, section numbering, and fenced code blocks.
 - Code, diagrams, protocol fields, identifiers, and DSL examples remain unchanged.
-- RFC-0000–0003 originated in English; RFC-0004–0018 were originally drafted in Chinese and translated to English. The English `.md` files are canonical.
+- RFC-0000–0003 originated in English; RFC-0004–0018 were originally drafted in Chinese and translated to English. RFC-0019–0030 were drafted directly in English. The English `.md` files are canonical.
 - Terminology follows [glossary.md](./glossary.md); code and protocol identifiers are never translated.

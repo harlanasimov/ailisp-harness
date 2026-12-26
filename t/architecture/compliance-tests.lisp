@@ -536,19 +536,29 @@
             (%compliance-file "docs/developer-guide.md"))))
     (is (search "## 2. Master mapping table" future-map))
     (dolist (token '("M36" "M37" "M38" "M39" "M40"
+                     "M41" "M42" "M43" "M44"
                      "RFC-0007" "RFC-0008" "RFC-0011" "RFC-0013"
                      "RFC-0014" "RFC-0017" "RFC-0018" "RFC-0010"
-                     "RFC-0012" "ailh-memory" "ailh-dsl" "ailh-evaluation"
+                     "RFC-0012" "RFC-0019" "RFC-0020" "RFC-0021"
+                     "RFC-0022" "RFC-0023" "RFC-0024" "RFC-0025"
+                     "RFC-0026" "RFC-0027" "RFC-0028" "RFC-0029"
+                     "RFC-0030" "ailh-memory" "ailh-dsl" "ailh-evaluation"
                      "ailh-testing" "ailh-devtools" "ailh-identity"
-                     "ailh-governance" "ailh-image" "ailh-operations"))
+                     "ailh-governance" "ailh-image" "ailh-operations"
+                     "ailh-capability" "ailh-workspace" "ailh-inference"
+                     "ailh-recovery" "ailh-change" "ailh-isolation"))
       (is (search token future-map)
           "future RFC module map must assign token ~A" token))
     (is (search "future-module-map.md" architecture))
     (is (search "future-module-map.md" roadmap))
     (is (search "future-module-map.md" developer-guide))
+    (is (search "Future runtime architecture contracts and seams (RFC-0019–RFC-0030)"
+                architecture))
+    (is (search "RFC-0019–RFC-0030" developer-guide))
     (is (>= (%compliance-count-occurrences "future-module-map.md" roadmap) 5)
-        "each M36–M40 roadmap section must reference the future module map")
-    (dolist (heading '("### M36" "### M37" "### M38" "### M39" "### M40"))
+        "each M36–M44 roadmap section must reference the future module map")
+    (dolist (heading '("### M36" "### M37" "### M38" "### M39" "### M40"
+                       "### M41" "### M42" "### M43" "### M44"))
       (is (search heading roadmap)))))
 
 (test production-user-directories-use-xdg-platform-resolution

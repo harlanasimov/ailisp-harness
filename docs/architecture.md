@@ -312,6 +312,36 @@ evaluate identity or policy; authorization and governance remain separate and
 only narrow or deny. No new protocol, registry, package, or feature
 implementation is part of this seam definition.
 
+### Future runtime architecture contracts and seams (RFC-0019–RFC-0030)
+
+RFC-0019–RFC-0030 refine the minimal-kernel, plugin-runtime, composition,
+agent-domain, live-programming, recursive-inference, recovery, capability, and
+isolation contracts above the current All-Plugin runtime. They preserve the
+current boundaries: the kernel stays capability-free, profiles continue to
+compose the plugin tree through `ailh-boot`, capability modules communicate
+through versioned service contracts, and Lisp packages, symbols, and lexical
+scope are never treated as security boundaries.
+
+| RFC | Design surface | Current anchor / future owner |
+| --- | --- | --- |
+| RFC-0019 | Minimal kernel and runtime mechanisms (context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle) | `ailh-kernel`, `ailh-platform`, foundation contracts |
+| RFC-0020 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin lifecycle/effect fibers/scopes, `ailh-boot` activation transaction |
+| RFC-0021 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog` |
+| RFC-0022 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot`, `ailh-config`, `ailh-management`, `ailh-runtime` |
+| RFC-0023 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`, `ailh-agent`, `ailh-agent-lifecycle` |
+| RFC-0024 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-orchestration`; future `ailh-workspace` |
+| RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
+| RFC-0026 | Governed self-modification, validation pipeline, deployment, rollback/recovery | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
+| RFC-0027 | RLM / recursive inference runtime, programmable context environment, inference budgets/traces | future `ailh-inference` |
+| RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, `ailh-agent-lifecycle`; future `ailh-recovery` |
+| RFC-0029 | Capability contracts, discovery/resolution, runtime composition plans | `ailh-kernel` service registry plus future `ailh-capability` |
+| RFC-0030 | Production runtime isolation, trust boundaries, capability permissions, incident recovery | `ailh-security`, `ailh-execution-core`/`ailh-execution-adapters`; future `ailh-isolation` |
+
+Future owner modules, layer assignments, allowed dependencies, and forbidden
+boundaries for these RFCs are recorded in the
+[Future RFC Module Map](future-module-map.md). No new protocol, registry,
+package, or feature implementation is part of this seam definition.
+
 ### New-module structure and template
 
 The canonical minimal example module lives in `templates/new-module/`
@@ -347,9 +377,9 @@ coverage, and plugin-tree boot matrices.
 ### Future RFC module ownership
 
 Owner modules, dependency directions, and boundaries for future RFC domains
-are maintained in the [Future RFC Module Map](future-module-map.md). Future
-implementations must use the `templates/new-module/` structure and update the
-package layer map and documentation guards before adding code.
+(M36–M44) are maintained in the [Future RFC Module Map](future-module-map.md).
+Future implementations must use the `templates/new-module/` structure and
+update the package layer map and documentation guards before adding code.
 
 ## 5. Subsystem reference
 
@@ -610,8 +640,14 @@ typed event handling, health reporting, and reversible cleanup.
   operation.
 - Cross-session memory/knowledge (RFC-0007), DSL authoring (RFC-0008),
   identity/governance extensions (RFC-0017/RFC-0018), image lifecycle and
-  operations/HA (RFC-0010/RFC-0012), and evaluation/workbench/simulation
-  extensions (RFC-0011/RFC-0013/RFC-0014) remain future modules mapped in the
+  operations/HA (RFC-0010/RFC-0012), evaluation/workbench/simulation
+  extensions (RFC-0011/RFC-0013/RFC-0014), and runtime architecture
+  refinements for the minimal kernel, plugin lifecycle, and service/event
+  contracts (RFC-0019–RFC-0021), profiles/bundles and capability discovery
+  (RFC-0022/RFC-0029), agent runs, domain entities, recursive inference, and
+  checkpoint/undo/recovery (RFC-0023/RFC-0024/RFC-0027/RFC-0028), and live
+  programming, self-modification, and runtime isolation
+  (RFC-0025/RFC-0026/RFC-0030) remain future modules mapped in the
   [Future RFC Module Map](future-module-map.md).
 
 ## 7. Development entry points

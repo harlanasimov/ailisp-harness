@@ -378,7 +378,7 @@ ailisp-harness/
 ├── src/                 # Capability modules organized by ASDF system
 ├── t/                   # Module-organized FiveAM suites, support, fixtures, property/portability/stress
 ├── docs/                # Detailed guides, architecture, acceptance, performance, RFCs
-│   └── rfcs/            # RFC-0001–RFC-0018 + glossary
+│   └── rfcs/            # RFC-0001–RFC-0030 + glossary
 ├── examples/            # Usage examples grouped by kind
 │   ├── market-data-mcp/ # Local credential wrapper example
 │   ├── plugins/hello/   # Reference plugin (`ailh-plugin-hello`)
@@ -422,7 +422,7 @@ ailisp-harness/
 | [JSON events](docs/json-events.md) | Headless NDJSON event schema |
 | [Release notes](docs/release-notes.md) | Release history and known changes |
 | [Roadmap](docs/roadmap.md) | Long-term roadmap and future RFC modules |
-| [RFC index](docs/rfcs/README.md) | RFC-0001–RFC-0018 |
+| [RFC index](docs/rfcs/README.md) | RFC-0001–RFC-0030 |
 | [RFC glossary](docs/rfcs/glossary.md) | Canonical RFC terminology |
 | [Development rules](AGENTS.md) | Coding-agent development rules |
 

@@ -361,6 +361,12 @@ security-relevant change is complete.
 - **Control/ACP/SDK local auth is local-trust oriented.** Control HTTP/TCP is
   loopback/local-token oriented; remote multi-user TLS/authorization and
   signatures/remote capabilities remain out of scope (RFC-0006 future work).
+- **Future production isolation (RFC-0030) is not implemented yet.** RFC-0030
+  plans explicit isolation levels (logical Context/Scope through OS processes,
+  sandboxes/containers, and VMs/microVMs) and trust boundaries; the current
+  implementation remains an in-process trusted-plugin runtime with best-effort
+  child-process sandboxing, so untrusted code requires external OS isolation
+  until `ailh-isolation` lands.
 
 ## 5. Security review checklist for changes
 

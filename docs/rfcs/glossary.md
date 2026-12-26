@@ -1,6 +1,6 @@
 # AILisp Harness RFC Glossary
 
-This glossary is the canonical terminology reference for the RFC-0001–RFC-0018
+This glossary is the canonical terminology reference for the RFC-0001–RFC-0030
 series in this directory. It is maintained alongside the
 [RFC index](./README.md). Use these terms consistently across RFCs,
 architecture notes, implementation comments, and review discussions.
@@ -20,9 +20,12 @@ architecture notes, implementation comments, and review discussions.
   not weakened to ordinary suggestions.
 - **Do not conflate related but distinct concepts.** In particular: Identity ≠
   Authorization; Authentication ≠ Authorization; Permission ≠ Capability;
-  Skill ≠ Tool ≠ Capability; Plugin ≠ Skill Package; Runtime State ≠ Persistent
-  State; Trace ≠ Log ≠ Metric; Replay ≠ Re-execution; Approval ≠ permanent
-  Permission.
+  Authorization Capability ≠ Runtime Capability; Skill ≠ Tool ≠ Capability;
+  Plugin ≠ Skill Package; Skill Capability Bundle ≠ Runtime Composition Bundle;
+  Runtime State ≠ Persistent State; Trace ≠ Log ≠ Metric; Replay ≠
+  Re-execution; Approval ≠ permanent Permission; Session ≠ Run; Task ≠ Run;
+  Checkpoint ≠ Undo ≠ Recovery; Validation ≠ Authorization; Composition ≠
+  Plugin.
 
 ## 2. Normative Keywords
 
@@ -49,44 +52,44 @@ Primary sources: RFC-0001, RFC-0004, RFC-0008, RFC-0010.
 | **SBCL** | Primary target Common Lisp implementation. | RFC-0001 |
 | **Lisp-native** | Using Common Lisp capabilities (CLOS, generic functions, macros, conditions/restarts, MOP, REPL) as first-class architectural building blocks. | RFC-0001 |
 | **Runtime** | The managed execution environment that owns configuration, services, components, resources, and lifecycle. | RFC-0001 |
-| **Runtime Kernel** | The minimal, capability-free core providing contexts, the service registry, DI, events, effects, introspection, lifecycle, and loading; it does not know agents, model providers, tools, sessions, or workflows. | RFC-0001 |
+| **Runtime Kernel** | The minimal, capability-free core providing contexts, the service registry, DI, events, effects, introspection, lifecycle, and loading; it does not know agents, model providers, tools, sessions, or workflows. | RFC-0001, RFC-0019 |
 | **Kernel** | Shorthand for Runtime Kernel. | RFC-0001, RFC-0014 |
 | **Bootstrap Host** | Capability-free non-plugin host (`ailh-boot`) that creates the kernel/context/plugin catalog, resolves profiles/bundles/patches, boots and shuts down the plugin tree, and launches UI/protocol modes. | RFC-0001, RFC-0004 |
 | **All-Plugin Architecture** | Runtime composition model in which every replaceable product capability is provided by a built-in core plugin or extension plugin in a service-driven plugin tree, while only the bootstrap host, kernel/platform/foundation, and protocol libraries remain non-plugin. | RFC-0001, RFC-0004 |
 | **Runtime Context** | A scoped dependency-injection context owned by the kernel or a plugin/agent scope, bound to the authoritative service registry or a scoped registry overlay; it does not store services as context keys. | RFC-0001 |
-| **Context** | An explicit scoped container for execution data or dependency injection; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. Service resolution uses the bound service registry. | RFC-0001, RFC-0002, RFC-0003 |
-| **Service Registry** | Authoritative registry of versioned service definitions with dependency injection, scoped parent/child overlays, and protected-contract enforcement; contexts bind to it rather than storing services under context keys. | RFC-0001, RFC-0004 |
+| **Context** | An explicit scoped container for execution data or dependency injection; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. Service resolution uses the bound service registry. | RFC-0001, RFC-0002, RFC-0003, RFC-0020 |
+| **Service Registry** | Authoritative registry of versioned service definitions with dependency injection, scoped parent/child overlays, and protected-contract enforcement; contexts bind to it rather than storing services under context keys. | RFC-0001, RFC-0004, RFC-0021 |
 | **Dependency Injection (DI)** | Explicitly supplying dependencies through plugins, injected constructors, and scoped contexts/service registries instead of global mutable state. | RFC-0001 |
-| **Effect** | A runtime-registered resource or side effect with an explicit owner and reverse-order cleanup; keep `Effect` for kernel-managed objects and use `Side Effect` for external mutations. | RFC-0001 |
-| **Scope** | An ownership or access boundary for resources, memory, plugins, capabilities, or execution; use "range" only for a general range or extent. | RFC-0001, RFC-0004, RFC-0007, RFC-0017 |
+| **Effect** | A runtime-registered resource or side effect with an explicit owner and reverse-order cleanup; keep `Effect` for kernel-managed objects and use `Side Effect` for external mutations. | RFC-0001, RFC-0020 |
+| **Scope** | An ownership or access boundary for resources, memory, plugins, capabilities, or execution; use "range" only for a general range or extent. | RFC-0001, RFC-0004, RFC-0007, RFC-0017, RFC-0020 |
 | **Lifecycle** | An explicit set of states, transitions, hooks, and cleanup rules for a runtime-managed component. | RFC-0001, RFC-0004, RFC-0010, RFC-0012 |
-| **Event Bus** | Decoupled runtime publish/subscribe transport for structured events. | RFC-0001, RFC-0009 |
+| **Event Bus** | Decoupled runtime publish/subscribe transport for structured events. | RFC-0001, RFC-0009, RFC-0021 |
 | **Generic Function** | CLOS polymorphic dispatch point used as a stable extension interface. | RFC-0001 |
 | **CLOS / MOP** | Common Lisp Object System and Metaobject Protocol; primary object model and controlled introspection mechanism. | RFC-0001 |
 | **Macro** | Compile-time Lisp transformation used to build declarative DSLs. | RFC-0001, RFC-0008 |
 | **Condition / Restart** | Common Lisp mechanism for structured error signaling and recoverable execution. | RFC-0001 |
 | **REPL** | Interactive read-eval-print loop; a first-class development and inspection interface. | RFC-0010, RFC-0013 |
 | **ASDF** | Common Lisp system definition and build facility; loads code but does not manage runtime lifecycle. | RFC-0001, RFC-0004, RFC-0010 |
-| **Lisp Image** | A materialized Lisp runtime image; it is reproducible deployment state, not durable business state. | RFC-0010, RFC-0012 |
+| **Lisp Image** | A materialized Lisp runtime image; it is reproducible deployment state, not durable business state. | RFC-0010, RFC-0012, RFC-0025 |
 | **Modular Monolith** | A single-process deployment with explicit internal module boundaries; the layered ASDF implementation substrate beneath All-Plugin Runtime composition. | RFC-0001, RFC-0004, RFC-0012 |
 | **Execution Fabric** | The service-contract layer providing execution services, backends, workers, tools, and isolated execution environments through core and extension plugins. | RFC-0001, RFC-0004 |
-| **Plugin** | A runtime-managed composition component (built-in core plugin or extension plugin) with manifest, explicit lifecycle, owned resources, optional services, and scoped contributions; Plugin Manager is responsible for its lifecycle. | RFC-0001, RFC-0004 |
+| **Plugin** | A runtime-managed composition component (built-in core plugin or extension plugin) with manifest, explicit lifecycle, owned resources, optional services, and scoped contributions; Plugin Manager is responsible for its lifecycle. | RFC-0001, RFC-0004, RFC-0020 |
 | **Built-in Core Plugin / Core Plugin** | A built-in plugin that packages a product capability and publishes or consumes versioned kernel service contracts; it can be disabled or replaced through profile plugin rows and bundles. | RFC-0001, RFC-0004 |
 | **Extension Plugin** | A plugin that provides an optional capability or an alternate provider implementation through the same kernel plugin lifecycle, including provider and integration plugins. | RFC-0004 |
 | **Service-Driven Plugin Tree** | The effective active plugins resolved from profile plugin bundles/rows and activated by the bootstrap host and kernel in service-dependency order. | RFC-0001, RFC-0004 |
 | **Plugin Row** | A profile or patch entry declaring a plugin with `:id`, `:plugin`, `:config`, `:disabled`, `:replace`, and optional `:service-binding`; rows merge by `:id`. | RFC-0004 |
 | **Plugin Definition / Plugin Instance** | Static CLOS definition of a plugin versus the object actually running in a specific runtime. | RFC-0004 |
-| **Plugin Scope** | The resource ownership and cleanup scope belonging to a plugin instance. | RFC-0004 |
-| **Plugin Manager / Plugin Resolver** | Kernel/host component managing plugin lifecycle vs component resolving dependencies and version constraints. | RFC-0004 |
+| **Plugin Scope** | The resource ownership and cleanup scope belonging to a plugin instance. | RFC-0004, RFC-0020 |
+| **Plugin Manager / Plugin Resolver** | Kernel/host component managing plugin lifecycle vs component resolving dependencies and version constraints. | RFC-0004, RFC-0020 |
 | **Plugin Manifest** | Metadata, version, dependency, configuration, and lifecycle declaration for a plugin package; the implementation stores descriptor manifests in safe S-expression `plugin.sexp` files or compiled-in core catalog descriptors. | RFC-0004 |
-| **Plugin Bundle** | A distributable package containing a plugin and its related resources; a **Core Plugin Bundle** is a named built-in selection of core plugin rows (`:core-base`, `:core-tools`, and so on) selected through `:plugin-bundles`. | RFC-0001, RFC-0004 |
+| **Plugin Bundle** | A distributable package containing a plugin and its related resources; a **Core Plugin Bundle** is a named built-in selection of core plugin rows (`:core-base`, `:core-tools`, and so on) selected through `:plugin-bundles`. | RFC-0001, RFC-0004, RFC-0022 |
 | **Protocol / Service-Definition Library** | Non-plugin shared infrastructure that defines generic functions, versioned service contracts, event names, value objects, conditions, and interfaces. | RFC-0001, RFC-0004 |
 | **Extension Point / Service Contract** | Stable interface through which a plugin extends the system vs the versioned interface defined by a protocol/service-definition library and published by a plugin through the kernel service registry. | RFC-0001, RFC-0004 |
 | **Definition** | A declarative, inspectable, versioned object produced by the DSL and registered in the runtime. | RFC-0008 |
-| **Definition Registry** | Registry of named definitions and their versions. | RFC-0008 |
+| **Definition Registry** | Registry of named definitions and their versions. | RFC-0008, RFC-0025 |
 | **DSL** | Declarative Lisp-native language for agents, tools, workflows, tests, or other definitions. | RFC-0008 |
 | **Macro Expansion** | Compile-time transformation of DSL forms into canonical forms or runtime objects. | RFC-0008 |
-| **Hot Update / Live Programming** | Controlled runtime replacement under explicit lifecycle rules vs interactive REPL-based development; neither permits unrestricted mutation. | RFC-0010 |
+| **Hot Update / Live Programming** | Controlled runtime replacement under explicit lifecycle rules vs interactive REPL-based development; neither permits unrestricted mutation. | RFC-0010, RFC-0025 |
 | **FASL** | Compiled Common Lisp file managed by the compile/load pipeline. | RFC-0010 |
 | **Package / Symbol** | Common Lisp namespace and symbol constructs; these are not security boundaries. | RFC-0006, RFC-0010 |
 
@@ -129,20 +132,20 @@ Primary sources: RFC-0003, RFC-0005, RFC-0008, RFC-0015.
 | **Agent** | An independent intelligent execution entity; an Agent is who performs work, while a Task is what work is done. | RFC-0003, RFC-0005 |
 | **Agent Definition** | Static declaration of agent identity, configuration, capabilities, and policies. | RFC-0003, RFC-0008 |
 | **Agent Instance** | A running instance of an Agent Definition with concrete execution state. | RFC-0003 |
-| **Agent Session** | A persistent conversation and execution context spanning multiple turns/runs. | RFC-0003 |
-| **Agent Execution Context** | The per-run context containing messages, tools, budget, execution state, and correlation identifiers. | RFC-0003 |
-| **Agent Runtime** | Runtime that executes agents with explicit lifecycle, context management, cancellation, checkpoints, and recovery. | RFC-0003 |
-| **Agent Loop** | Bounded loop of model steps, tool steps, and observations with stop conditions and budget enforcement. | RFC-0003 |
+| **Agent Session** | A persistent conversation and execution context spanning multiple turns/runs; distinct from the Session domain entity (RFC-0024). | RFC-0003, RFC-0024 |
+| **Agent Execution Context** | The per-run context containing messages, tools, budget, execution state, and correlation identifiers. | RFC-0003, RFC-0020 |
+| **Agent Runtime** | Runtime that executes agents with explicit lifecycle, context management, cancellation, checkpoints, and recovery. | RFC-0003, RFC-0023 |
+| **Agent Loop** | Bounded loop of model steps, tool steps, and observations with stop conditions and budget enforcement. | RFC-0003, RFC-0023 |
 | **Agent State Machine / Task State Machine** | Explicit state and transition models for an agent instance vs a task; keep Agent and Task states separate. | RFC-0003, RFC-0005 |
 | **Turn / Step** | A Turn is one model invocation plus its tool handling; a Step is an individual model step or tool step inside a turn. | RFC-0003 |
-| **Agent Run** | A single execution of an agent for a task, composed of turns, steps, model calls, tool calls, and recovery points. | RFC-0003, RFC-0011 |
+| **Agent Run** | A single execution of an agent for a task, composed of turns, steps, model calls, tool calls, and recovery points. | RFC-0003, RFC-0011, RFC-0023 |
 | **Conversation / Final Response** | Ordered message sequence maintained by the agent vs the result returned when the loop terminates. | RFC-0003 |
 | **Context Management** | Assembling, budgeting, compressing, and selecting context for model calls. | RFC-0003 |
 | **Context Window** | The usable context/token budget for a model call. | RFC-0003, RFC-0007 |
 | **Context Assembly** | Building model input from instructions, messages, tools, memory, and task state. | RFC-0003, RFC-0007 |
 | **Prompt** | Instructions and data presented to the model; prompts are not a security or governance boundary. | RFC-0003, RFC-0018 |
 | **Compaction** | Summarizing, pruning, or spilling context to fit budget while preserving essential state. | RFC-0003 |
-| **Budget** | Explicit limits on turns, tokens, time, cost, or execution resources. | RFC-0003, RFC-0006 |
+| **Budget** | Explicit limits on turns, tokens, time, cost, or execution resources. | RFC-0003, RFC-0006, RFC-0027 |
 | **Hook / Middleware** | Extension callback at defined execution points vs composable wrapper around execution operations. | RFC-0003, RFC-0008 |
 | **Handoff** | Explicit transfer of control and sufficient context between agents; distinct from Delegation. | RFC-0003, RFC-0005 |
 | **Delegation** | Entrusting a scoped task or subset of authority to another agent or subject; use Delegation consistently. | RFC-0005, RFC-0017 |
@@ -153,7 +156,7 @@ Primary sources: RFC-0003, RFC-0005, RFC-0008, RFC-0015.
 | **Coordinator** | Role responsible for coordinating a specific collaborative task. | RFC-0005 |
 | **Multi-Agent Orchestration** | Coordination of multiple agents and tasks using explicit messages, tasks, groups, and control flow. | RFC-0005 |
 | **Coordination Strategy** | Implemented policy for how multi-agent work is decomposed, assigned, and synchronized. | RFC-0005 |
-| **Task** | A work unit with an explicit objective, inputs, state, and result. | RFC-0005, RFC-0015 |
+| **Task** | A work unit with an explicit objective, inputs, state, and result. | RFC-0005, RFC-0015, RFC-0024 |
 | **Task Coordinator / Task Scheduler** | Component decomposing and assigning tasks vs component scheduling ready tasks under limits and policy. | RFC-0005 |
 | **Task Graph / Task DAG** | A dependency graph among tasks vs a directed acyclic task dependency graph. | RFC-0005 |
 | **Task Assignment** | The binding of a task to the agent responsible for it. | RFC-0005 |
@@ -191,10 +194,10 @@ Primary sources: RFC-0003, RFC-0006, RFC-0016.
 | **Side Effect** | A mutation of external state caused by an operation. | RFC-0006, RFC-0009 |
 | **Security Manager** | Component enforcing identity, capability, policy, and execution security decisions. | RFC-0006 |
 | **Threat Model** | Structured description of protected assets, threat actors, scenarios, and security boundaries. | RFC-0006 |
-| **Security Boundary** | A boundary enforced by OS, process, or isolation mechanisms rather than Lisp packages or dynamic bindings. | RFC-0006 |
+| **Security Boundary** | A boundary enforced by OS, process, or isolation mechanisms rather than Lisp packages or dynamic bindings. | RFC-0006, RFC-0030 |
 | **Default Deny / Least Privilege** | Deny unless explicitly authorized vs grant only what the current task requires. | RFC-0006, RFC-0017 |
 | **Fail Closed** | Deny or stop safely when security, authorization, or policy state cannot be verified. | RFC-0018 |
-| **Capability** | An authorized, scoped, non-forgeable credential or grant expressing allowed operations; distinguish from Permission and from Skill/Tool. | RFC-0006, RFC-0016, RFC-0017 |
+| **Capability** | An authorized, scoped, non-forgeable credential or grant expressing allowed operations; distinguish from Permission, from Skill/Tool, and from Runtime Capability (RFC-0029). | RFC-0006, RFC-0016, RFC-0017, RFC-0029 |
 | **Capability Scope** | The resource, action, time, and tenant limits bound to a capability. | RFC-0006 |
 | **Capability-based Security** | Security model in which possession of a valid scoped capability authorizes an operation. | RFC-0006 |
 | **Execution Service** | Control interface that validates and dispatches execution requests. | RFC-0006 |
@@ -202,10 +205,10 @@ Primary sources: RFC-0003, RFC-0006, RFC-0016.
 | **Execution Request / Execution Result** | Structured request to execute an operation vs its structured outcome and side-effect metadata. | RFC-0006 |
 | **Execution Session** | Persistent handle and state for an execution environment. | RFC-0006 |
 | **Execution Profile** | Declarative statement of the security and isolation attributes of an execution environment. | RFC-0006 |
-| **Isolation Level** | The degree of isolation provided by an execution profile or backend. | RFC-0006 |
+| **Isolation Level** | The degree of isolation provided by an execution profile or backend; RFC-0030 defines levels 0–4 from logical Context/Scope isolation through OS processes, sandboxes/containers, and VMs/microVMs. | RFC-0006, RFC-0030 |
 | **Indeterminate Execution** | An execution whose external side effect cannot be confirmed; it requires reconciliation rather than blind retry. | RFC-0006, RFC-0009 |
 | **Idempotency** | The property that repeating an operation does not create additional side effects. | RFC-0009 |
-| **Workspace / Host Filesystem** | The configured tool and execution root vs filesystem outside the isolated execution boundary. | RFC-0006 |
+| **Workspace / Host Filesystem** | The configured tool and execution root vs filesystem outside the isolated execution boundary; RFC-0024 also defines Workspace as an isolated domain entity for resources, artifacts, and tasks. | RFC-0006, RFC-0024 |
 | **Secret** | Sensitive credential or value that must not be exposed to models, logs, or diagnostics. | RFC-0006, RFC-0011 |
 
 ### 3.5 Memory, Persistence, Image Lifecycle, and Recovery
@@ -238,10 +241,10 @@ Primary sources: RFC-0007, RFC-0009, RFC-0010.
 | **Optimistic Concurrency** | Concurrency control using version checks instead of long-held locks. | RFC-0009 |
 | **Idempotency Key** | A scoped key that makes repeated requests or deliveries safe. | RFC-0009 |
 | **Snapshot / Projection / Replay** | Persisted state copy vs read model derived from events or state vs re-processing recorded events to reproduce results. | RFC-0009 |
-| **Checkpoint** | A durable snapshot at a recovery boundary containing execution state and provenance. | RFC-0009, RFC-0015 |
-| **Recovery Manager** | Component that scans, decides, and executes recovery for unfinished work after restart. | RFC-0009 |
+| **Checkpoint** | A durable snapshot at a recovery boundary containing execution state and provenance; RFC-0028 distinguishes checkpointing from undo and recovery. | RFC-0009, RFC-0015, RFC-0028 |
+| **Recovery Manager** | Component that scans, decides, and executes recovery for unfinished work after restart. | RFC-0009, RFC-0028 |
 | **Reconciliation** | Determining the real status of uncertain external side effects; required for indeterminate execution. | RFC-0009 |
-| **Image Manager / Image Bootstrap** | Component managing Lisp Image lifecycle vs controlled runtime initialization after image start. | RFC-0010 |
+| **Image Manager / Image Bootstrap** | Component managing Lisp Image lifecycle vs controlled runtime initialization after image start. | RFC-0010, RFC-0025 |
 | **Development Session** | A REPL or workbench session bound to an image, project, and workspace context. | RFC-0010, RFC-0013 |
 
 ### 3.6 Observability, Testing, Deployment, and Workbench
@@ -273,7 +276,7 @@ Primary sources: RFC-0011, RFC-0012, RFC-0013, RFC-0014.
 | **Artifact Integrity / Process Supervision** | Verification that an artifact is intact vs supervision and restart policy for runtime processes. | RFC-0012 |
 | **Runtime Lease / Fencing Token** | Exclusive ownership lease with an epoch token used to reject stale owners and writes. | RFC-0012 |
 | **Readiness / Liveness / Graceful Shutdown** | Health states and controlled shutdown that drains and releases resources safely. | RFC-0012 |
-| **Rollback** | Restoring a previous image, definition, or policy while accounting for already-committed side effects. | RFC-0010, RFC-0012 |
+| **Rollback** | Restoring a previous image, definition, or policy while accounting for already-committed side effects. | RFC-0010, RFC-0012, RFC-0026, RFC-0028 |
 | **Workbench / Development Workbench** | Unified development console providing REPL, inspection, debugging, replay, and evaluation tools. | RFC-0013 |
 | **Agent Inspector / Trace Explorer** | Structured inspection of agent objects and state vs browsing complete execution traces. | RFC-0013 |
 | **Replay Is Not Re-execution** | Replay reuses recorded data; it does not automatically repeat external side effects. | RFC-0013 |
@@ -289,7 +292,7 @@ Primary sources: RFC-0016, RFC-0017, RFC-0018.
 | English | Definition | RFC |
 | --- | --- | --- |
 | **Skill** | Reusable task knowledge and behavior guidance describing how to accomplish a class of tasks; not the same as a Tool. | RFC-0016 |
-| **Skill Package / Capability Bundle** | An installable, versioned skill distribution unit vs a composed, verified capability set. | RFC-0016 |
+| **Skill Package / Capability Bundle** | An installable, versioned skill distribution unit vs a composed, verified capability set; not the same as a Runtime Composition Bundle (RFC-0022). | RFC-0016, RFC-0022 |
 | **Tool Provider** | A local module, plugin, or remote service that implements Tool definitions. | RFC-0016 |
 | **Marketplace** | Discovery, publication, installation, update, and distribution mechanism for capabilities. | RFC-0016 |
 | **Tool Discovery / Capability Selection** | Finding available tools vs selecting suitable skills/tools for a task context. | RFC-0016 |
@@ -298,7 +301,7 @@ Primary sources: RFC-0016, RFC-0017, RFC-0018.
 | **Subject / Actor** | The Principal on whose behalf a request is made vs the Principal directly performing an operation; they may differ. | RFC-0017 |
 | **Delegator / Delegate** | The party granting delegated authority vs the party receiving it. | RFC-0017 |
 | **Resource** | An object or data item protected by identity, authorization, and tenant policies. | RFC-0017 |
-| **Tenant / Tenant Isolation** | A top-level logical security boundary vs default separation between tenants. | RFC-0017 |
+| **Tenant / Tenant Isolation** | A top-level logical security boundary vs default separation between tenants; RFC-0030 extends tenant separation to persistent storage and external integrations. | RFC-0017, RFC-0030 |
 | **Identity Provider / Identity Registry** | External or local issuer of identity credentials vs registry of known identities. | RFC-0017 |
 | **Authentication** | Verifying a principal's credential or identity; distinct from Authorization. | RFC-0017 |
 | **Authorization** | Deciding whether a principal may perform a specific operation. | RFC-0017 |
@@ -320,6 +323,76 @@ Primary sources: RFC-0016, RFC-0017, RFC-0018.
 | **Emergency Control** | Pause, revoke, freeze, or enable emergency deny policy for affected agents, workflows, or systems. | RFC-0018 |
 | **Governance Audit** | Auditable record of governance decisions, approvals, policy changes, and accountability chains. | RFC-0018 |
 | **Production Governance** | Continuous governance of agents, policies, tools, workflows, and execution in production. | RFC-0018 |
+
+### 3.8 Minimal Kernel, Plugin Lifecycle, and Composition
+
+Primary sources: RFC-0019, RFC-0020, RFC-0021, RFC-0022, RFC-0029.
+
+| English | Definition | RFC |
+| --- | --- | --- |
+| **Kernel Mechanism** | A foundational runtime mechanism provided by the Kernel (context, services, events, fibers, effects, scopes, lifecycle); business capabilities belong to plugins. | RFC-0019 |
+| **Fiber / Fiber Management** | Execution abstraction for concurrent runtime operations with parent-child relationships, cancellation, supervision, and associated Context/Scope; implementation specifics stay behind stable runtime interfaces. | RFC-0019, RFC-0020 |
+| **Effect Handler** | Registered handler executing a declared Effect type within an appropriate Context and Scope after applicable authorization and policy checks. | RFC-0020 |
+| **Effect Pipeline** | Controlled sequence from Effect construction through Context resolution, policy/authorization checks, handler resolution, execution, and audit/tracing. | RFC-0020 |
+| **Plugin Lifecycle State** | Explicit plugin states Discovered → Registered → Resolved → Initialized → Activated → Deactivating → Stopped → Unloaded, with Failed reachable when a lifecycle operation cannot complete. | RFC-0020 |
+| **Plugin Dependency Resolution** | Deterministic resolution of required and optional plugin dependencies with cycle detection, dependency-ordered initialization, and reverse-order deactivation. | RFC-0020 |
+| **Service Lifecycle** | Service states Registered → Initialized → Available → Unavailable → Unregistered, with Failed possible; only Available services resolve for normal execution. | RFC-0021 |
+| **Event Dispatcher** | Component publishing events and dispatching them to eligible subscribers in synchronous or asynchronous mode with isolated handler failures. | RFC-0021 |
+| **Event Delivery Semantics** | Explicit guarantees for in-memory events: process-local, best-effort delivery, no survival across process termination, possible duplicates with async execution or retry, and no global ordering; durable delivery belongs to dedicated plugins. | RFC-0021 |
+| **Profile** | Declarative complete runtime composition for an application or environment: Bundles, plugins, configuration, runtime settings, governance policies, and environment compatibility; all Profiles share one Kernel implementation. | RFC-0022 |
+| **Bundle (Runtime Composition)** | Versioned reusable collection of plugins and composition metadata; a distribution and reuse mechanism, not a separate Kernel or Skill Capability Bundle. | RFC-0022 |
+| **Composition / Composition Manager** | Process of assembling plugins, Bundles, Profiles, capabilities, and configuration into a functional runtime vs the component that resolves and validates it. | RFC-0022, RFC-0029 |
+| **Composition Plan** | Deterministic, explainable plan identifying selected capability providers, versions, dependencies, configuration, resource constraints, and activation order. | RFC-0029 |
+| **Composition Lock Manifest** | Resolved Profile/Bundle/plugin versions, dependencies, configuration fingerprints, and compatibility information enabling reproducible deployments and diagnostics. | RFC-0022 |
+| **Configuration Precedence** | Ordered resolution: Plugin Defaults → Bundle Configuration → Profile Configuration → Environment Configuration → Explicit Runtime Overrides; higher priority may override unless restricted or immutable, and secrets are never exposed. | RFC-0022 |
+| **Runtime Capability** | A declared, discoverable unit of runtime functionality with a Capability Contract, independent of provider identity; distinct from an authorization Capability (RFC-0017). | RFC-0029 |
+| **Capability Contract** | Machine-readable interface, version, schemas, required dependencies, permissions, provider identity, and lifecycle/availability information for a Runtime Capability. | RFC-0029 |
+| **Capability Provider / Capability Registry** | A plugin or runtime component implementing a Capability Contract vs the registry maintaining capability declarations and provider metadata. | RFC-0029 |
+| **Capability Discovery / Capability Resolution** | Structured queries distinguishing declared, available, compatible, and authorized capabilities vs selection of a compatible provider for a consumer query; discovery never grants invocation permission. | RFC-0029 |
+
+### 3.9 Agent Runs, Domain Entities, Recursive Inference, and Recovery
+
+Primary sources: RFC-0023, RFC-0024, RFC-0027, RFC-0028.
+
+| English | Definition | RFC |
+| --- | --- | --- |
+| **Run / Run Manager** | One bounded Agent execution with explicit lifecycle, Context, Scope, limits, and outcome vs the component creating, scheduling, tracking, cancelling, and finalizing Runs. | RFC-0023 |
+| **Run Lifecycle State** | Created → Queued → Starting → Running ↔ Waiting → Finalizing → Completed, Failed, Cancelled, or TimedOut; terminal Runs never transition back to active states. | RFC-0023 |
+| **Execution Step / Model Invocation / Tool Invocation** | One logical step within a Run vs one interaction with a model provider vs one requested tool operation; each has independent identity and traceability. | RFC-0023 |
+| **Session (Domain Entity)** | Continuous interaction context between users/clients and Agents organizing conversation history, execution references, metadata, and lifecycle; may contain multiple Runs and Tasks and is not a single Run. | RFC-0024 |
+| **Workspace (Domain Entity)** | Isolated working environment organizing resources, artifacts, tasks, configuration, and access boundaries; may be shared across Sessions/Tasks/Runs and is not a specific filesystem implementation. | RFC-0024 |
+| **Task (Domain Entity)** | Bounded unit of work with objective, dependencies, completion criteria, status lifecycle, and associated Runs and Artifacts; a Run failure does not automatically imply Task failure. | RFC-0024 |
+| **Artifact** | Persistent output, resource, or reference produced or consumed during execution with stable identity, type, version, provenance, access metadata, and metadata/content separation. | RFC-0024 |
+| **Inference / Inference Node / Child Inference** | One logical recursive inference operation vs one node in a recursive execution tree vs a nested inference delegated by a parent node. | RFC-0027 |
+| **Context Environment** | Programmable RLM interface for inspecting, searching, transforming, storing, and referencing large inputs without placing the entire input in every model call; distinct from Memory and Artifact Management. | RFC-0027 |
+| **Inference Budget** | Inherited limits on recursion depth, nodes, model calls, tokens, time, concurrency, context operations, and tool execution across an inference hierarchy. | RFC-0027 |
+| **Inference Trace** | Recorded inference hierarchy and execution history with parent-child relationships, context operations, model metadata, budgets, and results. | RFC-0027 |
+| **Recursive Language Model (RLM) / Recursive Inference Runtime (RIR)** | Model capability and runtime pattern treating context as a programmable environment with bounded recursive decomposition vs the AILisp Harness runtime implementing it. | RFC-0027 |
+| **Execution Snapshot** | Captured runtime state associated with a Checkpoint that explicitly distinguishes captured, referenced external, reconstructible, and non-recoverable state. | RFC-0028 |
+| **Undo Record / Compensation** | Recorded reversal strategy and preconditions for an operation vs a new operation that offsets an effect which cannot be directly reversed. | RFC-0028 |
+| **Recovery Point / Recovery Plan / Recovery Operation** | Valid execution point from which resumption is possible vs planned restoration procedure vs an individual restoration or compensation action. | RFC-0028 |
+| **Execution Journal** | Ordered record of execution transitions, checkpoints, undo/compensation records, external operation references, and recovery decisions; not necessarily full event sourcing. | RFC-0028 |
+| **Reversible / Compensatable / Irreversible Operation** | Operation that can be directly reversed vs one requiring a compensating operation vs one that cannot be reliably reversed or compensated. | RFC-0028 |
+
+### 3.10 Live Programming, Self-Modification, and Runtime Isolation
+
+Primary sources: RFC-0025, RFC-0026, RFC-0030.
+
+| English | Definition | RFC |
+| --- | --- | --- |
+| **Runtime Introspection** | Structured APIs exposing Kernel, plugin, service, event, fiber, scope, effect, agent, run, and image metadata without direct internal access; sensitive data is filtered by authorization. | RFC-0025 |
+| **Runtime Change** | Managed modification of definitions, configuration, plugins, services, or images through a controlled lifecycle with validation, rollback, and audit. | RFC-0025, RFC-0026 |
+| **Image Metadata / Image Compatibility** | Version, implementation, Kernel/plugin, configuration, timestamp, format, and integrity information recorded for a managed image vs validation required before restoration. | RFC-0025 |
+| **Change / ChangeSet** | Traceable proposed runtime modification vs a group of related changes with explicit dependencies and application boundaries. | RFC-0026 |
+| **Change Lifecycle** | Proposed → Analyzed → Authorized → Validated → Prepared → Applied → Verified → Committed, with Rejected, Failed, Cancelled, Rolled Back, and Recovery Required outcomes. | RFC-0026 |
+| **Change Validation** | Independent pre-deployment validation (syntax, compilation, structural, contract, static, unit/integration/security/runtime/regression) required by risk; passing validation does not authorize deployment. | RFC-0026 |
+| **Deployment (Change)** | Controlled application of an approved Change through the Deployment Manager with declared scope, dependency-aware ordering, verification, and recovery readiness. | RFC-0026 |
+| **Recovery Plan (Change)** | Predefined strategy for definition, plugin, or image recovery before a production Change is applied; rollback does not reverse external side effects. | RFC-0026 |
+| **Trusted Kernel / Trusted Plugin / Untrusted Execution** | Security domains with explicit access boundaries: privileged Kernel infrastructure, reviewed authorized plugins, and isolated user/experimental/untrusted code. | RFC-0030 |
+| **Isolation Profile / Isolation Provider** | Declarative isolation, trust, and permission profile vs implementation providing process, sandbox/container, or VM/microVM enforcement outside the Lisp runtime. | RFC-0030 |
+| **Trust Policy** | Rules determining plugin trust from publisher identity, signature/integrity verification, review status, declared permissions, behavior history, and environment policy. | RFC-0030 |
+| **Tenant Environment** | Tenant-specific identity, configuration, resources, storage, and external integrations isolated from other tenants. | RFC-0030 |
+| **Incident Containment** | Restricting or terminating affected execution, revoking capabilities/credentials, isolating affected plugins or processes, preserving evidence, and validating recovery. | RFC-0030 |
 
 ## 4. Maintenance
 

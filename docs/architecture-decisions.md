@@ -162,3 +162,101 @@ capability: `:security-manager`, `:security-policy`, `:capability-service`,
 `:approval-service`, `:audit-service`, and `:security-pipeline`. Protected
 service checks reject undeclared IDs so provider injection, replacement, and
 external plugin authoring share one contract surface.
+
+## D21 — Keep the minimal kernel runtime contract capability-free
+
+RFC-0019 formalizes the kernel/runtime boundary: Context, Service Registry,
+Event Dispatcher, Fiber Management, Effect Handling, Scope Management, and
+Plugin Lifecycle are mechanisms only. Higher-level capabilities (agents,
+providers, tools, sessions, memory, workflows, UI) stay plugins; the kernel
+never depends on higher-level plugins, and package/symbol visibility is not a
+security boundary. `ailh-kernel` remains the current anchor.
+
+## D22 — Make plugin lifecycle, scope ownership, and effects explicit
+
+RFC-0020 defines plugin lifecycle states from Discovered through Unloaded
+(with Failed), dependency-aware activation and shutdown, plugin-owned Scopes,
+context propagation and cancellation, and controlled Effect execution through
+registered handlers after authorization and policy checks. Effect construction
+is never execution; cleanup is deterministic, idempotent, and isolated from
+individual cleanup failures.
+
+## D23 — Treat service registry and event system as in-memory kernel infrastructure
+
+RFC-0021 defines service registration/lifecycle/replacement and typed event
+publication/subscription with synchronous and asynchronous dispatch. In-memory
+delivery is process-local and best-effort unless a dedicated plugin provides
+durable delivery; handler failures are isolated and observable; registration
+follows owner lifecycle; service or capability discovery and resolution never
+imply authorization.
+
+## D24 — Compose runtime from declarative profiles, bundles, and capability plans
+
+RFC-0022 requires declarative Profiles and Bundles, deterministic dependency
+resolution, configuration precedence (Plugin Defaults → Bundle → Profile →
+Environment → Explicit Runtime Overrides), validated composition lock
+manifests, controlled profile switching, and one shared kernel implementation
+across profiles. RFC-0029 adds capability contracts, discovery/resolution, and
+reproducible composition plans; a Runtime Capability is distinct from an
+authorization Capability, and discovery never grants invocation permission.
+
+## D25 — Execute agents as bounded Runs with replaceable Agent Loops
+
+RFC-0023 separates Agent definition from Run execution: every Run has unique
+identity, lifecycle, Context, Scope, cancellation signal, execution limits,
+observable events, and a terminal state. The Run Manager owns lifecycle
+validation and cleanup; Agent Loop implementations are replaceable through
+stable interfaces. Model and tool invocations remain provider-independent,
+independently traceable, and routed through Effect/governance controls.
+
+## D26 — Keep Session, Workspace, Task, and Artifact as distinct domain entities
+
+RFC-0024 defines independent identities and lifecycles for Sessions
+(interaction context), Workspaces (resource environment), Tasks (bounded work),
+Artifacts (persistent outputs with provenance and versioning), and Runs (one
+Agent execution). Cross-entity links use stable identifiers, closing one
+entity does not implicitly delete others, and persistence backends remain
+replaceable and outside the kernel.
+
+## D27 — Govern live programming and self-modification as controlled change
+
+RFC-0025 defines managed Lisp Image lifecycle, live programming, Definition
+Registry tracking, structured introspection, and runtime change management;
+image persistence must account for external resources that cannot be
+serialized. RFC-0026 requires every production self-modification to be an
+explicit Change/ChangeSet with risk classification, validation independent of
+deployment authorization, separation of code generation from approval and
+deployment authority, controlled deployment, and recovery readiness. Kernel
+changes require stronger controls than plugin changes; rollback cannot reverse
+external side effects.
+
+## D28 — Model recursive inference as a bounded programmable runtime capability
+
+RFC-0027 defines the Recursive Inference Runtime (RIR): a programmable Context
+Environment, inference nodes and child inferences, inherited budgets (depth,
+nodes, model calls, tokens, time, concurrency, context/tool use), result
+aggregation, and inference traces. RLM is an inference capability, not a Memory
+or Knowledge system; recursive delegation inherits identity, policy, and budget
+constraints.
+
+## D29 — Distinguish checkpoints, undo, and recovery
+
+RFC-0028 defines Checkpoint (recoverable execution state at a valid boundary),
+Undo (explicit reversal of reversible or compensatable operations), and
+Recovery (restoration to a valid execution state). Checkpoints declare
+captured, referenced, reconstructible, and non-recoverable state; unknown
+outcome external operations are reconciled rather than blindly repeated;
+partial recovery is explicit; restoration never re-enables obsolete
+permissions.
+
+## D30 — Enforce production security boundaries outside Lisp namespaces
+
+RFC-0030 distinguishes Host, Trusted Kernel, Trusted Plugins, Untrusted
+Execution, Agent Execution, Tenant, and External System domains and defines
+isolation levels 0–4 from logical Context/Scope isolation through OS
+processes, sandboxes/containers, and VMs/microVMs. Lisp packages, symbols,
+lexical environments, dynamic bindings, and namespaces are never security
+boundaries; untrusted code requires OS-level isolation, tenant isolation covers
+persistent storage and integrations, production disables unrestricted runtime
+mutation by default, and incident recovery follows RFC-0026/RFC-0028 without
+restoring revoked credentials or permissions.

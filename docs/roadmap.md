@@ -21,7 +21,9 @@ integrations, bounded agent/context runtime, durable sessions, skills,
 workflows, orchestration, observability, and CLI/control/Emacs interfaces.
 
 Cross-session memory, long-term project management, personal knowledge bases,
-and the other future domains remain deferred to the RFCs listed below.
+and the other future domains remain deferred to the RFCs listed below. M41–M44
+also cover the runtime-architecture refinement RFCs (RFC-0019–RFC-0030)
+introduced alongside RFC-0001–RFC-0018.
 
 ## Future milestones
 
@@ -76,7 +78,60 @@ and the other future domains remain deferred to the RFCs listed below.
   explicit HA ownership/failover.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
+### M41 — Minimal kernel, plugin lifecycle, and service/event contracts
+
+- RFC-0019 minimal kernel and runtime architecture: formalize kernel/runtime
+  contracts for context, service registry, event dispatcher, fibers, effects,
+  scopes, and plugin lifecycle without adding business capabilities.
+- RFC-0020 plugin lifecycle, context, scope, and effects: lifecycle states and
+  operations, dependency-aware activation/shutdown, context propagation,
+  scoped resource ownership, and controlled effect-handler pipelines.
+- RFC-0021 service registry and event system: service lifecycle and
+  replacement, typed events, synchronous/asynchronous dispatch, handler
+  failure isolation, and explicit in-memory delivery semantics.
+- Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
+
+### M42 — Profiles, bundles, and capability discovery
+
+- RFC-0022 plugin composition, profiles, and bundles: declarative composition
+  resolution, deterministic dependency ordering, configuration precedence,
+  composition lock manifests, profile switching, and governed activation.
+- RFC-0029 capability discovery and runtime composition: capability contracts,
+  capability registry, discovery/resolution queries, composition plans, and
+  authorization-aware provider selection.
+- Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
+
+### M43 — Agent runs, domain entities, recursive inference, and recovery
+
+- RFC-0023 agent execution runtime and run lifecycle: Run Manager, run
+  lifecycle states, replaceable Agent Loop, run context/scope, execution
+  limits, run events, and failure handling.
+- RFC-0024 session, workspace, task, and artifact domain model: distinct
+  entities, lifecycles and relationships, storage-independent persistence, and
+  authorization/governance integration.
+- RFC-0027 RLM and recursive inference runtime: programmable context
+  environment, recursive decomposition, inference budgets, result aggregation,
+  and inference traces.
+- RFC-0028 execution checkpoint, undo, and recovery: checkpoint metadata and
+  integrity, reversible/compensatable/irreversible operations, execution
+  journal, recovery plans, and controlled resumption.
+- Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
+
+### M44 — Live programming, self-modification, and runtime isolation
+
+- RFC-0025 Lisp image, live programming, and runtime introspection: image
+  metadata/lifecycle/restore, definition management, controlled dynamic
+  modification, and structured introspection.
+- RFC-0026 self-modification, code validation, and recovery: Change/ChangeSet
+  lifecycle, validation pipeline, risk-based approval, controlled deployment,
+  and definition/plugin/image recovery.
+- RFC-0030 production runtime isolation and security boundaries: isolation
+  levels, trusted/untrusted execution domains, plugin trust, tenant/run
+  isolation, filesystem/process/network restrictions, secret protection, and
+  incident containment.
+- Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
+
 The [Future RFC Module Map](future-module-map.md) is the authoritative ownership
-and dependency guide for all M36–M40 work; each implementation milestone must
+and dependency guide for all M36–M44 work; each implementation milestone must
 satisfy its RFC acceptance criteria, documentation requirements, and the
 quality gate in `./scripts/check.sh`.
