@@ -5,13 +5,13 @@ configuration templates, grouped by purpose:
 
 - `profiles/` — secret-free `.sexp.example` profile templates, all using the
   `:plugin-bundles` + `:plugins` rows composition model. Start with
-  `profile.sexp.example` for a complete provider plugin-row example (copy it
-  to `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or
-  `$HOME/.ailisp-harness/profile.sexp` for default profile discovery), use
-  `equity-research.sexp.example` for LLM + web search/fetch + read-only
-  market-data MCP research, or use the live-acceptance and market-data MCP
-  templates. Copy templates to a private location before editing; never store
-  credentials in profiles.
+  [`profiles/README.md`](profiles/README.md) to choose a template and follow
+  the copy/replace/run steps: `profile.sexp.example` is the basic starter,
+  `market-mcp.sexp.example` checks a market-data MCP server without an LLM,
+  `equity-research.sexp.example` combines LLM + web search/fetch + read-only
+  market-data MCP research, and the live-acceptance templates are opt-in
+  real-provider checks. Always copy templates to a private location before
+  editing; never store credentials in profiles.
 - `skills/` — copyable skill directories using the `skill.sexp` descriptor
   format. `skills/equity-research/` provides the structured equity-research
   workflow (fundamentals, capital flows/market action, news/catalysts, dated

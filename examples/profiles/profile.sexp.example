@@ -1,33 +1,31 @@
-; All-plugin composition profile template using explicit plugin rows/tree.
+; Minimal starter profile: one DeepSeek provider and built-in tools.
 ;
-; Copy this file to a private location, replace every /path/to/... placeholder,
-; and export the provider credential environment variable before running:
+; Copy this file to a private path (for example
+; ~/.config/ailisp-harness/profile.sexp), replace every /path/to/... value,
+; then export the credential and run:
 ;   export DEEPSEEK_API_KEY="..."
-;   ./scripts/ailisp-harness --profile /path/to/profile.sexp run "Hello"
+;   ./scripts/ailisp-harness --profile ~/.config/ailisp-harness/profile.sexp run "Hello"
 ;
-; Capabilities are composed only through :plugin-bundles and :plugins rows.
-; Add external or optional core plugins by extending :plugins rows and
-; :plugin-bundles; see docs/configuration.md for the profile schema.
-;
-; Security: never put API keys, tokens, or other secrets in a profile. Row
-; :config values reference credentials by environment variable name only.
-(:id "plugin-tree"
+; Add :core-orchestration to :plugin-bundles for skills, workflows, tasks, or
+; subagents. See README.md in this directory for all templates.
+(:id "profile"
+ ;; Workspace and durable session storage.
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
  :session-directory "/path/to/sessions/"
+ ;; Safe defaults for local work.
  :sandbox-mode :workspace-write
  :approval-policy :ask
  :allow-network-p nil
  :max-turns 24
+ ;; Model selection used by run/chat.
  :provider-id :deepseek
  :model "deepseek-chat"
+ ;; Capabilities come from built-in bundles plus explicit plugin rows.
  :plugin-bundles (:core-base)
  :start-plugins t
  :plugins
- ((:id :core/builtin-tools
-   :plugin :core/builtin-tools
-   :config (:auto-register-p t))
-  (:id :provider/deepseek
+ ((:id :provider/deepseek
    :plugin :provider/deepseek
    :config
    (:provider-id :deepseek
@@ -35,4 +33,9 @@
     :credential-env "DEEPSEEK_API_KEY"
     :default-max-tokens 4096
     :timeout 120
-    :idle-timeout 60))))
+    :idle-timeout 60))
+  ;; Built-in filesystem, shell, web, and question tools.
+  (:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config
+   (:auto-register-p t))))

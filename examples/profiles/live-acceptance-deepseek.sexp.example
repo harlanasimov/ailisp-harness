@@ -1,35 +1,15 @@
-; Optional LIVE acceptance template: real DeepSeek provider + user market-data MCP.
+; Live acceptance template: real DeepSeek provider + user market-data MCP.
 ;
-; Copy this file to a private location (for example
-; ${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/live-acceptance.sexp), replace every /path/to/...
-; placeholder and the market-data MCP command, then run:
-;
-;   AILISP_HARNESS_LIVE_E2E=1 \
-;   AILISP_HARNESS_LIVE_PROVIDER=deepseek \
-;   AILISP_HARNESS_LIVE_PROFILE=/path/to/live-acceptance.sexp \
-;   DEEPSEEK_API_KEY=... \
+; Copy to a private path, replace /path/to/... placeholders and the MCP
+; command, then dry-run before making a real call:
+;   export DEEPSEEK_API_KEY="..."
+;   export AILISP_HARNESS_LIVE_E2E=1
+;   export AILISP_HARNESS_LIVE_PROVIDER=deepseek
+;   export AILISP_HARNESS_LIVE_PROFILE=/path/to/live-acceptance.sexp
 ;   ./scripts/check-live-acceptance.sh --dry-run
 ;
-; Live runs make real provider requests and may incur API charges. The script
-; prints a cost/token warning first and requires AILISP_HARNESS_LIVE_E2E=1;
-; missing opt-in gates cause a clean SKIP (exit 0). The template caps provider
-; output tokens and turns, but actual billing depends on provider pricing and
-; the MCP tool schemas/results your server returns.
-;
-; Security: never put API keys or market-data secrets in this profile. The
-; provider reads DEEPSEEK_API_KEY from the process environment. If your MCP
-; server needs credentials, use a local wrapper command that loads them from
-; your OS keychain/environment or a credential-free/credential-managed endpoint.
-; Restrict :allow-tools to read-only market-data tools.
-;
-; Before making a live model call, you can validate only the MCP entry without
-; any LLM request (no provider key required):
-;   ./scripts/check-market-mcp.sh --profile /path/to/this/live-acceptance.sexp
-; See examples/profiles/market-mcp.sexp.example and
-; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
-;
-; Composition: provider, MCP, and context settings live in :plugins rows and
-; :plugin-bundles selected core bundles.
+; Live runs may incur provider charges and require AILISP_HARNESS_LIVE_E2E=1.
+; Never put credentials in this profile; see README.md in this directory.
 (:id "live-acceptance-deepseek"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
@@ -40,13 +20,10 @@
  :max-turns 4
  :provider-id :deepseek
  :model "deepseek-chat"
- :plugin-bundles (:core-base :core-orchestration)
+ :plugin-bundles (:core-base)
  :start-plugins t
  :plugins
- ((:id :core/builtin-tools
-   :plugin :core/builtin-tools
-   :config (:auto-register-p t))
-  (:id :provider/deepseek
+ ((:id :provider/deepseek
    :plugin :provider/deepseek
    :config
    (:provider-id :deepseek
@@ -62,6 +39,11 @@
       :supports-streaming-p t
       :supports-tools-p t
       :supports-tool-choice-p t))))
+  (:id :core/builtin-tools
+   :plugin :core/builtin-tools
+   :config
+   (:auto-register-p t))
+  ;; Read-only market-data MCP server for the live acceptance prompt.
   (:id :core/mcp
    :plugin :core/mcp
    :config

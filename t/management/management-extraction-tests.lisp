@@ -220,7 +220,7 @@
          (text (uiop:read-file-string template))
          (plist (read-safe-profile-file template)))
     (validate-profile-plist plist :allow-control-keys nil :source (namestring template))
-    (is (string= "plugin-tree" (getf plist :id)))
+    (is (string= "profile" (getf plist :id)))
     (is (string= "/path/to/workspace" (getf plist :workspace-root)))
     (is (string= "/path/to/sessions/" (getf plist :session-directory)))
     (is (search "/path/to/workspace" text))
@@ -230,7 +230,7 @@
     (is (not (search "sk-" text)))
     (let* ((composition (compose-profile :profile-path template :base-directory root))
            (effective (profile-composition-effective composition)))
-      (is (string= "plugin-tree" (getf effective :id)))
+      (is (string= "profile" (getf effective :id)))
       (is (eq :headless (profile-composition-name composition))))))
 
 (test r503-default-session-backend-uses-user-state-directory

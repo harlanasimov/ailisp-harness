@@ -1,25 +1,16 @@
-; Optional market-data MCP health/diagnostics profile (no LLM provider needed).
+; Market-data MCP health-check profile (no LLM provider required).
 ;
-; Copy this file to a private location (for example
-; ${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/market-mcp.sexp), replace every /path/to/...
-; placeholder, and point the :core/mcp plugin row's :COMMAND at your installed
-; market-data MCP server or a local credential wrapper derived from
-; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
+; Quick use:
+;   cp examples/profiles/market-mcp.sexp.example /path/to/market-mcp.sexp
+;   # Replace /path/to/... placeholders and :command in the copy.
+;   ./scripts/check-market-mcp.sh --profile /path/to/market-mcp.sexp
 ;
-; Check health without an LLM call:
-;   ./scripts/check-market-mcp.sh --profile "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/market-mcp.sexp"
-;
-; Optional single read-only tool probe through the guarded tool pipeline:
-;   ./scripts/check-market-mcp.sh \
-;     --profile "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/market-mcp.sexp" \
+; Optional guarded read-only probe:
+;   ./scripts/check-market-mcp.sh --profile /path/to/market-mcp.sexp \
 ;     --server market-data --call-tool quote --arguments '{"symbol":"AAPL"}'
 ;
-; Security: never put API keys or market-data secrets in this profile. The
-; provider key or market-data credential belongs in the environment/OS keychain
-; accessed by your MCP server or local wrapper. Keep :ALLOW-TOOLS restricted to
-; read-only market-data tools and :DENY-TOOLS for trading/order/write tools.
-;
-; Composition: the MCP server is configured in the :core/mcp plugin row.
+; Never put credentials in a profile. Use a credential wrapper for the MCP
+; server; see README.md in this directory.
 (:id "market-mcp-health"
  :workspace-root "/path/to/workspace"
  :workspace-directory "/path/to/workspace"
@@ -27,12 +18,16 @@
  :sandbox-mode :workspace-write
  :approval-policy :never
  :allow-network-p nil
- :plugin-bundles (:core-base :core-orchestration)
+ :plugin-bundles (:core-base)
  :start-plugins t
  :plugins
  ((:id :core/builtin-tools
    :plugin :core/builtin-tools
-   :config (:auto-register-p t))
+   :config
+   (:auto-register-p t))
+  ;; Read-only market-data MCP server. Point :command at your installed server
+  ;; or a local wrapper derived from
+  ;; examples/market-data-mcp/market-data-mcp-wrapper.sh.example.
   (:id :core/mcp
    :plugin :core/mcp
    :config
@@ -50,5 +45,4 @@
       :deny-tools ("write" "trade" "order")
       :tool-loading-policy :eager
       :auto-approve-read-only-p t
-      :require-approval-for-writes-p t)))))
-)
+      :require-approval-for-writes-p t))))))
