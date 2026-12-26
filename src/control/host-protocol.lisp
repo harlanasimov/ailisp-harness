@@ -223,7 +223,7 @@
      (control-host-answer-question host
                                    (%require-string params :request-id)
                                    (%param params :answer nil)))
-    ;; Legacy inspection compatibility
+    ;; Public inspection protocol methods
     (:inspect/kernel
      (kernel-data (control-host-plane host) (%param params :kernel-id nil)))
     (:inspect/plugins
