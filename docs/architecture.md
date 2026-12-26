@@ -683,11 +683,6 @@ compatibility rather than All-Plugin architecture remnants:
 
 - The `$HOME/.APPLICATION` fallback in user-directory resolution preserves the
   previous XDG-adjacent user-data location for existing installations.
-- `stream-v2-adapter` (previously `legacy-stream-v2-adapter`) is the default
-  production `provider-stream-v2` protocol adaptation layer. It upgrades v1
-  `provider-stream` text/finish events into v2 block events and passes native
-  v2 events through unchanged; it is not dead code or an architectural
-  fallback.
 
 ## 6. Boundaries and non-goals
 

@@ -60,7 +60,7 @@
                                            (retry-policy nil retry-policy-supplied-p)
                                            (timeout nil timeout-supplied-p)
                                            cancellation-token request-context policy
-                                           sleep-function deadline stream-v2)
+                                           sleep-function deadline)
   "Start a streamed REQUEST through GATEWAY. Returns (values stream request-context)."
   (check-type gateway model-gateway)
   (check-type request completion-request)
@@ -72,7 +72,7 @@
          (effective-timeout (if timeout-supplied-p
                                 timeout
                                 (model-gateway-default-timeout gateway)))
-         (operation (if stream-v2 :stream-v2 :stream))
+         (operation :stream)
          (context (%gateway-prepare-context gateway provider provider-id request
                                                request-context cancellation-token
                                                deadline t policy))
@@ -103,10 +103,6 @@
          (if (typep condition 'model-request-cancelled) :cancelled :error)
          :operation operation)
         (error condition)))))
-
-(defun gateway-stream-v2 (gateway request &rest arguments)
-  "Start a streaming protocol v2 request through GATEWAY."
-  (apply #'gateway-stream gateway request :stream-v2 t arguments))
 
 (defun gateway-resolve-model (gateway model-reference)
   "Resolve MODEL-REFERENCE to a plist describing provider, model, capability, and route status.
@@ -258,13 +254,3 @@ Returns the installed gateway."
     (gateway-stream gateway request
                     :provider-id (provider-id provider)
                     :retry-policy nil)))
-
-(defmethod provider-stream-v2 ((provider routing-provider) request)
-  (check-type request completion-request)
-  (let* ((registry (%routing-provider-registry provider))
-         (gateway (make-model-gateway :provider-registry registry
-                                      :middleware nil)))
-    (gateway-stream gateway request
-                    :provider-id (provider-id provider)
-                    :retry-policy nil
-                    :stream-v2 t)))

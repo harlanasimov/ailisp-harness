@@ -3,7 +3,7 @@
 (defparameter +content-block-types+
   '(:text :reasoning :image :file :audio :video :document :json
     :refusal :untrusted-text :tool-result :tool-call)
-  "Closed set of content block types supported by the v2 stream protocol.")
+  "Closed set of content block types supported by the stream protocol.")
 
 (defun stream-event-kind (event)
   "Return the stable keyword kind for stream EVENT."
@@ -40,7 +40,7 @@
    (metadata :initarg :metadata
              :initform nil
              :reader block-start-metadata))
-  (:documentation "Opens a numbered content block in a v2 stream."))
+  (:documentation "Opens a numbered content block in a stream."))
 
 (defun make-block-start (block-index block-type &key metadata index elapsed-seconds)
   "Create a BLOCK-START event for BLOCK-INDEX and BLOCK-TYPE."

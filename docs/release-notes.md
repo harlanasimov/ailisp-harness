@@ -31,6 +31,12 @@
   `:kind` aliases `:deepseek-messages`, `:openai`, and `:openai-chat`, plus the
   stream finish-reason `:length` alias. Use `:deepseek`, `:openai-compatible`,
   and `:max-tokens`.
+- LLM streaming uses one native block protocol: `provider-stream` emits
+  block/delta/usage/finish events directly from every provider. The
+  `stream-v2-adapter`, `provider-stream-v2`, `gateway-stream-v2`,
+  `stream-v2-once-with-context`, `:stream-v2` gateway operation, and
+  `:streaming-v2` capability flags are removed; use `provider-stream`,
+  `gateway-stream`, `stream-once-with-context`, and `:streaming`.
 
 ## 0.3.1 — All-Plugin architecture
 

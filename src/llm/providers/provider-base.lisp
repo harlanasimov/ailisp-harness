@@ -296,7 +296,7 @@ injected collaborators, never resolved secret values."))
 
 (defmethod provider-adapter-features ((provider http-llm-provider))
   (declare (ignore provider))
-  '(:streaming :streaming-v2 :tools :system-prompt :temperature :max-tokens
+  '(:streaming :tools :system-prompt :temperature :max-tokens
     :images :files :documents))
 
 (defgeneric provider-diagnostics (provider level message &key data)

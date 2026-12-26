@@ -286,8 +286,6 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:assistant-stream-accumulator-finish
    #:assistant-stream-accumulator-message
    #:assistant-stream-accumulator-response
-   #:stream-v2-adapter
-   #:make-stream-v2-adapter
    #:cancellable-llm-stream
    #:make-cancellable-llm-stream
    ;; Provider protocol and registry
@@ -295,7 +293,6 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:provider-id
    #:provider-complete
    #:provider-stream
-   #:provider-stream-v2
    #:provider-registry
    #:make-provider-registry
    #:provider-registry-register
@@ -322,7 +319,6 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:complete-once-with-context
    #:stream-with-context
    #:stream-once-with-context
-   #:stream-v2-once-with-context
    ;; Error mapping
    #:retryable-error-p
    #:map-provider-status
@@ -402,7 +398,6 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:model-capability-supports-audio-p
    #:model-capability-supports-video-p
    #:model-capability-supports-documents-p
-   #:model-capability-supports-streaming-v2-p
    #:model-capability-supports-system-prompt-p
    #:model-capability-supports-temperature-p
    #:model-capability-supports-max-tokens-p
@@ -506,7 +501,6 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:gateway-state
    #:gateway-complete
    #:gateway-stream
-   #:gateway-stream-v2
    #:gateway-resolve-model
    #:gateway-health
    #:gateway-close

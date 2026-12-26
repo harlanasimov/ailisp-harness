@@ -782,11 +782,12 @@
             (remove-if-not (lambda (event)
                              (typep event 'assistant-stream-event))
                            events)))
-      (is (= 2 (length stream-events)))
-      (is (typep (assistant-stream-event-stream-event (first stream-events))
-                 'text-delta))
-      (is (typep (assistant-stream-event-stream-event (second stream-events))
-                 'stream-finish)))
+      (is (= 4 (length stream-events)))
+      (is (equal '(:block-start :text-delta :block-end :stream-finish)
+                 (mapcar (lambda (event)
+                           (stream-event-kind
+                            (assistant-stream-event-stream-event event)))
+                         stream-events))))
     (let ((step (first (agent-trace-steps (agent-trace agent)))))
       (is (typep step 'model-step))
       (is (string= "streamed"

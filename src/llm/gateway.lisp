@@ -212,8 +212,7 @@
              (unless (member feature features :test #'eq)
                (push feature features))))
       (case operation
-        (:stream (need :streaming))
-        (:stream-v2 (need :streaming-v2)))
+        (:stream (need :streaming)))
       (when (completion-request-tools request)
         (need :tools))
       (when (some (lambda (message)
@@ -283,11 +282,11 @@
               :provider-id provider-id
               :message (format nil "Provider ~S returned ~S, which is not a COMPLETION-RESPONSE."
                                provider-id result))))
-    ((:stream :stream-v2)
+    (:stream
      (unless (typep result 'llm-stream)
        (error 'provider-response-error
               :provider-id provider-id
-              :code (if (eq operation :stream-v2) :invalid-stream :response)
+              :code :invalid-stream
               :message (format nil "Provider ~S returned ~S, which is not an LLM-STREAM."
                                provider-id result)))))
   result)
@@ -312,10 +311,9 @@
           (let ((result
                   (ecase operation
                     (:complete (provider-complete provider request))
-                    (:stream (provider-stream provider request))
-                    (:stream-v2 (provider-stream-v2 provider request)))))
+                    (:stream (provider-stream provider request)))))
             (%gateway-validate-response provider-id operation result)
-            (if (member operation '(:stream :stream-v2) :test #'eq)
+            (if (eq operation :stream)
                 (%wrap-stream-guards result timeout provider-id cancellation-token)
                 result)))
         timeout))
@@ -516,8 +514,7 @@
 (defun %gateway-operation-name (operation)
   (ecase operation
     (:complete "complete")
-    (:stream "stream")
-    (:stream-v2 "stream-v2")))
+    (:stream "stream")))
 
 (defun %gateway-invoke-selected (gateway provider request context operation
                                  timeout cancellation-token)

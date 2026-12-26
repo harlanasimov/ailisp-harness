@@ -20,10 +20,10 @@
                :accessor %sse-stream-terminal-p)
    (transport-closed-p :initform nil
                        :accessor %sse-stream-transport-closed-p))
-  (:documentation "Base SSE-backed v2 stream with cooperative cancellation and safe redaction."))
+  (:documentation "Base SSE-backed stream with cooperative cancellation and safe redaction."))
 
 (defgeneric %sse-dispatch-event (stream event-name data)
-  (:documentation "Translate one SSE event into a list of v2 stream events."))
+  (:documentation "Translate one SSE event into a list of stream events."))
 
 (defun %sse-stream-enqueue (stream events)
   (dolist (event events)

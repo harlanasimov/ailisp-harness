@@ -62,7 +62,7 @@
                  :accessor %stream-block-assembler-finish-event)
    (usage-event :initform nil
                 :accessor %stream-block-assembler-usage-event))
-  (:documentation "Validates and assembles v2 stream chunks into ordered content blocks."))
+  (:documentation "Validates and assembles stream chunks into ordered content blocks."))
 
 (defun make-stream-block-assembler ()
   "Create an empty STREAM-BLOCK-ASSEMBLER."
@@ -242,7 +242,7 @@ INVALID-STREAM-EVENT fail-closed."
 (defun stream-block-assembler-blocks (assembler)
   "Return ASSEMBLER's assembled content blocks in open order.
 
-Blocks must be closed (v1 implicit text blocks are auto-closed at finish)."
+Blocks must be closed (implicit text blocks are auto-closed at finish)."
   (check-type assembler stream-block-assembler)
   (loop for block-index in (slot-value assembler 'order)
         for entry = (%assembler-entry assembler block-index)
@@ -448,121 +448,6 @@ ASSISTANT-STREAM-ACCUMULATOR-FINISH to require one."
         (llm-stream-close stream)))
     accumulator))
 
-;;; Stream protocol v2 adapter (v1 stream compatibility layer)
-
-(defclass stream-v2-adapter (llm-stream)
-  ((inner :initarg :inner
-          :reader stream-v2-adapter-inner)
-   (provider-id :initarg :provider-id
-                :initform nil
-                :reader stream-v2-adapter-provider-id)
-   (pending :initform '()
-            :accessor %stream-v2-adapter-pending)
-   (v1-text-open-p :initform nil
-                  :accessor %stream-v2-adapter-v1-text-open-p)
-   (native-v2-p :initform nil
-                :accessor %stream-v2-adapter-native-v2-p)
-   (inner-done-p :initform nil
-                 :accessor %stream-v2-adapter-inner-done-p)
-   (closed-p :initform nil
-             :accessor %stream-v2-adapter-closed-p))
-  (:documentation "Default PROVIDER-STREAM-V2 protocol adaptation layer.
-
-Wraps v1 PROVIDER-STREAM streams (text-delta/stream-finish events) and presents
-v2 block events with synthesized block boundaries; native v2 events pass
-through unchanged. This is the production protocol compatibility path, not a
-legacy architecture shim."))
-
-(defun make-stream-v2-adapter (&key inner provider-id)
-  "Wrap INNER stream as a v2 protocol stream adapter."
-  (check-type inner llm-stream)
-  (make-instance 'stream-v2-adapter
-                 :inner inner
-                 :provider-id provider-id))
-
-(defun %adapter-queue-pending (adapter events)
-  (setf (%stream-v2-adapter-pending adapter)
-        (append (%stream-v2-adapter-pending adapter) events))
-  nil)
-
-(defun %adapter-pop-pending (adapter)
-  (let ((pending (%stream-v2-adapter-pending adapter)))
-    (when pending
-      (prog1 (car pending)
-        (setf (%stream-v2-adapter-pending adapter) (cdr pending))))))
-
-(defun %adapter-copy-text-delta (event block-index)
-  (make-text-delta (text-delta-text event)
-                   :block-index block-index
-                   :index (stream-event-index event)
-                   :elapsed-seconds (stream-event-elapsed-seconds event)))
-
-(defmethod llm-stream-next ((adapter stream-v2-adapter))
-  (when (%stream-v2-adapter-closed-p adapter)
-    (return-from llm-stream-next nil))
-  (or (%adapter-pop-pending adapter)
-      (loop
-        (when (%stream-v2-adapter-inner-done-p adapter)
-          (return nil))
-        (let ((event (llm-stream-next (stream-v2-adapter-inner adapter))))
-          (when (null event)
-            (setf (%stream-v2-adapter-inner-done-p adapter) t)
-            (if (%stream-v2-adapter-v1-text-open-p adapter)
-                (progn
-                  (setf (%stream-v2-adapter-v1-text-open-p adapter) nil)
-                  (return (make-block-end 0 :text)))
-                (return nil)))
-          (cond
-            ((and (typep event 'text-delta)
-                  (null (text-delta-block-index event)))
-             (if (%stream-v2-adapter-v1-text-open-p adapter)
-                 (return (%adapter-copy-text-delta event 0))
-                 (progn
-                   (setf (%stream-v2-adapter-v1-text-open-p adapter) t)
-                   (%adapter-queue-pending
-                    adapter
-                    (list (%adapter-copy-text-delta event 0)))
-                   (return (make-block-start 0 :text)))))
-            ((typep event 'stream-finish)
-             (when (%stream-v2-adapter-v1-text-open-p adapter)
-               (setf (%stream-v2-adapter-v1-text-open-p adapter) nil)
-               (let ((to-queue
-                       (append
-                        (when (and (not (%stream-v2-adapter-native-v2-p adapter))
-                                   (stream-finish-usage event))
-                          (list (make-usage-event (stream-finish-usage event))))
-                        (list event))))
-                 (%adapter-queue-pending adapter to-queue)
-                 (return (make-block-end 0 :text))))
-             (if (and (not (%stream-v2-adapter-native-v2-p adapter))
-                      (stream-finish-usage event))
-                 (progn
-                   (%adapter-queue-pending adapter (list event))
-                   (return (make-usage-event (stream-finish-usage event))))
-                 (return event)))
-            (t
-             (setf (%stream-v2-adapter-native-v2-p adapter) t)
-             (if (%stream-v2-adapter-v1-text-open-p adapter)
-                 (progn
-                   (setf (%stream-v2-adapter-v1-text-open-p adapter) nil)
-                   (%adapter-queue-pending adapter (list event))
-                   (return (make-block-end 0 :text)))
-                 (return event))))))))
-
-(defmethod llm-stream-close ((adapter stream-v2-adapter))
-  (unless (%stream-v2-adapter-closed-p adapter)
-    (setf (%stream-v2-adapter-closed-p adapter) t
-          (%stream-v2-adapter-pending adapter) nil)
-    (llm-stream-close (stream-v2-adapter-inner adapter)))
-  nil)
-
-(defmethod llm-stream-cancel ((adapter stream-v2-adapter))
-  (unless (%stream-v2-adapter-closed-p adapter)
-    (setf (%stream-v2-adapter-closed-p adapter) t
-          (%stream-v2-adapter-pending adapter) nil)
-    (llm-stream-cancel (stream-v2-adapter-inner adapter)))
-  nil)
-
 ;;; Cancellable stream wrapper
 
 (defclass cancellable-llm-stream (llm-stream)
@@ -632,17 +517,3 @@ legacy architecture shim."))
 
 (defmethod llm-stream-cancel ((stream cancellable-llm-stream))
   (%cancel-cancellable-stream stream "Stream was cancelled explicitly."))
-
-;;; Provider v2 adapter default method
-
-(defmethod provider-stream-v2 ((provider llm-provider) request)
-  (check-type request completion-request)
-  (let ((stream (provider-stream provider request)))
-    (unless (typep stream 'llm-stream)
-      (error 'provider-response-error
-             :provider-id (provider-id provider)
-             :code :invalid-stream
-             :message (format nil "Provider ~S returned ~S, which is not an LLM-STREAM."
-                              (provider-id provider) stream)))
-    (make-stream-v2-adapter :inner stream
-                                   :provider-id (provider-id provider))))

@@ -537,6 +537,19 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
              (setf (slot-value event 'elapsed-seconds) timing)))
   events)
 
+(defun %fake-terminal-stream-events (finish-reason usage)
+  (append (when usage
+            (list (make-usage-event usage)))
+          (list (make-stream-finish :finish-reason finish-reason :usage usage))))
+
+(defun %fake-text-block-events (deltas finish-reason usage)
+  (append (list (make-block-start 0 :text))
+          (mapcar (lambda (text)
+                    (make-text-delta text :block-index 0))
+                  deltas)
+          (list (make-block-end 0 :text))
+          (%fake-terminal-stream-events finish-reason usage)))
+
 (defun %fake-tool-call-delta-events (provider specs finish-reason usage)
   (unless (listp specs)
     (error 'provider-response-error
@@ -560,8 +573,8 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
                            :arguments-delta (or (getf spec :arguments-delta)
                                                 (getf spec :arguments)))))))
     (append events
-            (list (make-block-end 0 :tool-call)
-                  (make-stream-finish :finish-reason finish-reason :usage usage)))))
+            (list (make-block-end 0 :tool-call))
+            (%fake-terminal-stream-events finish-reason usage))))
 
 (defun %fake-stream-stall-settings (provider behavior)
   (let ((stall-after (getf behavior :stall-after))
@@ -618,8 +631,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
                specs)))
     ((and (%plist-has-key-p behavior :empty-response)
           (getf behavior :empty-response))
-     (list (make-stream-finish :finish-reason finish-reason
-                               :usage usage)))
+     (%fake-terminal-stream-events finish-reason usage))
     ((%plist-has-key-p behavior :tool-call-deltas)
      (%fake-tool-call-delta-events provider
                                    (getf behavior :tool-call-deltas)
@@ -632,9 +644,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
                 :provider-id (provider-id provider)
                 :message (format nil "Fake stream :DELTAS must be a list, got ~S."
                                  deltas)))
-       (append (mapcar #'make-text-delta deltas)
-               (list (make-stream-finish :finish-reason finish-reason
-                                         :usage usage)))))))
+       (%fake-text-block-events deltas finish-reason usage)))))
 
 (defun %process-fake-stream-behavior (provider request behavior)
   (declare (ignore request))
@@ -642,8 +652,7 @@ Each call is a plist (:OPERATION :COMPLETE-or-:STREAM :REQUEST request)."
     ((typep behavior 'error)
      (error behavior))
     ((stringp behavior)
-     (%make-fake-stream (list (make-text-delta behavior)
-                              (make-stream-finish))
+     (%make-fake-stream (%fake-text-block-events (list behavior) :stop nil)
                         :provider-id (provider-id provider)))
     ((and (listp behavior) behavior)
      (%fake-delay provider behavior :delay)

@@ -177,7 +177,6 @@
                       :supports-reasoning-p t
                       :supports-images-p t
                       :supports-files-p nil
-                      :supports-streaming-v2-p nil
                       :supports-system-prompt-p nil
                       :supports-temperature-p nil
                       :supports-max-tokens-p nil
@@ -186,7 +185,6 @@
                       :metadata '(:source :test)))
          (features (model-capability-features capability))
          (plist (model-capability-plist capability)))
-    (is (not (model-capability-supports-streaming-v2-p capability)))
     (is (not (model-capability-supports-system-prompt-p capability)))
     (is (not (model-capability-supports-temperature-p capability)))
     (is (not (model-capability-supports-max-tokens-p capability)))
@@ -194,12 +192,11 @@
     (is (model-capability-supports-parallel-tool-calls-p capability))
     (is (model-capability-feature-p capability :tool-choice))
     (is (model-capability-feature-p capability :parallel-tool-calls))
-    (is (not (model-capability-feature-p capability :streaming-v2)))
+    (signals invalid-provider-config
+      (model-capability-feature-p capability :streaming-v2))
     (is (member :tools features))
     (is (not (member :files features)))
     (is (equal '(:source :test) (getf plist :metadata)))
-    (is (not (member :streaming-v2 (getf plist :features))))
-    (is (not (getf plist :supports-streaming-v2-p)))
     (is (getf plist :supports-tool-choice-p))
     (signals invalid-provider-config
       (make-model-capability :model "bad" :supports-tool-choice-p "yes"))
@@ -253,7 +250,7 @@
          (catalog (provider-capability-catalog provider)))
     (is (= 2 (getf catalog :model-count)))
     (is (eq :deepseek (getf catalog :kind)))
-    (is (member :streaming-v2 (getf catalog :features)))
+    (is (member :streaming (getf catalog :features)))
     (is (member :tools (getf catalog :features)))))
 
 (test m255-runtime-model-report-and-cli-catalog
@@ -297,7 +294,7 @@
              (is (getf capability :supports-tool-choice-p))
              (is (not (getf capability :supports-system-prompt-p)))
              (is (member :tool-choice (getf capability :features)))
-             (is (member :streaming-v2 (getf capability :features)))))
+             (is (member :streaming (getf capability :features)))))
       (ignore-errors (runtime-close runtime))))
   (m255-with-temp-dir (directory)
     (let ((profile (merge-pathnames "profile.sexp" directory)))
@@ -318,7 +315,7 @@
           (m255-cli-run (list "--profile" (namestring profile) "model"))
         (declare (ignore error))
         (is (zerop code))
-        (is (search "streaming-v2=yes" output))
+        (is (search "streaming=yes" output))
         (is (search "tool-choice=yes" output))
         (is (search "Provider features:" output))))))
 
@@ -471,11 +468,11 @@
         (is (string= "backup stream" (m255-drain-stream stream)))
         (is (eq :error (getf (first (routing-provider-last-attempts route)) :status)))
         (is (eq :ok (getf (second (routing-provider-last-attempts route)) :status)))))
-    ;; stream-v2 setup fallback
-    (let ((stream (stream-v2-once-with-context context :auto
-                                              (make-completion-request
-                                               :model "request-model"
-                                               :messages (list (make-user-message "hi"))))))
+    ;; single-attempt stream setup fallback
+    (let ((stream (stream-once-with-context context :auto
+                                            (make-completion-request
+                                             :model "request-model"
+                                             :messages (list (make-user-message "hi"))))))
       (is (typep stream 'llm-stream))
       (m255-drain-stream stream))))
 

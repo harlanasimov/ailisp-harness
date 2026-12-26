@@ -274,6 +274,36 @@
     (is (not (search ":deepseek-messages" config-source)))
     (is (not (search ":openai-chat" config-source)))))
 
+(test llm-stream-v2-adapter-and-capability-surfaces-are-removed
+  (dolist (symbol '("STREAM-V2-ADAPTER"
+                    "MAKE-STREAM-V2-ADAPTER"
+                    "PROVIDER-STREAM-V2"
+                    "STREAM-V2-ONCE-WITH-CONTEXT"
+                    "GATEWAY-STREAM-V2"
+                    "MODEL-CAPABILITY-SUPPORTS-STREAMING-V2-P"))
+    (multiple-value-bind (found status)
+        (find-symbol symbol :ailh-llm)
+      (declare (ignore found))
+      (is (null status)
+          "removed stream compatibility symbol ~A must stay absent" symbol)))
+  (let ((removed-strings '("stream-v2-adapter"
+                           "provider-stream-v2"
+                           "gateway-stream-v2"
+                           "stream-v2-once-with-context"
+                           "supports-streaming-v2-p"
+                           "streaming-v2"
+                           ":stream-v2")))
+    (dolist (pathname (%m30-source-files))
+      (let ((source (uiop:read-file-string pathname)))
+        (dolist (needle removed-strings)
+          (is (not (search needle source))
+              "removed stream compatibility ~A must not remain in ~A"
+              needle (namestring pathname))))))
+  (let ((capability (make-model-capability :model "stream-model")))
+    (is (model-capability-feature-p capability :streaming))
+    (signals invalid-provider-config
+      (model-capability-feature-p capability :streaming-v2))))
+
 (defun %m29-file-line-count (relative)
   (with-input-from-string (stream (%m29-read-file relative))
     (loop for line = (read-line stream nil nil)

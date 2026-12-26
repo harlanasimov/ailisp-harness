@@ -490,3 +490,20 @@ source strings, and file backend compatibility paths.
 Removing migration branches eliminates dual formats and fallback-only failure
 modes, keeps storage and lifecycle contracts single-sourced, and makes legacy
 data fail explicitly instead of being silently translated.
+
+
+## D24 — Unify LLM streaming on the native block protocol
+
+**Decision.** `provider-stream` is the single provider streaming protocol and
+emits block-protocol events (`block-start`, typed deltas, `block-end`,
+`usage-event`, `stream-finish`) natively. Providers no longer rely on a
+protocol adapter, and all v2-specific API and capability names
+(`provider-stream-v2`, `stream-v2-adapter`, `gateway-stream-v2`,
+`stream-v2-once-with-context`, `:stream-v2`, and `:streaming-v2`) are removed.
+
+**Rationale.** The previous adapter existed only to translate legacy
+text/finish streams into block events after every provider already emitted
+native block events or could do so directly. Keeping one protocol removes the
+adapter compatibility branch, eliminates dual streaming entry points in the
+gateway and capability catalog, and gives providers, tests, and embeddings a
+single unambiguous streaming contract.

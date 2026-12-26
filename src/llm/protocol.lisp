@@ -10,10 +10,12 @@ Implementations must treat REQUEST as immutable and must not rely on global
 state. Provider-specific failures should signal a PROVIDER-ERROR condition."))
 
 (defgeneric provider-stream (provider request)
-  (:documentation "Return an LLM-STREAM producing stream events for REQUEST.
+  (:documentation "Return an LLM-STREAM producing block-protocol stream events for REQUEST.
 
-Implementations may perform setup work (for example opening a connection) before
-returning the stream. Stream iteration failures should signal a PROVIDER-ERROR."))
+All providers implement this protocol natively and emit BLOCK-START, deltas,
+BLOCK-END, USAGE-EVENT, and STREAM-FINISH events directly. Implementations may
+perform setup work (for example opening a connection) before returning the
+stream. Stream iteration failures should signal a PROVIDER-ERROR."))
 
 (defgeneric llm-stream-next (stream)
   (:documentation "Return the next STREAM-EVENT from STREAM, or NIL when exhausted."))
@@ -26,14 +28,6 @@ returning the stream. Stream iteration failures should signal a PROVIDER-ERROR."
 
 Providers may override this for immediate transport cancellation; the default
 method delegates to LLM-STREAM-CLOSE."))
-
-(defgeneric provider-stream-v2 (provider request)
-  (:documentation "Return a v2 LLM-STREAM for REQUEST.
-
-The default method wraps PROVIDER-STREAM with an adapter that preserves native
-v2 events and adapts v1 text/finish streams with block boundaries and
-usage metadata. Implementations must remain single-attempt; durable retry
-scheduling belongs to the caller/agent runtime."))
 
 (defgeneric llm-cancellation-requested-p (token)
   (:documentation "Return true when TOKEN requests cooperative stream cancellation.

@@ -45,7 +45,6 @@
         (config-field-spec :supports-audio-p :boolean :allow-nil t)
         (config-field-spec :supports-video-p :boolean :allow-nil t)
         (config-field-spec :supports-documents-p :boolean :allow-nil t)
-        (config-field-spec :supports-streaming-v2-p :boolean :allow-nil t)
         (config-field-spec :supports-system-prompt-p :boolean :allow-nil t)
         (config-field-spec :supports-temperature-p :boolean :allow-nil t)
         (config-field-spec :supports-max-tokens-p :boolean :allow-nil t)
@@ -104,9 +103,6 @@
    (supports-documents-p :initarg :supports-documents-p
                          :initform nil
                          :reader model-capability-supports-documents-p)
-   (supports-streaming-v2-p :initarg :supports-streaming-v2-p
-                            :initform t
-                            :reader model-capability-supports-streaming-v2-p)
    (supports-system-prompt-p :initarg :supports-system-prompt-p
                              :initform t
                              :reader model-capability-supports-system-prompt-p)
@@ -158,7 +154,6 @@ never send undocumented capability flags on the wire."))
                         (cons "supports-video-p" (model-capability-supports-video-p capability))
                         (cons "supports-documents-p"
                               (model-capability-supports-documents-p capability))
-                        (cons "supports-streaming-v2-p" (model-capability-supports-streaming-v2-p capability))
                         (cons "supports-system-prompt-p" (model-capability-supports-system-prompt-p capability))
                         (cons "supports-temperature-p" (model-capability-supports-temperature-p capability))
                         (cons "supports-max-tokens-p" (model-capability-supports-max-tokens-p capability))
@@ -178,7 +173,6 @@ never send undocumented capability flags on the wire."))
                                    (supports-audio-p nil)
                                    (supports-video-p nil)
                                    (supports-documents-p nil)
-                                   (supports-streaming-v2-p t)
                                    (supports-system-prompt-p t)
                                    (supports-temperature-p t)
                                    (supports-max-tokens-p t)
@@ -198,7 +192,6 @@ never send undocumented capability flags on the wire."))
                  :supports-audio-p supports-audio-p
                  :supports-video-p supports-video-p
                  :supports-documents-p supports-documents-p
-                 :supports-streaming-v2-p supports-streaming-v2-p
                  :supports-system-prompt-p supports-system-prompt-p
                  :supports-temperature-p supports-temperature-p
                  :supports-max-tokens-p supports-max-tokens-p
@@ -207,7 +200,7 @@ never send undocumented capability flags on the wire."))
                  :metadata metadata))
 
 (defparameter +model-capability-feature-keywords+
-  '(:streaming :streaming-v2 :tools :reasoning :images :files
+  '(:streaming :tools :reasoning :images :files
     :audio :video :documents
     :system-prompt :temperature :max-tokens :tool-choice :parallel-tool-calls)
   "Feature keywords recognized by MODEL-CAPABILITY-FEATURE-P and routing rules.")
@@ -217,7 +210,6 @@ never send undocumented capability flags on the wire."))
   (check-type capability model-capability)
   (case feature
     (:streaming (model-capability-supports-streaming-p capability))
-    (:streaming-v2 (model-capability-supports-streaming-v2-p capability))
     (:tools (model-capability-supports-tools-p capability))
     (:reasoning (model-capability-supports-reasoning-p capability))
     (:images (model-capability-supports-images-p capability))
@@ -255,7 +247,6 @@ never send undocumented capability flags on the wire."))
         :supports-audio-p (model-capability-supports-audio-p capability)
         :supports-video-p (model-capability-supports-video-p capability)
         :supports-documents-p (model-capability-supports-documents-p capability)
-        :supports-streaming-v2-p (model-capability-supports-streaming-v2-p capability)
         :supports-system-prompt-p (model-capability-supports-system-prompt-p capability)
         :supports-temperature-p (model-capability-supports-temperature-p capability)
         :supports-max-tokens-p (model-capability-supports-max-tokens-p capability)
@@ -304,7 +295,7 @@ Never returns or exposes the secret and never signals resolution errors."))
 
 (defmethod provider-adapter-features ((provider llm-provider))
   (declare (ignore provider))
-  '(:streaming :streaming-v2))
+  '(:streaming))
 
 (defgeneric provider-capability-catalog (provider)
   (:documentation "Return a safe provider-level capability catalog plist for PROVIDER."))

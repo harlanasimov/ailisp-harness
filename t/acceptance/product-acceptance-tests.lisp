@@ -342,7 +342,6 @@
                     :context-window 32000
                     :max-output-tokens 4096
                     :supports-streaming-p t
-                    :supports-streaming-v2-p t
                     :supports-tools-p t
                     :supports-tool-choice-p t
                     :supports-parallel-tool-calls-p t))))
@@ -494,7 +493,7 @@
             (is (zerop code) "model failed: ~A" error)
             (is (search "Model: accept-model" output))
             (is (search "Capabilities (accept-model)" output))
-            (is (search "streaming-v2=yes" output)))
+            (is (search "streaming=yes" output)))
           (multiple-value-bind (code output error)
               (pa-cli-run (list "--profile" (namestring profile-file)
                                 "diagnostics" "report"))

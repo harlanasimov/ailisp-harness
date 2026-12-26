@@ -133,9 +133,11 @@
       (is (string= "Hello" text))
       (is (eq :stop finish))
       (is (= 3 (token-usage-total-tokens usage)))
-      (is (= 3 (length events)))
-      (is (typep (first events) 'text-delta))
-      (is (typep (third events) 'stream-finish)))
+      (is (equal '(:block-start :text-delta :text-delta :block-end
+                   :usage :stream-finish)
+                 (mapcar #'stream-event-kind events)))
+      (is (= 0 (text-delta-block-index (second events))))
+      (is (= 0 (text-delta-block-index (third events)))))
     (is (null (llm-stream-next stream)))
     (let ((calls (fake-provider-calls provider)))
       (is (= 1 (length calls)))
@@ -146,7 +148,9 @@
            (make-fake-provider
             :stream-responses
             (list "one"
-                  (list :events (list (make-text-delta "explicit")
+                  (list :events (list (make-block-start 0 :text)
+                                      (make-text-delta "explicit" :block-index 0)
+                                      (make-block-end 0 :text)
                                       (make-stream-finish
                                        :finish-reason :max-tokens)))))))
     (multiple-value-bind (text finish)
@@ -178,7 +182,7 @@
                         :mid-error (list :kind :transient :message "boom")
                         :after 2))))
          (stream (provider-stream provider (make-test-request))))
-    (is (typep (llm-stream-next stream) 'text-delta))
+    (is (typep (llm-stream-next stream) 'block-start))
     (is (typep (llm-stream-next stream) 'text-delta))
     (handler-case
         (progn

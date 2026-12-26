@@ -60,7 +60,6 @@
       :context-window 65536
       :max-output-tokens 512
       :supports-streaming-p t
-      :supports-streaming-v2-p t
       :supports-tools-p t
       :supports-tool-choice-p t))))
   (:id :core/mcp

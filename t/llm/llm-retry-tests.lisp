@@ -320,7 +320,7 @@
                    context :fake (make-test-request)
                    :retry-policy (make-retry-policy :max-attempts 3 :base-delay 0.5)
                    :sleep-function (lambda (delay) (log-sleep sleeps delay)))))
-      (is (typep (llm-stream-next stream) 'text-delta))
+      (is (typep (llm-stream-next stream) 'block-start))
       (handler-case
           (progn
             (llm-stream-next stream)

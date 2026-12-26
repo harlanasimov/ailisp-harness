@@ -595,7 +595,7 @@
                (write-string (second event) stream)
                (finish-output stream))))))))
 
-(test deepseek-stream-blocks-tools-usage-and-v2-adapter
+(test deepseek-stream-blocks-tools-usage
   (let* ((events
            (list
             "{\"type\":\"message_start\",\"message\":{\"id\":\"m1\",\"model\":\"deepseek-chat\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}"
@@ -647,12 +647,7 @@
           (is (eq :stream-finish (car (last kinds)))))
         (is (string= "text/event-stream"
                      (%find-header (getf (first (mock-server-requests server)) :headers)
-                                   "accept"))))
-      (let* ((request (%test-request :provider-model "deepseek-chat"))
-             (stream (provider-stream-v2 provider request))
-             (accumulator (collect-llm-stream-accumulator stream)))
-        (is (eq :tool-calls (assistant-stream-accumulator-finish-reason accumulator)))
-        (is (string= "Hello" (message-content (assistant-stream-accumulator-message accumulator))))))))
+                                   "accept")))))))
 
 (test deepseek-stream-errors-incomplete-and-http
   (labels ((collect-error (events)

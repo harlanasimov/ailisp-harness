@@ -66,7 +66,6 @@
       :context-window 128000
       :max-output-tokens 512
       :supports-streaming-p t
-      :supports-streaming-v2-p t
       :supports-tools-p t
       :supports-tool-choice-p t
       :supports-parallel-tool-calls-p t))))

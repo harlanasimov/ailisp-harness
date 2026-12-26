@@ -89,7 +89,7 @@
 
 (def-suite :ailh-llm-stream
   :in :ailh-llm
-  :description "Streaming protocol v2, blocks, accumulators, cancellation, fault, and replay tests.")
+  :description "Block streaming protocol, accumulators, cancellation, fault, and replay tests.")
 
 (def-suite :ailh-tools
   :in :ailh

@@ -66,7 +66,7 @@
   (signals invalid-llm-message
     (make-message :system nil :content-blocks (list (make-text-block "y")))))
 
-(test v2-stream-event-validation-and-kinds
+(test stream-event-validation-and-kinds
   (let* ((start (make-block-start 0 :text :metadata '(:role :answer) :index 1 :elapsed-seconds 0.1))
          (end (make-block-end 0 :text :content-block (make-text-block "hi")
                               :index 4 :elapsed-seconds 0.5))
@@ -124,7 +124,7 @@
   (dolist (event events accumulator)
     (assistant-stream-accumulate accumulator event)))
 
-(test v2-block-assembler-and-assistant-accumulator
+(test block-assembler-and-assistant-accumulator
   (let* ((usage (make-token-usage :prompt-tokens 4 :completion-tokens 6))
          (events
            (list
@@ -282,18 +282,11 @@
       (signals invalid-stream-event
         (stream-block-assembler-finish assembler)))))
 
-(test stream-v2-adapter-and-single-attempt-helper
-  (let* ((v1-provider (make-fake-provider :id :fake :stream-responses (list "streamed")))
-         (v1-stream (provider-stream v1-provider (make-test-request)))
-         (v1-events (nth-value 3 (collect-llm-stream v1-stream))))
-    (is (= 2 (length v1-events)))
-    (is (typep (first v1-events) 'text-delta))
-    (is (typep (second v1-events) 'stream-finish)))
+(test native-provider-stream-and-single-attempt-helper
   (let* ((provider (make-fake-provider :id :fake :stream-responses (list "streamed")))
-         (stream (provider-stream-v2 provider (make-test-request)))
+         (stream (provider-stream provider (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream))
          (events (assistant-stream-accumulator-events accumulator)))
-    (is (typep stream 'ailh-llm:stream-v2-adapter))
     (is (equal '(:block-start :text-delta :block-end :stream-finish)
                (mapcar #'stream-event-kind events)))
     (is (= 0 (block-start-block-index (first events))))
@@ -311,7 +304,7 @@
             (list (list :deltas (list "Hel" "lo")
                         :finish-reason :stop
                         :usage (list :prompt-tokens 1 :completion-tokens 2)))))
-         (stream (provider-stream-v2 provider (make-test-request)))
+         (stream (provider-stream provider (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream))
          (events (assistant-stream-accumulator-events accumulator)))
     (is (equal '(:block-start :text-delta :text-delta :block-end
@@ -339,7 +332,7 @@
                          '(:block-end :block-index 1 :block-type :text)
                          '(:usage-event :usage (:prompt-tokens 1 :completion-tokens 2))
                          '(:stream-finish :finish-reason :stop))))))
-         (stream (provider-stream-v2 provider (make-test-request)))
+         (stream (provider-stream provider (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream))
          (events (assistant-stream-accumulator-events accumulator))
          (response (assistant-stream-accumulator-response
@@ -359,11 +352,11 @@
                     :stream-responses (list (list :status 503) "never")))
          (context (stream-test-provider-context provider)))
     (signals provider-transient-error
-      (stream-v2-once-with-context context :fake (make-test-request)))
+      (stream-once-with-context context :fake (make-test-request)))
     (is (= 1 (length (fake-provider-calls provider)))))
   (let* ((provider (make-fake-provider :id :fake :stream-responses (list "ok")))
          (context (stream-test-provider-context provider))
-         (stream (stream-v2-once-with-context context :fake (make-test-request)))
+         (stream (stream-once-with-context context :fake (make-test-request)))
          (accumulator (collect-llm-stream-accumulator stream)))
     (is (equal '(:block-start :text-delta :block-end :stream-finish)
                (mapcar #'stream-event-kind
@@ -375,9 +368,10 @@
             :id :fake
             :stream-responses
             (list (list :deltas (list "a" "b")
-                        :partial-disconnect 1
+                        :partial-disconnect 2
                         :request-id "req-partial"))))
          (stream (provider-stream provider (make-test-request))))
+    (is (typep (llm-stream-next stream) 'block-start))
     (is (string= "a" (text-delta-text (llm-stream-next stream))))
     (handler-case
         (progn
@@ -393,7 +387,10 @@
            (make-fake-provider
             :id :fake
             :stream-responses
-            (list (list :events (list '(:text-delta :text "a"))
+            (list (list :events (list (make-block-start 0 :text)
+                                      (make-text-delta "a" :block-index 0)
+                                      (make-block-end 0 :text)
+                                      (make-stream-finish))
                         :mid-error (list :kind :transient
                                          :code :stream-reset
                                          :request-id "req-mid"
@@ -513,7 +510,7 @@
             :stream-responses
             (list (list :deltas (list "a" "b") :cancel-after 1))))
          (stream (provider-stream provider (make-test-request))))
-    (is (typep (llm-stream-next stream) 'text-delta))
+    (is (typep (llm-stream-next stream) 'block-start))
     (handler-case
         (progn
           (llm-stream-next stream)
@@ -552,7 +549,7 @@
          (result :unset)
          (thread nil)
          (start (get-internal-real-time)))
-    (is (string= "a" (text-delta-text (llm-stream-next stream))))
+    (is (typep (llm-stream-next stream) 'block-start))
     (setf thread (sb-thread:make-thread
                   (lambda ()
                     (setf result (llm-stream-next stream)))))
@@ -631,7 +628,7 @@
          (stream (stream-once-with-context
                   context :fake (make-test-request)
                   :cancellation-token (lambda () cancelled))))
-    (is (string= "a" (text-delta-text (llm-stream-next stream))))
+    (is (typep (llm-stream-next stream) 'block-start))
     (setf cancelled t)
     (handler-case
         (progn
@@ -668,7 +665,7 @@
          (condition nil)
          (thread nil)
          (start (get-internal-real-time)))
-    (is (string= "a" (text-delta-text (llm-stream-next stream))))
+    (is (typep (llm-stream-next stream) 'block-start))
     (setf thread
           (sb-thread:make-thread
            (lambda ()
@@ -713,7 +710,7 @@
            (stream-test-call-signature (tool-call-block-tool-call block)))
           (t nil))))
 
-(test recorded-v2-stream-replay-preserves-messages-blocks-events-and-timings
+(test recorded-stream-replay-preserves-messages-blocks-events-and-timings
   (let* ((usage (make-token-usage :prompt-tokens 5 :completion-tokens 7))
          (inner
            (make-fake-provider
@@ -801,13 +798,13 @@
          (recorder (make-recording-provider :inner inner :id :fake))
          (request (make-test-request))
          (original (collect-llm-stream-accumulator
-                    (provider-stream-v2 recorder request)))
+                    (provider-stream recorder request)))
          (replay (make-replay-provider
                   :id :fake
                   :fixture (stream-test-roundtrip-fixture
                             (recording-provider-fixture recorder))))
          (replayed (collect-llm-stream-accumulator
-                    (provider-stream-v2 replay request))))
+                    (provider-stream replay request))))
     (is (equal '(:block-start :text-delta :block-end :stream-finish)
                (mapcar #'stream-event-kind
                        (assistant-stream-accumulator-events original))))
@@ -825,17 +822,19 @@
             :id :fake
             :stream-responses
             (list (list :deltas (list "a" "b")
-                        :partial-disconnect 1
+                        :partial-disconnect 2
                         :request-id "req-partial"))))
          (recorder (make-recording-provider :inner inner :id :fake))
          (request (make-test-request))
          (stream (provider-stream recorder request)))
+    (is (typep (llm-stream-next stream) 'block-start))
     (is (string= "a" (text-delta-text (llm-stream-next stream))))
     (signals provider-transient-error (llm-stream-next stream))
     (let* ((fixture (stream-test-roundtrip-fixture
                      (recording-provider-fixture recorder)))
            (replay (make-replay-provider :id :fake :fixture fixture))
            (replayed-stream (provider-stream replay request)))
+      (is (typep (llm-stream-next replayed-stream) 'block-start))
       (is (string= "a" (text-delta-text (llm-stream-next replayed-stream))))
       (handler-case
           (progn
@@ -868,7 +867,7 @@
           (is (string= "req-err" (provider-error-request-id condition)))
           (is (eq :transient (provider-error-kind condition))))))))
 
-(test agent-v2-stream-assembles-blocks-tools-and-durable-replay
+(test agent-stream-assembles-blocks-tools-and-durable-replay
   (let* ((definition
            (make-tool-definition
             :id :echo
@@ -1095,8 +1094,11 @@
            (make-fake-provider
             :id :fake
             :stream-responses
-            (list (list :events (list '(:text-delta :text "before cancel"))
-                        :cancel-after 1))))
+            (list (list :events (list (make-block-start 0 :text)
+                                      (make-text-delta "before cancel" :block-index 0)
+                                      (make-block-end 0 :text)
+                                      (make-stream-finish))
+                        :cancel-after 2))))
          (context (stream-test-provider-context provider))
          (conversation (make-conversation :messages (list (make-user-message "go"))))
          (agent (make-standalone-agent :context context

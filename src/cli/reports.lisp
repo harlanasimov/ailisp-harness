@@ -43,10 +43,9 @@
                   (getf context :pressure-threshold)
                   (getf context :critical-threshold)))
         (if capability
-            (format stream "Capabilities (~A): streaming=~A streaming-v2=~A tools=~A tool-choice=~A parallel-tools=~A reasoning=~A images=~A files=~A system-prompt=~A temperature=~A max-tokens=~A max-output=~A~%"
+            (format stream "Capabilities (~A): streaming=~A tools=~A tool-choice=~A parallel-tools=~A reasoning=~A images=~A files=~A system-prompt=~A temperature=~A max-tokens=~A max-output=~A~%"
                     (getf capability :model)
                     (if (getf capability :supports-streaming-p) "yes" "no")
-                    (if (getf capability :supports-streaming-v2-p) "yes" "no")
                     (if (getf capability :supports-tools-p) "yes" "no")
                     (if (getf capability :supports-tool-choice-p) "yes" "no")
                     (if (getf capability :supports-parallel-tool-calls-p) "yes" "no")

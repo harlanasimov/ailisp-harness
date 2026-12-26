@@ -40,7 +40,7 @@ partial and deferred areas.
   resolution, scopes/effects/services, typed events, layered configuration, and
   transactional start/stop/unload/replace.
 - **Provider-independent model gateway:** DeepSeek Messages and
-  OpenAI-compatible HTTP/SSE adapters, streaming protocol v2, retry/timeout/
+  OpenAI-compatible HTTP/SSE adapters, block-based streaming protocol, retry/timeout/
   cancellation, model capability catalogs and remote provider model listing,
   ordered model routing/fallback, middleware, token/cost accounting, and
   correlation-aware telemetry.

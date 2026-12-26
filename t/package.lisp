@@ -351,7 +351,7 @@
                 #:token-usage-completion-tokens #:token-usage-total-tokens #:make-completion-request #:completion-request-model #:completion-request-messages #:completion-request-temperature
                 #:completion-request-max-tokens #:completion-request-tools #:completion-response #:make-completion-response #:completion-response-message #:completion-response-finish-reason
                 #:completion-response-model #:completion-response-usage #:freeze-completion-request #:completion-request-digest #:stream-event #:stream-event-index
-                #:stream-event-elapsed-seconds #:stream-event-kind #:text-delta #:make-text-delta #:text-delta-text #:text-delta-block-index
+                #:stream-event-elapsed-seconds #:stream-event-kind #:block-start #:block-end #:text-delta #:make-text-delta #:text-delta-text #:text-delta-block-index
                 #:make-block-start #:block-start-block-index #:block-start-block-type #:block-start-metadata #:make-block-end #:make-reasoning-delta
                 #:reasoning-delta-block-index #:make-tool-call-delta #:tool-call-delta-tool-call-id #:tool-call-delta-tool-call-name #:tool-call-delta-arguments-delta #:usage-event
                 #:make-usage-event #:usage-event-usage #:stream-finish #:make-stream-finish #:stream-finish-finish-reason #:stream-finish-usage
@@ -359,11 +359,11 @@
                 #:collect-llm-stream #:collect-llm-stream-accumulator #:make-stream-block-assembler #:stream-block-assembler-feed #:stream-block-assembler-blocks #:stream-block-assembler-finish
                 #:make-assistant-stream-accumulator #:assistant-stream-accumulate #:assistant-stream-accumulator-events #:assistant-stream-accumulator-timing #:assistant-stream-accumulator-blocks #:assistant-stream-accumulator-terminal-p
                 #:assistant-stream-accumulator-finish-reason #:assistant-stream-accumulator-usage #:assistant-stream-accumulator-message #:assistant-stream-accumulator-response #:llm-provider #:provider-id
-                #:provider-complete #:provider-stream #:provider-stream-v2  #:provider-registry #:make-provider-registry #:provider-registry-for-scope #:provider-registry-register
+                #:provider-complete #:provider-stream #:provider-registry #:make-provider-registry #:provider-registry-for-scope #:provider-registry-register
                 #:provider-registry-find #:provider-registry-remove #:provider-registry-providers #:provider-registry-ids #:provider-registry-scope #:provider-registry-attach-scope
                 #:context-provider-registry #:install-provider-registry #:resolve-provider #:retry-policy #:make-retry-policy #:retry-policy-max-attempts
                 #:retry-policy-base-delay #:retry-policy-max-delay #:retry-policy-multiplier #:retry-policy-delay #:call-with-retry #:complete-with-context
-                #:complete-once-with-context #:stream-with-context #:stream-once-with-context #:stream-v2-once-with-context #:retryable-error-p #:map-provider-status
+                #:complete-once-with-context #:stream-with-context #:stream-once-with-context #:retryable-error-p #:map-provider-status
                 #:make-provider-error #:fake-provider #:make-fake-provider #:fake-provider-calls #:fake-provider-clear-calls #:make-recording-provider
                 #:recording-provider-calls #:recording-provider-fixture #:replay-provider #:make-replay-provider #:replay-provider-remaining #:replay-provider-rewind
                 #:invalid-llm-message #:invalid-llm-message-reason #:invalid-completion-request #:invalid-completion-response #:invalid-stream-event #:invalid-retry-policy
@@ -373,7 +373,7 @@
                 #:provider-invalid-request-error #:provider-context-overflow-error #:provider-response-error #:provider-unexpected-error #:llm-stream-cancelled #:llm-stream-cancelled-provider-id
                 #:llm-stream-cancelled-reason #:recorded-replay-mismatch #:recorded-replay-exhausted #:model-capability #:make-model-capability #:model-capability-model
                 #:model-capability-context-window #:model-capability-supports-tools-p #:model-capability-supports-reasoning-p #:model-capability-supports-audio-p #:model-capability-supports-video-p #:model-capability-supports-documents-p
-                #:model-capability-supports-streaming-v2-p #:model-capability-supports-system-prompt-p #:model-capability-supports-temperature-p #:model-capability-supports-max-tokens-p #:model-capability-supports-tool-choice-p #:model-capability-supports-parallel-tool-calls-p
+                #:model-capability-supports-system-prompt-p #:model-capability-supports-temperature-p #:model-capability-supports-max-tokens-p #:model-capability-supports-tool-choice-p #:model-capability-supports-parallel-tool-calls-p
                 #:model-capability-feature-p #:model-capability-features #:model-capability-plist #:provider-model-capabilities #:provider-model-capability #:provider-config-summary
                 #:provider-credential-available-p #:provider-capability-catalog #:invalid-model-route #:make-model-route-target #:routing-provider #:make-routing-provider
                 #:make-routing-provider-from-config #:routing-provider-targets #:routing-provider-fallback-on #:routing-provider-default-model #:routing-provider-last-attempts #:install-model-route-from-config
