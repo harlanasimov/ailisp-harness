@@ -21,9 +21,8 @@ jobs:
           curl -fsSL https://beta.quicklisp.org/quicklisp.lisp -o /tmp/quicklisp.lisp
           sbcl --noinform --non-interactive --load /tmp/quicklisp.lisp \
             --eval '(quicklisp-quickstart:install)' \
-            --eval '(ql:quickload :fiveam :silent t)'
-          grep -q 'quicklisp/setup.lisp' "$HOME/.sbclrc" 2>/dev/null || \
-            echo '(load (expand-file-name "~/quicklisp/setup.lisp"))' >> "$HOME/.sbclrc"
+            --eval '(ql:quickload :fiveam :silent t)' \
+            --eval '(ql:add-to-init-file)'
       - name: Verify toolchain
         run: |
           sbcl --noinform --non-interactive --eval '(format t "SBCL ~A~%" (lisp-implementation-version))'
