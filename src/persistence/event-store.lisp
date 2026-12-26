@@ -91,43 +91,30 @@
                  :correlation-id correlation-id))
 
 (defun encode-persistent-event-payload (event &key (registry (current-persistence-codec-registry)))
-  "Encode EVENT's payload using its registered event codec, or copy it unchanged.
+  "Encode EVENT's payload using its registered event codec.
 
-Domain modules register payload codecs by event type and schema version; events
-without a registered codec retain the generic portable plist payload."
+Domain modules register payload codecs by event type and schema version.
+Signals INVALID-PERSISTENCE-CODEC when no codec is registered or encoding fails."
   (check-type event persistent-event)
-  (let ((codec (find-persistence-event-codec
-                registry
-                (persistent-event-event-type event)
-                :version (persistent-event-schema-version event))))
-    (if codec
-        (handler-case
-            (funcall (persistence-codec-encoder codec)
-                     (persistent-event-payload event))
-          (persistence-codec-error (condition) (error condition))
-          (error (condition)
-            (error 'invalid-persistence-codec
-                   :reason (format nil "Event codec ~S failed to encode payload: ~A"
-                                   (persistent-event-event-type event) condition))))
-        (copy-tree (persistent-event-payload event)))))
+  (encode-registered-persistence-value
+   registry
+   :event
+   (persistent-event-event-type event)
+   (persistent-event-payload event)
+   :version (persistent-event-schema-version event)))
 
 (defun decode-persistent-event-payload (event-type payload
                                         &key (schema-version 1)
                                              (registry (current-persistence-codec-registry)))
   "Decode PAYLOAD for EVENT-TYPE/SCHEMA-VERSION using its registered codec.
 
-When no codec is registered, return PAYLOAD unchanged for compatibility with
-generic extension events."
-  (let ((codec (find-persistence-event-codec registry event-type :version schema-version)))
-    (if codec
-        (handler-case
-            (funcall (persistence-codec-decoder codec) payload)
-          (persistence-codec-error (condition) (error condition))
-          (error (condition)
-            (error 'invalid-persistence-codec
-                   :reason (format nil "Event codec ~S failed to decode payload: ~A"
-                                   event-type condition))))
-        payload)))
+Signals INVALID-PERSISTENCE-CODEC when no codec is registered or decoding fails."
+  (decode-registered-persistence-value
+   registry
+   :event
+   event-type
+   payload
+   :version schema-version))
 
 (defun persistent-event-data (event &key (registry (current-persistence-codec-registry)))
   "Return a portable plist representation of EVENT."

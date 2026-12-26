@@ -507,3 +507,18 @@ native block events or could do so directly. Keeping one protocol removes the
 adapter compatibility branch, eliminates dual streaming entry points in the
 gateway and capability catalog, and gives providers, tests, and embeddings a
 single unambiguous streaming contract.
+
+
+## D25 — Remove generic payload fallback and standalone conversation cache
+
+**Decision.** Persistent event encode/decode requires a registered event codec;
+unregistered event types fail with `invalid-persistence-codec` rather than
+preserving or returning raw payloads. Conversations are always event-backed
+through a session log (standalone conversations create an internal log), and
+the local newest-first message cache fallback is removed.
+
+**Rationale.** Both paths were compatibility affordances for extension/API
+callers rather than architectural plugin paths. Requiring codecs makes durable
+event contracts explicit and fail-closed, while event-backed-only conversations
+keep one source of truth for model-visible history across standalone agents,
+attached agents, replay, and recovery.

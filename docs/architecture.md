@@ -562,6 +562,8 @@ instruction contributions, health, bounded I/O, and cleanup.
 
 `ailh-agent` implements event-sourced conversations/traces, hooks, controls,
 turn/step state, bounded model/tool loops, and `:core/agent-loop`.
+Conversations are always backed by a session log (standalone conversations
+create an internal log) and derive model-visible messages from message events.
 `ailh-agent-lifecycle` provides definitions, instances, runs, registry,
 middleware, scheduling, manager, pause/resume, checkpoints, recovery,
 `:core/agent-registry`, and `:core/agent-manager`, including per-instance

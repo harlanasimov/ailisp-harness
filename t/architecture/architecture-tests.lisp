@@ -304,6 +304,35 @@
     (signals invalid-provider-config
       (model-capability-feature-p capability :streaming-v2))))
 
+(test generic-extension-payload-and-conversation-cache-compatibility-are-removed
+  (let ((event (make-persistent-event :aggregate-type :test
+                                      :aggregate-id "unregistered"
+                                      :event-type :unregistered
+                                      :payload '(:value 8))))
+    (signals invalid-persistence-codec
+      (persistent-event-data event))
+    (signals invalid-persistence-codec
+      (decode-persistent-event-payload :unregistered '(:value 8)))
+    (signals invalid-persistence-codec
+      (persistent-event-from-data
+       (list :id "event-x" :aggregate-type :test :aggregate-id "unregistered"
+             :event-type :unregistered :payload '(:value 8)))))
+  (is (null (find-symbol "%CONVERSATION-MESSAGES" :ailh-agent)))
+  (let ((event-source (%m29-read-file "src/persistence/event-store.lisp"))
+        (conversation-source (%m29-read-file "src/agent/conversation.lisp")))
+    (dolist (needle '("or copy it unchanged"
+                      "retain the generic portable plist payload"
+                      "return PAYLOAD unchanged for compatibility"
+                      "generic extension events"))
+      (is (not (search needle event-source))
+          "removed event payload compatibility ~A must not remain" needle))
+    (dolist (needle '("%conversation-messages"
+                      "local newest-first message cache"
+                      "for compatibility"))
+      (is (not (search needle conversation-source))
+          "removed conversation cache compatibility ~A must not remain" needle))
+    (is (search "make-session-log" conversation-source))))
+
 (defun %m29-file-line-count (relative)
   (with-input-from-string (stream (%m29-read-file relative))
     (loop for line = (read-line stream nil nil)

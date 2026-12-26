@@ -230,10 +230,10 @@
     ;; Session event store adapter preserves session format and replay.
     (let* ((backend (make-memory-session-backend))
            (session-store (make-session-event-store :backend backend))
-           (se1 (m33-make-event :task "task-1" :created
+           (se1 (m33-make-event :task "task-1" :task
                                 :payload (list :status :pending :title "one")
                                 :idempotency-key "task-1:created"))
-           (se2 (m33-make-event :task "task-1" :updated
+           (se2 (m33-make-event :task "task-1" :task
                                 :payload (list :status :completed)
                                 :idempotency-key "task-1:updated")))
       (is (= 0 (get-event-position session-store :task "task-1")))
@@ -241,7 +241,7 @@
       (is (equal (persistent-event-id se1)
                  (persistent-event-id
                   (append-event session-store
-                                (m33-make-event :task "task-1" :created
+                                (m33-make-event :task "task-1" :task
                                                 :idempotency-key "task-1:created")))))
       (is (eq se2 (append-event session-store se2 :expected-sequence 2)))
       (is (= 2 (get-event-position session-store :task "task-1")))
@@ -266,7 +266,7 @@
                           log-events)))
           (session-handle-close reader)))
       ;; Unsafe aggregate ids are mapped deterministically to safe session ids.
-      (let* ((unsafe (m33-make-event :task "../unsafe/id" :created
+      (let* ((unsafe (m33-make-event :task "../unsafe/id" :task
                                      :payload (list :status :pending)))
              (safe-session (format nil "aggregate-~A"
                                    (string-downcase
@@ -282,7 +282,7 @@
         (let* ((file-backend (make-file-session-backend :directory directory))
                (file-store (make-session-event-store :backend file-backend)))
           (append-event file-store
-                        (m33-make-event :workflow "wf-file" :run-started
+                        (m33-make-event :workflow "wf-file" :workflow
                                         :payload (list :status :running)))
           (let* ((reopened-backend (make-file-session-backend
                                     :directory directory))
@@ -292,7 +292,7 @@
             (let ((events (replay-events reopened-store "wf-file"
                                                        :aggregate-type :workflow)))
               (is (= 1 (length events)))
-              (is (eq :run-started (persistent-event-event-type (first events))))
+              (is (eq :workflow (persistent-event-event-type (first events))))
               (is (eq :running (getf (persistent-event-payload (first events))
                                      :status))))
             (is (eq t (verify-event-chain reopened-store "wf-file"
@@ -1177,16 +1177,16 @@
         (is (equal (list :encoded (list :value 7)) (getf data :payload)))
         (let ((decoded (persistent-event-from-data data :registry registry)))
           (is (equal (list :value 7) (persistent-event-payload decoded)))))
-      ;; Unregistered event types keep the generic portable payload.
-      (let* ((generic (make-persistent-event :aggregate-type :test
-                                             :aggregate-id "codec-2"
-                                             :event-type :unregistered
-                                             :payload (list :value 8)))
-             (data (persistent-event-data generic :registry registry)))
-        (is (equal (list :value 8) (getf data :payload)))
-        (is (equal (list :value 8)
-                   (persistent-event-payload
-                    (persistent-event-from-data data :registry registry))))))
+      ;; Unregistered event types fail closed instead of preserving raw payloads.
+      (let ((generic (make-persistent-event :aggregate-type :test
+                                            :aggregate-id "codec-2"
+                                            :event-type :unregistered
+                                            :payload (list :value 8))))
+        (signals invalid-persistence-codec
+          (persistent-event-data generic :registry registry))
+        (signals invalid-persistence-codec
+          (decode-persistent-event-payload :unregistered (list :value 8)
+                                           :registry registry))))
     (signals invalid-persistence-codec
       (encode-definition-snapshot-content "missing" 'value :registry registry))
     (register-persistence-snapshot-codec
@@ -1219,7 +1219,8 @@
                             (find-persistence-snapshot-codec registry "orchestration-agent-descriptor"))))
     (is (eq :workflow (persistence-codec-owner
                        (find-persistence-snapshot-codec registry "orchestration-workflow-version"))))
-    (dolist (event-type '(:run-started :run-completed :task :workflow-version))
+    (dolist (event-type '(:run-started :run-completed :agent-instance-disposed
+                          :recovery.action :task :workflow-version))
       (is (not (null (find-persistence-event-codec registry event-type :version 1)))
           "missing event codec for ~A" event-type))
     (dolist (event-type '(:workflow :workflow-version))

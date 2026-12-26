@@ -1,22 +1,17 @@
 (in-package #:ailh-agent)
 
 (defclass conversation ()
-  ((messages :initform '()
-             :accessor %conversation-messages)
-   (event-log :initarg :event-log
-              :initform nil
+  ((event-log :initform (make-session-log)
               :accessor %conversation-event-log))
   (:documentation "Mutable append-only message history owned by an agent.
 
-When attached to a SESSION-LOG, the event log is the source of truth and
-CONVERSATION-MESSAGES derives model-visible history from its events. Standalone
-conversations retain the local newest-first message cache for compatibility."))
+Conversation history is always event-sourced through its SESSION-LOG and
+CONVERSATION-MESSAGES derives model-visible history from MESSAGE-EVENT records."))
 
 (defun %attach-conversation-log (conversation log)
   (check-type conversation conversation)
   (check-type log session-log)
-  (setf (%conversation-event-log conversation) log
-        (%conversation-messages conversation) '())
+  (setf (%conversation-event-log conversation) log)
   conversation)
 
 (defun make-conversation (&key messages system-prompt)
@@ -38,14 +33,12 @@ MESSAGES."
 (defun conversation-append-message (conversation message)
   "Append MESSAGE to CONVERSATION and return MESSAGE.
 
-For an event-backed conversation this appends a normal MESSAGE-EVENT to the
-session log so model-visible history is always logged."
+Appends a normal MESSAGE-EVENT to the conversation's session log so
+model-visible history is always logged."
   (check-type conversation conversation)
   (check-type message message)
-  (let ((log (%conversation-event-log conversation)))
-    (if log
-        (session-log-append log (make-message-event :message message :delivery :normal))
-        (push message (%conversation-messages conversation))))
+  (session-log-append (%conversation-event-log conversation)
+                      (make-message-event :message message :delivery :normal))
   message)
 
 (defun conversation-append-messages (conversation messages)
@@ -58,10 +51,7 @@ session log so model-visible history is always logged."
 (defun conversation-messages (conversation)
   "Return CONVERSATION's messages in chronological order as a fresh list."
   (check-type conversation conversation)
-  (let ((log (%conversation-event-log conversation)))
-    (if log
-        (session-log-model-messages log)
-        (reverse (%conversation-messages conversation)))))
+  (session-log-model-messages (%conversation-event-log conversation)))
 
 (defun conversation-length (conversation)
   "Return the number of messages in CONVERSATION."

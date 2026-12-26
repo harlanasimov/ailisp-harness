@@ -39,6 +39,10 @@ and one reusable conformance suite for all memory/file backends:
 | Reconciliation | `reconciliation-service` | `file-reconciliation-service` |
 | Session replay/export/fork | `memory-session-backend` | `file-session-backend` |
 
+Persistent event serialization requires a registered event codec for the event
+type and schema version. Unregistered event types fail closed with
+`invalid-persistence-codec` instead of retaining unchecked generic payloads.
+
 File stores use validated absolute directories, portable S-expression plists,
 atomic temporary-file replacement (`rename-file-overwriting-target`), and
 digest-derived record filenames. Path digests normalize string internal

@@ -56,6 +56,22 @@
     (is (null (conversation-messages conversation)))
     (is (null (conversation-last-message conversation)))))
 
+(test standalone-conversation-is-event-backed
+  (let* ((conversation (make-conversation
+                        :messages (list (make-user-message "hello"))))
+         (log (ailh-agent::%conversation-event-log conversation)))
+    (conversation-append-message conversation (make-assistant-message "hi"))
+    (is (= 2 (session-log-length log)))
+    (is (every (lambda (event)
+                 (typep event 'message-event))
+               (session-log-events log)))
+    (is (equal '(:user :assistant)
+               (mapcar #'message-role
+                       (mapcar #'message-event-message
+                               (session-log-events log)))))
+    (is (equal '("hello" "hi")
+               (mapcar #'message-content (conversation-messages conversation))))))
+
 (test conversation-system-prompt-and-bulk-append
   (let ((conversation
           (make-conversation

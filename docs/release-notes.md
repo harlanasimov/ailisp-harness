@@ -37,6 +37,11 @@
   `stream-v2-once-with-context`, `:stream-v2` gateway operation, and
   `:streaming-v2` capability flags are removed; use `provider-stream`,
   `gateway-stream`, `stream-once-with-context`, and `:streaming`.
+- Generic event payloads no longer pass through unchecked: persistent event
+  encoding/decoding requires a registered event codec and fails with
+  `invalid-persistence-codec` when none is registered. Standalone
+  conversations now create an internal session log instead of keeping a local
+  message cache.
 
 ## 0.3.1 — All-Plugin architecture
 

@@ -31,6 +31,7 @@
    :replace t)
   (dolist (event-type '(:agent-definition-registered
                         :agent-instance-created
+                        :agent-instance-disposed
                         :run-queued
                         :run-checkpoint
                         :run-recovered

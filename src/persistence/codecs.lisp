@@ -216,3 +216,22 @@ same kind, key, and version already exists."
         (error 'invalid-persistence-codec
                :reason (format nil "Codec ~S/~S failed to decode data: ~A"
                                kind key condition))))))
+
+;;; Persistence-owned recovery event codec
+
+(defun %persistence-recovery-event-payload (payload)
+  (unless (or (null payload) (%proper-plist-p payload))
+    (error 'invalid-persistence-codec
+           :reason (format nil "Recovery event payload must be a property list, got ~S."
+                           payload)))
+  (copy-tree payload))
+
+(register-persistence-event-codec
+ (current-persistence-codec-registry)
+ :type :recovery.action
+ :version 1
+ :encoder #'%persistence-recovery-event-payload
+ :decoder #'%persistence-recovery-event-payload
+ :owner :persistence
+ :metadata (list :category :recovery-event)
+ :replace t)
