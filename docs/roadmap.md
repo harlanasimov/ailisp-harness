@@ -15,23 +15,10 @@ than a separate persistent business model. The runtime composes capabilities
 from built-in core plugins and extension plugins through layered profiles,
 versioned service contracts, and the capability-free bootstrap host.
 
-Completed capabilities include:
-
-- Plugin kernel, service/event registries, scoped contexts, transactional
-  lifecycle, and safe plugin manifests.
-- Provider-neutral model gateway with DeepSeek/OpenAI-compatible provider
-  plugins, streaming, routing, retries, and token/cost accounting.
-- Guarded tool pipeline, built-in filesystem/search/shell/web tools, MCP/LSP
-  integrations, permissions, approvals, sandbox policy, and audit.
-- Bounded agent loop, context governance/budgets/compaction, session
-  persistence/replay/fork/export, and plugin composition metadata.
-- Skills, durable workflows, orchestration/task/planning/jobs, subagents, and
-  multi-agent coordination strategies.
-- CLI/TUI, control protocol/ACP/SDK adapters, Emacs interface, diagnostics,
-  health, OTLP observability, local plugin management, and layered profiles.
-- All-Plugin composition: bootstrap host, core catalog/bundles, protected
-  service contracts, session composition recording, lifecycle fault injection,
-  performance baselines/caching, and architecture compliance gates.
+Implemented scope covers the plugin kernel and All-Plugin composition,
+provider-independent model gateway and block streaming, guarded tools and
+integrations, bounded agent/context runtime, durable sessions, skills,
+workflows, orchestration, observability, and CLI/control/Emacs interfaces.
 
 Cross-session memory, long-term project management, personal knowledge bases,
 and the other future domains remain deferred to the RFCs listed below.

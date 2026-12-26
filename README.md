@@ -7,18 +7,12 @@ wrapper around an LLM API.
 
 ## Current status
 
-Version `0.3.1` (with notable changes tracked in [CHANGELOG.md](CHANGELOG.md)
-and [Release notes](docs/release-notes.md)). AILisp Harness uses the All-Plugin
+Version `0.3.1` (see [CHANGELOG.md](CHANGELOG.md) and
+[Release notes](docs/release-notes.md)). The runtime uses the All-Plugin
 architecture: a capability-free bootstrap host composes layered profiles into a
-service-driven plugin tree, built-in core plugin descriptors and core bundles
-provide replaceable capabilities behind versioned service contracts, and every
-shipped example profile uses `:plugin-bundles`/`:plugins` rows. The architecture
-includes protected-service enforcement, session plugin-composition recording
-and replay validation, lifecycle fault-injection coverage, deterministic
-performance baselines with scoped service caching, and architecture compliance
-gates (dependency/host allowlists, direct-constructor checks, core plugin
-contract matrix, and tree boot matrix). See
-[Architecture](docs/architecture.md) and [Release notes](docs/release-notes.md).
+service-driven plugin tree, and built-in core plugins and extension plugins
+connect through versioned kernel service contracts. See
+[Architecture](docs/architecture.md) for layers, modules, and invariants.
 
 ## Product scope
 
@@ -34,44 +28,24 @@ partial and deferred areas.
 
 ## Highlights
 
-- **Lisp-native runtime:** CLOS, generic functions, conditions/restarts, macros,
-  MOP, ASDF, and REPL are first-class architectural tools.
-- **Small plugin kernel:** explicit plugin manifests and lifecycle, dependency
-  resolution, scopes/effects/services, typed events, layered configuration, and
-  transactional start/stop/unload/replace.
-- **Provider-independent model gateway:** DeepSeek Messages and
-  OpenAI-compatible HTTP/SSE adapters, block-based streaming protocol, retry/timeout/
-  cancellation, model capability catalogs and remote provider model listing,
-  ordered model routing/fallback, middleware, token/cost accounting, and
-  correlation-aware telemetry.
-- **Agent runtime:** event-sourced conversations/traces, bounded model/tool
-  loops, context governance and compaction, dynamic current date/time and US
-  market-session prompt context (`:time-context`), subagents, skills,
-  tasks/plans, background jobs, durable sequential workflows, and versioned DAG
-  workflows with branching, parallel waves, retries, approvals, timers,
-  signals, and compensation.
-- **Guarded tools and execution:** built-in filesystem/search/shell/web tools
-  (HTML-to-Markdown and optional `pdftotext`-backed PDF text extraction with
-  page ranges, `[page N]` citations, total/unread page counts, extractor
-  provenance, and preserved raw-response artifacts), permissions, approvals,
-  fail-closed
-  sandbox policy, MCP/LSP integrations,
-  optional multimodal attachments, persistent terminal/PTY, sandboxed
-  `run_code`, browser/computer-use adapter protocols, git worktrees, and a
-  unified execution backend protocol with an explicit fail-closed Security
-  Manager policy layer, plus container/remote-worker isolation adapter
-  boundaries with backend-native quota planning.
-- **Durable sessions and observability:** file-backed session generations and
-  journals, projections, search, replay, fork/export, control protocol,
-  headless NDJSON events, diagnostics, and OTLP/HTTP logs, traces, and metrics.
-- **All-Plugin runtime composition:** capability-free bootstrap host, built-in
-  core plugin catalog and bundles, layered profile plugin tree, service-driven
-  activation/replacement/disable/rollback, protected contracts, session
-  composition recording, plugin contributions scoped per agent, and direct
-  plugin-tree composition through kernel service contracts.
-- **Interfaces:** headless CLI, interactive TUI/REPL, Emacs interface, stdio/
-  loopback TCP control services, ACP and SDK JSON-RPC stdio adapters, and a
-  single-user remote control client.
+- **Lisp-native runtime:** CLOS generic functions, conditions/restarts, macros,
+  ASDF systems, and REPL-first development.
+- **Small plugin kernel:** manifests and lifecycle, dependencies, scopes,
+  effects/services, typed events, layered configuration, and transactional
+  start/stop/replace.
+- **Provider-independent model gateway:** DeepSeek and OpenAI-compatible
+  providers, native block streaming, retries/timeouts/cancellation, capability
+  catalogs, routing/fallback, and token/cost telemetry.
+- **Agent runtime and orchestration:** event-sourced conversations, bounded
+  loops, context governance/compaction, tools, skills, tasks/plans, background
+  jobs, workflows, subagents, and collaboration.
+- **Guarded execution and integrations:** built-in filesystem/search/shell/web
+  tools, permissions/approvals, fail-closed sandbox policy, MCP/LSP, multimodal
+  attachments, terminal/`run_code`, browser/computer-use adapter protocols,
+  and git worktrees.
+- **Durable sessions and interfaces:** file-backed event sessions with
+  projection/recovery/fork/export/replay, CLI/TUI, Emacs interface, control
+  protocol, ACP/SDK adapters, diagnostics, and OTLP export.
 
 ## Requirements
 
@@ -453,50 +427,29 @@ ailisp-harness/
 
 ## Key limitations
 
-- External `curl` is required for concrete provider HTTP/SSE transport; only
-  DeepSeek Messages and OpenAI-compatible chat completions are implemented.
-- In-process tool handlers retain host Lisp privileges; OS sandboxing applies to
-  wrapped child processes and is best-effort/fail-closed by platform. Browser/
-  computer-use adapters are disabled by default and require trusted adapters;
-  PTY/terminal support is SBCL/POSIX-specific; `run_code` uses configured local
-  language executables with no live tool bridge.
-- MCP HTTP server-initiated callbacks are unsupported/fail closed; notifications
-  are read/ping-poll only; OAuth is configured-token/environment only; LSP is
-  stdio/UTF-16 with no push diagnostics or workspace file create/rename/delete.
-- The sequential workflow API remains available alongside versioned DAG
-  workflows (branching, bounded parallel waves, retries, timers, signals,
-  approvals, compensation). RFC-0005 adds in-process agent groups,
-  unified coordination strategies, result aggregation/conflict resolution, and
-  versioned shared blackboards. Agent/coordinator selection evaluates Security
-  Manager policies and execution-budget feedback (including the execution usage
-  ledger), group/blackboard/coordination-run state is durable through session
-  extension events with projection/restore and crash-interruption detection,
-  and capabilities have an issue/validate/delegate/revoke/expire lifecycle with
-  backend-level usage budgets. Distributed/multi-process coordination/
-  blackboards, shared/remote execution ledgers, OS-enforced quotas, and signed
-  remote capabilities remain deferred. Background jobs/plan/goal state have
-  in-memory or advisory limits; managed subagents provide async waits but rely
-  on the configured session backend.
-- This early version focuses on session-level chat: cross-session memory,
-  long-term project management, and personal knowledge bases are not implemented
-  (planned for RFC-0007). RFC-0001–RFC-0006 capabilities are implemented with
-  partial/deferred areas such as per-request tool-choice control,
-  Anthropic/Gemini adapters, distributed/multi-process coordination, shared
-  execution ledgers, signed remote capabilities, container/remote-worker
-  backends, and relational persistence.
-- Local auth is a single-user bearer token; there is no TLS, multi-user
-  authorization, or Web Remote API (ACP/SDK adapters are local stdio only).
-- Profiles compose capabilities only through `:plugin-bundles`/`:plugins` rows
-  and kernel service contracts; flat composition fields and profile
-  plugin-directory discovery are not part of the profile schema. Runtime
-  configuration is core-only (workspace/policy/time-context/attachment limits),
-  and legacy flat runtime capability keys are rejected. Programmatic
-  `make-runtime` requires a kernel service registry and resolves core services
-  from active plugin contracts without direct-constructor fallback.
-- Live acceptance is opt-in, needs user credentials and a user-configured
-  market-data MCP; no vendor market-data adapter is bundled, and price estimates
-  are local estimates rather than provider invoices. Never put secrets in
-  profiles.
+- Concrete provider HTTP uses external `curl`; DeepSeek Messages and
+  OpenAI-compatible chat completions are implemented. In-process tool handlers
+  retain host Lisp privileges, while OS sandboxing wraps child processes on a
+  best-effort, fail-closed basis. Browser/computer-use adapters are disabled by
+  default; PTY/terminal support is SBCL/POSIX-specific, and `run_code` has no
+  live tool bridge.
+- MCP callbacks and notifications are bounded/synchronous; OAuth uses configured
+  endpoints and environment references without browser PKCE or persistent token
+  storage. LSP is stdio/UTF-16 without push diagnostics or workspace file
+  create/rename/delete.
+- Orchestration plans/goals and job scheduling have in-process/advisory limits;
+  subagents and collaboration use the configured session backend but no
+  distributed broker or shared persistent blackboard. Sequential workflows and
+  versioned DAG workflows coexist; workflow files cannot define custom Lisp
+  output parsers.
+- Sessions assume a single writer process and linear search; control is a
+  single-user loopback token protocol without TLS or multi-user authorization;
+  OTLP export is synchronous HTTP JSON. Cross-session memory and other future
+  RFC domains are not implemented (see [Roadmap](docs/roadmap.md)).
+- Profiles are trusted operator files using `:plugin-bundles`/`:plugins` rows
+  and credential references only. Live acceptance is opt-in and requires user
+  credentials and a user-configured market-data MCP; local price estimates are
+  not provider invoices.
 
 See [Architecture](docs/architecture.md) and [User guide](docs/user-guide.md)
 for the complete limitations and configuration reference.

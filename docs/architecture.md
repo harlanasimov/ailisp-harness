@@ -276,115 +276,41 @@ required backend/provider fails closed.
 
 ### Shared registries and conformance
 
-- `ailh-event-catalog` owns typed event descriptor definitions, handler
-  registration, and envelope encode/decode; `ailh-definition-registry` owns
-  versioned definition descriptors; `ailh-telemetry` owns generic telemetry
-  records/context/collector.
-- Event descriptors carry optional payload schemas and dispatch-mode contracts
-  with key-event invariants; `scripts/contract-matrix.sh --check` verifies the
-  generated event/service matrices and synced inventory/export-map/package
-  dependency counts. The kernel separates three concepts and APIs: `event-bus`
-  (`make-event-bus`) owns listeners and dispatch, `event-contract-registry`
-  (`make-event-contract-registry`) is the unified descriptor/contract store,
-  and `ailh-event-catalog:event-catalog` (`make-event-catalog`) is the
-  descriptor/codec/handler facade. Foundation `event-descriptor` instances
-  subclass the kernel `event-contract` protocol and register through
-  `register-event-contract` using reversible effects owned by an explicit
-  scope and/or active effect fiber.
-- Kernel creation owns or adopts a context-bound event contract registry
-  (`kernel-event-contract-registry`, `context-event-contract-registry`);
-  default kernels inherit the process-wide host catalog
-  (`default-event-contract-registry`), while isolated hosts/kernels and scopes
-  use isolated contract registries (`make-event-contract-registry :isolated t`
-  or scope overlays via `scope-event-contract-registry`) that stop parent
-  fallback. `dispatch-event` resolves contracts from the scope overlay when
-  supplied or the bus contract registry and validates dispatch mode/payload
-  schema before listeners run; `validate-event-payload` remains an explicit
-  inspection/validation API. Session and domain codec registration/functions
-  accept either an `event-catalog` or a kernel `event-contract-registry`, so
-  codecs reuse the same descriptor catalog for host, kernel, context, and scope
-  isolation. Kernel event dispatch supports `:emit`, `:cascade`, `:parallel`,
-  `:serial`, and `:bail`; `:waterfall` is a Cordis-compatible alias for
-  `:cascade`.
-  Cascade listeners run outermost-first as `(handler context next)`, where
-  `next` invokes the remaining chain and optional terminal continuation,
-  omitting `next` short-circuits, double `next` or post-return `next` signals
-  `invalid-event-handler`, and errors propagate. Approval resolution
-  (`:security/approval`), policy evaluation (`:security/policy`), and tool
-  question requests (`:tool/question`) dispatch through injected event buses
-  as cascade chains; standalone constructors without an event bus retain their
-  direct hook evaluation path.
-- Protocol conformance fixtures live under `t/conformance/` and use the
-  sample module `ailh-conformance-sample`; contract tests verify service
-  boundaries, event schemas, and plugin descriptor contracts.
-- Application, control, and observability conformance cover service resolution,
-  query/command separation, session visibility, event/span correlation, OTLP
-  payloads, and redaction boundaries.
-- Orchestration, workflow, and skills conformance cover durable state,
-  projections, cancellation/approval, skill selection, and plugin
-  contributions.
+- `ailh-event-catalog`, `ailh-definition-registry`, `ailh-config`,
+  `ailh-telemetry`, `ailh-persistence`, and `ailh-transport` own the shared
+  extension contracts.
+- Event contracts declare payload schemas, dispatch modes, and key-event
+  invariants; `scripts/contract-matrix.sh --check` verifies generated
+  contract/event matrices and synchronized inventories.
+- Kernel event dispatch supports `:emit`, `:cascade`, `:parallel`, `:serial`,
+  and `:bail`; security policy, approval, and tool-question interception use
+  cascade chains with fail-closed results.
+- Protocol, application/control, observability, orchestration, workflow, and
+  skills conformance suites cover service boundaries, event schemas, durable
+  state, projections, cancellation, approval, and plugin contracts.
 
 ### Future evaluation and quality extension seams
 
-The generic observability records/context/collector stay in `ailh-telemetry`;
-the event-to-span/metric bridge, OTLP exporters, and provenance/cost hooks live
-in `ailh-observability`; durable session logs remain the source of truth.
-Future evaluation and quality work attaches through explicit injected hooks,
-session-event consumers, or collector listeners rather than new hardwired
-modules. No new protocol, registry, package, or feature implementation is part
-of this seam definition.
-
-| Area | Current contract/seam | Future owner and attachment point | Invariant |
-| --- | --- | --- | --- |
-| Evaluation records | `provenance-record` (`:source-type :evaluation-record`), `cost-record`, session events, and telemetry context/records | Future `future-evaluation` modules attach through explicit `provenance-hook`/`cost-hook` injection (`collect-provenance-records`/`collect-cost-records`), session-event consumers, or collector listeners; they own evaluator definitions, datasets, scoring, and reports | Evaluation consumes observability records/events; observability never evaluates model output, invokes an evaluator, or depends on a model-provider package |
-| Quality signals and reports | `telemetry-metric`/`telemetry-log`, `provenance-record`, `cost-record`, deterministic `aggregate-cost-records` | Future `future-quality` modules derive quality reports from versioned session/provenance/cost data and publish through injected exporter or persistence boundaries | Quality signals are derived and never mutate session history; score/quality schemas require versioned serialization and migrations; quality modules remain outside execution adapters |
-| Exporter and sink boundaries | `telemetry-exporter` protocol, `otlp-telemetry-exporter`, `otlp-exporter`, `otlp-log-payload`/trace/metric payload helpers | Alternative OTLP/HTTP, trace/metric, or quality exporters implement the generic exporter protocol or injected hooks outside capability domains and application services | Capability domains do not import `ailh-observability`; exporter failures never alter session durability or agent behavior; observability exports are synchronous and outbound only |
-
-No new evaluator, model, or exporter dependency is added to
-`ailh-observability`; its ASDF dependencies are limited to `ailh-kernel`,
-`ailh-foundation`, and `ailh-session`, and its sources import no control,
-runtime, services, protocols, management, CLI, product, LLM, tools, agent,
-orchestration, workflow, or skills package. Provenance and cost hooks are
-injected explicitly through `:hooks` on
-`collect-provenance-records`/`collect-cost-records` with no global mutable hook
-registry. Invalid hook inputs or outputs signal
-`invalid-observability-hook` or the corresponding record condition. Schema
-changes require versioned serialization or migrations; offline contract tests
-live under `t/observability/observability-tests.lisp`
-(`:ailh-observability`), and architecture guards live in
-`t/architecture/architecture-tests.lisp`.
+`ailh-telemetry` owns generic observability records and collector contracts;
+`ailh-observability` owns event-to-span/metric bridges, `provenance-record` and
+`cost-record` hooks, and exporters; session logs remain the source of truth.
+Future evaluation (`future-evaluation`) and quality (`future-quality`) modules
+attach through injected provenance/cost hooks, session-event consumers, or
+collector listeners.
+No new evaluator, model, or exporter protocol or registry is added to
+capability modules, and session history is never mutated.
 
 ### Future identity, authorization, trust, and governance/oversight extension seams
 
-The existing `ailh-security` protocol, unified decision pipeline, protected
-services, and execution-adapter boundaries provide the extension seams for
-future RFC-0017 (identity, tenant, authentication, authorization,
-capability/delegation, trust, federation) and RFC-0018 (governance, risk,
-human oversight, policy lifecycle, production governance, emergency control)
-work. No new protocol, registry, package, or feature implementation is part of
-this seam definition.
-
-| Area | Current contract/seam | Future owner and attachment point | Invariant |
-| --- | --- | --- | --- |
-| Identity, authentication, tenant | `security-principal` (`id`, `kind`, `attributes`), `security-request` (`principal`, `context`, `metadata`) | Future identity/tenant modules resolve and verify subjects, then construct validated principals/requests with tenant/authentication attributes or a request subtype before `authorize-security-request` or tool boundaries; `ailh-security` stays free of provider dependencies | Authentication is not authorization; unknown/unverified identity or tenant fails closed; execution adapters never resolve identity or tenant |
-| Authorization policy | `security-manager`, `security-policy`, `evaluate-policy`, `combine-policy-decisions`, `policy-decision` (`:allow`, `:deny`, `:require-approval`, `:allow-with-constraints`, obligations, audit level) | Future authorization engines compose with policies or a security-manager adapter; every request still passes `authorize-security-request` | Policies only narrow baseline permissions (`deny` > `require-approval` > `allow-with-constraints` > `allow`); execution adapters never evaluate authorization policy; unknown/indeterminate inputs deny closed unless a versioned vocabulary is introduced |
-| Capability and delegation | `capability` (`issuer`, `subject`, `resource`, `actions`, `constraints`, `expires-at`, `delegation-policy`, `parent-id`, `revocation-id`/`revocation-policy`, `metadata`), `issue-capability`, `delegate-capability`, `validate-capability`, `revoke-capability`, revocation listeners | Future delegation-chain, tenant, issuer, or signed/persistent capability adapters supply or validate these fields while capability validation stays at the security pipeline boundary | Delegation only narrows actions/constraints/expiry/depth; approval never expands a capability; revocation fails closed and can cancel active executions; a capability is an authorization credential, not identity or trust |
-| Trust evaluation | `security-principal` attributes, `security-request` metadata/risk level, policy callbacks, `policy-decision` constraints/audit level; no trust engine is included | Future RFC-0017 trust engine/evidence/federation modules evaluate contextual trust outside execution adapters and pass results as validated request metadata or policy inputs | Trust is contextual and separate from authorization; trusted subjects still obey authorization and capability checks; revoked/unknown trust fails closed |
-| Governance and human oversight | `security-governance-hook`, `security-approval-hook` (`security-approval-request` with correlation id), `security-decision-pipeline` approval policies (`:ask`/`:never`/`:defer`), `security-decision-result` governance/approval fields | Future RFC-0018 governance modules implement governance/approval hooks or audit sinks and may coordinate durable approval adapters; durable approval records remain owned by workflow/control/persistence adapters | Authorization and governance are separate decisions evaluated in order; governance may only deny, require approval, or narrow constraints, never expand authorization; governance policy stays out of execution adapters and model prompts |
-| Audit and policy lifecycle | `security-audit-record` (`correlation-id`, request/authorization/decision/governance/approval/constraints/outcome), `audit-sink` on pipeline/service, durable approvals in workflow/control | Future governance audit and policy lifecycle records extend through request metadata/audit sinks and versioned persistence records; policy publication/rollback/simulation belong to governance/persistence | Every authorization, delegation, approval, governance, and emergency denial keeps a correlation id and durable/auditable record; schema changes require versioned serialization or migrations |
-| Execution consumers and adapters | `authorize-security-request` result -> `execution-request-security-decision`, `execute-with-service`, backend `execute :around`, tool guarded pipeline, `execution-backend`/`execution-adapters` | `ailh-execution-core` and `ailh-execution-adapters` consume the final `policy-decision`, obligations, profile/isolation plan, and cancellation only | Execution adapters/backends never evaluate identity, authorization, trust, or governance and never add permission; all high-impact operations enter through the centralized decision pipeline |
-
-Future identity/tenant/governance modules are L2 capability domains that depend
-on `ailh-security` plus foundation/persistence protocols as needed;
-`ailh-security` must not depend on them, and no future module may be placed
-inside `ailh-execution-adapters` or evaluate policy inside execution backends.
-Extension data crossing existing contracts uses validated
-attributes/metadata/obligations first; changing request, decision, audit,
-capability, approval, or policy schemas requires versioned serialization and
-focused tests in `t/security/` and
-`t/execution/security-execution-conformance-tests.lisp`. The mapping of future
-RFC modules to owner modules and protocols is in the
-[Future RFC Module Map](future-module-map.md).
+`ailh-security` provides the existing authorization pipeline and protected
+services for future RFC-0017 identity/tenant/trust and RFC-0018
+governance/oversight modules. Future modules attach through validated
+principals, request metadata, policy and capability contracts,
+`security-governance-hook`/`security-approval-hook`,
+`authorize-security-request`, and audit sinks. Execution adapters never
+evaluate identity or policy; authorization and governance remain separate and
+only narrow or deny. No new protocol, registry, package, or feature
+implementation is part of this seam definition.
 
 ### New-module structure and template
 
@@ -420,22 +346,10 @@ coverage, and plugin-tree boot matrices.
 
 ### Future RFC module ownership
 
-Future roadmap modules map to stabilized owner modules, protocols, and
-dependency directions in the [Future RFC Module Map](future-module-map.md):
-
-| RFC | Future domain | Owner modules and dependencies | Key boundaries |
-| --- | --- | --- | --- |
-| RFC-0007 | Memory and knowledge | Future `ailh-memory` (`src/memory/`, L2); kernel/platform/foundation, content, persistence, security/LLM/agent/context public protocols | Memory is opt-in retrieval with provenance/token bounds; never authoritative over instructions or policy; no runtime/control/UI/provider imports in core |
-| RFC-0008 | Lisp-native DSL and versioning | Existing `ailh-definition-registry`/`ailh-config` (L1) + future `ailh-dsl` (`src/dsl/`, L3) | DSL expands to existing public CLOS/registry APIs; capability modules never import DSL; direct CLOS APIs remain first-class |
-| RFC-0011, RFC-0013, RFC-0014 | Evaluation/quality, workbench, testing/simulation | Future `ailh-evaluation` (`src/evaluation/`, L3), `ailh-devtools` (`src/devtools/`, L4), `ailh-testing` (`src/testing/`, L4); observability/session/telemetry public records | Evaluation stays outside exporter core; workbench uses public services/protocols only; testing is opt-in offline tooling not imported by production modules |
-| RFC-0017, RFC-0018 | Identity/authorization/trust and governance/oversight | Existing `ailh-security` authorization pipeline + future `ailh-identity` (`src/identity/`, L2) and `ailh-governance` (`src/governance/`, L2); kernel/foundation/persistence/security/workflow protocols | Security never imports identity/governance; execution adapters never evaluate identity/trust/governance; authorization and governance are separate and governance only narrows/denies/requires approval |
-| RFC-0010, RFC-0012 | Image lifecycle, deployment/operations/HA | Future `ailh-image` (`src/image/`, L3) and `ailh-operations` (`src/operations/`, L3); existing runtime/persistence/platform/execution/orchestration public protocols | Runtime/capability modules never import operations/image; persistence owns leases/fencing and optional relational adapters; single-node default with explicit multi-node/HA opt-in |
-
-Already stabilized owners remain RFC-0009 `ailh-persistence`, RFC-0015
-`ailh-workflow`/orchestration tasks, and RFC-0016 `ailh-skills`/tools/
-integrations as listed in the map. Future task implementation must use the
-`templates/new-module/` module template and add its package to the layer map
-and documentation guards before adding code.
+Owner modules, dependency directions, and boundaries for future RFC domains
+are maintained in the [Future RFC Module Map](future-module-map.md). Future
+implementations must use the `templates/new-module/` structure and update the
+package layer map and documentation guards before adding code.
 
 ## 5. Subsystem reference
 
@@ -677,14 +591,6 @@ fail closed without mutating shared executor hooks.
 plugin. It demonstrates `plugin.sexp` descriptor metadata, declarative
 configuration, lifecycle hooks, context/service contributions, scoped effects,
 typed event handling, health reporting, and reversible cleanup.
-
-### Protocol and data compatibility naming
-
-Some names containing `legacy` or `v1` describe persisted-data or wire-protocol
-compatibility rather than All-Plugin architecture remnants:
-
-- The `$HOME/.APPLICATION` fallback in user-directory resolution preserves the
-  previous XDG-adjacent user-data location for existing installations.
 
 ## 6. Boundaries and non-goals
 
