@@ -7,12 +7,18 @@
   (namestring (merge-pathnames "t/support/mock-integration-server.lisp"
                                (m19-repo-root))))
 
+(defun test-sbcl-command ()
+  "Return the absolute SBCL executable path used by subprocess tests."
+  (flet ((probe (candidate)
+           (let ((pathname (and candidate (probe-file candidate))))
+             (and pathname (namestring (truename pathname))))))
+    (or (probe (sb-ext:posix-getenv "SBCL"))
+        #+sbcl (probe sb-ext:*runtime-pathname*)
+        (probe (first sb-ext:*posix-argv*))
+        (error "SBCL executable not found."))))
+
 (defun m19-sbcl-command ()
-  (let* ((argv (first sb-ext:*posix-argv*))
-         (probe (and argv (probe-file argv))))
-    (if probe
-        (namestring (truename probe))
-        (error "SBCL executable not found in *POSIX-ARGV*."))))
+  (test-sbcl-command))
 
 (defun m19-environment (&key (mode "mcp") (behavior ""))
   (append (list (cons :lang "C")

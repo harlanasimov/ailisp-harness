@@ -17,9 +17,10 @@
   value)
 
 (defun %make-request-id ()
-  (format nil "model-request-~D-~D"
+  (format nil "model-request-~D-~D-~A"
           (platform-universal-time)
-          (round (* 1000000 (platform-now)))))
+          (round (* 1000000 (platform-now)))
+          (gensym "MODEL-REQUEST")))
 
 (defclass model-request-context ()
   ((request-id :initarg :request-id :reader request-context-id)

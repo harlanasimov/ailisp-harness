@@ -45,11 +45,7 @@
                                (pa-repo-root))))
 
 (defun pa-sbcl-command ()
-  (let* ((argv (first sb-ext:*posix-argv*))
-         (probe (and argv (probe-file argv))))
-    (if probe
-        (namestring (truename probe))
-        (error "SBCL executable not found in *POSIX-ARGV*."))))
+  (test-sbcl-command))
 
 (defun pa-write-profile (pathname plist)
   (ensure-directories-exist pathname)

@@ -11,11 +11,7 @@
   (namestring (merge-pathnames "t/support/mock-integration-server.lisp" (m17-repo-root))))
 
 (defun m17-sbcl-command ()
-  (let* ((argv (first sb-ext:*posix-argv*))
-         (probe (and argv (probe-file argv))))
-    (cond
-      (probe (namestring (truename probe)))
-      (t (error "SBCL executable not found in *POSIX-ARGV*.")))))
+  (test-sbcl-command))
 
 (defun m17-environment (&key (mode "mcp") (behavior ""))
   (append (list (cons :lang "C")

@@ -1480,7 +1480,8 @@
                     :metadata '(:agent-id :agent-a)))))
       (is (string= "abc" (execution-result-stdout result)))
       (is (eq :ok (execution-result-value result)))
-      (is (plusp (execution-result-duration result)))
+      ;; Fast handlers may complete within one clock tick; duration is non-negative.
+      (is (not (minusp (execution-result-duration result))))
       (is (realp (execution-result-started-at result)))
       (is (realp (execution-result-completed-at result)))
       (is (= 1 (length active-during)))
@@ -1489,14 +1490,14 @@
       (is (null (execution-service-active-executions service)))
       (let ((metadata (execution-result-metadata result)))
         (is (eq :work (getf metadata :execution-backend-id)))
-        (is (plusp (getf (getf metadata :execution-usage) :wall-clock-time)))
+        (is (not (minusp (getf (getf metadata :execution-usage) :wall-clock-time))))
         (is (= 3 (getf (getf metadata :execution-usage) :output-bytes)))
         (is (= 1 (getf metadata :execution-usage-sequence))))
       (let ((usage (execution-usage-ledger-backend-usage ledger :work)))
         (is (= 1 (getf usage :executions)))
         (is (= 4 (getf usage :tokens)))
         (is (= 3 (getf usage :output-bytes)))
-        (is (plusp (getf usage :wall-clock-time))))
+        (is (not (minusp (getf usage :wall-clock-time)))))
       (signals capability-revoked
         (execute-with-service
          service

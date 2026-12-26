@@ -588,6 +588,32 @@
     (is (null (getf (rest encoded) :correlation-id)))
     (is (null (session-event-correlation-id (decode-session-event encoded))))))
 
+(test m31-time-based-ids-are-unique-with-frozen-clock
+  (let ((platform (make-fake-platform :now 12.5d0 :universal-time 1700000000)))
+    (with-platform (platform)
+      (let ((first (make-model-request-context))
+            (second (make-model-request-context)))
+        (is (not (string= (request-context-id first)
+                          (request-context-id second)))))
+      (let ((first (make-telemetry-context))
+            (second (make-telemetry-context)))
+        (is (not (string= (telemetry-context-trace-id first)
+                          (telemetry-context-trace-id second))))
+        (is (not (string= (telemetry-context-span-id first)
+                          (telemetry-context-span-id second)))))
+      (let ((collector (make-telemetry-collector))
+            (base (make-telemetry-context :session-id "frozen-clock-session")))
+        (with-telemetry-collector (collector)
+          (with-telemetry-context (base)
+            (call-with-telemetry-span "same-span" :test (lambda () :first)
+                                      :attributes (list :kind :unit))
+            (call-with-telemetry-span "same-span" :test (lambda () :second)
+                                      :attributes (list :kind :unit))))
+        (let ((ids (mapcar (lambda (span) (getf span :span-id))
+                           (telemetry-collector-spans collector))))
+          (is (= 2 (length ids)))
+          (is (= 2 (length (remove-duplicates ids :test #'string=)))))))))
+
 (test m31-mcp-lsp-execution-and-tool-spans
   (let* ((collector (make-telemetry-collector))
          (mcp-config (make-mcp-server-config :id :m31-mcp

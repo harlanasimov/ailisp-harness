@@ -44,8 +44,9 @@
   "Return a 32-hex-character trace id derived from SEED (or current time)."
   (let ((text (if seed
                   (princ-to-string seed)
-                  (format nil "trace|~D|~D" (platform-universal-time)
-                          (round (* 1000000 (platform-now)))))))
+                  (format nil "trace|~D|~D|~A" (platform-universal-time)
+                          (round (* 1000000 (platform-now)))
+                          (gensym "TRACE")))))
     (concatenate 'string
                  (%hex (%fnv64 (format nil "trace|~A|0" text)) 16)
                  (%hex (%fnv64 (format nil "trace|~A|1" text)) 16))))
@@ -54,8 +55,9 @@
   "Return a 16-hex-character span id derived from SEED (or current time)."
   (let* ((text (if seed
                    (princ-to-string seed)
-                   (format nil "span|~D|~D" (platform-universal-time)
-                           (round (* 1000000 (platform-now))))))
+                   (format nil "span|~D|~D|~A" (platform-universal-time)
+                           (round (* 1000000 (platform-now)))
+                           (gensym "SPAN"))))
          (value (%fnv64 text)))
     (if (zerop value)
         "0000000000000001"
@@ -132,7 +134,7 @@ Optional identity keys override inherited values; omitted keys preserve the pare
    :trace-id (or trace-id (telemetry-context-trace-id context))
    :span-id (or span-id (make-span-id (list :child (telemetry-context-trace-id context)
                                             (telemetry-context-span-id context)
-                                            metadata request-id)))
+                                            metadata request-id (gensym "SPAN"))))
    :parent-span-id (or parent-span-id (telemetry-context-span-id context))
    :correlation-id (or correlation-id (telemetry-context-correlation-id context))
    :session-id (or session-id (telemetry-context-session-id context))

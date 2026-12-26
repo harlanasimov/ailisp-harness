@@ -279,7 +279,7 @@ errors after marking the span :ERROR. Preserves multiple return values."
                                    (list (telemetry-context-trace-id base-context)
                                          (telemetry-context-span-id base-context)
                                          name (platform-now)
-                                         attributes))))
+                                         attributes (gensym "SPAN")))))
          (span (make-telemetry-span :context child-context
                                     :name name
                                     :kind kind
