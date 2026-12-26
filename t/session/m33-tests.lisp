@@ -692,11 +692,11 @@
       (make-extension-event
        :kind :task :source "test"
        :data (list :action :created
-                   :task (list :id "task-1" :title "pending" :status :pending)))
+                   :task (list :id "task-1" :title "created" :status :created)))
       (make-extension-event
        :kind :task :source "test"
        :data (list :action :created
-                   :task (list :id "task-done" :title "done" :status :pending)))
+                   :task (list :id "task-done" :title "done" :status :created)))
       (make-extension-event
        :kind :task :source "test"
        :data (list :action :updated
@@ -899,7 +899,7 @@
                           :payload (list :status :completed)))
     (append-event events (m33-make-event
                           :task "event-task" :created
-                          :payload (list :status :pending)))
+                          :payload (list :status :created)))
     (append-event events (m33-make-event
                           :task "event-task-done" :created
                           :payload (list :status :completed)))
@@ -917,7 +917,7 @@
     (persist-state repository
                    (make-persistent-record
                     :id "state-task" :kind :task
-                    :payload (list :status :in-progress)))
+                    :payload (list :status :running)))
     (let ((manager (make-recovery-manager
                     :runtime-id "runtime-scan"
                     :event-store events
@@ -1121,6 +1121,24 @@
         (is (eq :reconcile (decision-for "waiting")))
         (is (eq :reconcile (decision-for "paused")))))))
 
+(test m33-recovery-ignores-legacy-task-status-aliases
+  (let* ((events (make-memory-event-store))
+         (repository (make-memory-state-repository)))
+    (append-event events (m33-make-event :task "legacy-pending" :created
+                                         :payload (list :status :pending)))
+    (append-event events (m33-make-event :task "legacy-in-progress" :created
+                                         :payload (list :status :in-progress)))
+    (persist-state repository
+                   (make-persistent-record
+                    :id "state-legacy" :kind :task
+                    :payload (list :status :pending)))
+    (let* ((manager (make-recovery-manager
+                     :runtime-id "runtime-legacy-task"
+                     :event-store events
+                     :state-repository repository))
+           (candidates (scan-incomplete-tasks manager)))
+      (is (null candidates)))))
+
 (test m33-persistence-codec-registry-and-domain-registrations
   (let ((registry (make-persistence-codec-registry)))
     (is (= 0 (persistence-codec-count registry)))
@@ -1190,14 +1208,11 @@
       (is (eq snapshot (load-definition-snapshot store (snapshot-id snapshot))))))
   ;; Built-in domain registrations are available in the default registry.
   (let ((registry (current-persistence-codec-registry)))
-    (dolist (source-reference '("session-snapshot"
-                                "agent-definition"
+    (dolist (source-reference '("agent-definition"
                                 "orchestration-agent-descriptor"
                                 "orchestration-workflow-version"))
       (is (not (null (find-persistence-snapshot-codec registry source-reference)))
           "missing snapshot codec for ~A" source-reference))
-    (is (eq :session (persistence-codec-owner
-                      (find-persistence-snapshot-codec registry "session-snapshot"))))
     (is (eq :agent-lifecycle (persistence-codec-owner
                               (find-persistence-snapshot-codec registry "agent-definition"))))
     (is (eq :orchestration (persistence-codec-owner
@@ -1211,15 +1226,6 @@
       (is (eq :workflow (persistence-codec-owner
                          (find-persistence-event-codec registry event-type :version 1)))
           "workflow event codec owner for ~A" event-type)))
-  ;; Session snapshot codec round-trip.
-  (let* ((session (make-session :id "codec-session"))
-         (encoded (encode-definition-snapshot-content "session-snapshot" session))
-         (snapshot (make-definition-snapshot
-                    :definition-id "session-codec-definition"
-                    :definition-version "1"
-                    :source-reference "session-snapshot"
-                    :normalized-content encoded)))
-    (is (string= "codec-session" (session-id (decode-definition-snapshot-content snapshot)))))
   ;; Agent definition snapshot codec round-trip.
   (let* ((definition (make-agent-definition :id "codec-agent"
                                             :name "Codec Agent"

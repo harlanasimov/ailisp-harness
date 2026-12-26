@@ -45,7 +45,7 @@
                      :flush t)
   record)
 
-(defun task-store-create (store &key id title (description "") (status :pending)
+(defun task-store-create (store &key id title (description "") (status :created)
                                     input assigned-agent-id parent-task-id
                                     blocked-by owner result error budget deadline
                                     created-at write-scopes metadata)
@@ -87,7 +87,7 @@
 
 (defun %task-ready-p (record records)
   (and (member (task-status record)
-               '(:pending :in-progress :created :queued :assigned)
+               '(:created :queued :assigned)
                :test #'eq)
        (every (lambda (dependency-id)
                 (let ((dependency (find dependency-id records
@@ -160,7 +160,6 @@ RFC tasks require a TASK-RESULT; failed tasks require a structured error."
                  :task-id task-id :from old-status :to new-status))
         (when (and (eq new-status :completed)
                    (not (eq old-status new-status))
-                   (not (member old-status '(:pending :in-progress) :test #'eq))
                    (null effective-result))
           (%task-invalid "Completed RFC task requires a task result object."))
         (when (and (eq new-status :failed)

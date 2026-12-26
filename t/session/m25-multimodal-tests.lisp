@@ -234,15 +234,16 @@
       (signals invalid-llm-message
         (make-message :system "x"
                       :content-blocks (list (make-image-block "attachment://x"))))
-      (let* ((session (make-session :id "m25m-session"
-                                    :messages (list (make-user-message
-                                                     "look"
-                                                     :content-blocks
-                                                     (list image-block file-block)))))
-             (decoded (decode-session-snapshot
-                       (encode-session-snapshot session)))
+      (let* ((message (make-user-message
+                       "look"
+                       :content-blocks
+                       (list image-block file-block)))
+             (log (make-session-log
+                   :events (list (make-message-event :message message))))
+             (decoded (decode-session-log (encode-session-log log)))
              (blocks (message-content-blocks
-                      (first (session-messages decoded)))))
+                      (message-event-message
+                       (first (session-log-events decoded))))))
         (is (= 2 (length blocks)))
         (is (string= (base64-encode-bytes (m25m-png-bytes 2))
                      (image-block-data (first blocks))))
@@ -705,17 +706,19 @@
                                       (make-json-block '(:ok t)))
                        :metadata '(:duration 1)))
          (blocks (list audio video document json refusal untrusted tool-result))
-         (session (make-session
-                   :id "rfc0002-blocks"
-                   :messages
-                   (list (make-assistant-message-from-blocks blocks)
-                         (make-message :tool "tool output"
-                                       :tool-call-id "c1" :tool-name :echo
-                                       :content-blocks (list tool-result)))))
-         (decoded (decode-session-snapshot
-                   (encode-session-snapshot session)))
+         (messages
+           (list (make-assistant-message-from-blocks blocks)
+                 (make-message :tool "tool output"
+                               :tool-call-id "c1" :tool-name :echo
+                               :content-blocks (list tool-result))))
+         (log (make-session-log
+               :events (mapcar (lambda (message)
+                                 (make-message-event :message message))
+                               messages)))
+         (decoded (decode-session-log (encode-session-log log)))
          (decoded-blocks (message-content-blocks
-                          (first (session-messages decoded)))))
+                          (message-event-message
+                           (first (session-log-events decoded))))))
     (is (equal '(:audio :video :document :json :refusal :untrusted-text
                  :tool-result)
                (mapcar #'content-block-kind decoded-blocks)))

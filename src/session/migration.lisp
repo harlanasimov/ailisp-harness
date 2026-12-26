@@ -1,22 +1,7 @@
 (in-package #:ailh-session)
 
-;;; Version-1 session snapshot persistence compatibility (data-format import only)
-
 (defconstant +session-storage-format-version+ 2
   "Durable event-session storage format version.")
-
-(defun encode-session-snapshot (session)
-  "Encode SESSION as a version-1 S-expression snapshot datum.
-
-Retained for persisted version-1 session data compatibility."
-  (check-type session session)
-  (%encode-session-data session))
-
-(defun decode-session-snapshot (form)
-  "Decode a version-1 snapshot datum into a SESSION.
-
-Retained for persisted version-1 session data compatibility."
-  (%decode-session-data form))
 
 (defun %plist-has-key-p (plist key)
   (loop for (candidate nil) on plist by #'cddr
@@ -195,11 +180,10 @@ Retained for persisted version-1 session data compatibility."
                                 :condition condition)))))
 
 (defun session-log-from-snapshot (session)
-  "Convert a version-1 SESSION snapshot into a fresh event log.
+  "Convert a SESSION snapshot into a fresh event log.
 
 The conversion interleaves assistant/tool messages with corresponding model and
-tool steps so derived messages and trace match the snapshot. Retained for
-persisted version-1 session data compatibility."
+tool steps so derived messages and trace match the snapshot."
   (check-type session session)
   (let ((log (make-session-log))
         (steps (copy-list (session-steps session)))
@@ -244,57 +228,3 @@ persisted version-1 session data compatibility."
                   (dolist (event (%snapshot-tool-step-events step number))
                     (session-log-append log event))))))
     log))
-
-;;; Adjacent migrations
-
-(defun %session-form-version (form)
-  (let ((plist (%require-tag form :ailisp-harness-session "session data")))
-    (let ((version (getf plist :version)))
-      (unless (and (integerp version) (plusp version))
-        (error 'invalid-session-migration
-               :reason (format nil "Session version must be a positive integer, got ~S."
-                               version)))
-      version)))
-
-(defun migrate-session-data (form &key (target-version +session-storage-format-version+))
-  "Migrate session FORM adjacently to TARGET-VERSION.
-
-Version 1 snapshots migrate to version 2 event generations. Non-adjacent or
-unsupported version jumps signal UNSUPPORTED-SESSION-VERSION."
-  (unless (and (integerp target-version) (plusp target-version))
-    (error 'invalid-session-migration
-           :reason (format nil "Target version must be a positive integer, got ~S."
-                           target-version)))
-  (let ((version (%session-form-version form)))
-    (cond
-      ((> version +session-storage-format-version+)
-       (error 'unsupported-session-version
-              :reason (format nil "Source version ~D is newer than supported version ~D."
-                              version +session-storage-format-version+)))
-      ((= version target-version)
-       (cond
-         ((= version +session-storage-format-version+)
-          (let* ((generation (decode-session-generation form))
-                 (plist (%require-tag form :ailisp-harness-session "session data"))
-                 (checksum-p (%plist-has-key-p plist :checksum)))
-            (encode-session-generation generation :checksum-p checksum-p)))
-         (t
-          (decode-session-snapshot form)
-          form)))
-      ((= version 1)
-       (if (= target-version 2)
-           (let* ((session (decode-session-snapshot form))
-                  (generation
-                    (make-session-generation
-                     :id (session-id session)
-                     :metadata (session-metadata session)
-                     :number 0
-                     :log (session-log-from-snapshot session))))
-             (encode-session-generation generation))
-           (error 'unsupported-session-version
-                  :reason (format nil "No adjacent migration path from version ~D to ~D."
-                                  version target-version))))
-      (t
-       (error 'unsupported-session-version
-              :reason (format nil "No adjacent migration path from version ~D to ~D."
-                              version target-version))))))

@@ -54,12 +54,6 @@ new generation and resets the journal header."))
   (merge-pathnames "journal.sexp"
                    (%file-session-directory backend session-id)))
 
-;;; Version-1 session file compatibility (persisted session data import)
-
-(defun %file-legacy-path (backend session-id)
-  (merge-pathnames (format nil "~A.sexp" session-id)
-                   (%file-directory backend)))
-
 (defun %file-temp-path (pathname)
   (make-pathname :name (format nil ".~A.tmp" (pathname-name pathname))
                  :type nil
@@ -288,34 +282,12 @@ new generation and resets the journal header."))
                    (push (cons generation path) files))))
              (sort files #'> :key #'car))))
         nil)))
-(defun %legacy-session-file (backend session-id)
-  (let ((path (%file-legacy-path backend session-id)))
-    (when (probe-file path) path)))
-
-(defun %load-legacy-snapshot (backend session-id pathname)
-  (declare (ignore backend))
-  (let* ((form (%read-session-sexp pathname))
-         (session (%decode-session-data form)))
-    (unless (string= (session-id session) session-id)
-      (%invalid-data
-       (format nil "Session file for ~S contains session id ~S."
-               session-id (session-id session))))
-    (let ((log (session-log-from-snapshot session)))
-      (list :metadata (session-metadata session)
-            :events (session-log-events log)
-            :generation 0
-            :torn-tail-p nil
-            :legacy-p t))))
-
 (defmethod %backend-load ((backend file-session-backend) session-id &key
                           truncate-torn-tail)
   (%validate-session-id session-id)
   (let ((generation-files (%generation-files backend session-id)))
     (if (null generation-files)
-        (let ((legacy (%legacy-session-file backend session-id)))
-          (if legacy
-              (%load-legacy-snapshot backend session-id legacy)
-              (error 'unknown-session :session-id session-id)))
+        (error 'unknown-session :session-id session-id)
         (destructuring-bind (generation . pathname) (first generation-files)
           (let* ((form (%read-session-sexp pathname))
                  (decoded (decode-session-generation form))
@@ -337,8 +309,7 @@ new generation and resets the journal header."))
                 (list :metadata (session-generation-metadata decoded)
                       :events events
                       :generation generation
-                      :torn-tail-p torn-tail-p
-                      :legacy-p nil))))))))
+                      :torn-tail-p torn-tail-p))))))))
 
 (defmethod %backend-append-events ((backend file-session-backend) session-id
                                    generation events)
@@ -419,13 +390,6 @@ new generation and resets the journal header."))
            (let* ((normalized (uiop:ensure-directory-pathname subdirectory))
                   (name (first (last (pathname-directory normalized)))))
              (when (and (stringp name) (%valid-session-id-p name))
-               (setf (gethash name ids) t))))
-         (dolist (path (directory (merge-pathnames "*.sexp" directory)))
-           (when (null (pathname-name (probe-file path)))
-             nil)
-           (let ((name (pathname-name path)))
-             (when (and (stringp name) (%valid-session-id-p name)
-                        (not (null (pathname-type path))))
                (setf (gethash name ids) t)))))))
     (let ((result '()))
       (maphash (lambda (id value)
@@ -435,14 +399,12 @@ new generation and resets the journal header."))
       (sort result #'string<))))
 
 (defun %session-files-exist-p (backend session-id)
-  (or (probe-file (%file-legacy-path backend session-id))
-      (probe-file (%file-session-directory backend session-id))))
+  (probe-file (%file-session-directory backend session-id)))
 
 (defmethod %session-backend-updated-at ((backend file-session-backend) session-id)
   (%validate-session-id session-id)
   (let ((paths (append (mapcar #'cdr (%generation-files backend session-id))
-                       (list (%file-journal-path backend session-id)
-                             (%file-legacy-path backend session-id))))
+                       (list (%file-journal-path backend session-id))))
         (latest nil))
     (dolist (path paths latest)
       (when (probe-file path)
@@ -459,10 +421,7 @@ new generation and resets the journal header."))
       (%call-store-io
        (format nil "Could not delete session ~S" session-id)
        (lambda ()
-         (let ((legacy (%file-legacy-path backend session-id))
-               (session-directory (%file-session-directory backend session-id)))
-           (when (probe-file legacy)
-             (delete-file legacy))
+         (let ((session-directory (%file-session-directory backend session-id)))
            (when (probe-file session-directory)
              (uiop:delete-directory-tree
               (uiop:ensure-directory-pathname (truename session-directory))

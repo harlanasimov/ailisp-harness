@@ -88,22 +88,6 @@
   "Return a deterministic 16-character uppercase FNV-1a hex digest for VALUE."
   (%fnv1a-64-string (%canonical-sexp-string value :normalize-strings t)))
 
-(defun %legacy-content-digest (content)
-  "Return the previous digest for CONTENT so old base-string artifact ids resolve.
-The previous canonical printer rendered SBCL base-strings as character arrays;
-new content digests normalize strings so internal string representations cannot
-change artifact identity."
-  (cond
-    ((not (and (stringp content)
-               (every (lambda (character) (<= (char-code character) 255)) content)))
-     (content-digest (list :content content)))
-    (t
-     (let ((base (make-string (length content) :element-type 'base-char)))
-       (loop for index below (length content)
-             do (setf (char base index) (char content index)))
-       (%fnv1a-64-string
-        (%canonical-sexp-string (list :content base)))))))
-
 (defun %content-locator-id (locator scheme)
   (when (and (stringp locator)
              (%string-prefix-p scheme locator))

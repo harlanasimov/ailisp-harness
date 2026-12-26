@@ -261,11 +261,7 @@ projections are returned."
                      (getf metadata +session-plugin-composition-metadata-key+)
                      :current (%host-plugin-composition host)))
                   (effective-composition
-                    (if (and (eq (getf composition-report :migration)
-                                 :legacy-unrecorded)
-                             (getf composition-report :current))
-                        (getf composition-report :current)
-                        (getf composition-report :recorded)))
+                    (getf composition-report :recorded))
                   (log (session-handle-log handle))
                   (replay (replay-session-log log))
                   (conversation (session-log-replay-conversation replay))

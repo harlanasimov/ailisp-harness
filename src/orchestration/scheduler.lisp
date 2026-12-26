@@ -123,16 +123,14 @@ LIMIT optionally caps the number of returned tasks."
 (defun %scheduler-begin-task (store task)
   "Move TASK into an execution state before invoking its callback.
 
-Tasks stored with v1 :PENDING/:IN-PROGRESS aliases retain the compatibility behavior; RFC lifecycle tasks
-are advanced through :CREATED -> :QUEUED -> :ASSIGNED -> :RUNNING."
+RFC lifecycle tasks are advanced through :CREATED -> :QUEUED -> :ASSIGNED ->
+:RUNNING."
   (labels ((advance (current status)
              (task-store-update store (task-id current)
                                 :expected-revision (task-revision current)
                                 :status status
                                 :reason "scheduler-start")))
     (case (task-status task)
-      ((:pending :in-progress)
-       (advance task :in-progress))
       ((:running)
        task)
       ((:waiting :paused :assigned)
@@ -327,8 +325,8 @@ FUNCTION is called as (funcall function task context). Context contains
                                    (update-tasks t))
   "Run ready task waves until the graph settles, cancels, or hits MAX-WAVES.
 
-Returns a summary plist with :STATUS (:COMPLETED, :BLOCKED, :CANCELLED, or
-:BUDGET-EXCEEDED), :WAVES, :RESULTS, and :REMAINING task ids."
+Returns a summary plist with :STATUS (:COMPLETED, :FAILED, :BLOCKED,
+:CANCELLED, or :BUDGET-EXCEEDED), :WAVES, :RESULTS, and :REMAINING task ids."
   (check-type scheduler orchestration-scheduler)
   (check-type store task-store)
   (when (and max-waves-supplied-p max-waves

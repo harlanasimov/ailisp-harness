@@ -161,18 +161,5 @@
   (merge-pathnames (format nil "~A.sexp" (string-downcase (%path-digest value)))
                    (uiop:ensure-directory-pathname directory)))
 
-(defun %legacy-digest-file-pathname (directory value)
-  (merge-pathnames (format nil "~A.sexp" (string-downcase (persistence-digest value)))
-                   (uiop:ensure-directory-pathname directory)))
-
-(defun %resolve-digest-file-pathname (directory value)
-  (let ((canonical (%digest-file-pathname directory value)))
-    (cond
-      ((probe-file canonical) canonical)
-      ((string= (%path-digest value) (persistence-digest value)) canonical)
-      (t
-       (let ((legacy (%legacy-digest-file-pathname directory value)))
-         (if (probe-file legacy) legacy canonical))))))
-
 (defun %thread-lock (name)
   (make-lock :name name))

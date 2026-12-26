@@ -237,7 +237,7 @@
                  :directory (%canonical-directory directory "File reconciliation service directory")))
 
 (defun %reconciliation-file-path (service id)
-  (%resolve-digest-file-pathname (file-reconciliation-service-directory service) id))
+  (%digest-file-pathname (file-reconciliation-service-directory service) id))
 
 (defun %file-reconciliation-load-by-id (service id)
   (let ((path (%reconciliation-file-path service id)))

@@ -334,7 +334,7 @@
                               "File checkpoint store directory")))
 
 (defun %checkpoint-path (store checkpoint-id)
-  (%resolve-digest-file-pathname (file-checkpoint-store-directory store) checkpoint-id))
+  (%digest-file-pathname (file-checkpoint-store-directory store) checkpoint-id))
 
 (defun %file-checkpoint-items (store)
   (loop for path in (%sexp-files (file-checkpoint-store-directory store))
@@ -667,7 +667,7 @@ Signals INVALID-PERSISTENCE-CODEC when no snapshot codec is registered."
                               "File definition snapshot store directory")))
 
 (defun %snapshot-path (store snapshot-id)
-  (%resolve-digest-file-pathname (file-definition-snapshot-store-directory store) snapshot-id))
+  (%digest-file-pathname (file-definition-snapshot-store-directory store) snapshot-id))
 
 (defun %file-snapshot-list (store)
   (loop for path in (%sexp-files (file-definition-snapshot-store-directory store))

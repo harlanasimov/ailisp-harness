@@ -38,7 +38,7 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-execution-adapters` | `src/execution/adapters/`, `ailh-execution-adapters.asd` | Advanced execution facade, local/terminal/browser/computer/worktree backend provider plugins, optional browser/computer-use adapter provider plugins; `:core/execution` |
 | L2 Capability domain | `ailh-tools` | `src/tools/`, `ailh-tools.asd` | Tool validation, scope-aware registry, permissions/approval hooks, guarded execution pipeline, sandbox policy, optional interaction provider plugins; `:core/tool-registry`, `:core/tool-executor` |
 | L2 Capability domain | `ailh-builtins` | `src/builtins/`, `ailh-builtins.asd` | Built-in filesystem/search/shell/web tools and web configuration; `:core/builtin-tools` |
-| L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, migrations, snapshots, and backend contracts; `:core/persistence` |
+| L2 Capability domain | `ailh-persistence` | `src/persistence/`, `ailh-persistence.asd` | Persistence protocols, codecs, snapshots, and backend contracts; `:core/persistence` |
 | L2 Capability domain | `ailh-session` | `src/session/`, `ailh-session.asd` | Session model/log/projection/replay/fork/export, composition metadata, durable/memory backends; `:core/session` |
 | L2 Capability domain | `ailh-content` | `src/content/`, `ailh-content.asd` | Content/artifact identity, stores, spill policy, and attachment contracts; `:core/content-store`, `:core/attachment-store` |
 | L2 Capability domain | `ailh-agent-protocol` | `src/agent/protocol/`, `ailh-agent-protocol.asd` | Stable agent service/protocol contracts and delegation interfaces |

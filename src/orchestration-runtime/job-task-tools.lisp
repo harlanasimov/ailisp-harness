@@ -4,8 +4,7 @@
 
 (defparameter +product-task-statuses+
   '(:created :queued :assigned :running :waiting :paused
-    :completed :failed :cancelled :blocked
-    :pending :in-progress))
+    :completed :failed :cancelled :blocked))
 
 (defun %parse-task-status-string (value)
   (when value
@@ -92,7 +91,7 @@
                 :title (getf arguments :title)
                 :description (or (getf arguments :description) "")
                 :status (or (%parse-task-status-string (getf arguments :status nil))
-                            :pending)
+                            :created)
                 :blocked-by (getf arguments :blocked_by nil)
                 :owner (getf arguments :owner nil)
                 :write-scopes (getf arguments :write_scopes nil)

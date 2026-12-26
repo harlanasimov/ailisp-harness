@@ -22,7 +22,7 @@
     (let ((root (task-store-create store :id "root" :title "Root"))
           (child (task-store-create store :id "child" :title "Child"
                                     :blocked-by '("root"))))
-      (is (eq :pending (task-status root)))
+      (is (eq :created (task-status root)))
       (is (equal '("root")
                  (mapcar #'task-id (task-store-query store :ready-only t))))
       (is (equal '("root") (task-blocked-by child)))
@@ -40,9 +40,11 @@
       (signals task-dependency-cycle
         (task-store-update store "root" :expected-revision 1
                            :blocked-by '("child")))
-      (let ((updated (task-store-update store "root" :expected-revision 1
-                                        :status :completed :result "done")))
-        (is (= 2 (task-revision updated)))
+      (task-store-queue store "root")
+      (task-store-assign store "root" :agent-id :test)
+      (task-store-start store "root")
+      (let ((updated (task-store-complete store "root" "done")))
+        (is (= 5 (task-revision updated)))
         (is (eq :completed (task-status updated)))
         (is (equal '("child")
                    (mapcar #'task-id (task-store-query store :ready-only t))))
@@ -50,7 +52,7 @@
           (task-store-update store "root" :expected-revision 1 :title "stale"))
         (signals unknown-task
           (task-store-update store "missing" :expected-revision 1 :title "x"))
-        (is (= 2 (task-revision (task-store-find store "root")))))))
+        (is (= 5 (task-revision (task-store-find store "root")))))))
   ;; Deterministic scheduler plans, wave order, and graph completion.
   (flet ((run-scenario (policy)
            (let* ((log (make-session-log))
@@ -223,8 +225,10 @@
     (task-store-create store :id "a" :title "A" :owner "alice")
     (task-store-create store :id "b" :title "B" :blocked-by '("a"))
     (task-store-create store :id "c" :title "C" :blocked-by '("b"))
-    (task-store-update store "a" :expected-revision 1
-                       :status :completed :result "done")
+    (task-store-queue store "a")
+    (task-store-assign store "a" :agent-id :test)
+    (task-store-start store "a")
+    (task-store-complete store "a" "done")
     (let* ((before (task-projection log))
            (decoded (decode-session-log (encode-session-log log)))
            (after (task-projection decoded)))
@@ -234,11 +238,11 @@
       (is (equal '("a") (getf (second after) :blocked-by)))
       (let ((restored-store (make-task-store :log decoded)))
         (is (eq :completed (task-status (task-store-find restored-store "a"))))
-        (let ((updated (task-store-update restored-store "b"
-                                          :expected-revision 1
-                                          :status :completed
-                                          :result "b-done")))
-          (is (= 2 (task-revision updated))))
+        (task-store-queue restored-store "b")
+        (task-store-assign restored-store "b" :agent-id :test)
+        (task-store-start restored-store "b")
+        (let ((updated (task-store-complete restored-store "b" "b-done")))
+          (is (= 5 (task-revision updated))))
         (is (equal '("c")
                    (mapcar #'task-id
                            (task-store-query restored-store :ready-only t)))))))

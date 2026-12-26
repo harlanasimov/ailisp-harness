@@ -21,6 +21,12 @@
   `runtime-reload-skill-catalog`, `estimate-request-tokens`,
   `project-session-handle`, `write-session-fixture`, and `task-status`.
 - The CLI `--session-id` alias is removed; use `--session`.
+- Historical-data compatibility paths are removed: session v1 snapshot
+  serialization/migration and flat legacy session-file fallback,
+  `:legacy-unrecorded` composition migration and the composition report
+  `:migration` field, task `:pending`/`:in-progress` status aliases, and legacy
+  content/path digest fallbacks. Use the current session generation format,
+  recorded composition schema, RFC-0003 task states, and canonical digests.
 
 ## 0.3.1 — All-Plugin architecture
 
@@ -45,7 +51,7 @@ runtime architecture.
   registration paths.
 - **Session composition and replay.** Sessions record plugin composition
   (plugin IDs, versions, service providers, contract versions); replay, fork,
-  export, and import validate or migrate composition metadata.
+  export, and import validate composition metadata.
 - **Lifecycle resilience and diagnostics.** Transactional startup/stop/rollback
   cleanup, fault-injection coverage, failed-plugin health reporting, safe
   manifest parsing, output redaction, and structured diagnostics.

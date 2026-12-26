@@ -2,7 +2,7 @@
 
 ;;; Task record construction, accessors, and plist codec
 
-(defun make-task-record (&key id title (description "") (status :pending)
+(defun make-task-record (&key id title (description "") (status :created)
                               input assigned-agent-id parent-task-id
                               blocked-by owner result error budget deadline
                               created-at write-scopes (revision 1) metadata)
@@ -113,7 +113,7 @@
    :id (getf plist :id)
    :title (getf plist :title)
    :description (getf plist :description "")
-   :status (getf plist :status :pending)
+   :status (getf plist :status :created)
    :input (getf plist :input nil)
    :assigned-agent-id (getf plist :assigned-agent-id nil)
    :parent-task-id (getf plist :parent-task-id nil)

@@ -330,7 +330,7 @@ skip conditions, options, and outputs.
   `examples/profiles/profile.sexp.example`. Durable sessions record their
   effective plugin composition (plugin IDs/versions/service providers/contract
   versions) in `:plugin-composition` metadata; replay/fork/export/import
-  validate or migrate it and fail clearly on incompatible composition. Emacs default bridge calls can
+  validate it and fail clearly on incompatible composition. Emacs default bridge calls can
   install a bootstrap host with
   `ailh-protocols:protocol-install-bootstrap-host`.
 - Details and limitations: [Architecture](docs/architecture.md),

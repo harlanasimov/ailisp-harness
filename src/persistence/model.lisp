@@ -280,7 +280,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
                               "File state repository directory")))
 
 (defun %file-repository-path (repository id)
-  (%resolve-digest-file-pathname (file-state-repository-directory repository) id))
+  (%digest-file-pathname (file-state-repository-directory repository) id))
 
 (defmethod repository-get ((repository file-state-repository) id)
   (with-lock ((%file-state-repository-lock repository))
@@ -542,7 +542,7 @@ AGGREGATE-VERSION-MISMATCH is signaled."))
       (%file-runtime-lease-save store lease))))
 
 (defun %runtime-lease-file-path (store runtime-id)
-  (%resolve-digest-file-pathname (file-runtime-lease-store-directory store)
+  (%digest-file-pathname (file-runtime-lease-store-directory store)
                                  (list :runtime-lease runtime-id)))
 
 (defun %file-runtime-lease-load (store runtime-id)

@@ -4,29 +4,23 @@ This document summarizes the optional SQLite/PostgreSQL persistence implementati
 
 The default runtime does not require a relational database; the existing memory/file backend and S-expression persistence remain compatible. Relational backends are optional deployment choices and must pass the same persistence contract, migration, concurrency, and recovery tests.
 
-## Session backend contract and migration
+## Session backend contract
 
 The durable `session-backend` API in `ailh-session` is the only session
 storage contract. `memory-session-backend` and `file-session-backend` implement
 the shared domain-neutral `persistence-session-adapter-*` and event-backend
 protocols in `ailh-persistence`.
 
-File format migration:
+File format:
 
-- `file-session-backend` keeps the M9 format: one `<session-id>/` directory per
-  session containing immutable `genN.sexp` generation files plus an append-only
+- `file-session-backend` uses one `<session-id>/` directory per session
+  containing immutable `genN.sexp` generation files plus an append-only
   checksummed `journal.sexp`.
-- New saves write the generation/journal format. Existing
-  `<session-id>.sexp` version-1 snapshot files remain readable through
-  `file-session-backend`; saving that session replaces the old file with
-  generation storage.
+- Sessions are always written in the generation/journal format.
 - `session-backend-import-session` imports snapshot sessions into a backend
-  with duplicate/overwrite semantics. `migrate-session-data` converts
-  version-1 snapshot S-expressions to version-2 event generations, and opening
-  a prior session through a file backend for write materializes `gen1.sexp`.
-- Tests cover prior snapshot reads, save-time replacement with
-  generation storage, prior backend write-open import, and malformed/trailing
-  version handling.
+  with duplicate/overwrite semantics.
+- Tests cover generation/journal round-trips, torn-tail recovery, checksums,
+  and malformed/trailing version handling.
 
 ## Memory/file persistence backend matrix
 
@@ -49,8 +43,7 @@ File stores use validated absolute directories, portable S-expression plists,
 atomic temporary-file replacement (`rename-file-overwriting-target`), and
 digest-derived record filenames. Path digests normalize string internal
 representations so the same logical key resolves identically whether supplied
-as a literal or formatted string; prior path digests remain resolvable for
-existing files. File-backed outbox/inbox/idempotency/reconciliation/lease stores
+as a literal or formatted string. File-backed outbox/inbox/idempotency/reconciliation/lease stores
 persist delivery attempts, claims, results, side-effect evidence, and lease
 epochs across reopening.
 

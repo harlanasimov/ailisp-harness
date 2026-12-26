@@ -7,12 +7,8 @@
   "Session metadata key storing the effective plugin composition snapshot.")
 
 (defparameter +session-plugin-composition-statuses+
-  '(:recorded :legacy-unrecorded)
-  "Accepted top-level composition status values.
-
-:LEGACY-UNRECORDED is a persisted data-compatibility status for sessions
-created before plugin-composition metadata was recorded; it is not an
-architectural plugin fallback.")
+  '(:recorded)
+  "Accepted top-level composition status values.")
 
 (defparameter +session-plugin-composition-top-level-keys+
   '(:schema-version :status :plugins :service-providers))
@@ -185,19 +181,6 @@ when the schema is malformed or uses an unsupported version."
                 :key (lambda (provider)
                        (symbol-name (getf provider :service-id)))))))
 
-(defun migrate-session-plugin-composition (composition)
-  "Migrate recorded COMPOSITION to the current schema and return a copy.
-
-Missing composition metadata from an older persisted session migrates to a
-version-1 :LEGACY-UNRECORDED record so replay, fork, export, and import can
-report that the original composition was never recorded."
-  (if (null composition)
-      (list :schema-version +session-plugin-composition-schema-version+
-            :status :legacy-unrecorded
-            :plugins nil
-            :service-providers nil)
-      (validate-session-plugin-composition composition)))
-
 (defun session-plugin-composition-p (value)
   "Return true when VALUE is a valid recorded plugin composition."
   (handler-case
@@ -212,25 +195,23 @@ report that the original composition was never recorded."
       (validate-session-plugin-composition composition)))
   metadata)
 
-(defun session-metadata-plugin-composition (metadata &key (migrate nil))
-  "Return METADATA's recorded plugin composition.
+(defun session-metadata-plugin-composition (metadata)
+  "Return METADATA's recorded plugin composition, or NIL.
 
-With MIGRATE true, missing metadata returns the migrated
-:LEGACY-UNRECORDED composition record. Present malformed composition signals
-INVALID-SESSION-PLUGIN-COMPOSITION."
+Malformed composition signals INVALID-SESSION-PLUGIN-COMPOSITION."
   (%validate-session-metadata metadata)
   (let ((composition (getf metadata +session-plugin-composition-metadata-key+)))
-    (if migrate
-        (migrate-session-plugin-composition composition)
-        (and composition (validate-session-plugin-composition composition)))))
+    (and composition (validate-session-plugin-composition composition))))
 
 (defun session-metadata-with-plugin-composition (metadata composition)
   "Return a copy of METADATA with its plugin composition replaced by COMPOSITION.
 
-COMPOSITION NIL migrates to the legacy-unrecorded record; when supplied it is
-validated and normalized. Other metadata keys are preserved in order."
+COMPOSITION must be a valid recorded plugin composition. Other metadata keys
+are preserved in order."
   (%validate-session-metadata metadata)
-  (let ((normalized (migrate-session-plugin-composition composition))
+  (unless composition
+    (%session-composition-invalid "Session plugin composition must be a recorded composition, got NIL."))
+  (let ((normalized (validate-session-plugin-composition composition))
         (result '()))
     (loop for (key value) on metadata by #'cddr
           unless (eq key +session-plugin-composition-metadata-key+)
@@ -360,33 +341,31 @@ validated and normalized. Other metadata keys are preserved in order."
                              ""))))))
 
 (defun session-plugin-composition-report (recorded &key current)
-  "Validate/migrate RECORDED composition and compare it with CURRENT when supplied.
+  "Validate RECORDED composition and compare it with CURRENT when supplied.
 
-Returns a plist with :COMPATIBLE-P, :STATUS (:COMPATIBLE, :VALIDATED,
-:MIGRATED, or :INCOMPATIBLE), :MIGRATION (:NONE or :LEGACY-UNRECORDED),
-:RECORDED (migrated/normalized), :CURRENT (normalized or NIL), and
-:MISMATCHES. Missing recorded composition migrates to :LEGACY-UNRECORDED and
-is compatible; missing plugins/services or incompatible contract versions
-produce fatal mismatches. Plugin version and provider changes are reported as
-non-fatal mismatches when contract versions remain compatible."
-  (let* ((migrated-recorded (migrate-session-plugin-composition recorded))
+Returns a plist with :COMPATIBLE-P, :STATUS (:COMPATIBLE, :VALIDATED, or
+:INCOMPATIBLE), :RECORDED, :CURRENT (normalized or NIL), and :MISMATCHES.
+Missing recorded composition yields :VALIDATED with NIL :RECORDED. Missing
+plugins/services or incompatible contract versions produce fatal mismatches.
+Plugin version and provider changes are reported as non-fatal mismatches when
+contract versions remain compatible."
+  (let* ((normalized-recorded
+           (and recorded (validate-session-plugin-composition recorded)))
          (normalized-current
            (and current (validate-session-plugin-composition current)))
-         (legacy-record-p (eq (getf migrated-recorded :status) :legacy-unrecorded))
          (mismatches
-           (when (and normalized-current (not legacy-record-p))
-             (%session-composition-mismatches migrated-recorded normalized-current)))
+           (when (and normalized-recorded normalized-current)
+             (%session-composition-mismatches normalized-recorded normalized-current)))
          (fatal-p (some #'%session-composition-fatal-mismatch-p mismatches))
          (status
            (cond
-             (legacy-record-p :migrated)
-             ((null normalized-current) :validated)
+             ((or (null normalized-recorded) (null normalized-current))
+              :validated)
              (fatal-p :incompatible)
              (t :compatible))))
     (list :compatible-p (not fatal-p)
           :status status
-          :migration (if legacy-record-p :legacy-unrecorded :none)
-          :recorded (copy-tree migrated-recorded)
+          :recorded (copy-tree normalized-recorded)
           :current (copy-tree normalized-current)
           :mismatches (copy-tree mismatches))))
 
@@ -420,17 +399,20 @@ non-fatal mismatches when contract versions remain compatible."
              :mismatches (copy-tree (getf report :mismatches))))
     report))
 
-(defun %session-metadata-with-migrated-composition (metadata &key plugin-composition)
-  "Migrate METADATA's composition and optionally attach PLUGIN-COMPOSITION.
+(defun %session-metadata-with-composition (metadata &key plugin-composition)
+  "Validate METADATA's composition and optionally attach PLUGIN-COMPOSITION.
 
 Returns (values updated-metadata report). Signals
 SESSION-PLUGIN-COMPOSITION-INCOMPATIBLE when recorded composition is
-incompatible with PLUGIN-COMPOSITION."
+incompatible with PLUGIN-COMPOSITION. When neither recorded nor supplied
+composition exists, METADATA is returned unchanged."
   (let* ((recorded (getf metadata +session-plugin-composition-metadata-key+))
          (report (assert-session-plugin-composition-compatible
                   recorded :current plugin-composition))
          (target (if plugin-composition
                      (validate-session-plugin-composition plugin-composition)
                      (getf report :recorded))))
-    (values (session-metadata-with-plugin-composition metadata target)
+    (values (if target
+                (session-metadata-with-plugin-composition metadata target)
+                metadata)
             report)))

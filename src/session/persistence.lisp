@@ -20,8 +20,8 @@ single-writer ownership per session id."))
 (defgeneric %backend-load (backend session-id &key truncate-torn-tail)
   (:documentation "Load raw session metadata/events/generation for SESSION-ID.
 
-Returns a plist with :METADATA, :EVENTS, :GENERATION, :TORN-TAIL-P, and
-:LEGACY-P. Signals UNKNOWN-SESSION when absent."))
+Returns a plist with :METADATA, :EVENTS, :GENERATION, and :TORN-TAIL-P.
+Signals UNKNOWN-SESSION when absent."))
 
 (defgeneric %backend-append-events (backend session-id generation events)
   (:documentation "Append EVENTS to the journal of SESSION-ID under write ownership."))
@@ -116,9 +116,6 @@ number."))
    (recovered-p :initarg :recovered-p
                 :initform nil
                 :reader session-handle-recovered-p)
-   (legacy-imported-p :initarg :legacy-imported-p
-                      :initform nil
-                      :reader session-handle-legacy-imported-p)
    (flush-count :initform 0
                 :accessor %session-handle-flush-count)
    (checkpoint-count :initform 0
@@ -253,33 +250,19 @@ true."
                                        :events nil
                                        :generation new-generation
                                        :torn-tail-p nil
-                                       :legacy-p nil
                                        :created-p t)))
                              (error condition))))))
                (let* ((raw-stored-metadata (getf loaded :metadata))
                       (stored-metadata
-                        (if (and writable (getf loaded :legacy-p))
-                            (multiple-value-bind (migrated metadata-report)
-                                (%session-metadata-with-migrated-composition
-                                 raw-stored-metadata)
-                              (declare (ignore metadata-report))
-                              migrated)
-                            (progn
-                              (%validate-session-metadata-composition
-                               raw-stored-metadata)
-                              raw-stored-metadata)))
+                        (progn
+                          (%validate-session-metadata-composition
+                           raw-stored-metadata)
+                          raw-stored-metadata))
                       (events (getf loaded :events))
                       (generation (getf loaded :generation))
                       (torn-tail-p (getf loaded :torn-tail-p))
-                      (legacy-p (getf loaded :legacy-p))
                       (log (make-session-log :events events))
                       (flushed (session-log-length log)))
-                 (when (and writable legacy-p)
-                   (setf generation
-                         (%backend-materialize-generation
-                          backend session-id stored-metadata 0
-                          (session-log-events log))
-                         flushed (session-log-length log)))
                  (let* ((handle
                           (make-instance 'session-handle
                                          :backend backend
@@ -292,8 +275,7 @@ true."
                                          :max-pending-events max-pending-events
                                          :auto-flush-p auto-flush
                                          :torn-tail-p torn-tail-p
-                                         :recovered-p nil
-                                         :legacy-imported-p legacy-p))
+                                         :recovered-p nil))
                         (before-length (session-log-length log))
                         (recovered-now nil))
                    (setf (%session-handle-owned-writer-p handle) writable)
@@ -469,9 +451,9 @@ caps the result count. Invalid bounds signal INVALID-SESSION-QUERY."
   (:documentation "Import a SESSION snapshot into BACKEND as an event session.
 
 Returns the imported session id. Signals SESSION-ALREADY-EXISTS when the id is
-present and OVERWRITE is NIL. Recorded plugin composition is validated and
-migrated; when PLUGIN-COMPOSITION is supplied it is compared and the current
-composition is recorded."))
+present and OVERWRITE is NIL. Recorded plugin composition is validated; when
+PLUGIN-COMPOSITION is supplied it is compared and the current composition is
+recorded."))
 
 (defmethod session-backend-import-session ((backend session-backend) session
                                           &key (overwrite nil) plugin-composition)
@@ -482,7 +464,7 @@ present and OVERWRITE is NIL. Signals SESSION-PLUGIN-COMPOSITION-INCOMPATIBLE
 when recorded composition conflicts with PLUGIN-COMPOSITION."
   (check-type session session)
   (multiple-value-bind (metadata report)
-      (%session-metadata-with-migrated-composition
+      (%session-metadata-with-composition
        (session-metadata session)
        :plugin-composition plugin-composition)
     (declare (ignore report))
@@ -521,8 +503,8 @@ when recorded composition conflicts with PLUGIN-COMPOSITION."
 Events up to and including CUT-SEQUENCE (default: all events) are copied. The
 forked log is balanced with synthetic unknown closers before being persisted,
 and metadata receives :FORKED-FROM and :FORK-SEQUENCE lineage keys. Recorded
-plugin composition is validated/migrated; when PLUGIN-COMPOSITION is supplied
-it is compared and recorded on the fork. Signals
+plugin composition is validated; when PLUGIN-COMPOSITION is supplied it is
+compared and recorded on the fork. Signals
 SESSION-PLUGIN-COMPOSITION-INCOMPATIBLE when the source is incompatible. The
 source session is not modified. Returns the new open write SESSION-HANDLE."
   (%validate-session-id source-id)
@@ -552,10 +534,12 @@ source session is not modified. Returns the new open write SESSION-HANDLE."
                                     cut-sequence total)))
            (let* ((selected (subseq events 0 cut))
                   (fork-log (make-session-log :events (copy-list selected)))
+                  (fork-metadata (%fork-metadata metadata source-id cut))
                   (merged-metadata
-                    (session-metadata-with-plugin-composition
-                     (%fork-metadata metadata source-id cut)
-                     target-composition)))
+                    (if target-composition
+                        (session-metadata-with-plugin-composition
+                         fork-metadata target-composition)
+                        fork-metadata)))
              (session-log-recover
               fork-log
               :reason (format nil "Forked from ~A at sequence ~D." source-id cut))

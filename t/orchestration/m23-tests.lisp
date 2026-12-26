@@ -372,9 +372,22 @@
                      (list (list :id "c5" :name :task_query
                                  :arguments (list :ready_only t))))
                (list :content "" :tool-calls
-                     (list (list :id "c6" :name :task_update
+                     (list (list :id "c6a" :name :task_update
                                  :arguments (list :id "t1" :expected_revision 1
-                                                  :status "completed"))))
+                                                  :status "queued"))))
+               (list :content "" :tool-calls
+                     (list (list :id "c6b" :name :task_update
+                                 :arguments (list :id "t1" :expected_revision 2
+                                                  :status "assigned"))))
+               (list :content "" :tool-calls
+                     (list (list :id "c6c" :name :task_update
+                                 :arguments (list :id "t1" :expected_revision 3
+                                                  :status "running"))))
+               (list :content "" :tool-calls
+                     (list (list :id "c6d" :name :task_update
+                                 :arguments (list :id "t1" :expected_revision 4
+                                                  :status "completed"
+                                                  :result (list :content "done")))))
                (list :content "" :tool-calls
                      (list (list :id "c7" :name :task_query
                                  :arguments (list :ready_only t))))
@@ -433,16 +446,16 @@
                (is (string= "done" (getf goal :summary)))
                (is (= 2 (length tasks)))
                (is (eq :completed (getf t1 :status)))
-               (is (= 2 (getf t1 :revision)))
-               (is (eq :pending (getf t2 :status)))
+               (is (= 5 (getf t1 :revision)))
+               (is (eq :created (getf t2 :status)))
                (is (equal '("t1") (getf t2 :blocked-by)))
                (let ((contents (m23-tool-contents log)))
                  (is (some (lambda (content)
-                             (and (search "t1 [PENDING]" content)
+                             (and (search "t1 [CREATED]" content)
                                   (not (search "t2" content))))
                            contents))
                  (is (some (lambda (content)
-                             (search "t2 [PENDING]" content))
+                             (search "t2 [CREATED]" content))
                            contents))
                  (is (some (lambda (content)
                              (search "t1 [COMPLETED]" content))
@@ -997,14 +1010,27 @@
          ((search "Plan mode entered." content)
           (m23-tool-completion request "e4" :task_create
                                (list :id "t1" :title "Analyze")))
-         ((search "t1 [PENDING]" content)
+         ((search "t1 [CREATED]" content)
           (m23-tool-completion request "e5" :task_create
                                (list :id "t2" :title "Review"
                                      :blocked_by (list "t1"))))
-         ((search "t2 [PENDING]" content)
-          (m23-tool-completion request "e6" :task_update
+         ((search "t2 [CREATED]" content)
+          (m23-tool-completion request "e6a" :task_update
                                (list :id "t1" :expected_revision 1
-                                     :status "completed")))
+                                     :status "queued")))
+         ((search "t1 [QUEUED]" content)
+          (m23-tool-completion request "e6b" :task_update
+                               (list :id "t1" :expected_revision 2
+                                     :status "assigned")))
+         ((search "t1 [ASSIGNED]" content)
+          (m23-tool-completion request "e6c" :task_update
+                               (list :id "t1" :expected_revision 3
+                                     :status "running")))
+         ((search "t1 [RUNNING]" content)
+          (m23-tool-completion request "e6d" :task_update
+                               (list :id "t1" :expected_revision 4
+                                     :status "completed"
+                                     :result (list :content "done"))))
          ((search "t1 [COMPLETED]" content)
           (m23-tool-completion request "e7" :goal_set
                                (list :text "Ship M23" :id "goal-1")))
@@ -1118,8 +1144,8 @@
                         (is (string= "Ship M23" (getf goal :text)))
                         (is (= 2 (length tasks)))
                         (is (eq :completed (getf t1 :status)))
-                        (is (= 2 (getf t1 :revision)))
-                        (is (eq :pending (getf t2 :status)))
+                        (is (= 5 (getf t1 :revision)))
+                        (is (eq :created (getf t2 :status)))
                         (is (equal '("t1") (getf t2 :blocked-by)))
                         (is (= 1 (length jobs)))
                         (is (eq :settled (getf (first jobs) :status)))

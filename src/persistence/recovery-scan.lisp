@@ -16,8 +16,8 @@
   (case kind
     (:agent-run (member status '(:queued :running :waiting :paused :recovering
                                  :incomplete) :test #'eq))
-    (:task (member status '(:pending :in-progress :blocked
-                            :created :queued :assigned :running :waiting :paused)
+    (:task (member status '(:blocked :created :queued :assigned :running
+                            :waiting :paused)
                     :test #'eq))
     (:workflow (member status '(:running :paused :queued :interrupted
                                 :incomplete) :test #'eq))
@@ -40,11 +40,11 @@
              (otherwise :resume)))))
     (:task
      (case status
-       ((:pending :created :queued :assigned)
+       ((:created :queued :assigned)
         (let ((value (recovery-policy-value (recovery-manager-recovery-policy manager)
                                             :task :on-crash :requeue-if-unstarted)))
           (if (eq value :requeue-if-unstarted) :retry value)))
-       ((:in-progress :running :waiting :paused)
+       ((:running :waiting :paused)
         (let ((value (recovery-policy-value (recovery-manager-recovery-policy manager)
                                             :task :on-running :reconcile)))
           (if (member value '(:reconcile :manual :abort :retry) :test #'eq)
@@ -176,7 +176,7 @@
                                :metadata metadata))))))
       (dolist (task-id task-order)
         (let* ((task (gethash task-id tasks))
-               (status (getf task :status :pending)))
+               (status (getf task :status :created)))
           (when (%unfinished-status-p :task status)
             (setf candidates
                   (append candidates

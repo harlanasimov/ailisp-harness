@@ -207,7 +207,7 @@
                  :directory (%canonical-directory directory "File idempotency store directory")))
 
 (defun %idempotency-file-path (store scope key)
-  (%resolve-digest-file-pathname (file-idempotency-store-directory store)
+  (%digest-file-pathname (file-idempotency-store-directory store)
                                  (list :idempotency scope key)))
 
 (defun %file-idempotency-load (store scope key)

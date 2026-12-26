@@ -687,16 +687,15 @@
                 #:session-backend-append-count #:session-handle-id #:session-handle-metadata #:session-handle-log
                 #:session-handle-generation #:session-handle-flushed-sequence #:session-handle-pending-count
                 #:session-handle-closed-p #:session-handle-writable-p #:session-handle-torn-tail-p
-                #:session-handle-recovered-p #:session-handle-legacy-imported-p #:session-handle-flush-count
+                #:session-handle-recovered-p #:session-handle-flush-count
                 #:session-handle-checkpoint-count #:session-handle-append-event #:session-handle-append-events
                 #:session-handle-flush #:session-handle-checkpoint #:session-handle-materialize #:session-handle-close
                 #:make-session-checkpoint-function
                 #:session-handle-read-events #:session-handle-read-event-at #:session-fork #:session-handle-fork
                 #:session-lineage #:session-handle-export-data #:session-handle-export-markdown
-                #:make-memory-session-backend #:make-file-session-backend #:encode-session-snapshot
-                #:decode-session-snapshot #:register-session-persistence-codecs #:session-generation-id
+                #:make-memory-session-backend #:make-file-session-backend #:session-generation-id
                 #:session-generation-metadata #:session-generation-log #:decode-session-generation
-                #:migrate-session-data #:session-log-tool-usage #:session-log-token-usage
+                #:session-log-tool-usage #:session-log-token-usage
                 #:session-log-compaction-state #:project-session-log #:project-session-handle #:session-handle-search
                 #:+compaction-state-metadata-key+ #:session-fixture-id #:session-fixture-metadata
                 #:session-fixture-log #:session-fixture-provider-fixture #:capture-agent-session-fixture
@@ -705,13 +704,12 @@
                 #:make-fixture-replay-provider #:invalid-session-id #:invalid-session #:invalid-session-data
                 #:invalid-session-store  #:unknown-session #:unknown-session-id
                 #:session-persistence-error #:session-not-writable #:session-handle-closed #:session-write-locked
-                #:session-already-exists #:unsupported-session-version #:invalid-session-migration
+                #:session-already-exists
                 #:invalid-session-query #:invalid-session-fixture
                 #:session-replay-plugin-composition-report
                 #:+session-plugin-composition-schema-version+
                 #:+session-plugin-composition-metadata-key+
                 #:session-plugin-composition-p #:validate-session-plugin-composition
-                #:migrate-session-plugin-composition
                 #:session-metadata-plugin-composition
                 #:session-metadata-with-plugin-composition
                 #:session-plugin-composition-report

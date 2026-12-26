@@ -94,9 +94,6 @@
 (defun %artifact-id-for-content (content)
   (format nil "art-~A" (string-downcase (content-digest (list :content content)))))
 
-(defun %legacy-artifact-id-for-content (content)
-  (format nil "art-~A" (string-downcase (%legacy-content-digest content))))
-
 (defun %make-artifact-for-content (content &key kind media-type metadata)
   (let* ((id (%artifact-id-for-content content))
          (size (utf8-octet-length content)))
@@ -264,8 +261,7 @@
                               :locator locator
                               :reason (format nil "Could not read stored artifact ~A: ~A"
                                               id condition))))))
-      (unless (or (string= id (%artifact-id-for-content content))
-                  (string= id (%legacy-artifact-id-for-content content)))
+      (unless (string= id (%artifact-id-for-content content))
         (error 'artifact-corrupt
                :locator locator
                :reason (format nil "Stored content digest does not match artifact id ~A." id)))

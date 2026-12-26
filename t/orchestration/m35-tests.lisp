@@ -300,7 +300,7 @@
         (is (= 1 (getf summary :scheduled)))
         (is (equal '("c") seen))
         (is (eq :completed (task-status (task-store-find store "c"))))
-        (is (eq :pending (task-status (task-store-find store "a"))))
+        (is (eq :created (task-status (task-store-find store "a"))))
         (is (string= "done-c"
                      (getf (first (getf summary :results)) :result)))))
     (let ((summary
@@ -326,10 +326,10 @@
              (lambda (task context)
                (declare (ignore context))
                (error "fail ~A" (task-id task))))))
-      (is (eq :blocked (getf summary :status)))
-      (is (equal '("x" "y") (getf summary :remaining)))
-      (is (eq :blocked (task-status (task-store-find store "x"))))
-      (is (eq :pending (task-status (task-store-find store "y"))))))
+      (is (eq :failed (getf summary :status)))
+      (is (equal '("y") (getf summary :remaining)))
+      (is (eq :failed (task-status (task-store-find store "x"))))
+      (is (eq :created (task-status (task-store-find store "y"))))))
   (let* ((log (make-session-log))
          (store (make-task-store :log log))
          (scheduler (make-orchestration-scheduler))

@@ -73,7 +73,7 @@ Key runtime rules:
    idempotent.
 6. Durable session metadata records effective plugin composition (plugin IDs,
    versions, service providers, and contract versions); replay, fork, export,
-   and import validate or migrate that composition.
+   and import validate that composition.
 
 ### Configuration and profile composition
 
@@ -586,7 +586,7 @@ schema/migration support, and backend contracts. `:core/session` and
 services and resolve backend provider plugins through profile rows.
 
 Durable session metadata records effective plugin composition and is
-validated/migrated on replay/fork/export/import. Runtime leases/epochs and
+validated on replay/fork/export/import. Runtime leases/epochs and
 recovery scans coordinate crash recovery; external side effects with unknown
 outcomes enter reconciliation rather than speculative re-execution.
 
@@ -681,18 +681,8 @@ typed event handling, health reporting, and reversible cleanup.
 Some names containing `legacy` or `v1` describe persisted-data or wire-protocol
 compatibility rather than All-Plugin architecture remnants:
 
-- Session v1 snapshot import (`encode-session-snapshot`,
-  `decode-session-snapshot`, `session-log-from-snapshot`, and the
-  `%file-legacy-path` file fallback) reads session files persisted by the
-  version-1 storage format; new sessions write the current event-generation
-  format.
-- `:LEGACY-UNRECORDED` is a persisted session plugin-composition status for
-  sessions created before composition metadata existed, used by replay, fork,
-  export, and import migration reporting.
 - The `$HOME/.APPLICATION` fallback in user-directory resolution preserves the
   previous XDG-adjacent user-data location for existing installations.
-- Task `:PENDING` and `:IN-PROGRESS` status aliases are retained for persisted
-  task-data compatibility; new RFC lifecycle states remain the primary states.
 - `stream-v2-adapter` (previously `legacy-stream-v2-adapter`) is the default
   production `provider-stream-v2` protocol adaptation layer. It upgrades v1
   `provider-stream` text/finish events into v2 block events and passes native

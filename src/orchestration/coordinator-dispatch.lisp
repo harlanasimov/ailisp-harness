@@ -50,7 +50,7 @@
               :target (supervisor-target (coordinator-supervisor coordinator))
               :message-router (coordinator-message-router coordinator))))
       (%coordinator-register-handoff coordinator handoff)
-      (when (member (task-status task) '(:pending :created :queued) :test #'eq)
+      (when (member (task-status task) '(:created :queued) :test #'eq)
         (task-store-update store task-id
                            :expected-revision (task-revision task)
                            :status :assigned

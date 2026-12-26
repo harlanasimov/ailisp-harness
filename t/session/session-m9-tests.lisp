@@ -393,97 +393,28 @@
                   (session-log-events (session-handle-log reader))))
         (session-handle-close reader)))))
 
-(test migration-snapshot-to-generation-and-legacy-file-import
-  (let* ((agent (m9-run-tool-agent)))
+(test snapshot-import-to-event-generation
+  (let* ((backend (make-memory-session-backend))
+         (agent (m9-run-tool-agent)))
     (run-agent agent)
-    (let* ((session (session-from-agent "legacy-v1" agent
-                                        :metadata (list :kind :legacy)))
-           (v1-form (encode-session-snapshot session))
-           (v2-form (migrate-session-data v1-form))
-           (generation (decode-session-generation v2-form))
-           (log (session-generation-log generation))
-           (messages (session-log-model-messages log))
-           (steps (agent-trace-steps (session-log-project-trace log))))
-      (is (and (eq :ailisp-harness-session (first v1-form))
-               (eql 1 (getf (rest v1-form) :version))))
-      (is (eql 2 (getf (rest v2-form) :version)))
-      (is (string= "legacy-v1" (session-generation-id generation)))
-      (is (equal '(:kind :legacy) (session-generation-metadata generation)))
-      (is (= (session-message-count session) (length messages)))
-      (is (equal (mapcar #'message-role (session-messages session))
-                 (mapcar #'message-role messages)))
-      (is (equal (mapcar #'message-content (session-messages session))
-                 (mapcar #'message-content messages)))
-      (is (= (session-step-count session) (length steps)))
-      (is (equal (mapcar #'agent-step-kind (session-steps session))
-                 (mapcar #'agent-step-kind steps)))
-      (is (equal (mapcar #'agent-step-status (session-steps session))
-                 (mapcar #'agent-step-status steps)))
-      (is (equal (mapcar #'agent-step-turn (session-steps session))
-                 (mapcar #'agent-step-turn steps)))
-      (is (equal (mapcar #'tool-step-result
-                         (remove-if-not (lambda (step) (typep step 'tool-step))
-                                        (session-steps session)))
-                 (mapcar #'tool-step-result
-                         (remove-if-not (lambda (step) (typep step 'tool-step))
-                                        steps))))
-      (is (equal v2-form (migrate-session-data v2-form)))
-      (signals unsupported-session-version
-        (migrate-session-data v1-form :target-version 3))
-      (signals invalid-session-migration
-        (migrate-session-data '(:ailisp-harness-session :version 0)))))
-  (session-with-temp-dir (directory)
-    (let* ((agent (m9-run-tool-agent))
-           (session (progn (run-agent agent)
-                           (session-from-agent "legacy-file" agent
-                                               :metadata (list :kind :legacy)))))
-      ;; Write an explicit legacy v1 snapshot file to verify compatibility.
-      (with-open-file (stream (merge-pathnames "legacy-file.sexp" directory)
-                              :direction :output
-                              :if-exists :supersede
-                              :if-does-not-exist :create
-                              :external-format :utf-8)
-        (let ((*print-readably* t))
-          (prin1 (encode-session-snapshot session) stream)
-          (terpri stream)))
-      (is (probe-file (merge-pathnames "legacy-file.sexp" directory)))
-      ;; File backends still import legacy snapshots on write open.
-      (let* ((backend (make-file-session-backend :directory directory))
-             (handle (open-session-handle backend "legacy-file" :mode :write)))
-        (is (>= (session-handle-generation handle) 1))
-        (let* ((log (session-handle-log handle))
-               (messages (session-log-model-messages log)))
-          (is (= (session-message-count session) (length messages)))
-          (is (equal (mapcar #'message-content (session-messages session))
-                     (mapcar #'message-content messages)))
-          (is (member "legacy-file" (session-backend-ids backend)
-                      :test #'string=)))
-        (session-handle-close handle))
-      (let ((handle (open-session-handle
-                     (make-file-session-backend :directory directory)
-                     "legacy-file" :mode :read)))
-        (is (= (session-message-count session)
-               (length (session-log-model-messages (session-handle-log handle)))))
-        (session-handle-close handle)))
-    (let* ((backend (make-memory-session-backend))
-           (agent (m9-run-tool-agent)))
-      (run-agent agent)
-      (let ((session (session-from-agent "imported" agent)))
-        (is (string= "imported"
-                     (session-backend-import-session backend session)))
-        (signals session-already-exists
-          (session-backend-import-session backend session))
-        (is (string= "imported"
-                     (session-backend-import-session backend session
-                                                     :overwrite t)))
-        (let ((handle (open-session-handle backend "imported" :mode :read)))
-          (is (= (session-message-count session)
-                 (length (session-log-model-messages
-                          (session-handle-log handle)))))
-          (is (= (session-step-count session)
-                 (length (agent-trace-steps
-                          (session-log-project-trace
-                           (session-handle-log handle))))))
+    (let ((session (session-from-agent "imported" agent)))
+      (is (string= "imported"
+                   (session-backend-import-session backend session)))
+      (signals session-already-exists
+        (session-backend-import-session backend session))
+      (is (string= "imported"
+                   (session-backend-import-session backend session
+                                                   :overwrite t)))
+      (let ((handle (open-session-handle backend "imported" :mode :read)))
+        (unwind-protect
+             (progn
+               (is (= (session-message-count session)
+                      (length (session-log-model-messages
+                               (session-handle-log handle)))))
+               (is (= (session-step-count session)
+                      (length (agent-trace-steps
+                               (session-log-project-trace
+                                (session-handle-log handle)))))))
           (session-handle-close handle))))))
 
 (test projections-tool-token-compaction
@@ -627,10 +558,8 @@
                          :fork-sequence 4)
                    (session-test-metadata-without-plugin-composition
                     (session-handle-metadata forked))))
-        (is (eq :legacy-unrecorded
-                (getf (getf (session-handle-metadata forked)
-                            +session-plugin-composition-metadata-key+)
-                      :status)))
+        (is (null (getf (session-handle-metadata forked)
+                        +session-plugin-composition-metadata-key+)))
         (is (equal (list :forked-from "fork-src" :fork-sequence 4)
                    (session-lineage forked)))
         (let* ((events (session-log-events (session-handle-log forked)))

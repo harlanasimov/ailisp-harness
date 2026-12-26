@@ -41,8 +41,7 @@
     (list :metadata (copy-list (%memory-session-record-metadata record))
           :events (copy-list (%memory-session-record-events record))
           :generation (%memory-session-record-generation record)
-          :torn-tail-p nil
-          :legacy-p nil)))
+          :torn-tail-p nil)))
 
 (defmethod %backend-append-events ((backend memory-session-backend) session-id
                                    generation events)

@@ -7,16 +7,9 @@
     :completed :failed :cancelled :blocked)
   "Task states defined by RFC-0003 section 9.2.")
 
-(defparameter +task-legacy-statuses+
-  '(:pending :in-progress)
-  "V1 task-status aliases retained for persisted task-data compatibility.
-
-These names are data-format compatibility only, not an architectural plugin
-fallback.")
-
 (defparameter +task-statuses+
-  (append +task-rfc-statuses+ +task-legacy-statuses+)
-  "All accepted task states, including persisted v1 compatibility aliases.")
+  +task-rfc-statuses+
+  "All accepted RFC-0003 task states.")
 
 (defparameter +task-terminal-statuses+
   '(:completed :failed :cancelled)
@@ -29,12 +22,7 @@ fallback.")
     (:running :waiting :paused :completed :failed :cancelled)
     (:waiting :running :failed :cancelled :blocked)
     (:paused :running :cancelled)
-    (:blocked :queued)
-    ;; Persisted v1 task-status compatibility transitions.
-    (:pending :created :queued :assigned :in-progress :running :waiting :paused
-              :completed :failed :cancelled :blocked)
-    (:in-progress :running :waiting :paused :completed :failed :cancelled
-                  :blocked))
+    (:blocked :queued))
   "Allowed task transitions; terminal states have no outgoing transitions.")
 
 (defclass task-result ()
@@ -58,7 +46,7 @@ fallback.")
   ((id :initarg :id :reader task-id)
    (title :initarg :title :reader task-title)
    (description :initarg :description :initform "" :reader task-description)
-   (status :initarg :status :initform :pending :reader task-status)
+   (status :initarg :status :initform :created :reader task-status)
    (input :initarg :input :initform nil :reader %task-input)
    (assigned-agent-id :initarg :assigned-agent-id
                       :initform nil

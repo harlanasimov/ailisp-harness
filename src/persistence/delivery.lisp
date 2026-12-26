@@ -371,7 +371,7 @@
                  :directory (%canonical-directory directory "File outbox store directory")))
 
 (defun %outbox-file-path (outbox record-id)
-  (%resolve-digest-file-pathname (file-outbox-store-directory outbox) record-id))
+  (%digest-file-pathname (file-outbox-store-directory outbox) record-id))
 
 (defun %file-outbox-items (outbox)
   (loop for path in (%sexp-files (file-outbox-store-directory outbox))
@@ -527,7 +527,7 @@
                  :directory (%canonical-directory directory "File inbox store directory")))
 
 (defun %inbox-file-path (inbox consumer event-id)
-  (%resolve-digest-file-pathname (file-inbox-store-directory inbox)
+  (%digest-file-pathname (file-inbox-store-directory inbox)
                                  (list :inbox consumer event-id)))
 
 (defun %file-inbox-load-record (inbox consumer event-id)

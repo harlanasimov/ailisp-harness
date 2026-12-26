@@ -20,7 +20,6 @@
    (:file "persistence")
    (:file "memory-backend")
    (:file "file-backend")
-   (:file "persistence-codecs")
    (:file "persistence-bridge")
    (:file "projections")
    (:file "query")

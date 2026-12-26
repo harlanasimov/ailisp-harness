@@ -140,7 +140,7 @@
                                 :write-scopes '("src/")))
           (c (task-store-create store :id "c" :title "Verify"
                                 :blocked-by '("b"))))
-      (is (eq :pending (task-status a)))
+      (is (eq :created (task-status a)))
       (is (= 1 (task-revision a)))
       (is (equal '("docs/" "src/") (task-write-scopes a)))
       (is (equal '(:priority 1) (task-metadata a)))
@@ -150,9 +150,15 @@
                  (mapcar #'task-id (task-store-tasks store))))
       (is (equal '("a")
                  (mapcar #'task-id (task-store-query store :ready-only t))))
-      (let ((updated (task-store-update store "a" :expected-revision 1
-                                                       :status :completed)))
-        (is (= 2 (task-revision updated)))
+      (let* ((queued (task-store-queue store "a"))
+             (assigned (task-store-assign store "a" :agent-id :test
+                                          :expected-revision (task-revision queued)))
+             (running (task-store-start store "a"
+                                        :expected-revision (task-revision assigned)))
+             (updated (task-store-complete
+                       store "a" "done"
+                       :expected-revision (task-revision running))))
+        (is (= 5 (task-revision updated)))
         (is (eq :completed (task-status updated))))
       (is (equal '("b")
                  (mapcar #'task-id (task-store-query store :ready-only t))))
@@ -161,7 +167,9 @@
       (signals task-dependency-cycle
         (task-store-create store :id "self" :title "Self" :blocked-by '("self")))
       (signals task-dependency-cycle
-        (task-store-update store "a" :expected-revision 2 :blocked-by '("c")))
+        (task-store-update store "a"
+                           :expected-revision (task-revision (task-store-find store "a"))
+                           :blocked-by '("c")))
       (signals unknown-task
         (task-store-create store :id "bad" :title "Bad" :blocked-by '("missing")))
       (signals duplicate-task
@@ -169,11 +177,11 @@
       (signals unknown-task
         (task-store-update store "missing" :expected-revision 1 :title "x"))
       (let* ((in-progress (task-store-update store "b" :expected-revision 1
-                                                          :status :in-progress
+                                                          :status :assigned
                                                           :owner "carol"))
              (projection (task-projection handle)))
         (is (= 2 (task-revision in-progress)))
-        (is (eq :in-progress (task-status in-progress)))
+        (is (eq :assigned (task-status in-progress)))
         (is (string= "carol" (task-owner in-progress)))
         (is (= 3 (length projection)))
         (is (equal projection (task-projection handle)))
@@ -204,15 +212,15 @@
           (is (string= "dave" (task-owner (task-store-find store "d")))))
         (let* ((definition (funcall by-id :task_update))
                (context (make-tool-execution-context :definition definition)))
-          (is (search "IN-PROGRESS"
+          (is (search "ASSIGNED"
                       (execute-tool-call
                        executor
                        (make-tool-call
                         :id "tu" :name :task_update
                         :arguments (list :id "d" :expected_revision 1
-                                         :status "in_progress"))
+                                         :status "assigned"))
                        context)))
-          (is (eq :in-progress (task-status (task-store-find store "d")))))
+          (is (eq :assigned (task-status (task-store-find store "d")))))
         (let* ((definition (funcall by-id :task_query))
                (context (make-tool-execution-context :definition definition)))
           (is (search "c" (execute-tool-call

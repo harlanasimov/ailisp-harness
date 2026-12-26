@@ -73,28 +73,24 @@ Events are preserved while the session is rematerialized."
   "Return (values effective-composition report) for export metadata."
   (let* ((recorded (getf metadata +session-plugin-composition-metadata-key+))
          (report (session-plugin-composition-report
-                  recorded :current plugin-composition))
-         (legacy-migration-p (eq (getf report :migration) :legacy-unrecorded))
-         (effective
-           (if (and legacy-migration-p plugin-composition)
-               (validate-session-plugin-composition plugin-composition)
-               (getf report :recorded))))
-    (values effective report)))
+                  recorded :current plugin-composition)))
+    (values (getf report :recorded) report)))
 
 (defun session-handle-export-data (handle &key cut-sequence plugin-composition)
   "Return a safe transcript export plist for HANDLE preserving event-log provenance.
 
-Recorded plugin composition is validated and migrated; when
-PLUGIN-COMPOSITION is supplied the current composition is included in the
-compatibility report and used to migrate older sessions with :LEGACY-UNRECORDED composition metadata."
+Recorded plugin composition is validated; when PLUGIN-COMPOSITION is supplied
+the current composition is included in the compatibility report."
   (check-type handle session-handle)
   (multiple-value-bind (selected cut total)
       (%session-export-selected-events handle cut-sequence)
     (let ((stored-metadata (session-handle-metadata handle)))
       (multiple-value-bind (effective-composition report)
           (%session-export-composition-state stored-metadata plugin-composition)
-        (let* ((metadata (session-metadata-with-plugin-composition
-                          stored-metadata effective-composition))
+        (let* ((metadata (if effective-composition
+                             (session-metadata-with-plugin-composition
+                              stored-metadata effective-composition)
+                             stored-metadata))
                (log (make-session-log :events (copy-list selected)))
                (projection (project-session-log log :metadata metadata))
                (messages (getf projection :messages)))
@@ -192,16 +188,18 @@ compatibility report and used to migrate older sessions with :LEGACY-UNRECORDED 
 (defun session-handle-export-markdown (handle &key cut-sequence plugin-composition)
   "Return a Markdown transcript for HANDLE with sequence-level provenance.
 
-Recorded plugin composition is validated and migrated; when
-PLUGIN-COMPOSITION is supplied it participates in the compatibility report."
+Recorded plugin composition is validated; when PLUGIN-COMPOSITION is supplied
+it participates in the compatibility report."
   (check-type handle session-handle)
   (multiple-value-bind (selected cut total)
       (%session-export-selected-events handle cut-sequence)
     (let ((stored-metadata (session-handle-metadata handle)))
       (multiple-value-bind (effective-composition report)
           (%session-export-composition-state stored-metadata plugin-composition)
-        (let ((metadata (session-metadata-with-plugin-composition
-                         stored-metadata effective-composition)))
+        (let ((metadata (if effective-composition
+                            (session-metadata-with-plugin-composition
+                             stored-metadata effective-composition)
+                            stored-metadata)))
           (with-output-to-string (stream)
             (format stream "# Session ~A~%~%" (session-handle-id handle))
             (when (getf metadata :title)
@@ -210,14 +208,16 @@ PLUGIN-COMPOSITION is supplied it participates in the compatibility report."
                     (session-handle-generation handle)
                     (length selected) total cut
                     (if selected (session-event-sequence (car (last selected))) 0))
-            (format stream "- Plugin composition: schema ~D, ~A, ~D plugin(s), ~D service provider(s), ~A~%"
-                    (getf effective-composition :schema-version)
-                    (getf report :status)
-                    (length (getf effective-composition :plugins))
-                    (length (getf effective-composition :service-providers))
-                    (if (getf report :compatible-p)
-                        "compatible"
-                        "incompatible"))
+            (if effective-composition
+                (format stream "- Plugin composition: schema ~D, ~A, ~D plugin(s), ~D service provider(s), ~A~%"
+                        (getf effective-composition :schema-version)
+                        (getf report :status)
+                        (length (getf effective-composition :plugins))
+                        (length (getf effective-composition :service-providers))
+                        (if (getf report :compatible-p)
+                            "compatible"
+                            "incompatible"))
+                (format stream "- Plugin composition: unrecorded~%"))
             (when metadata
               (format stream "- Metadata: `~A`~%"
                       (with-standard-io-syntax

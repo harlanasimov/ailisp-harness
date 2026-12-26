@@ -163,10 +163,8 @@
         (is (equal '(:owner "team")
                    (session-test-metadata-without-plugin-composition
                     (getf summary :metadata))))
-        (is (eq :legacy-unrecorded
-                (getf (getf (getf summary :metadata)
-                            +session-plugin-composition-metadata-key+)
-                      :status)))
+        (is (null (getf (getf summary :metadata)
+                        +session-plugin-composition-metadata-key+)))
         (is (= 5 (getf summary :message-count)))
         (is (= 3 (getf summary :step-count)))
         (is (= 2 (getf summary :model-step-count)))

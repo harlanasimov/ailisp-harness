@@ -115,7 +115,7 @@ explicit.
 
 **Decision.** Session metadata records effective plugin composition (plugin
 IDs, versions, statuses, declared service contracts, and service providers).
-Replay, fork, export, and import validate or migrate composition metadata;
+Replay, fork, export, and import validate composition metadata;
 incompatible compositions fail with a structured condition rather than running
 against an unexpected service surface. Control, CLI, diagnostics, and dumps
 expose composition and health while redacting secrets.
@@ -473,3 +473,20 @@ exported.
 surfaces across Lisp APIs and CLI parsing. Removing them keeps one name per
 capability, avoids stale aliases in generated inventories, and makes
 user-facing behavior and errors unambiguous.
+
+
+## D23 — Remove persisted-data compatibility and migration paths
+
+**Decision.** Historical session v1 snapshot migration and legacy flat-file
+fallback are removed; session storage uses only the current event-generation
+format. Session plugin composition has one recorded schema with no
+`:legacy-unrecorded` state or migration report field. Task lifecycle states are
+limited to RFC-0003 states, with no `:pending`/`:in-progress` aliases, and
+content/persistence identity uses only canonical digest paths with no legacy
+digest fallback. Architecture tests guard the removed symbols, conditions,
+source strings, and file backend compatibility paths.
+
+**Rationale.** The prototype does not need historical-data compatibility.
+Removing migration branches eliminates dual formats and fallback-only failure
+modes, keeps storage and lifecycle contracts single-sourced, and makes legacy
+data fail explicitly instead of being silently translated.

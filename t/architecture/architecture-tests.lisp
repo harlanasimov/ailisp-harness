@@ -209,6 +209,59 @@
               "removed compatibility surface ~A must not remain in ~A"
               needle (namestring pathname)))))))
 
+(test persisted-data-compatibility-migrations-are-removed
+  (dolist (symbol '("ENCODE-SESSION-SNAPSHOT"
+                    "DECODE-SESSION-SNAPSHOT"
+                    "REGISTER-SESSION-PERSISTENCE-CODECS"
+                    "MIGRATE-SESSION-DATA"
+                    "SESSION-HANDLE-LEGACY-IMPORTED-P"
+                    "MIGRATE-SESSION-PLUGIN-COMPOSITION"
+                    "UNSUPPORTED-SESSION-VERSION"
+                    "INVALID-SESSION-MIGRATION"))
+    (multiple-value-bind (found status)
+        (find-symbol symbol :ailh-session)
+      (declare (ignore found))
+      (is (null status)
+          "removed session compatibility symbol ~A must stay absent" symbol)))
+  (is (not (probe-file (merge-pathnames "src/session/persistence-codecs.lisp"
+                                        (asdf:system-source-directory "ailh")))))
+  (let ((removed-strings '("legacy-unrecorded"
+                           "legacy-p"
+                           "legacy-imported"
+                           "migrate-session-plugin-composition"
+                           "migrate-session-data"
+                           "encode-session-snapshot"
+                           "decode-session-snapshot"
+                           "file-legacy-path"
+                           "load-legacy-snapshot"
+                           "legacy-session-file")))
+    (dolist (pathname (%m30-source-files))
+      (let ((source (uiop:read-file-string pathname)))
+        (dolist (needle removed-strings)
+          (is (not (search needle source))
+              "removed persisted-data compatibility ~A must not remain in ~A"
+              needle (namestring pathname))))))
+  (dolist (path '("src/content/contracts.lisp"
+                  "src/content/content-store.lisp"
+                  "src/persistence/util.lisp"))
+    (let ((source (%m29-read-file path)))
+      (dolist (needle '("legacy-content-digest"
+                        "legacy-artifact-id"
+                        "legacy-digest-file"))
+        (is (not (search needle source))
+            "removed digest compatibility ~A must not remain in ~A" needle path))))
+  (is (null (find-symbol "TASK-LEGACY-STATUSES" :ailh-orchestration)))
+  (is (not (valid-task-transition-p :pending :queued)))
+  (is (not (valid-task-transition-p :in-progress :running)))
+  (is (valid-task-transition-p :created :queued))
+  (let ((task-source (%m29-read-file "src/orchestration/task.lisp"))
+        (scheduler-source (%m29-read-file "src/orchestration/scheduler.lisp")))
+    (is (not (search "task-legacy-statuses" task-source)))
+    (is (not (search ":pending" task-source)))
+    (is (not (search ":in-progress" task-source)))
+    (is (not (search ":pending" scheduler-source)))
+    (is (not (search ":in-progress" scheduler-source)))))
+
 (defun %m29-file-line-count (relative)
   (with-input-from-string (stream (%m29-read-file relative))
     (loop for line = (read-line stream nil nil)
@@ -602,12 +655,12 @@
         (is (not (search forbidden source))
             "persistence codec code reaches domain/application package ~A in ~A"
             forbidden path))))
-  (let ((session-codecs (%m29-read-file "src/session/persistence-codecs.lisp"))
-        (agent-codecs (%m29-read-file "src/agent/lifecycle/persistence-codecs.lisp"))
+  (is (not (probe-file (merge-pathnames "src/session/persistence-codecs.lisp"
+                                        (asdf:system-source-directory "ailh")))))
+  (let ((agent-codecs (%m29-read-file "src/agent/lifecycle/persistence-codecs.lisp"))
         (orchestration-codecs (%m29-read-file "src/orchestration/persistence-codecs.lisp"))
         (workflow-codecs (%m29-read-file "src/workflow/persistence-codecs.lisp"))
         (snapshot-source (%m29-read-file "src/persistence/snapshot.lisp")))
-    (is (search "register-persistence-snapshot-codec" session-codecs))
     (is (search "register-persistence-event-codec" agent-codecs))
     (is (search "register-persistence-snapshot-codec" agent-codecs))
     (is (search "register-persistence-event-codec" orchestration-codecs))
@@ -2874,15 +2927,14 @@
     (is (search "\"composition\"" session-asd))
     (dolist (symbol '("#:+session-plugin-composition-schema-version+"
                       "#:validate-session-plugin-composition"
-                      "#:migrate-session-plugin-composition"
                       "#:session-plugin-composition-report"
                       "#:assert-session-plugin-composition-compatible"
                       "#:session-plugin-composition-incompatible"))
       (is (search symbol session-package)
           "session package must export composition API ~A" symbol))
-    (is (search "migrate-session-plugin-composition" session-composition))
-    (is (search "%session-metadata-with-migrated-composition"
-                session-persistence))
+    (is (not (search "migrate-session-plugin-composition" session-package)))
+    (is (not (search "migrate-session-plugin-composition" session-composition)))
+    (is (search "%session-metadata-with-composition" session-persistence))
     (is (search ":plugin-composition" session-export))
     (is (search "session-plugin-composition-report" session-replay))
     (is (search "bootstrap-host-plugin-composition" boot-composition))

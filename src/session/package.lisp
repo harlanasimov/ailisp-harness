@@ -33,8 +33,7 @@
                 #:persistence-session-append-extension-event
                 #:persistence-session-recover-backend
                 #:persistence-session-event-record
-                #:current-persistence-codec-registry
-                #:register-persistence-snapshot-codec)
+                #:current-persistence-codec-registry)
   (:import-from #:ailh-llm
                 #:message
                 #:message-role
@@ -222,7 +221,6 @@ with in-memory and S-expression file implementations.")
    #:session-handle-writable-p
    #:session-handle-torn-tail-p
    #:session-handle-recovered-p
-   #:session-handle-legacy-imported-p
    #:session-handle-flush-count
    #:session-handle-checkpoint-count
    #:session-handle-last-checkpoint-reason
@@ -239,12 +237,11 @@ with in-memory and S-expression file implementations.")
    #:session-handle-fork
    #:session-fork
    #:session-lineage
-   ;; Plugin composition metadata, validation, and migration
+   ;; Plugin composition metadata and validation
    #:+session-plugin-composition-schema-version+
    #:+session-plugin-composition-metadata-key+
    #:session-plugin-composition-p
    #:validate-session-plugin-composition
-   #:migrate-session-plugin-composition
    #:session-metadata-plugin-composition
    #:session-metadata-with-plugin-composition
    #:session-plugin-composition-report
@@ -256,11 +253,8 @@ with in-memory and S-expression file implementations.")
    #:make-session-backend-for-directory
    #:file-session-backend-directory
    #:file-session-backend-checksum-p
-   ;; Versioned format and migrations
+   ;; Versioned session generation format
    #:+session-storage-format-version+
-   #:encode-session-snapshot
-   #:decode-session-snapshot
-   #:register-session-persistence-codecs
    #:session-generation
    #:make-session-generation
    #:session-generation-id
@@ -270,7 +264,6 @@ with in-memory and S-expression file implementations.")
    #:encode-session-generation
    #:decode-session-generation
    #:session-log-from-snapshot
-   #:migrate-session-data
    ;; Projections and queries
    #:session-log-tool-usage
    #:session-log-token-usage
@@ -345,10 +338,6 @@ with in-memory and S-expression file implementations.")
    #:session-write-locked-session-id
    #:session-already-exists
    #:session-already-exists-session-id
-   #:unsupported-session-version
-   #:unsupported-session-version-reason
-   #:invalid-session-migration
-   #:invalid-session-migration-reason
    #:invalid-session-query
    #:invalid-session-query-reason
    #:invalid-session-fixture

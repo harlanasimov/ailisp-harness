@@ -309,32 +309,12 @@
       (signals invalid-session-id (session-backend-delete store ""))))
   (session-with-temp-dir (directory)
     (let ((store (make-file-session-backend :directory directory)))
-      (let ((broken (merge-pathnames "broken.sexp" directory))
-            (trailing (merge-pathnames "trailing.sexp" directory))
-            (version (merge-pathnames "version.sexp" directory))
-            (unsafe (merge-pathnames "unsafe.sexp" directory)))
-        (session-test-write-text broken "(:ailisp-harness-session :version 1")
-        (session-test-write-text
-         trailing
-         "(:ailisp-harness-session :version 1 :id \"trailing\" :metadata nil :messages nil :steps nil) extra")
-        (session-test-write-text
-         version
-         "(:ailisp-harness-session :version 99 :id \"version\" :metadata nil :messages nil :steps nil)")
-        (session-test-write-text unsafe "#.(error \"should not execute\")"))
-      (signals invalid-session-data (session-test-backend-load-snapshot store "broken"))
-      (signals invalid-session-data (session-test-backend-load-snapshot store "trailing"))
-      (signals invalid-session-data (session-test-backend-load-snapshot store "version"))
-      (signals invalid-session-data (session-test-backend-load-snapshot store "unsafe"))
-      (let ((target (merge-pathnames "mismatch.sexp" directory)))
-        (with-open-file (stream target
-                                :direction :output
-                                :if-exists :supersede
-                                :if-does-not-exist :create
-                                :external-format :utf-8)
-          (let ((*print-readably* t))
-            (prin1 (encode-session-snapshot (make-session :id "agent-run")) stream)
-            (terpri stream)))
-        (signals invalid-session-data (session-test-backend-load-snapshot store "mismatch"))))
+      (session-test-write-text
+       (merge-pathnames "legacy-flat.sexp" directory)
+       "(:ailisp-harness-session :version 1 :id \"legacy-flat\" :metadata nil :messages nil :steps nil)")
+      (is (null (session-backend-ids store)))
+      (signals unknown-session
+        (open-session-handle store "legacy-flat" :mode :read :recover nil)))
     (signals invalid-session-store
       (make-file-session-backend :directory "relative/session-store/"))
     (signals invalid-session-store (make-file-session-backend :directory nil))
@@ -429,39 +409,25 @@
               (session-replay-trace (replay-session session)))))))
 
 
-(test session-plugin-composition-validation-migration-and-report
+(test session-plugin-composition-validation-and-report
   (let* ((composition (session-test-plugin-composition))
          (normalized (validate-session-plugin-composition composition))
-         (legacy (migrate-session-plugin-composition nil))
          (metadata (list :owner "team"))
          (with-composition
            (session-metadata-with-plugin-composition metadata composition)))
     (is (session-plugin-composition-p composition))
     (is (equal normalized composition))
-    (is (equal legacy
-               (list :schema-version +session-plugin-composition-schema-version+
-                     :status :legacy-unrecorded
-                     :plugins nil
-                     :service-providers nil)))
     (is (equal normalized (session-metadata-plugin-composition with-composition)))
-    (is (equal legacy
-               (session-metadata-plugin-composition metadata :migrate t)))
     (is (null (session-metadata-plugin-composition metadata)))
     (is (equal "team" (getf with-composition :owner)))
     (is (= 1 (loop for (key nil) on with-composition by #'cddr
                    count (eq key +session-plugin-composition-metadata-key+))))
-    (let ((replaced
-            (session-metadata-with-plugin-composition
-             with-composition
-             (session-test-plugin-composition
-              :status :legacy-unrecorded
-              :plugins nil
-              :service-providers nil))))
-      (is (= 1 (loop for (key nil) on replaced by #'cddr
-                     count (eq key +session-plugin-composition-metadata-key+))))
-      (is (equal :legacy-unrecorded
-                 (getf (getf replaced +session-plugin-composition-metadata-key+)
-                       :status))))
+    (signals invalid-session-plugin-composition
+      (validate-session-plugin-composition
+       (list :schema-version 1 :status :legacy-unrecorded
+             :plugins nil :service-providers nil)))
+    (signals invalid-session-plugin-composition
+      (session-metadata-with-plugin-composition metadata nil))
     (signals invalid-session-plugin-composition
       (validate-session-plugin-composition
        (list :schema-version 2 :plugins nil :service-providers nil)))
@@ -481,13 +447,12 @@
                          :unknown-key t)))))
     (let ((report (session-plugin-composition-report nil :current composition)))
       (is (getf report :compatible-p))
-      (is (eq :migrated (getf report :status)))
-      (is (eq :legacy-unrecorded (getf report :migration)))
+      (is (eq :validated (getf report :status)))
+      (is (null (getf report :recorded)))
       (is (null (getf report :mismatches))))
     (let ((report (session-plugin-composition-report composition :current composition)))
       (is (getf report :compatible-p))
       (is (eq :compatible (getf report :status)))
-      (is (eq :none (getf report :migration)))
       (is (null (getf report :mismatches))))
     (let* ((changed
              (session-test-plugin-composition
@@ -537,6 +502,7 @@
         (assert-session-plugin-composition-compatible
          composition :current incompatible)))))
 
+
 (test session-plugin-composition-import-fork-export-and-replay
   (let* ((backend (make-memory-session-backend))
          (composition (session-test-plugin-composition))
@@ -557,34 +523,32 @@
            (session-test-plugin-composition :plugins nil :service-providers nil)))
     (session-backend-import-session
      backend
-     (make-session :id "composition-legacy" :metadata (list :owner "team")))
-    (let ((handle (open-session-handle backend "composition-legacy" :mode :read)))
+     (make-session :id "composition-unrecorded" :metadata (list :owner "team")))
+    (let ((handle (open-session-handle backend "composition-unrecorded" :mode :read)))
       (unwind-protect
            (let* ((metadata (session-handle-metadata handle))
-                  (recorded
-                    (getf metadata +session-plugin-composition-metadata-key+))
                   (export-data
                     (session-handle-export-data handle :plugin-composition composition))
                   (markdown
                     (session-handle-export-markdown handle :plugin-composition composition)))
-             (is (eq :legacy-unrecorded (getf recorded :status)))
-             (is (equal composition (getf export-data :plugin-composition)))
-             (is (eq :migrated
+             (is (null (getf metadata +session-plugin-composition-metadata-key+)))
+             (is (null (getf export-data :plugin-composition)))
+             (is (eq :validated
                      (getf (getf export-data :plugin-composition-report)
                            :status)))
-             (is (equal composition
-                        (getf (getf export-data :metadata)
-                              +session-plugin-composition-metadata-key+)))
-             (is (search "Plugin composition:" markdown)))
+             (is (null (getf (getf export-data :metadata)
+                             +session-plugin-composition-metadata-key+)))
+             (is (search "Plugin composition: unrecorded" markdown)))
         (session-handle-close handle)))
-    (let ((fork (session-fork backend "composition-legacy" "composition-legacy-fork"
+    (let ((fork (session-fork backend "composition-unrecorded"
+                              "composition-unrecorded-fork"
                               :plugin-composition changed)))
       (unwind-protect
            (progn
              (is (equal changed
                         (getf (session-handle-metadata fork)
                               +session-plugin-composition-metadata-key+)))
-             (is (equal (list :forked-from "composition-legacy" :fork-sequence 0)
+             (is (equal (list :forked-from "composition-unrecorded" :fork-sequence 0)
                         (session-lineage fork))))
         (session-handle-close fork)))
     (let ((source

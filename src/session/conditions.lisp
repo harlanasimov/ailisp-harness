@@ -92,22 +92,6 @@
                      (session-already-exists-session-id condition))))
   (:documentation "Signaled when creating or importing over an existing session without overwrite."))
 
-(define-condition unsupported-session-version (session-error)
-  ((reason :initarg :reason
-           :reader unsupported-session-version-reason))
-  (:report (lambda (condition stream)
-             (format stream "Unsupported session format version: ~A"
-                     (unsupported-session-version-reason condition))))
-  (:documentation "Signaled when no adjacent migration path reaches the requested version."))
-
-(define-condition invalid-session-migration (session-error)
-  ((reason :initarg :reason
-           :reader invalid-session-migration-reason))
-  (:report (lambda (condition stream)
-             (format stream "Invalid session migration: ~A"
-                     (invalid-session-migration-reason condition))))
-  (:documentation "Signaled when session data cannot be migrated through adjacent edges."))
-
 (define-condition invalid-session-query (session-error)
   ((reason :initarg :reason
            :reader invalid-session-query-reason))
