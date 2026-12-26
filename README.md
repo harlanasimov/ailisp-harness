@@ -140,43 +140,46 @@ Build a standalone executable with:
 /tmp/ailisp-harness version
 ```
 
-## User file locations (XDG and legacy default)
+## User file locations (default directory and XDG support)
 
-Per-user runtime files support the XDG Base Directory Specification and the
-legacy default `$HOME/.ailisp-harness/` directory. Explicit CLI options and
-profile paths always take precedence. Default paths resolve in this order:
+Per-user runtime files default to `$HOME/.ailisp-harness/`. The XDG Base
+Directory Specification is still supported: when a valid absolute `XDG_*_HOME`
+environment value is set, `$XDG_*_HOME/ailisp-harness/` is used instead.
+Explicit CLI options and profile paths always take precedence. Default paths
+resolve in this order:
 
 1. a valid absolute `XDG_*_HOME` environment value selects the XDG location;
-2. otherwise, an existing `$HOME/.ailisp-harness/` directory is used;
-3. otherwise, the XDG specification fallback under `$HOME` applies.
+2. otherwise, `$HOME/.ailisp-harness/` is the default directory.
 
-| Purpose | Environment variable | XDG fallback | AILisp Harness contents |
+| Purpose | Environment variable | XDG location | AILisp Harness contents |
 | --- | --- | --- | --- |
-| Configuration | `XDG_CONFIG_HOME` | `~/.config` | `ailisp-harness/skills/`, `ailisp-harness/workflows/`, and `ailisp-harness/profile.sexp` |
-| Data | `XDG_DATA_HOME` | `~/.local/share` | `ailisp-harness/plugins/` default plugin store |
-| State | `XDG_STATE_HOME` | `~/.local/state` | `ailisp-harness/sessions/` (default session store), `ailisp-harness/attachments/` (default attachment store), and `ailisp-harness/subagent-sessions/` (default subagent sessions) |
-| Cache | `XDG_CACHE_HOME` | `~/.cache` | `ailisp-harness/artifacts/` (default artifact/content store directory) |
-| Runtime | `XDG_RUNTIME_DIR` | none (unset) | Available through `ailh-platform:xdg-runtime-directory`; no default fallback |
+| Configuration | `XDG_CONFIG_HOME` | `$XDG_CONFIG_HOME/ailisp-harness/` | `skills/`, `workflows/`, and `profile.sexp` |
+| Data | `XDG_DATA_HOME` | `$XDG_DATA_HOME/ailisp-harness/` | `plugins/` default plugin store |
+| State | `XDG_STATE_HOME` | `$XDG_STATE_HOME/ailisp-harness/` | `sessions/` (default session store), `attachments/` (default attachment store), and `subagent-sessions/` (default subagent sessions) |
+| Cache | `XDG_CACHE_HOME` | `$XDG_CACHE_HOME/ailisp-harness/` | `artifacts/` (default artifact/content store directory) |
+| Runtime | `XDG_RUNTIME_DIR` | runtime directory | Available through `ailh-platform:xdg-runtime-directory`; no default fallback |
 
-Empty or relative `XDG_*` values are ignored. The legacy default directory
-`$HOME/.ailisp-harness/` provides the same contents (`skills/`, `workflows/`,
-`plugins/`, `profile.sexp`, `sessions/`, `attachments/`,
-`subagent-sessions/`, and `artifacts/`); discovery also scans an existing XDG
-location and legacy location together (preferred location first). By default
-sessions, subagent sessions, attachments, and artifacts are file-backed in the
-resolved state/cache directories; set the corresponding profile/runtime value
-to explicit `nil` (for example `:session-directory nil` or
-`:attachment-directory nil`) to select memory-only storage. Explicit
-`:headless` profile paths (`:session-directory`, plugin row `:config` values such
-as `:skill-directories`/`:workflow-directories`, `--plugin-dir`, etc.) and
+The default directory `$HOME/.ailisp-harness/` provides the same contents
+(`skills/`, `workflows/`, `plugins/`, `profile.sexp`, `sessions/`,
+`attachments/`, `subagent-sessions/`, and `artifacts/`). Empty or relative
+`XDG_*` values are ignored. Existing XDG fallback locations
+(`~/.config/ailisp-harness/`, `~/.local/share/ailisp-harness/`,
+`~/.local/state/ailisp-harness/`, and `~/.cache/ailisp-harness/`) are still
+scanned alongside the default directory for discovery, with the preferred
+location first. By default sessions, subagent sessions, attachments, and
+artifacts are file-backed in the resolved directories; set the corresponding
+profile/runtime value to explicit `nil` (for example `:session-directory nil`
+or `:attachment-directory nil`) to select memory-only storage. Explicit
+`:headless` profile paths (`:session-directory`, plugin row `:config` values
+such as `:skill-directories`/`:workflow-directories`, `--plugin-dir`, etc.) and
 explicit `--profile FILE` always take precedence.
 
 Default profile discovery is opt-in and never changes the existing no-profile
 CLI behavior unless enabled: pass `--discover-profile` or set
 `AILISP_HARNESS_DISCOVER_PROFILE=1`. Discovery looks for
-`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` or
-`$HOME/.ailisp-harness/profile.sexp` (and the XDG fallback
-`~/.config/ailisp-harness/profile.sexp`) when `--profile` is omitted and the
+`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` when `XDG_CONFIG_HOME` is set,
+otherwise `$HOME/.ailisp-harness/profile.sexp`, and also scans the XDG fallback
+`~/.config/ailisp-harness/profile.sexp`, when `--profile` is omitted and the
 file exists; a missing file keeps the no-profile path unchanged, while an
 existing invalid file fails with exit code 4. Use `--profile` together with
 discovery to keep explicit-file precedence.
@@ -184,12 +187,10 @@ discovery to keep explicit-file precedence.
 Start from the secret-free plugin-row template:
 
 ```sh
-mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
-cp examples/profiles/profile.sexp.example \
-   "${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp"
-# Or use the legacy default location:
-# mkdir -p "$HOME/.ailisp-harness"
-# cp examples/profiles/profile.sexp.example "$HOME/.ailisp-harness/profile.sexp"
+mkdir -p "$HOME/.ailisp-harness"
+cp examples/profiles/profile.sexp.example "$HOME/.ailisp-harness/profile.sexp"
+# When XDG_CONFIG_HOME is set, the profile is discovered from
+# "$XDG_CONFIG_HOME/ailisp-harness/profile.sexp" instead.
 # Edit /path/to/... placeholders and export the provider credential environment variable.
 ```
 
@@ -238,7 +239,7 @@ Start from the secret-free template and point the `:core/mcp` row `:COMMAND` at
 your installed MCP server or local wrapper:
 
 ```sh
-config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+config_dir="$HOME/.ailisp-harness"  # or "$XDG_CONFIG_HOME/ailisp-harness" when set
 mkdir -p "$config_dir"
 cp examples/profiles/market-mcp.sexp.example "$config_dir/market-mcp.sexp"
 # Edit /path/to/... placeholders and :COMMAND; never put secrets in the profile.
@@ -262,7 +263,7 @@ Validate the MCP before real model calls; see
 ### 4. Optional live acceptance (opt-in, may incur API charges)
 
 ```sh
-config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+config_dir="$HOME/.ailisp-harness"  # or "$XDG_CONFIG_HOME/ailisp-harness" when set
 mkdir -p "$config_dir"
 cp examples/profiles/live-acceptance-deepseek.sexp.example "$config_dir/live-acceptance.sexp"
 # Edit workspace/session/MCP paths; never add API keys to the profile.
@@ -270,13 +271,13 @@ cp examples/profiles/live-acceptance-deepseek.sexp.example "$config_dir/live-acc
 export DEEPSEEK_API_KEY="sk-..."
 export AILISP_HARNESS_LIVE_E2E=1
 export AILISP_HARNESS_LIVE_PROVIDER=deepseek
-export AILISP_HARNESS_LIVE_PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/live-acceptance.sexp"
+export AILISP_HARNESS_LIVE_PROFILE="$config_dir/live-acceptance.sexp"
 
 # Validate profile/MCP setup and print the cost warning only:
 ./scripts/check-live-acceptance.sh --dry-run
 
 # After reviewing the warning and provider pricing, make the live call:
-AILISP_HARNESS_LIVE_OUTPUT_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ailisp-harness/live-acceptance-results" \
+AILISP_HARNESS_LIVE_OUTPUT_DIR="$HOME/.ailisp-harness/live-acceptance-results" \
   ./scripts/check-live-acceptance.sh \
   --price-input-per-million 0.27 \
   --price-output-per-million 1.10 \
@@ -320,7 +321,7 @@ raises the turn/context budgets through core plugin rows, disables write/shell
 tools, and keeps only read-only MCP tools with trading/order patterns denied.
 
 ```sh
-config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+config_dir="$HOME/.ailisp-harness"  # or "$XDG_CONFIG_HOME/ailisp-harness" when set
 mkdir -p "$config_dir/skills"
 cp examples/profiles/equity-research.sexp.example "$config_dir/profile.sexp"
 cp -R examples/skills/equity-research "$config_dir/skills/"

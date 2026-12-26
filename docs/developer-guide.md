@@ -355,8 +355,8 @@ preserves module boundaries:
      `:service-contracts`, optional service injections, and `:permissions`;
      export only the plugin package API.
    - Install into the per-user plugin store
-     (`$XDG_DATA_HOME/ailisp-harness/plugins/` or the legacy
-     `$HOME/.ailisp-harness/plugins/`) with
+     (`$HOME/.ailisp-harness/plugins/` by default, or
+     `$XDG_DATA_HOME/ailisp-harness/plugins/` when `XDG_DATA_HOME` is set) with
      `ailisp-harness --plugin-dir DIR plugin add ./path/to/plugin` and verify
      with `plugin why`/`plugin doctor`. Explicit plugin-tree profiles resolve
      external descriptors from that store while loading only active rows.

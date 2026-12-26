@@ -2,7 +2,7 @@
 ; market-data MCP server, and the bundled equity-research skill.
 ;
 ; Quick use:
-;   config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+;   config_dir="$HOME/.ailisp-harness"  # or "$XDG_CONFIG_HOME/ailisp-harness"
 ;   mkdir -p "$config_dir/skills"
 ;   cp examples/profiles/equity-research.sexp.example "$config_dir/profile.sexp"
 ;   cp -R examples/skills/equity-research "$config_dir/skills/"

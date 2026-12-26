@@ -120,8 +120,8 @@ bundles and rows. Legacy flat runtime capability keys (for example `:bundles`,
 are rejected. Explicit-tree profiles set `:start-plugins t` to start the
 composed plugin tree during boot. External plugin descriptors for an
 explicit tree are discovered from the default per-user plugin store
-(`$XDG_DATA_HOME/ailisp-harness/plugins/` or legacy
-`$HOME/.ailisp-harness/plugins/`); only active `:plugins` rows are loaded.
+(`$HOME/.ailisp-harness/plugins/`, or `$XDG_DATA_HOME/ailisp-harness/plugins/`
+when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
 
 - `:plugins` is a list of plugin rows. Row keys:
   `:id` (row id, required; stable merge key), `:plugin` (plugin descriptor id;
@@ -345,10 +345,12 @@ Validation failures identify **layer, key, and source**:
   opts into web_fetch-only use. External search MCP servers may be configured
   in the `:core/mcp` row `:config (:servers (...))` instead.
 
-## User file locations (XDG Base Directory and legacy default)
+## User file locations (default directory and XDG Base Directory)
 
-Per-user runtime files support the XDG Base Directory Specification and the
-legacy default `$HOME/.ailisp-harness/` directory. Resolution lives in
+Per-user runtime files default to the simple `$HOME/.ailisp-harness/`
+directory. The XDG Base Directory Specification is still supported: a valid
+absolute `XDG_*_HOME` environment value selects `$XDG_*_HOME/ailisp-harness/`;
+otherwise the default `$HOME/.ailisp-harness/` is used. Resolution lives in
 `ailh-platform` (`src/kernel/platform/xdg.lisp`) so it uses the injected
 runtime environment and stays independent of capability modules.
 
@@ -372,25 +374,25 @@ candidate-list helpers `user-config-directories` / `user-data-directories`)
 apply this precedence:
 
 1. a valid absolute `XDG_*_HOME` value selects `$XDG_*_HOME/ailisp-harness/`;
-2. otherwise, an existing `$HOME/.ailisp-harness/` directory is used;
-3. otherwise, the XDG fallback (`$HOME/.config/ailisp-harness/`,
-   `$HOME/.local/share/ailisp-harness/`, etc.) applies.
+2. otherwise, the default `$HOME/.ailisp-harness/` directory is used.
 
-The legacy directory holds `skills/`, `workflows/`, `plugins/`, `profile.sexp`,
-`sessions/`, `attachments/`, `subagent-sessions/`, and `artifacts/`. Discovery
-scans an existing XDG location and legacy location together, with the preferred
-directory first.
+The default directory holds `skills/`, `workflows/`, `plugins/`, `profile.sexp`,
+`sessions/`, `attachments/`, `subagent-sessions/`, and `artifacts/`. Existing
+XDG fallback locations (`$HOME/.config/ailisp-harness/`,
+`$HOME/.local/share/ailisp-harness/`, etc.) remain supported for discovery:
+candidate lists scan existing XDG fallback and default locations together, with
+the preferred directory first.
 
 Runtime defaults use the resolver for state/cache-backed storage:
 
-- profile/CLI session backend: state `sessions/` unless `--session-dir` or a
-  profile `:session-directory` is supplied;
-- subagent sessions: state `subagent-sessions/` unless
+- profile/CLI session backend: `sessions/` under state unless `--session-dir`
+  or a profile `:session-directory` is supplied;
+- subagent sessions: `subagent-sessions/` under state unless
   `:subagent-session-directory` is supplied;
-- attachment store: state `attachments/` unless `:attachment-directory` is
-  supplied;
-- artifact/content store: cache `artifacts/` unless `:artifact-directory` is
-  supplied.
+- attachment store: `attachments/` under state unless `:attachment-directory`
+  is supplied;
+- artifact/content store: `artifacts/` under cache unless
+  `:artifact-directory` is supplied.
 
 Explicit CLI/profile paths always win: `--profile`, `--session-dir`,
 `--plugin-dir`, `:session-directory`, `:attachment-directory`,
@@ -405,10 +407,11 @@ runtime falls back to memory storage.
 
 `ailh-management:default-profile-path` returns the preferred path:
 `$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` when `XDG_CONFIG_HOME` is set,
-otherwise `$HOME/.ailisp-harness/profile.sexp` when that legacy directory
-exists, otherwise `$HOME/.config/ailisp-harness/profile.sexp`.
+otherwise `$HOME/.ailisp-harness/profile.sexp`.
 `ailh-management:default-profile-paths` returns the candidate profile paths in
-the same priority order. `resolve-service-profile` only uses these paths when
+the same priority order, also including an existing XDG fallback
+`$HOME/.config/ailisp-harness/profile.sexp`. `resolve-service-profile` only uses
+these paths when
 no explicit `--profile` / supplied profile is present and discovery is opted in
 with `--discover-profile` or `AILISP_HARNESS_DISCOVER_PROFILE=1`. If a candidate
 file exists, it is composed exactly like an explicit profile (including
@@ -417,8 +420,9 @@ no-profile behavior is unchanged and no error is raised. If it exists but is
 invalid, profile validation fails closed with a profile/configuration error
 (CLI exit code 4). Explicit `--profile` always wins over discovery. No profile
 is loaded by default without opt-in. `examples/profiles/profile.sexp.example` is
-a secret-free plugin-row starting point for this file; copy it to the XDG or
-legacy default location, replace the `/path/to/...` placeholders, and export
+a secret-free plugin-row starting point for this file; copy it to the default
+`$HOME/.ailisp-harness/` (or `$XDG_CONFIG_HOME/ailisp-harness/` when configured)
+location, replace the `/path/to/...` placeholders, and export
 the provider credential environment variable. For stock research with web search/fetch and a read-only
 market-data MCP server, start from
 `examples/profiles/equity-research.sexp.example` and install the bundled

@@ -5,20 +5,18 @@
 (defun default-plugin-directory ()
   "Return the preferred per-user plugin directory.
 
-Uses $XDG_DATA_HOME/ailisp-harness/plugins/ when XDG_DATA_HOME is a valid
-absolute path, the plugins/ subdirectory of an existing legacy
-$HOME/.ailisp-harness/ directory when XDG_DATA_HOME is unset, and otherwise the
-XDG fallback $HOME/.local/share/ailisp-harness/plugins/. The dot-directory
-fallback is user-data location compatibility, not a plugin architecture path."
+Resolves the plugins/ subdirectory of USER-DATA-DIRECTORY, which uses
+$XDG_DATA_HOME/ailisp-harness/ when XDG_DATA_HOME is a valid absolute path and
+the default per-user data directory otherwise."
   (merge-pathnames "plugins/"
                    (user-data-directory "ailisp-harness")))
 
 (defun default-plugin-directories ()
   "Return candidate default per-user plugin directories in priority order.
 
-The preferred directory from DEFAULT-PLUGIN-DIRECTORY comes first; an existing
-XDG or legacy $HOME/.ailisp-harness/ plugins/ directory is also included so
-plugin discovery supports both locations."
+The preferred directory from DEFAULT-PLUGIN-DIRECTORY comes first; existing
+XDG fallback and default per-user data directories are also included so plugin
+discovery supports both locations."
   (mapcar (lambda (directory)
             (merge-pathnames "plugins/" directory))
           (user-data-directories "ailisp-harness")))

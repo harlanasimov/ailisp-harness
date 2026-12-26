@@ -154,14 +154,11 @@
                         (list (cons "HOME" (namestring home))))))
           (ailh-platform:with-runtime-adapter (adapter)
             (let ((config (make-config)))
-              (is (string= (trim (merge-pathnames
-                                  ".local/state/ailisp-harness/attachments/" home))
+              (is (string= (trim (merge-pathnames ".ailisp-harness/attachments/" home))
                            (trim (ailh-runtime:runtime-config-attachment-directory config))))
-              (is (string= (trim (merge-pathnames
-                                  ".local/state/ailisp-harness/subagent-sessions/" home))
+              (is (string= (trim (merge-pathnames ".ailisp-harness/subagent-sessions/" home))
                            (trim (ailh-runtime:runtime-config-subagent-session-directory config))))
-              (is (string= (trim (merge-pathnames
-                                  ".cache/ailisp-harness/artifacts/" home))
+              (is (string= (trim (merge-pathnames ".ailisp-harness/artifacts/" home))
                            (trim (runtime-config-artifact-directory config)))))
             (let ((config (make-config :attachment-directory nil
                                        :subagent-session-directory nil

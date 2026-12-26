@@ -120,9 +120,11 @@ Terminal behavior:
   runs reject approvals and answer questions with explanatory placeholders.
 - Ctrl-C cooperatively cancels the current run while preserving the session.
 
-### 1.4 XDG user directories and profile discovery
+### 1.4 Default user directory, XDG support, and profile discovery
 
-AILisp Harness honors XDG paths with a legacy `~/.ailisp-harness/` fallback:
+AILisp Harness stores per-user files in `~/.ailisp-harness/` by default. When a
+valid absolute `XDG_*_HOME` variable is set, the XDG location
+`$XDG_*_HOME/ailisp-harness/` is used instead:
 
 | Purpose | Variable | Contents |
 | --- | --- | --- |
@@ -131,9 +133,11 @@ AILisp Harness honors XDG paths with a legacy `~/.ailisp-harness/` fallback:
 | State | `XDG_STATE_HOME` | `sessions/`, `attachments/`, `subagent-sessions/` |
 | Cache | `XDG_CACHE_HOME` | `artifacts/` content store |
 
-Explicit CLI/profile paths and `:session-directory` take precedence. Explicit
-`nil` for session, attachment, subagent-session, or artifact directories
-selects memory-only storage.
+The default `~/.ailisp-harness/` directory holds the same contents, and
+existing XDG fallback locations (such as `~/.config/ailisp-harness/`) are still
+scanned for discovery. Explicit CLI/profile paths and `:session-directory`
+take precedence. Explicit `nil` for session, attachment, subagent-session, or
+artifact directories selects memory-only storage.
 
 Profile discovery is opt-in via `--discover-profile` or
 `AILISP_HARNESS_DISCOVER_PROFILE=1`. Explicit `--profile` always wins. A

@@ -76,7 +76,7 @@ the plugin row `:config` (`:greeting`, `:recipient`, `:punctuation`).
 Install the example into the local plugin store:
 
 ```sh
-plugin_dir="${XDG_DATA_HOME:-$HOME/.local/share}/ailisp-harness/plugins"
+plugin_dir="$HOME/.ailisp-harness/plugins"  # or "$XDG_DATA_HOME/ailisp-harness/plugins"
 ailisp-harness --plugin-dir "$plugin_dir" plugin add ./examples/plugins/hello
 ailisp-harness --plugin-dir "$plugin_dir" plugin why hello
 ```

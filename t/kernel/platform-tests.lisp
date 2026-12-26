@@ -429,7 +429,7 @@
         (signals invalid-platform-argument
           (ailh-platform:xdg-config-directory name))))))
 
-(test user-application-directories-support-xdg-and-legacy-home
+(test user-application-directories-prefer-home-default-and-support-xdg
   (let* ((root (merge-pathnames
                 (format nil "ailh-user-dirs-~D-~D/"
                         (get-universal-time) (random 1000000000))
@@ -449,22 +449,31 @@
                            :environment
                            (list (cons "HOME" (namestring home))))))
              (ailh-platform:with-runtime-adapter (adapter)
-               (is (string= (namestring (merge-pathnames ".config/ailisp-harness/" home))
+               (is (string= (namestring legacy)
                             (namestring
                              (ailh-platform:user-config-directory "ailisp-harness"))))
-               (is (string= (namestring (merge-pathnames ".local/share/ailisp-harness/" home))
+               (is (string= (namestring legacy)
                             (namestring
                              (ailh-platform:user-data-directory "ailisp-harness"))))
-               (is (string= (namestring (merge-pathnames ".local/state/ailisp-harness/" home))
+               (is (string= (namestring legacy)
                             (namestring
                              (ailh-platform:user-state-directory "ailisp-harness"))))
-               (is (string= (namestring (merge-pathnames ".cache/ailisp-harness/" home))
+               (is (string= (namestring legacy)
                             (namestring
                              (ailh-platform:user-cache-directory "ailisp-harness"))))
-               (is (equal (list (merge-pathnames ".config/ailisp-harness/" home))
+               (is (equal (list legacy)
+                          (ailh-platform:user-config-directories "ailisp-harness")))))
+           (ensure-directories-exist xdg-default-config-app)
+           (let ((adapter (ailh-platform:make-fake-runtime-adapter
+                           :environment
+                           (list (cons "HOME" (namestring home))))))
+             (ailh-platform:with-runtime-adapter (adapter)
+               (is (string= (namestring legacy)
+                            (namestring
+                             (ailh-platform:user-config-directory "ailisp-harness"))))
+               (is (equal (list xdg-default-config-app)
                           (ailh-platform:user-config-directories "ailisp-harness")))))
            (ensure-directories-exist legacy)
-           (ensure-directories-exist xdg-default-config-app)
            (let ((adapter (ailh-platform:make-fake-runtime-adapter
                            :environment
                            (list (cons "HOME" (namestring home))))))

@@ -32,9 +32,10 @@ export DEEPSEEK_API_KEY="..."
 ```
 
 To use profile discovery, copy the file to
-`${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness/profile.sexp` and pass
-`--discover-profile` (or set `AILISP_HARNESS_DISCOVER_PROFILE=1`) when running
-without an explicit `--profile`.
+`$HOME/.ailisp-harness/profile.sexp` (or
+`$XDG_CONFIG_HOME/ailisp-harness/profile.sexp` when `XDG_CONFIG_HOME` is set)
+and pass `--discover-profile` (or set `AILISP_HARNESS_DISCOVER_PROFILE=1`) when
+running without an explicit `--profile`.
 
 ## Market-data MCP health check
 
@@ -57,7 +58,7 @@ The equity-research example combines a tool-capable provider, Tavily web
 search/fetch, and a read-only market-data MCP with the bundled skill:
 
 ```sh
-config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/ailisp-harness"
+config_dir="$HOME/.ailisp-harness"
 mkdir -p "$config_dir/skills"
 cp examples/profiles/equity-research.sexp.example "$config_dir/profile.sexp"
 cp -R examples/skills/equity-research "$config_dir/skills/"

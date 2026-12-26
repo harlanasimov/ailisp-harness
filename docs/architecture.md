@@ -103,7 +103,7 @@ contracts, not direct package wiring.
 | Layer | Package | Source and system | Responsibility |
 | --- | --- | --- | --- |
 | L0 Platform and kernel | `ailh-kernel` | `src/kernel/`, `ailh-kernel.asd` | Capability-free kernel: context, service/event registries, plugin lifecycle, scopes, effects, protections, introspection |
-| L0 Platform and kernel | `ailh-platform` | `src/kernel/platform/`, `ailh-platform.asd` | Injectable OS/runtime adapter and XDG/legacy user-directory resolution |
+| L0 Platform and kernel | `ailh-platform` | `src/kernel/platform/`, `ailh-platform.asd` | Injectable OS/runtime adapter and default/XDG user-directory resolution |
 | L1 Shared contracts | `ailh-config` | `src/foundation/config/`, `ailh-foundation.asd` | Schema, safe S-expression reader, layered configuration, validation, and error attribution |
 | L1 Shared contracts | `ailh-definition-registry` | `src/foundation/definition-registry/`, `ailh-foundation.asd` | Versioned definition descriptors and registry contracts |
 | L1 Shared contracts | `ailh-event-catalog` | `src/foundation/event-catalog/`, `ailh-foundation.asd` | Typed event definitions, envelope encoding/decoding, and handler registration |

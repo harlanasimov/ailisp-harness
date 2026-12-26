@@ -158,7 +158,7 @@
   (let ((adapter (ailh-platform:make-fake-runtime-adapter
                   :environment '(("HOME" . "/home/xdg-plugin")))))
     (ailh-platform:with-runtime-adapter (adapter)
-      (is (string= "/home/xdg-plugin/.local/share/ailisp-harness/plugins"
+      (is (string= "/home/xdg-plugin/.ailisp-harness/plugins"
                    (string-right-trim
                     "/"
                     (namestring (ailh-management:default-plugin-directory))))))))
@@ -173,10 +173,10 @@
   (let ((adapter (ailh-platform:make-fake-runtime-adapter
                   :environment '(("HOME" . "/home/xdg-profile")))))
     (ailh-platform:with-runtime-adapter (adapter)
-      (is (string= "/home/xdg-profile/.config/ailisp-harness/profile.sexp"
+      (is (string= "/home/xdg-profile/.ailisp-harness/profile.sexp"
                    (namestring (ailh-management:default-profile-path)))))))
 
-(test r503-default-user-paths-support-legacy-home-directory
+(test r503-default-user-paths-prefer-home-directory-and-support-xdg
   (session-with-temp-dir (directory)
     (let* ((home (merge-pathnames "home/" directory))
            (legacy (merge-pathnames ".ailisp-harness/" home))
@@ -250,15 +250,13 @@
           (ailh-platform:with-runtime-adapter (adapter)
             (let ((backend (ailh-services:resolve-service-session-backend nil)))
               (is (typep backend 'ailh-session:file-session-backend))
-              (is (string= (trim (merge-pathnames
-                                  ".local/state/ailisp-harness/sessions/" home))
+              (is (string= (trim (merge-pathnames ".ailisp-harness/sessions/" home))
                            (trim (file-session-backend-directory backend)))))
             (let ((profile (ailh-services:load-headless-profile
                             profile-without-directory)))
               (is (typep (headless-profile-session-backend profile)
                          'ailh-session:file-session-backend))
-              (is (string= (trim (merge-pathnames
-                                  ".local/state/ailisp-harness/sessions/" home))
+              (is (string= (trim (merge-pathnames ".ailisp-harness/sessions/" home))
                            (trim (file-session-backend-directory
                                   (headless-profile-session-backend profile))))))
             (let ((profile (ailh-services:load-headless-profile profile-memory)))

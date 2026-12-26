@@ -1,10 +1,10 @@
 ; Minimal starter profile: one DeepSeek provider and built-in tools.
 ;
 ; Copy this file to a private path (for example
-; ~/.config/ailisp-harness/profile.sexp), replace every /path/to/... value,
+; ~/.ailisp-harness/profile.sexp), replace every /path/to/... value,
 ; then export the credential and run:
 ;   export DEEPSEEK_API_KEY="..."
-;   ./scripts/ailisp-harness --profile ~/.config/ailisp-harness/profile.sexp run "Hello"
+;   ./scripts/ailisp-harness --profile ~/.ailisp-harness/profile.sexp run "Hello"
 ;
 ; Add :core-orchestration to :plugin-bundles for skills, workflows, tasks, or
 ; subagents. See README.md in this directory for all templates.

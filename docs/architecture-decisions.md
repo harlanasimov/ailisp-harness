@@ -75,8 +75,8 @@ health while redacting secrets.
 Layered profiles have explicit merge/replace rules, schema validation, and
 attribution. Secrets are references (environment/keychain names), never
 profile literals; dumps and diagnostics redact secret values. User directories
-resolve through `ailh-platform` with XDG rules and the legacy user-data
-fallback.
+resolve through `ailh-platform`, defaulting to `$HOME/.ailisp-harness` while
+honoring explicit XDG Base Directory environment variables.
 
 ## D10 — Extend through published seams, not new registries
 

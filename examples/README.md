@@ -16,8 +16,10 @@ configuration templates, grouped by purpose:
   format. `skills/equity-research/` provides the structured equity-research
   workflow (fundamentals, capital flows/market action, news/catalysts, dated
   citations, facts/inferences/risks, and not-investment-advice boundaries); copy
-  it to `$XDG_CONFIG_HOME/ailisp-harness/skills/equity-research/` or point a
-  `:core/skills` plugin row's `:skill-directories` at `examples/skills/`.
+  it to `$HOME/.ailisp-harness/skills/equity-research/` (or
+  `$XDG_CONFIG_HOME/ailisp-harness/skills/equity-research/` when
+  `XDG_CONFIG_HOME` is set) or point a `:core/skills` plugin row's
+  `:skill-directories` at `examples/skills/`.
 - `plugins/hello/` — loadable reference plugin system (`ailh-plugin-hello`).
   The `:hello` plugin demonstrates declarative configuration (`:greeting`,
   `:recipient`, `:punctuation`), lifecycle hooks, context and service
