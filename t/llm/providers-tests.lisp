@@ -423,6 +423,8 @@
                      (%find-header (getf recorded :headers) "anthropic-version")))
         (is (string= "application/json"
                      (%find-header (getf recorded :headers) "accept")))
+        (is (string= "application/json"
+                     (%find-header (getf recorded :headers) "content-type")))
         (is (not (null (%find-header (getf recorded :headers) "user-agent"))))
         (is (string= "deepseek-chat" (%json-get wire "model")))
         (is (= 128 (%json-get wire "max_tokens")))
@@ -453,6 +455,32 @@
             (is (string= "call_1" (tool-call-id call)))
             (is (eq :echo (tool-call-name call)))
             (is (equal '(:text "hi") (tool-call-arguments call)))))))))
+
+(test deepseek-request-preserves-custom-content-type
+  (let* ((response-json
+           (json-encode
+            (json-decode
+             "{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"deepseek-chat\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"}],\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}")))
+         (provider nil))
+    (with-mock-server (server
+                       (lambda (request stream)
+                         (declare (ignore request))
+                         (mock-write-response
+                          stream
+                          :status 200
+                          :headers '(("Content-Type" . "application/json"))
+                          :body response-json)))
+      (setf provider (%deepseek-provider
+                      :server server
+                      :headers '(("Content-Type" . "application/vnd.custom+json"))))
+      (provider-complete provider (%test-request :provider-model "deepseek-chat"))
+      (let* ((recorded (first (mock-server-requests server)))
+             (content-types
+               (remove-if-not (lambda (header)
+                                (string-equal "content-type" (car header)))
+                              (getf recorded :headers))))
+        (is (= 1 (length content-types)))
+        (is (string= "application/vnd.custom+json" (cdar content-types)))))))
 
 (test deepseek-messages-tool-results-and-history
   (let* ((assistant (make-assistant-message
@@ -645,9 +673,11 @@
           (is (member :tool-call-delta kinds))
           (is (member :usage kinds))
           (is (eq :stream-finish (car (last kinds)))))
-        (is (string= "text/event-stream"
-                     (%find-header (getf (first (mock-server-requests server)) :headers)
-                                   "accept")))))))
+        (let ((headers (getf (first (mock-server-requests server)) :headers)))
+          (is (string= "text/event-stream"
+                       (%find-header headers "accept")))
+          (is (string= "application/json"
+                       (%find-header headers "content-type"))))))))
 
 (test deepseek-stream-errors-incomplete-and-http
   (labels ((collect-error (events)
@@ -812,6 +842,8 @@
         (is (string= "/chat/completions" (getf recorded :path)))
         (is (string= (format nil "Bearer ~A" (%test-secret))
                      (%find-header (getf recorded :headers) "authorization")))
+        (is (string= "application/json"
+                     (%find-header (getf recorded :headers) "content-type")))
         (is (string= "gpt-test" (%json-get wire "model")))
         (is (eq :false (%json-get wire "stream")))
         (is (= 0.25 (%json-get wire "temperature")))
@@ -962,6 +994,8 @@
              (recorded (first (mock-server-requests server)))
              (wire (%request-json recorded)))
         (is (string= "/chat/completions" (getf recorded :path)))
+        (is (string= "application/json"
+                     (%find-header (getf recorded :headers) "content-type")))
         (is (eq :true (%json-get wire "stream")))
         (is (eq :true (%json-get wire "stream_options" "include_usage")))
         (is (assistant-stream-accumulator-terminal-p accumulator))

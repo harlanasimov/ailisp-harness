@@ -328,7 +328,7 @@ Callers must pass only safe, already-redacted data."))
   (declare (ignore provider))
   nil)
 
-(defun %provider-http-headers (provider secret &key accept)
+(defun %provider-http-headers (provider secret &key accept content-type)
   (let ((headers (list (cons "User-Agent"
                              (concatenate 'string "ailisp-harness/" +ailisp-harness-version+)))))
     (when accept
@@ -342,7 +342,11 @@ Callers must pass only safe, already-redacted data."))
       (push (cons (car entry) (cdr entry)) headers))
     (dolist (entry (http-provider-headers provider))
       (push (cons (car entry) (cdr entry)) headers))
-    (nreverse headers)))
+    (let ((headers (nreverse headers)))
+      (if (and content-type
+               (null (http-header-value headers "Content-Type")))
+          (append headers (list (cons "Content-Type" content-type)))
+          headers))))
 
 (defun %provider-diagnostic-request (provider operation)
   (%emit-provider-diagnostic
@@ -372,7 +376,8 @@ Callers must pass only safe, already-redacted data."))
          (make-http-request :method :post
                             :url (%provider-url provider)
                             :headers (%provider-http-headers provider secret
-                                                              :accept "text/event-stream")
+                                                              :accept "text/event-stream"
+                                                              :content-type "application/json")
                             :body body
                             :timeout (http-provider-timeout provider)
                             :idle-timeout (http-provider-idle-timeout provider)
@@ -389,7 +394,8 @@ Callers must pass only safe, already-redacted data."))
          (make-http-request :method :post
                             :url (%provider-url provider)
                             :headers (%provider-http-headers provider secret
-                                                              :accept "application/json")
+                                                              :accept "application/json"
+                                                              :content-type "application/json")
                             :body body
                             :timeout (http-provider-timeout provider)
                             :idle-timeout (http-provider-idle-timeout provider)
