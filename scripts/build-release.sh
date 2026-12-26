@@ -77,15 +77,22 @@ done <<<"$files"
 # Make every staged file byte/time deterministic before archiving.
 find "$dest" -exec touch -t 197001010000.00 {} +
 archive="$output_dir/$name.tar.gz"
+tar_bin="tar"
 if command -v gtar >/dev/null 2>&1; then
-  LC_ALL=C TZ=UTC gtar --sort=name --mtime='UTC 1970-01-01' \
-    --owner=0 --group=0 --numeric-owner --format=gnu \
-    -C "$stage" -cf - "$name" | gzip -n > "$archive"
-else
-  (cd "$stage" && find "$name" -print | LC_ALL=C sort | \
-    TZ=UTC tar --format ustar --uid 0 --gid 0 --uname root --gname root \
-        -cf - -T -) | gzip -n > "$archive"
+  tar_bin="gtar"
 fi
+case "$("$tar_bin" --version 2>/dev/null || true)" in
+  *GNU*)
+    LC_ALL=C TZ=UTC "$tar_bin" --sort=name --mtime='UTC 1970-01-01' \
+      --owner=0 --group=0 --numeric-owner --format=gnu \
+      -C "$stage" -cf - "$name" | gzip -n > "$archive"
+    ;;
+  *)
+    (cd "$stage" && find "$name" -print | LC_ALL=C sort | \
+      TZ=UTC "$tar_bin" --format ustar --uid 0 --gid 0 --uname root --gname root \
+          -cf - -T -) | gzip -n > "$archive"
+    ;;
+esac
 if command -v sha256sum >/dev/null 2>&1; then
   digest="$(sha256sum "$archive" | awk '{print $1}')"
 else
