@@ -677,6 +677,9 @@ rejected."
             (multiple-value-bind (required-dependencies optional-dependencies
                                   dependency-requirements)
                 (%normalize-plugin-dependencies resolved-dependencies source)
+              (when (or (member id required-dependencies :test #'eq)
+                        (member id optional-dependencies :test #'eq))
+                (invalid (format nil "Plugin ~S cannot depend on itself." id)))
               (let* ((provides-plist
                        (%normalize-plugin-protocol-declaration
                         resolved-provides source ":PROVIDES"))
@@ -717,6 +720,129 @@ rejected."
                                  :capabilities normalized-capabilities
                                  :permissions normalized-permissions
                                  :metadata normalized-metadata))))))))))
+
+
+(defparameter +plugin-dsl-clause-keys+
+  '(:id :system :factory :implementation :description :version
+    :kernel-compatibility :manifest-version :dependencies :lifecycle
+    :provides :consumes :configuration :capabilities :permissions :metadata)
+  "Manifest-v2 clause keys accepted by DEFINE-PLUGIN.")
+
+(defun %plugin-dsl-error (reason)
+  (error 'invalid-plugin-descriptor :source 'define-plugin :reason reason))
+
+(defun %plugin-dsl-default-id (name)
+  (cond
+    ((keywordp name) name)
+    ((and (symbolp name) name)
+     (intern (string-upcase (substitute #\- #\_ (symbol-name name))) :keyword))
+    ((and (stringp name) (plusp (length name)))
+     (intern (string-upcase (substitute #\- #\_ name)) :keyword))
+    (t (%plugin-dsl-error
+        (format nil "DEFINE-PLUGIN name must be a symbol, keyword, or non-empty string, got ~S."
+                name)))))
+
+(defun %plugin-dsl-default-system (name)
+  (cond
+    ((and (stringp name) (plusp (length name))) name)
+    ((and (symbolp name) name)
+     (let ((text (string-downcase (symbol-name name))))
+       (if (plusp (length text)) text "plugin")))
+    (t "plugin")))
+
+(defun %plugin-dsl-literal-form (form)
+  "Return FORM as a literal descriptor value without macro-expansion evaluation.
+
+Explicit QUOTE/FUNCTION/LAMBDA forms are preserved so callers can bind factory
+and lifecycle designators; all other forms are quoted as declarative metadata."
+  (if (and (consp form)
+           (member (first form) '(quote function lambda) :test #'eq))
+      form
+      `(quote ,form)))
+
+(defun %plugin-dsl-implementation-factory (implementation)
+  "Return a factory designator for a DEFINE-PLUGIN :IMPLEMENTATION value."
+  (cond
+    ((functionp implementation) implementation)
+    ((and (stringp implementation) (plusp (length implementation)))
+     implementation)
+    ((and (symbolp implementation) implementation)
+     (let ((class (find-class implementation nil)))
+       (cond
+         (class
+          (lambda (&rest initargs)
+            (apply #'make-instance class initargs)))
+         ((fboundp implementation) (symbol-function implementation))
+         (t (%plugin-dsl-error
+             (format nil "Plugin implementation ~S is neither a class nor an fbound function."
+                     implementation))))))
+    (t (%plugin-dsl-error
+        (format nil "Plugin implementation must be a class/function symbol, function, or non-empty string, got ~S."
+                implementation)))))
+
+(defmacro define-plugin (name &rest clauses)
+  "Build a validated manifest-v2 PLUGIN-DESCRIPTOR from declarative CLAUSES.
+
+NAME supplies the default :ID (and a default :SYSTEM string). Each clause is
+a two-element list (:KEY VALUE); values are declarative metadata. :IMPLEMENTATION
+maps a class or factory symbol to the descriptor :FACTORY binding. Expansion
+only builds metadata and performs no lifecycle, ASDF, or platform side effects;
+validation, resolution, activation, and Scope ownership happen through the
+Plugin Manager."
+  (let ((options '())
+        (seen '()))
+    (dolist (clause clauses)
+      (unless (and (listp clause)
+                   (integerp (list-length clause))
+                   (= (length clause) 2))
+        (%plugin-dsl-error
+         (format nil "DEFINE-PLUGIN clause must be a two-element list (:KEY VALUE), got ~S."
+                 clause)))
+      (let ((key (first clause)))
+        (unless (and key (keywordp key))
+          (%plugin-dsl-error
+           (format nil "DEFINE-PLUGIN clause key must be a keyword, got ~S." key)))
+        (unless (member key +plugin-dsl-clause-keys+ :test #'eq)
+          (%plugin-dsl-error
+           (format nil "Unknown DEFINE-PLUGIN clause ~S." key)))
+        (when (member key seen :test #'eq)
+          (%plugin-dsl-error
+           (format nil "Duplicate DEFINE-PLUGIN clause ~S." key)))
+        (push key seen)
+        (push (cons key (second clause)) options)))
+    (setf options (nreverse options))
+    (when (and (member :factory seen :test #'eq)
+               (member :implementation seen :test #'eq))
+      (%plugin-dsl-error "DEFINE-PLUGIN accepts either :FACTORY or :IMPLEMENTATION, not both."))
+    (let* ((id-entry (assoc :id options))
+           (system-entry (assoc :system options))
+           (factory-entry (assoc :factory options))
+           (implementation-entry (assoc :implementation options))
+           (id-form (if id-entry
+                        (%plugin-dsl-literal-form (cdr id-entry))
+                        (%plugin-dsl-default-id name)))
+           (system-form (if system-entry
+                            (%plugin-dsl-literal-form (cdr system-entry))
+                            (%plugin-dsl-default-system name)))
+           (factory-form (cond
+                           (factory-entry
+                            (%plugin-dsl-literal-form (cdr factory-entry)))
+                           (implementation-entry
+                            `(%plugin-dsl-implementation-factory
+                              ,(%plugin-dsl-literal-form
+                                (cdr implementation-entry))))
+                           (t nil)))
+           (remaining (remove-if
+                       (lambda (entry)
+                         (member (car entry) '(:id :system :factory :implementation)
+                                 :test #'eq))
+                       options)))
+      `(make-plugin-descriptor
+         :id ,id-form
+         :system ,system-form
+         ,@(when factory-form (list :factory factory-form))
+         ,@(loop for (key . value) in remaining
+                 append (list key (%plugin-dsl-literal-form value)))))))
 
 (defun plugin-descriptor-compatibility-report
     (descriptor &key (runtime-version +ailisp-harness-version+))

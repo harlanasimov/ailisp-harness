@@ -127,6 +127,37 @@ DIRECTORIES) are additional discovery-only directories."
                         destination-dir)))
     destination-dir))
 
+(defun %plugin-source-manifest (source)
+  "Resolve SOURCE to an existing plugin.sexp manifest path."
+  (unless (or (stringp source) (pathnamep source))
+    (error 'invalid-plugin-store
+           :reason (format nil "Plugin source must be a path, got ~S." source)))
+  (let* ((resolved (if (pathnamep source)
+                       source
+                       (merge-pathnames source (uiop:getcwd))))
+         (true (handler-case (truename resolved)
+                 (error ()
+                   (error 'plugin-store-error
+                          :reason (format nil "Plugin source ~A does not exist."
+                                          resolved)))))
+         (source-dir
+           (cond
+             ((uiop:directory-pathname-p true)
+              (uiop:ensure-directory-pathname true))
+             ((string-equal (file-namestring true) "plugin.sexp")
+              (uiop:pathname-directory-pathname true))
+             (t
+              (error 'plugin-store-error
+                     :reason
+                     (format nil "Plugin source ~A must be a directory or plugin.sexp file."
+                             resolved)))))
+         (manifest (merge-pathnames "plugin.sexp" source-dir)))
+    (unless (probe-file manifest)
+      (error 'plugin-store-error
+             :reason (format nil "Plugin source ~A has no plugin.sexp manifest."
+                             source-dir)))
+    manifest))
+
 (defun plugin-install (store source &key force)
   "Install a local plugin directory or plugin.sexp into STORE.
 SOURCE must contain a valid plugin.sexp manifest. Returns the installed descriptor."
@@ -771,29 +802,38 @@ the built-in catalog and STORE are reported as diagnostics."
   "Upgrade installed plugin ID from SOURCE, optionally through KERNEL replacement."
   (check-type store plugin-store)
   (let* ((old-descriptor (%ensure-plugin-descriptor store id))
+         (old-id (plugin-descriptor-id old-descriptor))
          (old-version (or from-version (plugin-descriptor-version old-descriptor)))
-         (new-descriptor (plugin-install store source :force (or force t)))
-         (new-version (plugin-descriptor-version new-descriptor)))
-    (unless (> (compare-versions new-version old-version) 0)
+         (candidate (load-plugin-descriptor (%plugin-source-manifest source)))
+         (candidate-id (plugin-descriptor-id candidate))
+         (candidate-version (plugin-descriptor-version candidate)))
+    (unless (eq candidate-id old-id)
       (error 'plugin-store-error
-             :plugin-id (plugin-descriptor-id new-descriptor)
+             :plugin-id candidate-id
+             :reason (format nil "Upgrade source id ~S does not match installed plugin id ~S."
+                             candidate-id old-id)))
+    (unless (> (compare-versions candidate-version old-version) 0)
+      (error 'plugin-store-error
+             :plugin-id candidate-id
              :reason (format nil "Upgrade version ~A must be greater than ~A."
-                             new-version old-version)))
-    (let ((kernel-result nil))
-      (when (and kernel (kernel-find-plugin kernel id))
-        (let* ((catalog (make-plugin-catalog :descriptors (list new-descriptor)))
-               (new-plugin (catalog-load-plugin catalog id
-                                                :governance-kernel kernel)))
-          (setf kernel-result
-                (kernel-upgrade-plugin kernel id new-plugin
-                                       :from-version old-version))))
-      (list :ok t
-            :upgraded-p t
-            :plugin-id id
-            :from-version old-version
-            :to-version new-version
-            :kernel-upgraded-p (not (null kernel-result))
-            :descriptor new-descriptor))))
+                             candidate-version old-version)))
+    (let* ((new-descriptor (plugin-install store source :force (or force t)))
+           (new-version (plugin-descriptor-version new-descriptor)))
+      (let ((kernel-result nil))
+        (when (and kernel (kernel-find-plugin kernel old-id))
+          (let* ((catalog (make-plugin-catalog :descriptors (list new-descriptor)))
+                 (new-plugin (catalog-load-plugin catalog old-id
+                                                  :governance-kernel kernel)))
+            (setf kernel-result
+                  (kernel-upgrade-plugin kernel old-id new-plugin
+                                         :from-version old-version))))
+        (list :ok t
+              :upgraded-p t
+              :plugin-id old-id
+              :from-version old-version
+              :to-version new-version
+              :kernel-upgraded-p (not (null kernel-result))
+              :descriptor new-descriptor)))))
 
 (defun plugin-store-directory-report (store)
   "Return safe metadata for STORE's directories and descriptors."

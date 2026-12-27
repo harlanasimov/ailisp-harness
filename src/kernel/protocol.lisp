@@ -68,7 +68,11 @@ success or FAILED on failure."))
   (:documentation "Perform a controlled restart of a stopped or failed plugin."))
 
 (defgeneric plugin-manager-recover (manager plugin-id)
-  (:documentation "Recover a failed plugin through dependency validation and initialization."))
+  (:documentation "Recover a failed or stopped plugin through controlled restart."))
+
+(defgeneric plugin-manager-replace (manager plugin-id new-plugin
+                                    &key initargs trusted-p)
+  (:documentation "Transactionally replace PLUGIN-ID with NEW-PLUGIN or a manifest descriptor."))
 
 (defgeneric plugin-manager-list (manager &key state)
   (:documentation "Return managed plugin instances, optionally filtered by STATE."))

@@ -416,8 +416,13 @@ to its active state and emit a failure event so callers can apply cleanup
 policy without corrupting unrelated plugins. Optional-service degradation
 remains Activated and is surfaced through health and degraded/recovered events,
 while unavailable required services keep a plugin blocked in Resolved state.
-Restart, recovery, and transactional replacement go through the same manager
-so recovery cannot bypass dependency or compatibility validation.
+Restart, recovery, and transactional replacement (including descriptor
+replacement through `plugin-manager-replace`) go through the same manager so
+recovery cannot bypass dependency or compatibility validation; manifest
+`:health`/`:migrate` entry points dispatch through the same hook resolver and
+emit health-changed/replaced lifecycle events. `define-plugin` expands
+declarative clauses into manifest-v2 descriptor/factory metadata without
+lifecycle side effects.
 
 ## D39 — Converge host/application layers into one composition-only host
 

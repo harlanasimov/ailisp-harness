@@ -77,6 +77,9 @@
                   :accessor %plugin-state-history-slot)
    (failure-condition :initform nil
                       :accessor %plugin-failure-condition)
+   (reported-health :initarg :reported-health
+                    :initform nil
+                    :accessor %plugin-reported-health)
    (manager :initform nil
             :accessor %plugin-manager-slot))
   (:documentation "Base class for lifecycle-managed harness plugins.
@@ -249,7 +252,13 @@ needed. Lifecycle state is managed exclusively by the plugin manager."))
          context)
       (setf (slot-value plugin 'required-dependencies) required
             (slot-value plugin 'optional-dependencies) optional
-            (slot-value plugin 'dependency-requirements) requirements))
+            (slot-value plugin 'dependency-requirements) requirements)
+      (when (or (member id required :test #'eq)
+                (member id optional :test #'eq))
+        (error 'invalid-plugin-configuration
+               :plugin plugin
+               :configuration (plugin-config plugin)
+               :reason (format nil "Plugin ~S cannot depend on itself." id))))
     (dolist (bound (list (cons (%plugin-kernel-min-version plugin) "Kernel minimum version")
                          (cons (%plugin-kernel-max-version plugin) "Kernel maximum version")))
       (when (car bound)

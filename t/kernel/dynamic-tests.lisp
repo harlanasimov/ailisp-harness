@@ -168,9 +168,16 @@
     (is (eq :registered (plugin-state new)))
     (is (eq new (kernel-find-plugin kernel :alpha)))
     (is (eq :created (kernel-state kernel)))
-    (is (equal '(:registered :stopped :unloaded :registered)
+    (is (equal '(:registered :stopped :unloaded :registered :replaced)
                (mapcar #'lifecycle-event-type
-                       (recording-observer-events observer))))))
+                       (recording-observer-events observer))))
+    (let ((replaced (find :replaced (recording-observer-events observer)
+                          :key #'lifecycle-event-type)))
+      (is (not (null replaced)))
+      (is (eq new (lifecycle-event-plugin replaced)))
+      (is (eq :alpha (getf (lifecycle-event-data replaced) :from-plugin)))
+      (is (stringp (getf (lifecycle-event-data replaced) :from-version)))
+      (is (stringp (getf (lifecycle-event-data replaced) :to-version))))))
 
 (test replace-active-plugin-in-running-kernel-restarts-new-instance
   (let* ((observer (make-recording-observer))
@@ -189,7 +196,8 @@
     (is (eq :activated (plugin-state (kernel-find-plugin kernel :alpha))))
     (is (equal '(:registered :resolved :initialized :activated
                  :deactivating :stopped
-                 :registered :resolved :initialized :activated :unloaded)
+                 :registered :resolved :initialized :activated :unloaded
+                 :replaced)
                (mapcar #'lifecycle-event-type
                        (recording-observer-events observer))))))
 

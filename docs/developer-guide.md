@@ -470,7 +470,10 @@ preserves module boundaries:
      (`:required`/`:optional`), `:lifecycle` entry points, `:provides`/
      `:consumes` services and events, `:configuration`, `:capabilities`,
      `:permissions`, and `:metadata`; legacy manifest keys are rejected; export
-     only the plugin package API.
+     only the plugin package API. In Lisp code, `ailh-kernel:define-plugin`
+     builds equivalent manifest-v2 descriptors declaratively (with optional
+     `:implementation` class/factory binding) without running lifecycle code
+     during expansion.
    - Install into the per-user plugin store
      (`$HOME/.ailisp-harness/plugins/` by default, or
      `$XDG_DATA_HOME/ailisp-harness/plugins/` when `XDG_DATA_HOME` is set) with

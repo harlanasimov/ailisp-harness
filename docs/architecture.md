@@ -685,17 +685,26 @@ bounded, rejects legacy manifest fields and unknown keys, validates
 compatibility, permissions, and duplicate IDs, and never evaluates code.
 Plugin discovery scans immediate subdirectories for `plugin.sexp`; runtime
 loading delegates to ASDF and then invokes the declared factory only after
-validation.
+validation. `ailh-kernel:define-plugin` provides a side-effect-free declarative
+DSL that expands descriptor clauses into the same manifest-v2 descriptor and
+factory/class binding; validation and lifecycle operations still run through
+the Plugin Manager.
 
 ### Plugin manager and lifecycle (R2)
 
 `ailh-kernel`'s `plugin-manager` is the single authority for plugin lifecycle
 transitions. It implements the explicit operations Discover, Register,
-Resolve, Initialize, Activate, Deactivate, Stop, Unload, Restart, and Recover
-over the unified state machine Discovered → Registered → Resolved →
+Resolve, Initialize, Activate, Deactivate, Stop, Unload, Restart, Replace, and
+Recover over the unified state machine Discovered → Registered → Resolved →
 Initialized → Activated → Deactivating → Stopped → Unloaded, with Failed
 reachable from any lifecycle stage. Invalid transitions signal structured
 conditions; state history and lifecycle events are observable.
+
+Manifest lifecycle entry points dispatch through the unified hook resolver,
+including `:health` checks and declared `:migrate` hooks during controlled
+upgrades. Health changes emit `:plugin/health-changed`, and successful
+transactional replacements emit `:plugin/replaced` alongside the transaction
+audit record.
 
 Dependency resolution validates required dependencies, version bounds, Kernel
 compatibility, and required services before initialization/activation, detects

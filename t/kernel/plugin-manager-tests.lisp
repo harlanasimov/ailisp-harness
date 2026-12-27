@@ -565,3 +565,102 @@
     (is (equal (list failure) (kernel-failures kernel)))
     (is (eq kernel (kernel-clear-failures kernel)))
     (is (null (kernel-failures kernel)))))
+
+(defparameter *pm-test-declared-health* :healthy)
+
+(defun pm-test-declared-health-entry-point (plugin context)
+  (declare (ignore plugin context))
+  *pm-test-declared-health*)
+
+(defvar *pm-test-migrate-calls* nil)
+
+(defun pm-test-declared-migrate-entry-point (plugin from-version context)
+  (declare (ignore plugin context))
+  (push from-version *pm-test-migrate-calls*)
+  t)
+
+(test plugin-manager-honors-manifest-health-and-migrate-entry-points
+  (let* ((observer (make-recording-observer))
+         (kernel (make-kernel :observers (list observer)))
+         (manager (ailh-kernel:kernel-plugin-manager kernel))
+         (plugin (make-instance 'pm-test-plugin
+                                :id :health-hook
+                                :version "1.0.0"
+                                :lifecycle-entry-points
+                                '(:health pm-test-declared-health-entry-point))))
+    (ailh-kernel:plugin-manager-register manager plugin)
+    (ailh-kernel:plugin-manager-resolve manager :health-hook)
+    (ailh-kernel:plugin-manager-initialize manager :health-hook)
+    (ailh-kernel:plugin-manager-activate manager :health-hook)
+    (let ((*pm-test-declared-health* :degraded))
+      (let ((report (ailh-kernel:plugin-manager-health manager :health-hook)))
+        (is (eq :degraded (getf (first (getf report :plugins)) :health)))
+        (is (not (getf report :ok)))))
+    (is (not (null (find :health-changed (recording-observer-events observer)
+                         :key #'lifecycle-event-type))))
+    (let* ((*pm-test-declared-health* :healthy)
+           (report (ailh-kernel:plugin-manager-health manager :health-hook))
+           (changes (remove-if-not
+                     (lambda (event)
+                       (eq :health-changed (lifecycle-event-type event)))
+                     (recording-observer-events observer))))
+      (is (eq :healthy (getf (first (getf report :plugins)) :health)))
+      (is (= 2 (length changes)))
+      (is (eq :degraded (getf (lifecycle-event-data (second changes))
+                              :from-health)))
+      (is (eq :healthy (getf (lifecycle-event-data (second changes))
+                             :to-health)))))
+  (let* ((kernel (make-kernel))
+         (old (make-instance 'pm-test-plugin
+                             :id :migrate-hook
+                             :version "1.0.0"))
+         (new (make-instance 'pm-test-plugin
+                             :id :migrate-hook
+                             :version "2.0.0"
+                             :lifecycle-entry-points
+                             '(:migrate pm-test-declared-migrate-entry-point)))
+         (*pm-test-migrate-calls* nil))
+    (kernel-register-plugin kernel old)
+    (is (eq new (kernel-upgrade-plugin kernel :migrate-hook new)))
+    (is (equal '("1.0.0") *pm-test-migrate-calls*))
+    (ignore-errors (kernel-stop kernel))))
+
+(test plugin-manager-replaces-plugin-instances-and-descriptors
+  (let* ((kernel (make-kernel))
+         (manager (ailh-kernel:kernel-plugin-manager kernel))
+         (old (make-pm-test-plugin :replaceable))
+         (new (make-pm-test-plugin :replaceable)))
+    (ailh-kernel:plugin-manager-register manager old)
+    (kernel-start kernel)
+    (is (eq :activated (plugin-state old)))
+    (is (eq new (ailh-kernel:plugin-manager-replace
+                 manager :replaceable new)))
+    (is (eq :unloaded (plugin-state old)))
+    (is (eq :activated (plugin-state new)))
+    (is (eq new (kernel-find-plugin kernel :replaceable)))
+    (is (eq new (ailh-kernel:plugin-manager-find manager :replaceable)))
+    (ignore-errors (kernel-stop kernel)))
+  (let* ((kernel (make-kernel))
+         (manager (ailh-kernel:kernel-plugin-manager kernel))
+         (old (make-pm-test-plugin :replaceable-desc))
+         (descriptor
+           (ailh-kernel:make-plugin-descriptor
+            :id :replaceable-desc
+            :system "ailh-plugin-hello"
+            :factory (lambda (&rest initargs)
+                       (apply #'make-instance 'pm-test-plugin
+                              :id :replaceable-desc
+                              :version "1.0.0"
+                              initargs)))))
+    (ailh-kernel:plugin-manager-register manager old)
+    (kernel-start kernel)
+    (let ((replacement
+            (ailh-kernel:plugin-manager-replace
+             manager :replaceable-desc descriptor)))
+      (is (eq :unloaded (plugin-state old)))
+      (is (eq :activated (plugin-state replacement)))
+      (is (eq replacement (kernel-find-plugin kernel :replaceable-desc)))
+      (is (eq descriptor
+              (gethash :replaceable-desc
+                       (ailh-kernel::%plugin-manager-definitions manager)))))
+    (ignore-errors (kernel-stop kernel))))

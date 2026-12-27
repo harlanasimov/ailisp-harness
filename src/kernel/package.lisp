@@ -36,8 +36,9 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-manager-discover #:plugin-manager-register #:plugin-manager-resolve
    #:plugin-manager-initialize #:plugin-manager-activate #:plugin-manager-deactivate
    #:plugin-manager-stop #:plugin-manager-unload #:plugin-manager-restart
-   #:plugin-manager-recover #:plugin-manager-list #:plugin-manager-find
-   #:plugin-manager-health
+   #:plugin-manager-recover #:plugin-manager-replace
+   #:plugin-manager-list #:plugin-manager-find #:plugin-manager-health
+   #:define-plugin
    ;; Plugin configuration and minimal kernel configuration protocol
    #:make-config-spec #:kernel-configuration-p #:kernel-configuration-dump
    ;; Error policy

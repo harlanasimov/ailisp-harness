@@ -389,14 +389,25 @@ Returns (VALUES CANCELLED-P REMAINING-FIBERS)."
 
 Discovery records manifests in MANAGER without registering or loading them.
 Each returned descriptor is usable with PLUGIN-MANAGER-REGISTER."
-  (let ((descriptors (%plugin-manager-source-descriptors source kind)))
+  (let ((descriptors (%plugin-manager-source-descriptors source kind))
+        (seen (make-hash-table :test #'eq)))
     (dolist (descriptor descriptors)
       (validate-plugin-descriptor-compatibility descriptor)
+      (let ((id (plugin-descriptor-id descriptor)))
+        (when (nth-value 1 (gethash id seen))
+          (error 'duplicate-plugin-descriptor :plugin-id id))
+        (setf (gethash id seen) t)))
+    (dolist (descriptor descriptors)
       (%plugin-manager-store-definition manager descriptor))
     descriptors))
 
 (defun %plugin-manager-instantiate-descriptor (manager descriptor &key initargs trusted-p)
   (let ((kernel (plugin-manager-kernel manager)))
+    (validate-plugin-descriptor-compatibility descriptor)
+    (when (or (plugin-descriptor-source descriptor)
+              (eq (plugin-descriptor-source-type descriptor)
+                  +plugin-source-type-built-in+))
+      (validate-plugin-bundle descriptor))
     (load-plugin-system descriptor :kernel kernel)
     (when kernel
       (kernel-authorize kernel :plugin/instantiate
@@ -921,6 +932,30 @@ error is re-signaled without disposing resources."
       (%plugin-manager-authorize manager plugin :plugin/restart
                                  :reason "Plugin restart.")
       (%plugin-manager-restart manager plugin-id))))
+
+(defmethod plugin-manager-replace ((manager plugin-manager) plugin-id new-plugin
+                                   &key initargs trusted-p)
+  "Replace PLUGIN-ID transactionally with NEW-PLUGIN or a manifest descriptor.
+
+Descriptor replacements are validated, instantiated, and installed under the
+same Plugin Manager replacement transaction as plugin-instance replacements."
+  (let* ((kernel (plugin-manager-kernel manager))
+         (old-plugin (%plugin-manager-require-instance manager plugin-id)))
+    (check-type kernel kernel)
+    (let* ((descriptor (and (typep new-plugin 'plugin-descriptor) new-plugin))
+           (replacement
+             (if descriptor
+                 (%plugin-manager-instantiate-descriptor
+                  manager descriptor :initargs initargs :trusted-p trusted-p)
+                 (progn
+                   (check-type new-plugin plugin)
+                   new-plugin))))
+      (let ((result (kernel-replace-plugin kernel (plugin-id old-plugin)
+                                           replacement))
+            (definition (or descriptor (plugin-manifest replacement))))
+        (when definition
+          (%plugin-manager-store-definition manager definition))
+        result))))
 
 (defmethod plugin-manager-recover ((manager plugin-manager) plugin-id)
   "Recover a failed or stopped plugin through controlled restart."

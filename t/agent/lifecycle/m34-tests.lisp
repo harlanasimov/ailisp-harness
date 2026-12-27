@@ -649,4 +649,7 @@
                      (plugin-descriptor-version
                       (plugin-store-find-descriptor store :m34-store)))))
       (signals plugin-store-error
-        (plugin-store-upgrade store :m34-store v1-dir)))))
+        (plugin-store-upgrade store :m34-store v1-dir))
+      (is (string= "0.3.0"
+                   (plugin-descriptor-version
+                    (plugin-store-find-descriptor store :m34-store)))))))

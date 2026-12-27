@@ -407,3 +407,121 @@
                 (kernel-governance-denied-operation condition)))
         (is (eq :hello (kernel-governance-denied-plugin-id condition)))
         (is (null (kernel-find-plugin kernel :hello)))))))
+
+(defclass dsl-test-plugin (plugin)
+  ()
+  (:documentation "Test plugin class bound through DEFINE-PLUGIN :IMPLEMENTATION."))
+
+(test define-plugin-dsl-builds-manifest-descriptor-and-binds-implementation
+  (let* ((factory-called nil)
+         (descriptor
+           (ailh-kernel:define-plugin dsl-test-plugin
+             (:id :test/dsl-probe)
+             (:version "2.3.4")
+             (:description "DSL probe plugin")
+             (:kernel-compatibility (:min-version "0.3.1" :max-version "9.0.0"))
+             (:dependencies (:required ((:id :core :min-version "0.2.0"))
+                            :optional (:extra)))
+             (:lifecycle (:activate "AILH-KERNEL:PLUGIN-ACTIVATE"))
+             (:provides (:services ((:id :dsl/service :version "1.0"))
+                        :events ((:type :dsl/event))))
+             (:consumes (:services ((:id :kernel/demo :contract-version "1.0"))
+                        :events nil))
+             (:configuration (:optional (:flag)))
+             (:capabilities (:dsl-capability))
+             (:permissions (:network.outbound))
+             (:metadata (:owner "dsl"))
+             (:implementation dsl-test-plugin))))
+    (is (typep descriptor 'ailh-kernel:plugin-descriptor))
+    (is (eq :test/dsl-probe (plugin-descriptor-id descriptor)))
+    (is (string= "dsl-test-plugin"
+                 (plugin-descriptor-system descriptor)))
+    (is (string= "2.3.4" (plugin-descriptor-version descriptor)))
+    (is (string= "DSL probe plugin"
+                 (plugin-descriptor-description descriptor)))
+    (is (equal '(:min-version "0.3.1" :max-version "9.0.0")
+               (plugin-descriptor-kernel-compatibility descriptor)))
+    (is (equal '(:core)
+               (plugin-descriptor-required-dependencies descriptor)))
+    (is (equal '(:extra)
+               (plugin-descriptor-optional-dependencies descriptor)))
+    (is (equal '((:id :dsl/service :version "1.0"))
+               (plugin-descriptor-provided-services descriptor)))
+    (is (equal '((:type :dsl/event))
+               (plugin-descriptor-published-events descriptor)))
+    (is (equal '((:id :kernel/demo :contract-version "1.0"))
+               (plugin-descriptor-required-services descriptor)))
+    (is (equal '(:optional (:flag))
+               (plugin-descriptor-configuration-requirements descriptor)))
+    (is (equal '(:dsl-capability)
+               (plugin-descriptor-capabilities descriptor)))
+    (is (equal '(:network.outbound)
+               (plugin-descriptor-permissions descriptor)))
+    (is (equal '(:owner "dsl")
+               (ailh-kernel:plugin-descriptor-metadata descriptor)))
+    (is (string= "AILH-KERNEL:PLUGIN-ACTIVATE"
+                 (getf (plugin-descriptor-lifecycle-entry-points descriptor)
+                       :activate)))
+    (is (functionp (plugin-descriptor-factory descriptor)))
+    (is (not factory-called))
+    (let ((plugin (funcall (plugin-descriptor-factory descriptor)
+                           :id :test/dsl-probe :version "2.3.4")))
+      (is (typep plugin 'dsl-test-plugin)))
+    (is (null factory-called)))
+  ;; Named default ID from a keyword name and lazy lambda implementation.
+  (let ((descriptor
+          (ailh-kernel:define-plugin :test/lazy
+            (:version "1.0.0")
+            (:implementation (lambda (&rest initargs)
+                               (declare (ignore initargs))
+                               (error "Factory must not run during macro expansion."))))))
+    (is (eq :test/lazy (plugin-descriptor-id descriptor)))
+    (is (functionp (plugin-descriptor-factory descriptor))))
+  ;; Macro expansion rejects unknown, duplicate, and conflicting clauses.
+  (signals invalid-plugin-descriptor
+    (macroexpand '(ailh-kernel:define-plugin :bad (:bogus 1))))
+  (signals invalid-plugin-descriptor
+    (macroexpand '(ailh-kernel:define-plugin :bad
+                    (:version "1.0.0") (:version "2.0.0"))))
+  (signals invalid-plugin-descriptor
+    (macroexpand '(ailh-kernel:define-plugin :bad
+                    (:factory "F") (:implementation dsl-test-plugin)))))
+
+(test descriptor-rejects-self-and-plugin-instance-rejects-self-dependency
+  (signals invalid-plugin-descriptor
+    (make-plugin-descriptor
+     :id :self-required :system "s" :factory "f"
+     :dependencies '(:required (:self-required))))
+  (signals invalid-plugin-descriptor
+    (make-plugin-descriptor
+     :id :self-optional :system "s" :factory "f"
+     :dependencies '(:optional (:self-optional))))
+  (signals invalid-plugin-configuration
+    (make-instance 'dsl-test-plugin
+                   :id :self-instance
+                   :version "1.0.0"
+                   :required-dependencies '(:self-instance))))
+
+(test discovery-rejects-duplicate-plugin-ids-without-storing-partial-definitions
+  (m24-with-temp-dir (directory)
+    (let ((first-dir (merge-pathnames "first/" directory))
+          (second-dir (merge-pathnames "second/" directory)))
+      (ensure-directories-exist first-dir)
+      (ensure-directories-exist second-dir)
+      (m24-write-file
+       (merge-pathnames "plugin.sexp" first-dir)
+       "(:id :dup-discovered :system \"s\" :factory \"f\" :version \"1.0.0\")")
+      (m24-write-file
+       (merge-pathnames "plugin.sexp" second-dir)
+       "(:id :dup-discovered :system \"s\" :factory \"f\" :version \"1.0.0\")")
+      (signals duplicate-plugin-descriptor
+        (discover-plugin-descriptors directory))))
+  (let* ((kernel (make-kernel))
+         (manager (ailh-kernel:kernel-plugin-manager kernel))
+         (one (make-plugin-descriptor
+               :id :dup-list :system "s" :factory "f"))
+         (two (make-plugin-descriptor
+               :id :dup-list :system "s" :factory "f")))
+    (signals duplicate-plugin-descriptor
+      (ailh-kernel:plugin-manager-discover manager (list one two)))
+    (is (null (ailh-kernel:plugin-manager-find manager :dup-list)))))

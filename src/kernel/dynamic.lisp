@@ -96,14 +96,26 @@ state on success or FAILED on failure."
                           plugin-or-id
                           :run-resolver run-resolver))
 
+(defun %plugin-record-reported-health (kernel plugin health)
+  (let ((previous (%plugin-reported-health plugin)))
+    (unless (eq previous health)
+      (setf (%plugin-reported-health plugin) health)
+      (%emit-event kernel :health-changed plugin
+                   :data (list :from-health previous
+                               :to-health health
+                               :health health))))
+  health)
+
 (defun kernel-health-check (kernel &optional plugin-id)
   "Return a deterministic health report for KERNEL plugins.
 
-Calls PLUGIN-HEALTH for activated plugins and isolates errors as :UNHEALTHY
-entries. Activation-blocked resolved plugins are reported :DEGRADED and failed
-plugins :UNHEALTHY without invoking PLUGIN-HEALTH; failed entries include the
-captured lifecycle failure as :ERROR. Activated plugins with missing optional
-services are reported :DEGRADED instead of :HEALTHY."
+Invokes the plugin's declared :HEALTH lifecycle entry point for activated
+plugins and isolates errors as :UNHEALTHY entries. Activation-blocked resolved
+plugins are reported :DEGRADED and failed plugins :UNHEALTHY without invoking
+PLUGIN-HEALTH; failed entries include the captured lifecycle failure as
+:ERROR. Activated plugins with missing optional services are reported
+:DEGRADED instead of :HEALTHY. Health changes emit :HEALTH-CHANGED lifecycle
+events and runtime :PLUGIN/HEALTH-CHANGED events."
   (check-type kernel kernel)
   (let* ((plugins (if plugin-id
                       (list (%require-plugin kernel plugin-id))
@@ -124,45 +136,41 @@ services are reported :DEGRADED instead of :HEALTHY."
                      (failure-text
                        (and failure-condition
                             (princ-to-string failure-condition))))
-                (handler-case
-                    (let* ((reported-health
-                             (cond
-                               (blocked-p :degraded)
-                               ((eq state :failed) :unhealthy)
-                               ((not (eq state :activated)) :degraded)
-                               (t (plugin-health plugin
-                                                 (kernel-context kernel)))))
-                           (health
-                             (cond
-                               (blocked-p :degraded)
-                               ((eq state :failed) :unhealthy)
-                               ((and degraded-reasons
-                                     (eq reported-health :healthy))
-                                :degraded)
-                               (t reported-health))))
-                      (append
-                       (list :id (plugin-id plugin)
-                             :state state
-                             :status state
-                             :health health
-                             :blocked-p blocked-p
-                             :waiting-reasons waiting-reasons
-                             :degraded-reasons degraded-reasons
-                             :service-providers service-providers)
-                       (when failure-text
-                         (list :error failure-text))))
-                  (error (condition)
-                    (append
-                     (list :id (plugin-id plugin)
-                           :state state
-                           :status state
-                           :health :unhealthy
-                           :blocked-p blocked-p
-                           :error (or failure-text
-                                      (princ-to-string condition))
-                           :waiting-reasons waiting-reasons
-                           :degraded-reasons degraded-reasons
-                           :service-providers service-providers))))))
+                (multiple-value-bind (health health-error)
+                    (handler-case
+                        (let* ((reported-health
+                                 (cond
+                                   (blocked-p :degraded)
+                                   ((eq state :failed) :unhealthy)
+                                   ((not (eq state :activated)) :degraded)
+                                   (t (%invoke-plugin-lifecycle
+                                       plugin :health
+                                       (kernel-context kernel)))))
+                               (health
+                                 (cond
+                                   (blocked-p :degraded)
+                                   ((eq state :failed) :unhealthy)
+                                   ((and degraded-reasons
+                                         (eq reported-health :healthy))
+                                    :degraded)
+                                   (t reported-health))))
+                          (values health nil))
+                      (error (condition)
+                        (values :unhealthy
+                                (or failure-text
+                                    (princ-to-string condition)))))
+                  (%plugin-record-reported-health kernel plugin health)
+                  (append
+                   (list :id (plugin-id plugin)
+                         :state state
+                         :status state
+                         :health health
+                         :blocked-p blocked-p
+                         :waiting-reasons waiting-reasons
+                         :degraded-reasons degraded-reasons
+                         :service-providers service-providers)
+                   (when (or health-error failure-text)
+                     (list :error (or health-error failure-text)))))))
             plugins)))
     (list :ok (every (lambda (entry) (eq (getf entry :health) :healthy)) entries)
           :waiting-plugins
@@ -221,7 +229,11 @@ failures leave the old plugin untouched."
                       :reason "Plugin upgrade.")
     (handler-case
         (%with-plugin-lifecycle (kernel new-plugin)
-          (plugin-upgrade-instance new-plugin effective-from (kernel-context kernel)))
+          (if (getf (plugin-lifecycle-entry-points new-plugin) :migrate)
+              (%invoke-plugin-lifecycle
+               new-plugin :migrate effective-from (kernel-context kernel))
+              (plugin-upgrade-instance
+               new-plugin effective-from (kernel-context kernel))))
       (error (condition)
         (error 'plugin-upgrade-error
                :plugin new-plugin
@@ -405,7 +417,8 @@ Serialized per Kernel."
 For an active plugin in a running kernel the old plugin is stopped and its
 resources disposed, then the new plugin is registered, resolved, initialized,
 and activated. On failure the old plugin and its consumers are restored.
-Successful replacement marks the old plugin :UNLOADED."
+Successful replacement marks the old plugin :UNLOADED and emits a :REPLACED
+lifecycle event."
   (check-type kernel kernel)
   (check-type new-plugin plugin)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-replace-plugin)
@@ -420,6 +433,7 @@ Successful replacement marks the old plugin :UNLOADED."
              :from-state (plugin-state new-plugin)
              :to-state :registered
              :operation 'kernel-replace-plugin))
+    (%ensure-plugin-runtime-compatible new-plugin)
     (kernel-authorize kernel :plugin/replace
                       :plugin-id plugin-id
                       :old-plugin old-plugin
@@ -430,19 +444,29 @@ Successful replacement marks the old plugin :UNLOADED."
     (%ensure-no-service-cycles kernel)
     (%ensure-required-dependencies-registered kernel new-plugin)
     (%check-version-requirements kernel new-plugin)
-    (%with-service-reconcile-deferred (kernel)
-      (let* ((context (kernel-context kernel))
-             (was-active-p (%plugin-active-state-p (plugin-state old-plugin)))
-             (transaction (%begin-plugin-transaction kernel :replace plugin-id
-                                                     :plugin old-plugin
-                                                     :new-plugin new-plugin)))
-        (if (not (and was-active-p (eq (kernel-state kernel) :running)))
-            (%replace-inactive-plugin kernel old-plugin new-plugin
-                                      context transaction)
-            (progn
-              (%ensure-required-dependencies-started kernel new-plugin)
-              (%replace-active-plugin kernel plugin-id old-plugin new-plugin
-                                      context transaction)))))))
+    (let ((result
+            (%with-service-reconcile-deferred (kernel)
+              (let* ((context (kernel-context kernel))
+                     (was-active-p
+                       (%plugin-active-state-p (plugin-state old-plugin)))
+                     (transaction
+                       (%begin-plugin-transaction kernel :replace plugin-id
+                                                  :plugin old-plugin
+                                                  :new-plugin new-plugin)))
+                (if (not (and was-active-p
+                              (eq (kernel-state kernel) :running)))
+                    (%replace-inactive-plugin kernel old-plugin new-plugin
+                                              context transaction)
+                    (progn
+                      (%ensure-required-dependencies-started
+                       kernel new-plugin)
+                      (%replace-active-plugin kernel plugin-id old-plugin
+                                              new-plugin context transaction)))))))
+      (%emit-event kernel :replaced result
+                   :data (list :from-plugin (plugin-id old-plugin)
+                               :from-version (plugin-version old-plugin)
+                               :to-version (plugin-version result)))
+      result)))
 
 (defun kernel-replace-plugin (kernel plugin-id new-plugin)
   "Transactionally replace PLUGIN-ID with NEW-PLUGIN and return NEW-PLUGIN.

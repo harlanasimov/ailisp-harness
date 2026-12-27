@@ -156,10 +156,17 @@ does not exist or contains no descriptors."
                       for manifest = (merge-pathnames "plugin.sexp" subdirectory)
                       when (probe-file manifest)
                         collect manifest)))
-          (sort (mapcar #'load-plugin-descriptor manifests)
-                #'string<
-                :key (lambda (descriptor)
-                       (symbol-name (plugin-descriptor-id descriptor)))))
+          (let ((descriptors
+                  (sort (mapcar #'load-plugin-descriptor manifests)
+                        #'string<
+                        :key (lambda (descriptor)
+                               (symbol-name (plugin-descriptor-id descriptor)))))
+                (seen (make-hash-table :test #'eq)))
+            (dolist (descriptor descriptors descriptors)
+              (let ((id (plugin-descriptor-id descriptor)))
+                (when (nth-value 1 (gethash id seen))
+                  (error 'duplicate-plugin-descriptor :plugin-id id))
+                (setf (gethash id seen) t)))))
         '())))
 
 (defclass plugin-catalog ()
