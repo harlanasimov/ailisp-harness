@@ -33,28 +33,28 @@
 (test plugin-service-injections-normalize-and-preserve-depends-on
   (let* ((plugin (make-recording-plugin
                   :injector
-                  :depends-on '(:provider)
-                  :required-service-injections
+                  :required-dependencies '(:provider)
+                  :required-services
                   '(:prompt-registry
                     (:id :security-manager :contract-version "1.2"))
-                  :optional-service-injections
+                  :optional-services
                   '((:id :diagnostics)))))
     (is (equal '((:id :prompt-registry :contract-version "1.0")
                  (:id :security-manager :contract-version "1.2"))
-               (plugin-required-service-injections plugin)))
+               (plugin-required-services plugin)))
     (is (equal '((:id :diagnostics :contract-version "1.0"))
-               (plugin-optional-service-injections plugin)))
-    (is (equal '(:provider) (plugin-depends-on plugin)))
+               (plugin-optional-services plugin)))
+    (is (equal '(:provider) (plugin-required-dependencies plugin)))
     (let ((plain (make-recording-plugin :plain)))
-      (is (null (plugin-required-service-injections plain)))
-      (is (null (plugin-optional-service-injections plain))))))
+      (is (null (plugin-required-services plain)))
+      (is (null (plugin-optional-services plain))))))
 
 (test plugin-service-injections-reject-duplicates-and-conflicts
   (flet ((bad-required (value reason)
            (handler-case
                (progn
                  (make-recording-plugin
-                  :invalid :required-service-injections value)
+                  :invalid :required-services value)
                  (fail "Expected INVALID-PLUGIN-CONFIGURATION for ~S." value))
              (invalid-plugin-configuration (condition)
                (is (search reason
@@ -78,8 +78,8 @@
       (progn
         (make-recording-plugin
          :conflict
-         :required-service-injections '(:prompt-registry)
-         :optional-service-injections '(:prompt-registry))
+         :required-services '(:prompt-registry)
+         :optional-services '(:prompt-registry))
         (fail "Expected required/optional conflict."))
     (invalid-plugin-configuration (condition)
       (is (search "both required and optional"
@@ -88,8 +88,8 @@
       (progn
         (make-instance 'recording-plugin
                        :id :self-provider
-                       :service-contracts '((:id :self/service :version "1.0"))
-                       :required-service-injections '(:self/service))
+                       :provided-services '((:id :self/service :version "1.0"))
+                       :required-services '(:self/service))
         (fail "Expected self-provided service injection conflict."))
     (invalid-plugin-configuration (condition)
       (is (search "cannot also be injected"
@@ -98,71 +98,71 @@
 (test plugin-service-injections-introspection-and-resolution
   (let* ((plugin (make-recording-plugin
                   :injector
-                  :required-service-injections
+                  :required-services
                   '((:id :security-manager :contract-version "1.0"))
-                  :optional-service-injections '(:diagnostics)))
+                  :optional-services '(:diagnostics)))
          (info (make-plugin-info plugin))
-         (kernel (make-kernel))
-         (plan (kernel-resolve-plugin kernel plugin)))
-    (is (equal (plugin-required-service-injections plugin)
+         (kernel (make-kernel)))
+    (kernel-register-plugin kernel plugin)
+    (let ((plan (kernel-resolve-plugin kernel plugin)))
+    (is (equal (plugin-required-services plugin)
                (plugin-info-required-service-injections info)))
-    (is (equal (plugin-optional-service-injections plugin)
+    (is (equal (plugin-optional-services plugin)
                (plugin-info-optional-service-injections info)))
-    (is (equal (plugin-required-service-injections plugin)
-               (getf plan :required-service-injections)))
-    (is (equal (plugin-optional-service-injections plugin)
-               (getf plan :optional-service-injections)))
+    (is (equal (plugin-required-services plugin)
+               (getf plan :required-services)))
+    (is (equal (plugin-optional-services plugin)
+               (getf plan :optional-services)))
     (let ((text (with-output-to-string (stream)
                   (describe-plugin plugin stream))))
       (is (search "SECURITY-MANAGER" (string-upcase text)))
-      (is (search "DIAGNOSTICS" (string-upcase text))))))
+      (is (search "DIAGNOSTICS" (string-upcase text)))))))
 
-(test plugin-descriptor-manifest-service-injections-and-backward-compatibility
+(test plugin-descriptor-manifest-service-injections
   (let ((descriptor
           (%service-injection-load-manifest
-           "(:id :injector :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :version \"1.0.0\" :manifest-version 1 :depends-on (:core) :required-service-injections (:prompt-registry (:id :security-manager :contract-version \"1.5\")) :optional-service-injections ((:id :diagnostics)) :service-contracts ((:id :demo/service :version \"1.0\")))")))
+           "(:id :injector :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :version \"1.0.0\" :manifest-version 2 :dependencies (:required (:core) :optional nil) :provides (:services ((:id :demo/service :version \"1.0\")) :events nil) :consumes (:services (:prompt-registry (:id :security-manager :contract-version \"1.5\") (:id :diagnostics :required nil)) :events nil))")))
     (is (equal '((:id :prompt-registry :contract-version "1.0")
                  (:id :security-manager :contract-version "1.5"))
-               (plugin-descriptor-required-service-injections descriptor)))
+               (plugin-descriptor-required-services descriptor)))
     (is (equal '((:id :diagnostics :contract-version "1.0"))
-               (plugin-descriptor-optional-service-injections descriptor)))
-    (is (equal '(:core) (plugin-descriptor-depends-on descriptor)))
+               (plugin-descriptor-optional-services descriptor)))
+    (is (equal '(:core) (plugin-descriptor-required-dependencies descriptor)))
     (let ((compatibility (plugin-descriptor-compatibility-report descriptor)))
       (is (getf compatibility :ok))
-      (is (equal (plugin-descriptor-required-service-injections descriptor)
-                 (getf compatibility :required-service-injections)))
-      (is (equal (plugin-descriptor-optional-service-injections descriptor)
-                 (getf compatibility :optional-service-injections)))))
-  ;; Existing manifests without service injections remain loadable and keep
-  ;; depends-on behavior unchanged.
-  (let ((legacy
+      (is (equal (plugin-descriptor-required-services descriptor)
+                 (getf compatibility :required-services)))
+      (is (equal (plugin-descriptor-optional-services descriptor)
+                 (getf compatibility :optional-services)))))
+  ;; Manifests without service declarations remain loadable.
+  (let ((plain
           (%service-injection-load-manifest
-           "(:id :legacy :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :manifest-version 1 :depends-on (:core))")))
-    (is (null (plugin-descriptor-required-service-injections legacy)))
-    (is (null (plugin-descriptor-optional-service-injections legacy)))
-    (is (equal '(:core) (plugin-descriptor-depends-on legacy)))))
+           "(:id :plain :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :manifest-version 2 :dependencies (:required (:core) :optional nil))")))
+    (is (null (plugin-descriptor-required-services plain)))
+    (is (null (plugin-descriptor-optional-services plain)))
+    (is (equal '(:core) (plugin-descriptor-required-dependencies plain)))))
 
 (test plugin-descriptor-service-injections-validation
   (%service-injection-signals-manifest
-   "(:id :x :system \"s\" :factory \"f\" :required-service-injections (:a :a))"
+   "(:id :x :system \"s\" :factory \"f\" :consumes (:services (:a :a)))"
    "Duplicate service injection")
   (%service-injection-signals-manifest
-   "(:id :x :system \"s\" :factory \"f\" :required-service-injections (:a) :optional-service-injections (:a))"
+   "(:id :x :system \"s\" :factory \"f\" :consumes (:services ((:id :a :required t) (:id :a :required nil))))"
    "both required and optional")
   (%service-injection-signals-manifest
-   "(:id :x :system \"s\" :factory \"f\" :service-contracts ((:id :own :version \"1.0\")) :required-service-injections (:own))"
+   "(:id :x :system \"s\" :factory \"f\" :provides (:services ((:id :own :version \"1.0\"))) :consumes (:services (:own)))"
    "cannot also be injected")
   (%service-injection-signals-manifest
-   "(:id :x :system \"s\" :factory \"f\" :required-service-injections ((:id :a :contract-version \"bad\")))"
+   "(:id :x :system \"s\" :factory \"f\" :consumes (:services ((:id :a :contract-version \"bad\"))))"
    "dotted numeric string")
   (%service-injection-signals-manifest
-   "(:id :x :system \"s\" :factory \"f\" :required-service-injections ((:id :a :unknown t)))"
+   "(:id :x :system \"s\" :factory \"f\" :consumes (:services ((:id :a :unknown t))))"
    "Unknown key")
   (signals invalid-plugin-descriptor
     (make-plugin-descriptor
      :id :x :system "s" :factory "f"
-     :required-service-injections '(:svc)
-     :optional-service-injections '(:svc))))
+     :required-services '(:svc)
+     :optional-services '(:svc))))
 
 (test management-plugin-install-system-preserves-service-injections
   (m24-with-temp-dir (directory)
@@ -174,44 +174,46 @@
               :system "ailh-plugin-hello"
               :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
               :description "Service injection test"
-              :required-service-injections
+              :required-services
               '((:id :prompt-registry :contract-version "1.0"))
-              :optional-service-injections '(:diagnostics))))
+              :optional-services '(:diagnostics))))
       (is (eq :svc-plugin (plugin-descriptor-id descriptor)))
       (is (equal '((:id :prompt-registry :contract-version "1.0"))
-                 (plugin-descriptor-required-service-injections descriptor)))
+                 (plugin-descriptor-required-services descriptor)))
       (is (equal '((:id :diagnostics :contract-version "1.0"))
-                 (plugin-descriptor-optional-service-injections descriptor))))))
+                 (plugin-descriptor-optional-services descriptor))))))
 
 ;;; service-driven activation
 
 (defclass service-activation-test-plugin (plugin)
   ((events :initarg :events :initform nil :reader service-activation-plugin-events)
-   (provided-services :initarg :provided-services :initform nil
-                      :reader service-activation-plugin-provided-services)
+   (published-services :initarg :published-services :initform nil
+                       :reader service-activation-plugin-published-services)
    (fail-on :initarg :fail-on :initform nil :reader service-activation-plugin-fail-on)
-   (start-attempts :initform 0 :accessor service-activation-plugin-start-attempts)
+   (start-attempts :initform 0 :accessor service-activation-plugin-activate-attempts)
    (stop-attempts :initform 0 :accessor service-activation-plugin-stop-attempts)
    (scope-resource-disposed-p :initform nil
                       :accessor service-activation-plugin-effect-disposed-p)))
 
 (defun make-service-activation-plugin
-    (id &key depends-on required-service-injections optional-service-injections
-                provided-services service-contracts events fail-on
+    (id &key required-dependencies required-services optional-services
+                provided-services (published-services provided-services
+                                                     published-services-supplied-p)
+                events fail-on
                 (version "0.2.0"))
+  (declare (ignore published-services-supplied-p))
   (make-instance 'service-activation-test-plugin
                  :id id
                  :version version
-                 :depends-on depends-on
-                 :required-service-injections required-service-injections
-                 :optional-service-injections optional-service-injections
-                 :service-contracts
-                 (or service-contracts
-                     (loop for service in provided-services
-                           collect (list :id (getf service :id)
-                                         :version (getf service :contract-version
-                                                        "1.0"))))
-                 :provided-services provided-services
+                 :required-dependencies required-dependencies
+                 :required-services required-services
+                 :optional-services optional-services
+                 :provided-services
+                 (loop for service in provided-services
+                       collect (list :id (getf service :id)
+                                     :version (getf service :contract-version
+                                                    "1.0")))
+                 :published-services published-services
                  :events events
                  :fail-on fail-on))
 
@@ -227,14 +229,14 @@
     (error "Synthetic initialize failure for ~S." (plugin-id plugin)))
   plugin)
 
-(defmethod plugin-start ((plugin service-activation-test-plugin) context)
-  (incf (service-activation-plugin-start-attempts plugin))
+(defmethod plugin-activate ((plugin service-activation-test-plugin) context)
+  (incf (service-activation-plugin-activate-attempts plugin))
   (setf (service-activation-plugin-effect-disposed-p plugin) nil)
   (plugin-register-resource
    (lambda ()
      (setf (service-activation-plugin-effect-disposed-p plugin) t))
    :description "service activation test effect")
-  (dolist (service (service-activation-plugin-provided-services plugin))
+  (dolist (service (service-activation-plugin-published-services plugin))
     (plugin-provide-service (getf service :id)
                             :value (getf service :value)
                             :contract-version (getf service :contract-version "1.0")))
@@ -262,7 +264,7 @@
          (consumer (make-service-activation-plugin
                     :consumer
                     :events events
-                    :required-service-injections '(:demo/service))))
+                    :required-services '(:demo/service))))
     (event-bus-register
      (kernel-event-bus kernel) :kernel/service-available
      (lambda (event-context)
@@ -276,8 +278,8 @@
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
     (is (eq kernel (kernel-start kernel)))
-    (is (eq :started (plugin-status provider)))
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state provider)))
+    (is (eq :activated (plugin-state consumer)))
     (is (eq :demo (service-registry-resolve
                    (kernel-service-registry kernel) :demo/service)))
     (is (equal '(:provider :consumer)
@@ -293,8 +295,8 @@
                      (eq :provider (getf data :owner))))
               available-events))
     (kernel-stop kernel)
-    (is (eq :stopped (plugin-status provider)))
-    (is (eq :stopped (plugin-status consumer)))
+    (is (eq :stopped (plugin-state provider)))
+    (is (eq :stopped (plugin-state consumer)))
     (is (some (lambda (data)
                 (and (eq :demo/service (getf data :service-id))
                      (string= "1.0" (getf data :contract-version))))
@@ -309,25 +311,25 @@
          (required (make-service-activation-plugin
                     :required
                     :events events
-                    :required-service-injections '(:late/service)))
+                    :required-services '(:late/service)))
          (optional (make-service-activation-plugin
                     :optional
                     :events events
-                    :optional-service-injections '(:optional/service))))
+                    :optional-services '(:optional/service))))
     (kernel-register-plugin kernel required)
     (kernel-register-plugin kernel optional)
     (kernel-start kernel)
     (is (kernel-running-p kernel))
-    (is (eq :waiting (plugin-status required)))
-    (is (eq :degraded (plugin-status optional)))
-    (is (zerop (service-activation-plugin-start-attempts required)))
-    (is (= 1 (service-activation-plugin-start-attempts optional)))
+    (is (eq :resolved (plugin-state required)))
+    (is (eq :activated (plugin-state optional)))
+    (is (zerop (service-activation-plugin-activate-attempts required)))
+    (is (= 1 (service-activation-plugin-activate-attempts optional)))
     (is (equal '(:optional)
                (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (equal '((:optional . :initialize) (:optional . :start))
                (coerce events 'list)))
     (let* ((waiting-event
-             (find :waiting (recording-observer-events observer)
+             (find :activation-blocked (recording-observer-events observer)
                    :key #'lifecycle-event-type))
            (degraded-event
              (find :degraded (recording-observer-events observer)
@@ -355,14 +357,14 @@
       (kernel-register-plugin kernel late-provider)
       (kernel-register-plugin kernel optional-provider)
       (is (eq late-provider (kernel-start-plugin kernel :late-provider)))
-      (is (eq :started (plugin-status late-provider)))
-      (is (eq :started (plugin-status required)))
+      (is (eq :activated (plugin-state late-provider)))
+      (is (eq :activated (plugin-state required)))
       (is (equal '(:optional :late-provider :required)
                  (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
       (is (equal '((:required . :initialize) (:required . :start))
                  (coerce (subseq events 2) 'list)))
       (kernel-start-plugin kernel :optional-provider)
-      (is (eq :started (plugin-status optional)))
+      (is (eq :activated (plugin-state optional)))
       (is (not (null (find :recovered (recording-observer-events observer)
                            :key #'lifecycle-event-type)))))))
 
@@ -373,25 +375,25 @@
                     :provided-services '((:id :removable/service :value :value))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:removable/service))))
+                    :required-services '(:removable/service))))
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
     (kernel-start kernel)
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state consumer)))
     (is (not (service-activation-plugin-effect-disposed-p consumer)))
     (is (eq provider (kernel-stop-plugin kernel :provider)))
-    (is (eq :stopped (plugin-status provider)))
-    (is (eq :waiting (plugin-status consumer)))
+    (is (eq :stopped (plugin-state provider)))
+    (is (eq :resolved (plugin-state consumer)))
     (is (service-activation-plugin-effect-disposed-p consumer))
     (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (eq provider (kernel-start-plugin kernel :provider)))
-    (is (eq :started (plugin-status provider)))
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state provider)))
+    (is (eq :activated (plugin-state consumer)))
     (is (not (service-activation-plugin-effect-disposed-p consumer)))
     (is (not (null (service-registry-unregister
                     (kernel-service-registry kernel) :removable/service))))
-    (is (eq :waiting (plugin-status consumer)))
-    (is (eq :started (plugin-status provider)))
+    (is (eq :resolved (plugin-state consumer)))
+    (is (eq :activated (plugin-state provider)))
     (is (service-activation-plugin-effect-disposed-p consumer))))
 
 (test optional-service-removal-degrades-without-stopping
@@ -402,20 +404,20 @@
                     :provided-services '((:id :optional/service :value :optional))))
          (consumer (make-service-activation-plugin
                     :optional-consumer
-                    :optional-service-injections '(:optional/service))))
+                    :optional-services '(:optional/service))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state consumer)))
     (kernel-stop-plugin kernel :optional-provider)
-    (is (eq :stopped (plugin-status provider)))
-    (is (eq :degraded (plugin-status consumer)))
+    (is (eq :stopped (plugin-state provider)))
+    (is (eq :activated (plugin-state consumer)))
     (is (= 0 (service-activation-plugin-stop-attempts consumer)))
     (is (not (null (kernel-find-plugin kernel :optional-consumer))))
     (is (equal '(:optional-consumer)
                (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (kernel-start-plugin kernel :optional-provider)
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state consumer)))
     (is (not (null (find :recovered (recording-observer-events observer)
                          :key #'lifecycle-event-type))))))
 
@@ -442,8 +444,8 @@
                    (plugin-service-conflict-provider-ids condition)))
         (is (stringp (plugin-service-conflict-reason condition)))))
     (is (eq :created (kernel-state kernel)))
-    (is (eq :registered (plugin-status first)))
-    (is (eq :registered (plugin-status second)))
+    (is (eq :registered (plugin-state first)))
+    (is (eq :registered (plugin-state second)))
     (is (null (coerce events 'list))))
 
   (let* ((events (make-event-log))
@@ -451,12 +453,12 @@
          (alpha (make-service-activation-plugin
                  :alpha
                  :events events
-                 :required-service-injections '(:svc/beta)
+                 :required-services '(:svc/beta)
                  :provided-services '((:id :svc/alpha :value :alpha))))
          (beta (make-service-activation-plugin
                 :beta
                 :events events
-                :required-service-injections '(:svc/alpha)
+                :required-services '(:svc/alpha)
                 :provided-services '((:id :svc/beta :value :beta)))))
     (kernel-register-plugin kernel alpha)
     (kernel-register-plugin kernel beta)
@@ -472,8 +474,8 @@
           (is (member :svc/alpha service-ids))
           (is (member :svc/beta service-ids)))))
     (is (eq :created (kernel-state kernel)))
-    (is (eq :registered (plugin-status alpha)))
-    (is (eq :registered (plugin-status beta)))
+    (is (eq :registered (plugin-state alpha)))
+    (is (eq :registered (plugin-state beta)))
     (is (null (coerce events 'list))))
 
   (let* ((kernel (make-kernel))
@@ -482,18 +484,18 @@
     (kernel-start kernel)
     (let ((alpha (make-service-activation-plugin
                   :alpha
-                  :required-service-injections '(:svc/beta)
+                  :required-services '(:svc/beta)
                   :provided-services '((:id :svc/alpha :value :alpha))))
           (beta (make-service-activation-plugin
                  :beta
-                 :required-service-injections '(:svc/alpha)
+                 :required-services '(:svc/alpha)
                  :provided-services '((:id :svc/beta :value :beta)))))
       (kernel-register-plugin kernel alpha)
       (kernel-register-plugin kernel beta)
       (signals plugin-service-cycle
         (kernel-start-plugin kernel :alpha))
-      (is (eq :registered (plugin-status alpha)))
-      (is (eq :registered (plugin-status beta))))))
+      (is (eq :registered (plugin-state alpha)))
+      (is (eq :registered (plugin-state beta))))))
 
 (test service-contract-version-compatibility-controls-activation
   (let* ((kernel (make-kernel))
@@ -504,25 +506,25 @@
                        :value :versioned))))
          (compatible (make-service-activation-plugin
                       :compatible
-                      :required-service-injections
+                      :required-services
                       '((:id :versioned/service :contract-version "1.0"))))
          (too-new (make-service-activation-plugin
                    :too-new
-                   :required-service-injections
+                   :required-services
                    '((:id :versioned/service :contract-version "1.3"))))
          (wrong-major (make-service-activation-plugin
                        :wrong-major
-                       :required-service-injections
+                       :required-services
                        '((:id :versioned/service :contract-version "2.0")))))
     (kernel-register-plugin kernel compatible)
     (kernel-register-plugin kernel too-new)
     (kernel-register-plugin kernel wrong-major)
     (kernel-register-plugin kernel provider)
     (kernel-start kernel)
-    (is (eq :started (plugin-status compatible)))
-    (is (eq :waiting (plugin-status too-new)))
-    (is (eq :waiting (plugin-status wrong-major)))
-    (is (eq :started (plugin-status provider)))))
+    (is (eq :activated (plugin-state compatible)))
+    (is (eq :resolved (plugin-state too-new)))
+    (is (eq :resolved (plugin-state wrong-major)))
+    (is (eq :activated (plugin-state provider)))))
 
 (test service-start-failure-rolls-back-and-does-not-leak-effects
   (let* ((kernel (make-kernel))
@@ -531,15 +533,15 @@
                     :provided-services '((:id :provider/service :value :provider))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:provider/service)
+                    :required-services '(:provider/service)
                     :provided-services '((:id :consumer/service :value :consumer))
                     :fail-on :start)))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (signals error (kernel-start kernel))
     (is (eq :stopped (kernel-state kernel)))
-    (is (eq :stopped (plugin-status provider)))
-    (is (eq :failed (plugin-status consumer)))
+    (is (eq :stopped (plugin-state provider)))
+    (is (eq :failed (plugin-state consumer)))
     (is (service-activation-plugin-effect-disposed-p provider))
     (is (service-activation-plugin-effect-disposed-p consumer))
     (is (null (service-registry-find
@@ -556,14 +558,14 @@
                     :fail-on :stop))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:restore/service))))
+                    :required-services '(:restore/service))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
     (signals error (kernel-stop-plugin kernel :provider))
     (is (kernel-running-p kernel))
-    (is (eq :started (plugin-status provider)))
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state provider)))
+    (is (eq :activated (plugin-state consumer)))
     (is (not (service-activation-plugin-effect-disposed-p consumer)))
     (is (eq :restore (service-registry-resolve
                       (kernel-service-registry kernel) :restore/service)))
@@ -577,14 +579,14 @@
                     :provided-services '((:id :unload/service :value :unload))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:unload/service))))
+                    :required-services '(:unload/service))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
     (is (eq provider (kernel-unload-plugin kernel :provider)))
-    (is (eq :unregistered (plugin-status provider)))
+    (is (eq :unloaded (plugin-state provider)))
     (is (null (kernel-find-plugin kernel :provider)))
-    (is (eq :waiting (plugin-status consumer)))
+    (is (eq :resolved (plugin-state consumer)))
     (is (service-activation-plugin-effect-disposed-p consumer))
     (is (null (service-registry-find
                (kernel-service-registry kernel) :unload/service)))
@@ -601,7 +603,7 @@
                         '((:id :replace/service :value :old))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:replace/service)))
+                    :required-services '(:replace/service)))
          (new-provider (make-service-activation-plugin
                         :provider
                         :provided-services
@@ -617,10 +619,10 @@
     (is (eq :old (service-registry-resolve
                   (kernel-service-registry kernel) :replace/service)))
     (is (eq new-provider (kernel-replace-plugin kernel :provider new-provider)))
-    (is (eq :started (plugin-status new-provider)))
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state new-provider)))
+    (is (eq :activated (plugin-state consumer)))
     (is (= 1 (service-activation-plugin-stop-attempts consumer)))
-    (is (= 2 (service-activation-plugin-start-attempts consumer)))
+    (is (= 2 (service-activation-plugin-activate-attempts consumer)))
     (is (eq :new (service-registry-resolve
                   (kernel-service-registry kernel) :replace/service)))
     (is (equal '(:provider :consumer)
@@ -652,7 +654,7 @@
                         '((:id :rebind/service :value :old))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:rebind/service)))
+                    :required-services '(:rebind/service)))
          (broken (make-service-activation-plugin :provider)))
     (kernel-register-plugin kernel old-provider)
     (kernel-register-plugin kernel consumer)
@@ -672,12 +674,12 @@
           (is (equal '(:consumer)
                      (plugin-service-rebind-error-consumer-ids cause)))
           (is (stringp (plugin-service-rebind-error-reason cause))))))
-    (is (eq :failed (plugin-status broken)))
+    (is (eq :failed (plugin-state broken)))
     (is (eq old-provider (kernel-find-plugin kernel :provider)))
-    (is (eq :started (plugin-status old-provider)))
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state old-provider)))
+    (is (eq :activated (plugin-state consumer)))
     (is (= 1 (service-activation-plugin-stop-attempts consumer)))
-    (is (= 2 (service-activation-plugin-start-attempts consumer)))
+    (is (= 2 (service-activation-plugin-activate-attempts consumer)))
     (is (eq :old (service-registry-resolve
                   (kernel-service-registry kernel) :rebind/service)))
     (is (equal '(:provider :consumer)
@@ -698,7 +700,7 @@
                         '((:id :upgrade/service :value :old))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:upgrade/service)))
+                    :required-services '(:upgrade/service)))
          (new-provider (make-service-activation-plugin
                         :provider
                         :version "0.3.0"
@@ -714,10 +716,10 @@
     (kernel-start kernel)
     (is (eq new-provider
             (kernel-upgrade-plugin kernel :provider new-provider)))
-    (is (eq :started (plugin-status new-provider)))
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state new-provider)))
+    (is (eq :activated (plugin-state consumer)))
     (is (= 1 (service-activation-plugin-stop-attempts consumer)))
-    (is (= 2 (service-activation-plugin-start-attempts consumer)))
+    (is (= 2 (service-activation-plugin-activate-attempts consumer)))
     (is (eq :new (service-registry-resolve
                   (kernel-service-registry kernel) :upgrade/service)))
     (is (eq :upgrade/service (getf (first rebound-events) :service-id)))
@@ -731,7 +733,7 @@
                         '((:id :upgrade/service :value :old))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:upgrade/service)))
+                    :required-services '(:upgrade/service)))
          (broken (make-service-activation-plugin
                   :provider
                   :version "0.3.0")))
@@ -746,8 +748,8 @@
         (is (typep (plugin-transaction-error-cause condition)
                    'plugin-service-rebind-error))))
     (is (eq old-provider (kernel-find-plugin kernel :provider)))
-    (is (eq :started (plugin-status old-provider)))
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state old-provider)))
+    (is (eq :activated (plugin-state consumer)))
     (is (eq :old (service-registry-resolve
                   (kernel-service-registry kernel) :upgrade/service)))))
 
@@ -755,14 +757,14 @@
   (let* ((kernel (make-kernel))
          (required (make-service-activation-plugin
                     :required
-                    :required-service-injections
+                    :required-services
                     '((:id :late/service :contract-version "1.0"))))
          (optional (make-service-activation-plugin
                     :optional
-                    :optional-service-injections '(:optional/service)))
+                    :optional-services '(:optional/service)))
          (incompatible-consumer (make-service-activation-plugin
                                  :incompatible-consumer
-                                 :required-service-injections
+                                 :required-services
                                  '((:id :incompatible/service
                     :contract-version "1.0"))))
          (incompatible-provider (make-service-activation-plugin
@@ -776,9 +778,9 @@
     (kernel-register-plugin kernel incompatible-consumer)
     (kernel-register-plugin kernel incompatible-provider)
     (kernel-start kernel)
-    (is (eq :waiting (plugin-status required)))
-    (is (eq :degraded (plugin-status optional)))
-    (is (eq :waiting (plugin-status incompatible-consumer)))
+    (is (eq :resolved (plugin-state required)))
+    (is (eq :activated (plugin-state optional)))
+    (is (eq :resolved (plugin-state incompatible-consumer)))
     (let* ((snapshot (make-kernel-snapshot kernel))
            (required-info (find :required (kernel-snapshot-plugins snapshot)
                                 :key #'plugin-info-id))
@@ -837,7 +839,7 @@
       (is (member :optional (getf health :degraded-plugins)))
       (is (not (member :required (getf health :degraded-plugins))))
       (is (eq :degraded (getf required-entry :health)))
-      (is (eq :waiting (getf required-entry :status)))
+      (is (eq :resolved (getf required-entry :status)))
       (is (not (null (getf required-entry :waiting-reasons))))
       (is (not (null (getf required-entry :service-providers))))
       (is (eq :degraded (getf optional-entry :health)))
@@ -849,7 +851,7 @@
                     :provided-services '((:id :pending/service :value :pending))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:pending/service))))
+                    :required-services '(:pending/service))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (let* ((info (find :consumer
@@ -863,10 +865,11 @@
   (let* ((kernel (make-kernel))
          (provider (make-service-activation-plugin
                     :provider
-                    :service-contracts '((:id :ghost/service :version "1.0"))))
+                    :provided-services '((:id :ghost/service :version "1.0"))
+                    :published-services nil))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections '(:ghost/service))))
+                    :required-services '(:ghost/service))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
@@ -876,7 +879,7 @@
            (reason (first (plugin-info-waiting-reasons info))))
       (is (eq :service-not-registered (getf reason :reason)))
       (is (eq :provider (getf reason :provider-id)))
-      (is (eq :started (getf reason :provider-status))))))
+      (is (eq :activated (getf reason :provider-status))))))
 
 (test management-why-and-doctor-explain-waiting-plugin
   (m24-with-temp-dir (directory)
@@ -885,21 +888,21 @@
            (seed (make-service-activation-plugin :seed))
            (waiting (make-service-activation-plugin
                      :waiting-plugin
-                     :required-service-injections '(:missing/service))))
+                     :required-services '(:missing/service))))
       (plugin-install-system store
                              :id :waiting-plugin
                              :system "ailh-plugin-hello"
                              :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
                              :description "Waiting plugin diagnostic test"
-                             :required-service-injections '(:missing/service))
+                             :required-services '(:missing/service))
       (kernel-register-plugin kernel seed)
       (kernel-register-plugin kernel waiting)
       (kernel-start kernel)
-      (is (eq :waiting (plugin-status waiting)))
+      (is (eq :resolved (plugin-state waiting)))
       (let* ((why (plugin-why store :waiting-plugin :kernel kernel))
              (issue (find :waiting-for-services (getf why :issues)
                           :key (lambda (entry) (getf entry :issue)))))
-        (is (eq :waiting (getf why :status)))
+        (is (eq :resolved (getf why :status)))
         (is (not (null (getf why :waiting-reasons))))
         (is (not (null (getf why :service-providers))))
         (is (not (null issue)))
@@ -931,13 +934,13 @@
                   :accessor service-caching-consumer-stop-attempts)))
 
 (defun make-service-caching-consumer-plugin (id service-id &key events optional-p)
-  "Create a consumer that resolves and caches SERVICE-ID during plugin-start."
+  "Create a consumer that resolves and caches SERVICE-ID during plugin-activate."
   (make-instance 'service-caching-consumer-plugin
                  :id id
                  :version "0.2.0"
-                 :required-service-injections
+                 :required-services
                  (unless optional-p (list service-id))
-                 :optional-service-injections
+                 :optional-services
                  (when optional-p (list service-id))
                  :service-id service-id
                  :optional-p optional-p
@@ -953,7 +956,7 @@
   (%service-caching-consumer-record plugin :initialize)
   plugin)
 
-(defmethod plugin-start ((plugin service-caching-consumer-plugin) context)
+(defmethod plugin-activate ((plugin service-caching-consumer-plugin) context)
   (incf (service-caching-consumer-start-attempts plugin))
   (setf (service-caching-consumer-cached-value plugin)
         (plugin-resolve-service
@@ -1002,7 +1005,7 @@
       (is (null (service-handle-provider-id handle))))
     (let ((handle (plugin-service-handle kernel :consumer :handled/service)))
       (kernel-start kernel)
-      (is (eq :started (plugin-status consumer)))
+      (is (eq :activated (plugin-state consumer)))
       (is (eq :old (service-caching-consumer-cached-value consumer)))
       (is (service-handle-available-p handle))
       (is (eq :provider (service-handle-provider-id handle)))
@@ -1012,8 +1015,8 @@
              (resolution-count (getf report :resolution-count))
              (event-count (length events)))
         (is (eq new-provider (kernel-replace-plugin kernel :provider new-provider)))
-        (is (eq :started (plugin-status new-provider)))
-        (is (eq :started (plugin-status consumer)))
+        (is (eq :activated (plugin-state new-provider)))
+        (is (eq :activated (plugin-state consumer)))
         (is (= 2 (service-caching-consumer-start-attempts consumer)))
         (is (= 1 (service-caching-consumer-stop-attempts consumer)))
         (is (eq :new (service-caching-consumer-cached-value consumer)))
@@ -1046,19 +1049,19 @@
     (kernel-register-plugin kernel old-provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state consumer)))
     (is (eq :old (service-caching-consumer-cached-value consumer)))
     (let ((handle (plugin-service-handle kernel :consumer :optional/behavior)))
       (is (not (service-handle-required-p handle)))
       (is (service-handle-available-p handle)))
     (is (eq missing-provider
             (kernel-replace-plugin kernel :provider missing-provider)))
-    (is (eq :degraded (plugin-status consumer)))
+    (is (eq :activated (plugin-state consumer)))
     (is (null (service-caching-consumer-cached-value consumer)))
     (is (= 2 (service-caching-consumer-start-attempts consumer)))
     (is (eq restoring-provider
             (kernel-replace-plugin kernel :provider restoring-provider)))
-    (is (eq :started (plugin-status consumer)))
+    (is (eq :activated (plugin-state consumer)))
     (is (eq :restored (service-caching-consumer-cached-value consumer)))
     (is (= 3 (service-caching-consumer-start-attempts consumer)))
     (let ((handle (plugin-service-handle kernel :consumer :optional/behavior)))

@@ -71,11 +71,10 @@ context, and owns cleanup/health/diagnostics."))
                  :id id
                  :name "Core model gateway plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :gateway gateway
                  :provider-registry provider-registry
-                 :service-contracts
+                 :provided-services
                  (list (list :id :model-gateway
                              :version +model-gateway-service-contract-version+)
                        (list :id :provider-registry
@@ -108,7 +107,7 @@ context, and owns cleanup/health/diagnostics."))
   (declare (ignore context))
   plugin)
 
-(defmethod plugin-start ((plugin model-gateway-core-plugin) context)
+(defmethod plugin-activate ((plugin model-gateway-core-plugin) context)
   (let* ((supplied-registry
            (or (model-gateway-plugin-provider-registry plugin)
                (let ((existing
@@ -186,7 +185,7 @@ context, and owns cleanup/health/diagnostics."))
           (%model-gateway-plugin-created-provider-registry-p plugin) nil))
   plugin)
 
-(defmethod plugin-dispose ((plugin model-gateway-core-plugin) context)
+(defmethod plugin-unload ((plugin model-gateway-core-plugin) context)
   (declare (ignore context))
   (setf (model-gateway-plugin-gateway plugin) nil
         (model-gateway-plugin-provider-registry plugin) nil)

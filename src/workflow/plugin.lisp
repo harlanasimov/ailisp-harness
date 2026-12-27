@@ -205,14 +205,13 @@ scope-owned cleanup, and reports descriptor counts in diagnostics."))
                  :id id
                  :name "Core workflow registry plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :registry registry
                  :config
                  (when workflow-directories-supplied-p
                    (list :workflow-directories
                          (copy-tree workflow-directories)))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :workflow-registry
                              :version
                              +workflow-registry-service-contract-version+))))
@@ -221,7 +220,7 @@ scope-owned cleanup, and reports descriptor counts in diagnostics."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin workflow-registry-core-plugin) context)
+(defmethod plugin-activate ((plugin workflow-registry-core-plugin) context)
   (let* ((directories (or (plugin-config-value plugin :workflow-directories)
                           '()))
          (registry (or (workflow-registry-plugin-registry plugin)
@@ -271,7 +270,7 @@ scope-owned cleanup, and reports descriptor counts in diagnostics."))
           (%workflow-registry-plugin-created-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin workflow-registry-core-plugin) context)
+(defmethod plugin-unload ((plugin workflow-registry-core-plugin) context)
   (declare (ignore context))
   (setf (workflow-registry-plugin-registry plugin) nil
         (%workflow-registry-plugin-created-p plugin) nil)

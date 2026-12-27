@@ -8,7 +8,7 @@
     (is (eq :hello (plugin-info-id info)))
     (is (string= "Hello Plugin" (plugin-info-name info)))
     (is (string= "1.0.0" (plugin-info-version info)))
-    (is (eq :new (plugin-info-status info)))
+    (is (eq :discovered (plugin-info-status info)))
     (is (equal '(:greeting "Hi" :recipient "AILisp Harness" :punctuation "!")
                (plugin-info-config info)))
     (is (eq 'hello-plugin (plugin-info-class-name info)))
@@ -19,18 +19,18 @@
 (test plugin-info-is-detached
   (let* ((plugin (make-recording-plugin :alpha))
          (info (make-plugin-info plugin)))
-    (is (eq :new (plugin-info-status info)))
+    (is (eq :discovered (plugin-info-status info)))
     (kernel-register-plugin (make-kernel) plugin)
-    (is (eq :registered (plugin-status plugin)))
-    (is (eq :new (plugin-info-status info)))))
+    (is (eq :registered (plugin-state plugin)))
+    (is (eq :discovered (plugin-info-status info)))))
 
 (test plugin-info-includes-dependency-metadata
   (let* ((plugin
            (make-recording-plugin
             :consumer
-            :depends-on '(:provider)
+            :required-dependencies '(:provider)
             :optional-dependencies '(:optional)
-            :version-requirements '((:id :provider :min-version "1.0.0"))))
+            :dependency-requirements '((:id :provider :min-version "1.0.0"))))
          (info (make-plugin-info plugin)))
     (is (equal '(:provider) (plugin-info-dependencies info)))
     (is (equal '(:optional) (plugin-info-optional-dependencies info)))
@@ -43,7 +43,7 @@
                                 :trace-id "trace-snapshot"))
          (kernel (make-kernel :context context))
          (provider (make-recording-plugin :provider))
-         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+         (consumer (make-recording-plugin :consumer :required-dependencies '(:provider))))
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
     (let ((created (make-kernel-snapshot kernel)))
@@ -63,7 +63,7 @@
         (is (eq :running (kernel-snapshot-state running)))
         (is (equal '(:provider :consumer)
                    (kernel-snapshot-start-order running)))
-        (is (equal '(:started :started)
+        (is (equal '(:activated :activated)
                    (mapcar #'plugin-info-status
                            (kernel-snapshot-plugins running))))))))
 

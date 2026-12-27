@@ -94,8 +94,7 @@ or rollback. Per-server failures remain isolated in diagnostics."))
                  :id id
                  :name "Core MCP integration plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :manager manager
                  :http-transport http-transport
                  :prompt-registry prompt-registry
@@ -104,10 +103,10 @@ or rollback. Per-server failures remain isolated in diagnostics."))
                  :config
                  (list :servers (if servers-supplied-p servers nil)
                        :start-p (if start-p-supplied-p start-p t))
-                 :required-service-injections
+                 :required-services
                  '((:id :tool-registry :contract-version "1.0")
                    (:id :tool-executor :contract-version "1.0"))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :mcp-manager
                              :version
                              +mcp-manager-service-contract-version+))))
@@ -116,7 +115,7 @@ or rollback. Per-server failures remain isolated in diagnostics."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin mcp-core-plugin) context)
+(defmethod plugin-activate ((plugin mcp-core-plugin) context)
   (let* ((registry
            (%integration-plugin-resolve-service
             context :tool-registry
@@ -196,7 +195,7 @@ or rollback. Per-server failures remain isolated in diagnostics."))
           (mcp-plugin-created-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin mcp-core-plugin) context)
+(defmethod plugin-unload ((plugin mcp-core-plugin) context)
   (declare (ignore context))
   (setf (mcp-plugin-manager plugin) nil
         (mcp-plugin-created-p plugin) nil)
@@ -240,16 +239,15 @@ permissions) on stop or rollback."))
                  :id id
                  :name "Core LSP integration plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :manager manager
                  :config
                  (list :servers (if servers-supplied-p servers nil)
                        :start-p (if start-p-supplied-p start-p t))
-                 :required-service-injections
+                 :required-services
                  '((:id :tool-registry :contract-version "1.0")
                    (:id :tool-executor :contract-version "1.0"))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :lsp-manager
                              :version
                              +lsp-manager-service-contract-version+))))
@@ -258,7 +256,7 @@ permissions) on stop or rollback."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin lsp-core-plugin) context)
+(defmethod plugin-activate ((plugin lsp-core-plugin) context)
   (let* ((registry
            (%integration-plugin-resolve-service
             context :tool-registry
@@ -327,7 +325,7 @@ permissions) on stop or rollback."))
           (lsp-plugin-created-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin lsp-core-plugin) context)
+(defmethod plugin-unload ((plugin lsp-core-plugin) context)
   (declare (ignore context))
   (setf (lsp-plugin-manager plugin) nil
         (lsp-plugin-created-p plugin) nil)

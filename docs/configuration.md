@@ -296,7 +296,8 @@ in health, doctor, and `--dump-config` output):
 - `:bootstrap/bundle-error` — invalid/unknown core bundle selection,
   unresolved bundle dependency, or bundle assembly error.
 - `:bootstrap/partial-startup` — kernel start failed/rolled back or a plugin
-  did not reach `:started`/`:degraded` while the kernel is running.
+  did not reach `:activated`, or remained blocked/degraded, while the kernel is
+  running.
 - `:bootstrap/missing-required-plugin` — required plugin dependency is absent
   rather than disabled.
 

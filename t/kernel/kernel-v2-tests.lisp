@@ -8,9 +8,9 @@
   ((on-initialize :initarg :on-initialize
                   :initform nil
                   :reader kernel-v2-plugin-on-initialize)
-   (on-start :initarg :on-start
-             :initform nil
-             :reader kernel-v2-plugin-on-start)
+   (on-activate :initarg :on-activate
+                :initform nil
+                :reader kernel-v2-plugin-on-activate)
    (on-stop :initarg :on-stop
             :initform nil
             :reader kernel-v2-plugin-on-stop)
@@ -18,14 +18,14 @@
            :initform nil
            :reader kernel-v2-plugin-events)))
 
-(defun make-kernel-v2-plugin (id &key depends-on (version "0.2.0")
-                                      on-initialize on-start on-stop events)
+(defun make-kernel-v2-plugin (id &key required-dependencies (version "0.2.0")
+                                      on-initialize on-activate on-stop events)
   (make-instance 'kernel-v2-plugin
                  :id id
                  :version version
-                 :depends-on depends-on
+                 :required-dependencies required-dependencies
                  :on-initialize on-initialize
-                 :on-start on-start
+                 :on-activate on-activate
                  :on-stop on-stop
                  :events events))
 
@@ -40,10 +40,10 @@
     (funcall (kernel-v2-plugin-on-initialize plugin) plugin context))
   plugin)
 
-(defmethod plugin-start ((plugin kernel-v2-plugin) context)
+(defmethod plugin-activate ((plugin kernel-v2-plugin) context)
   (kernel-v2-record-plugin-event plugin :start)
-  (when (kernel-v2-plugin-on-start plugin)
-    (funcall (kernel-v2-plugin-on-start plugin) plugin context))
+  (when (kernel-v2-plugin-on-activate plugin)
+    (funcall (kernel-v2-plugin-on-activate plugin) plugin context))
   plugin)
 
 (defmethod plugin-stop ((plugin kernel-v2-plugin) context)
@@ -989,7 +989,7 @@
          (plugin
            (make-kernel-v2-plugin
             :contrib
-            :on-start
+            :on-activate
             (lambda (plugin context)
               (declare (ignore plugin context))
               (is (eq kernel (current-kernel)))
@@ -1017,7 +1017,7 @@
               (push :stopped log)))))
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
-    (is (eq :started (plugin-status plugin)))
+    (is (eq :activated (plugin-state plugin)))
     (is (= 42 (service-registry-resolve (kernel-service-registry kernel) :answer)))
     (is (equal '(:pong)
                (event-context-results (kernel-dispatch-event kernel :ping))))
@@ -1027,7 +1027,7 @@
       (is (not (null found-p)))
       (is (eq :plugin-tool (tool-definition-id tool))))
     (kernel-stop kernel)
-    (is (eq :stopped (plugin-status plugin)))
+    (is (eq :stopped (plugin-state plugin)))
     (is (member :effect log))
     (is (eq :stopped (kernel-state kernel)))
     (is (null (kernel-plugin-scope kernel :contrib)))
@@ -1043,7 +1043,7 @@
          (plugin
            (make-kernel-v2-plugin
             :bad
-            :on-start
+            :on-activate
             (lambda (plugin context)
               (declare (ignore plugin context))
               (plugin-register-resource (lambda () (setf effect-ran t)))
@@ -1056,7 +1056,7 @@
     (kernel-register-plugin kernel plugin)
     (signals simple-error (kernel-start kernel))
     (is (not (null effect-ran)))
-    (is (eq :failed (plugin-status plugin)))
+    (is (eq :failed (plugin-state plugin)))
     (is (eq :stopped (kernel-state kernel)))
     (is (null (kernel-plugin-scope kernel :bad)))
     (is (null (service-registry-find (kernel-service-registry kernel) :bad-svc)))
@@ -1074,7 +1074,7 @@
     (kernel-register-plugin kernel plugin)
     (signals simple-error (kernel-start kernel))
     (is (not (null effect-ran)))
-    (is (eq :failed (plugin-status plugin)))
+    (is (eq :failed (plugin-state plugin)))
     (is (null (kernel-plugin-scope kernel :bad-init)))))
 
 (test m14-effect-fibers-own-registration-effects
@@ -1132,7 +1132,7 @@
          (plugin
            (make-kernel-v2-plugin
             :fiber-owner
-            :on-start
+            :on-activate
             (lambda (plugin context)
               (declare (ignore plugin))
               (let ((fiber (current-resource-owner)))
@@ -1236,7 +1236,7 @@
          (plugin
            (make-kernel-v2-plugin
             :local-owner
-            :on-start
+            :on-activate
             (lambda (plugin context)
               (declare (ignore plugin context))
               (provider-registry-register provider-registry provider)
@@ -1293,7 +1293,7 @@
          (old
            (make-kernel-v2-plugin
             :owner
-            :on-start
+            :on-activate
             (lambda (plugin context)
               (declare (ignore plugin context))
               (plugin-register-resource
@@ -1303,7 +1303,7 @@
          (new
            (make-kernel-v2-plugin
             :owner
-            :on-start
+            :on-activate
             (lambda (plugin context)
               (declare (ignore plugin context))
               (plugin-register-resource
@@ -1361,7 +1361,7 @@
     (let ((plugin
             (make-kernel-v2-plugin
              :svc
-             :on-start
+             :on-activate
              (lambda (plugin context)
                (declare (ignore plugin context))
                (plugin-register-resource (lambda () (push :disposed log)))
@@ -1375,7 +1375,7 @@
       (is (eq :ok (service-registry-resolve (kernel-service-registry kernel) :svc)))
       (is (= 1 (event-bus-listener-count (kernel-event-bus kernel))))
       (is (eq plugin (kernel-unload-plugin kernel :svc)))
-      (is (eq :unregistered (plugin-status plugin)))
+      (is (eq :unloaded (plugin-state plugin)))
       (is (member :disposed log))
       (is (null (service-registry-find (kernel-service-registry kernel) :svc)))
       (is (= 0 (event-bus-listener-count (kernel-event-bus kernel))))
@@ -1391,7 +1391,7 @@
          (plugin
            (make-kernel-v2-plugin
             :sticky
-            :on-start
+            :on-activate
             (lambda (plugin context)
               (declare (ignore plugin context))
               (plugin-register-resource (lambda () (push :disposed log)))
@@ -1418,7 +1418,7 @@
         (is (typep (plugin-transaction-error-cause condition) 'simple-error))
         (is (null (plugin-transaction-error-rollback-errors condition)))))
     (is (eq plugin (kernel-find-plugin kernel :sticky)))
-    (is (eq :started (plugin-status plugin)))
+    (is (eq :activated (plugin-state plugin)))
     (is (kernel-running-p kernel))
     (is (eq :kept (service-registry-resolve (kernel-service-registry kernel) :sticky)))
     (is (= 1 (event-bus-listener-count (kernel-event-bus kernel))))
@@ -1438,7 +1438,7 @@
          (old-scope nil)
          (old (make-kernel-v2-plugin
                :alpha
-               :on-start
+               :on-activate
                (lambda (plugin context)
                  (declare (ignore plugin context))
                  (setf old-scope (current-plugin-scope))
@@ -1451,7 +1451,7 @@
                                         :old)))))
          (new (make-kernel-v2-plugin
                :alpha
-               :on-start
+               :on-activate
                (lambda (plugin context)
                  (declare (ignore plugin context))
                  (push :new-start log)
@@ -1467,8 +1467,8 @@
     (is (equal '(:old)
                (event-context-results (kernel-dispatch-event kernel :ev))))
     (is (eq new (kernel-replace-plugin kernel :alpha new)))
-    (is (eq :unregistered (plugin-status old)))
-    (is (eq :started (plugin-status new)))
+    (is (eq :unloaded (plugin-state old)))
+    (is (eq :activated (plugin-state new)))
     (is (eq new (kernel-find-plugin kernel :alpha)))
     (is (scope-disposed-p old-scope))
     (is (not (eq old-scope (kernel-plugin-scope kernel :alpha))))
@@ -1486,7 +1486,7 @@
          (old-starts 0)
          (old (make-kernel-v2-plugin
                :alpha
-               :on-start
+               :on-activate
                (lambda (plugin context)
                  (declare (ignore plugin context))
                  (incf old-starts)
@@ -1499,7 +1499,7 @@
                                         :old)))))
          (new (make-kernel-v2-plugin
                :alpha
-               :on-start
+               :on-activate
                (lambda (plugin context)
                  (declare (ignore plugin context))
                  (push :new-start log)
@@ -1524,8 +1524,8 @@
                     (princ-to-string (plugin-transaction-error-cause condition))))
         (is (null (plugin-transaction-error-rollback-errors condition)))))
     (is (kernel-running-p kernel))
-    (is (eq :started (plugin-status old)))
-    (is (eq :failed (plugin-status new)))
+    (is (eq :activated (plugin-state old)))
+    (is (eq :failed (plugin-state new)))
     (is (eq old (kernel-find-plugin kernel :alpha)))
     (is (not (member new (kernel-plugins kernel) :test #'eq)))
     (is (= 2 old-starts))
@@ -1544,7 +1544,7 @@
          (old-starts 0)
          (old (make-kernel-v2-plugin
                :alpha
-               :on-start
+               :on-activate
                (lambda (plugin context)
                  (declare (ignore plugin context))
                  (incf old-starts)
@@ -1553,7 +1553,7 @@
                  (plugin-provide-service :old :value :ok))))
          (new (make-kernel-v2-plugin
                :alpha
-               :on-start
+               :on-activate
                (lambda (plugin context)
                  (declare (ignore plugin context))
                  (error "new failure")))))
@@ -1567,7 +1567,7 @@
         (is (= 1 (length (plugin-transaction-error-rollback-errors condition))))
         (is (typep (first (plugin-transaction-error-rollback-errors condition))
                    'simple-error))))
-    (is (eq :failed (plugin-status old)))
+    (is (eq :failed (plugin-state old)))
     (is (eq old (kernel-find-plugin kernel :alpha)))
     (let ((transaction (car (last (kernel-transactions kernel)))))
       (is (eq :rollback-failed (plugin-transaction-status transaction)))

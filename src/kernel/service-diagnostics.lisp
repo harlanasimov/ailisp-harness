@@ -20,7 +20,7 @@
                  (list :available-p t
                        :contract-version version
                        :provider-id owner
-                       :provider-status (and provider (plugin-status provider))
+                       :provider-status (and provider (plugin-state provider))
                        :provider-contract-version version
                        :reason :available))))
       (definition
@@ -31,7 +31,7 @@
                  (list :available-p nil
                        :contract-version version
                        :provider-id owner
-                       :provider-status (and provider (plugin-status provider))
+                       :provider-status (and provider (plugin-state provider))
                        :provider-contract-version version
                        :reason :contract-version-incompatible))))
       ((> (length providers) 1)
@@ -56,7 +56,7 @@
                  (list :available-p nil
                        :contract-version nil
                        :provider-id (plugin-id provider)
-                       :provider-status (plugin-status provider)
+                       :provider-status (plugin-state provider)
                        :provider-contract-version declared-version
                        :reason (cond
                                  ((not compatible-p)
@@ -77,11 +77,11 @@
   "Return provider diagnostic plists for PLUGIN's service injections."
   (let ((provider-map (%service-provider-map kernel)))
     (append
-     (loop for entry in (plugin-required-service-injections plugin)
+     (loop for entry in (plugin-required-services plugin)
            collect (append (list :required-p t)
                            (%service-injection-provider-diagnostic
                             kernel entry provider-map)))
-     (loop for entry in (plugin-optional-service-injections plugin)
+     (loop for entry in (plugin-optional-services plugin)
            collect (append (list :required-p nil)
                            (%service-injection-provider-diagnostic
                             kernel entry provider-map))))))
@@ -90,14 +90,14 @@
   "Return structured reasons why PLUGIN cannot activate or is waiting."
   (let ((provider-map (%service-provider-map kernel))
         (reasons '()))
-    (dolist (entry (plugin-required-service-injections plugin))
+    (dolist (entry (plugin-required-services plugin))
       (let ((diagnostic (%service-injection-provider-diagnostic
                          kernel entry provider-map)))
         (unless (getf diagnostic :available-p)
           (push (append (list :kind :missing-required-service)
                         diagnostic)
                 reasons))))
-    (dolist (dependency-id (plugin-depends-on plugin))
+    (dolist (dependency-id (plugin-required-dependencies plugin))
       (let ((dependency (kernel-find-plugin kernel dependency-id)))
         (unless (and dependency (%started-p dependency))
           (push (list :kind (if dependency
@@ -105,7 +105,7 @@
                                 :dependency-missing)
                       :plugin-id dependency-id
                       :dependency-status (and dependency
-                                               (plugin-status dependency)))
+                                               (plugin-state dependency)))
                 reasons))))
     (nreverse reasons)))
 
@@ -113,7 +113,7 @@
   "Return structured reasons for optional services missing from PLUGIN."
   (let ((provider-map (%service-provider-map kernel))
         (reasons '()))
-    (dolist (entry (plugin-optional-service-injections plugin))
+    (dolist (entry (plugin-optional-services plugin))
       (let ((diagnostic (%service-injection-provider-diagnostic
                          kernel entry provider-map)))
         (unless (getf diagnostic :available-p)
@@ -127,41 +127,29 @@
   (let ((issues '()))
     (dolist (entry entries (nreverse issues))
       (let ((plugin-id (getf entry :id))
-            (status (getf entry :status))
+            (state (getf entry :state))
+            (blocked-p (getf entry :blocked-p))
             (health (getf entry :health)))
         (cond
-          ((eq status :waiting)
+          (blocked-p
            (push (list :plugin-id plugin-id
                        :issue :waiting-for-services
-                       :status status
+                       :state state
+                       :blocked-p t
                        :health health
                        :message
                        (format nil
-                               "Plugin ~S is waiting for required services or dependencies."
+                               "Plugin ~S is blocked waiting for required services or dependencies."
                                plugin-id)
                        :waiting-reasons
                        (copy-tree (getf entry :waiting-reasons))
                        :service-providers
                        (copy-tree (getf entry :service-providers)))
                  issues))
-          ((eq status :degraded)
-           (push (list :plugin-id plugin-id
-                       :issue :degraded-services
-                       :status status
-                       :health health
-                       :message
-                       (format nil
-                               "Plugin ~S is degraded due to missing optional services."
-                               plugin-id)
-                       :degraded-reasons
-                       (copy-tree (getf entry :degraded-reasons))
-                       :service-providers
-                       (copy-tree (getf entry :service-providers)))
-                 issues))
-          ((eq status :failed)
+          ((eq state :failed)
            (push (list :plugin-id plugin-id
                        :issue :plugin-failed
-                       :status status
+                       :state state
                        :health health
                        :message
                        (format nil "Plugin ~S failed~@[: ~A~]."
@@ -177,7 +165,7 @@
           ((eq health :unhealthy)
            (push (list :plugin-id plugin-id
                        :issue :unhealthy
-                       :status status
+                       :state state
                        :health health
                        :message
                        (format nil "Plugin ~S health check failed~@[: ~A~]."
@@ -192,8 +180,10 @@
                  issues))
           ((eq health :degraded)
            (push (list :plugin-id plugin-id
-                       :issue :degraded-health
-                       :status status
+                       :issue (if (getf entry :degraded-reasons)
+                                  :degraded-services
+                                  :degraded-health)
+                       :state state
                        :health health
                        :message (format nil "Plugin ~S reported degraded health."
                                         plugin-id)
@@ -230,13 +220,13 @@
 (defun %plugin-requires-any-service-p (plugin service-ids)
   (some (lambda (entry)
           (member (getf entry :id) service-ids :test #'eq))
-        (plugin-required-service-injections plugin)))
+        (plugin-required-services plugin)))
 
 (defun %plugin-injects-any-service-p (plugin service-ids)
   (some (lambda (entry)
           (member (getf entry :id) service-ids :test #'eq))
-        (append (plugin-required-service-injections plugin)
-                (plugin-optional-service-injections plugin))))
+        (append (plugin-required-services plugin)
+                (plugin-optional-services plugin))))
 
 (defun %service-consumer-plugins (kernel service-ids &key include-optional exclude-plugin)
   (let ((seen '())
@@ -248,7 +238,7 @@
     (when service-ids
       (dolist (candidate (%kernel-plugins kernel))
         (when (and (not (eq candidate exclude-plugin))
-                   (%plugin-active-status-p (plugin-status candidate))
+                   (%plugin-active-status-p candidate)
                    (funcall consumer-p candidate service-ids))
           (push candidate seen)
           (push candidate dependents)
@@ -260,7 +250,7 @@
                  (dolist (candidate (%kernel-plugins kernel))
                    (when (and (not (eq candidate exclude-plugin))
                               (not (member candidate seen :test #'eq))
-                              (%plugin-active-status-p (plugin-status candidate))
+                              (%plugin-active-status-p candidate)
                               (funcall consumer-p candidate owned-ids))
                      (push candidate seen)
                      (push candidate dependents)
@@ -278,11 +268,13 @@
 
 (defun %restart-stopped-service-dependents (kernel stopped-plugins original-order)
   (dolist (plugin (reverse stopped-plugins))
-    (when (eq (plugin-status plugin) :stopped)
+    (when (eq (plugin-state plugin) :stopped)
       (handler-case
           (%with-service-reconcile-suppressed (kernel)
-            (%call-plugin-initialize kernel plugin)
-            (%call-plugin-start kernel plugin))
+            (let ((manager (kernel-plugin-manager kernel)))
+              (plugin-manager-resolve manager plugin)
+              (plugin-manager-initialize manager (plugin-id plugin))
+              (plugin-manager-activate manager (plugin-id plugin))))
         (error (condition)
           (diagnostics-emit
            (kernel-context kernel)
@@ -293,7 +285,7 @@
                        :condition condition))))))
   (setf (%kernel-start-order kernel)
         (remove-if-not (lambda (plugin)
-                         (%plugin-active-status-p (plugin-status plugin)))
+                         (%plugin-active-status-p plugin))
                        original-order)))
 
 (defun %call-plugin-stop-with-service-dependents
@@ -306,7 +298,7 @@
                          (%service-dependent-plugins
                           kernel plugin :include-optional include-optional)))
          (records (mapcar (lambda (dependent)
-                            (cons dependent (plugin-status dependent)))
+                            (cons dependent (plugin-state dependent)))
                           dependents))
          (stopped '()))
     (handler-case
@@ -334,7 +326,7 @@
                      original-order))
     (dolist (record records)
       (let ((consumer (car record)))
-        (when (eq (plugin-status consumer) :stopped)
+        (when (eq (plugin-state consumer) :stopped)
           (let ((missing (%plugin-missing-required-services kernel consumer)))
             (if missing
                 (%set-plugin-waiting
@@ -345,8 +337,10 @@
                 (handler-case
                     (progn
                       (%with-service-reconcile-suppressed (kernel)
-                        (%call-plugin-initialize kernel consumer)
-                        (%call-plugin-start kernel consumer))
+                        (let ((manager (kernel-plugin-manager kernel)))
+                          (plugin-manager-resolve manager consumer)
+                          (plugin-manager-initialize manager (plugin-id consumer))
+                          (plugin-manager-activate manager (plugin-id consumer))))
                       (setf (%kernel-start-order kernel)
                             (append (%kernel-start-order kernel)
                                     (list consumer))))

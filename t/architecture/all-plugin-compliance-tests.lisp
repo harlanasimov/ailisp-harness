@@ -499,7 +499,7 @@ overrides instead of mutating shared executor hooks.")
                             (string-downcase (uiop:read-file-string pathname)))
                     "contract tests for ~S must reference ~A in ~A"
                     id token file)))))
-        (dolist (declared (ailh-kernel:plugin-descriptor-service-contracts descriptor))
+        (dolist (declared (ailh-kernel:plugin-descriptor-provided-services descriptor))
           (let* ((contract-id (getf declared :id))
                  (entry (find contract-id contracts
                               :key (lambda (contract) (getf contract :id))
@@ -525,10 +525,10 @@ overrides instead of mutating shared executor hooks.")
               (is (eq id (ailh-kernel:plugin-id plugin)))
               (is (equal (%all-plugin-compliance-sort-strings
                           (mapcar #'%all-plugin-compliance-descriptor-contract-key
-                                  (ailh-kernel:plugin-service-contracts plugin)))
+                                  (ailh-kernel:plugin-provided-services plugin)))
                          (%all-plugin-compliance-sort-strings
                           (mapcar #'%all-plugin-compliance-descriptor-contract-key
-                                  (ailh-kernel:plugin-descriptor-service-contracts
+                                  (ailh-kernel:plugin-descriptor-provided-services
                                    descriptor))))
                   "plugin ~S factory service contracts must match descriptor ~S"
                   id id))))))
@@ -573,7 +573,7 @@ overrides instead of mutating shared executor hooks.")
                "~A health must be ok" label)
            (dolist (plugin (ailh-kernel:kernel-plugins
                             (ailh-boot:bootstrap-host-kernel host)))
-             (is (eq :started (ailh-kernel:plugin-status plugin))
+             (is (eq :activated (ailh-kernel:plugin-state plugin))
                  "~A plugin ~S must be started" label
                  (ailh-kernel:plugin-id plugin)))
            report)
@@ -590,7 +590,7 @@ overrides instead of mutating shared executor hooks.")
             "~A host services must be disposed" label)
         (dolist (plugin (ailh-kernel:kernel-plugins
                          (ailh-boot:bootstrap-host-kernel host)))
-          (is (not (eq :started (ailh-kernel:plugin-status plugin)))
+          (is (not (eq :activated (ailh-kernel:plugin-state plugin)))
               "~A plugin ~S must stop on shutdown" label
               (ailh-kernel:plugin-id plugin)))))))
 

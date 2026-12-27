@@ -37,10 +37,9 @@ publishes the service with scope-owned cleanup."))
                  :id id
                  :name "Core tool registry plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :registry registry
-                 :service-contracts
+                 :provided-services
                  (list (list :id :tool-registry
                              :version
                              +tool-registry-service-contract-version+))))
@@ -49,7 +48,7 @@ publishes the service with scope-owned cleanup."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin tool-registry-core-plugin) context)
+(defmethod plugin-activate ((plugin tool-registry-core-plugin) context)
   (let ((registry (or (tool-registry-plugin-registry plugin)
                       (make-tool-registry))))
     (unless (typep registry 'tool-registry)
@@ -96,7 +95,7 @@ publishes the service with scope-owned cleanup."))
           (tool-registry-plugin-attached-scope plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin tool-registry-core-plugin) context)
+(defmethod plugin-unload ((plugin tool-registry-core-plugin) context)
   (declare (ignore context))
   (setf (tool-registry-plugin-registry plugin) nil
         (tool-registry-plugin-attached-scope plugin) nil)
@@ -189,8 +188,7 @@ question hooks, and publishes the service."))
                  :id id
                  :name "Core tool executor plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :executor executor
                  :approval-hook (%normalize-approval-hook approval-hook)
                  :question-hook (%normalize-question-hook question-hook)
@@ -208,19 +206,19 @@ question hooks, and publishes the service."))
                        :timeout (if timeout-supplied-p timeout nil)
                        :max-attempts (if max-attempts-supplied-p
                                          max-attempts 1))
-                 :required-service-injections
+                 :required-services
                  '((:id :tool-registry :contract-version "1.0")
                    (:id :security-manager :contract-version "1.0")
                    (:id :security-pipeline :contract-version "1.0")
                    (:id :execution-service :contract-version "1.0"))
-                 :optional-service-injections
+                 :optional-services
                  (list (list :id :tool-approval-provider
                              :contract-version
                              +tool-approval-provider-service-contract-version+)
                        (list :id :question-provider
                              :contract-version
                              +question-provider-service-contract-version+))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :tool-executor
                              :version
                              +tool-executor-service-contract-version+))))
@@ -229,7 +227,7 @@ question hooks, and publishes the service."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin tool-executor-core-plugin) context)
+(defmethod plugin-activate ((plugin tool-executor-core-plugin) context)
   (let* ((registry (%tool-plugin-resolve-service context :tool-registry))
          (security-manager
            (%tool-plugin-resolve-service context :security-manager))
@@ -333,7 +331,7 @@ question hooks, and publishes the service."))
           (tool-executor-plugin-execution-service plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin tool-executor-core-plugin) context)
+(defmethod plugin-unload ((plugin tool-executor-core-plugin) context)
   (declare (ignore context))
   (setf (tool-executor-plugin-executor plugin) nil
         (tool-executor-plugin-created-p plugin) nil

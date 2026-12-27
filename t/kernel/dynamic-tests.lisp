@@ -10,17 +10,17 @@
     (kernel-start kernel)
     (is (eq beta (kernel-register-plugin kernel beta)))
     (is (kernel-running-p kernel))
-    (is (eq :registered (plugin-status beta)))
+    (is (eq :registered (plugin-state beta)))
     (is (equal '(:alpha) (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (eq beta (kernel-start-plugin kernel :beta)))
-    (is (eq :started (plugin-status beta)))
+    (is (eq :activated (plugin-state beta)))
     (is (equal '(:alpha :beta)
                (kernel-snapshot-start-order (make-kernel-snapshot kernel))))))
 
 (test start-plugin-requires-dependencies-started
   (let* ((kernel (make-kernel))
          (provider (make-recording-plugin :provider))
-         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+         (consumer (make-recording-plugin :consumer :required-dependencies '(:provider))))
     (kernel-register-plugin kernel (make-recording-plugin :seed))
     (kernel-start kernel)
     (kernel-register-plugin kernel provider)
@@ -32,14 +32,14 @@
       (plugin-dependency-not-started (condition)
         (is (equal '(:provider)
                    (plugin-dependency-not-started-dependencies condition)))
-        (is (eq :registered (plugin-status consumer)))))
+        (is (eq :registered (plugin-state consumer)))))
     (kernel-start-plugin kernel :provider)
     (is (eq consumer (kernel-start-plugin kernel :consumer)))
-    (is (eq :started (plugin-status consumer)))))
+    (is (eq :activated (plugin-state consumer)))))
 
 (test start-plugin-rejects-missing-dependency
   (let* ((kernel (make-kernel))
-         (consumer (make-recording-plugin :consumer :depends-on '(:missing))))
+         (consumer (make-recording-plugin :consumer :required-dependencies '(:missing))))
     (kernel-register-plugin kernel (make-recording-plugin :seed))
     (kernel-start kernel)
     (kernel-register-plugin kernel consumer)
@@ -50,12 +50,12 @@
       (plugin-dependency-error (condition)
         (is (equal '(:missing)
                    (plugin-dependency-error-dependencies condition)))
-        (is (eq :registered (plugin-status consumer)))))))
+        (is (eq :registered (plugin-state consumer)))))))
 
 (test stop-plugin-rejects-active-dependents
   (let* ((kernel (make-kernel))
          (provider (make-recording-plugin :provider))
-         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+         (consumer (make-recording-plugin :consumer :required-dependencies '(:provider))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
@@ -66,13 +66,13 @@
       (plugin-has-dependents (condition)
         (is (equal '(:consumer)
                    (plugin-has-dependents-dependent-ids condition)))
-        (is (eq :started (plugin-status provider)))))
+        (is (eq :activated (plugin-state provider)))))
     (is (eq consumer (kernel-stop-plugin kernel :consumer)))
     (is (eq provider (kernel-stop-plugin kernel :provider)))
-    (is (eq :stopped (plugin-status provider)))
+    (is (eq :stopped (plugin-state provider)))
     (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
     (is (eq provider (kernel-start-plugin kernel :provider)))
-    (is (eq :started (plugin-status provider)))))
+    (is (eq :activated (plugin-state provider)))))
 
 (test dynamic-operations-validate-state-and-status
   (let* ((kernel (make-kernel))
@@ -84,7 +84,7 @@
     (signals invalid-kernel-state (kernel-start-plugin kernel :alpha))
     (kernel-start kernel)
     (kernel-register-plugin kernel beta)
-    (signals invalid-plugin-status (kernel-stop-plugin kernel :beta))
+    (signals invalid-plugin-state-transition (kernel-stop-plugin kernel :beta))
     (signals unknown-plugin (kernel-start-plugin kernel :missing))
     (signals unknown-plugin (kernel-stop-plugin kernel :missing))
     (signals unknown-plugin (kernel-unload-plugin kernel :missing))
@@ -98,12 +98,12 @@
          (plugin (make-recording-plugin :alpha)))
     (kernel-register-plugin kernel plugin)
     (is (eq plugin (kernel-unload-plugin kernel :alpha)))
-    (is (eq :unregistered (plugin-status plugin)))
+    (is (eq :unloaded (plugin-state plugin)))
     (is (null (kernel-find-plugin kernel :alpha)))
-    (is (equal '(:registered :unregistered)
+    (is (equal '(:registered :stopped :unloaded)
                (mapcar #'lifecycle-event-type
                        (recording-observer-events observer))))
-    (signals invalid-plugin-status
+    (signals invalid-plugin-state-transition
       (kernel-register-plugin (make-kernel) plugin))))
 
 (test unload-started-plugin-stops-then-removes
@@ -112,7 +112,7 @@
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
     (is (eq plugin (kernel-unload-plugin kernel :alpha)))
-    (is (eq :unregistered (plugin-status plugin)))
+    (is (eq :unloaded (plugin-state plugin)))
     (is (kernel-running-p kernel))
     (is (null (kernel-plugin-scope kernel :alpha)))
     (is (null (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
@@ -121,7 +121,7 @@
 (test unload-rejects-required-dependents
   (let* ((kernel (make-kernel))
          (provider (make-recording-plugin :provider))
-         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+         (consumer (make-recording-plugin :consumer :required-dependencies '(:provider))))
     (kernel-register-plugin kernel provider)
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
@@ -132,7 +132,7 @@
       (plugin-has-dependents (condition)
         (is (equal '(:consumer)
                    (plugin-has-dependents-dependent-ids condition)))
-        (is (eq :started (plugin-status provider)))))
+        (is (eq :activated (plugin-state provider)))))
     (kernel-unload-plugin kernel :consumer)
     (kernel-unload-plugin kernel :provider)
     (is (null (kernel-plugins kernel)))))
@@ -146,7 +146,7 @@
     (kernel-register-plugin kernel consumer)
     (kernel-unload-plugin kernel :provider)
     (is (null (kernel-find-plugin kernel :provider)))
-    (is (eq :registered (plugin-status consumer)))))
+    (is (eq :registered (plugin-state consumer)))))
 
 (test unload-keeps-plugin-when-stop-fails
   (let* ((kernel (make-kernel))
@@ -155,7 +155,7 @@
     (kernel-start kernel)
     (signals error (kernel-unload-plugin kernel :alpha))
     (is (eq plugin (kernel-find-plugin kernel :alpha)))
-    (is (eq :started (plugin-status plugin)))))
+    (is (eq :activated (plugin-state plugin)))))
 
 (test replace-registered-plugin-in-created-kernel
   (let* ((observer (make-recording-observer))
@@ -164,11 +164,11 @@
          (new (make-recording-plugin :alpha)))
     (kernel-register-plugin kernel old)
     (is (eq new (kernel-replace-plugin kernel :alpha new)))
-    (is (eq :unregistered (plugin-status old)))
-    (is (eq :registered (plugin-status new)))
+    (is (eq :unloaded (plugin-state old)))
+    (is (eq :registered (plugin-state new)))
     (is (eq new (kernel-find-plugin kernel :alpha)))
     (is (eq :created (kernel-state kernel)))
-    (is (equal '(:registered :unregistered :registered)
+    (is (equal '(:registered :stopped :unloaded :registered)
                (mapcar #'lifecycle-event-type
                        (recording-observer-events observer))))))
 
@@ -180,16 +180,16 @@
     (kernel-register-plugin kernel old)
     (kernel-start kernel)
     (is (eq new (kernel-replace-plugin kernel :alpha new)))
-    (is (eq :unregistered (plugin-status old)))
-    (is (eq :started (plugin-status new)))
+    (is (eq :unloaded (plugin-state old)))
+    (is (eq :activated (plugin-state new)))
     (is (kernel-running-p kernel))
     (is (eq new (kernel-find-plugin kernel :alpha)))
     (is (equal '(:alpha)
                (kernel-snapshot-start-order (make-kernel-snapshot kernel))))
-    (is (eq :started (plugin-status (kernel-find-plugin kernel :alpha))))
-    (is (equal '(:registered :initialized :started
-                 :stopped :unregistered
-                 :registered :initialized :started)
+    (is (eq :activated (plugin-state (kernel-find-plugin kernel :alpha))))
+    (is (equal '(:registered :resolved :initialized :activated
+                 :deactivating :stopped
+                 :registered :resolved :initialized :activated :unloaded)
                (mapcar #'lifecycle-event-type
                        (recording-observer-events observer))))))
 
@@ -201,8 +201,8 @@
     (kernel-start kernel)
     (kernel-register-plugin kernel old)
     (kernel-replace-plugin kernel :alpha new)
-    (is (eq :unregistered (plugin-status old)))
-    (is (eq :registered (plugin-status new)))
+    (is (eq :unloaded (plugin-state old)))
+    (is (eq :registered (plugin-state new)))
     (is (not (member :alpha
                      (kernel-snapshot-start-order (make-kernel-snapshot kernel)))))))
 
@@ -215,17 +215,17 @@
     (kernel-register-plugin (make-kernel) used)
     (signals plugin-id-mismatch
       (kernel-replace-plugin kernel :alpha wrong-id))
-    (signals invalid-plugin-status
+    (signals invalid-plugin-state-transition
       (kernel-replace-plugin kernel :alpha used))
     (signals unknown-plugin
       (kernel-replace-plugin kernel :missing (make-recording-plugin :missing)))
     (is (eq old (kernel-find-plugin kernel :alpha)))
-    (is (eq :registered (plugin-status old)))))
+    (is (eq :registered (plugin-state old)))))
 
 (test replace-rejects-dependents
   (let* ((kernel (make-kernel))
          (old (make-recording-plugin :provider))
-         (consumer (make-recording-plugin :consumer :depends-on '(:provider))))
+         (consumer (make-recording-plugin :consumer :required-dependencies '(:provider))))
     (kernel-register-plugin kernel old)
     (kernel-register-plugin kernel consumer)
     (signals plugin-has-dependents
@@ -242,7 +242,7 @@
                                      :fail-on :start)))
     (kernel-register-plugin kernel old)
     (kernel-start kernel)
-    (is (eq :started (plugin-status old)))
+    (is (eq :activated (plugin-state old)))
     (handler-case
         (progn
           (kernel-replace-plugin kernel :alpha new)
@@ -253,8 +253,8 @@
         (is (typep (plugin-transaction-error-cause condition) 'error))
         (is (null (plugin-transaction-error-rollback-errors condition)))))
     (is (kernel-running-p kernel))
-    (is (eq :started (plugin-status old)))
-    (is (eq :failed (plugin-status new)))
+    (is (eq :activated (plugin-state old)))
+    (is (eq :failed (plugin-state new)))
     (is (eq old (kernel-find-plugin kernel :alpha)))
     (is (not (member new (kernel-plugins kernel) :test #'eq)))
     (is (equal '(:initialize :start :stop :initialize :start)

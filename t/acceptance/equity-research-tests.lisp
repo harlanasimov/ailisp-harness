@@ -152,12 +152,12 @@
                              :ok))
                    (is (null (getf (ailh-boot:bootstrap-host-diagnostics
                                     host :stage :inspect) :warnings)))
-                   (is (eq :started
-                           (plugin-status
+                   (is (eq :activated
+                           (plugin-state
                             (ailh-kernel:kernel-find-plugin
                              kernel :core/builtin-tools))))
-                   (is (eq :started
-                           (plugin-status
+                   (is (eq :activated
+                           (plugin-state
                             (ailh-kernel:kernel-find-plugin kernel :core/mcp))))
                    (is (not (null (service-registry-find services :mcp-manager))))
                    (is (not (null (service-registry-find services :builtin-tools))))

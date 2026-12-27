@@ -155,15 +155,14 @@ contracts with scope-owned cleanup, health, and diagnostics."))
                  :id id
                  :name "Core security plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :trusted-p t
                  :permissions '(:security :policy :approval)
                  :manager manager
                  :approval-hook (normalize-security-approval-hook approval-hook)
                  :governance-hooks
                  (normalize-security-governance-hooks (or governance-hooks '()))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :security-manager
                              :version +security-manager-service-contract-version+)
                        (list :id :security-policy
@@ -202,7 +201,7 @@ contracts with scope-owned cleanup, health, and diagnostics."))
                                  manager)))
     manager))
 
-(defmethod plugin-start ((plugin security-core-plugin) context)
+(defmethod plugin-activate ((plugin security-core-plugin) context)
   (let* ((event-bus
            (let ((kernel (current-kernel)))
              (and kernel (kernel-event-bus kernel))))
@@ -303,7 +302,7 @@ contracts with scope-owned cleanup, health, and diagnostics."))
           (security-plugin-approval-pipeline plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin security-core-plugin) context)
+(defmethod plugin-unload ((plugin security-core-plugin) context)
   (declare (ignore context))
   (let ((manager (security-plugin-manager plugin))
         (pipeline-service (security-plugin-pipeline-service plugin)))

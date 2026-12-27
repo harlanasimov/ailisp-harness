@@ -63,15 +63,14 @@ cleanup, health, and diagnostics."))
                  :id id
                  :name "Core persistence plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :permissions '(:session-persistence)
                  :trusted-p t
-                 :service-contracts
+                 :provided-services
                  (list (list :id :persistence-service
                              :version
                              +persistence-service-contract-version+))
-                 :required-service-injections
+                 :required-services
                  (list (list :id :persistence-backend-provider
                              :contract-version
                              +persistence-backend-provider-service-contract-version+))))
@@ -80,7 +79,7 @@ cleanup, health, and diagnostics."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin persistence-core-plugin) context)
+(defmethod plugin-activate ((plugin persistence-core-plugin) context)
   (let ((service (or (persistence-plugin-service plugin)
                      (%persistence-core-resolve-service context))))
     (setf (persistence-plugin-service plugin) service)
@@ -109,7 +108,7 @@ cleanup, health, and diagnostics."))
     (setf (persistence-plugin-service plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin persistence-core-plugin) context)
+(defmethod plugin-unload ((plugin persistence-core-plugin) context)
   (declare (ignore context))
   (setf (persistence-plugin-service plugin) nil)
   plugin)
@@ -135,7 +134,7 @@ cleanup, health, and diagnostics."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin persistence-backend-provider-plugin) context)
+(defmethod plugin-activate ((plugin persistence-backend-provider-plugin) context)
   (let ((service (or (persistence-backend-plugin-service plugin)
                      (%persistence-backend-plugin-build plugin context))))
     (unless (typep service 'persistence-service)
@@ -172,7 +171,7 @@ cleanup, health, and diagnostics."))
     (setf (persistence-backend-plugin-service plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin persistence-backend-provider-plugin) context)
+(defmethod plugin-unload ((plugin persistence-backend-provider-plugin) context)
   (declare (ignore context))
   (setf (persistence-backend-plugin-service plugin) nil)
   plugin)
@@ -249,12 +248,11 @@ cleanup, health, and diagnostics."))
                  :id id
                  :name "Memory persistence backend provider"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :backend-kind :memory
                  :permissions '(:session-persistence)
                  :trusted-p t
-                 :service-contracts
+                 :provided-services
                  (list (list :id :persistence-backend-provider
                              :version
                              +persistence-backend-provider-service-contract-version+))))
@@ -268,12 +266,11 @@ cleanup, health, and diagnostics."))
                  :id id
                  :name "File persistence backend provider"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :backend-kind :file
                  :permissions '(:session-persistence)
                  :trusted-p t
-                 :service-contracts
+                 :provided-services
                  (list (list :id :persistence-backend-provider
                              :version
                              +persistence-backend-provider-service-contract-version+))

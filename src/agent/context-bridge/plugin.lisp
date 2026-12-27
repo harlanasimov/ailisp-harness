@@ -37,16 +37,15 @@ diagnostics, and scope-owned cleanup."))
                  :id id
                  :name "Core context plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :controller controller
                  :config (list :model (if model-supplied-p model "default"))
-                 :required-service-injections
+                 :required-services
                  '((:id :context-budgets :contract-version "1.0")
                    (:id :context-compaction :contract-version "1.0")
                    (:id :context-spill :contract-version "1.0")
                    (:id :content-store :contract-version "1.0"))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :context-controller
                              :version
                              +context-controller-service-contract-version+))))
@@ -55,7 +54,7 @@ diagnostics, and scope-owned cleanup."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin context-core-plugin) context)
+(defmethod plugin-activate ((plugin context-core-plugin) context)
   (let* ((supplied (context-core-plugin-controller plugin))
          (controller
            (or supplied
@@ -127,7 +126,7 @@ diagnostics, and scope-owned cleanup."))
     (setf (context-core-plugin-controller plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin context-core-plugin) context)
+(defmethod plugin-unload ((plugin context-core-plugin) context)
   (declare (ignore context))
   (setf (context-core-plugin-controller plugin) nil)
   plugin)

@@ -10,11 +10,11 @@
 (defun %bootstrap-composition-plugin-entry (plugin)
   (list :plugin-id (plugin-id plugin)
         :version (plugin-version plugin)
-        :status (plugin-status plugin)
-        :service-contracts
+        :status (plugin-state plugin)
+        :provided-services
         (sort (remove nil
                       (mapcar #'%bootstrap-composition-contract-entry
-                              (plugin-service-contracts plugin)))
+                              (plugin-provided-services plugin)))
               #'string<
               :key (lambda (contract)
                      (symbol-name (getf contract :service-id))))))

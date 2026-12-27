@@ -336,8 +336,8 @@ preserves module boundaries:
      plugin class/factory with a shared kernel config spec, declare service
      contracts (including version, description, and protected permission when
      applicable), register scoped contributions/events, implement
-     `plugin-initialize`/`plugin-start`/`plugin-stop`/`plugin-dispose` with
-     reversible cleanup through the plugin scope resource owner
+     `plugin-initialize`/`plugin-activate`/`plugin-deactivate`/`plugin-stop`/
+     `plugin-unload` with reversible cleanup through the plugin scope resource owner
      (`plugin-register-resource`), and provide `plugin-health`/diagnostics. Do
      not repeat resource-managed cleanup in `plugin-stop`.
    - Register its descriptor in the owning module's core catalog manifest and
@@ -352,7 +352,7 @@ preserves module boundaries:
      context/lookups for agent/user scopes. Resolve declared service injections
      during lifecycle/use through `plugin-resolve-service` (tracked service
      handles) or resolve from the current context/service registry; when
-     caching resolved components during `plugin-start`, clear them in
+     caching resolved components during `plugin-activate`, clear them in
      `plugin-stop` because active provider replacement stops and restarts
      affected consumers before reinjecting new providers.
    - Add focused offline tests for config validation, service publication,
@@ -364,10 +364,13 @@ preserves module boundaries:
      profile composition fields are not part of the profile schema.
 2. **External/extension plugin**
    - Start from `examples/plugins/hello/`: depend only on `ailh-kernel` and
-     declared provider interfaces; write `plugin.sexp` with `:id`, `:system`,
-     `:factory`, `:version`, runtime version bounds, `:manifest-version`,
-     `:service-contracts`, optional service injections, and `:permissions`;
-     export only the plugin package API.
+     declared provider interfaces; write `plugin.sexp` manifest v2 with
+     `:id`, `:system`, `:factory`, `:description`, `:version`,
+     `:kernel-compatibility`, `:manifest-version 2`, `:dependencies`
+     (`:required`/`:optional`), `:lifecycle` entry points, `:provides`/
+     `:consumes` services and events, `:configuration`, `:capabilities`,
+     `:permissions`, and `:metadata`; legacy manifest keys are rejected; export
+     only the plugin package API.
    - Install into the per-user plugin store
      (`$HOME/.ailisp-harness/plugins/` by default, or
      `$XDG_DATA_HOME/ailisp-harness/plugins/` when `XDG_DATA_HOME` is set) with
@@ -407,6 +410,11 @@ start from `examples/profiles/profile.sexp.example` or
   `bootstrap-host-plugin-composition` and
   `ailh-session:session-plugin-composition-report` inspect/validate
   composition.
+- **Plugin manager lifecycle:** `t/kernel/plugin-manager-tests.lisp` covers
+  discovery/registration, the full Discovered→Unloaded transition table, state
+  history, manifest v2 declarations, dependency ordering/cycle detection,
+  dependency-aware shutdown, bounded shutdown timeout, failure isolation, and
+  controlled recovery.
 - **Fault injection:** `t/kernel/lifecycle-fault-injection-tests.lisp` covers
   initialize/start failures, startup rollback, stop/shutdown failures,
   transactional unload/replace rollback, service disappearance, degraded

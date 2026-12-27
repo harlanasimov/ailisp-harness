@@ -11,20 +11,18 @@
                      :initform nil
                      :reader recording-plugin-provided-service)))
 
-(defun make-recording-plugin (id &key depends-on optional-dependencies
-                                    version-requirements (version "0.2.0")
-                                    required-service-injections
-                                    optional-service-injections
-                                    events fail-on
-                                    provided-service)
+(defun make-recording-plugin (id &key required-dependencies optional-dependencies
+                                    dependency-requirements (version "0.2.0")
+                                    required-services optional-services
+                                    events fail-on provided-service)
   (make-instance 'recording-plugin
                  :id id
                  :version version
-                 :depends-on depends-on
+                 :required-dependencies required-dependencies
                  :optional-dependencies optional-dependencies
-                 :version-requirements version-requirements
-                 :required-service-injections required-service-injections
-                 :optional-service-injections optional-service-injections
+                 :dependency-requirements dependency-requirements
+                 :required-services required-services
+                 :optional-services optional-services
                  :events events
                  :fail-on fail-on
                  :provided-service provided-service))
@@ -44,7 +42,7 @@
     (error "Synthetic initialize failure for ~S." (plugin-id plugin)))
   plugin)
 
-(defmethod plugin-start ((plugin recording-plugin) context)
+(defmethod plugin-activate ((plugin recording-plugin) context)
   (record-event plugin :start)
   (when (eq (recording-plugin-fail-on plugin) :start)
     (error "Synthetic start failure for ~S." (plugin-id plugin)))

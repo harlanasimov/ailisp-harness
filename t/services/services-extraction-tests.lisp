@@ -355,7 +355,7 @@
                (is (not (null session-plugin)))
                (is (stringp (getf session-plugin :version)))
                (is (find :session-persistence
-                         (getf session-plugin :service-contracts)
+                         (getf session-plugin :provided-services)
                          :key (lambda (contract) (getf contract :service-id))
                          :test #'eq))
                (is (not (null session-service)))

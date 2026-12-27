@@ -201,8 +201,7 @@ owned by the plugin."))
                    :id id
                    :name "Core built-in tools plugin"
                    :version version
-                   :runtime-min-version +ailisp-harness-version+
-                   :manifest-version 1
+                   :kernel-min-version +ailisp-harness-version+
                    :service service
                    :auto-register-p auto-p
                    :web-config web-config
@@ -221,12 +220,12 @@ owned by the plugin."))
                              shell-executable nil)
                          :auto-register-p auto-p
                          :web-config web-config)
-                   :required-service-injections
+                   :required-services
                    '((:id :tool-registry :contract-version "1.0")
                      (:id :tool-executor :contract-version "1.0")
                      (:id :content-store :contract-version "1.0")
                      (:id :attachment-store :contract-version "1.0"))
-                   :service-contracts
+                   :provided-services
                    (list (list :id :builtin-tools
                                :version
                                +builtin-tools-service-contract-version+)))))
@@ -255,7 +254,7 @@ owned by the plugin."))
       (setf added-p t))
     (when added-p tool-id)))
 
-(defmethod plugin-start ((plugin builtin-tools-core-plugin) context)
+(defmethod plugin-activate ((plugin builtin-tools-core-plugin) context)
   (let* ((registry (%builtin-plugin-resolve-service context :tool-registry))
          (executor (%builtin-plugin-resolve-service context :tool-executor))
          (workspace-root
@@ -361,7 +360,7 @@ owned by the plugin."))
           (builtin-tools-plugin-executor plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin builtin-tools-core-plugin) context)
+(defmethod plugin-unload ((plugin builtin-tools-core-plugin) context)
   (declare (ignore context))
   (setf (builtin-tools-plugin-service plugin) nil
         (builtin-tools-plugin-registry plugin) nil

@@ -23,38 +23,37 @@
    (fail-attempts :initarg :fail-attempts
                   :initform t
                   :reader lifecycle-fault-plugin-fail-attempts)
-   (provided-services :initarg :provided-services
-                      :initform nil
-                      :reader lifecycle-fault-plugin-provided-services)
+   (published-services :initarg :published-services
+                       :initform nil
+                       :reader lifecycle-fault-plugin-published-services)
    (resource-phase :initarg :resource-phase
                    :initform :start
                    :reader lifecycle-fault-plugin-resource-phase)
    (initialize-attempts :initform 0
                         :accessor lifecycle-fault-plugin-initialize-attempts)
    (start-attempts :initform 0
-                   :accessor lifecycle-fault-plugin-start-attempts)
+                   :accessor lifecycle-fault-plugin-activate-attempts)
    (stop-attempts :initform 0
                   :accessor lifecycle-fault-plugin-stop-attempts)))
 
 (defun make-lifecycle-fault-plugin
-    (id &key depends-on (version "0.2.0")
-                required-service-injections optional-service-injections
-                provided-services service-contracts fail-on
+    (id &key required-dependencies (version "0.2.0")
+                required-services optional-services
+                provided-services fail-on
                 (fail-attempts t)
                 (resource-phase :start))
   (make-instance 'lifecycle-fault-plugin
                  :id id
                  :version version
-                 :depends-on depends-on
-                 :required-service-injections required-service-injections
-                 :optional-service-injections optional-service-injections
-                 :service-contracts
-                 (or service-contracts
-                     (loop for service in provided-services
-                           collect (list :id (getf service :id)
-                                         :version (getf service :contract-version
-                                                        "1.0"))))
-                 :provided-services provided-services
+                 :required-dependencies required-dependencies
+                 :required-services required-services
+                 :optional-services optional-services
+                 :provided-services
+                 (loop for service in provided-services
+                       collect (list :id (getf service :id)
+                                     :version (getf service :contract-version
+                                                    "1.0")))
+                 :published-services provided-services
                  :fail-on fail-on
                  :fail-attempts fail-attempts
                  :resource-phase resource-phase))
@@ -162,12 +161,12 @@
              (plugin-id plugin) attempt)))
   plugin)
 
-(defmethod plugin-start ((plugin lifecycle-fault-plugin) context)
-  (let ((attempt (incf (lifecycle-fault-plugin-start-attempts plugin))))
+(defmethod plugin-activate ((plugin lifecycle-fault-plugin) context)
+  (let ((attempt (incf (lifecycle-fault-plugin-activate-attempts plugin))))
     (when (eq (lifecycle-fault-plugin-resource-phase plugin) :start)
       (%lifecycle-fault-start-resource
        plugin (format nil "~A-start-~D" (plugin-id plugin) attempt)))
-    (dolist (service (lifecycle-fault-plugin-provided-services plugin))
+    (dolist (service (lifecycle-fault-plugin-published-services plugin))
       (plugin-provide-service (getf service :id)
                               :value (getf service :value)
                               :contract-version
@@ -286,8 +285,8 @@
                      (is (search "Synthetic start failure"
                                  (princ-to-string condition))))
                    (is (eq :stopped (kernel-state kernel)))
-                   (is (eq :stopped (plugin-status alpha)))
-                   (is (eq :failed (plugin-status beta)))
+                   (is (eq :stopped (plugin-state alpha)))
+                   (is (eq :failed (plugin-state beta)))
                                                          (is (null (kernel-plugin-scope kernel :alpha)))
                    (is (null (kernel-plugin-scope kernel :beta)))
                    (%lifecycle-fault-assert-plugin-resources-cleaned alpha "alpha")
@@ -328,7 +327,7 @@
              (kernel-register-plugin kernel plugin)
              (signals error (kernel-start kernel))
              (is (eq :stopped (kernel-state kernel)))
-             (is (eq :failed (plugin-status plugin)))
+             (is (eq :failed (plugin-state plugin)))
              (is (null (kernel-plugin-scope kernel :initialize-failure)))
              (%lifecycle-fault-assert-plugin-resources-cleaned
               plugin "initialize-failure")
@@ -358,8 +357,8 @@
              (kernel-register-plugin kernel beta)
              (signals error (kernel-start kernel))
              (is (eq :stopped (kernel-state kernel)))
-             (is (eq :started (plugin-status alpha)))
-             (is (eq :failed (plugin-status beta)))
+             (is (eq :activated (plugin-state alpha)))
+             (is (eq :failed (plugin-state beta)))
              (is (null (kernel-plugin-scope kernel :alpha)))
              (is (null (kernel-plugin-scope kernel :beta)))
              (%lifecycle-fault-assert-plugin-resources-cleaned alpha "alpha")
@@ -386,7 +385,7 @@
               (lifecycle-fault-plugin-latest-resource alpha) "alpha")
              (%lifecycle-fault-assert-resource-active
               (lifecycle-fault-plugin-latest-resource beta) "beta")
-             (is (eq :started (plugin-status beta)))
+             (is (eq :activated (plugin-state beta)))
              (let ((condition nil))
                (handler-case (kernel-stop kernel)
                  (kernel-stop-error (caught) (setf condition caught)))
@@ -394,8 +393,8 @@
                (when condition
                  (is (= 1 (length (kernel-stop-error-errors condition))))))
              (is (eq :stopped (kernel-state kernel)))
-             (is (eq :stopped (plugin-status alpha)))
-             (is (eq :started (plugin-status beta)))
+             (is (eq :stopped (plugin-state alpha)))
+             (is (eq :activated (plugin-state beta)))
              (is (null (kernel-plugin-scope kernel :alpha)))
              (is (null (kernel-plugin-scope kernel :beta)))
              (is (null (service-registry-find
@@ -424,13 +423,13 @@
                           (signals plugin-unload-error
                (kernel-unload-plugin kernel :alpha))
              (is (eq plugin (kernel-find-plugin kernel :alpha)))
-             (is (eq :started (plugin-status plugin)))
+             (is (eq :activated (plugin-state plugin)))
              (is (eq :failed
                      (plugin-transaction-status
                       (car (last (kernel-transactions kernel))))))
              (%lifecycle-fault-assert-resource-active resource "alpha")
                           (is (eq plugin (kernel-unload-plugin kernel :alpha)))
-             (is (eq :unregistered (plugin-status plugin)))
+             (is (eq :unloaded (plugin-state plugin)))
              (is (null (kernel-find-plugin kernel :alpha)))
              (%lifecycle-fault-assert-resource-cleaned resource "alpha")
                           (is (eq :committed
@@ -463,8 +462,8 @@
              (setf new-resource (lifecycle-fault-plugin-latest-resource new)
                    restored-resource (lifecycle-fault-plugin-latest-resource old))
              (is (kernel-running-p kernel) "kernel should remain running")
-             (is (eq :started (plugin-status old)))
-             (is (eq :failed (plugin-status new)))
+             (is (eq :activated (plugin-state old)))
+             (is (eq :failed (plugin-state new)))
              (is (eq old (kernel-find-plugin kernel :alpha)))
              (is (eq :old (service-registry-resolve
                            (kernel-service-registry kernel) :alpha/service)))
@@ -499,8 +498,8 @@
                (kernel-start kernel)
                (signals plugin-replace-error
                  (kernel-replace-plugin kernel :alpha new))
-               (is (eq :failed (plugin-status old)))
-               (is (eq :failed (plugin-status new)))
+               (is (eq :failed (plugin-state old)))
+               (is (eq :failed (plugin-state new)))
                (is (eq old (kernel-find-plugin kernel :alpha)))
                (is (kernel-running-p kernel))
                (is (eq :rollback-failed
@@ -537,10 +536,10 @@
                     :provided-services '((:id :research/data :value :v1))))
          (required (make-lifecycle-fault-plugin
                     :required
-                    :required-service-injections '(:research/data)))
+                    :required-services '(:research/data)))
          (optional (make-lifecycle-fault-plugin
                     :optional
-                    :optional-service-injections '(:research/data)))
+                    :optional-services '(:research/data)))
          (replacement nil)
          (kernel (make-kernel)))
     (with-platform (platform)
@@ -550,9 +549,9 @@
              (kernel-register-plugin kernel required)
              (kernel-register-plugin kernel optional)
              (kernel-start kernel)
-             (is (eq :started (plugin-status provider)))
-             (is (eq :started (plugin-status required)))
-             (is (eq :started (plugin-status optional)))
+             (is (eq :activated (plugin-state provider)))
+             (is (eq :activated (plugin-state required)))
+             (is (eq :activated (plugin-state optional)))
              (let ((provider-resource
                      (lifecycle-fault-plugin-latest-resource provider))
                    (required-resource
@@ -567,9 +566,9 @@
                 optional-resource "optional")
                (is (getf (kernel-health-check kernel) :ok))
                (kernel-unload-plugin kernel :provider)
-               (is (eq :unregistered (plugin-status provider)))
-               (is (eq :waiting (plugin-status required)))
-               (is (eq :degraded (plugin-status optional)))
+               (is (eq :unloaded (plugin-state provider)))
+               (is (eq :resolved (plugin-state required)))
+               (is (eq :activated (plugin-state optional)))
                (%lifecycle-fault-assert-resource-cleaned
                 provider-resource "provider")
                (%lifecycle-fault-assert-resource-cleaned
@@ -589,7 +588,7 @@
                  (is (not (getf health :ok)))
                  (is (member :required (getf health :waiting-plugins)))
                  (is (member :optional (getf health :degraded-plugins)))
-                 (is (eq :waiting (getf required-entry :status)))
+                 (is (eq :resolved (getf required-entry :status)))
                  (is (eq :degraded (getf required-entry :health)))
                  (is (not (null (getf required-entry :waiting-reasons))))
                  (is (not (null (find :degraded-services
@@ -606,9 +605,9 @@
                       '((:id :research/data :value :v2))))
                (kernel-register-plugin kernel replacement)
                  (kernel-start-plugin kernel :provider)
-                 (is (eq :started (plugin-status replacement)))
-                 (is (eq :started (plugin-status required)))
-                 (is (eq :started (plugin-status optional)))
+                 (is (eq :activated (plugin-state replacement)))
+                 (is (eq :activated (plugin-state required)))
+                 (is (eq :activated (plugin-state optional)))
                  (%lifecycle-fault-assert-resource-active
                   (lifecycle-fault-plugin-latest-resource replacement)
                   "replacement provider")
@@ -638,7 +637,7 @@
                     :fail-attempts '(1)))
          (consumer (make-lifecycle-fault-plugin
                     :consumer
-                    :required-service-injections '(:consumer/service)))
+                    :required-services '(:consumer/service)))
          (kernel (make-kernel))
          (provider-resource nil)
          (consumer-resource nil)
@@ -660,8 +659,8 @@
              (signals error (kernel-stop-plugin kernel :provider))
              (setf restored-consumer-resource
                    (lifecycle-fault-plugin-latest-resource consumer))
-             (is (eq :started (plugin-status provider)))
-             (is (eq :started (plugin-status consumer)))
+             (is (eq :activated (plugin-state provider)))
+             (is (eq :activated (plugin-state consumer)))
                           (is (eq :v1 (service-registry-resolve
                           (kernel-service-registry kernel)
                           :consumer/service)))
@@ -672,11 +671,11 @@
              (is (not (eq consumer-resource restored-consumer-resource)))
              (%lifecycle-fault-assert-resource-active
               restored-consumer-resource "restored consumer")
-             (is (eq :started (plugin-status consumer)))
+             (is (eq :activated (plugin-state consumer)))
              (is (getf (kernel-health-check kernel) :ok))
              (kernel-stop-plugin kernel :provider)
-             (is (eq :stopped (plugin-status provider)))
-             (is (eq :waiting (plugin-status consumer)))
+             (is (eq :stopped (plugin-state provider)))
+             (is (eq :resolved (plugin-state consumer)))
              (is (null (service-registry-find
                         (kernel-service-registry kernel)
                         :consumer/service)))
@@ -705,7 +704,7 @@
                       :fail-attempts '(1)))
            (consumer (make-lifecycle-fault-plugin
                       :consumer
-                      :required-service-injections '(:restart/service)
+                      :required-services '(:restart/service)
                       :fail-on :start
                       :fail-attempts '(2)))
            (kernel (make-kernel)))
@@ -722,8 +721,8 @@
                 (lifecycle-fault-plugin-latest-resource consumer)
                 "consumer")
                (signals error (kernel-stop-plugin kernel :provider))
-               (is (eq :started (plugin-status provider)))
-               (is (eq :failed (plugin-status consumer)))
+               (is (eq :activated (plugin-state provider)))
+               (is (eq :failed (plugin-state consumer)))
                (is (null (kernel-plugin-scope kernel :consumer)))
                (%lifecycle-fault-assert-resource-active
                 (lifecycle-fault-plugin-latest-resource provider)
@@ -775,8 +774,8 @@
                (is (not (null condition))))
              (is (eq :failed (ailh-boot:bootstrap-host-state host)))
              (is (eq :stopped (kernel-state kernel)))
-             (is (eq :stopped (plugin-status alpha)))
-             (is (eq :failed (plugin-status beta)))
+             (is (eq :stopped (plugin-state alpha)))
+             (is (eq :failed (plugin-state beta)))
              (is (null (kernel-plugin-scope kernel :alpha)))
              (is (null (kernel-plugin-scope kernel :beta)))
              (%lifecycle-fault-assert-plugin-resources-cleaned alpha "alpha")

@@ -81,7 +81,7 @@
          (beta (make-recording-plugin :beta :version "0.5.0"))
          (alpha (make-recording-plugin :alpha
                                        :version "1.0.0"
-                                       :depends-on (list :beta)))
+                                       :required-dependencies (list :beta)))
          (plane (make-control-plane)))
     (kernel-register-plugin kernel alpha)
     (kernel-register-plugin kernel beta)
@@ -99,7 +99,7 @@
       (is (eq :alpha (getf alpha-data :id)))
       (is (equal '(:beta) (getf alpha-data :dependencies)))
       (is (string= "1.0.0" (getf alpha-data :version)))
-      (is (eq :started (getf alpha-data :status)))
+      (is (eq :activated (getf alpha-data :status)))
       (is (stringp (getf alpha-data :name)))
       (is (stringp (getf alpha-data :class-name)))
       (is (equal (getf data :plugins) (plugins-data plane :main)))
@@ -123,7 +123,7 @@
         (is (search "Plugins for kernel :MAIN (2)" plugin-text))
         (is (search "Plugin :ALPHA" plugin-text))
         (is (search "version: 1.0.0" plugin-text))
-        (is (search "status: :STARTED" plugin-text))
+        (is (search "status: :ACTIVATED" plugin-text))
         (is (search "dependencies: :BETA" plugin-text)))
       (let ((*control-plane* plane))
         (is (eq :main (getf (kernel-data) :id)))
@@ -321,10 +321,10 @@
                     :provided-services '((:id :control/service :value :ok))))
          (waiting (make-service-activation-plugin
                    :waiting
-                   :required-service-injections '(:missing/service)))
+                   :required-services '(:missing/service)))
          (contributor (make-kernel-v2-plugin
                        :contributor
-                       :on-start
+                       :on-activate
                        (lambda (plugin context)
                          (declare (ignore plugin context))
                          (plugin-contribute :tool :control-tool tool))))
@@ -354,7 +354,7 @@
                                     :key (lambda (entry)
                                            (getf entry :plugin-id)))))
       (is (equal states (getf data :plugin-states)))
-      (is (eq :waiting (getf waiting-state :status)))
+      (is (eq :resolved (getf waiting-state :status)))
       (is (getf waiting-state :waiting-p))
       (is (find :missing/service (getf graph :services)
                 :key (lambda (entry) (getf entry :id))))
@@ -404,10 +404,10 @@
          (environment
            (list :plugin-tree '(:rows ((:id :core/example :plugin :core/example)))
                  :service-providers
-                 '((:plugin-id :core/example :status :started
+                 '((:plugin-id :core/example :status :activated
                     :service-providers (:example-service)))
                  :waiting-reasons
-                 '((:plugin-id :core/waiting :status :waiting
+                 '((:plugin-id :core/waiting :status :resolved
                     :waiting-reasons (:missing-service)))
                  :effective-config
                  '(:profile (:id "env-profile")
@@ -465,8 +465,8 @@
            (session-test-plugin-composition
             :plugins '((:plugin-id :core/example
                         :version "0.3.2"
-                        :status :started
-                        :service-contracts
+                        :status :activated
+                        :provided-services
                         ((:service-id :example-service
                           :contract-version "1.0"))))
             :service-providers

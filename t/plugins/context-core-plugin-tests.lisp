@@ -44,11 +44,11 @@
                  :id plugin-id
                  :name "Context prompt contributor"
                  :version "1.0.0"
-                 :runtime-min-version ailh-kernel:+ailisp-harness-version+
+                 :kernel-min-version ailh-kernel:+ailisp-harness-version+
                  :manifest-version 1
                  :section section))
 
-(defmethod plugin-start ((plugin context-prompt-contributor-plugin) context)
+(defmethod plugin-activate ((plugin context-prompt-contributor-plugin) context)
   (declare (ignore context))
   (let ((section (context-contributor-section plugin)))
     (plugin-contribute :prompt (prompt-section-name section) section
@@ -97,29 +97,29 @@
       (is (string= "ailh-context"
                    (ailh-kernel:plugin-descriptor-system prompt)))
       (is (equal '((:id :prompt-registry :version "1.0"))
-                 (ailh-kernel:plugin-descriptor-service-contracts prompt)))
+                 (ailh-kernel:plugin-descriptor-provided-services prompt)))
       (is (string= "ailh-context"
                    (ailh-kernel:plugin-descriptor-system workspace)))
       (is (equal '((:id :workspace-instructions :version "1.0"))
-                 (ailh-kernel:plugin-descriptor-service-contracts workspace)))
+                 (ailh-kernel:plugin-descriptor-provided-services workspace)))
       (is (string= "ailh-context"
                    (ailh-kernel:plugin-descriptor-system budgets)))
       (is (equal '((:id :context-budgets :version "1.0"))
-                 (ailh-kernel:plugin-descriptor-service-contracts budgets)))
+                 (ailh-kernel:plugin-descriptor-provided-services budgets)))
       (is (string= "ailh-context"
                    (ailh-kernel:plugin-descriptor-system compaction)))
       (is (equal '((:id :context-compaction :version "1.0")
                    (:id :context-spill :version "1.0"))
-                 (ailh-kernel:plugin-descriptor-service-contracts compaction)))
+                 (ailh-kernel:plugin-descriptor-provided-services compaction)))
       (is (string= "ailh-context-bridge"
                    (ailh-kernel:plugin-descriptor-system controller)))
       (is (equal '((:id :context-controller :version "1.0"))
-                 (ailh-kernel:plugin-descriptor-service-contracts controller)))
+                 (ailh-kernel:plugin-descriptor-provided-services controller)))
       (is (equal '((:id :context-budgets :contract-version "1.0")
                    (:id :context-compaction :contract-version "1.0")
                    (:id :context-spill :contract-version "1.0")
                    (:id :content-store :contract-version "1.0"))
-                 (ailh-kernel:plugin-descriptor-required-service-injections
+                 (ailh-kernel:plugin-descriptor-required-services
                   controller))))
     (is (typep (ailh-context:make-prompt-registry-core-plugin)
                'prompt-registry-core-plugin))
@@ -480,15 +480,15 @@
                       (plugin
                         (ailh-kernel:kernel-find-plugin
                          kernel :core/workspace-instructions)))
-                 (is (eq :started (plugin-status plugin)))
+                 (is (eq :activated (plugin-state plugin)))
                  (is (eq :healthy (plugin-health plugin context)))
                  (kernel-stop-plugin kernel :core/workspace-instructions)
-                 (is (eq :stopped (plugin-status plugin)))
+                 (is (eq :stopped (plugin-state plugin)))
                  (is (null (service-registry-find
                             services :workspace-instructions)))
                  (is (not (context-service-present-p context :workspace-instructions)))
                  (kernel-start-plugin kernel :core/workspace-instructions)
-                 (is (eq :started (plugin-status plugin)))
+                 (is (eq :activated (plugin-state plugin)))
                  (is (eq :healthy (plugin-health plugin context)))
                  (is (not (null (service-registry-find
                                  services :workspace-instructions)))))
@@ -707,8 +707,8 @@
              (let ((new-controller (context-resolve-service
                                     context :context-controller)))
                (is (not (eq old-controller new-controller)))
-               (is (eq :started
-                       (plugin-status
+               (is (eq :activated
+                       (plugin-state
                         (kernel-find-plugin kernel :core/context))))
                (is (= 4
                       (ailh-context:compaction-policy-keep-recent-turns

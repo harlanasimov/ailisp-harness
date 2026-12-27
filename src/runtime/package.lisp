@@ -23,7 +23,7 @@
                 #:compare-versions
                 #:plugin
                 #:plugin-id
-                #:plugin-start
+                #:plugin-activate
                 #:plugin-stop
                 #:plugin-health
                 #:service-registry

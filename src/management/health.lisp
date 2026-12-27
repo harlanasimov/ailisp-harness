@@ -53,6 +53,7 @@
                                      :name (plugin-info-name info)
                                      :version (plugin-info-version info)
                                      :status (plugin-info-status info)
+                                     :state (plugin-info-state info)
                                      :dependencies (copy-list
                                                     (plugin-info-dependencies info))
                                      :optional-dependencies
@@ -91,7 +92,7 @@
                           :key (lambda (entry) (getf entry :id))
                           :test #'eq)))
              (when (or (eq status :failed)
-                       (and running-p (not (eq status :started))))
+                       (and running-p (not (eq status :activated))))
                (push (append
                       (list :plugin-id (getf plugin :id))
                       (%plugin-state-issue

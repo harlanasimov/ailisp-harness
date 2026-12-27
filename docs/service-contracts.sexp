@@ -5,7 +5,8 @@
 (:schema :ailh-service-contract-inventory-v1 :schema-version 1 :common-events
  (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
  :lifecycle-event-types
- (:registered :initialized :waiting :started :degraded :stopped :failed :unregistered)
+ (:registered :resolved :initialized :activated :deactivating :stopped :unloaded :failed
+  :activation-blocked)
  :contracts
  ((:id :prompt-registry :contract-version "1.0" :status :active :kind :core-service
    :category nil :owner-system "ailh-context" :interface-system "ailh-context"

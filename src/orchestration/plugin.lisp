@@ -83,14 +83,13 @@ scope-owned cleanup, and reports scheduler state in diagnostics."))
                  :id id
                  :name "Core orchestration scheduler plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :scheduler scheduler
                  :config
                  (list :max-concurrent (if max-concurrent-supplied-p
                                            max-concurrent 1)
                        :policy (if policy-supplied-p policy :fifo))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :orchestration-scheduler
                              :version
                              +orchestration-scheduler-service-contract-version+))))
@@ -100,7 +99,7 @@ scope-owned cleanup, and reports scheduler state in diagnostics."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin orchestration-scheduler-core-plugin) context)
+(defmethod plugin-activate ((plugin orchestration-scheduler-core-plugin) context)
   (let ((scheduler
           (or (orchestration-scheduler-plugin-scheduler plugin)
               (make-orchestration-scheduler
@@ -141,7 +140,7 @@ scope-owned cleanup, and reports scheduler state in diagnostics."))
     (setf (orchestration-scheduler-plugin-scheduler plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin orchestration-scheduler-core-plugin) context)
+(defmethod plugin-unload ((plugin orchestration-scheduler-core-plugin) context)
   (declare (ignore context))
   (setf (orchestration-scheduler-plugin-scheduler plugin) nil)
   plugin)
@@ -230,23 +229,22 @@ service or falls back to memory. Plugin start resolves the required
                    :id id
                    :name "Core subagent manager plugin"
                    :version version
-                   :runtime-min-version +ailisp-harness-version+
-                   :manifest-version 1
+                   :kernel-min-version +ailisp-harness-version+
                    :manager manager
                    :agent-loop agent-loop
                    :providers providers
                    :backend effective-backend
                    :permissions '(:session-persistence)
-                   :required-service-injections
+                   :required-services
                    '((:id :agent-loop :contract-version "1.0"))
-                   :optional-service-injections
+                   :optional-services
                    '((:id :session-persistence :contract-version "1.0"))
                    :config
                    (list :max-active-subagents
                          (if max-active-subagents-supplied-p
                              max-active-subagents 4)
                          :max-depth (if max-depth-supplied-p max-depth 2))
-                   :service-contracts
+                   :provided-services
                    (list (list :id :subagent-manager
                                :version
                                +subagent-manager-service-contract-version+)))))
@@ -255,7 +253,7 @@ service or falls back to memory. Plugin start resolves the required
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin subagent-manager-core-plugin) context)
+(defmethod plugin-activate ((plugin subagent-manager-core-plugin) context)
   (let* ((agent-loop
            (or (%subagent-manager-plugin-agent-loop plugin)
                (%orchestration-plugin-required-service
@@ -324,7 +322,7 @@ service or falls back to memory. Plugin start resolves the required
           (%subagent-manager-plugin-created-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin subagent-manager-core-plugin) context)
+(defmethod plugin-unload ((plugin subagent-manager-core-plugin) context)
   (declare (ignore context))
   (setf (subagent-manager-plugin-manager plugin) nil
         (%subagent-manager-plugin-agent-loop plugin) nil

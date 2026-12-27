@@ -87,12 +87,11 @@ all service-driven consumers."))
                  :id id
                  :name "Core agent loop plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :loop loop
                  :config (when default-max-turns-supplied-p
                            (list :default-max-turns default-max-turns))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :agent-loop
                              :version
                              +agent-loop-service-contract-version+))))
@@ -101,7 +100,7 @@ all service-driven consumers."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin agent-loop-core-plugin) context)
+(defmethod plugin-activate ((plugin agent-loop-core-plugin) context)
   (let* ((loop (or (agent-loop-plugin-loop plugin)
                    (make-default-agent-loop
                     :default-max-turns
@@ -140,7 +139,7 @@ all service-driven consumers."))
           (%agent-loop-plugin-created-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin agent-loop-core-plugin) context)
+(defmethod plugin-unload ((plugin agent-loop-core-plugin) context)
   (declare (ignore context))
   (setf (agent-loop-plugin-loop plugin) nil
         (%agent-loop-plugin-created-p plugin) nil)

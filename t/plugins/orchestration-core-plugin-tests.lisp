@@ -90,27 +90,27 @@
     (is (string= "AILH-WORKFLOW:MAKE-WORKFLOW-REGISTRY-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory workflow)))
     (is (equal '((:id :workflow-registry :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts workflow)))
+               (ailh-kernel:plugin-descriptor-provided-services workflow)))
     (is (string= "ailh-orchestration"
                  (ailh-kernel:plugin-descriptor-system scheduler)))
     (is (string= "AILH-ORCHESTRATION:MAKE-ORCHESTRATION-SCHEDULER-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory scheduler)))
     (is (equal '((:id :orchestration-scheduler :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts scheduler)))
+               (ailh-kernel:plugin-descriptor-provided-services scheduler)))
     (is (string= "ailh-orchestration"
                  (ailh-kernel:plugin-descriptor-system subagents)))
     (is (string= "AILH-ORCHESTRATION:MAKE-SUBAGENT-MANAGER-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory subagents)))
     (is (equal '((:id :subagent-manager :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts subagents)))
+               (ailh-kernel:plugin-descriptor-provided-services subagents)))
     (is (equal '((:id :session-persistence :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-optional-service-injections
+               (ailh-kernel:plugin-descriptor-optional-services
                 subagents)))
     (is (equal '((:id :agent-loop :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-required-service-injections
+               (ailh-kernel:plugin-descriptor-required-services
                 subagents)))
     (is (equal '(:core/agent-loop)
-               (ailh-kernel:plugin-descriptor-depends-on subagents)))
+               (ailh-kernel:plugin-descriptor-required-dependencies subagents)))
     (is (equal '(:session-persistence)
                (ailh-kernel:plugin-descriptor-permissions subagents)))
     (is (string= "ailh-orchestration-runtime"
@@ -119,20 +119,20 @@
                  (ailh-kernel:plugin-descriptor-factory orchestration)))
     (is (equal '(:core/tool-registry :core/tool-executor :core/skills
                  :core/workflow :core/subagent-manager)
-               (ailh-kernel:plugin-descriptor-depends-on orchestration)))
+               (ailh-kernel:plugin-descriptor-required-dependencies orchestration)))
     (is (equal '((:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0")
                  (:id :skill-registry :contract-version "1.0")
                  (:id :skill-catalog :contract-version "1.0")
                  (:id :workflow-registry :contract-version "1.0")
                  (:id :subagent-manager :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-required-service-injections
+               (ailh-kernel:plugin-descriptor-required-services
                 orchestration)))
     (is (equal '((:id :session-persistence :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-optional-service-injections
+               (ailh-kernel:plugin-descriptor-optional-services
                 orchestration)))
     (is (equal '((:id :orchestration-runtime :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts
+               (ailh-kernel:plugin-descriptor-provided-services
                 orchestration)))
     (is (typep (ailh-workflow:make-workflow-registry-core-plugin)
                'ailh-workflow:workflow-registry-core-plugin))
@@ -585,7 +585,7 @@
          (progn
            (ailh-kernel:kernel-register-plugin kernel plugin)
            (ailh-kernel:kernel-start kernel)
-           (is (eq :waiting (ailh-kernel:plugin-status plugin)))
+           (is (eq :resolved (ailh-kernel:plugin-state plugin)))
            (is (null (ailh-kernel:service-registry-find
                       (ailh-kernel:kernel-service-registry kernel)
                       :subagent-manager)))
@@ -711,6 +711,6 @@
                (is (eq new-subagent-manager
                        (ailh-orchestration-runtime:orchestration-runtime-subagent-manager
                         new-runtime)))
-               (is (member (plugin-status runtime-plugin)
-                           '(:started :degraded))))))
+               (is (member (plugin-state runtime-plugin)
+                           '(:activated))))))
       (ignore-errors (kernel-stop kernel)))))

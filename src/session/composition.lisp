@@ -14,7 +14,7 @@
   '(:schema-version :status :plugins :service-providers))
 
 (defparameter +session-plugin-composition-plugin-keys+
-  '(:plugin-id :version :status :service-contracts))
+  '(:plugin-id :version :status :provided-services))
 
 (defparameter +session-plugin-composition-contract-keys+
   '(:service-id :contract-version))
@@ -79,7 +79,7 @@
     (let ((plugin-id (getf plugin :plugin-id))
           (version (getf plugin :version))
           (status (getf plugin :status :started))
-          (contracts (getf plugin :service-contracts nil)))
+          (contracts (getf plugin :provided-services nil)))
       (unless (%session-composition-symbol-p plugin-id)
         (%session-composition-invalid "~A :PLUGIN-ID must be a non-nil symbol, got ~S."
                                       context plugin-id))
@@ -90,12 +90,12 @@
         (%session-composition-invalid "~A :STATUS must be a keyword, got ~S."
                                       context status))
       (unless (%proper-list-p contracts)
-        (%session-composition-invalid "~A :SERVICE-CONTRACTS must be a list, got ~S."
+        (%session-composition-invalid "~A :PROVIDED-SERVICES must be a list, got ~S."
                                       context contracts))
       (list :plugin-id plugin-id
             :version (copy-seq version)
             :status status
-            :service-contracts
+            :provided-services
             (sort (loop for contract in contracts
                         for contract-index from 1
                         collect (%session-composition-normalize-contract
@@ -246,7 +246,7 @@ are preserved in order."
              (getf provider :plugin-id)
              (getf provider :contract-version)))
       (dolist (plugin (getf composition :plugins))
-        (dolist (contract (getf plugin :service-contracts))
+        (dolist (contract (getf plugin :provided-services))
           (add (getf contract :service-id)
                (getf plugin :plugin-id)
                (getf contract :contract-version))))

@@ -68,10 +68,9 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
                  :id id
                  :name "Core skills plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :layers (copy-list layers)
-                 :service-contracts
+                 :provided-services
                  (list (list :id :skill-registry
                              :version +skill-service-contract-version+)
                        (list :id :skill-catalog
@@ -95,7 +94,7 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
           (skills-plugin-registry plugin) (skill-catalog-registry catalog)))
   plugin)
 
-(defmethod plugin-start ((plugin skills-plugin) context)
+(defmethod plugin-activate ((plugin skills-plugin) context)
   (unless (skills-plugin-catalog plugin)
     (plugin-initialize plugin context))
   (let* ((catalog (skills-plugin-catalog plugin))
@@ -129,7 +128,7 @@ publishes the :SKILL-REGISTRY service with scope-owned cleanup and diagnostics."
         (skills-plugin-registry plugin) nil)
   plugin)
 
-(defmethod plugin-dispose ((plugin skills-plugin) context)
+(defmethod plugin-unload ((plugin skills-plugin) context)
   (declare (ignore context))
   (setf (skills-plugin-catalog plugin) nil
         (skills-plugin-registry plugin) nil)

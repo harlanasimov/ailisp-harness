@@ -109,14 +109,14 @@
     (is (string= "AILH-AGENT-LIFECYCLE:MAKE-AGENT-REGISTRY-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory agent-registry)))
     (is (equal '((:id :agent-registry :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts
+               (ailh-kernel:plugin-descriptor-provided-services
                 agent-registry)))
     (is (string= "ailh-agent"
                  (ailh-kernel:plugin-descriptor-system agent-loop)))
     (is (string= "AILH-AGENT:MAKE-AGENT-LOOP-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory agent-loop)))
     (is (equal '((:id :agent-loop :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts agent-loop)))
+               (ailh-kernel:plugin-descriptor-provided-services agent-loop)))
     (is (string= "ailh-agent-lifecycle"
                  (ailh-kernel:plugin-descriptor-system agent-manager)))
     (is (string= "AILH-AGENT-LIFECYCLE:MAKE-AGENT-MANAGER-CORE-PLUGIN"
@@ -126,10 +126,10 @@
                  (:id :model-gateway :contract-version "1.0")
                  (:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-required-service-injections
+               (ailh-kernel:plugin-descriptor-required-services
                 agent-manager)))
     (is (equal '((:id :agent-manager :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts
+               (ailh-kernel:plugin-descriptor-provided-services
                 agent-manager)))
     (is (typep (ailh-agent:make-agent-loop-core-plugin)
                'ailh-agent:agent-loop-core-plugin))

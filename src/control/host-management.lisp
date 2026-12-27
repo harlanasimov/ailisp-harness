@@ -75,31 +75,36 @@
           :issues (copy-tree (getf diagnostics :issues)))))
 
 (defun %control-plugin-issue (plugin)
-  (let* ((status (getf plugin :status))
-         (reasons (if (eq status :waiting)
-                      (getf plugin :waiting-reasons)
-                      (getf plugin :degraded-reasons)))
+  (let* ((state (getf plugin :status))
+         (waiting-reasons (getf plugin :waiting-reasons))
+         (degraded-reasons (getf plugin :degraded-reasons))
+         (blocked-p (and (eq state :resolved) (not (null waiting-reasons))))
+         (degraded-p (and (eq state :activated) (not (null degraded-reasons))))
+         (reasons (cond (blocked-p waiting-reasons)
+                        (degraded-p degraded-reasons)
+                        (t nil)))
          (issue-kind (cond
-                       ((eq status :waiting) :waiting-for-services)
-                       ((eq status :degraded) :degraded-services)
+                       (blocked-p :waiting-for-services)
+                       (degraded-p :degraded-services)
+                       ((eq state :failed) :plugin-failed)
                        (t :not-started)))
          (message
            (cond
-             ((eq status :waiting)
-              (format nil "Plugin ~S is waiting for required services/dependencies."
-                      (getf plugin :id)))
-             ((eq status :degraded)
+             (blocked-p
+              (format nil "Plugin ~S is awaiting required services/dependencies in state ~S."
+                      (getf plugin :id) state))
+             (degraded-p
               (format nil "Plugin ~S is degraded due to missing optional services."
                       (getf plugin :id)))
              (t
-              (format nil "Plugin ~S is ~S." (getf plugin :id) status)))))
+              (format nil "Plugin ~S is ~S." (getf plugin :id) state)))))
     (append (list :plugin-id (getf plugin :id)
                   :issue issue-kind
-                  :status status
+                  :status state
+                  :state state
                   :message message)
-            (when (and reasons (member status '(:waiting :degraded) :test #'eq))
+            (when (and reasons (or blocked-p degraded-p))
               (list :reasons (copy-tree reasons))))))
-
 (defun %control-merge-diagnostic-issues (control-issues health-issues)
   (let ((issues (copy-list control-issues)))
     (dolist (health-issue health-issues)
@@ -157,8 +162,10 @@ The structured result includes :PLUGINS, :PLUGIN-STATES, :SERVICE-GRAPH,
                              :plugins '()))))
            (control-issues
              (loop for plugin in plugins
-                   for status = (getf plugin :status)
-                   when (and (eq state :running) (not (eq status :started)))
+                   for plugin-state = (or (getf plugin :state) (getf plugin :status))
+                   when (and (eq state :running)
+                             (or (not (eq plugin-state :activated))
+                                 (getf plugin :degraded-reasons)))
                      collect (%control-plugin-issue plugin)))
            (issues (%control-merge-diagnostic-issues
                     control-issues

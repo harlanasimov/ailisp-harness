@@ -175,21 +175,32 @@ through versioned service contracts.")
     (mapcar (lambda (pathname)
               (let* ((form (%read-plugin-manifest pathname))
                      (id (%normalize-plugin-id (getf form :id) pathname))
-                     (depends-on (getf form :depends-on))
+                     (dependency-decl (getf form :dependencies))
+                     (required
+                       (cond
+                         ((null dependency-decl) '())
+                         ((and (listp dependency-decl) (evenp (length dependency-decl)))
+                          (getf dependency-decl :required))
+                         (t (error "Plugin manifest ~A has invalid :DEPENDENCIES ~S."
+                                   pathname dependency-decl))))
                      (dependencies
                        (mapcar (lambda (dependency)
-                                 (cond
-                                   ((and dependency (symbolp dependency))
-                                    (string-downcase (symbol-name dependency)))
-                                   ((and (stringp dependency) (plusp (length dependency)))
-                                    (string-downcase dependency))
-                                   (t (error "Plugin manifest ~A has invalid dependency ~S."
-                                             pathname dependency))))
+                                 (let ((raw (if (and (listp dependency)
+                                                     (not (symbolp dependency)))
+                                                (getf dependency :id)
+                                                dependency)))
+                                   (cond
+                                     ((and raw (symbolp raw))
+                                      (string-downcase (symbol-name raw)))
+                                     ((and (stringp raw) (plusp (length raw)))
+                                      (string-downcase raw))
+                                     (t (error "Plugin manifest ~A has invalid dependency ~S."
+                                               pathname dependency)))))
                                (cond
-                                 ((null depends-on) '())
-                                 ((listp depends-on) depends-on)
-                                 (t (error "Plugin manifest ~A has invalid :DEPENDS-ON ~S."
-                                           pathname depends-on))))))
+                                 ((null required) '())
+                                 ((listp required) required)
+                                 (t (error "Plugin manifest ~A has invalid dependency list ~S."
+                                           pathname required))))))
                 (list :path pathname :id id :depends-on dependencies)))
             files)))
 

@@ -47,10 +47,10 @@ Missing trailing components are treated as zero, so \"1.0\" equals \"1.0.0\"."
          (or (null max-version)
              (<= (compare-versions version max-version) 0)))))
 
-(defun %validate-plugin-version-requirements (plugin)
+(defun %validate-plugin-dependency-requirements (plugin)
   "Validate PLUGIN's version requirement declarations and return them."
-  (let ((requirements (plugin-version-requirements plugin))
-        (declared (append (plugin-depends-on plugin)
+  (let ((requirements (plugin-dependency-requirements plugin))
+        (declared (append (plugin-required-dependencies plugin)
                           (plugin-optional-dependencies plugin)))
         (seen '()))
     (flet ((invalid (requirement reason)

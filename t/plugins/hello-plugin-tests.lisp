@@ -25,11 +25,11 @@
                                     :recipient "Ada"
                                     :punctuation "?")))
     (kernel-register-plugin kernel plugin)
-    (is (eq :registered (plugin-status plugin)))
+    (is (eq :registered (plugin-state plugin)))
     (is (eq :degraded (plugin-health plugin context)))
     (kernel-start kernel)
     (is (kernel-running-p kernel))
-    (is (eq :started (plugin-status plugin)))
+    (is (eq :activated (plugin-state plugin)))
     (let ((service (context-resolve-service context :hello/greeting)))
       (is (typep service 'greeting-service))
       (is (string= "Hi, Ada?" (greeting-message service)))
@@ -54,7 +54,7 @@
       (is (eq :healthy
               (getf (first (getf health :plugins)) :health))))
     (kernel-stop kernel)
-    (is (eq :stopped (plugin-status plugin)))
+    (is (eq :stopped (plugin-state plugin)))
     (is (eq :degraded (plugin-health plugin context)))
     (is (not (context-service-present-p context :hello/greeting)))
     (is (null (service-registry-find (kernel-service-registry kernel)
@@ -70,10 +70,10 @@
     (kernel-start kernel)
     (let ((first-service (context-resolve-service context :hello/greeting)))
       (kernel-stop-plugin kernel :hello)
-      (is (eq :stopped (plugin-status plugin)))
+      (is (eq :stopped (plugin-state plugin)))
       (is (not (context-service-present-p context :hello/greeting)))
       (kernel-start-plugin kernel :hello)
-      (is (eq :started (plugin-status plugin)))
+      (is (eq :activated (plugin-state plugin)))
       (let ((second-service (context-resolve-service context :hello/greeting)))
         (is (typep second-service 'greeting-service))
         (is (not (eq first-service second-service)))
@@ -206,7 +206,7 @@
                         (service-registry-resolve
                          (ailh-kernel:kernel-service-registry kernel)
                          +greeting-service-id+)))
-                 (is (eq :started (plugin-status
+                 (is (eq :activated (plugin-state
                                    (kernel-find-plugin kernel :hello))))
                  (is (string= "Hello, Tree?" (greeting-message service)))
                  (is (eq service (context-resolve-service context :hello/greeting)))

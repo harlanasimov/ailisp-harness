@@ -103,10 +103,10 @@
                   (ailh-kernel:plugin-descriptor-permissions persistence-core)
                   :test #'eq))
       (is (equal '((:id :session-backend-provider :contract-version "1.0"))
-                 (ailh-kernel:plugin-descriptor-required-service-injections
+                 (ailh-kernel:plugin-descriptor-required-services
                   session-core)))
       (is (equal '((:id :persistence-backend-provider :contract-version "1.0"))
-                 (ailh-kernel:plugin-descriptor-required-service-injections
+                 (ailh-kernel:plugin-descriptor-required-services
                   persistence-core)))
       (is (member :session-persistence
                   (ailh-kernel:plugin-descriptor-permissions session-file)

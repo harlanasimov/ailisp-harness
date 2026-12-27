@@ -56,12 +56,12 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0000 | Common Lisp engineering standard | Refactored | Engineering, naming, and documentation standards enforced by architecture/compliance suites |
 | RFC-0001 | AILisp Harness architecture | Partial | All-Plugin runtime: bootstrap host, kernel/platform/foundation, core and extension plugins, host modes |
 | RFC-0002 | Minimal kernel and runtime | Partial | R1 refactored execution Fibers/Supervisors/cancellation in `ailh-kernel` + `ailh-platform`, structured Context metadata, resource-based Scope cleanup, and the controlled Effect handler pipeline; service lifecycle/event delivery and remaining kernel contract details continue |
-| RFC-0003 | Plugin lifecycle, context, scope, effects | Partial | R1 refactored structured Context, resource owner/scope resources, deterministic cleanup, and Effect Handler/Pipeline contracts; full Discovered→Unloaded state contract and manifest event/service declarations remain |
+| RFC-0003 | Plugin lifecycle, context, scope, effects | Refactored | R1 refactored structured Context, resource owner/scope resources, deterministic cleanup, and Effect Handler/Pipeline contracts; R2 completed the Discovered→Unloaded lifecycle state machine, plugin manager operations, manifest service/event declarations, dependency-aware shutdown, and failure-isolation acceptance |
 | RFC-0004 | Service registry and event system | Baseline | Scoped service registry, dependency resolution, provider replacement, typed event catalog and sync/async/cascade dispatch exist; explicit service lifecycle states and delivery-guarantee documentation remain |
 | RFC-0005 | Plugin composition, profiles, bundles | Baseline | Layered profiles/patches, `:plugin-bundles`, core bundles, trusted plugins, composition metadata and plugin management exist; lock manifest and profile-switch API remain |
 | RFC-0006 | Model Gateway and provider protocol | Baseline | Gateway, message IR, block streaming, providers, credentials, routing/fallback, retries, capability catalogs, token/cost, multimodal blocks |
 | RFC-0007 | Agent Runtime and context management | Baseline | Event-sourced agent loop, state machine, hooks/controls, context governance/budgets/compaction/artifacts, runtime protocol |
-| RFC-0008 | Plugin packaging and lifecycle | Baseline | `plugin.sexp`/catalog manifests, safe parsing, dependencies/versions, transactional boot/replace/upgrade, plugin store/management |
+| RFC-0008 | Plugin packaging and lifecycle | Refactored | R2 manifest v2 (Kernel compatibility, dependencies, lifecycle entry points, provided/consumed services, published/subscribed events, configuration, capabilities, permissions, metadata), Plugin Manager Discover/Register/Resolve/Initialize/Activate/Deactivate/Stop/Unload/Restart/Recover, deterministic dependency ordering/cycle detection, shutdown timeouts, failure isolation, controlled recovery, transactional replace/upgrade, and plugin store/management |
 | RFC-0009 | Agent run lifecycle | Baseline | Agent definitions/instances/runs, manager, scheduler, pause/resume, checkpoints, recovery, middleware exist; full Run Manager state set/events (starting/waiting/finalizing/timed out) remain |
 | RFC-0010 | Session/Workspace/Task/Artifact domain | Baseline | Session log/projections/replay/fork/export, content/artifact stores, task records exist; first-class Workspace domain/lifecycle and retention policy remain |
 | RFC-0011 | Multi-agent orchestration | Baseline | Task DAGs, planning/jobs, groups, coordination strategies, budgets, handoffs, supervisors, blackboard, security-aware selection |
@@ -97,8 +97,15 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
   with platform-owned default implementation (`platform-fiber`),
   parent-child cancellation propagation, failure reporting, and execution
   metadata.
-- [ ] Align plugin lifecycle state names/transitions and manifest
-  provides/consumes service/event declarations with RFC-0003.
+- [x] R2: Plugin Manager with Discover/Register/Resolve/Initialize/Activate/
+  Deactivate/Stop/Unload/Restart/Recover operations and unified
+  Discovered→Registered→Resolved→Initialized→Activated→Deactivating→Stopped→Unloaded/Failed
+  lifecycle; manifest v2 with Kernel compatibility, structured dependencies,
+  lifecycle entry points, provided/consumed services and published/subscribed
+  events, configuration requirements, capabilities, permissions, and metadata;
+  legacy state machine and manifest fields removed; dependency ordering/cycle
+  detection, dependency-aware shutdown, bounded shutdown timeouts, failure
+  isolation, and controlled recovery accepted.
 - [ ] Add explicit service lifecycle states and event delivery-guarantee
   metadata for RFC-0004.
 - [x] R1: structured Context fields with arbitrary context-key DI removed,

@@ -105,7 +105,7 @@
                  (let ((plugin (ailh-kernel:kernel-find-plugin kernel plugin-id)))
                    (is (not (null plugin)) "Missing started plugin ~S." plugin-id)
                    (when plugin
-                     (is (eq :started (ailh-kernel:plugin-status plugin))))))
+                     (is (eq :activated (ailh-kernel:plugin-state plugin))))))
                (is (eq (runtime-prompt-registry runtime)
                        (host-composition-service services :prompt-registry)))
                (is (eq (runtime-workspace-instruction-loader runtime)
@@ -235,7 +235,7 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        manifest
-       (format nil "(:id :hello :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"External metadata probe.\" :version \"1.0.0\" :runtime-min-version \"0.3.1\" :manifest-version 1 :metadata (:runtime-config (:bindings ((:config-key :greeting :source :runtime-id) (:config-key :punctuation :constant \"?\")))))~%"))
+       (format nil "(:id :hello :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"External metadata probe.\" :version \"1.0.0\" :kernel-compatibility (:min-version \"0.3.1\") :manifest-version 2 :dependencies (:required nil :optional nil) :provides (:services ((:id :hello/greeting :version \"1.0\")) :events nil) :consumes (:services nil :events nil) :configuration nil :capabilities nil :permissions nil :metadata (:runtime-config (:bindings ((:config-key :greeting :source :runtime-id) (:config-key :punctuation :constant \"?\")))))~%"))
       (m24-write-file
        profile
        (format nil "(:id \"external-meta-profile\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles (:core-base) :start-plugins t :plugins ((:id :hello-row :plugin :hello)))~%"
@@ -247,7 +247,7 @@
                (let* ((kernel (headless-profile-kernel loaded))
                       (hello (ailh-kernel:kernel-find-plugin kernel :hello)))
                  (is (not (null hello)))
-                 (is (eq :started (ailh-kernel:plugin-status hello)))
+                 (is (eq :activated (ailh-kernel:plugin-state hello)))
                  (is (string= "external-meta-profile, AILisp Harness?"
                               (hello-plugin-greeting hello)))))
           (host-composition-shutdown-profile loaded))))))

@@ -13,16 +13,28 @@ introspection, diagnostics, and plugin loading.")
    #:kernel #:make-kernel #:kernel-context #:kernel-state #:kernel-running-p
    #:kernel-register-plugin #:kernel-find-plugin #:kernel-plugins #:kernel-start #:kernel-stop
    #:kernel-start-plugin #:kernel-stop-plugin #:kernel-unload-plugin #:kernel-replace-plugin
+   #:kernel-plugin-manager
    #:kernel-add-observer #:kernel-remove-observer #:kernel-observers #:kernel-observer-errors
    ;; Plugin protocol
-   #:plugin #:plugin-id #:plugin-name #:plugin-version #:plugin-depends-on
-   #:plugin-optional-dependencies #:plugin-version-requirements #:plugin-status #:plugin-config
-   #:plugin-config-value #:plugin-config-spec #:plugin-initialize #:plugin-start #:plugin-stop
-   #:plugin-runtime-min-version #:plugin-runtime-max-version #:plugin-manifest-version
-   #:plugin-service-contracts #:plugin-required-service-injections
-   #:plugin-optional-service-injections #:plugin-resolve #:plugin-install-resources #:plugin-dispose
-   #:plugin-health #:plugin-migrate #:plugin-upgrade-instance #:kernel-resolve-plugin
-   #:kernel-install-plugin #:kernel-dispose-plugin #:kernel-health-check #:kernel-upgrade-plugin
+   #:plugin #:plugin-id #:plugin-name #:plugin-version #:plugin-state #:plugin-state-history
+   #:plugin-manifest #:transition-plugin-state #:plugin-required-dependencies
+   #:plugin-optional-dependencies #:plugin-dependency-requirements
+   #:plugin-kernel-min-version #:plugin-kernel-max-version #:plugin-kernel-compatibility
+   #:plugin-manifest-schema-version #:plugin-provided-services #:plugin-consumed-services
+   #:plugin-required-services #:plugin-optional-services #:plugin-published-events
+   #:plugin-subscribed-events #:plugin-lifecycle-entry-points
+   #:plugin-configuration-requirements #:plugin-capabilities #:plugin-permissions
+   #:plugin-metadata #:plugin-config #:plugin-config-value #:plugin-config-spec
+   #:plugin-resolve #:plugin-initialize #:plugin-activate #:plugin-deactivate #:plugin-stop
+   #:plugin-unload #:plugin-health #:plugin-migrate #:plugin-upgrade-instance
+   #:kernel-resolve-plugin #:kernel-health-check #:kernel-upgrade-plugin
+   ;; Plugin manager
+   #:plugin-manager #:make-plugin-manager #:plugin-manager-kernel
+   #:plugin-manager-discover #:plugin-manager-register #:plugin-manager-resolve
+   #:plugin-manager-initialize #:plugin-manager-activate #:plugin-manager-deactivate
+   #:plugin-manager-stop #:plugin-manager-unload #:plugin-manager-restart
+   #:plugin-manager-recover #:plugin-manager-list #:plugin-manager-find
+   #:plugin-manager-health
    ;; Plugin configuration and minimal kernel configuration protocol
    #:make-config-spec #:kernel-configuration-p #:kernel-configuration-dump
    ;; Error policy
@@ -48,7 +60,7 @@ introspection, diagnostics, and plugin loading.")
    #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit
    ;; Introspection
    #:plugin-info #:make-plugin-info #:plugin-info-id #:plugin-info-name #:plugin-info-version
-   #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies
+   #:plugin-info-status #:plugin-info-state #:plugin-info-dependencies #:plugin-info-optional-dependencies
    #:plugin-info-version-requirements #:plugin-info-required-service-injections
    #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons
    #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-owned-resources
@@ -57,17 +69,23 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-snapshot-context-metadata #:kernel-snapshot-plugin-states
    #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions #:describe-plugin
    #:describe-kernel
-   ;; Plugin descriptors, catalog, and loader
+   ;; Plugin manifests/descriptors, catalog, and loader
+   #:+supported-plugin-manifest-version+ #:+default-plugin-lifecycle-entry-points+
    #:+plugin-source-type-built-in+ #:+plugin-source-type-external+ #:plugin-descriptor
    #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system
    #:plugin-descriptor-factory #:plugin-descriptor-description #:plugin-descriptor-source
    #:plugin-descriptor-source-type #:plugin-descriptor-version
-   #:plugin-descriptor-runtime-min-version #:plugin-descriptor-runtime-max-version
-   #:plugin-descriptor-manifest-version #:plugin-descriptor-depends-on
-   #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements
-   #:plugin-descriptor-service-contracts #:plugin-descriptor-permissions
-   #:plugin-descriptor-required-service-injections #:plugin-descriptor-optional-service-injections
-   #:plugin-descriptor-metadata #:plugin-descriptor-compatibility-report
+   #:plugin-descriptor-kernel-compatibility
+   #:plugin-descriptor-kernel-min-version #:plugin-descriptor-kernel-max-version
+   #:plugin-descriptor-manifest-version #:plugin-descriptor-required-dependencies
+   #:plugin-descriptor-optional-dependencies #:plugin-descriptor-dependency-requirements
+   #:plugin-descriptor-provided-services #:plugin-descriptor-consumed-services
+   #:plugin-descriptor-required-services #:plugin-descriptor-optional-services
+   #:plugin-descriptor-published-events #:plugin-descriptor-subscribed-events
+   #:plugin-descriptor-lifecycle-entry-points
+   #:plugin-descriptor-configuration-requirements #:plugin-descriptor-capabilities
+   #:plugin-descriptor-permissions #:plugin-descriptor-metadata
+   #:plugin-descriptor-compatibility-report
    #:validate-plugin-descriptor-compatibility #:plugin-bundle-report #:validate-plugin-bundle
    #:load-plugin-descriptor #:discover-plugin-descriptors #:plugin-catalog #:make-plugin-catalog
    #:catalog-register-descriptor #:catalog-find-descriptor #:catalog-descriptors
@@ -150,8 +168,14 @@ introspection, diagnostics, and plugin loading.")
    #:context-disposed-operation #:kernel-error #:invalid-kernel-state #:invalid-kernel-state-kernel
    #:invalid-kernel-state-operation #:invalid-kernel-state-state #:duplicate-plugin
    #:duplicate-plugin-id #:unknown-plugin #:unknown-plugin-id #:kernel-stop-error
-   #:kernel-stop-error-errors #:plugin-error #:plugin-error-plugin #:invalid-plugin-status
-   #:invalid-plugin-status-status #:invalid-plugin-status-operation #:invalid-plugin-status-expected
+   #:kernel-stop-error-errors #:plugin-error #:plugin-error-plugin
+   #:invalid-plugin-state-transition #:invalid-plugin-state-transition-from-state
+   #:invalid-plugin-state-transition-to-state #:invalid-plugin-state-transition-operation
+   #:plugin-shutdown-timeout #:plugin-shutdown-timeout-seconds
+   #:plugin-shutdown-timeout-operation #:plugin-activation-blocked
+   #:plugin-activation-blocked-service-ids #:plugin-activation-blocked-dependencies
+   #:plugin-activation-blocked-reason #:plugin-recovery-error #:plugin-recovery-error-operation
+   #:plugin-recovery-error-cause
    #:plugin-dependency-error #:plugin-dependency-error-dependency
    #:plugin-dependency-error-dependencies #:plugin-dependency-not-started
    #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle

@@ -29,7 +29,7 @@ Storage core plugins declare a public domain service (`:content-store`,
 (`:content-store-backend`, `:attachment-store-backend`,
 `:session-backend-provider`, `:persistence-backend-provider`). Provider
 plugins declare that backend contract and publish the concrete store/backend
-service from `plugin-start`; exactly one active provider plugin per backend
+service from `plugin-activate`; exactly one active provider plugin per backend
 contract is selected by the plugin tree.
 
 Execution uses protected backend contracts (one per backend: local-process,
@@ -194,9 +194,10 @@ explicit `:plane`, `:session-backend`, and `:context` collaborators.
 1. **Domain package and system ownership.** Put the plugin class and factory in
    the domain system that owns the service contract. Import the kernel's public
    lifecycle symbols (`plugin`, `plugin-id`, `plugin-config-spec`,
-   `plugin-initialize`, `plugin-start`, `plugin-stop`, `plugin-dispose`,
-   `plugin-health`, `plugin-provide-service`, `plugin-register-resource`,
-   `make-config-spec`, context accessors, and diagnostics). Missing imports
+   `plugin-resolve`, `plugin-initialize`, `plugin-activate`,
+   `plugin-deactivate`, `plugin-stop`, `plugin-unload`, `plugin-health`,
+   `plugin-provide-service`, `plugin-register-resource`, `make-config-spec`,
+   context accessors, and diagnostics). Missing imports
    silently create package-local generics that the kernel never calls.
 2. **Shared config specs.** Implement `plugin-config-spec` with
    `make-config-spec` for every user-configurable key, using explicit defaults
@@ -204,23 +205,25 @@ explicit `:plane`, `:session-backend`, and `:context` collaborators.
    supplied values as plugin `:config`; validation happens through the kernel
    config protocol. Never accept raw secrets: provider/credential plugins use
    environment variable names or credential-provider references only.
-3. **Descriptor and bundle.** Add a compiled-in manifest in
-   `src/boot/core-catalog.lisp` with `:system`, `:factory`,
-   `:service-contracts`, `:depends-on`, and required/optional service
-   injections where applicable. Register the plugin in an appropriate core
+3. **Descriptor and bundle.** Add a compiled-in manifest v2 in
+   `src/boot/core-catalog.lisp` with `:id`, `:system`, `:factory`, `:version`,
+   `:kernel-compatibility`, `:dependencies` (`:required`/`:optional`),
+   `:lifecycle`, `:provides`/`:consumes` services and events,
+   `:configuration`, `:capabilities`, and `:permissions` where applicable.
+   Legacy manifest fields are rejected. Register the plugin in an appropriate core
    bundle. When runtime/profile values must become row `:config` defaults,
    declare descriptor metadata (`:runtime-config` bindings for runtime
    projection keys/constants and optional `:variant` provider replacement) in
    the manifest instead of adding capability-specific mapping to host
    composition; external `plugin.sexp` manifests support the same validated
    `:metadata` shape; static defaults belong in `plugin-config-spec`.
-4. **Service publication and resource ownership.** In `plugin-start`, publish
+4. **Service publication and resource ownership.** In `plugin-activate`, publish
    services via `plugin-provide-service` with explicit contract versions.
    Register owned cleanup resources with `plugin-register-resource` (or rely on
    resources attached automatically by context/service/event/tool/permission
    registration) so scope disposal and rollback are deterministic; the service
    publication helper registers its own cleanup resource. Do not close gateways
-   or other resource-managed objects again in `plugin-stop`/`plugin-dispose`;
+   or other resource-managed objects again in `plugin-stop`/`plugin-unload`;
    `plugin-stop` should emit diagnostics and clear plugin slots only.
 5. **Health and diagnostics.** Implement `plugin-health` to verify the live
    resources and published services (`:healthy` otherwise `:degraded`).
@@ -260,23 +263,29 @@ explicit `:plane`, `:session-backend`, and `:context` collaborators.
                  :id id
                  :name "Example core plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
-                 :service-contracts '((:id :example-service :version "1.0"))
+                 :kernel-min-version +ailisp-harness-version+
+                 :manifest-version 2
+                 :provided-services '((:id :example-service :version "1.0"))
+                 :configuration-requirements '(:optional (:enabled))
+                 :capabilities '(:example-service)
                  :config (when enabled-supplied-p (list :enabled enabled))))
 
 (defmethod plugin-initialize ((plugin example-plugin) context)
   (declare (ignore context))
   plugin)
 
-(defmethod plugin-start ((plugin example-plugin) context)
+(defmethod plugin-activate ((plugin example-plugin) context)
   (let ((service (make-example-service :enabled (plugin-config-value plugin :enabled))))
     (setf (example-plugin-service plugin) service)
     (plugin-provide-service :example-service :value service :contract-version "1.0")
     (diagnostics-emit context :info
-                      (format nil "Example plugin ~S started." (plugin-id plugin))
+                      (format nil "Example plugin ~S activated." (plugin-id plugin))
                       :data (list :plugin-id (plugin-id plugin)
                                   :service-id :example-service)))
+  plugin)
+
+(defmethod plugin-deactivate ((plugin example-plugin) context)
+  (declare (ignore context))
   plugin)
 
 (defmethod plugin-stop ((plugin example-plugin) context)
@@ -284,7 +293,7 @@ explicit `:plane`, `:session-backend`, and `:context` collaborators.
   (setf (example-plugin-service plugin) nil)
   plugin)
 
-(defmethod plugin-dispose ((plugin example-plugin) context)
+(defmethod plugin-unload ((plugin example-plugin) context)
   (declare (ignore context))
   (setf (example-plugin-service plugin) nil)
   plugin)

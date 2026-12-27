@@ -13,7 +13,7 @@
          (skill (make-skill :id :plugin-skill :instructions "Plugin skill."))
          (plugin (make-kernel-v2-plugin
                   :contributor
-                  :on-start
+                  :on-activate
                   (lambda (plugin context)
                     (declare (ignore plugin context))
                     (plugin-contribute :tool :plugin-tool tool)
@@ -68,7 +68,7 @@
          (skill (make-skill :id :shared-skill :instructions "Shared."))
          (plugin (make-kernel-v2-plugin
                   :root-contributor
-                  :on-start
+                  :on-activate
                   (lambda (plugin context)
                     (declare (ignore plugin context))
                     (plugin-contribute :skill :shared-skill skill
@@ -112,7 +112,7 @@
            (replaced-p nil)
            (plugin (make-kernel-v2-plugin
                     :replacer
-                    :on-start
+                    :on-activate
                     (lambda (plugin context)
                       (declare (ignore plugin context))
                       (plugin-contribute :tool :same tool1)
@@ -151,7 +151,7 @@
   (let* ((kernel (make-kernel))
          (plugin (make-kernel-v2-plugin
                   :bad-contributor
-                  :on-start
+                  :on-activate
                   (lambda (plugin context)
                     (declare (ignore plugin context))
                     (plugin-contribute :provider :bad 42)))))
@@ -164,7 +164,7 @@
         (is (eq :provider (invalid-plugin-contribution-namespace condition)))
         (is (eq :bad (invalid-plugin-contribution-id condition)))
         (is (stringp (invalid-plugin-contribution-reason condition)))))
-    (is (eq :failed (plugin-status plugin)))
+    (is (eq :failed (plugin-state plugin)))
     (is (null (kernel-plugin-scope kernel :bad-contributor)))
     (is (null (provider-registry-find
                (make-provider-registry :scope (kernel-root-scope kernel))
@@ -181,15 +181,15 @@
                       :contract-version "1.2"))))
          (consumer (make-service-activation-plugin
                     :consumer
-                    :required-service-injections
+                    :required-services
                     '((:id :demo/service :contract-version "1.0"))
-                    :optional-service-injections '(:optional/service)))
+                    :optional-services '(:optional/service)))
          (waiting (make-service-activation-plugin
                    :waiting
-                   :required-service-injections '(:missing/service)))
+                   :required-services '(:missing/service)))
          (contributor (make-kernel-v2-plugin
                        :contributor
-                       :on-start
+                       :on-activate
                        (lambda (plugin context)
                          (declare (ignore plugin context))
                          (plugin-contribute :tool :graph-tool tool)
@@ -230,10 +230,10 @@
       (is (not (null (getf graph :missing-required))))
       (is (eq :consumer (getf (first (getf graph :missing-optional))
                               :plugin-id)))
-      (is (eq :waiting (getf waiting-state :status)))
+      (is (eq :resolved (getf waiting-state :status)))
       (is (getf waiting-state :waiting-p))
       (is (not (null (getf waiting-state :waiting-reasons))))
-      (is (eq :degraded (getf consumer-state :status)))
+      (is (eq :activated (getf consumer-state :status)))
       (is (getf consumer-state :degraded-p))
       (is (not (null (getf consumer-state :degraded-reasons))))
       (is (find :skill (getf root-scope :contributions)

@@ -102,8 +102,7 @@ resources on stop."))
                  :id id
                  :name "Core execution plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :trusted-p t
                  :permissions '(:execution)
                  :execution execution
@@ -112,14 +111,14 @@ resources on stop."))
                  :worktree-config worktree-config
                  :browser-adapter browser-adapter
                  :computer-use-adapter computer-use-adapter
-                 :depends-on '(:core/security-manager :core/execution-service)
-                 :service-contracts
+                 :required-dependencies '(:core/security-manager :core/execution-service)
+                 :provided-services
                  (list (list :id :execution
                              :version +execution-advanced-service-contract-version+))
-                 :required-service-injections
+                 :required-services
                  (list (list :id :execution-service :contract-version "1.0")
                        (list :id :security-manager :contract-version "1.0"))
-                 :optional-service-injections
+                 :optional-services
                  (list (list :id :browser-adapter
                              :contract-version
                              +execution-adapter-service-contract-version+)
@@ -150,7 +149,7 @@ resources on stop."))
                              key type value)))
     value))
 
-(defmethod plugin-start ((plugin execution-core-plugin) context)
+(defmethod plugin-activate ((plugin execution-core-plugin) context)
   (let* ((service
            (or (execution-core-plugin-execution-service plugin)
                (%execution-adapter-plugin-resolve-service
@@ -249,7 +248,7 @@ resources on stop."))
           (execution-core-plugin-security-manager plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin execution-core-plugin) context)
+(defmethod plugin-unload ((plugin execution-core-plugin) context)
   (declare (ignore plugin context))
   nil)
 
@@ -287,7 +286,7 @@ and restore or unregister the backend when stopped or rolled back."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin execution-backend-provider-plugin) context)
+(defmethod plugin-activate ((plugin execution-backend-provider-plugin) context)
   (let* ((service
            (%execution-adapter-plugin-resolve-service context :execution-service))
          (backend
@@ -356,7 +355,7 @@ and restore or unregister the backend when stopped or rolled back."))
           (execution-backend-plugin-registered-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin execution-backend-provider-plugin) context)
+(defmethod plugin-unload ((plugin execution-backend-provider-plugin) context)
   (declare (ignore context))
   (setf (execution-backend-plugin-backend plugin) nil
         (execution-backend-plugin-execution-service plugin) nil
@@ -428,16 +427,15 @@ and restore or unregister the backend when stopped or rolled back."))
                  :id id
                  :name name
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :trusted-p t
                  :permissions '(:execution)
                  :service-contract-id contract-id
-                 :service-contracts
+                 :provided-services
                  (list (list :id contract-id
                              :version
                              +execution-backend-provider-service-contract-version+))
-                 :required-service-injections
+                 :required-services
                  (list (list :id :execution-service :contract-version "1.0"))))
 
 (defun make-execution-local-process-backend-plugin
@@ -520,7 +518,7 @@ keys."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin execution-adapter-provider-plugin) context)
+(defmethod plugin-activate ((plugin execution-adapter-provider-plugin) context)
   (let* ((contract-id (execution-adapter-plugin-service-contract-id plugin))
          (adapter (or (execution-adapter-plugin-adapter plugin)
                       (%execution-adapter-plugin-build plugin))))
@@ -554,7 +552,7 @@ keys."))
     (setf (execution-adapter-plugin-active-p plugin) nil))
   plugin)
 
-(defmethod plugin-dispose ((plugin execution-adapter-provider-plugin) context)
+(defmethod plugin-unload ((plugin execution-adapter-provider-plugin) context)
   (declare (ignore context))
   (setf (execution-adapter-plugin-active-p plugin) nil
         (execution-adapter-plugin-adapter plugin) nil)
@@ -625,12 +623,11 @@ keys."))
                  :id id
                  :name name
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :trusted-p t
                  :permissions '(:execution)
                  :service-contract-id contract-id
-                 :service-contracts
+                 :provided-services
                  (list (list :id contract-id
                              :version
                              +execution-adapter-service-contract-version+))

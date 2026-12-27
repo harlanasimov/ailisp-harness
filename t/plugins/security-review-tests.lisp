@@ -310,7 +310,7 @@
                :reader security-review-tool-contributor-definition))
   (:documentation "Test plugin contributing a guarded tool definition to root scope."))
 
-(defmethod plugin-start ((plugin security-review-tool-contributor-plugin) context)
+(defmethod plugin-activate ((plugin security-review-tool-contributor-plugin) context)
   (declare (ignore context))
   (let ((definition (security-review-tool-contributor-definition plugin)))
     (plugin-contribute :tool (tool-definition-id definition) definition
@@ -331,7 +331,7 @@
                           :id :security-review/tool-plugin
                           :name "Security review tool plugin"
                           :version "1.0.0"
-                          :runtime-min-version ailh-kernel:+ailisp-harness-version+
+                          :kernel-min-version ailh-kernel:+ailisp-harness-version+
                           :manifest-version 1
                           :definition definition))
          (tool-id (tool-definition-id definition))

@@ -26,6 +26,7 @@
                 #:plugin-info-name
                 #:plugin-info-version
                 #:plugin-info-status
+                #:plugin-info-state
                 #:plugin-info-dependencies
                 #:plugin-info-optional-dependencies
                 #:plugin-info-version-requirements

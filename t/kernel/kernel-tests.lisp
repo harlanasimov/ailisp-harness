@@ -11,10 +11,10 @@
     (is (equal '(:alpha :beta) (mapcar #'plugin-id (kernel-plugins kernel))))
     (is (eq alpha (kernel-find-plugin kernel :alpha)))
     (is (null (kernel-find-plugin kernel :missing)))
-    (is (eq :registered (plugin-status alpha)))
+    (is (eq :registered (plugin-state alpha)))
     (is (string= "ALPHA" (plugin-name alpha)))
     (is (string= "0.2.0" (plugin-version alpha)))
-    (is (null (plugin-depends-on alpha)))))
+    (is (null (plugin-required-dependencies alpha)))))
 
 (test duplicate-plugin-id-is-rejected
   (let ((kernel (make-kernel)))
@@ -25,7 +25,7 @@
 (test plugin-instance-cannot-be-registered-twice
   (let ((plugin (make-recording-plugin :alpha)))
     (kernel-register-plugin (make-kernel) plugin)
-    (signals invalid-plugin-status
+    (signals invalid-plugin-state-transition
       (kernel-register-plugin (make-kernel) plugin))))
 
 (test kernel-start-and-stop-run-lifecycle-in-order
@@ -36,11 +36,11 @@
     (is (eq kernel (kernel-start kernel)))
     (is (kernel-running-p kernel))
     (is (eq :running (kernel-state kernel)))
-    (is (eq :started (plugin-status plugin)))
+    (is (eq :activated (plugin-state plugin)))
     (is (eq kernel (kernel-stop kernel)))
     (is (not (kernel-running-p kernel)))
     (is (eq :stopped (kernel-state kernel)))
-    (is (eq :stopped (plugin-status plugin)))
+    (is (eq :stopped (plugin-state plugin)))
     (is (equal '((:alpha . :initialize) (:alpha . :start) (:alpha . :stop))
                (coerce events 'list)))))
 
@@ -52,15 +52,15 @@
     (is (string= "runtime-kernel" (context-runtime-id context)))
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
-    (is (eq :started (plugin-status plugin)))
+    (is (eq :activated (plugin-state plugin)))
     (kernel-stop kernel)
-    (is (eq :stopped (plugin-status plugin)))))
+    (is (eq :stopped (plugin-state plugin)))))
 
 (test dependencies-start-first-and-stop-last
   (let* ((kernel (make-kernel))
          (events (make-event-log))
          (consumer (make-recording-plugin :consumer
-                                          :depends-on '(:provider)
+                                          :required-dependencies '(:provider)
                                           :events events))
          (provider (make-recording-plugin :provider :events events)))
     (kernel-register-plugin kernel consumer)
@@ -79,7 +79,7 @@
 (test missing-dependencies-are-reported-together
   (let* ((kernel (make-kernel))
          (plugin (make-recording-plugin :consumer
-                                        :depends-on '(:missing-a :missing-b))))
+                                        :required-dependencies '(:missing-a :missing-b))))
     (kernel-register-plugin kernel plugin)
     (handler-case
         (progn
@@ -90,7 +90,7 @@
                    (plugin-dependency-error-dependencies condition)))
         (is (eq :missing-a (plugin-dependency-error-dependency condition)))
         (is (eq :created (kernel-state kernel)))
-        (is (eq :registered (plugin-status plugin)))))))
+        (is (eq :registered (plugin-state plugin)))))))
 
 (test missing-optional-dependency-does-not-block-start
   (let* ((kernel (make-kernel))
@@ -98,7 +98,7 @@
                                         :optional-dependencies '(:optional))))
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
-    (is (eq :started (plugin-status plugin)))))
+    (is (eq :activated (plugin-state plugin)))))
 
 (test registered-optional-dependencies-start-first
   (let* ((kernel (make-kernel))
@@ -121,20 +121,20 @@
          (provider (make-recording-plugin :provider :version "1.2.0"))
          (consumer (make-recording-plugin
                     :consumer
-                    :depends-on '(:provider)
-                    :version-requirements
+                    :required-dependencies '(:provider)
+                    :dependency-requirements
                     '((:id :provider :min-version "1.0.0" :max-version "1.9.0")))))
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
     (kernel-start kernel)
-    (is (eq :started (plugin-status consumer))))
+    (is (eq :activated (plugin-state consumer))))
 
   (let* ((kernel (make-kernel))
          (provider (make-recording-plugin :provider :version "0.9.0"))
          (consumer (make-recording-plugin
                     :consumer
-                    :depends-on '(:provider)
-                    :version-requirements
+                    :required-dependencies '(:provider)
+                    :dependency-requirements
                     '((:id :provider :min-version "1.0.0")))))
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
@@ -153,8 +153,8 @@
          (provider (make-recording-plugin :provider :version "2.0.0"))
          (consumer (make-recording-plugin
                     :consumer
-                    :depends-on '(:provider)
-                    :version-requirements
+                    :required-dependencies '(:provider)
+                    :dependency-requirements
                     '((:id :provider :max-version "1.9.0")))))
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
@@ -171,18 +171,18 @@
          (consumer (make-recording-plugin
                     :consumer
                     :optional-dependencies '(:optional)
-                    :version-requirements
+                    :dependency-requirements
                     '((:id :optional :min-version "9.0.0")))))
     (kernel-register-plugin kernel consumer)
     (kernel-start kernel)
-    (is (eq :started (plugin-status consumer)))))
+    (is (eq :activated (plugin-state consumer)))))
 
 (test dependency-cycle-is-rejected
   (let ((kernel (make-kernel)))
     (kernel-register-plugin kernel
-                            (make-recording-plugin :alpha :depends-on '(:beta)))
+                            (make-recording-plugin :alpha :required-dependencies '(:beta)))
     (kernel-register-plugin kernel
-                            (make-recording-plugin :beta :depends-on '(:alpha)))
+                            (make-recording-plugin :beta :required-dependencies '(:alpha)))
     (handler-case
         (progn
           (kernel-start kernel)
@@ -206,9 +206,9 @@
     (kernel-register-plugin kernel gamma)
     (signals error (kernel-start kernel))
     (is (eq :stopped (kernel-state kernel)))
-    (is (eq :stopped (plugin-status alpha)))
-    (is (eq :failed (plugin-status beta)))
-    (is (eq :registered (plugin-status gamma)))
+    (is (eq :stopped (plugin-state alpha)))
+    (is (eq :failed (plugin-state beta)))
+    (is (eq :registered (plugin-state gamma)))
     (is (null (kernel-plugin-scope kernel :alpha)))
     (is (equal '((:alpha . :initialize)
                  (:alpha . :start)
@@ -233,8 +233,8 @@
       (kernel-stop-error (condition)
         (is (= 1 (length (kernel-stop-error-errors condition))))
         (is (eq :stopped (kernel-state kernel)))
-        (is (eq :stopped (plugin-status alpha)))
-        (is (eq :started (plugin-status beta)))
+        (is (eq :stopped (plugin-state alpha)))
+        (is (eq :activated (plugin-state beta)))
         (is (equal '((:beta . :stop) (:alpha . :stop))
                    (coerce events 'list)))))))
 

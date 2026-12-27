@@ -19,7 +19,7 @@
     (kernel-start kernel)
     (kernel-stop kernel)
     (let ((events (recording-observer-events observer)))
-      (is (equal '(:registered :initialized :started :stopped)
+      (is (equal '(:registered :resolved :initialized :activated :deactivating :stopped)
                  (mapcar #'lifecycle-event-type events)))
       (is (every (lambda (event)
                    (and (eq kernel (lifecycle-event-kernel event))
@@ -35,9 +35,9 @@
     (kernel-register-plugin kernel plugin)
     (signals error (kernel-start kernel))
     (let ((events (recording-observer-events observer)))
-      (is (equal '(:registered :failed)
+      (is (equal '(:registered :resolved :failed)
                  (mapcar #'lifecycle-event-type events)))
-      (is (typep (lifecycle-event-condition (second events)) 'error)))))
+      (is (typep (lifecycle-event-condition (third events)) 'error)))))
 
 (test rollback-emits-stop-events-in-reverse-order
   (let* ((observer (make-recording-observer))
@@ -48,10 +48,10 @@
     (kernel-register-plugin kernel beta)
     (signals error (kernel-start kernel))
     (let ((events (recording-observer-events observer)))
-      (is (equal '(:registered :registered
-                   :initialized :started :initialized :failed :stopped)
+      (is (equal '(:registered :registered :resolved :initialized :activated
+                   :resolved :initialized :failed :deactivating :stopped)
                  (mapcar #'lifecycle-event-type events)))
-      (is (equal '(:alpha :beta :alpha :alpha :beta :beta :alpha)
+      (is (equal '(:alpha :beta :alpha :alpha :alpha :beta :beta :beta :alpha :alpha)
                  (mapcar #'lifecycle-event-plugin-id events))))))
 
 (test observers-can-be-added-and-removed
@@ -76,11 +76,11 @@
     (kernel-register-plugin kernel plugin)
     (kernel-start kernel)
     (kernel-stop kernel)
-    (is (= 4 (failing-observer-calls bad)))
-    (is (equal '(:registered :initialized :started :stopped)
+    (is (= 6 (failing-observer-calls bad)))
+    (is (equal '(:registered :resolved :initialized :activated :deactivating :stopped)
                (mapcar #'lifecycle-event-type
                        (recording-observer-events good))))
-    (is (= 4 (length (kernel-observer-errors kernel))))
+    (is (= 6 (length (kernel-observer-errors kernel))))
     (is (every (lambda (pair)
                  (and (eq bad (car pair))
                       (typep (cdr pair) 'error)))

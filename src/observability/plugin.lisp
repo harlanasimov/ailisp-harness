@@ -161,9 +161,8 @@ reports health and structured diagnostics."))
                  :id id
                  :name "Core observability plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
-                 :service-contracts
+                 :kernel-min-version +ailisp-harness-version+
+                 :provided-services
                  (list (list :id :observability-hooks
                              :version +observability-service-contract-version+))
                  :config
@@ -187,7 +186,7 @@ reports health and structured diagnostics."))
          :otlp-endpoint (plugin-config-value plugin :otlp-endpoint)))
   plugin)
 
-(defmethod plugin-start ((plugin observability-plugin) context)
+(defmethod plugin-activate ((plugin observability-plugin) context)
   (let ((service (or (observability-plugin-service plugin)
                      (progn
                        (plugin-initialize plugin context)
@@ -215,7 +214,7 @@ reports health and structured diagnostics."))
   (setf (observability-plugin-service plugin) nil)
   plugin)
 
-(defmethod plugin-dispose ((plugin observability-plugin) context)
+(defmethod plugin-unload ((plugin observability-plugin) context)
   (declare (ignore context))
   (setf (observability-plugin-service plugin) nil)
   plugin)

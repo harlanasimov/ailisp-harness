@@ -34,10 +34,10 @@
                  (plugin-descriptor-factory descriptor)))
     (is (search "Reference plugin" (plugin-descriptor-description descriptor)))
     (is (string= "1.0.0" (plugin-descriptor-version descriptor)))
-    (is (string= "0.3.1" (plugin-descriptor-runtime-min-version descriptor)))
-    (is (= 1 (plugin-descriptor-manifest-version descriptor)))
+    (is (string= "0.3.1" (plugin-descriptor-kernel-min-version descriptor)))
+    (is (= 2 (plugin-descriptor-manifest-version descriptor)))
     (is (equal '((:id :hello/greeting :version "1.0"))
-               (plugin-descriptor-service-contracts descriptor)))
+               (plugin-descriptor-provided-services descriptor)))
     (is (not (null (plugin-descriptor-source descriptor))))))
 
 (test discover-plugin-descriptors-finds-hello
@@ -60,7 +60,11 @@
     (bad "(:id :x :system \"\" :factory \"f\")")
     (bad "(:id :x :system \"s\" :factory 42)")
     (bad "(:id :x :system \"s\" :factory \"f\" :description 7)")
-    (bad "(:id :x :system \"s\" :factory \"f\" :id :y)")))
+    (bad "(:id :x :system \"s\" :factory \"f\" :id :y)")
+    (bad "(:id :x :system \"s\" :factory \"f\" :runtime-min-version \"0.3.1\")")
+    (bad "(:id :x :system \"s\" :factory \"f\" :depends-on (:core))")
+    (bad "(:id :x :system \"s\" :factory \"f\" :service-contracts ((:id :x :version \"1.0\")))")
+    (bad "(:id :x :system \"s\" :factory \"f\" :required-service-injections (:x))")))
 
 (test make-plugin-descriptor-validates-arguments
   (signals invalid-plugin-descriptor
@@ -89,7 +93,7 @@
          (plugin (catalog-load-plugin catalog :hello :kernel kernel)))
     (is (typep plugin 'hello-plugin))
     (is (eq :hello (plugin-id plugin)))
-    (is (eq :registered (plugin-status plugin)))
+    (is (eq :registered (plugin-state plugin)))
     (is (eq :created (kernel-state kernel)))
     (is (eq plugin (kernel-find-plugin kernel :hello)))
     (is (string= "Hello, AILisp Harness!"
@@ -102,7 +106,7 @@
                                                       :recipient "Ada"
                                                       :punctuation "?"))))
     (is (string= "Hi, Ada?" (hello-plugin-greeting plugin)))
-    (is (eq :new (plugin-status plugin)))))
+    (is (eq :discovered (plugin-state plugin)))))
 
 (test catalog-load-plugin-registers-in-running-kernel-without-starting
   (let* ((catalog (hello-catalog))
@@ -110,7 +114,7 @@
     (kernel-register-plugin kernel (make-recording-plugin :seed))
     (kernel-start kernel)
     (let ((plugin (catalog-load-plugin catalog :hello :kernel kernel)))
-      (is (eq :registered (plugin-status plugin)))
+      (is (eq :registered (plugin-state plugin)))
       (is (kernel-running-p kernel))
       (is (not (context-service-present-p (kernel-context kernel)
                                           :hello/greeting))))))
@@ -184,7 +188,7 @@
             :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
             :source-type :built-in
             :version "1.0.0"
-            :runtime-min-version "0.3.1"))
+            :kernel-min-version "0.3.1"))
          (defaulted
            (make-plugin-descriptor :id :defaulted :system "s" :factory "f")))
     (is (eq :external (ailh-kernel:plugin-descriptor-source-type external)))
@@ -261,7 +265,7 @@
             :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
             :source-type source-type
             :version "1.0.0"
-            :runtime-min-version "0.3.1"
+            :kernel-min-version "0.3.1"
             :permissions permissions))
          (protected-kernel ()
            (let ((kernel (make-kernel)))

@@ -32,7 +32,7 @@
   (find-if (lambda (contract)
              (and (eq (getf contract :id) id)
                   (equal (getf contract :version) version)))
-           (ailh-kernel:plugin-descriptor-service-contracts descriptor)))
+           (ailh-kernel:plugin-descriptor-provided-services descriptor)))
 
 (test service-contract-inventory-matches-runtime-catalog-and-protected
   (let* ((data (%service-contract-data))
@@ -55,7 +55,7 @@
     (let ((catalog (ailh-boot:default-core-plugin-catalog)))
       (dolist (descriptor (ailh-boot:core-plugin-catalog-descriptors catalog))
         (dolist (declared
-                  (ailh-kernel:plugin-descriptor-service-contracts descriptor))
+                  (ailh-kernel:plugin-descriptor-provided-services descriptor))
           (let* ((id (getf declared :id))
                  (version (getf declared :version))
                  (entry (%service-contract-entry id)))

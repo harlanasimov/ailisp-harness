@@ -72,11 +72,14 @@ bundles and plugin rows (`:plugin-bundles`, `:disabled-plugin-bundles`,
 `:trusted-plugins`, `:plugins`); built-in core plugin IDs use the `:core/*`
 namespace and provider plugins use `:provider/*`.
 
-Plugin descriptors in `plugin.sexp` declare identity, ASDF system, factory,
-version bounds, manifest version, dependencies, service contracts,
-permissions, and required/optional service injections. Activation resolves
-plugin dependencies and service contracts, starts plugins transactionally, and
-fails closed when a required service or protected provider is unavailable.
+Plugin descriptors in `plugin.sexp` (manifest version 2) declare identity,
+ASDF system, factory, version, Kernel compatibility, structured
+required/optional dependencies, lifecycle entry points, provided/consumed
+services and published/subscribed events, configuration requirements,
+capabilities, permissions, and metadata. Activation resolves plugin
+dependencies and service contracts through the kernel Plugin Manager, starts
+plugins in deterministic dependency order, and fails closed when a required
+service or protected provider is unavailable.
 
 Host modes (`:headless`, `:tui`, `:serve`, `:control`, `:acp`, `:sdk`) resolve
 their required services from the composed plugin tree through the bootstrap

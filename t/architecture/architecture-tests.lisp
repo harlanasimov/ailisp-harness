@@ -840,8 +840,10 @@
     (is (search "%runtime-service-component" runtime-source))
     (is (search "validate-plugin-descriptor-compatibility" loader-source))
     (is (search "plugin-bundle-report" loader-source))
-    (is (search "kernel-install-plugin" dynamic-source))
-    (is (search "kernel-dispose-plugin" dynamic-source))
+    (is (search "kernel-unload-plugin" dynamic-source))
+    (is (search "kernel-replace-plugin" dynamic-source))
+    (is (search "plugin-manager-unload" dynamic-source))
+    (is (search "plugin-manager-activate" dynamic-source))
     (is (search "kernel-upgrade-plugin" dynamic-source))
     (is (search "kernel-health-check" dynamic-source)))
   (dolist (symbol-name '("MAKE-AGENT-DEFINITION" "MAKE-AGENT-REGISTRY"
@@ -851,11 +853,17 @@
                          "MAKE-AGENT-MIDDLEWARE" "RUN-AGENT-MIDDLEWARE-CHAIN"
                          "MAKE-SYNCHRONOUS-AGENT-SCHEDULER"))
     (is (symbolp (find-symbol symbol-name :ailh-agent-lifecycle))))
-  (dolist (symbol-name '("PLUGIN-RESOLVE" "PLUGIN-INSTALL-RESOURCES"
-                         "PLUGIN-DISPOSE" "PLUGIN-HEALTH" "PLUGIN-MIGRATE"
+  (dolist (symbol-name '("PLUGIN-RESOLVE" "PLUGIN-INITIALIZE" "PLUGIN-ACTIVATE"
+                         "PLUGIN-DEACTIVATE" "PLUGIN-STOP" "PLUGIN-UNLOAD"
+                         "PLUGIN-HEALTH" "PLUGIN-MIGRATE"
                          "PLUGIN-UPGRADE-INSTANCE" "KERNEL-RESOLVE-PLUGIN"
-                         "KERNEL-INSTALL-PLUGIN" "KERNEL-DISPOSE-PLUGIN"
+                         "KERNEL-UNLOAD-PLUGIN" "KERNEL-REPLACE-PLUGIN"
                          "KERNEL-HEALTH-CHECK" "KERNEL-UPGRADE-PLUGIN"
+                         "PLUGIN-MANAGER-REGISTER" "PLUGIN-MANAGER-RESOLVE"
+                         "PLUGIN-MANAGER-INITIALIZE" "PLUGIN-MANAGER-ACTIVATE"
+                         "PLUGIN-MANAGER-DEACTIVATE" "PLUGIN-MANAGER-STOP"
+                         "PLUGIN-MANAGER-UNLOAD" "PLUGIN-MANAGER-RESTART"
+                         "PLUGIN-MANAGER-RECOVER"
                          "PLUGIN-DESCRIPTOR-COMPATIBILITY-REPORT"
                          "PLUGIN-BUNDLE-REPORT" "SERVICE-DEFINITION-CONTRACT-VERSION"))
     (is (symbolp (find-symbol symbol-name :ailh-kernel))))
@@ -2663,6 +2671,7 @@
   (let ((kernel-asd (%m29-read-file "ailh-kernel.asd"))
         (kernel-package (%m29-read-file "src/kernel/package.lisp"))
         (kernel-plugin (%m29-read-file "src/kernel/plugin.lisp"))
+        (kernel-manifest (%m29-read-file "src/kernel/manifest.lisp"))
         (kernel-loader (%m29-read-file "src/kernel/loader.lisp"))
         (kernel-kernel (%m29-read-file "src/kernel/kernel.lisp"))
         (kernel-protected (%m29-read-file "src/kernel/protected-services.lisp"))
@@ -2684,7 +2693,8 @@
           "kernel package must export protected service API ~A" symbol))
     (is (search "permissions" kernel-plugin))
     (is (search "trusted-p" kernel-plugin))
-    (is (search "%normalize-plugin-permissions" kernel-loader))
+    (is (search "%normalize-plugin-keyword-list" kernel-manifest))
+    (is (search "Plugin permission" kernel-manifest))
     (is (search ":permissions" kernel-loader))
     (is (search "protected-services" kernel-kernel))
     (is (search "\"protected-services\"" kernel-asd))

@@ -92,8 +92,8 @@
     (&key (status :recorded)
           (plugins '((:plugin-id :core/example
                       :version "0.3.1"
-                      :status :started
-                      :service-contracts
+                      :status :activated
+                      :provided-services
                       ((:service-id :example-service :contract-version "1.0")))))
           (service-providers '((:service-id :example-service
                                :plugin-id :core/example

@@ -31,6 +31,10 @@
   :in :ailh
   :description "Lifecycle fault-injection tests for startup, stop/replace, services, resources, rollback, and health.")
 
+(def-suite :ailh-plugin-manager
+  :in :ailh
+  :description "Plugin manager discovery, registration, lifecycle transitions, dependency ordering, shutdown bounds, and recovery tests.")
+
 (def-suite :ailh-security-review
   :in :ailh
   :description "Security review: manifest parsing, protected services, trust, redaction, overrides, and tool boundaries.")

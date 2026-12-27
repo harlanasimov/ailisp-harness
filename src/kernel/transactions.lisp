@@ -59,7 +59,7 @@ active replacement plugin scope at finish)."))
          (new-effects
            (when (and kernel new-plugin
                       (eq status :committed)
-                      (%plugin-active-status-p (plugin-status new-plugin)))
+                      (%plugin-active-status-p new-plugin))
              (%plugin-scope-effect-objects kernel (plugin-id new-plugin)))))
     (setf (plugin-transaction-owned-resources transaction)
           (mapcar #'scope-resource-summary (append old-effects new-effects))

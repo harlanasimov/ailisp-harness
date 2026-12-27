@@ -64,10 +64,9 @@ counts in diagnostics."))
                  :id id
                  :name "Core agent registry plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :registry registry
-                 :service-contracts
+                 :provided-services
                  (list (list :id :agent-registry
                              :version
                              +agent-registry-service-contract-version+))))
@@ -76,7 +75,7 @@ counts in diagnostics."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin agent-registry-core-plugin) context)
+(defmethod plugin-activate ((plugin agent-registry-core-plugin) context)
   (let ((registry (or (agent-registry-plugin-registry plugin)
                       (make-agent-registry))))
     (unless (typep registry 'agent-registry)
@@ -115,7 +114,7 @@ counts in diagnostics."))
           (%agent-registry-plugin-created-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin agent-registry-core-plugin) context)
+(defmethod plugin-unload ((plugin agent-registry-core-plugin) context)
   (declare (ignore context))
   (setf (agent-registry-plugin-registry plugin) nil
         (%agent-registry-plugin-created-p plugin) nil)
@@ -178,8 +177,7 @@ checkpoints, recovery) through the service contract."))
                  :id id
                  :name "Core agent manager plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :manager manager
                  :agent-registry agent-registry
                  :agent-loop agent-loop
@@ -190,13 +188,13 @@ checkpoints, recovery) through the service contract."))
                        :persist-p (if persist-p-supplied-p
                                       persist-p
                                       t))
-                 :required-service-injections
+                 :required-services
                  '((:id :agent-registry :contract-version "1.0")
                    (:id :agent-loop :contract-version "1.0")
                    (:id :model-gateway :contract-version "1.0")
                    (:id :tool-registry :contract-version "1.0")
                    (:id :tool-executor :contract-version "1.0"))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :agent-manager
                              :version
                              +agent-manager-service-contract-version+))))
@@ -205,7 +203,7 @@ checkpoints, recovery) through the service contract."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin agent-manager-core-plugin) context)
+(defmethod plugin-activate ((plugin agent-manager-core-plugin) context)
   (let* ((registry (or (%agent-manager-plugin-registry plugin)
                        (%agent-plugin-resolve-service
                         context :agent-registry)))
@@ -286,7 +284,7 @@ checkpoints, recovery) through the service contract."))
           (%agent-manager-plugin-created-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin agent-manager-core-plugin) context)
+(defmethod plugin-unload ((plugin agent-manager-core-plugin) context)
   (declare (ignore context))
   (setf (agent-manager-plugin-manager plugin) nil
         (%agent-manager-plugin-registry plugin) nil

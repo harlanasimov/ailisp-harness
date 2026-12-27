@@ -224,10 +224,9 @@ resolution for all provider plugins."))
                  :id id
                  :name "Core credential provider plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :provider provider
-                 :service-contracts
+                 :provided-services
                  (list (list :id :credential-provider
                              :version +credential-provider-service-contract-version+))))
 
@@ -235,7 +234,7 @@ resolution for all provider plugins."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin credential-provider-core-plugin) context)
+(defmethod plugin-activate ((plugin credential-provider-core-plugin) context)
   (let ((provider (or (credential-provider-plugin-provider plugin)
                       (%credential-provider-plugin-supplied-provider plugin)
                       (make-environment-credential-provider))))
@@ -267,7 +266,7 @@ resolution for all provider plugins."))
   (setf (credential-provider-plugin-provider plugin) nil)
   plugin)
 
-(defmethod plugin-dispose ((plugin credential-provider-core-plugin) context)
+(defmethod plugin-unload ((plugin credential-provider-core-plugin) context)
   (declare (ignore context))
   (setf (credential-provider-plugin-provider plugin) nil)
   plugin)

@@ -75,24 +75,23 @@ scope-owned cleanup."))
                  :id id
                  :name "Core orchestration runtime plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :runtime runtime
                  :config
                  (list :register-tools-p
                        (if register-tools-p-supplied-p
                            register-tools-p
                            t))
-                 :required-service-injections
+                 :required-services
                  '((:id :tool-registry :contract-version "1.0")
                    (:id :tool-executor :contract-version "1.0")
                    (:id :skill-registry :contract-version "1.0")
                    (:id :skill-catalog :contract-version "1.0")
                    (:id :workflow-registry :contract-version "1.0")
                    (:id :subagent-manager :contract-version "1.0"))
-                 :optional-service-injections
+                 :optional-services
                  '((:id :session-persistence :contract-version "1.0"))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :orchestration-runtime
                              :version
                              +orchestration-runtime-service-contract-version+))))
@@ -101,7 +100,7 @@ scope-owned cleanup."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin orchestration-runtime-core-plugin) context)
+(defmethod plugin-activate ((plugin orchestration-runtime-core-plugin) context)
   (let* ((tool-registry
            (%orchestration-runtime-plugin-resolve-service context
                                                           :tool-registry))
@@ -209,7 +208,7 @@ scope-owned cleanup."))
           (%orchestration-runtime-plugin-tools-registered-p plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin orchestration-runtime-core-plugin) context)
+(defmethod plugin-unload ((plugin orchestration-runtime-core-plugin) context)
   (declare (ignore context))
   (setf (orchestration-runtime-plugin-runtime plugin) nil
         (%orchestration-runtime-plugin-created-p plugin) nil

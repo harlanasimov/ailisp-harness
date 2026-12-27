@@ -38,7 +38,7 @@ and removed or restored when the plugin scope is disposed."))
             (when diagnostics
               (list :diagnostics diagnostics))))))
 
-(defmethod plugin-start ((plugin provider-adapter-plugin) context)
+(defmethod plugin-activate ((plugin provider-adapter-plugin) context)
   (let* ((provider (or (provider-adapter-plugin-provider plugin)
                        (progn
                          (plugin-initialize plugin context)
@@ -100,7 +100,7 @@ and removed or restored when the plugin scope is disposed."))
         (provider-adapter-plugin-registry plugin) nil)
   plugin)
 
-(defmethod plugin-dispose ((plugin provider-adapter-plugin) context)
+(defmethod plugin-unload ((plugin provider-adapter-plugin) context)
   (declare (ignore context))
   (setf (provider-adapter-plugin-provider plugin) nil
         (provider-adapter-plugin-registry plugin) nil)
@@ -252,12 +252,11 @@ and removed or restored when the plugin scope is disposed."))
                  :id id
                  :name "DeepSeek provider plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
-                 :service-contracts nil
-                 :required-service-injections
+                 :kernel-min-version +ailisp-harness-version+
+                 :provided-services nil
+                 :required-services
                  (list (list :id :provider-registry :contract-version "1.0"))
-                 :optional-service-injections
+                 :optional-services
                  (list (list :id :credential-provider
                              :contract-version
                              +credential-provider-service-contract-version+))
@@ -300,12 +299,11 @@ and removed or restored when the plugin scope is disposed."))
                  :id id
                  :name "OpenAI-compatible provider plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
-                 :service-contracts nil
-                 :required-service-injections
+                 :kernel-min-version +ailisp-harness-version+
+                 :provided-services nil
+                 :required-services
                  (list (list :id :provider-registry :contract-version "1.0"))
-                 :optional-service-injections
+                 :optional-services
                  (list (list :id :credential-provider
                              :contract-version
                              +credential-provider-service-contract-version+))

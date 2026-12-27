@@ -166,26 +166,26 @@
                      (t nil))
           :depends-on (cond
                         (descriptor-descriptor
-                         (copy-list (plugin-descriptor-depends-on descriptor-descriptor)))
-                        (plugin (copy-list (plugin-depends-on plugin)))
+                         (copy-list (plugin-descriptor-required-dependencies descriptor-descriptor)))
+                        (plugin (copy-list (plugin-required-dependencies plugin)))
                         (t '()))
           :version-requirements
           (if descriptor-descriptor
-              (copy-tree (plugin-descriptor-version-requirements descriptor-descriptor))
+              (copy-tree (plugin-descriptor-dependency-requirements descriptor-descriptor))
               '())
           :required-services
           (cond
             (descriptor-descriptor
              (copy-tree
-              (plugin-descriptor-required-service-injections descriptor-descriptor)))
+              (plugin-descriptor-required-services descriptor-descriptor)))
             (plugin
-             (copy-tree (plugin-required-service-injections plugin)))
+             (copy-tree (plugin-required-services plugin)))
             (t '()))
           :service-contracts
           (cond
             (descriptor-descriptor
-             (copy-tree (plugin-descriptor-service-contracts descriptor-descriptor)))
-            (plugin (copy-tree (plugin-service-contracts plugin)))
+             (copy-tree (plugin-descriptor-provided-services descriptor-descriptor)))
+            (plugin (copy-tree (plugin-provided-services plugin)))
             (t '())))))
 
 (defun %bootstrap-diagnostic-views (host)
@@ -237,7 +237,7 @@
       (let* ((plugin-id (getf row :plugin))
              (descriptor (%bootstrap-host-descriptor host plugin-id)))
         (when descriptor
-          (dolist (contract (plugin-descriptor-service-contracts descriptor))
+          (dolist (contract (plugin-descriptor-provided-services descriptor))
             (let ((service-id (getf contract :id)))
               (when (and service-id (symbolp service-id))
                 (setf (gethash service-id map)
@@ -406,7 +406,7 @@
                    issues))))
         (let ((descriptor (getf view :descriptor)))
           (when descriptor
-            (dolist (requirement (plugin-descriptor-version-requirements descriptor))
+            (dolist (requirement (plugin-descriptor-dependency-requirements descriptor))
               (let* ((dependency (getf requirement :id))
                      (dependency-view (gethash dependency active-map))
                      (actual (and dependency-view (getf dependency-view :version))))
@@ -525,15 +525,15 @@
         (issues '()))
     (when (kernel-running-p kernel)
       (dolist (plugin (kernel-plugins kernel))
-        (let ((status (plugin-status plugin)))
-          (unless (member status '(:started :degraded) :test #'eq)
+        (let ((state (plugin-state plugin)))
+          (unless (eq state :activated)
             (push (%bootstrap-diagnostic-issue
                    :bootstrap/partial-startup
-                   (format nil "Plugin ~S did not start completely (status ~S)."
-                           (plugin-id plugin) status)
+                   (format nil "Plugin ~S did not activate completely (state ~S)."
+                           (plugin-id plugin) state)
                    :stage stage
                    :plugin-id (plugin-id plugin)
-                   :reason status)
+                   :reason state)
                   issues)))))
     (when (and (eq (bootstrap-host-state host) :started)
                (not (kernel-running-p kernel)))

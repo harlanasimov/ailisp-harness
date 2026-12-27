@@ -86,7 +86,7 @@ publish their own provider values without mutating shared tool executors."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin tool-hook-provider-plugin) context)
+(defmethod plugin-activate ((plugin tool-hook-provider-plugin) context)
   (let* ((contract-id (tool-hook-provider-plugin-service-contract-id plugin))
          (provider (or (tool-hook-provider-plugin-provider plugin)
                        (%tool-hook-provider-plugin-default-provider plugin))))
@@ -118,7 +118,7 @@ publish their own provider values without mutating shared tool executors."))
     (setf (tool-hook-provider-plugin-active-p plugin) nil))
   plugin)
 
-(defmethod plugin-dispose ((plugin tool-hook-provider-plugin) context)
+(defmethod plugin-unload ((plugin tool-hook-provider-plugin) context)
   (declare (ignore context))
   (setf (tool-hook-provider-plugin-active-p plugin) nil
         (tool-hook-provider-plugin-provider plugin) nil)
@@ -179,12 +179,11 @@ publish their own provider values without mutating shared tool executors."))
                  :id id
                  :name name
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :service-contract-id contract-id
                  :contract-version contract-version
                  :provider provider
-                 :service-contracts
+                 :provided-services
                  (list (list :id contract-id :version contract-version))))
 
 (defun make-tool-approval-provider-plugin

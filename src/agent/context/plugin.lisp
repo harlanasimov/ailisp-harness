@@ -47,10 +47,9 @@ publishes the service through the kernel contract."))
                  :id id
                  :name "Core prompt registry plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :registry registry
-                 :service-contracts
+                 :provided-services
                  (list (list :id :prompt-registry
                              :version +prompt-registry-service-contract-version+))))
 
@@ -58,7 +57,7 @@ publishes the service through the kernel contract."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin prompt-registry-core-plugin) context)
+(defmethod plugin-activate ((plugin prompt-registry-core-plugin) context)
   (let ((registry (or (prompt-registry-plugin-registry plugin)
                       (make-prompt-section-registry))))
     (unless (typep registry 'prompt-section-registry)
@@ -103,7 +102,7 @@ publishes the service through the kernel contract."))
     (setf (prompt-registry-plugin-registry plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin prompt-registry-core-plugin) context)
+(defmethod plugin-unload ((plugin prompt-registry-core-plugin) context)
   (declare (ignore context))
   (setf (prompt-registry-plugin-registry plugin) nil)
   plugin)
@@ -150,8 +149,7 @@ publishes the service through the kernel contract."))
                  :id id
                  :name "Core workspace instructions plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :loader loader
                  :config
                  (list :root (if root-supplied-p root nil)
@@ -164,7 +162,7 @@ publishes the service through the kernel contract."))
                        :max-total-bytes (if max-total-bytes-supplied-p
                                             max-total-bytes 65536)
                        :role (if role-supplied-p role :developer))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :workspace-instructions
                              :version
                              +workspace-instructions-service-contract-version+))))
@@ -173,7 +171,7 @@ publishes the service through the kernel contract."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin workspace-instructions-core-plugin) context)
+(defmethod plugin-activate ((plugin workspace-instructions-core-plugin) context)
   (let* ((supplied (workspace-instructions-plugin-loader plugin))
          (root (or (plugin-config-value plugin :root)
                    (namestring (uiop:getcwd))))
@@ -222,7 +220,7 @@ publishes the service through the kernel contract."))
     (setf (workspace-instructions-plugin-loader plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin workspace-instructions-core-plugin) context)
+(defmethod plugin-unload ((plugin workspace-instructions-core-plugin) context)
   (declare (ignore context))
   (setf (workspace-instructions-plugin-loader plugin) nil)
   plugin)
@@ -266,8 +264,7 @@ publishes the service through the kernel contract."))
                  :id id
                  :name "Core context budgets plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :registry registry
                  :config
                  (list :context-window (if context-window-supplied-p
@@ -280,7 +277,7 @@ publishes the service through the kernel contract."))
                        :critical-threshold
                        (if critical-threshold-supplied-p
                            critical-threshold 0.9))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :context-budgets
                              :version
                              +context-budgets-service-contract-version+))))
@@ -289,7 +286,7 @@ publishes the service through the kernel contract."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin context-budgets-core-plugin) context)
+(defmethod plugin-activate ((plugin context-budgets-core-plugin) context)
   (let* ((supplied (context-budgets-plugin-registry plugin))
          (registry
            (or supplied
@@ -332,7 +329,7 @@ publishes the service through the kernel contract."))
     (setf (context-budgets-plugin-registry plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin context-budgets-core-plugin) context)
+(defmethod plugin-unload ((plugin context-budgets-core-plugin) context)
   (declare (ignore context))
   (setf (context-budgets-plugin-registry plugin) nil)
   plugin)
@@ -393,8 +390,7 @@ publishes the service through the kernel contract."))
                  :id id
                  :name "Core context compaction plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :compaction-policy compaction-policy
                  :spill-policy spill-policy
                  :config
@@ -425,7 +421,7 @@ publishes the service through the kernel contract."))
                        :spill-enabled-p
                        (if spill-enabled-p-supplied-p
                            spill-enabled-p t))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :context-compaction
                              :version
                              +context-compaction-service-contract-version+)
@@ -437,7 +433,7 @@ publishes the service through the kernel contract."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin context-compaction-core-plugin) context)
+(defmethod plugin-activate ((plugin context-compaction-core-plugin) context)
   (let* ((supplied-policy (context-compaction-plugin-policy plugin))
          (supplied-spill (context-compaction-plugin-spill-policy plugin))
          (policy
@@ -510,7 +506,7 @@ publishes the service through the kernel contract."))
           (context-compaction-plugin-spill-policy plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin context-compaction-core-plugin) context)
+(defmethod plugin-unload ((plugin context-compaction-core-plugin) context)
   (declare (ignore context))
   (setf (context-compaction-plugin-policy plugin) nil
         (context-compaction-plugin-spill-policy plugin) nil)

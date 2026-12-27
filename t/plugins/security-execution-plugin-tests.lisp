@@ -115,7 +115,7 @@
                  (:id :approval-service :version "1.0")
                  (:id :audit-service :version "1.0")
                  (:id :security-pipeline :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts security)))
+               (ailh-kernel:plugin-descriptor-provided-services security)))
     (dolist (permission '(:security :policy :approval))
       (is (member permission
                   (ailh-kernel:plugin-descriptor-permissions security)
@@ -125,23 +125,23 @@
     (is (equal '((:id :security-manager :contract-version "1.0")
                  (:id :security-pipeline :contract-version "1.0")
                  (:id :execution-usage-ledger :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-required-service-injections
+               (ailh-kernel:plugin-descriptor-required-services
                 execution-service)))
     (is (equal '((:id :execution-usage-ledger :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts ledger)))
+               (ailh-kernel:plugin-descriptor-provided-services ledger)))
     (is (string= "ailh-execution-adapters"
                  (ailh-kernel:plugin-descriptor-system advanced)))
     (is (equal '((:id :execution :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts advanced)))
+               (ailh-kernel:plugin-descriptor-provided-services advanced)))
     (is (equal '((:id :browser-adapter :contract-version "1.0")
                  (:id :computer-use-adapter :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-optional-service-injections
+               (ailh-kernel:plugin-descriptor-optional-services
                 advanced)))
     (is (equal '((:id :execution-service :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-required-service-injections
+               (ailh-kernel:plugin-descriptor-required-services
                 local-process)))
     (is (equal '((:id :execution-backend-local-process :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts local-process)))
+               (ailh-kernel:plugin-descriptor-provided-services local-process)))
     (dolist (contract (list :security-manager :security-policy
                             :capability-service :approval-service
                             :audit-service :security-pipeline
@@ -193,7 +193,7 @@
       (ensure-directories-exist plugin-dir)
       (m24-write-file
        manifest
-       (format nil "(:id :evil/execution-backend :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"untrusted backend\" :version \"1.0.0\" :runtime-min-version ~S :manifest-version 1 :service-contracts ((:id :execution-backend-local-process :version \"1.0\")) :permissions (:execution))~%"
+       (format nil "(:id :evil/execution-backend :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"untrusted backend\" :version \"1.0.0\" :kernel-compatibility (:min-version ~S) :manifest-version 2 :dependencies (:required nil :optional nil) :provides (:services ((:id :execution-backend-local-process :version \"1.0\")) :events nil) :consumes (:services nil :events nil) :configuration nil :capabilities nil :permissions (:execution))~%"
                ailh-kernel:+ailisp-harness-version+))
       (let* ((catalog (ailh-kernel:make-plugin-catalog
                        :descriptors
@@ -543,20 +543,20 @@
                                (plugin
                                  (ailh-kernel:kernel-find-plugin
                                   kernel :provider/execution-local-process)))
-                          (is (eq :started (ailh-kernel:plugin-status plugin)))
+                          (is (eq :activated (ailh-kernel:plugin-state plugin)))
                           (is (eq :healthy
                                   (ailh-kernel:plugin-health plugin context)))
                           (ailh-kernel:kernel-stop-plugin
                            kernel :provider/execution-local-process)
                           (is (eq :stopped
-                                  (ailh-kernel:plugin-status plugin)))
+                                  (ailh-kernel:plugin-state plugin)))
                           (is (null
                                (ailh-execution-core:execution-service-find-backend
                                 execution-service :local-process)))
                           (ailh-kernel:kernel-start-plugin
                            kernel :provider/execution-local-process)
-                          (is (eq :started
-                                  (ailh-kernel:plugin-status plugin)))
+                          (is (eq :activated
+                                  (ailh-kernel:plugin-state plugin)))
                           (is (eq :healthy
                                   (ailh-kernel:plugin-health plugin context)))
                           (is (not (null
@@ -889,12 +889,12 @@
                        (tool-executor-security-manager new-executor)))
                (is (eq new-execution
                        (tool-executor-execution-service new-executor)))
-               (is (eq :started
-                       (plugin-status
+               (is (eq :activated
+                       (plugin-state
                         (kernel-find-plugin kernel :core/execution-service))))
-               (is (member (plugin-status
+               (is (member (plugin-state
                             (kernel-find-plugin kernel :core/tool-executor))
-                           '(:started :degraded))))))
+                           '(:activated))))))
       (ignore-errors (kernel-stop kernel)))))
 
 (test security-pipeline-service-injects-defaults-and-resolves-from-context

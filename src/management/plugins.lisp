@@ -185,53 +185,56 @@ SOURCE must contain a valid plugin.sexp manifest. Returns the installed descript
                    :validate t :if-does-not-exist :ignore))))))))))
 
 (defun %serialize-descriptor-plist (id system factory description
-                                    &key version runtime-min-version
-                                      runtime-max-version depends-on
-                                      optional-dependencies version-requirements
-                                      service-contracts permissions
-                                      required-service-injections
-                                      optional-service-injections)
+                                    &key version kernel-compatibility
+                                      dependencies lifecycle provides consumes
+                                      configuration capabilities permissions
+                                      metadata)
   (with-output-to-string (out)
     (with-standard-io-syntax
       (let ((*package* (find-package '#:keyword))
             (data (list :id id
                         :system system
                         :factory factory
-                        :description description)))
+                        :description description
+                        :manifest-version 2)))
         (when version (setf data (append data (list :version version))))
-        (when runtime-min-version
-          (setf data (append data (list :runtime-min-version runtime-min-version))))
-        (when runtime-max-version
-          (setf data (append data (list :runtime-max-version runtime-max-version))))
-        (when depends-on
-          (setf data (append data (list :depends-on depends-on))))
-        (when optional-dependencies
-          (setf data (append data (list :optional-dependencies optional-dependencies))))
-        (when version-requirements
-          (setf data (append data (list :version-requirements version-requirements))))
-        (when service-contracts
-          (setf data (append data (list :service-contracts service-contracts))))
+        (when kernel-compatibility
+          (setf data (append data
+                             (list :kernel-compatibility kernel-compatibility))))
+        (when dependencies
+          (setf data (append data (list :dependencies dependencies))))
+        (when lifecycle
+          (setf data (append data (list :lifecycle lifecycle))))
+        (when provides
+          (setf data (append data (list :provides provides))))
+        (when consumes
+          (setf data (append data (list :consumes consumes))))
+        (when configuration
+          (setf data (append data (list :configuration configuration))))
+        (when capabilities
+          (setf data (append data (list :capabilities capabilities))))
         (when permissions
           (setf data (append data (list :permissions permissions))))
-        (when required-service-injections
-          (setf data (append data
-                             (list :required-service-injections
-                                   required-service-injections))))
-        (when optional-service-injections
-          (setf data (append data
-                             (list :optional-service-injections
-                                   optional-service-injections))))
+        (when metadata
+          (setf data (append data (list :metadata metadata))))
         (write data :stream out :escape t :readably t)
         (terpri out)))))
 
 (defun plugin-install-system (store &key id system factory description force
-                                         version runtime-min-version runtime-max-version
-                                         depends-on optional-dependencies
-                                         version-requirements service-contracts permissions
-                                         required-service-injections
-                                         optional-service-injections)
+                                         version kernel-compatibility
+                                         kernel-min-version kernel-max-version
+                                         dependencies lifecycle provides consumes
+                                         configuration capabilities permissions
+                                         metadata
+                                         provided-services consumed-services
+                                         required-services optional-services
+                                         published-events subscribed-events)
   "Install a plugin manifest referencing an existing ASDF SYSTEM local plugin.
-ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
+
+ID/SYSTEM/FACTORY are required; DESCRIPTION is optional. The manifest uses R2
+packaging fields for Kernel compatibility, dependencies, lifecycle entry
+points, provided/consumed services, published/subscribed events,
+configuration requirements, capabilities, and permissions."
   (check-type store plugin-store)
   (unless (and id system (stringp system) (plusp (length system))
                (stringp factory) (plusp (length factory)))
@@ -247,7 +250,42 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
          (name (%plugin-id-directory-name keyword-id))
          (store-dir (plugin-store-directory store))
          (target-dir (merge-pathnames (format nil "~A/" name) store-dir))
-         (manifest (merge-pathnames "plugin.sexp" target-dir)))
+         (manifest (merge-pathnames "plugin.sexp" target-dir))
+         (compatibility
+           (or kernel-compatibility
+               (let ((plist '()))
+                 (when kernel-min-version
+                   (setf plist (append plist (list :min-version kernel-min-version))))
+                 (when kernel-max-version
+                   (setf plist (append plist (list :max-version kernel-max-version))))
+                 plist)))
+         (normalize-service-decl (lambda (entry)
+                                   (if (symbolp entry)
+                                       (list :id entry)
+                                       (copy-tree entry))))
+         (resolved-provides
+           (or provides
+               (when (or provided-services published-events)
+                 (list :services
+                       (mapcar normalize-service-decl provided-services)
+                       :events (copy-tree published-events)))))
+         (resolved-consumes
+           (or consumes
+               (when (or consumed-services required-services optional-services
+                         subscribed-events)
+                 (list
+                  :services
+                  (append
+                   (mapcar normalize-service-decl consumed-services)
+                   (mapcar (lambda (entry)
+                             (append (funcall normalize-service-decl entry)
+                                     (list :required t)))
+                           required-services)
+                   (mapcar (lambda (entry)
+                             (append (funcall normalize-service-decl entry)
+                                     (list :required nil)))
+                           optional-services))
+                  :events (copy-tree subscribed-events))))))
     (when (and (probe-file target-dir) (not force))
       (error 'plugin-store-error
              :plugin-id keyword-id
@@ -259,15 +297,15 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
       (write-string (%serialize-descriptor-plist
                      keyword-id system factory description
                      :version version
-                     :runtime-min-version runtime-min-version
-                     :runtime-max-version runtime-max-version
-                     :depends-on depends-on
-                     :optional-dependencies optional-dependencies
-                     :version-requirements version-requirements
-                     :service-contracts service-contracts
+                     :kernel-compatibility compatibility
+                     :dependencies dependencies
+                     :lifecycle lifecycle
+                     :provides resolved-provides
+                     :consumes resolved-consumes
+                     :configuration configuration
+                     :capabilities capabilities
                      :permissions permissions
-                     :required-service-injections required-service-injections
-                     :optional-service-injections optional-service-injections)
+                     :metadata metadata)
                     stream))
     (load-plugin-descriptor manifest)))
 
@@ -339,30 +377,32 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
                (t (format nil "~S" reason))))
            reasons)))
 
-(defun %plugin-state-issue (plugin-id status &key waiting-reasons degraded-reasons error)
-  (let* ((reasons (if (eq status :waiting)
-                      waiting-reasons
-                      degraded-reasons))
+(defun %plugin-state-issue (plugin-id state &key waiting-reasons degraded-reasons error)
+  (let* ((blocked-p (and (eq state :resolved) (not (null waiting-reasons))))
+         (degraded-p (and (eq state :activated) (not (null degraded-reasons))))
+         (reasons (cond (blocked-p waiting-reasons)
+                        (degraded-p degraded-reasons)
+                        (t (or waiting-reasons degraded-reasons))))
          (reason-text (and reasons (%format-plugin-reasons reasons)))
          (base
            (cond
-             ((eq status :waiting)
+             (blocked-p
               (list :issue :waiting-for-services
                     :message
                     (if reason-text
-                        (format nil "Kernel is running but plugin ~S is ~S waiting for required services/dependencies (~A)."
-                                plugin-id status reason-text)
-                        (format nil "Kernel is running but plugin ~S is ~S waiting for required services/dependencies."
-                                plugin-id status))))
-             ((eq status :degraded)
+                        (format nil "Kernel is running but plugin ~S is ~S awaiting required services/dependencies (~A)."
+                                plugin-id state reason-text)
+                        (format nil "Kernel is running but plugin ~S is ~S awaiting required services/dependencies."
+                                plugin-id state))))
+             (degraded-p
               (list :issue :degraded-services
                     :message
                     (if reason-text
-                        (format nil "Kernel is running but plugin ~S is ~S due to missing optional services (~A)."
-                                plugin-id status reason-text)
-                        (format nil "Kernel is running but plugin ~S is ~S due to missing optional services."
-                                plugin-id status))))
-             ((eq status :failed)
+                        (format nil "Kernel is running but plugin ~S is ~S degraded by missing optional services (~A)."
+                                plugin-id state reason-text)
+                        (format nil "Kernel is running but plugin ~S is ~S degraded by missing optional services."
+                                plugin-id state))))
+             ((eq state :failed)
               (list :issue :plugin-failed
                     :message
                     (if error
@@ -373,10 +413,10 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               (list :issue :not-started
                     :message
                     (format nil "Kernel is running but plugin ~S is ~S."
-                            plugin-id status))))))
+                            plugin-id state))))))
     (append base
-            (list :status status)
-            (when (and reasons (member status '(:waiting :degraded) :test #'eq))
+            (list :state state :status state)
+            (when (and reasons (or blocked-p degraded-p))
               (list :reasons (copy-tree reasons))))))
 
 (defun %kernel-plugin-health-error (kernel plugin-id)
@@ -478,7 +518,7 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
           (when (and kernel-plugin
                      (or (eq kernel-info-status :failed)
                          (and (kernel-running-p kernel)
-                              (not (eq kernel-info-status :started)))))
+                              (not (eq kernel-info-status :activated)))))
             (push (%plugin-state-issue
                    (plugin-info-id kernel-info)
                    kernel-info-status
@@ -520,23 +560,38 @@ ID/SYSTEM/FACTORY are required; DESCRIPTION is optional."
               :system-path (and system-path (namestring system-path))
               :descriptor-version (plugin-descriptor-version descriptor)
               :manifest-version (plugin-descriptor-manifest-version descriptor)
-              :runtime-min-version (plugin-descriptor-runtime-min-version descriptor)
-              :runtime-max-version (plugin-descriptor-runtime-max-version descriptor)
-              :depends-on (copy-list (plugin-descriptor-depends-on descriptor))
+              :kernel-compatibility
+              (plugin-descriptor-kernel-compatibility descriptor)
+              :kernel-min-version (plugin-descriptor-kernel-min-version descriptor)
+              :kernel-max-version (plugin-descriptor-kernel-max-version descriptor)
+              :required-dependencies
+              (copy-list (plugin-descriptor-required-dependencies descriptor))
               :optional-dependencies
               (copy-list (plugin-descriptor-optional-dependencies descriptor))
-              :version-requirements
-              (copy-tree (plugin-descriptor-version-requirements descriptor))
-              :service-contracts (copy-tree (plugin-descriptor-service-contracts descriptor))
+              :dependency-requirements
+              (copy-tree (plugin-descriptor-dependency-requirements descriptor))
+              :provided-services
+              (copy-tree (plugin-descriptor-provided-services descriptor))
+              :consumed-services
+              (copy-tree (plugin-descriptor-consumed-services descriptor))
+              :published-events
+              (copy-tree (plugin-descriptor-published-events descriptor))
+              :subscribed-events
+              (copy-tree (plugin-descriptor-subscribed-events descriptor))
+              :lifecycle-entry-points
+              (copy-tree (plugin-descriptor-lifecycle-entry-points descriptor))
+              :configuration-requirements
+              (copy-tree (plugin-descriptor-configuration-requirements descriptor))
+              :capabilities (copy-list (plugin-descriptor-capabilities descriptor))
               :permissions (copy-list (plugin-descriptor-permissions descriptor))
               :protected-services
               (copy-tree (plugin-descriptor-protected-services descriptor))
-              :required-service-injections
+              :required-services
               (copy-tree
-               (plugin-descriptor-required-service-injections descriptor))
-              :optional-service-injections
+               (plugin-descriptor-required-services descriptor))
+              :optional-services
               (copy-tree
-               (plugin-descriptor-optional-service-injections descriptor))
+               (plugin-descriptor-optional-services descriptor))
               :compatibility compatibility
               :bundle bundle
               :registered-p (not (null kernel-plugin))
@@ -626,7 +681,7 @@ the built-in catalog and STORE are reported as diagnostics."
                (status (plugin-info-status info)))
           (when (or (eq status :failed)
                     (and (kernel-running-p kernel)
-                         (not (eq status :started))))
+                         (not (eq status :activated))))
             (push (append
                    (list :plugin-id (plugin-info-id info))
                    (%plugin-state-issue
@@ -700,7 +755,7 @@ the built-in catalog and STORE are reported as diagnostics."
     (let* ((info (make-plugin-info plugin kernel))
            (status (plugin-info-status info))
            (stopped-p nil))
-      (when (member status '(:started :degraded) :test #'eq)
+      (when (eq status :activated)
         (kernel-stop-plugin kernel (plugin-info-id info))
         (setf stopped-p t))
       (kernel-start-plugin kernel (plugin-info-id info))

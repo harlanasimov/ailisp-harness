@@ -8,13 +8,13 @@
                 #:plugin-config-spec
                 #:plugin-config-value
                 #:plugin-contribute
-                #:plugin-dispose
+                #:plugin-unload
                 #:plugin-health
                 #:plugin-initialize
                 #:plugin-listen-event
                 #:plugin-provide-service
                 #:plugin-register-resource
-                #:plugin-start
+                #:plugin-activate
                 #:plugin-stop
                 #:runtime-event-data)
   (:documentation "Small reference plugin for AILisp Harness.

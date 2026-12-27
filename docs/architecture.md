@@ -413,7 +413,8 @@ security boundaries.
 | RFC | Design surface | Current anchor / future owner |
 | --- | --- | --- |
 | RFC-0002 | Minimal kernel and runtime mechanisms (context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle) | `ailh-kernel`, `ailh-platform`, foundation contracts |
-| RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations |
+| RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin manager, manifest, lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations; R2 provides the full discover-to-unload state machine and manifest declarations |
+| RFC-0008 | Plugin packaging, manifest schema, lifecycle entry points, dependency ordering, and controlled recovery | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus discovery/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog` |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; `ailh-runtime` is deleted |
 | RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
@@ -508,14 +509,16 @@ update the package layer map and documentation guards before adding code.
   loading and direct `make-headless-profile` both assemble control plane,
   session backend, runtime, and host services identically.
 
-`ailh-kernel` owns context, service/event registries, plugin lifecycle,
-scopes, effects, observers, protected-service contracts, configuration
-protocols, and plugin-transaction audit records. Plugin instances have scoped
-child contexts and local service-registry overlays; scope disposal releases
-contributions and restores parent mappings. Lifecycle events include
-discovery, registration, resolution, installation, initialization, start,
-stop, disposal, failure, health changes, upgrade/rollback, and service
-registration changes.
+`ailh-kernel` owns context, service/event registries, the manifest model and
+plugin manager, scopes, effects, observers, protected-service contracts,
+configuration protocols, and plugin-transaction audit records. Plugin
+instances have scoped child contexts and local service-registry overlays;
+scope disposal releases contributions and restores parent mappings. Plugin
+lifecycle events use the unified states (`:discovered`, `:registered`,
+`:resolved`, `:initialized`, `:activated`, `:deactivating`, `:stopped`,
+`:unloaded`, `:failed`) plus activation-blocked/degraded/recovered and service
+registration changes; upgrade/rollback and replacement events remain part of
+the same lifecycle observation path.
 
 Resource ownership is unified through kernel Scopes and resource owners.
 `scope-resource` records a cleanup handler with owner/description metadata;
@@ -536,11 +539,40 @@ plugin are disposed by its scope. `plugin-info-owned-resources`,
 detached resource summaries in runtime, control, and management plugin and
 transaction reports.
 
-Plugin descriptors (`plugin.sexp` or built-in catalog manifests) are validated
-for allowed keys, safe values, version/contract compatibility, service
-injections, permissions, and duplicate IDs. Plugin discovery scans immediate
-subdirectories for `plugin.sexp`; runtime loading delegates to ASDF and then
-invokes the declared factory only after validation.
+Plugin descriptors (`plugin.sexp` or built-in catalog manifests) use manifest
+schema version `2`: plugin ID, version and Kernel compatibility bounds,
+required/optional dependencies (with version bounds), lifecycle entry points,
+provided/consumed services and published/subscribed events, configuration
+requirements, capabilities, permissions, and metadata. The reader is safe and
+bounded, rejects legacy manifest fields and unknown keys, validates
+compatibility, permissions, and duplicate IDs, and never evaluates code.
+Plugin discovery scans immediate subdirectories for `plugin.sexp`; runtime
+loading delegates to ASDF and then invokes the declared factory only after
+validation.
+
+### Plugin manager and lifecycle (R2)
+
+`ailh-kernel`'s `plugin-manager` is the single authority for plugin lifecycle
+transitions. It implements the explicit operations Discover, Register,
+Resolve, Initialize, Activate, Deactivate, Stop, Unload, Restart, and Recover
+over the unified state machine Discovered → Registered → Resolved →
+Initialized → Activated → Deactivating → Stopped → Unloaded, with Failed
+reachable from any lifecycle stage. Invalid transitions signal structured
+conditions; state history and lifecycle events are observable.
+
+Dependency resolution validates required dependencies, version bounds, Kernel
+compatibility, and required services before initialization/activation, detects
+cycles, and produces deterministic ordering. Kernel startup activates
+dependencies first; stopping is dependency-aware and rejects stopping a plugin
+with active dependents unless dependents are stopped first. Shutdown supports
+bounded timeouts through `ailh-platform`; shutdown-stop failures roll back the
+plugin to its active state and emit a failure observation while callers apply
+policy-driven resource cleanup. Failed initialization/activation/unload
+isolates the failure, cleans plugin-owned scopes, and leaves other plugins
+usable; `plugin-manager-recover` and transactional replacement provide
+controlled recovery. A blocked plugin with unavailable required services
+remains Resolved with structured waiting reasons; optional-service degradation
+stays Activated and is reported through health plus degraded/recovered events.
 
 ### Kernel execution model (R1)
 

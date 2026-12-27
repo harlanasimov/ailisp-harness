@@ -458,14 +458,14 @@
              (session-test-plugin-composition
               :plugins '((:plugin-id :core/example
                           :version "0.3.2"
-                          :status :started
-                          :service-contracts
+                          :status :activated
+                          :provided-services
                           ((:service-id :example-service
                             :contract-version "1.0")))
                          (:plugin-id :core/extra
                           :version "1.0.0"
-                          :status :started
-                          :service-contracts nil))
+                          :status :activated
+                          :provided-services nil))
               :service-providers
               '((:service-id :example-service
                  :plugin-id :core/other
@@ -483,8 +483,8 @@
              (session-test-plugin-composition
               :plugins '((:plugin-id :core/other
                           :version "0.3.1"
-                          :status :started
-                          :service-contracts nil))
+                          :status :activated
+                          :provided-services nil))
               :service-providers
               '((:service-id :example-service
                  :plugin-id :core/other
@@ -510,8 +510,8 @@
            (session-test-plugin-composition
             :plugins '((:plugin-id :core/example
                         :version "0.3.2"
-                        :status :started
-                        :service-contracts
+                        :status :activated
+                        :provided-services
                         ((:service-id :example-service
                           :contract-version "1.0"))))
             :service-providers

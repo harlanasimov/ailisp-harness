@@ -88,21 +88,65 @@
                      (plugin-error-plugin condition))))
   (:documentation "Base condition for errors concerning a specific plugin."))
 
-(define-condition invalid-plugin-status (plugin-error)
-  ((status :initarg :status
-           :reader invalid-plugin-status-status)
+(define-condition invalid-plugin-state-transition (plugin-error)
+  ((from-state :initarg :from-state
+               :reader invalid-plugin-state-transition-from-state)
+   (to-state :initarg :to-state
+             :reader invalid-plugin-state-transition-to-state)
    (operation :initarg :operation
-              :reader invalid-plugin-status-operation)
-   (expected :initarg :expected
-             :reader invalid-plugin-status-expected))
+              :reader invalid-plugin-state-transition-operation))
   (:report (lambda (condition stream)
              (format stream
-                     "Cannot perform ~S on plugin ~S in status ~S (expected ~S)."
-                     (invalid-plugin-status-operation condition)
+                     "Cannot perform ~S: plugin ~S cannot transition from state ~S to ~S."
+                     (invalid-plugin-state-transition-operation condition)
                      (plugin-id (plugin-error-plugin condition))
-                     (invalid-plugin-status-status condition)
-                     (invalid-plugin-status-expected condition))))
-  (:documentation "Signaled when a lifecycle operation is invalid for the plugin's status."))
+                     (invalid-plugin-state-transition-from-state condition)
+                     (invalid-plugin-state-transition-to-state condition))))
+  (:documentation "Signaled when a plugin lifecycle transition is not permitted."))
+
+(define-condition plugin-shutdown-timeout (plugin-error)
+  ((timeout-seconds :initarg :timeout-seconds
+                    :reader plugin-shutdown-timeout-seconds)
+   (operation :initarg :operation
+              :reader plugin-shutdown-timeout-operation))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Plugin ~S did not complete ~S within ~A seconds."
+                     (plugin-id (plugin-error-plugin condition))
+                     (plugin-shutdown-timeout-operation condition)
+                     (plugin-shutdown-timeout-seconds condition))))
+  (:documentation "Signaled when plugin deactivation or stop exceeds its shutdown timeout."))
+
+(define-condition plugin-activation-blocked (plugin-error)
+  ((service-ids :initarg :service-ids
+                :initform nil
+                :reader plugin-activation-blocked-service-ids)
+   (dependencies :initarg :dependencies
+                 :initform nil
+                 :reader plugin-activation-blocked-dependencies)
+   (reason :initarg :reason
+           :initform nil
+           :reader plugin-activation-blocked-reason))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Plugin ~S cannot activate: services ~{~S~^, ~} / dependencies ~{~S~^, ~}~@[: ~A~]."
+                     (plugin-id (plugin-error-plugin condition))
+                     (plugin-activation-blocked-service-ids condition)
+                     (plugin-activation-blocked-dependencies condition)
+                     (plugin-activation-blocked-reason condition))))
+  (:documentation "Signaled when activation requirements are unavailable."))
+
+(define-condition plugin-recovery-error (plugin-error)
+  ((operation :initarg :operation
+              :reader plugin-recovery-error-operation)
+   (cause :initarg :cause
+          :reader plugin-recovery-error-cause))
+  (:report (lambda (condition stream)
+             (format stream "Plugin ~S recovery operation ~S failed: ~A"
+                     (plugin-id (plugin-error-plugin condition))
+                     (plugin-recovery-error-operation condition)
+                     (plugin-recovery-error-cause condition))))
+  (:documentation "Signaled when controlled recovery of a failed or stopped plugin fails."))
 
 (define-condition plugin-dependency-error (plugin-error)
   ((dependency :initarg :dependency

@@ -36,19 +36,19 @@
                  (ailh-kernel:plugin-descriptor-system credential-descriptor)))
       (is (equal '(:credential-provider)
                  (mapcar (lambda (contract) (getf contract :id))
-                         (ailh-kernel:plugin-descriptor-service-contracts
+                         (ailh-kernel:plugin-descriptor-provided-services
                           credential-descriptor))))
       (is (equal "ailh-llm-providers"
                  (ailh-kernel:plugin-descriptor-system provider-descriptor)))
       (is (equal '(:model-gateway :provider-registry)
                  (mapcar (lambda (contract) (getf contract :id))
-                         (ailh-kernel:plugin-descriptor-service-contracts
+                         (ailh-kernel:plugin-descriptor-provided-services
                           model-descriptor))))
       (is (equal '((:id :provider-registry :contract-version "1.0"))
-                 (ailh-kernel:plugin-descriptor-required-service-injections
+                 (ailh-kernel:plugin-descriptor-required-services
                   provider-descriptor)))
       (is (equal '((:id :credential-provider :contract-version "1.0"))
-                 (ailh-kernel:plugin-descriptor-optional-service-injections
+                 (ailh-kernel:plugin-descriptor-optional-services
                   provider-descriptor)))))
   (let ((observability (ailh-observability:make-observability-core-plugin)))
     (is (typep observability 'ailh-observability:observability-plugin))
@@ -80,7 +80,7 @@
                'ailh-llm-providers:credential-provider-core-plugin))
     (is (equal '(:credential-provider)
                (mapcar (lambda (contract) (getf contract :id))
-                       (ailh-kernel:plugin-service-contracts credential-plugin)))))
+                       (ailh-kernel:plugin-provided-services credential-plugin)))))
   (let ((provider-plugin
           (ailh-llm-providers:make-deepseek-provider-plugin)))
     (is (typep provider-plugin 'ailh-llm-providers:deepseek-provider-plugin))
@@ -209,7 +209,7 @@
            (host nil))
       (m24-write-file
        external-manifest
-       (format nil "(:id :custom/observability :system \"ailh-observability\" :factory \"AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN\" :description \"Replacement observability core plugin.\" :version \"1.0.0\" :runtime-min-version ~S :manifest-version 1 :service-contracts ((:id :observability-hooks :version \"1.0\")))~%"
+       (format nil "(:id :custom/observability :system \"ailh-observability\" :factory \"AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN\" :description \"Replacement observability core plugin.\" :version \"1.0.0\" :kernel-compatibility (:min-version ~S) :manifest-version 2 :dependencies (:required nil :optional nil) :provides (:services ((:id :observability-hooks :version \"1.0\")) :events nil) :consumes (:services nil :events nil) :configuration nil :capabilities nil :permissions nil)~%"
                ailh-kernel:+ailisp-harness-version+))
       (m24-write-file
        profile
@@ -261,8 +261,8 @@
                             (ailh-observability:observability-service-name
                              observability)))
                (is (null (kernel-find-plugin kernel :core/observability)))
-               (is (eq :started
-                       (plugin-status
+               (is (eq :activated
+                       (plugin-state
                         (kernel-find-plugin kernel :custom/observability))))
                (is (null (kernel-find-plugin kernel
                                              :provider/openai-compatible)))
@@ -321,6 +321,6 @@
                         new-gateway)))
                (is (not (null (provider-registry-find
                                new-registry :deepseek))))
-               (is (member (plugin-status provider-plugin)
-                           '(:started :degraded))))))
+               (is (member (plugin-state provider-plugin)
+                           '(:activated))))))
       (ignore-errors (kernel-stop kernel)))))

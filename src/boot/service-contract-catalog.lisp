@@ -11,8 +11,8 @@
     :kernel/service-rebound))
 
 (defparameter +service-contract-lifecycle-event-types+
-  '(:registered :initialized :waiting :started
-    :degraded :stopped :failed :unregistered))
+  '(:registered :resolved :initialized :activated
+    :deactivating :stopped :unloaded :failed :activation-blocked))
 
 (defun service-contract-inventory-data ()
   "Return a fresh copy of the canonical service contract inventory.

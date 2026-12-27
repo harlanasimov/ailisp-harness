@@ -6,40 +6,53 @@
 These manifests are compiled into the bootstrap host so built-in plugins are
 discoverable without user plugin directories. External manifests cannot claim
 the :BUILT-IN source type."
-  (flet ((manifest (id factory description &key system depends-on
-                                             service-contracts permissions
-                                             required-service-injections
-                                             optional-service-injections
+  (flet ((manifest (id factory description &key system required-dependencies
+                                             provided-services permissions
+                                             required-consumed-services
+                                             optional-consumed-services
+                                             capabilities
                                              runtime-config-bindings
                                              runtime-config-variant)
-           (let ((runtime-config
+           (let* ((runtime-config
                    (append (when runtime-config-bindings
                              (list :bindings
                                    (copy-tree runtime-config-bindings)))
                            (when runtime-config-variant
                              (list :variant
-                                   (copy-tree runtime-config-variant))))))
+                                   (copy-tree runtime-config-variant)))))
+                 (consumed
+                   (append
+                    (mapcar (lambda (entry)
+                              (append (copy-tree entry) (list :required t)))
+                            required-consumed-services)
+                    (mapcar (lambda (entry)
+                              (append (copy-tree entry) (list :required nil)))
+                            optional-consumed-services)))
+                 (resolved-permissions (copy-list permissions))
+                 (resolved-capabilities
+                   (copy-list (or capabilities resolved-permissions))))
              (append
               (list :id id
                     :system (or system "ailh-runtime")
                     :factory factory
                     :description description
                     :version "1.0.0"
-                    :runtime-min-version +ailisp-harness-version+
-                    :manifest-version 1
-                    :source-type +plugin-source-type-built-in+)
-              (when depends-on
-                (list :depends-on (copy-list depends-on)))
-              (when service-contracts
-                (list :service-contracts (copy-tree service-contracts)))
-              (when permissions
-                (list :permissions (copy-list permissions)))
-              (when required-service-injections
-                (list :required-service-injections
-                      (copy-tree required-service-injections)))
-              (when optional-service-injections
-                (list :optional-service-injections
-                      (copy-tree optional-service-injections)))
+                    :kernel-compatibility
+                    (list :min-version +ailisp-harness-version+)
+                    :manifest-version +supported-plugin-manifest-version+
+                    :source-type +plugin-source-type-built-in+
+                    :dependencies
+                    (list :required (copy-list required-dependencies)
+                          :optional nil)
+                    :lifecycle (copy-list +default-plugin-lifecycle-entry-points+)
+                    :provides
+                    (list :services (copy-tree provided-services)
+                          :events nil)
+                    :consumes
+                    (list :services consumed :events nil)
+                    :configuration nil
+                    :capabilities resolved-capabilities
+                    :permissions resolved-permissions)
               (when runtime-config
                 (list :metadata
                       (list :runtime-config runtime-config)))))))
@@ -48,12 +61,12 @@ the :BUILT-IN source type."
                "AILH-CONTEXT:MAKE-PROMPT-REGISTRY-CORE-PLUGIN"
                "Built-in core scope-aware prompt registry plugin."
                :system "ailh-context"
-               :service-contracts '((:id :prompt-registry :version "1.0")))
+               :provided-services '((:id :prompt-registry :version "1.0")))
      (manifest :core/workspace-instructions
                "AILH-CONTEXT:MAKE-WORKSPACE-INSTRUCTIONS-CORE-PLUGIN"
                "Built-in core workspace instruction loader plugin."
                :system "ailh-context"
-               :service-contracts
+               :provided-services
                '((:id :workspace-instructions :version "1.0"))
                :runtime-config-bindings
                '((:config-key :root :source :workspace-root)
@@ -67,20 +80,20 @@ the :BUILT-IN source type."
                "AILH-CONTEXT:MAKE-CONTEXT-BUDGETS-CORE-PLUGIN"
                "Built-in core token budget registry plugin."
                :system "ailh-context"
-               :service-contracts '((:id :context-budgets :version "1.0")))
+               :provided-services '((:id :context-budgets :version "1.0")))
      (manifest :core/context-compaction
                "AILH-CONTEXT:MAKE-CONTEXT-COMPACTION-CORE-PLUGIN"
                "Built-in core context compaction and spill policy plugin."
                :system "ailh-context"
-               :service-contracts
+               :provided-services
                '((:id :context-compaction :version "1.0")
                  (:id :context-spill :version "1.0")))
      (manifest :core/context
                "AILH-CONTEXT-BRIDGE:MAKE-CONTEXT-CORE-PLUGIN"
                "Built-in core context controller plugin."
                :system "ailh-context-bridge"
-               :service-contracts '((:id :context-controller :version "1.0"))
-               :required-service-injections
+               :provided-services '((:id :context-controller :version "1.0"))
+               :required-consumed-services
                '((:id :context-budgets :contract-version "1.0")
                  (:id :context-compaction :contract-version "1.0")
                  (:id :context-spill :contract-version "1.0")
@@ -89,14 +102,14 @@ the :BUILT-IN source type."
                "AILH-CONTENT:MAKE-CONTENT-STORE-CORE-PLUGIN"
                "Built-in core content store capability plugin."
                :system "ailh-content"
-               :service-contracts '((:id :content-store :version "1.0"))
-               :required-service-injections
+               :provided-services '((:id :content-store :version "1.0"))
+               :required-consumed-services
                '((:id :content-store-backend :contract-version "1.0")))
      (manifest :provider/content-memory
                "AILH-CONTENT:MAKE-CONTENT-MEMORY-BACKEND-PLUGIN"
                "Built-in in-memory content store backend provider plugin."
                :system "ailh-content"
-               :service-contracts '((:id :content-store-backend :version "1.0"))
+               :provided-services '((:id :content-store-backend :version "1.0"))
                :runtime-config-variant
                '(:source :artifact-directory
                  :plugin-id :provider/content-file))
@@ -104,7 +117,7 @@ the :BUILT-IN source type."
                "AILH-CONTENT:MAKE-CONTENT-FILE-BACKEND-PLUGIN"
                "Built-in file-backed content store backend provider plugin."
                :system "ailh-content"
-               :service-contracts '((:id :content-store-backend :version "1.0"))
+               :provided-services '((:id :content-store-backend :version "1.0"))
                :runtime-config-bindings
                '((:config-key :directory :source :artifact-directory
                   :omit-nil t)))
@@ -112,14 +125,14 @@ the :BUILT-IN source type."
                "AILH-CONTENT:MAKE-ATTACHMENT-STORE-CORE-PLUGIN"
                "Built-in core attachment store capability plugin."
                :system "ailh-content"
-               :service-contracts '((:id :attachment-store :version "1.0"))
-               :required-service-injections
+               :provided-services '((:id :attachment-store :version "1.0"))
+               :required-consumed-services
                '((:id :attachment-store-backend :contract-version "1.0")))
      (manifest :provider/attachment-memory
                "AILH-CONTENT:MAKE-ATTACHMENT-MEMORY-BACKEND-PLUGIN"
                "Built-in in-memory attachment store backend provider plugin."
                :system "ailh-content"
-               :service-contracts
+               :provided-services
                '((:id :attachment-store-backend :version "1.0"))
                :runtime-config-bindings
                '((:config-key :max-files :source :attachment-max-files)
@@ -136,7 +149,7 @@ the :BUILT-IN source type."
                "AILH-CONTENT:MAKE-ATTACHMENT-FILE-BACKEND-PLUGIN"
                "Built-in file-backed attachment store backend provider plugin."
                :system "ailh-content"
-               :service-contracts
+               :provided-services
                '((:id :attachment-store-backend :version "1.0"))
                :runtime-config-bindings
                '((:config-key :directory :source :attachment-directory
@@ -152,45 +165,45 @@ the :BUILT-IN source type."
                "AILH-SESSION:MAKE-SESSION-CORE-PLUGIN"
                "Built-in core session and projections capability plugin."
                :system "ailh-session"
-               :service-contracts '((:id :session-persistence :version "1.0")
+               :provided-services '((:id :session-persistence :version "1.0")
                                     (:id :session-backend :version "1.0"))
                :permissions '(:session-persistence)
-               :required-service-injections
+               :required-consumed-services
                '((:id :session-backend-provider :contract-version "1.0")))
      (manifest :provider/session-memory
                "AILH-SESSION:MAKE-SESSION-MEMORY-BACKEND-PLUGIN"
                "Built-in in-memory session backend provider plugin."
                :system "ailh-session"
-               :service-contracts
+               :provided-services
                '((:id :session-backend-provider :version "1.0"))
                :permissions '(:session-persistence))
      (manifest :provider/session-file
                "AILH-SESSION:MAKE-SESSION-FILE-BACKEND-PLUGIN"
                "Built-in file-backed session backend provider plugin."
                :system "ailh-session"
-               :service-contracts
+               :provided-services
                '((:id :session-backend-provider :version "1.0"))
                :permissions '(:session-persistence))
      (manifest :core/persistence
                "AILH-PERSISTENCE:MAKE-PERSISTENCE-CORE-PLUGIN"
                "Built-in core persistence service capability plugin."
                :system "ailh-persistence"
-               :service-contracts '((:id :persistence-service :version "1.0"))
+               :provided-services '((:id :persistence-service :version "1.0"))
                :permissions '(:session-persistence)
-               :required-service-injections
+               :required-consumed-services
                '((:id :persistence-backend-provider :contract-version "1.0")))
      (manifest :provider/persistence-memory
                "AILH-PERSISTENCE:MAKE-PERSISTENCE-MEMORY-BACKEND-PLUGIN"
                "Built-in in-memory persistence backend provider plugin."
                :system "ailh-persistence"
-               :service-contracts
+               :provided-services
                '((:id :persistence-backend-provider :version "1.0"))
                :permissions '(:session-persistence))
      (manifest :provider/persistence-file
                "AILH-PERSISTENCE:MAKE-PERSISTENCE-FILE-BACKEND-PLUGIN"
                "Built-in file-backed persistence backend provider plugin."
                :system "ailh-persistence"
-               :service-contracts
+               :provided-services
                '((:id :persistence-backend-provider :version "1.0"))
                :permissions '(:session-persistence))
      (manifest :core/security-manager
@@ -199,7 +212,7 @@ the :BUILT-IN source type."
                :system "ailh-security"
                :runtime-config-bindings
                '((:config-key :approval-policy :source :approval-policy))
-               :service-contracts
+               :provided-services
                '((:id :security-manager :version "1.0")
                  (:id :security-policy :version "1.0")
                  (:id :capability-service :version "1.0")
@@ -211,7 +224,7 @@ the :BUILT-IN source type."
                "AILH-EXECUTION-CORE:MAKE-EXECUTION-USAGE-LEDGER-CORE-PLUGIN"
                "Built-in protected core execution usage-ledger plugin."
                :system "ailh-execution-core"
-               :service-contracts
+               :provided-services
                '((:id :execution-usage-ledger :version "1.0"))
                :permissions '(:execution))
      (manifest :core/execution-service
@@ -220,9 +233,9 @@ the :BUILT-IN source type."
                :system "ailh-execution-core"
                :runtime-config-bindings
                '((:config-key :approval-policy :source :approval-policy))
-               :service-contracts '((:id :execution-service :version "1.0"))
+               :provided-services '((:id :execution-service :version "1.0"))
                :permissions '(:execution)
-               :required-service-injections
+               :required-consumed-services
                '((:id :security-manager :contract-version "1.0")
                  (:id :security-pipeline :contract-version "1.0")
                  (:id :execution-usage-ledger :contract-version "1.0")))
@@ -230,98 +243,98 @@ the :BUILT-IN source type."
                "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-CORE-PLUGIN"
                "Built-in protected advanced execution core plugin."
                :system "ailh-execution-adapters"
-               :depends-on '(:core/security-manager :core/execution-service)
+               :required-dependencies '(:core/security-manager :core/execution-service)
                :runtime-config-bindings
                '((:config-key :workspace-root :source :workspace-root)
                  (:config-key :workspace-directory :source :workspace-directory)
                  (:config-key :terminal-config :source :terminal-config)
                  (:config-key :run-code-config :source :run-code-config)
                  (:config-key :worktree-config :source :worktree-config))
-               :service-contracts '((:id :execution :version "1.0"))
+               :provided-services '((:id :execution :version "1.0"))
                :permissions '(:execution)
-               :required-service-injections
+               :required-consumed-services
                '((:id :execution-service :contract-version "1.0")
                  (:id :security-manager :contract-version "1.0"))
-               :optional-service-injections
+               :optional-consumed-services
                '((:id :browser-adapter :contract-version "1.0")
                  (:id :computer-use-adapter :contract-version "1.0")))
      (manifest :provider/execution-local-process
                "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-LOCAL-PROCESS-BACKEND-PLUGIN"
                "Built-in protected local-process execution backend provider plugin."
                :system "ailh-execution-adapters"
-               :service-contracts
+               :provided-services
                '((:id :execution-backend-local-process :version "1.0"))
                :permissions '(:execution)
-               :required-service-injections
+               :required-consumed-services
                '((:id :execution-service :contract-version "1.0")))
      (manifest :provider/execution-terminal
                "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-TERMINAL-BACKEND-PLUGIN"
                "Built-in protected terminal execution backend provider plugin."
                :system "ailh-execution-adapters"
-               :service-contracts
+               :provided-services
                '((:id :execution-backend-terminal :version "1.0"))
                :permissions '(:execution)
-               :required-service-injections
+               :required-consumed-services
                '((:id :execution-service :contract-version "1.0")))
      (manifest :provider/execution-browser
                "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-BROWSER-BACKEND-PLUGIN"
                "Built-in protected browser execution backend provider plugin."
                :system "ailh-execution-adapters"
-               :service-contracts
+               :provided-services
                '((:id :execution-backend-browser :version "1.0"))
                :permissions '(:execution)
-               :required-service-injections
+               :required-consumed-services
                '((:id :execution-service :contract-version "1.0")))
      (manifest :provider/execution-computer
                "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-COMPUTER-BACKEND-PLUGIN"
                "Built-in protected computer-use execution backend provider plugin."
                :system "ailh-execution-adapters"
-               :service-contracts
+               :provided-services
                '((:id :execution-backend-computer :version "1.0"))
                :permissions '(:execution)
-               :required-service-injections
+               :required-consumed-services
                '((:id :execution-service :contract-version "1.0")))
      (manifest :provider/execution-worktree
                "AILH-EXECUTION-ADAPTERS:MAKE-EXECUTION-WORKTREE-BACKEND-PLUGIN"
                "Built-in protected worktree execution backend provider plugin."
                :system "ailh-execution-adapters"
-               :service-contracts
+               :provided-services
                '((:id :execution-backend-worktree :version "1.0"))
                :permissions '(:execution)
-               :required-service-injections
+               :required-consumed-services
                '((:id :execution-service :contract-version "1.0")))
      (manifest :provider/browser-adapter
                "AILH-EXECUTION-ADAPTERS:MAKE-BROWSER-ADAPTER-PROVIDER-PLUGIN"
                "Built-in protected optional browser adapter provider plugin."
                :system "ailh-execution-adapters"
-               :service-contracts '((:id :browser-adapter :version "1.0"))
+               :provided-services '((:id :browser-adapter :version "1.0"))
                :permissions '(:execution))
      (manifest :provider/computer-use-adapter
                "AILH-EXECUTION-ADAPTERS:MAKE-COMPUTER-USE-ADAPTER-PROVIDER-PLUGIN"
                "Built-in protected optional computer-use adapter provider plugin."
                :system "ailh-execution-adapters"
-               :service-contracts '((:id :computer-use-adapter :version "1.0"))
+               :provided-services '((:id :computer-use-adapter :version "1.0"))
                :permissions '(:execution))
      (manifest :core/tool-registry
                "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
                "Built-in core scope-aware tool registry plugin."
                :system "ailh-tools"
-               :service-contracts '((:id :tool-registry :version "1.0")))
+               :provided-services '((:id :tool-registry :version "1.0")))
      (manifest :provider/tool-approval-provider
                "AILH-TOOLS:MAKE-TOOL-APPROVAL-PROVIDER-PLUGIN"
                "Built-in fail-closed optional tool approval provider plugin."
                :system "ailh-tools"
-               :service-contracts '((:id :tool-approval-provider :version "1.0")))
+               :provided-services '((:id :tool-approval-provider :version "1.0")))
      (manifest :provider/question-provider
                "AILH-TOOLS:MAKE-QUESTION-PROVIDER-PLUGIN"
                "Built-in fail-closed optional question provider plugin."
                :system "ailh-tools"
-               :service-contracts '((:id :question-provider :version "1.0")))
+               :provided-services '((:id :question-provider :version "1.0")))
      (manifest :core/tool-executor
                "AILH-TOOLS:MAKE-TOOL-EXECUTOR-CORE-PLUGIN"
                "Built-in core guarded tool execution pipeline plugin."
                :system "ailh-tools"
-               :depends-on '(:core/tool-registry :core/security-manager
+               :required-dependencies '(:core/tool-registry :core/security-manager
                              :core/execution-service)
                :runtime-config-bindings
                '((:config-key :approval-policy :source :approval-policy)
@@ -329,15 +342,15 @@ the :BUILT-IN source type."
                  (:config-key :workspace-root :source :workspace-root)
                  (:config-key :additional-roots :source :additional-roots)
                  (:config-key :allow-network-p :source :allow-network-p))
-               :required-service-injections
+               :required-consumed-services
                '((:id :tool-registry :contract-version "1.0")
                  (:id :security-manager :contract-version "1.0")
                  (:id :security-pipeline :contract-version "1.0")
                  (:id :execution-service :contract-version "1.0"))
-               :optional-service-injections
+               :optional-consumed-services
                '((:id :tool-approval-provider :contract-version "1.0")
                  (:id :question-provider :contract-version "1.0"))
-               :service-contracts '((:id :tool-executor :version "1.0")))
+               :provided-services '((:id :tool-executor :version "1.0")))
      (manifest :core/builtin-tools
                "AILH-BUILTINS:MAKE-BUILTIN-TOOLS-CORE-PLUGIN"
                "Built-in core first-party tool bundle plugin."
@@ -346,12 +359,12 @@ the :BUILT-IN source type."
                '((:config-key :workspace-root :source :workspace-root)
                  (:config-key :workspace-directory :source :workspace-directory)
                  (:config-key :additional-roots :source :additional-roots))
-               :required-service-injections
+               :required-consumed-services
                '((:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0")
                  (:id :content-store :contract-version "1.0")
                  (:id :attachment-store :contract-version "1.0"))
-               :service-contracts '((:id :builtin-tools :version "1.0")))
+               :provided-services '((:id :builtin-tools :version "1.0")))
      (manifest :core/mcp
                "AILH-INTEGRATIONS:MAKE-MCP-CORE-PLUGIN"
                "Built-in MCP integration plugin."
@@ -359,18 +372,18 @@ the :BUILT-IN source type."
                :runtime-config-bindings
                '((:config-key :sampling-handler
                   :source :mcp-sampling-handler :omit-nil t))
-               :required-service-injections
+               :required-consumed-services
                '((:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0"))
-               :service-contracts '((:id :mcp-manager :version "1.0")))
+               :provided-services '((:id :mcp-manager :version "1.0")))
      (manifest :core/lsp
                "AILH-INTEGRATIONS:MAKE-LSP-CORE-PLUGIN"
                "Built-in LSP integration plugin."
                :system "ailh-integrations"
-               :required-service-injections
+               :required-consumed-services
                '((:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0"))
-               :service-contracts '((:id :lsp-manager :version "1.0")))
+               :provided-services '((:id :lsp-manager :version "1.0")))
      (manifest :core/model-gateway
                "AILH-LLM:MAKE-MODEL-GATEWAY-CORE-PLUGIN"
                "Built-in core model gateway and provider registry plugin."
@@ -380,46 +393,46 @@ the :BUILT-IN source type."
                  (:config-key :request-validation :constant nil)
                  (:config-key :budget-middleware :constant nil)
                  (:config-key :telemetry-middleware :constant nil))
-               :service-contracts '((:id :model-gateway :version "1.0")
+               :provided-services '((:id :model-gateway :version "1.0")
                                     (:id :provider-registry :version "1.0")))
      (manifest :core/agent-registry
                "AILH-AGENT-LIFECYCLE:MAKE-AGENT-REGISTRY-CORE-PLUGIN"
                "Built-in core agent definition/instance/run registry plugin."
                :system "ailh-agent-lifecycle"
-               :service-contracts '((:id :agent-registry :version "1.0")))
+               :provided-services '((:id :agent-registry :version "1.0")))
      (manifest :core/agent-loop
                "AILH-AGENT:MAKE-AGENT-LOOP-CORE-PLUGIN"
                "Built-in core agent loop service plugin."
                :system "ailh-agent"
-               :service-contracts '((:id :agent-loop :version "1.0")))
+               :provided-services '((:id :agent-loop :version "1.0")))
      (manifest :core/agent-manager
                "AILH-AGENT-LIFECYCLE:MAKE-AGENT-MANAGER-CORE-PLUGIN"
                "Built-in core agent manager/lifecycle plugin."
                :system "ailh-agent-lifecycle"
-               :depends-on '(:core/model-gateway :core/agent-registry
+               :required-dependencies '(:core/model-gateway :core/agent-registry
                              :core/agent-loop :core/tool-registry
                              :core/tool-executor)
                :runtime-config-bindings
                '((:config-key :runtime-id :source :runtime-id))
-               :required-service-injections
+               :required-consumed-services
                '((:id :agent-registry :contract-version "1.0")
                  (:id :agent-loop :contract-version "1.0")
                  (:id :model-gateway :contract-version "1.0")
                  (:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0"))
-               :service-contracts '((:id :agent-manager :version "1.0")))
+               :provided-services '((:id :agent-manager :version "1.0")))
      (manifest :core/observability
                "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"
                "Built-in observability hooks core plugin."
                :system "ailh-observability"
-               :service-contracts '((:id :observability-hooks :version "1.0")))
+               :provided-services '((:id :observability-hooks :version "1.0")))
      (manifest :core/skills
                "AILH-SKILLS::MAKE-SKILLS-CORE-PLUGIN"
                "Built-in skills registry core plugin."
                :system "ailh-skills"
                :runtime-config-bindings
                '((:config-key :layers :source :skill-layers))
-               :service-contracts '((:id :skill-registry :version "1.0")
+               :provided-services '((:id :skill-registry :version "1.0")
                                        (:id :skill-catalog :version "1.0")))
      (manifest :core/workflow
                "AILH-WORKFLOW:MAKE-WORKFLOW-REGISTRY-CORE-PLUGIN"
@@ -428,71 +441,71 @@ the :BUILT-IN source type."
                :runtime-config-bindings
                '((:config-key :workflow-directories
                   :source :workflow-directories))
-               :service-contracts '((:id :workflow-registry :version "1.0")))
+               :provided-services '((:id :workflow-registry :version "1.0")))
      (manifest :core/orchestration-scheduler
                "AILH-ORCHESTRATION:MAKE-ORCHESTRATION-SCHEDULER-CORE-PLUGIN"
                "Built-in core orchestration scheduler plugin."
                :system "ailh-orchestration"
-               :service-contracts
+               :provided-services
                '((:id :orchestration-scheduler :version "1.0")))
      (manifest :core/subagent-manager
                "AILH-ORCHESTRATION:MAKE-SUBAGENT-MANAGER-CORE-PLUGIN"
                "Built-in core subagent manager plugin."
                :system "ailh-orchestration"
-               :depends-on '(:core/agent-loop)
+               :required-dependencies '(:core/agent-loop)
                :runtime-config-bindings
                '((:config-key :max-active-subagents
                   :source :subagent-max-active)
                  (:config-key :max-depth :source :subagent-max-depth)
                  (:config-key :session-directory
                   :source :subagent-session-directory))
-               :service-contracts '((:id :subagent-manager :version "1.0"))
+               :provided-services '((:id :subagent-manager :version "1.0"))
                :permissions '(:session-persistence)
-               :required-service-injections
+               :required-consumed-services
                '((:id :agent-loop :contract-version "1.0"))
-               :optional-service-injections
+               :optional-consumed-services
                '((:id :session-persistence :contract-version "1.0")))
      (manifest :core/orchestration
                "AILH-ORCHESTRATION-RUNTIME:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN"
                "Built-in core orchestration runtime and product tools plugin."
                :system "ailh-orchestration-runtime"
-               :depends-on '(:core/tool-registry :core/tool-executor
+               :required-dependencies '(:core/tool-registry :core/tool-executor
                              :core/skills :core/workflow
                              :core/subagent-manager)
-               :required-service-injections
+               :required-consumed-services
                '((:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0")
                  (:id :skill-registry :contract-version "1.0")
                  (:id :skill-catalog :contract-version "1.0")
                  (:id :workflow-registry :contract-version "1.0")
                  (:id :subagent-manager :contract-version "1.0"))
-               :optional-service-injections
+               :optional-consumed-services
                '((:id :session-persistence :contract-version "1.0"))
-               :service-contracts
+               :provided-services
                '((:id :orchestration-runtime :version "1.0")))
      (manifest :core/credential-provider
                "AILH-LLM-PROVIDERS:MAKE-CREDENTIAL-PROVIDER-CORE-PLUGIN"
                "Built-in core environment credential provider plugin."
                :system "ailh-llm-providers"
-               :service-contracts
+               :provided-services
                '((:id :credential-provider :version "1.0")))
      (manifest :provider/deepseek
                "AILH-LLM-PROVIDERS:MAKE-DEEPSEEK-PROVIDER-PLUGIN"
                "Built-in DeepSeek provider plugin."
                :system "ailh-llm-providers"
-               :depends-on '(:core/model-gateway)
-               :required-service-injections
+               :required-dependencies '(:core/model-gateway)
+               :required-consumed-services
                '((:id :provider-registry :contract-version "1.0"))
-               :optional-service-injections
+               :optional-consumed-services
                '((:id :credential-provider :contract-version "1.0")))
      (manifest :provider/openai-compatible
                "AILH-LLM-PROVIDERS:MAKE-OPENAI-COMPATIBLE-PROVIDER-PLUGIN"
                "Built-in OpenAI-compatible provider plugin."
                :system "ailh-llm-providers"
-               :depends-on '(:core/model-gateway)
-               :required-service-injections
+               :required-dependencies '(:core/model-gateway)
+               :required-consumed-services
                '((:id :provider-registry :contract-version "1.0"))
-               :optional-service-injections
+               :optional-consumed-services
                '((:id :credential-provider :contract-version "1.0"))))))
 
 (defun %builtin-descriptor-from-manifest (manifest)
@@ -501,11 +514,9 @@ the :BUILT-IN source type."
            :reason (format nil "Built-in core plugin manifest must be a non-empty property list, got ~S."
                            manifest)))
   (let ((allowed '(:id :system :factory :description :version
-                   :runtime-min-version :runtime-max-version :manifest-version
-                   :depends-on :optional-dependencies :version-requirements
-                   :service-contracts :permissions
-                   :required-service-injections
-                   :optional-service-injections :source-type :metadata))
+                   :kernel-compatibility :manifest-version :dependencies
+                   :lifecycle :provides :consumes :configuration
+                   :capabilities :permissions :source-type :metadata))
         (seen '()))
     (loop for (key nil) on manifest by #'cddr
           do (unless (member key allowed :test #'eq)
@@ -533,16 +544,16 @@ the :BUILT-IN source type."
          :source nil
          :source-type source-type
          :version (getf manifest :version +ailisp-harness-version+)
-         :runtime-min-version (getf manifest :runtime-min-version)
-         :runtime-max-version (getf manifest :runtime-max-version)
-         :manifest-version (getf manifest :manifest-version 1)
-         :depends-on (getf manifest :depends-on)
-         :optional-dependencies (getf manifest :optional-dependencies)
-         :version-requirements (getf manifest :version-requirements)
-         :service-contracts (getf manifest :service-contracts)
+         :kernel-compatibility (getf manifest :kernel-compatibility)
+         :manifest-version (getf manifest :manifest-version
+                                 +supported-plugin-manifest-version+)
+         :dependencies (getf manifest :dependencies)
+         :lifecycle (getf manifest :lifecycle)
+         :provides (getf manifest :provides)
+         :consumes (getf manifest :consumes)
+         :configuration (getf manifest :configuration)
+         :capabilities (getf manifest :capabilities)
          :permissions (getf manifest :permissions)
-         :required-service-injections (getf manifest :required-service-injections)
-         :optional-service-injections (getf manifest :optional-service-injections)
          :metadata (getf manifest :metadata))
       (invalid-plugin-descriptor (condition)
         (error 'invalid-core-plugin-catalog
@@ -836,7 +847,7 @@ Returns a property list with :OK, :BUNDLES, :DISABLED-BUNDLES, :PLUGIN-IDS,
           (dolist (id selected-plugin-ids)
             (let ((descriptor (core-plugin-catalog-find-descriptor catalog id)))
               (when descriptor
-                (dolist (dependency (plugin-descriptor-depends-on descriptor))
+                (dolist (dependency (plugin-descriptor-required-dependencies descriptor))
                   (cond
                     ((not (core-plugin-catalog-find-descriptor catalog dependency))
                      (push (%core-bundle-issue
@@ -869,7 +880,7 @@ Returns a property list with :OK, :BUNDLES, :DISABLED-BUNDLES, :PLUGIN-IDS,
                         (setf visiting (append visiting (list id)))
                         (let ((descriptor (core-plugin-catalog-find-descriptor catalog id)))
                           (when descriptor
-                            (dolist (dependency (plugin-descriptor-depends-on descriptor))
+                            (dolist (dependency (plugin-descriptor-required-dependencies descriptor))
                               (when (gethash dependency selected-set)
                                 (visit dependency)))))
                         (setf visiting (butlast visiting))

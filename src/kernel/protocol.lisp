@@ -9,28 +9,135 @@
 (defgeneric plugin-version (plugin)
   (:documentation "Return the version string of PLUGIN.
 
-Versions are numeric dotted strings such as \"1.0.0\"."))
+Versions are dotted numeric strings such as \"1.0.0\"."))
 
-(defgeneric plugin-depends-on (plugin)
+(defgeneric plugin-state (plugin)
+  (:documentation "Return the lifecycle state keyword of PLUGIN.
+
+States are :DISCOVERED, :REGISTERED, :RESOLVED, :INITIALIZED, :ACTIVATED,
+:DEACTIVATING, :STOPPED, :UNLOADED, and :FAILED. State transitions are owned by
+the plugin manager; capability code must not mutate state directly."))
+
+(defgeneric plugin-state-history (plugin)
+  (:documentation "Return PLUGIN's observed lifecycle state history, oldest first."))
+
+(defgeneric transition-plugin-state (plugin new-state &key operation reason emit)
+  (:documentation "Validate and perform one unified plugin lifecycle state transition.
+
+Signals INVALID-PLUGIN-STATE-TRANSITION for illegal transitions and records the
+transition in PLUGIN's state history."))
+
+(defgeneric plugin-manager-kernel (manager)
+  (:documentation "Return the kernel owned by MANAGER."))
+
+(defgeneric plugin-manager-discover (manager source &key kind)
+  (:documentation "Discover plugin manifests from SOURCE and return discovered descriptors.
+
+SOURCE may be a directory pathname, manifest file pathname, manifest object, or
+list of manifest objects."))
+
+(defgeneric plugin-manager-register (manager plugin-or-descriptor
+                                    &key initargs trusted-p)
+  (:documentation "Register a plugin instance or manifest with MANAGER.
+
+Registered plugins enter REGISTERED state; registration does not initialize or
+activate them."))
+
+(defgeneric plugin-manager-resolve (manager plugin-or-id &key run-resolver)
+  (:documentation "Resolve plugin dependencies, compatibility, and contracts.
+
+Returns a resolution report plist and moves the plugin to RESOLVED state on
+success or FAILED on failure."))
+
+(defgeneric plugin-manager-initialize (manager plugin-id)
+  (:documentation "Initialize a resolved plugin and transition it to INITIALIZED."))
+
+(defgeneric plugin-manager-activate (manager plugin-id)
+  (:documentation "Activate an initialized plugin and transition it to ACTIVATED."))
+
+(defgeneric plugin-manager-deactivate (manager plugin-id &key timeout)
+  (:documentation "Stop accepting new work for a plugin and transition it to DEACTIVATING."))
+
+(defgeneric plugin-manager-stop (manager plugin-id &key timeout)
+  (:documentation "Deactivate when needed and release a plugin's resources, entering STOPPED."))
+
+(defgeneric plugin-manager-unload (manager plugin-id &key timeout)
+  (:documentation "Remove plugin-owned registrations after lifecycle cleanup, entering UNLOADED."))
+
+(defgeneric plugin-manager-restart (manager plugin-id)
+  (:documentation "Perform a controlled restart of a stopped or failed plugin."))
+
+(defgeneric plugin-manager-recover (manager plugin-id)
+  (:documentation "Recover a failed plugin through dependency validation and initialization."))
+
+(defgeneric plugin-manager-list (manager &key state)
+  (:documentation "Return managed plugin instances, optionally filtered by STATE."))
+
+(defgeneric plugin-manager-find (manager plugin-id)
+  (:documentation "Return the managed plugin instance or manifest definition for PLUGIN-ID."))
+
+(defgeneric plugin-manager-health (manager &optional plugin-id)
+  (:documentation "Return lifecycle health information for MANAGER plugins."))
+
+(defgeneric plugin-manifest (plugin)
+  (:documentation "Return the PLUGIN-MANIFEST declaration attached to PLUGIN, or NIL."))
+
+(defgeneric plugin-required-dependencies (plugin)
   (:documentation "Return the list of plugin ids that PLUGIN requires."))
 
 (defgeneric plugin-optional-dependencies (plugin)
-  (:documentation "Return the list of plugin ids that PLUGIN can use if present."))
+  (:documentation "Return the list of plugin ids that PLUGIN may use if present."))
 
-(defgeneric plugin-version-requirements (plugin)
+(defgeneric plugin-dependency-requirements (plugin)
   (:documentation "Return version requirement plists for PLUGIN's dependencies.
 
-Each requirement is a plist of the form (:id ID :min-version STRING
-:max-version STRING), where at least one bound is supplied and bounds are
-inclusive."))
+Each requirement is a plist (:ID ID :MIN-VERSION STRING :MAX-VERSION STRING),
+where at least one bound is supplied and bounds are inclusive."))
 
-(defgeneric plugin-status (plugin)
-  (:documentation "Return the lifecycle status keyword of PLUGIN.
+(defgeneric plugin-kernel-min-version (plugin)
+  (:documentation "Return the minimum compatible Kernel version, or NIL."))
 
-Statuses are :NEW, :REGISTERED, :WAITING, :INITIALIZED, :STARTED, :DEGRADED,
-:STOPPED, :FAILED, and :UNREGISTERED. :WAITING means required services or
-dependencies are unavailable; :DEGRADED means active with optional services
-unavailable. Status transitions are owned by the kernel lifecycle functions."))
+(defgeneric plugin-kernel-max-version (plugin)
+  (:documentation "Return the maximum compatible Kernel version, or NIL."))
+
+(defgeneric plugin-kernel-compatibility (plugin)
+  (:documentation "Return PLUGIN's Kernel compatibility plist (:min-version ... :max-version ...)."))
+
+(defgeneric plugin-manifest-schema-version (plugin)
+  (:documentation "Return the plugin manifest schema version integer."))
+
+(defgeneric plugin-provided-services (plugin)
+  (:documentation "Return declared provided service contract plists for PLUGIN."))
+
+(defgeneric plugin-consumed-services (plugin)
+  (:documentation "Return all consumed service declaration plists for PLUGIN."))
+
+(defgeneric plugin-required-services (plugin)
+  (:documentation "Return required consumed service declarations for PLUGIN."))
+
+(defgeneric plugin-optional-services (plugin)
+  (:documentation "Return optional consumed service declarations for PLUGIN."))
+
+(defgeneric plugin-published-events (plugin)
+  (:documentation "Return event declarations published by PLUGIN."))
+
+(defgeneric plugin-subscribed-events (plugin)
+  (:documentation "Return event declarations subscribed by PLUGIN."))
+
+(defgeneric plugin-lifecycle-entry-points (plugin)
+  (:documentation "Return PLUGIN's manifest lifecycle entry-point mapping."))
+
+(defgeneric plugin-configuration-requirements (plugin)
+  (:documentation "Return PLUGIN's declared configuration requirements plist."))
+
+(defgeneric plugin-capabilities (plugin)
+  (:documentation "Return capability keywords declared by PLUGIN."))
+
+(defgeneric plugin-permissions (plugin)
+  (:documentation "Return permission keywords declared by PLUGIN."))
+
+(defgeneric plugin-metadata (plugin)
+  (:documentation "Return PLUGIN's validated extension metadata plist."))
 
 (defgeneric plugin-config (plugin)
   (:documentation "Return the validated configuration plist of PLUGIN."))
@@ -41,54 +148,37 @@ unavailable. Status transitions are owned by the kernel lifecycle functions."))
 Each entry is created with MAKE-CONFIG-SPEC. The default method returns NIL,
 meaning PLUGIN accepts no configuration keys."))
 
-(defgeneric plugin-initialize (plugin context)
-  (:documentation "Prepare PLUGIN for use, using services from CONTEXT.
-
-Called once by the kernel after registration and before PLUGIN is started."))
-
-(defgeneric plugin-start (plugin context)
-  (:documentation "Activate PLUGIN and publish its services into CONTEXT.
-
-Called once by the kernel after PLUGIN has been initialized."))
-
-(defgeneric plugin-stop (plugin context)
-  (:documentation "Deactivate PLUGIN and release resources, using CONTEXT.
-
-Called by the kernel on shutdown and during rollback. A plugin may be
-stopped after initialize even if start was never reached."))
-
-(defgeneric plugin-runtime-min-version (plugin)
-  (:documentation "Return the minimum compatible AILisp Harness runtime version, or NIL."))
-
-(defgeneric plugin-runtime-max-version (plugin)
-  (:documentation "Return the maximum compatible AILisp Harness runtime version, or NIL."))
-
-(defgeneric plugin-manifest-version (plugin)
-  (:documentation "Return the plugin manifest schema version integer."))
-
-(defgeneric plugin-service-contracts (plugin)
-  (:documentation "Return declared service contract plists for PLUGIN."))
-
-(defgeneric plugin-required-service-injections (plugin)
-  (:documentation "Return required service injection plists for PLUGIN.
-
-Each normalized entry has the form (:id SERVICE-ID :contract-version STRING)."))
-
-(defgeneric plugin-optional-service-injections (plugin)
-  (:documentation "Return optional service injection plists for PLUGIN.
-
-Each normalized entry has the form (:id SERVICE-ID :contract-version STRING)."))
-
 (defgeneric plugin-resolve (plugin resolver)
   (:documentation "Resolve PLUGIN dependencies and compatibility using RESOLVER.
 
-Return true when resolution succeeds; signal a condition otherwise."))
+Called during the Resolve lifecycle operation. Return true when resolution
+succeeds; signal a condition otherwise."))
 
-(defgeneric plugin-install-resources (plugin context)
-  (:documentation "Install PLUGIN resources using CONTEXT and return PLUGIN."))
+(defgeneric plugin-initialize (plugin context)
+  (:documentation "Prepare PLUGIN for activation using CONTEXT.
 
-(defgeneric plugin-dispose (plugin context)
-  (:documentation "Dispose PLUGIN instance resources using CONTEXT and return PLUGIN."))
+Called once during Initialize after registration and resolution. Allocate
+internal resources and internal components; do not expose capabilities yet."))
+
+(defgeneric plugin-activate (plugin context)
+  (:documentation "Activate PLUGIN and expose its capabilities using CONTEXT.
+
+Called during Activate after initialization and dependency validation."))
+
+(defgeneric plugin-deactivate (plugin context)
+  (:documentation "Stop accepting new work and drain PLUGIN using CONTEXT.
+
+Called during Deactivate before resources are released by Stop."))
+
+(defgeneric plugin-stop (plugin context)
+  (:documentation "Terminate PLUGIN execution and release resources using CONTEXT.
+
+Called during Stop after deactivation and during rollback cleanup."))
+
+(defgeneric plugin-unload (plugin context)
+  (:documentation "Remove PLUGIN-owned registrations and instance references using CONTEXT.
+
+Called during Unload after lifecycle cleanup is complete."))
 
 (defgeneric plugin-health (plugin context)
   (:documentation "Return a health keyword (for example :HEALTHY/:DEGRADED/:UNHEALTHY) for PLUGIN."))
@@ -96,7 +186,7 @@ Return true when resolution succeeds; signal a condition otherwise."))
 (defgeneric plugin-migrate (plugin from-version context)
   (:documentation "Migrate PLUGIN state from FROM-VERSION using CONTEXT.
 
-Returns true on success. Called by PLUGIN-UPGRADE."))
+Returns true on success. Called by controlled plugin upgrade/replacement."))
 
 (defgeneric plugin-upgrade-instance (plugin from-version context)
   (:documentation "Prepare PLUGIN for upgrade from FROM-VERSION using CONTEXT.

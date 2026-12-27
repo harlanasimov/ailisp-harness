@@ -44,12 +44,11 @@ publishes the store as a kernel service with scope-owned cleanup."))
                  :id id
                  :name "Core content store plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
-                 :service-contracts
+                 :kernel-min-version +ailisp-harness-version+
+                 :provided-services
                  (list (list :id :content-store
                              :version +content-store-service-contract-version+))
-                 :required-service-injections
+                 :required-services
                  (list (list :id :content-store-backend
                              :contract-version
                              +content-store-backend-service-contract-version+))))
@@ -58,7 +57,7 @@ publishes the store as a kernel service with scope-owned cleanup."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin content-store-core-plugin) context)
+(defmethod plugin-activate ((plugin content-store-core-plugin) context)
   (let* ((store (or (content-store-plugin-store plugin)
                     (%resolve-provider-service
                      context :content-store-backend
@@ -98,7 +97,7 @@ publishes the store as a kernel service with scope-owned cleanup."))
     (setf (content-store-plugin-store plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin content-store-core-plugin) context)
+(defmethod plugin-unload ((plugin content-store-core-plugin) context)
   (declare (ignore context))
   (setf (content-store-plugin-store plugin) nil)
   plugin)
@@ -122,7 +121,7 @@ publishes the store as a kernel service with scope-owned cleanup."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin content-store-backend-provider-plugin) context)
+(defmethod plugin-activate ((plugin content-store-backend-provider-plugin) context)
   (let ((store (or (content-backend-plugin-store plugin)
                    (%content-backend-plugin-build-store plugin context))))
     (unless (typep store 'content-store)
@@ -157,7 +156,7 @@ publishes the store as a kernel service with scope-owned cleanup."))
     (setf (content-backend-plugin-store plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin content-store-backend-provider-plugin) context)
+(defmethod plugin-unload ((plugin content-store-backend-provider-plugin) context)
   (declare (ignore context))
   (setf (content-backend-plugin-store plugin) nil)
   plugin)
@@ -202,10 +201,9 @@ publishes the store as a kernel service with scope-owned cleanup."))
                  :id id
                  :name "Memory content store backend provider"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :backend-kind :memory
-                 :service-contracts
+                 :provided-services
                  (list (list :id :content-store-backend
                              :version
                              +content-store-backend-service-contract-version+))))
@@ -219,10 +217,9 @@ publishes the store as a kernel service with scope-owned cleanup."))
                  :id id
                  :name "File content store backend provider"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :backend-kind :file
-                 :service-contracts
+                 :provided-services
                  (list (list :id :content-store-backend
                              :version
                              +content-store-backend-service-contract-version+))
@@ -244,13 +241,12 @@ publishes the store as a kernel service with scope-owned cleanup."))
                  :id id
                  :name "Core attachment store plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
-                 :service-contracts
+                 :kernel-min-version +ailisp-harness-version+
+                 :provided-services
                  (list (list :id :attachment-store
                              :version
                              +attachment-store-service-contract-version+))
-                 :required-service-injections
+                 :required-services
                  (list (list :id :attachment-store-backend
                              :contract-version
                              +attachment-store-backend-service-contract-version+))))
@@ -259,7 +255,7 @@ publishes the store as a kernel service with scope-owned cleanup."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin attachment-store-core-plugin) context)
+(defmethod plugin-activate ((plugin attachment-store-core-plugin) context)
   (let* ((store (or (attachment-store-plugin-store plugin)
                     (%resolve-provider-service
                      context :attachment-store-backend
@@ -297,7 +293,7 @@ publishes the store as a kernel service with scope-owned cleanup."))
     (setf (attachment-store-plugin-store plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin attachment-store-core-plugin) context)
+(defmethod plugin-unload ((plugin attachment-store-core-plugin) context)
   (declare (ignore context))
   (setf (attachment-store-plugin-store plugin) nil)
   plugin)
@@ -321,7 +317,7 @@ publishes the store as a kernel service with scope-owned cleanup."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin attachment-store-backend-provider-plugin) context)
+(defmethod plugin-activate ((plugin attachment-store-backend-provider-plugin) context)
   (let ((store (or (attachment-backend-plugin-store plugin)
                    (%attachment-backend-plugin-build-store plugin context))))
     (unless (typep store 'attachment-store)
@@ -357,7 +353,7 @@ publishes the store as a kernel service with scope-owned cleanup."))
     (setf (attachment-backend-plugin-store plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin attachment-store-backend-provider-plugin) context)
+(defmethod plugin-unload ((plugin attachment-store-backend-provider-plugin) context)
   (declare (ignore context))
   (setf (attachment-backend-plugin-store plugin) nil)
   plugin)
@@ -447,10 +443,9 @@ publishes the store as a kernel service with scope-owned cleanup."))
                  :id id
                  :name "Memory attachment store backend provider"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :backend-kind :memory
-                 :service-contracts
+                 :provided-services
                  (list (list :id :attachment-store-backend
                              :version
                              +attachment-store-backend-service-contract-version+))
@@ -475,10 +470,9 @@ publishes the store as a kernel service with scope-owned cleanup."))
                  :id id
                  :name "File attachment store backend provider"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :backend-kind :file
-                 :service-contracts
+                 :provided-services
                  (list (list :id :attachment-store-backend
                              :version
                              +attachment-store-backend-service-contract-version+))

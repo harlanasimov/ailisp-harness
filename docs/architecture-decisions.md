@@ -363,3 +363,26 @@ unauthorized, cancellation, timeout, handler failure, and success are explicit
 outcomes. Reserved `:service/call`, `:event/publish`, and `:tool/execute`
 handler contracts are defined for later Phase 2 integration; no business module
 bypasses the guarded tool or service paths in R1.
+
+## D38 — Make the plugin manager the single lifecycle authority with manifest v2
+
+R2 replaces the old plugin status machine and manifest fields with the
+manifest-v2 contract and a kernel-owned `plugin-manager`. Manifests declare
+plugin ID, version and Kernel compatibility, structured required/optional
+dependencies, lifecycle entry points, provided/consumed services and
+published/subscribed events, configuration requirements, capabilities,
+permissions, and metadata; legacy keys are rejected rather than adapted.
+
+The lifecycle is Discovered → Registered → Resolved → Initialized → Activated
+→ Deactivating → Stopped → Unloaded, with Failed reachable from any lifecycle
+operation. Resolve validates dependencies, versions, and compatibility;
+activation requires initialized state plus satisfied required dependencies and
+services; deactivation/stop are dependency-aware and bounded by platform
+timeouts. Failed initialization/activation/unload isolates the failure and
+cleans plugin-owned scopes, while shutdown-stop failures roll the plugin back
+to its active state and emit a failure event so callers can apply cleanup
+policy without corrupting unrelated plugins. Optional-service degradation
+remains Activated and is surfaced through health and degraded/recovered events,
+while unavailable required services keep a plugin blocked in Resolved state.
+Restart, recovery, and transactional replacement go through the same manager
+so recovery cannot bypass dependency or compatibility validation.

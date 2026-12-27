@@ -338,17 +338,9 @@ state."
               (setf (bootstrap-host-state host) :plugins-loaded))
             (when start
               (bootstrap-start host))
-            (let* ((plugins (kernel-plugins kernel))
-                   (waiting (mapcar #'plugin-id
-                                    (remove-if-not
-                                     (lambda (plugin)
-                                       (eq (plugin-status plugin) :waiting))
-                                     plugins)))
-                   (degraded (mapcar #'plugin-id
-                                     (remove-if-not
-                                      (lambda (plugin)
-                                        (eq (plugin-status plugin) :degraded))
-                                      plugins)))
+            (let* ((health (kernel-health-check kernel))
+                   (waiting (copy-list (getf health :waiting-plugins)))
+                   (degraded (copy-list (getf health :degraded-plugins)))
                    (runtime-tree (bootstrap-plugin-tree host)))
               (list :ok t
                     :active-row-ids (mapcar (lambda (row) (getf row :id))
@@ -472,9 +464,9 @@ state is marked shut down."
           :plugins
           (mapcar (lambda (plugin)
                     (list :id (plugin-id plugin)
-                          :status (plugin-status plugin)
+                          :status (plugin-state plugin)
                           :version (plugin-version plugin)
-                          :dependencies (copy-list (plugin-depends-on plugin))))
+                          :dependencies (copy-list (plugin-required-dependencies plugin))))
                   (kernel-plugins kernel))
           :start-order (copy-list (kernel-snapshot-start-order
                                    (make-kernel-snapshot kernel)))

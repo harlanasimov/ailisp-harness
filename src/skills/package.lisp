@@ -10,9 +10,9 @@
                 #:plugin
                 #:plugin-config-spec
                 #:plugin-initialize
-                #:plugin-start
+                #:plugin-activate
                 #:plugin-stop
-                #:plugin-dispose
+                #:plugin-unload
                 #:plugin-health
                 #:make-config-spec
                 #:plugin-config-value

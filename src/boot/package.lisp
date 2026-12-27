@@ -5,6 +5,8 @@
                 #:+ailisp-harness-version+
                 #:+plugin-source-type-built-in+
                 #:+plugin-source-type-external+
+                #:+supported-plugin-manifest-version+
+                #:+default-plugin-lifecycle-entry-points+
                 #:context
                 #:make-context
                 #:kernel
@@ -45,26 +47,33 @@
                 #:plugin-descriptor-source
                 #:plugin-descriptor-source-type
                 #:plugin-descriptor-version
-                #:plugin-descriptor-runtime-min-version
-                #:plugin-descriptor-runtime-max-version
+                #:plugin-descriptor-kernel-min-version
+                #:plugin-descriptor-kernel-max-version
                 #:plugin-descriptor-manifest-version
-                #:plugin-descriptor-depends-on
+                #:plugin-descriptor-required-dependencies
                 #:plugin-descriptor-optional-dependencies
-                #:plugin-descriptor-version-requirements
-                #:plugin-descriptor-service-contracts
+                #:plugin-descriptor-dependency-requirements
+                #:plugin-descriptor-provided-services
                 #:plugin-descriptor-permissions
-                #:plugin-descriptor-required-service-injections
-                #:plugin-descriptor-optional-service-injections
+                #:plugin-descriptor-required-services
+                #:plugin-descriptor-optional-services
                 #:plugin-descriptor-metadata
+                #:plugin-descriptor-consumed-services
+                #:plugin-descriptor-published-events
+                #:plugin-descriptor-subscribed-events
+                #:plugin-descriptor-lifecycle-entry-points
+                #:plugin-descriptor-configuration-requirements
+                #:plugin-descriptor-capabilities
+                #:plugin-descriptor-kernel-compatibility
                 #:plugin-descriptor-compatibility-report
                 #:plugin-bundle-report
                 #:plugin-id
-                #:plugin-status
+                #:plugin-state
                 #:plugin-version
-                #:plugin-depends-on
-                #:plugin-required-service-injections
-                #:plugin-optional-service-injections
-                #:plugin-service-contracts
+                #:plugin-required-dependencies
+                #:plugin-required-services
+                #:plugin-optional-services
+                #:plugin-provided-services
                 #:make-plugin-info
                 #:plugin-info-waiting-reasons
                 #:plugin-info-degraded-reasons

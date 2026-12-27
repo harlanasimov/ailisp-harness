@@ -283,11 +283,11 @@
                 #:kernel #:make-kernel #:kernel-context #:kernel-state #:kernel-running-p #:kernel-register-plugin
                 #:kernel-find-plugin #:kernel-plugins #:kernel-start #:kernel-stop #:kernel-start-plugin #:kernel-stop-plugin
                 #:kernel-unload-plugin #:kernel-replace-plugin #:kernel-add-observer #:kernel-remove-observer #:kernel-observers #:kernel-observer-errors
-                #:plugin #:plugin-id #:plugin-name #:plugin-version #:plugin-depends-on #:plugin-status
-                #:plugin-required-service-injections #:plugin-optional-service-injections
-                #:plugin-config #:plugin-config-value #:plugin-config-spec #:plugin-initialize #:plugin-start #:plugin-stop
-                #:plugin-resolve #:plugin-install-resources #:plugin-dispose #:plugin-health #:plugin-migrate #:plugin-upgrade-instance
-                #:kernel-resolve-plugin #:kernel-install-plugin #:kernel-dispose-plugin #:kernel-health-check #:kernel-upgrade-plugin #:make-config-spec
+                #:plugin #:plugin-id #:plugin-name #:plugin-version #:plugin-required-dependencies #:plugin-state
+                #:plugin-required-services #:plugin-optional-services
+                #:plugin-config #:plugin-config-value #:plugin-config-spec #:plugin-initialize #:plugin-activate #:plugin-stop
+                #:plugin-resolve #:plugin-deactivate #:plugin-unload #:plugin-health #:plugin-migrate #:plugin-upgrade-instance
+                #:kernel-resolve-plugin #:kernel-health-check #:kernel-upgrade-plugin #:make-config-spec
                 #:kernel-configuration-p #:kernel-configuration-dump
                 #:with-cleanup-errors-ignored #:with-best-effort-value #:context #:make-context
                 #:context-id #:context-runtime-id #:context-execution-id #:context-plugin-id
@@ -299,12 +299,12 @@
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
                 #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
-                #:plugin-info-version #:plugin-info-status #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-owned-resources #:plugin-info-config
+                #:plugin-info-version #:plugin-info-status #:plugin-info-state #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-owned-resources #:plugin-info-config
                 #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-metadata
                 #:kernel-snapshot-plugin-states #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions
                 #:describe-plugin #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory
-                #:plugin-descriptor-description #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-runtime-min-version #:plugin-descriptor-runtime-max-version #:plugin-descriptor-manifest-version
-                #:plugin-descriptor-depends-on #:plugin-descriptor-optional-dependencies #:plugin-descriptor-version-requirements #:plugin-descriptor-service-contracts #:plugin-descriptor-permissions #:kernel-register-protected-service #:kernel-protected-service-contract #:protected-service-violation #:protected-service-violation-service-id #:protected-service-violation-plugin-id #:protected-service-violation-required-permission #:protected-service-violation-trusted-p #:protected-service-violation-reason #:plugin-descriptor-required-service-injections #:plugin-descriptor-optional-service-injections #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
+                #:plugin-descriptor-description #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-kernel-min-version #:plugin-descriptor-kernel-max-version #:plugin-descriptor-manifest-version
+                #:plugin-descriptor-required-dependencies #:plugin-descriptor-optional-dependencies #:plugin-descriptor-dependency-requirements #:plugin-descriptor-provided-services #:plugin-descriptor-permissions #:kernel-register-protected-service #:kernel-protected-service-contract #:protected-service-violation #:protected-service-violation-service-id #:protected-service-violation-plugin-id #:protected-service-violation-required-permission #:protected-service-violation-trusted-p #:protected-service-violation-reason #:plugin-descriptor-required-services #:plugin-descriptor-optional-services #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
                 #:plugin-bundle-report #:validate-plugin-bundle #:load-plugin-descriptor #:discover-plugin-descriptors #:make-plugin-catalog #:catalog-register-descriptor
                 #:catalog-find-descriptor #:catalog-descriptors #:catalog-plugin-ids #:catalog-load-plugin-system #:catalog-load-plugin
                 #:scope-resource #:make-scope-resource #:scope-resource-dispose #:scope-resource-disposed-p #:scope-resource-failed-p #:scope-resource-condition #:scope-resource-description
@@ -340,7 +340,7 @@
                 #:effect-result-context #:effect-result-audit-record #:effect-result-succeeded-p #:submit-effect
                 #:plugin-contribute #:plugin-contribution-validation-error #:plugin-provide-service #:plugin-listen-event #:service-handle-p #:service-handle-service-id #:service-handle-contract-version #:service-handle-required-p #:service-handle-owner-plugin-id #:service-handle-available-p #:service-handle-provider-id #:service-handle-resolve #:service-handle-report #:plugin-service-handles #:plugin-service-handle #:current-plugin-service-handle #:plugin-resolve-service #:plugin-transaction-operation #:plugin-transaction-plugin-id #:plugin-transaction-status
                 #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:plugin-transaction-owned-resources #:kernel-plugin-owned-resources #:invalid-context-metadata #:invalid-context-metadata-field #:invalid-context-metadata-value #:context-disposed #:context-disposed-context #:context-disposed-operation #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace #:invalid-plugin-contribution-id #:invalid-plugin-contribution-reason #:invalid-kernel-state #:duplicate-plugin
-                #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:invalid-plugin-status #:plugin-dependency-error
+                #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:plugin-dependency-error
                 #:plugin-dependency-error-dependency #:plugin-dependency-error-dependencies #:plugin-dependency-not-started #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle #:plugin-dependency-cycle-plugin-ids
                 #:plugin-has-dependents #:plugin-has-dependents-dependent-ids #:plugin-service-conflict #:plugin-service-conflict-service-id #:plugin-service-conflict-provider-ids #:plugin-service-conflict-reason #:plugin-service-cycle #:plugin-service-cycle-plugin-ids #:plugin-service-cycle-service-ids #:plugin-service-rebind-error #:plugin-service-rebind-error-service-ids #:plugin-service-rebind-error-consumer-ids #:plugin-service-rebind-error-reason #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency
                 #:plugin-version-mismatch-actual-version #:plugin-version-mismatch-min-version #:plugin-version-mismatch-max-version #:invalid-plugin-configuration #:invalid-plugin-configuration-reason #:unknown-plugin-config-key #:unknown-plugin-config-key-key
@@ -356,7 +356,31 @@
                 #:missing-service-dependency-dependency #:service-dependency-cycle #:service-dependency-cycle-service-ids #:service-factory-error #:service-factory-error-service-id #:service-factory-error-cause
                 #:invalid-event #:invalid-event-handler #:invalid-kernel-configuration
                 #:plugin-transaction-error-operation #:plugin-transaction-error-plugin-id #:plugin-transaction-error-cause #:plugin-transaction-error-rollback-errors #:plugin-replace-error
-                #:plugin-unload-error)
+                #:plugin-unload-error
+                #:plugin-state-history #:plugin-manifest #:transition-plugin-state
+                #:plugin-kernel-min-version #:plugin-kernel-max-version #:plugin-kernel-compatibility
+                #:plugin-manifest-schema-version #:plugin-provided-services #:plugin-consumed-services
+                #:plugin-published-events #:plugin-subscribed-events #:plugin-lifecycle-entry-points
+                #:plugin-configuration-requirements #:plugin-capabilities #:plugin-permissions
+                #:plugin-metadata #:plugin-manager #:make-plugin-manager #:plugin-manager-kernel
+                #:plugin-manager-discover #:plugin-manager-register #:plugin-manager-resolve
+                #:plugin-manager-initialize #:plugin-manager-activate #:plugin-manager-deactivate
+                #:plugin-manager-stop #:plugin-manager-unload #:plugin-manager-restart
+                #:plugin-manager-recover #:plugin-manager-list #:plugin-manager-find
+                #:plugin-manager-health #:kernel-plugin-manager
+                #:plugin-descriptor-kernel-compatibility #:plugin-descriptor-consumed-services
+                #:plugin-descriptor-published-events #:plugin-descriptor-subscribed-events
+                #:plugin-descriptor-lifecycle-entry-points
+                #:plugin-descriptor-configuration-requirements #:plugin-descriptor-capabilities
+                #:+supported-plugin-manifest-version+
+                #:+default-plugin-lifecycle-entry-points+
+                #:invalid-plugin-state-transition #:invalid-plugin-state-transition-from-state
+                #:invalid-plugin-state-transition-to-state #:invalid-plugin-state-transition-operation
+                #:plugin-shutdown-timeout #:plugin-shutdown-timeout-seconds
+                #:plugin-shutdown-timeout-operation #:plugin-activation-blocked
+                #:plugin-activation-blocked-service-ids #:plugin-activation-blocked-dependencies
+                #:plugin-activation-blocked-reason #:plugin-recovery-error
+                #:plugin-recovery-error-operation #:plugin-recovery-error-cause)
   (:import-from #:ailh-llm
                 #:message #:make-message #:make-system-message #:make-developer-message #:make-user-message #:make-user-message-from-blocks
                 #:make-assistant-message #:make-tool-message #:message-role #:message-content #:message-content-blocks #:message-tool-calls

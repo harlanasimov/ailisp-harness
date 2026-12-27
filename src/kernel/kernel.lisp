@@ -34,6 +34,8 @@
                                 :accessor %kernel-service-reconcile-pending-p)
    (service-reconcile-active-p :initform nil
                                :accessor %kernel-service-reconcile-active-p)
+   (optional-degraded-plugins :initform (make-hash-table :test #'eq)
+                              :reader %kernel-optional-degraded-plugins)
    (protected-services :initform (make-hash-table :test #'eq)
                        :reader %kernel-protected-services)
    (service-handles :initform (make-hash-table :test #'eq)
@@ -41,7 +43,9 @@
    (fiber-supervisor :initarg :fiber-supervisor
                      :reader kernel-fiber-supervisor)
    (effect-pipeline :initarg :effect-pipeline
-                    :reader kernel-effect-pipeline))
+                    :reader kernel-effect-pipeline)
+   (plugin-manager :initarg :plugin-manager
+                   :accessor kernel-plugin-manager))
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
 (defun make-kernel (&key context observers config event-contract-registry)
@@ -92,6 +96,8 @@ provided by the composition root."
     (context-bind-service-registry context service-registry)
     (context-bind-event-contract-registry context contract-registry)
     (setf (%service-registry-kernel service-registry) kernel)
+    (setf (kernel-plugin-manager kernel)
+          (make-plugin-manager :kernel kernel))
     (%service-registry-add-listener
      (kernel-service-registry kernel)
      (lambda (change)
@@ -171,13 +177,13 @@ Pairs are returned in chronological order."
            :operation operation
            :state (kernel-state kernel))))
 
-(defun %ensure-plugin-status (plugin expected-statuses operation)
-  (unless (member (plugin-status plugin) expected-statuses)
-    (error 'invalid-plugin-status
+(defun %ensure-plugin-state (plugin expected-states operation)
+  (unless (member (plugin-state plugin) expected-states :test #'eq)
+    (error 'invalid-plugin-state-transition
            :plugin plugin
-           :status (plugin-status plugin)
-           :operation operation
-           :expected expected-statuses)))
+           :from-state (plugin-state plugin)
+           :to-state (or (first expected-states) :unknown)
+           :operation operation)))
 
 (defun %require-plugin (kernel plugin-id)
   (or (kernel-find-plugin kernel plugin-id)
@@ -219,28 +225,20 @@ diagnostics; they never interrupt kernel lifecycle operations."
     event))
 
 (defun kernel-register-plugin (kernel plugin)
-  "Register PLUGIN with KERNEL and return PLUGIN.
+  "Register PLUGIN with KERNEL's plugin manager and return PLUGIN.
 
-Registration requires KERNEL in state :CREATED or :RUNNING and PLUGIN in
-status :NEW. A plugin registered in a running kernel stays :REGISTERED until
-started explicitly with KERNEL-START-PLUGIN."
+Registration requires PLUGIN in state :DISCOVERED and KERNEL in state
+:CREATED or :RUNNING. A plugin registered in a running kernel stays
+:REGISTERED until activated explicitly with the plugin manager."
   (check-type kernel kernel)
   (check-type plugin plugin)
-  (%ensure-kernel-state kernel '(:created :running) 'kernel-register-plugin)
-  (%ensure-plugin-status plugin '(:new) 'kernel-register-plugin)
-  (when (kernel-find-plugin kernel (plugin-id plugin))
-    (error 'duplicate-plugin :plugin-id (plugin-id plugin)))
-  (remhash (plugin-id plugin) (%kernel-service-handles kernel))
-  (setf (plugin-status plugin) :registered)
-  (setf (%kernel-plugins kernel)
-        (append (%kernel-plugins kernel) (list plugin)))
-  (%emit-event kernel :registered plugin)
+  (plugin-manager-register (kernel-plugin-manager kernel) plugin)
   plugin)
 
 (defun %missing-required-dependencies (kernel plugin)
   (remove-if (lambda (dependency)
                (kernel-find-plugin kernel dependency))
-             (plugin-depends-on plugin)))
+             (plugin-required-dependencies plugin)))
 
 (defun %ensure-required-dependencies-registered (kernel plugin)
   (let ((missing (%missing-required-dependencies kernel plugin)))
@@ -256,7 +254,7 @@ started explicitly with KERNEL-START-PLUGIN."
                  (plugin-optional-dependencies plugin)))
 
 (defun %check-version-requirements (kernel plugin)
-  (dolist (requirement (plugin-version-requirements plugin))
+  (dolist (requirement (plugin-dependency-requirements plugin))
     (let* ((dependency-id (getf requirement :id))
            (dependency (kernel-find-plugin kernel dependency-id)))
       (when dependency
@@ -269,18 +267,21 @@ started explicitly with KERNEL-START-PLUGIN."
                    :min-version (getf requirement :min-version)
                    :max-version (getf requirement :max-version))))))))
 
-(defun %plugin-active-status-p (status)
-  (member status '(:initialized :started :degraded)))
+(defun %plugin-active-state-p (state)
+  (member state '(:initialized :activated :deactivating)))
+
+(defun %plugin-active-status-p (plugin)
+  (%plugin-active-state-p (plugin-state plugin)))
 
 (defun %started-p (plugin)
-  (member (plugin-status plugin) '(:started :degraded)))
+  (eq (plugin-state plugin) :activated))
 
 (defun %ensure-required-dependencies-started (kernel plugin)
   (let ((unstarted
           (remove-if (lambda (dependency-id)
                        (let ((dependency (kernel-find-plugin kernel dependency-id)))
                          (and dependency (%started-p dependency))))
-                     (plugin-depends-on plugin))))
+                     (plugin-required-dependencies plugin))))
     (when unstarted
       (error 'plugin-dependency-not-started
              :plugin plugin
@@ -293,7 +294,7 @@ started explicitly with KERNEL-START-PLUGIN."
 (defun %service-provider-map (kernel)
   (let ((providers (make-hash-table :test #'eq)))
     (dolist (plugin (%kernel-plugins kernel))
-      (dolist (contract (plugin-service-contracts plugin))
+      (dolist (contract (plugin-provided-services plugin))
         (when (and (%service-injection-proper-list-p contract)
                    (evenp (length contract)))
           (let ((id (getf contract :id)))
@@ -334,8 +335,8 @@ started explicitly with KERNEL-START-PLUGIN."
           provider)))))
 
 (defun %plugin-service-provider-dependencies (plugin provider-map)
-  (let ((injections (append (plugin-required-service-injections plugin)
-                            (plugin-optional-service-injections plugin))))
+  (let ((injections (append (plugin-required-services plugin)
+                            (plugin-optional-services plugin))))
     (remove-duplicates
      (loop for entry in injections
            for provider = (%compatible-service-provider provider-map entry)
@@ -345,17 +346,17 @@ started explicitly with KERNEL-START-PLUGIN."
 
 (defun %plugin-missing-required-services (kernel plugin)
   (%missing-service-injections (kernel-service-registry kernel)
-                               (plugin-required-service-injections plugin)))
+                               (plugin-required-services plugin)))
 
 (defun %plugin-missing-optional-services (kernel plugin)
   (%missing-service-injections (kernel-service-registry kernel)
-                               (plugin-optional-service-injections plugin)))
+                               (plugin-optional-services plugin)))
 
 (defun %plugin-blocking-dependencies (kernel plugin)
   (remove-if (lambda (dependency-id)
                (let ((dependency (kernel-find-plugin kernel dependency-id)))
                  (and dependency (%started-p dependency))))
-             (plugin-depends-on plugin)))
+             (plugin-required-dependencies plugin)))
 
 (defun %plugin-waiting-data (kernel plugin)
   (let ((missing-services (%plugin-missing-required-services kernel plugin))
@@ -369,10 +370,7 @@ started explicitly with KERNEL-START-PLUGIN."
 
 Required dependencies must be registered and satisfy version requirements.
 Registered optional dependencies and compatible service providers participate
-in ordering. Ties are broken by registration order. Signals
-PLUGIN-DEPENDENCY-ERROR, PLUGIN-VERSION-MISMATCH, PLUGIN-SERVICE-CONFLICT,
-PLUGIN-SERVICE-CYCLE, or PLUGIN-DEPENDENCY-CYCLE before any lifecycle method
-runs."
+in ordering. Ties are broken by registration order."
   (let ((plugins (%kernel-plugins kernel))
         (provider-map (%service-provider-map kernel))
         (resolved '())
@@ -390,7 +388,7 @@ runs."
                                                     :test #'eq))
                                           (remove-duplicates
                                            (append
-                                            (plugin-depends-on plugin)
+                                            (plugin-required-dependencies plugin)
                                             (%registered-optional-dependencies kernel plugin)
                                             (%plugin-service-provider-dependencies
                                              plugin provider-map))
@@ -408,8 +406,8 @@ runs."
                (loop for plugin in unresolved
                      append (loop for entry in
                                   (append
-                                   (plugin-required-service-injections plugin)
-                                   (plugin-optional-service-injections plugin))
+                                   (plugin-required-services plugin)
+                                   (plugin-optional-services plugin))
                                   for provider = (%compatible-service-provider
                                                   provider-map entry)
                                   when (and provider
@@ -426,10 +424,7 @@ runs."
     (nreverse ordered)))
 
 (defun %ensure-no-service-cycles (kernel)
-  "Signal PLUGIN-SERVICE-CYCLE when registered plugins form a service cycle.
-
-Unlike %RESOLVE-START-ORDER this ignores missing depends-on entries so it can
-validate a newly started plugin without rejecting unrelated registered plugins."
+  "Signal PLUGIN-SERVICE-CYCLE when registered plugins form a service cycle."
   (let* ((plugins (%kernel-plugins kernel))
          (provider-map (%service-provider-map kernel))
          (resolved '()))
@@ -444,7 +439,7 @@ validate a newly started plugin without rejecting unrelated registered plugins."
                                     (member dependency resolved :test #'eq))))
                             (remove-duplicates
                              (append
-                              (plugin-depends-on plugin)
+                              (plugin-required-dependencies plugin)
                               (%registered-optional-dependencies kernel plugin)
                               (%plugin-service-provider-dependencies
                                plugin provider-map))
@@ -461,8 +456,8 @@ validate a newly started plugin without rejecting unrelated registered plugins."
                (loop for plugin in unresolved
                      append (loop for entry in
                                   (append
-                                   (plugin-required-service-injections plugin)
-                                   (plugin-optional-service-injections plugin))
+                                   (plugin-required-services plugin)
+                                   (plugin-optional-services plugin))
                                   for provider = (%compatible-service-provider
                                                   provider-map entry)
                                   when (and provider
@@ -512,84 +507,33 @@ validate a newly started plugin without rejecting unrelated registered plugins."
        ,@body)))
 
 (defun %call-plugin-initialize (kernel plugin)
-  (%ensure-plugin-status plugin '(:registered :stopped :waiting) 'plugin-initialize)
-  (let ((context-snapshot (%snapshot-context (kernel-context kernel))))
-    (%with-plugin-lifecycle (kernel plugin)
-      (handler-case
-          (plugin-initialize plugin (kernel-context kernel))
-        (error (condition)
-          (setf (%plugin-failure-condition plugin) condition)
-          (%dispose-plugin-scope kernel (plugin-id plugin))
-          (%restore-context (kernel-context kernel) context-snapshot)
-          (setf (plugin-status plugin) :failed)
-          (%emit-event kernel :failed plugin :condition condition)
-          (error condition)))))
-  (setf (%plugin-failure-condition plugin) nil)
-  (setf (plugin-status plugin) :initialized)
-  (%emit-event kernel :initialized plugin)
-  plugin)
+  (plugin-manager-initialize (kernel-plugin-manager kernel) (plugin-id plugin)))
 
-(defun %call-plugin-start (kernel plugin)
-  (%ensure-plugin-status plugin '(:initialized) 'plugin-start)
-  (let ((context-snapshot (%snapshot-context (kernel-context kernel))))
-    (%with-plugin-lifecycle (kernel plugin)
-      (handler-case
-          (plugin-start plugin (kernel-context kernel))
-        (error (condition)
-          (setf (%plugin-failure-condition plugin) condition)
-          (%dispose-plugin-scope kernel (plugin-id plugin))
-          (%restore-context (kernel-context kernel) context-snapshot)
-          (setf (plugin-status plugin) :failed)
-          (%emit-event kernel :failed plugin :condition condition)
-          (error condition)))))
-  (setf (%plugin-failure-condition plugin) nil)
-  (let ((missing-optional (%plugin-missing-optional-services kernel plugin)))
-    (if missing-optional
-        (progn
-          (setf (plugin-status plugin) :degraded)
-          (%emit-event kernel :degraded plugin
-                       :data (list :missing-optional-services
-                                   (copy-tree missing-optional))))
-        (progn
-          (setf (plugin-status plugin) :started)
-          (%emit-event kernel :started plugin))))
-  plugin)
+(defun %call-plugin-activate (kernel plugin)
+  (plugin-manager-activate (kernel-plugin-manager kernel) (plugin-id plugin)))
 
 (defun %call-plugin-stop (kernel plugin)
-  (%ensure-plugin-status plugin '(:initialized :started :degraded) 'plugin-stop)
-  (%with-plugin-lifecycle (kernel plugin)
-    (handler-case
-        (plugin-stop plugin (kernel-context kernel))
-      (error (condition)
-        (setf (%plugin-failure-condition plugin) condition)
-        (%emit-event kernel :failed plugin :condition condition)
-        (error condition))))
-  (setf (%plugin-failure-condition plugin) nil)
-  (setf (plugin-status plugin) :stopped)
-  (%emit-event kernel :stopped plugin)
-  (let ((disposal-errors (%dispose-plugin-scope kernel (plugin-id plugin))))
-    (when disposal-errors
-      (diagnostics-emit (kernel-context kernel)
-                        :error
-                        (format nil "Plugin ~S scope disposal reported ~D error~:P."
-                                (plugin-id plugin) (length disposal-errors))
-                        :data (list :plugin-id (plugin-id plugin)
-                                    :errors disposal-errors))))
-  plugin)
+  (plugin-manager-stop (kernel-plugin-manager kernel) (plugin-id plugin)))
 
 (defun %set-plugin-waiting (kernel plugin &key data (emit nil))
-  (let ((previous-status (plugin-status plugin)))
-    (setf (plugin-status plugin) :waiting)
+  (let ((previous-state (plugin-state plugin)))
+    (unless (eq previous-state :resolved)
+      (handler-case
+          (transition-plugin-state plugin :resolved
+                                   :operation 'plugin-manager-wait
+                                   :emit nil)
+        (invalid-plugin-state-transition ()
+          nil)))
     (setf (%kernel-start-order kernel)
           (remove plugin (%kernel-start-order kernel) :test #'eq))
-    (when (and emit (not (eq previous-status :waiting)))
-      (%emit-event kernel :waiting plugin :data data)))
+    (when emit
+      (%emit-event kernel :activation-blocked plugin :data data)))
   plugin)
 
 (defun %plugin-required-dependencies-registered-p (kernel plugin)
   (every (lambda (dependency-id)
            (kernel-find-plugin kernel dependency-id))
-         (plugin-depends-on plugin)))
+         (plugin-required-dependencies plugin)))
 
 (defmacro %with-service-reconcile-suppressed ((kernel) &body body)
   (let ((kernel-var (gensym "KERNEL")))
@@ -636,20 +580,43 @@ validate a newly started plugin without rejecting unrelated registered plugins."
   (let ((order (%kernel-start-order kernel)))
     (sort (copy-list
            (remove-if-not (lambda (plugin)
-                            (%plugin-active-status-p (plugin-status plugin)))
+                            (%plugin-active-state-p (plugin-state plugin)))
                           (%kernel-plugins kernel)))
           #'>
           :key (lambda (plugin)
                  (or (position plugin order :test #'eq) -1)))))
 
-(defun %reconcile-service-activation (kernel)
-  "Reconcile plugin statuses with currently available kernel services.
+(defun %sync-plugin-optional-degraded-state (kernel plugin)
+  "Emit optional degradation/recovery events for PLUGIN when availability changes."
+  (let* ((table (%kernel-optional-degraded-plugins kernel))
+         (plugin-id (plugin-id plugin))
+         (missing (%plugin-missing-optional-services kernel plugin))
+         (was-degraded (gethash plugin-id table)))
+    (cond
+      ((and missing (not was-degraded))
+       (setf (gethash plugin-id table) t)
+       (%emit-event kernel :degraded plugin
+                    :data (list :missing-optional-services
+                                (copy-tree missing)))
+       t)
+      ((and (null missing) was-degraded)
+       (remhash plugin-id table)
+       (%emit-event kernel :recovered plugin
+                    :data (list :optional-services-restored t))
+       t)
+      (t nil))))
 
-Active plugins missing required services are stopped transactionally and
-marked :WAITING. Started plugins with optional services missing are marked
-:DEGRADED, and recovered when the optional services return. Waiting plugins
-whose required dependencies and services became available are activated.
-Returns NIL."
+(defun %clear-plugin-optional-degraded-state (kernel plugin-id)
+  (remhash plugin-id (%kernel-optional-degraded-plugins kernel))
+  nil)
+
+(defun %reconcile-service-activation (kernel)
+  "Reconcile plugin states with currently available kernel services.
+
+Active plugins missing required services are stopped and returned to RESOLVED
+(blocked) state. Activated plugins with missing optional services are reported
+degraded through health diagnostics. Blocked resolved plugins whose required
+dependencies and services become available are initialized and activated."
   (when (or (%kernel-service-reconcile-active-p kernel)
             (not (kernel-running-p kernel)))
     (return-from %reconcile-service-activation nil))
@@ -659,46 +626,33 @@ Returns NIL."
          (setf (%kernel-service-reconcile-pending-p kernel) nil)
          (let ((changed nil))
            (dolist (plugin (%active-plugins-in-stop-order kernel))
-             (when (%plugin-active-status-p (plugin-status plugin))
+             (when (%plugin-active-state-p (plugin-state plugin))
                (let ((missing (%plugin-missing-required-services kernel plugin)))
-                 (when missing
-                   (handler-case
-                       (progn
-                         (%with-service-reconcile-suppressed (kernel)
-                           (%call-plugin-stop kernel plugin))
-                         (%set-plugin-waiting
-                          kernel plugin
-                          :data (list :missing-required-services
-                                      (copy-tree missing)
-                                      :reason :required-service-removed)
-                          :emit t)
-                         (setf changed t))
-                     (error (condition)
-                       (diagnostics-emit
-                        (kernel-context kernel)
-                        :error
-                        (format nil
-                                "Plugin ~S could not stop after losing required services: ~A"
-                                (plugin-id plugin) condition)
-                        :data (list :plugin-id (plugin-id plugin)
-                                    :condition condition))))))))
+                 (if missing
+                     (handler-case
+                         (progn
+                           (%with-service-reconcile-suppressed (kernel)
+                             (%call-plugin-stop kernel plugin))
+                           (%set-plugin-waiting
+                            kernel plugin
+                            :data (list :missing-required-services
+                                        (copy-tree missing)
+                                        :reason :required-service-removed)
+                            :emit t)
+                           (setf changed t))
+                       (error (condition)
+                         (diagnostics-emit
+                          (kernel-context kernel)
+                          :error
+                          (format nil
+                                  "Plugin ~S could not stop after losing required services: ~A"
+                                  (plugin-id plugin) condition)
+                          :data (list :plugin-id (plugin-id plugin)
+                                      :condition condition))))
+                     (when (%sync-plugin-optional-degraded-state kernel plugin)
+                       (setf changed t))))))
            (dolist (plugin (copy-list (%kernel-plugins kernel)))
-             (let ((status (plugin-status plugin))
-                   (missing (%plugin-missing-optional-services kernel plugin)))
-               (cond
-                 ((and (eq status :started) missing)
-                  (setf (plugin-status plugin) :degraded)
-                  (%emit-event kernel :degraded plugin
-                               :data (list :missing-optional-services
-                                           (copy-tree missing)))
-                  (setf changed t))
-                 ((and (eq status :degraded) (null missing))
-                  (setf (plugin-status plugin) :started)
-                  (%emit-event kernel :recovered plugin
-                               :data (list :optional-services-restored t))
-                  (setf changed t)))))
-           (dolist (plugin (copy-list (%kernel-plugins kernel)))
-             (when (and (eq (plugin-status plugin) :waiting)
+             (when (and (eq (plugin-state plugin) :resolved)
                         (%plugin-required-dependencies-registered-p kernel plugin)
                         (null (%plugin-blocking-dependencies kernel plugin))
                         (null (%plugin-missing-required-services kernel plugin)))
@@ -707,7 +661,7 @@ Returns NIL."
                      (%check-version-requirements kernel plugin)
                      (%with-service-reconcile-suppressed (kernel)
                        (%call-plugin-initialize kernel plugin)
-                       (%call-plugin-start kernel plugin))
+                       (%call-plugin-activate kernel plugin))
                      (setf (%kernel-start-order kernel)
                            (append (%kernel-start-order kernel) (list plugin)))
                      (setf changed t))
@@ -715,7 +669,7 @@ Returns NIL."
                    (diagnostics-emit
                     (kernel-context kernel)
                     :error
-                    (format nil "Waiting plugin ~S activation failed: ~A"
+                    (format nil "Blocked plugin ~S activation failed: ~A"
                             (plugin-id plugin) condition)
                     :data (list :plugin-id (plugin-id plugin)
                                 :condition condition))))))
@@ -731,11 +685,7 @@ Returns NIL."
     (%dispose-plugin-scope kernel (plugin-id plugin))))
 
 (defun %stop-plugins (kernel plugins)
-  "Attempt to stop PLUGINS in the given order and return all errors as a list.
-
-When a plugin's STOP method fails, its plugin scope effects are still disposed
-best-effort so shutdown does not leave threads, processes, services, or scopes
-behind."
+  "Attempt to stop PLUGINS in the given order and return all errors as a list."
   (let ((errors '()))
     (dolist (plugin plugins)
       (handler-case
@@ -746,28 +696,31 @@ behind."
     (nreverse errors)))
 
 (defun %rollback-started-plugins (kernel plugins)
-  "Best-effort stop of initialized or started PLUGINS in reverse start order.
+  "Best-effort stop of initialized or activated PLUGINS in reverse start order.
 
-PLUGINS must be ordered newest-first. Failed STOP methods still dispose plugin
-scope effects best-effort. Return the list of stop errors."
+PLUGINS must be ordered newest-first. Failed plugins keep their FAILED state
+after scope cleanup; active plugins are stopped best-effort."
   (let ((errors '()))
     (dolist (plugin plugins)
-      (when (%plugin-active-status-p (plugin-status plugin))
-        (handler-case
-            (%call-plugin-stop kernel plugin)
-          (error (condition)
-            (push condition errors)
-            (%dispose-plugin-scope-after-failed-stop kernel plugin)))))
+      (cond
+        ((eq (plugin-state plugin) :failed)
+         (%dispose-plugin-scope-after-failed-stop kernel plugin))
+        ((member (plugin-state plugin) '(:initialized :activated :deactivating)
+                 :test #'eq)
+         (handler-case
+             (%call-plugin-stop kernel plugin)
+           (error (condition)
+             (push condition errors)
+             (%dispose-plugin-scope-after-failed-stop kernel plugin))))))
     (nreverse errors)))
 
 (defun kernel-start (kernel)
-  "Initialize and start all eligible registered plugins in dependency order.
+  "Resolve, initialize, and activate all eligible registered plugins.
 
-Return KERNEL on success. Plugins with missing required services enter
-:WAITING without running lifecycle methods; plugins with missing optional
-services start as :DEGRADED. If any plugin fails to initialize or start, stop
-all plugins initialized during this call (best effort), restore waiting
-plugins to :REGISTERED, and put KERNEL into state :STOPPED before re-signaling
+Return KERNEL on success. Plugins whose required services are unavailable are
+resolved but remain blocked in RESOLVED state. If any plugin fails to initialize
+or activate, stop active plugins initialized during this call (best effort),
+restore blocked plugins, and put KERNEL into state :STOPPED before re-signaling
 the original condition."
   (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created) 'kernel-start)
@@ -786,40 +739,42 @@ the original condition."
          (order (%resolve-start-order kernel))
          (start-context-snapshot (%snapshot-context context))
          (attempted '())
-         (waiting-mutated '())
          (active-order '()))
     (handler-case
         (%with-service-reconcile-deferred (kernel)
-          (dolist (plugin order)
-            (%ensure-required-dependencies-registered kernel plugin)
-            (%check-version-requirements kernel plugin)
-            (let ((waiting-data (%plugin-waiting-data kernel plugin)))
-              (if waiting-data
-                  (progn
-                    (%set-plugin-waiting kernel plugin
-                                         :data waiting-data
-                                         :emit t)
-                    (push plugin waiting-mutated))
-                  (progn
+          (let ((manager (kernel-plugin-manager kernel)))
+            (dolist (plugin order)
+              (%ensure-required-dependencies-registered kernel plugin)
+              (%check-version-requirements kernel plugin)
+              (plugin-manager-resolve manager plugin)
+              (let ((waiting-data (%plugin-waiting-data kernel plugin)))
+                (if waiting-data
+                    (progn
+                      (%set-plugin-waiting kernel plugin
+                                           :data waiting-data
+                                           :emit t))
+                    (progn
+                      (push plugin attempted)
+                      (plugin-manager-initialize manager (plugin-id plugin))
+                      (plugin-manager-activate manager (plugin-id plugin))
+                      (push plugin active-order)))))
+            (loop
+              (let ((activated-p nil))
+                (dolist (plugin (copy-list (%kernel-plugins kernel)))
+                  (when (and (eq (plugin-state plugin) :resolved)
+                             (null (%plugin-blocking-dependencies kernel plugin))
+                             (null (%plugin-missing-required-services kernel plugin)))
+                    (%check-version-requirements kernel plugin)
                     (push plugin attempted)
-                    (%call-plugin-initialize kernel plugin)
-                    (%call-plugin-start kernel plugin)
-                    (push plugin active-order)))))
-          (loop
-            (let ((activated-p nil))
-              (dolist (plugin (copy-list (%kernel-plugins kernel)))
-                (when (and (eq (plugin-status plugin) :waiting)
-                           (null (%plugin-blocking-dependencies kernel plugin))
-                           (null (%plugin-missing-required-services kernel plugin)))
-                  (%check-version-requirements kernel plugin)
-                  (push plugin attempted)
-                  (%call-plugin-initialize kernel plugin)
-                  (%call-plugin-start kernel plugin)
-                  (push plugin active-order)
-                  (setf activated-p t)))
-              (unless activated-p
-                (return))))
+                    (plugin-manager-initialize manager (plugin-id plugin))
+                    (plugin-manager-activate manager (plugin-id plugin))
+                    (push plugin active-order)
+                    (setf activated-p t)))
+                (unless activated-p
+                  (return)))))
           (setf (%kernel-start-order kernel) (nreverse active-order))
+          (dolist (plugin (%kernel-start-order kernel))
+            (%sync-plugin-optional-degraded-state kernel plugin))
           (setf (%kernel-service-reconcile-pending-p kernel) nil)
           (setf (kernel-state kernel) :running)
           (diagnostics-emit context
@@ -843,9 +798,6 @@ the original condition."
                                                             (%kernel-start-order kernel))))
           kernel)
       (error (condition)
-        (dolist (plugin waiting-mutated)
-          (when (eq (plugin-status plugin) :waiting)
-            (setf (plugin-status plugin) :registered)))
         (setf (%kernel-start-order kernel) '())
         (setf (%kernel-service-reconcile-pending-p kernel) nil)
         (%rollback-started-plugins kernel attempted)
@@ -859,16 +811,33 @@ the original condition."
         (error condition)))))
 
 (defun kernel-stop (kernel)
-  "Stop all plugins started by KERNEL in reverse start order.
+  "Stop all active plugins in reverse activation order and return KERNEL.
 
-Return KERNEL on success. If any plugin fails to stop, the remaining plugins
-are still stopped, KERNEL is put into state :STOPPED, and KERNEL-STOP-ERROR is
-signaled with the collected conditions."
+If any plugin fails to stop, remaining plugins are still stopped, KERNEL is
+put into state :STOPPED, and KERNEL-STOP-ERROR is signaled with collected
+conditions."
   (check-type kernel kernel)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-stop)
   (fiber-supervisor-cancel (kernel-fiber-supervisor kernel) "Kernel stopped.")
   (%with-service-reconcile-suppressed (kernel)
-    (let ((errors (%stop-plugins kernel (reverse (%kernel-start-order kernel)))))
+    (let* ((manager (kernel-plugin-manager kernel))
+           (ordered
+             (sort (copy-list
+                    (%kernel-plugins kernel))
+                   #'>
+                   :key (lambda (plugin)
+                          (or (position plugin (%kernel-start-order kernel) :test #'eq)
+                              -1))))
+           (errors '()))
+      (dolist (plugin ordered)
+        (when (member (plugin-state plugin)
+                      '(:initialized :activated :deactivating)
+                      :test #'eq)
+          (handler-case
+              (plugin-manager-stop manager (plugin-id plugin))
+            (error (condition)
+              (push condition errors)
+              (%dispose-plugin-scope-after-failed-stop kernel plugin)))))
       (setf (kernel-state kernel) :stopped)
       (setf (%kernel-service-reconcile-pending-p kernel) nil)
       (if errors

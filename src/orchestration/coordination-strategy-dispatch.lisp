@@ -38,7 +38,7 @@
                               :phase (or (getf normalized-task :phase) phase)
                               :priority (let ((priority (getf normalized-task :priority)))
                                           (if (realp priority) priority 0))
-                              :depends-on (getf normalized-task :blocked-by)
+                              :required-dependencies (getf normalized-task :blocked-by)
                               :parent-agent-id nil
                               :task normalized-task)
                           (when security-decision

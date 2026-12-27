@@ -74,7 +74,7 @@
            (model-gateway (find :core/model-gateway (getf tree :plugins)
                                 :key (lambda (entry) (getf entry :id)))))
       (is (equal '(:core/model-gateway) (getf tree :start-order)))
-      (is (eq :started (getf model-gateway :status)))
+      (is (eq :activated (getf model-gateway :status)))
       (let ((health (ailh-boot:bootstrap-host-health host)))
         (is (eq :started (getf health :bootstrap-state)))
         (is (getf (getf health :kernel-health) :ok))))
@@ -292,14 +292,14 @@
             :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
             :source-type :built-in
             :version "1.0.0"
-            :runtime-min-version "0.3.1"))
+            :kernel-min-version "0.3.1"))
          (external
            (ailh-kernel:make-plugin-descriptor
             :id :core/probe
             :system "ailh-plugin-hello"
             :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
             :version "1.0.0"
-            :runtime-min-version "0.3.1"))
+            :kernel-min-version "0.3.1"))
          (future
            (ailh-kernel:make-plugin-descriptor
             :id :core/future
@@ -307,7 +307,7 @@
             :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
             :source-type :built-in
             :version "1.0.0"
-            :runtime-min-version "999.0.0"))
+            :kernel-min-version "999.0.0"))
          (bundle (list :id :core-probe :plugin-ids '(:core/probe)
                        :default-enabled-p t))
          (catalog (ailh-boot:make-core-plugin-catalog
@@ -340,13 +340,13 @@
 (test core-plugin-bundle-assembly-orders-and-reports-drain-issues
   (let* ((a (ailh-kernel:make-plugin-descriptor
              :id :core/a :system "s" :factory "f"
-             :source-type :built-in :depends-on '(:core/b)))
+             :source-type :built-in :required-dependencies '(:core/b)))
          (b (ailh-kernel:make-plugin-descriptor
              :id :core/b :system "s" :factory "f"
-             :source-type :built-in :depends-on '(:core/a)))
+             :source-type :built-in :required-dependencies '(:core/a)))
          (deps (ailh-kernel:make-plugin-descriptor
                 :id :core/dependent :system "s" :factory "f"
-                :source-type :built-in :depends-on '(:core/base)))
+                :source-type :built-in :required-dependencies '(:core/base)))
          (base (ailh-kernel:make-plugin-descriptor
                 :id :core/base :system "s" :factory "f"
                 :source-type :built-in))
@@ -638,8 +638,8 @@
                (is (not (member :core/model-gateway
                                 (getf report :loaded-plugin-ids))))
                (is (eq :started (ailh-boot:bootstrap-host-state host)))
-               (is (eq :started
-                       (plugin-status
+               (is (eq :activated
+                       (plugin-state
                         (kernel-find-plugin
                          (ailh-boot:bootstrap-host-kernel host) :hello))))
                (is (string= "Hi, Ada!"
@@ -833,7 +833,7 @@
          (events (make-event-log))
          (provider (make-recording-plugin :provider :events events))
          (consumer (make-recording-plugin :consumer
-                                          :depends-on '(:provider)
+                                          :required-dependencies '(:provider)
                                           :events events)))
     (kernel-register-plugin kernel consumer)
     (kernel-register-plugin kernel provider)
@@ -894,7 +894,7 @@
                  (:id :approval-service :version "1.0")
                  (:id :audit-service :version "1.0")
                  (:id :security-pipeline :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts security)))
+               (ailh-kernel:plugin-descriptor-provided-services security)))
     (is (equal '(:security-manager :security-policy
                  :capability-service :approval-service
                  :audit-service :security-pipeline)
@@ -986,7 +986,7 @@
                 :system "s"
                 :factory "f"
                 :source-type :built-in
-                :service-contracts '((:id :security-manager :version "1.0"))))
+                :provided-services '((:id :security-manager :version "1.0"))))
              (catalog
                (ailh-boot:make-core-plugin-catalog
                 :descriptors (list descriptor)
@@ -1014,7 +1014,7 @@
                  (ensure-directories-exist plugin-dir)
                  (m24-write-file
                   manifest
-                  (format nil "(:id ~S :system ~S :factory ~S :description \"probe\" :version \"1.0.0\" :runtime-min-version \"0.3.1\" :manifest-version 1 :service-contracts ((:id :security-manager :version \"1.0\"))~@[ :permissions ~S~])~%"
+                  (format nil "(:id ~S :system ~S :factory ~S :description \"probe\" :version \"1.0.0\" :kernel-compatibility (:min-version \"0.3.1\") :manifest-version 2 :dependencies (:required nil :optional nil) :provides (:services ((:id :security-manager :version \"1.0\")) :events nil) :consumes (:services nil :events nil) :configuration nil :capabilities nil~@[ :permissions ~S~])~%"
                           id
                           "ailh-plugin-hello"
                           "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
@@ -1097,7 +1097,7 @@
                                 (ailh-boot:bootstrap-host-kernel host)
                                 :evil/hello)))
                    (is (typep plugin 'hello-plugin))
-                   (is (eq :started (plugin-status plugin)))
+                   (is (eq :activated (plugin-state plugin)))
                    (is (string= "Hi, Evil!" (hello-plugin-greeting plugin)))))
             (ignore-errors (ailh-boot:bootstrap-shutdown host))))
         ;; Trusted profile but descriptor without permission is denied on
@@ -1149,11 +1149,11 @@
         :issues nil))
 
 (defun %diagnostic-test-descriptor
-    (id &key depends-on service-contracts required-service-injections
-              runtime-min-version fail-on provided-service)
+    (id &key required-dependencies provided-services required-services
+              kernel-min-version fail-on provided-service)
   (let ((plugin-args
-          (list :depends-on depends-on
-                :required-service-injections required-service-injections
+          (list :required-dependencies required-dependencies
+                :required-services required-services
                 :fail-on fail-on
                 :provided-service provided-service)))
     (ailh-kernel:make-plugin-descriptor
@@ -1162,10 +1162,10 @@
      :factory (lambda (&rest initargs)
                 (declare (ignore initargs))
                 (apply #'make-recording-plugin id plugin-args))
-     :depends-on depends-on
-     :service-contracts service-contracts
-     :required-service-injections required-service-injections
-     :runtime-min-version runtime-min-version)))
+     :required-dependencies required-dependencies
+     :provided-services provided-services
+     :required-services required-services
+     :kernel-min-version kernel-min-version)))
 
 (defun %diagnostic-test-host (descriptors tree)
   (ailh-boot:make-bootstrap-host
@@ -1176,7 +1176,7 @@
   (let* ((consumer-descriptor
            (%diagnostic-test-descriptor
             :diag/consumer
-            :required-service-injections '((:id :diag/service
+            :required-services '((:id :diag/service
                                                    :contract-version "1.0"))))
          (host (%diagnostic-test-host
                 (list consumer-descriptor)
@@ -1217,7 +1217,7 @@
   (let* ((consumer-descriptor
            (%diagnostic-test-descriptor
             :diag/consumer
-            :depends-on '(:diag/provider)))
+            :required-dependencies '(:diag/provider)))
          (provider-descriptor
            (%diagnostic-test-descriptor :diag/provider))
          (host (%diagnostic-test-host
@@ -1245,11 +1245,11 @@
   (let* ((consumer-descriptor
            (%diagnostic-test-descriptor
             :diag/consumer
-            :required-service-injections '((:id :diag/service))))
+            :required-services '((:id :diag/service))))
          (provider-descriptor
            (%diagnostic-test-descriptor
             :diag/provider
-            :service-contracts '((:id :diag/service :version "1.0"))))
+            :provided-services '((:id :diag/service :version "1.0"))))
          (host (%diagnostic-test-host
                 (list consumer-descriptor provider-descriptor)
                 (%diagnostic-test-tree
@@ -1267,12 +1267,12 @@
   (let* ((consumer-descriptor
            (%diagnostic-test-descriptor
             :diag/consumer
-            :required-service-injections '((:id :diag/service
+            :required-services '((:id :diag/service
                                                    :contract-version "1.0"))))
          (provider-descriptor
            (%diagnostic-test-descriptor
             :diag/provider
-            :service-contracts '((:id :diag/service :version "2.0"))))
+            :provided-services '((:id :diag/service :version "2.0"))))
          (host (%diagnostic-test-host
                 (list consumer-descriptor provider-descriptor)
                 (%diagnostic-test-tree
@@ -1295,7 +1295,7 @@
   ;; Descriptor runtime incompatibility fails fast as provider-incompatible.
   (let* ((descriptor
            (%diagnostic-test-descriptor
-            :diag/future :runtime-min-version "999.0.0"))
+            :diag/future :kernel-min-version "999.0.0"))
          (host (%diagnostic-test-host
                 (list descriptor)
                 (%diagnostic-test-tree
@@ -1309,12 +1309,12 @@
   (let* ((consumer-descriptor
            (%diagnostic-test-descriptor
             :diag/consumer
-            :required-service-injections '((:id :diag/service
+            :required-services '((:id :diag/service
                                                    :contract-version "1.0"))))
          (provider-descriptor
            (%diagnostic-test-descriptor
             :diag/provider
-            :service-contracts '((:id :diag/service :version "1.0"))))
+            :provided-services '((:id :diag/service :version "1.0"))))
          (host (%diagnostic-test-host
                 (list consumer-descriptor provider-descriptor)
                 (%diagnostic-test-tree

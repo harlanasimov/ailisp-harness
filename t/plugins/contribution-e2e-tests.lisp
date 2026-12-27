@@ -13,12 +13,12 @@
                  :id id
                  :name "E2E scoped contributor"
                  :version "1.0.0"
-                 :runtime-min-version ailh-kernel:+ailisp-harness-version+
+                 :kernel-min-version ailh-kernel:+ailisp-harness-version+
                  :manifest-version 1
-                 :service-contracts nil
+                 :provided-services nil
                  :contributions contributions))
 
-(defmethod plugin-start ((plugin e2e-contributor-plugin) context)
+(defmethod plugin-activate ((plugin e2e-contributor-plugin) context)
   (declare (ignore context))
   (dolist (contribution (e2e-contributor-plugin-contributions plugin))
     (destructuring-bind (namespace id value &key (root-scope-p t)) contribution

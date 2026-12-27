@@ -5,15 +5,16 @@ protocol. It depends only on `ailh-kernel` and demonstrates:
 
 - declarative plugin configuration (`:greeting`, `:recipient`, `:punctuation`)
   with string type checking and defaults;
-- lifecycle hooks (`plugin-initialize`, `plugin-start`, `plugin-stop`,
-  `plugin-dispose`) and health reporting (`plugin-health`);
+- lifecycle hooks (`plugin-initialize`, `plugin-activate`, `plugin-deactivate`,
+  `plugin-stop`, `plugin-unload`) and health reporting (`plugin-health`);
 - named service registration (`:hello/greeting`, contract version `"1.0"`) in
   the kernel service registry;
 - a scoped contribution (`:hello`/`:greeting`) attached to the plugin scope;
 - typed event handling for `:hello/greet` events with optional `:recipient`
   data;
-- a complete `plugin.sexp` manifest with version, runtime minimum,
-  manifest version, and service contract metadata.
+- a complete `plugin.sexp` manifest with version and Kernel compatibility,
+  lifecycle entry points, dependencies, provided/consumed services and events,
+  configuration requirements, capabilities, and permissions.
 
 ## Files
 
@@ -114,10 +115,11 @@ updating:
 2. the ASDF system, `:pathname`, and component names in `ailh-*.asd` and
    `ailh.asd`/`ailh-tests.asd` if the new plugin is part of the repository test
    suite;
-3. the `:id`, `:system`, `:factory`, description, version, service contracts,
-   permissions, and source metadata in `plugin.sexp`;
-4. exported symbols and tests. Keep `:depends-on` aligned with the systems whose
-   APIs the plugin actually imports.
+3. the `:id`, `:system`, `:factory`, description, version, Kernel compatibility, dependencies, lifecycle entry
+   points, provided/consumed services and events, configuration requirements,
+   capabilities, and permissions in `plugin.sexp`;
+4. exported symbols and tests. Keep `:system` and `:dependencies` aligned with
+   the systems whose APIs the plugin actually imports.
 5. a profile `:plugins` row (with `:service-binding`, `:config`, and
    `:trusted-plugins` when protected services are involved) to activate it
    through the bootstrap-host plugin tree.

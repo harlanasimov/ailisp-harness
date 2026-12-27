@@ -27,6 +27,7 @@
                 #:plugin-info-name
                 #:plugin-info-version
                 #:plugin-info-status
+                #:plugin-info-state
                 #:plugin-info-dependencies
                 #:plugin-info-optional-dependencies
                 #:plugin-info-version-requirements
@@ -49,16 +50,23 @@
                 #:plugin-descriptor-source-type
                 #:+plugin-source-type-built-in+
                 #:plugin-descriptor-version
-                #:plugin-descriptor-runtime-min-version
-                #:plugin-descriptor-runtime-max-version
+                #:plugin-descriptor-kernel-min-version
+                #:plugin-descriptor-kernel-max-version
                 #:plugin-descriptor-manifest-version
-                #:plugin-descriptor-depends-on
+                #:plugin-descriptor-required-dependencies
                 #:plugin-descriptor-optional-dependencies
-                #:plugin-descriptor-version-requirements
-                #:plugin-descriptor-service-contracts
+                #:plugin-descriptor-dependency-requirements
+                #:plugin-descriptor-provided-services
                 #:plugin-descriptor-permissions
-                #:plugin-descriptor-required-service-injections
-                #:plugin-descriptor-optional-service-injections
+                #:plugin-descriptor-required-services
+                #:plugin-descriptor-optional-services
+                #:plugin-descriptor-kernel-compatibility
+                #:plugin-descriptor-consumed-services
+                #:plugin-descriptor-published-events
+                #:plugin-descriptor-subscribed-events
+                #:plugin-descriptor-lifecycle-entry-points
+                #:plugin-descriptor-configuration-requirements
+                #:plugin-descriptor-capabilities
                 #:plugin-descriptor-compatibility-report
                 #:plugin-bundle-report)
   (:import-from #:ailh-platform

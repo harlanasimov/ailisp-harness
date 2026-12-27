@@ -37,9 +37,9 @@
                  :id id
                  :name "Test fake provider plugin"
                  :version version
-                 :runtime-min-version "0.1.0"
+                 :kernel-min-version "0.1.0"
                  :manifest-version 1
-                 :required-service-injections
+                 :required-services
                  (list (list :id :provider-registry :contract-version "1.0"))
                  :config
                  (append (when provider-id-supplied-p
@@ -60,7 +60,7 @@
                (error () nil)))
         (context-resolve-service context :provider-registry))))
 
-(defmethod plugin-start ((plugin m21-fake-provider-plugin) context)
+(defmethod plugin-activate ((plugin m21-fake-provider-plugin) context)
   (let* ((provider
            (make-fake-provider
             :id (plugin-config-value plugin :provider-id)
@@ -118,7 +118,7 @@
                             :if-does-not-exist :create
                             :external-format :utf-8)
       (write-string
-       (format nil "(:id :test/fake-provider~% :system \"ailh-tests\"~% :factory \"AILH-TESTS:MAKE-M21-FAKE-PROVIDER-PLUGIN\"~% :description \"Test-only fake provider plugin.\"~% :version \"1.0.0\"~% :runtime-min-version \"0.1.0\"~% :manifest-version 1~% :depends-on (:core/model-gateway)~% :required-service-injections ((:id :provider-registry :contract-version \"1.0\")))~%")
+       (format nil "(:id :test/fake-provider~% :system \"ailh-tests\"~% :factory \"AILH-TESTS:MAKE-M21-FAKE-PROVIDER-PLUGIN\"~% :description \"Test-only fake provider plugin.\"~% :version \"1.0.0\"~% :kernel-compatibility (:min-version \"0.1.0\")~% :manifest-version 2~% :dependencies (:required (:core/model-gateway) :optional nil)~% :provides (:services nil :events nil)~% :consumes (:services ((:id :provider-registry :contract-version \"1.0\")) :events nil)~% :configuration nil :capabilities nil :permissions nil)~%")
        stream))
     plugin-dir))
 

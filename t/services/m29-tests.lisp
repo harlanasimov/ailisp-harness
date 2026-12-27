@@ -220,7 +220,7 @@
                 kernel
                 (make-recording-plugin
                  :diag/missing
-                 :required-service-injections
+                 :required-services
                  '((:id :diag/missing-service :contract-version "1.0"))))
                (let* ((health (ailh-services:application-service-health-report service))
                       (health-text

@@ -11,19 +11,19 @@
   (:documentation "Test plugin that starts, leaks a context key, then fails."))
 
 (defun make-replacement-failing-replacement-plugin
-    (&key id service-contracts required-service-injections
+    (&key id provided-services required-services
           (failure-message "Pilot replacement failed."))
   (make-instance 'replacement-failing-replacement-plugin
                  :id id
                  :name "Failing pilot replacement"
                  :version "1.0.0"
-                 :runtime-min-version ailh-kernel:+ailisp-harness-version+
+                 :kernel-min-version ailh-kernel:+ailisp-harness-version+
                  :manifest-version 1
-                 :service-contracts service-contracts
-                 :required-service-injections required-service-injections
+                 :provided-services provided-services
+                 :required-services required-services
                  :failure-message failure-message))
 
-(defmethod plugin-start ((plugin replacement-failing-replacement-plugin) context)
+(defmethod plugin-activate ((plugin replacement-failing-replacement-plugin) context)
   (declare (ignore context))
   (error "~A" (replacement-failing-replacement-plugin-failure-message plugin)))
 
@@ -39,7 +39,7 @@
          (manifest (merge-pathnames "plugin.sexp" directory)))
     (m24-write-file
      manifest
-     (format nil "(:id ~S :system ~S :factory ~S :description \"replacement external replacement test plugin.\" :version \"1.0.0\" :runtime-min-version ~S :manifest-version 1 :service-contracts ((:id ~S :version \"1.0\")))~%"
+     (format nil "(:id ~S :system ~S :factory ~S :description \"replacement external replacement test plugin.\" :version \"1.0.0\" :kernel-compatibility (:min-version ~S) :manifest-version 2 :dependencies (:required nil :optional nil) :provides (:services ((:id ~S :version \"1.0\")) :events nil) :consumes (:services nil :events nil) :configuration nil :capabilities nil :permissions nil)~%"
              id system factory ailh-kernel:+ailisp-harness-version+
              service-id))
     directory))
@@ -204,8 +204,8 @@
                (is (null (kernel-find-plugin kernel :core/observability)))
                (dolist (id '(:provider/openai-compatible :custom/skills
                              :custom/observability))
-                 (is (eq :started
-                         (plugin-status (kernel-find-plugin kernel id))))))
+                 (is (eq :activated
+                         (plugin-state (kernel-find-plugin kernel id))))))
              (let ((model-report
                      (replacement-runtime-model-report
                       context workspace
@@ -344,7 +344,7 @@
                (is (eq replacement-provider
                        (kernel-replace-plugin kernel :provider/deepseek
                                               replacement-provider)))
-               (is (eq :started (plugin-status replacement-provider)))
+               (is (eq :activated (plugin-state replacement-provider)))
                (let ((providers
                        (service-registry-resolve services :provider-registry)))
                  (is (equal '(:replacement-provider)
@@ -369,7 +369,7 @@
                (is (eq replacement-skills
                        (kernel-replace-plugin kernel :core/skills
                                               replacement-skills)))
-               (is (eq :started (plugin-status replacement-skills)))
+               (is (eq :activated (plugin-state replacement-skills)))
                (let ((skills
                        (service-registry-resolve services :skill-registry)))
                  (is (equal '(:skill-b) (skill-registry-ids skills)))
@@ -382,7 +382,7 @@
                (is (eq replacement-observability
                        (kernel-replace-plugin kernel :core/observability
                                               replacement-observability)))
-               (is (eq :started (plugin-status replacement-observability)))
+               (is (eq :activated (plugin-state replacement-observability)))
                (let ((observability
                        (service-registry-resolve
                         services :observability-hooks)))
@@ -423,7 +423,7 @@
                         kernel :provider/deepseek
                         (make-replacement-failing-replacement-plugin
                          :id :provider/deepseek
-                         :required-service-injections
+                         :required-services
                          '((:id :provider-registry :contract-version "1.0"))))
                        (fail "Expected PLUGIN-REPLACE-ERROR."))
                    (plugin-replace-error (condition)
@@ -438,7 +438,7 @@
                           (service-registry-resolve services :provider-registry))
                         (transaction
                           (car (last (kernel-transactions kernel)))))
-                   (is (eq :started (plugin-status old-provider)))
+                   (is (eq :activated (plugin-state old-provider)))
                    (is (eq :rolled-back
                            (plugin-transaction-status transaction)))
                    (is (equal '(:primary) (provider-registry-ids providers)))
@@ -453,12 +453,12 @@
                           kernel :core/skills
                           (make-replacement-failing-replacement-plugin
                            :id :core/skills
-                           :service-contracts '((:id :skill-registry :version "1.0"))))
+                           :provided-services '((:id :skill-registry :version "1.0"))))
                          (fail "Expected PLUGIN-REPLACE-ERROR."))
                      (plugin-replace-error (condition)
                        (is (null (plugin-transaction-error-rollback-errors
                                   condition)))))
-                   (is (eq :started (plugin-status old-skills)))
+                   (is (eq :activated (plugin-state old-skills)))
                    (is (eq :rolled-back
                            (plugin-transaction-status
                             (car (last (kernel-transactions kernel))))))
@@ -475,13 +475,13 @@
                           kernel :core/observability
                           (make-replacement-failing-replacement-plugin
                            :id :core/observability
-                           :service-contracts
+                           :provided-services
                            '((:id :observability-hooks :version "1.0"))))
                          (fail "Expected PLUGIN-REPLACE-ERROR."))
                      (plugin-replace-error (condition)
                        (is (null (plugin-transaction-error-rollback-errors
                                   condition)))))
-                   (is (eq :started (plugin-status old-observability)))
+                   (is (eq :activated (plugin-state old-observability)))
                    (is (eq :rolled-back
                            (plugin-transaction-status
                             (car (last (kernel-transactions kernel))))))

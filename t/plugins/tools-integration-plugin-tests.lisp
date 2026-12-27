@@ -44,11 +44,11 @@
                  :id plugin-id
                  :name "Scoped tool contributor"
                  :version "1.0.0"
-                 :runtime-min-version ailh-kernel:+ailisp-harness-version+
+                 :kernel-min-version ailh-kernel:+ailisp-harness-version+
                  :manifest-version 1
                  :definition definition))
 
-(defmethod plugin-start ((plugin scoped-tool-contributor-plugin) context)
+(defmethod plugin-activate ((plugin scoped-tool-contributor-plugin) context)
   (declare (ignore context))
   (let ((definition (scoped-tool-contributor-definition plugin)))
     (plugin-contribute :tool (tool-definition-id definition) definition
@@ -96,7 +96,7 @@
     (is (string= "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory tool-registry)))
     (is (equal '((:id :tool-registry :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts tool-registry)))
+               (ailh-kernel:plugin-descriptor-provided-services tool-registry)))
     (is (string= "ailh-tools"
                  (ailh-kernel:plugin-descriptor-system tool-executor)))
     (is (string= "AILH-TOOLS:MAKE-TOOL-EXECUTOR-CORE-PLUGIN"
@@ -105,11 +105,11 @@
                  (:id :security-manager :contract-version "1.0")
                  (:id :security-pipeline :contract-version "1.0")
                  (:id :execution-service :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-required-service-injections
+               (ailh-kernel:plugin-descriptor-required-services
                 tool-executor)))
     (is (equal '((:id :tool-approval-provider :contract-version "1.0")
                  (:id :question-provider :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-optional-service-injections
+               (ailh-kernel:plugin-descriptor-optional-services
                 tool-executor)))
     (is (string= "ailh-tools"
                  (ailh-kernel:plugin-descriptor-system
@@ -118,39 +118,39 @@
                  (ailh-kernel:plugin-descriptor-factory
                   tool-approval-provider)))
     (is (equal '((:id :tool-approval-provider :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts
+               (ailh-kernel:plugin-descriptor-provided-services
                 tool-approval-provider)))
     (is (string= "ailh-tools"
                  (ailh-kernel:plugin-descriptor-system question-provider)))
     (is (string= "AILH-TOOLS:MAKE-QUESTION-PROVIDER-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory question-provider)))
     (is (equal '((:id :question-provider :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts
+               (ailh-kernel:plugin-descriptor-provided-services
                 question-provider)))
     (is (string= "ailh-builtins"
                  (ailh-kernel:plugin-descriptor-system builtins)))
     (is (string= "AILH-BUILTINS:MAKE-BUILTIN-TOOLS-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory builtins)))
     (is (equal '((:id :builtin-tools :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts builtins)))
+               (ailh-kernel:plugin-descriptor-provided-services builtins)))
     (is (equal '((:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0")
                  (:id :content-store :contract-version "1.0")
                  (:id :attachment-store :contract-version "1.0"))
-               (ailh-kernel:plugin-descriptor-required-service-injections
+               (ailh-kernel:plugin-descriptor-required-services
                 builtins)))
     (is (string= "ailh-integrations"
                  (ailh-kernel:plugin-descriptor-system mcp)))
     (is (string= "AILH-INTEGRATIONS:MAKE-MCP-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory mcp)))
     (is (equal '((:id :mcp-manager :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts mcp)))
+               (ailh-kernel:plugin-descriptor-provided-services mcp)))
     (is (string= "ailh-integrations"
                  (ailh-kernel:plugin-descriptor-system lsp)))
     (is (string= "AILH-INTEGRATIONS:MAKE-LSP-CORE-PLUGIN"
                  (ailh-kernel:plugin-descriptor-factory lsp)))
     (is (equal '((:id :lsp-manager :version "1.0"))
-               (ailh-kernel:plugin-descriptor-service-contracts lsp)))
+               (ailh-kernel:plugin-descriptor-provided-services lsp)))
     (is (typep (ailh-tools:make-tool-registry-core-plugin)
                'ailh-tools:tool-registry-core-plugin))
     (is (typep (ailh-tools:make-tool-executor-core-plugin)

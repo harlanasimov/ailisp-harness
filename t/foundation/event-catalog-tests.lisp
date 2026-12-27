@@ -842,7 +842,7 @@
   ((registry :initarg :registry
              :reader event-contract-owner-test-plugin-registry)))
 
-(defmethod plugin-start ((plugin event-contract-owner-test-plugin) context)
+(defmethod plugin-activate ((plugin event-contract-owner-test-plugin) context)
   (declare (ignore context))
   (ailh-event-catalog:register-event-type
    (event-contract-owner-test-plugin-registry plugin)
@@ -867,7 +867,7 @@
          (progn
            (kernel-register-plugin kernel plugin)
            (kernel-start kernel)
-           (is (eq :started (plugin-status plugin)))
+           (is (eq :activated (plugin-state plugin)))
            (is (typep (find-event-contract registry :m31/plugin-owned)
                       'ailh-event-catalog:event-descriptor))
            (signals invalid-event-payload
@@ -876,7 +876,7 @@
                                                  :data '(:id "bad"))
                              :mode :emit))
            (kernel-stop-plugin kernel :test/event-contract-owner)
-           (is (eq :stopped (plugin-status plugin)))
+           (is (eq :stopped (plugin-state plugin)))
            (is (null (find-event-contract registry :m31/plugin-owned)))
            (dispatch-event bus
                            (make-runtime-event :m31/plugin-owned

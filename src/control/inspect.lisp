@@ -71,6 +71,7 @@
         :name (plugin-info-name info)
         :version (plugin-info-version info)
         :status (plugin-info-status info)
+        :state (plugin-info-state info)
         :dependencies (copy-list (plugin-info-dependencies info))
         :optional-dependencies (copy-list (plugin-info-optional-dependencies info))
         :version-requirements (copy-tree (plugin-info-version-requirements info))

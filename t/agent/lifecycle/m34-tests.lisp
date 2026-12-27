@@ -408,18 +408,18 @@
                      :reader m34-lifecycle-plugin-contract-version)))
 
 (defun make-m34-lifecycle-plugin (id &key (version "0.2.0")
-                                           runtime-min-version runtime-max-version
-                                           depends-on (health :healthy)
+                                           required-dependencies
+                                           kernel-min-version kernel-max-version
+                                           (health :healthy)
                                            fail-migration-p
                                            (contract-version "2.0"))
   (make-instance 'm34-lifecycle-plugin
                  :id id
                  :name (format nil "M34 lifecycle ~A" id)
                  :version version
-                 :depends-on depends-on
-                 :runtime-min-version runtime-min-version
-                 :runtime-max-version runtime-max-version
-                 :manifest-version 1
+                 :required-dependencies required-dependencies
+                 :kernel-min-version kernel-min-version
+                 :kernel-max-version kernel-max-version
                  :health health
                  :fail-migration-p fail-migration-p
                  :contract-version contract-version))
@@ -429,17 +429,12 @@
   (push :resolve (m34-lifecycle-plugin-events plugin))
   t)
 
-(defmethod plugin-install-resources ((plugin m34-lifecycle-plugin) context)
-  (declare (ignore context))
-  (push :install (m34-lifecycle-plugin-events plugin))
-  plugin)
-
 (defmethod plugin-initialize ((plugin m34-lifecycle-plugin) context)
   (declare (ignore context))
   (push :initialize (m34-lifecycle-plugin-events plugin))
   plugin)
 
-(defmethod plugin-start ((plugin m34-lifecycle-plugin) context)
+(defmethod plugin-activate ((plugin m34-lifecycle-plugin) context)
   (push :start (m34-lifecycle-plugin-events plugin))
   (plugin-provide-service :m34-service
                           :contract-version (m34-lifecycle-plugin-contract-version plugin)
@@ -451,7 +446,7 @@
   (push :stop (m34-lifecycle-plugin-events plugin))
   plugin)
 
-(defmethod plugin-dispose ((plugin m34-lifecycle-plugin) context)
+(defmethod plugin-unload ((plugin m34-lifecycle-plugin) context)
   (declare (ignore context))
   (push :dispose (m34-lifecycle-plugin-events plugin))
   plugin)
@@ -481,18 +476,18 @@
       (ensure-directories-exist bundle-dir)
       (m24-write-file
        manifest
-       "(:id :m34-manifest :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :runtime-min-version \"0.2.0\" :runtime-max-version \"9.0.0\" :manifest-version 1 :depends-on (:core) :optional-dependencies (:extra) :version-requirements ((:id :core :min-version \"0.2.0\" :max-version \"2.0.0\")) :service-contracts ((:id :agent-lifecycle :version \"1.0\")))")
+       "(:id :m34-manifest :system \"ailh-plugin-hello\" :factory \"AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN\" :description \"M34 manifest\" :version \"1.2.0\" :kernel-compatibility (:min-version \"0.2.0\" :max-version \"9.0.0\") :manifest-version 2 :dependencies (:required ((:id :core :min-version \"0.2.0\" :max-version \"2.0.0\")) :optional (:extra)) :lifecycle nil :provides (:services ((:id :agent-lifecycle :version \"1.0\")) :events nil) :consumes (:services nil :events nil) :configuration nil :capabilities nil :permissions nil)")
       (let ((descriptor (load-plugin-descriptor manifest)))
         (is (eq :m34-manifest (plugin-descriptor-id descriptor)))
         (is (string= "1.2.0" (plugin-descriptor-version descriptor)))
-        (is (string= "0.2.0" (plugin-descriptor-runtime-min-version descriptor)))
-        (is (string= "9.0.0" (plugin-descriptor-runtime-max-version descriptor)))
-        (is (= 1 (plugin-descriptor-manifest-version descriptor)))
-        (is (equal '(:core) (plugin-descriptor-depends-on descriptor)))
+        (is (string= "0.2.0" (plugin-descriptor-kernel-min-version descriptor)))
+        (is (string= "9.0.0" (plugin-descriptor-kernel-max-version descriptor)))
+        (is (= 2 (plugin-descriptor-manifest-version descriptor)))
+        (is (equal '(:core) (plugin-descriptor-required-dependencies descriptor)))
         (is (equal '(:extra) (plugin-descriptor-optional-dependencies descriptor)))
-        (is (= 1 (length (plugin-descriptor-version-requirements descriptor))))
+        (is (= 1 (length (plugin-descriptor-dependency-requirements descriptor))))
         (is (equal '((:id :agent-lifecycle :version "1.0"))
-                   (plugin-descriptor-service-contracts descriptor)))
+                   (plugin-descriptor-provided-services descriptor)))
         (let ((report (plugin-descriptor-compatibility-report descriptor)))
           (is (getf report :ok))
           (is (null (getf report :issues))))
@@ -504,13 +499,13 @@
       ;; Incompatible runtime bounds and manifest versions.
       (let ((too-new (make-plugin-descriptor
                       :id :too-new :system "s" :factory "f"
-                      :runtime-min-version "9.0.0" :source manifest)))
+                      :kernel-min-version "9.0.0" :source manifest)))
         (is (not (getf (plugin-descriptor-compatibility-report too-new) :ok)))
         (signals plugin-compatibility-error
           (validate-plugin-descriptor-compatibility too-new)))
       (let ((too-old (make-plugin-descriptor
                       :id :too-old :system "s" :factory "f"
-                      :runtime-max-version "0.0.1" :source manifest)))
+                      :kernel-max-version "0.0.1" :source manifest)))
         (signals plugin-compatibility-error
           (validate-plugin-descriptor-compatibility too-old)))
       (let ((future (make-plugin-descriptor
@@ -533,20 +528,20 @@
                  (signals invalid-plugin-descriptor
                    (load-plugin-descriptor path)))))
         (bad-manifest "(:id :x :system \"s\" :factory \"f\" :version \"x.y\")")
-        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :runtime-min-version \"2.0.0\" :runtime-max-version \"1.0.0\")")
-        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :depends-on 42)")
-        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :depends-on (:core) :version-requirements ((:id :other :min-version \"1.0.0\")))")
-        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :version-requirements ((:id :core :min-version \"2.0.0\" :max-version \"1.0.0\")) :depends-on (:core))")
-        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :service-contracts ((:id :svc)))")
-        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :service-contracts ((:id :svc :version 1)))")
+        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :kernel-compatibility (:min-version \"2.0.0\" :max-version \"1.0.0\"))")
+        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :dependencies (:required 42))")
+        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :dependencies (:required ((:id :core :min-version \"1.0.0\" :max-version \"0.5.0\"))))")
+        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :provides (:services ((:id :svc))))")
+        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :provides (:services ((:id :svc :version 1))))")
         (bad-manifest "(:id :x :system \"s\" :factory \"f\" :manifest-version 0)")
-        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :unknown-key t)"))
+        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :unknown-key t)")
+        (bad-manifest "(:id :x :system \"s\" :factory \"f\" :depends-on (:core))"))
       ;; Catalog load rejects an incompatible descriptor before loading.
       (let* ((descriptor (make-plugin-descriptor
                           :id :incompatible-load
                           :system "ailh-plugin-hello"
                           :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
-                          :runtime-min-version "9.0.0"))
+                          :kernel-min-version "9.0.0"))
              (catalog (make-plugin-catalog :descriptors (list descriptor))))
         (signals plugin-compatibility-error
           (catalog-load-plugin catalog :incompatible-load)))))
@@ -554,15 +549,14 @@
   (let* ((kernel (make-kernel))
          (plugin (make-m34-lifecycle-plugin :m34-lifecycle :version "0.2.0"))
          (plan nil))
+    (is (eq plugin (kernel-register-plugin kernel plugin)))
+    (is (eq :registered (plugin-state plugin)))
     (setf plan (kernel-resolve-plugin kernel plugin))
     (is (getf plan :ok))
-    (is (eq :new (plugin-status plugin)))
+    (is (eq :resolved (plugin-state plugin)))
     (is (equal '(:resolve) (m34-lifecycle-plugin-events plugin)))
-    (is (eq plugin (kernel-install-plugin kernel plugin)))
-    (is (eq :registered (plugin-status plugin)))
-    (is (member :install (m34-lifecycle-plugin-events plugin)))
     (is (eq kernel (kernel-start kernel)))
-    (is (eq :started (plugin-status plugin)))
+    (is (eq :activated (plugin-state plugin)))
     (let ((service (service-registry-find (kernel-service-registry kernel)
                                           :m34-service)))
       (is (not (null service)))
@@ -578,13 +572,13 @@
       (is (eq :degraded (getf (first (getf health :plugins)) :health))))
     ;; Dependency protection prevents disposing a required plugin early.
     (let ((dependent (make-m34-lifecycle-plugin :m34-dependent
-                                               :depends-on '(:m34-lifecycle))))
-      (kernel-install-plugin kernel dependent)
+                                               :required-dependencies '(:m34-lifecycle))))
+      (kernel-register-plugin kernel dependent)
       (signals plugin-has-dependents
-        (kernel-dispose-plugin kernel :m34-lifecycle))
+        (kernel-unload-plugin kernel :m34-lifecycle))
       (kernel-unload-plugin kernel :m34-dependent))
-    (is (eq plugin (kernel-dispose-plugin kernel :m34-lifecycle)))
-    (is (eq :disposed (plugin-status plugin)))
+    (is (eq plugin (kernel-unload-plugin kernel :m34-lifecycle)))
+    (is (eq :unloaded (plugin-state plugin)))
     (is (null (kernel-find-plugin kernel :m34-lifecycle)))
     (is (member :stop (m34-lifecycle-plugin-events plugin)))
     (is (member :dispose (m34-lifecycle-plugin-events plugin)))
@@ -593,16 +587,15 @@
   ;; Kernel health isolates plugin errors and runtime incompatibility.
   (let* ((kernel (make-kernel))
          (bad (make-m34-lifecycle-plugin :m34-bad :health :unhealthy)))
-    (kernel-install-plugin kernel bad)
+    (kernel-register-plugin kernel bad)
     (kernel-start kernel)
     (is (not (getf (kernel-health-check kernel :m34-bad) :ok)))
     (let ((incompatible (make-m34-lifecycle-plugin :m34-incompatible
-                                                  :runtime-min-version "9.0.0")))
+                                                  :kernel-min-version "9.0.0")))
+      (kernel-register-plugin kernel incompatible)
       (signals plugin-compatibility-error
         (kernel-resolve-plugin kernel incompatible))
-      (signals plugin-compatibility-error
-        (kernel-install-plugin kernel incompatible))
-      (is (eq :failed (plugin-status incompatible)))))
+      (is (eq :failed (plugin-state incompatible)))))
   ;; Upgrade with migration and transactional replacement.
   (let* ((kernel (make-kernel))
          (old (make-m34-lifecycle-plugin :m34-upgrade :version "0.2.0"))
@@ -610,20 +603,20 @@
          (downgrade (make-m34-lifecycle-plugin :m34-upgrade :version "0.0.5"))
          (broken (make-m34-lifecycle-plugin :m34-upgrade :version "0.3.0"
                                            :fail-migration-p t)))
-    (kernel-install-plugin kernel old)
+    (kernel-register-plugin kernel old)
     (kernel-start kernel)
-    (is (eq :started (plugin-status old)))
+    (is (eq :activated (plugin-state old)))
     (signals plugin-upgrade-error
       (kernel-upgrade-plugin kernel :m34-upgrade downgrade))
     (signals plugin-upgrade-error
       (kernel-upgrade-plugin kernel :m34-upgrade broken))
     (is (eq old (kernel-find-plugin kernel :m34-upgrade)))
-    (is (eq :started (plugin-status old)))
+    (is (eq :activated (plugin-state old)))
     (is (eq new (kernel-upgrade-plugin kernel :m34-upgrade new
                                                         :from-version "0.2.0")))
     (is (eq new (kernel-find-plugin kernel :m34-upgrade)))
-    (is (eq :started (plugin-status new)))
-    (is (eq :unregistered (plugin-status old)))
+    (is (eq :activated (plugin-state new)))
+    (is (eq :unloaded (plugin-state old)))
     (is (member '(:upgrade "0.2.0") (m34-lifecycle-plugin-events new) :test #'equal))
     (is (member '(:migrate "0.2.0") (m34-lifecycle-plugin-events new) :test #'equal))
     (is (null (find :failed (kernel-plugins kernel))))))

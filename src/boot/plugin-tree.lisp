@@ -219,7 +219,7 @@ during merge."
 (defun %core-plugin-default-service-binding (catalog plugin-id)
   (let ((descriptor (core-plugin-catalog-find-descriptor catalog plugin-id)))
     (when descriptor
-      (let ((contract (first (plugin-descriptor-service-contracts descriptor))))
+      (let ((contract (first (plugin-descriptor-provided-services descriptor))))
         (cond
           (contract
            (list :service (getf contract :id)
@@ -388,7 +388,7 @@ during merge."
             (append (when binding-id (list binding-id))
                     (when descriptor
                       (mapcar (lambda (contract) (getf contract :id))
-                              (plugin-descriptor-service-contracts descriptor))))
+                              (plugin-descriptor-provided-services descriptor))))
             :test #'eq))
          (contracts '()))
     (dolist (service-id service-ids)

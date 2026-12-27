@@ -293,21 +293,21 @@
         (let ((result (plugin-restart kernel :hello)))
           (is (getf result :restarted-p))
           (is (not (getf result :stopped-p)))
-          (is (eq :started (getf result :status))))
+          (is (eq :activated (getf result :status))))
         (is (context-service-present-p context :hello/greeting))
         (let ((result (plugin-restart kernel :hello)))
           (is (getf result :restarted-p))
           (is (getf result :stopped-p))
-          (is (eq :started (getf result :status))))
+          (is (eq :activated (getf result :status))))
         (let ((result (plugin-reload store :hello :kernel kernel)))
           (is (getf result :replaced-p))
           (is (eq :committed (getf result :transaction-status)))
-          (is (eq :started (getf result :status))))
+          (is (eq :activated (getf result :status))))
         (let ((doctor (plugin-doctor store :kernel kernel)))
           (is (getf doctor :ok))
           (let ((why (plugin-why store :hello :kernel kernel)))
             (is (getf why :registered-p))
-            (is (eq :started (getf why :status)))
+            (is (eq :activated (getf why :status)))
             (is (null (getf why :issues))))))
       ;; ASDF system manifest install and removal.
       (let ((descriptor
@@ -396,7 +396,7 @@
             (declare (ignore error))
             (is (= 0 code))
             (is (search "HELLO" output))
-            (is (search "status=STARTED" output)))
+            (is (search "status=ACTIVATED" output)))
           (multiple-value-bind (code output error)
               (m21-cli-run (list "--profile" (namestring profile)
                                  "plugin" "reload" "HELLO")
@@ -412,7 +412,7 @@
             (declare (ignore error))
             (is (= 0 code))
             (is (search "Plugin HELLO restarted" output))
-            (is (search "status=STARTED" output)))))
+            (is (search "status=ACTIVATED" output)))))
       (is (not (null (plugin-remove store :hello))))
       (is (null (plugin-store-descriptors store))))))
 
@@ -682,7 +682,7 @@
          :id :protected-probe
          :system "ailh-plugin-hello"
          :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
-         :service-contracts '((:id :security-manager :version "1.0")))
+         :provided-services '((:id :security-manager :version "1.0")))
         (let ((why (plugin-why protected-store :protected-probe)))
           (is (null (getf why :permissions)))
           (is (some (lambda (issue)
@@ -700,7 +700,7 @@
          :id :protected-probe
          :system "ailh-plugin-hello"
          :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
-         :service-contracts '((:id :security-manager :version "1.0"))
+         :provided-services '((:id :security-manager :version "1.0"))
          :permissions '(:security)
          :force t)
         (let ((why (plugin-why protected-store :protected-probe)))
@@ -721,7 +721,7 @@
                 :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
                 :source-type :built-in
                 :version "1.0.0"
-                :runtime-min-version "0.3.1"))
+                :kernel-min-version "0.3.1"))
              (probe-catalog
                (ailh-boot:make-core-plugin-catalog
                 :descriptors (list builtin)
@@ -865,7 +865,7 @@
         (unwind-protect
              (progn
                (is (typep hello 'hello-plugin))
-               (is (eq :started (plugin-status hello)))
+               (is (eq :activated (plugin-state hello)))
                (is (string= "Hi, Ada!" (hello-plugin-greeting hello)))
                (is (null (kernel-find-plugin kernel :core/workspace-instructions)))
                (let ((active-rows

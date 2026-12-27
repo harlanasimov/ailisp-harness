@@ -159,16 +159,15 @@ covering lifecycle, projection, replay, fork, and export operations."))
                  :id id
                  :name "Core session plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :permissions '(:session-persistence)
                  :trusted-p t
-                 :service-contracts
+                 :provided-services
                  (list (list :id :session-persistence
                              :version +session-service-contract-version+)
                        (list :id :session-backend
                              :version +session-backend-service-contract-version+))
-                 :required-service-injections
+                 :required-services
                  (list (list :id :session-backend-provider
                              :contract-version
                              +session-backend-provider-service-contract-version+))))
@@ -177,7 +176,7 @@ covering lifecycle, projection, replay, fork, and export operations."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin session-core-plugin) context)
+(defmethod plugin-activate ((plugin session-core-plugin) context)
   (let* ((backend (or (session-plugin-backend plugin)
                       (%session-core-resolve-backend context)))
          (service (or (session-plugin-service plugin)
@@ -226,7 +225,7 @@ covering lifecycle, projection, replay, fork, and export operations."))
           (session-plugin-service plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin session-core-plugin) context)
+(defmethod plugin-unload ((plugin session-core-plugin) context)
   (declare (ignore context))
   (setf (session-plugin-backend plugin) nil
         (session-plugin-service plugin) nil)
@@ -256,7 +255,7 @@ covering lifecycle, projection, replay, fork, and export operations."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin session-backend-provider-plugin) context)
+(defmethod plugin-activate ((plugin session-backend-provider-plugin) context)
   (let ((backend (or (session-backend-provider-backend plugin)
                      (%session-backend-provider-build plugin context))))
     (unless (typep backend 'session-backend)
@@ -292,7 +291,7 @@ covering lifecycle, projection, replay, fork, and export operations."))
     (setf (session-backend-provider-backend plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin session-backend-provider-plugin) context)
+(defmethod plugin-unload ((plugin session-backend-provider-plugin) context)
   (declare (ignore context))
   (setf (session-backend-provider-backend plugin) nil)
   plugin)
@@ -344,12 +343,11 @@ covering lifecycle, projection, replay, fork, and export operations."))
                  :id id
                  :name "Memory session backend provider"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :backend-kind :memory
                  :permissions '(:session-persistence)
                  :trusted-p t
-                 :service-contracts
+                 :provided-services
                  (list (list :id :session-backend-provider
                              :version
                              +session-backend-provider-service-contract-version+))))
@@ -364,12 +362,11 @@ covering lifecycle, projection, replay, fork, and export operations."))
                  :id id
                  :name "File session backend provider"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :backend-kind :file
                  :permissions '(:session-persistence)
                  :trusted-p t
-                 :service-contracts
+                 :provided-services
                  (list (list :id :session-backend-provider
                              :version
                              +session-backend-provider-service-contract-version+))

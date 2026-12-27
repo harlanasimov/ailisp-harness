@@ -15,10 +15,10 @@
                             (if permission (list permission) '()))
             :required-services
             (mapcar (lambda (entry) (getf entry :id))
-                    (plugin-descriptor-required-service-injections descriptor))
+                    (plugin-descriptor-required-services descriptor))
             :optional-services
             (mapcar (lambda (entry) (getf entry :id))
-                    (plugin-descriptor-optional-service-injections descriptor))))))
+                    (plugin-descriptor-optional-services descriptor))))))
 
 (defun bootstrap-service-contract-matrix ()
   "Return service contract entries generated from the built-in core catalog.
@@ -30,7 +30,7 @@ contract versions, protected metadata, and required/optional services."
          (entries '())
          (by-id (make-hash-table :test #'eq)))
     (dolist (descriptor descriptors)
-      (dolist (contract (plugin-descriptor-service-contracts descriptor))
+      (dolist (contract (plugin-descriptor-provided-services descriptor))
         (let ((entry (%bootstrap-contract-descriptor-entry descriptor contract)))
           (when entry
             (push entry entries)
@@ -143,7 +143,7 @@ contract versions, protected metadata, and required/optional services."
     (dolist (descriptor (core-plugin-catalog-descriptors
                          (default-core-plugin-catalog)))
       (let ((plugin-id (plugin-descriptor-id descriptor)))
-        (dolist (injection (plugin-descriptor-required-service-injections descriptor))
+        (dolist (injection (plugin-descriptor-required-services descriptor))
           (let* ((service-id (getf injection :id))
                  (required-version (or (getf injection :contract-version) "1.0"))
                  (entry (gethash service-id by-id)))

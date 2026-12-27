@@ -54,7 +54,7 @@
                                       :priority (if (realp (getf normalized-task :priority))
                                                     (getf normalized-task :priority)
                                                     0)
-                                      :depends-on (getf normalized-task :blocked-by)
+                                      :required-dependencies (getf normalized-task :blocked-by)
                                       :parent-agent-id reviewer
                                       :task proposal-task))))))
         (when reviewer
@@ -72,7 +72,7 @@
                                :role :reviewer
                                :phase :review
                                :priority 0
-                               :depends-on nil
+                               :required-dependencies nil
                                :parent-agent-id nil
                                :task review-task))))))))
     (%coordination-plan strategy :debate-review assignments

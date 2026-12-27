@@ -28,9 +28,9 @@
                 #:plugin-config-spec
                 #:plugin-config-value
                 #:plugin-initialize
-                #:plugin-start
+                #:plugin-activate
                 #:plugin-stop
-                #:plugin-dispose
+                #:plugin-unload
                 #:plugin-health
                 #:plugin-provide-service
                 #:plugin-register-resource

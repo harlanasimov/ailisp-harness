@@ -51,12 +51,11 @@ on stop/rollback."))
                  :id id
                  :name "Core execution usage ledger plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :trusted-p t
                  :permissions '(:execution)
                  :ledger ledger
-                 :service-contracts
+                 :provided-services
                  (list (list :id :execution-usage-ledger
                              :version
                              +execution-usage-ledger-service-contract-version+))
@@ -72,7 +71,7 @@ on stop/rollback."))
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin execution-usage-ledger-core-plugin) context)
+(defmethod plugin-activate ((plugin execution-usage-ledger-core-plugin) context)
   (let* ((ledger
            (or (execution-ledger-plugin-ledger plugin)
                (make-execution-usage-ledger
@@ -109,7 +108,7 @@ on stop/rollback."))
     (setf (execution-ledger-plugin-ledger plugin) nil)
     plugin))
 
-(defmethod plugin-dispose ((plugin execution-usage-ledger-core-plugin) context)
+(defmethod plugin-unload ((plugin execution-usage-ledger-core-plugin) context)
   (declare (ignore context))
   (setf (execution-ledger-plugin-ledger plugin) nil)
   plugin)
@@ -170,18 +169,17 @@ and publishes the service through the kernel contract with scope-owned cleanup."
                  :id id
                  :name "Core execution service plugin"
                  :version version
-                 :runtime-min-version +ailisp-harness-version+
-                 :manifest-version 1
+                 :kernel-min-version +ailisp-harness-version+
                  :trusted-p t
                  :permissions '(:execution)
                  :service service
                  :approval-hook (normalize-security-approval-hook approval-hook)
                  :governance-hooks
                  (normalize-security-governance-hooks (or governance-hooks '()))
-                 :service-contracts
+                 :provided-services
                  (list (list :id :execution-service
                              :version +execution-service-contract-version+))
-                 :required-service-injections
+                 :required-services
                  (list (list :id :security-manager
                              :contract-version "1.0")
                        (list :id :security-pipeline
@@ -201,7 +199,7 @@ and publishes the service through the kernel contract with scope-owned cleanup."
   (declare (ignore plugin context))
   nil)
 
-(defmethod plugin-start ((plugin execution-service-core-plugin) context)
+(defmethod plugin-activate ((plugin execution-service-core-plugin) context)
   (let* ((security-manager
            (or (execution-service-plugin-security-manager plugin)
                (%execution-plugin-resolve-service context :security-manager)))
@@ -305,7 +303,7 @@ and publishes the service through the kernel contract with scope-owned cleanup."
             (execution-service-plugin-security-pipeline plugin) nil))
     plugin))
 
-(defmethod plugin-dispose ((plugin execution-service-core-plugin) context)
+(defmethod plugin-unload ((plugin execution-service-core-plugin) context)
   (declare (ignore context))
   (setf (execution-service-plugin-service plugin) nil
         (execution-service-plugin-created-p plugin) nil

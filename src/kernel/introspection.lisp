@@ -8,7 +8,8 @@
    (version :initarg :version
             :reader plugin-info-version)
    (status :initarg :status
-           :reader plugin-info-status)
+           :reader plugin-info-status
+           :reader plugin-info-state)
    (dependencies :initarg :dependencies
                  :reader plugin-info-dependencies)
    (optional-dependencies :initarg :optional-dependencies
@@ -66,15 +67,15 @@ the current plugin scope's owned effect summaries."
                  :id (plugin-id plugin)
                  :name (plugin-name plugin)
                  :version (plugin-version plugin)
-                 :status (plugin-status plugin)
-                 :dependencies (copy-list (plugin-depends-on plugin))
+                 :status (plugin-state plugin)
+                 :dependencies (copy-list (plugin-required-dependencies plugin))
                  :optional-dependencies (copy-list (plugin-optional-dependencies plugin))
                  :version-requirements (mapcar #'copy-list
-                                               (plugin-version-requirements plugin))
+                                               (plugin-dependency-requirements plugin))
                  :required-service-injections
-                 (copy-tree (plugin-required-service-injections plugin))
+                 (copy-tree (plugin-required-services plugin))
                  :optional-service-injections
-                 (copy-tree (plugin-optional-service-injections plugin))
+                 (copy-tree (plugin-optional-services plugin))
                  :waiting-reasons (and kernel
                                        (%plugin-waiting-reasons kernel plugin))
                  :degraded-reasons (and kernel
@@ -98,11 +99,11 @@ the current plugin scope's owned effect summaries."
   (let ((ids (service-registry-ids (kernel-service-registry kernel)
                                    :include-inherited t)))
     (dolist (plugin (%kernel-plugins kernel))
-      (dolist (contract (plugin-service-contracts plugin))
+      (dolist (contract (plugin-provided-services plugin))
         (when (and (listp contract) (evenp (length contract)))
           (setf ids (append ids (list (getf contract :id))))))
-      (dolist (entry (append (plugin-required-service-injections plugin)
-                             (plugin-optional-service-injections plugin)))
+      (dolist (entry (append (plugin-required-services plugin)
+                             (plugin-optional-services plugin)))
         (setf ids (append ids (list (getf entry :id))))))
     (%introspection-unique-ids ids)))
 
@@ -126,7 +127,7 @@ the current plugin scope's owned effect summaries."
                 :scope (service-definition-scope definition)
                 :owner owner
                 :provider-id owner
-                :provider-status (and provider (plugin-status provider))
+                :provider-status (and provider (plugin-state provider))
                 :provider-ids declared-by
                 :dependencies (copy-list
                                (service-definition-dependencies definition))
@@ -149,7 +150,7 @@ the current plugin scope's owned effect summaries."
                 :scope nil
                 :owner nil
                 :provider-id (and provider (plugin-id provider))
-                :provider-status (and provider (plugin-status provider))
+                :provider-status (and provider (plugin-state provider))
                 :provider-ids declared-by
                 :dependencies nil
                 :inject nil
@@ -174,7 +175,7 @@ the current plugin scope's owned effect summaries."
                                             :optionally-requires)
                                   :required-p required-p
                                   :available-p available-p
-                                  :consumer-status (plugin-status plugin)
+                                  :consumer-status (plugin-state plugin)
                                   :required-contract-version
                                   (getf diagnostic :required-contract-version)
                                   :provider-id (getf diagnostic :provider-id)
@@ -190,9 +191,9 @@ the current plugin scope's owned effect summaries."
                          (push missing missing-required)
                          (push missing missing-optional)))))))
       (dolist (plugin (%kernel-plugins kernel))
-        (dolist (entry (plugin-required-service-injections plugin))
+        (dolist (entry (plugin-required-services plugin))
           (record plugin t entry))
-        (dolist (entry (plugin-optional-service-injections plugin))
+        (dolist (entry (plugin-optional-services plugin))
           (record plugin nil entry))))
     (values (nreverse edges)
             (nreverse missing-required)
@@ -250,23 +251,28 @@ the current plugin scope's owned effect summaries."
 (defun %kernel-plugin-states (kernel)
   (mapcar
    (lambda (plugin)
-     (let ((status (plugin-status plugin))
-           (waiting-reasons (%plugin-waiting-reasons kernel plugin))
-           (degraded-reasons (%plugin-degraded-reasons kernel plugin)))
+     (let* ((state (plugin-state plugin))
+            (waiting-reasons (%plugin-waiting-reasons kernel plugin))
+            (degraded-reasons (%plugin-degraded-reasons kernel plugin))
+            (blocked-p (and (eq state :resolved)
+                            (not (null (%plugin-waiting-data kernel plugin))))))
        (list :id (plugin-id plugin)
-             :status status
-             :waiting-p (eq status :waiting)
-             :degraded-p (or (eq status :degraded)
-                             (not (null degraded-reasons)))
+             :state state
+             :status state
+             :blocked-p blocked-p
+             :waiting-p blocked-p
+             :degraded-p (not (null degraded-reasons))
              :waiting-reasons waiting-reasons
              :degraded-reasons degraded-reasons
              :service-providers
              (%plugin-service-provider-diagnostics kernel plugin)
-             :dependencies (copy-list (plugin-depends-on plugin))
+             :dependencies (copy-list (plugin-required-dependencies plugin))
              :optional-dependencies
              (copy-list (plugin-optional-dependencies plugin))
+             :provided-services
+             (copy-tree (plugin-provided-services plugin))
              :service-contracts
-             (copy-tree (plugin-service-contracts plugin)))))
+             (copy-tree (plugin-provided-services plugin)))))
    (%kernel-plugins kernel)))
 
 (defun %scope-contribution-metadata (scope)
@@ -347,17 +353,17 @@ the effective service graph, and scoped contribution summaries."
   "Write a human-readable description of PLUGIN to STREAM and return PLUGIN."
   (check-type plugin plugin)
   (format stream
-          "Plugin ~S~%  name: ~A~%  version: ~A~%  class: ~S~%  status: ~S~%  dependencies: ~{~S~^, ~}~%  optional dependencies: ~{~S~^, ~}~%  version requirements: ~S~%  required service injections: ~S~%  optional service injections: ~S~%  config: ~S~%"
+          "Plugin ~S~%  name: ~A~%  version: ~A~%  class: ~S~%  state: ~S~%  dependencies: ~{~S~^, ~}~%  optional dependencies: ~{~S~^, ~}~%  dependency requirements: ~S~%  required services: ~S~%  optional services: ~S~%  config: ~S~%"
           (plugin-id plugin)
           (plugin-name plugin)
           (plugin-version plugin)
           (class-name (class-of plugin))
-          (plugin-status plugin)
-          (plugin-depends-on plugin)
+          (plugin-state plugin)
+          (plugin-required-dependencies plugin)
           (plugin-optional-dependencies plugin)
-          (plugin-version-requirements plugin)
-          (plugin-required-service-injections plugin)
-          (plugin-optional-service-injections plugin)
+          (plugin-dependency-requirements plugin)
+          (plugin-required-services plugin)
+          (plugin-optional-services plugin)
           (plugin-config plugin))
   plugin)
 

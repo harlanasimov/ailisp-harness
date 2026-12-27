@@ -75,11 +75,15 @@ All contributions are attached to the plugin scope and disposed on stop."))
                  :id id
                  :name "Hello Plugin"
                  :version version
-                 :runtime-min-version +hello-plugin-min-runtime-version+
-                 :manifest-version 1
-                 :service-contracts
+                 :kernel-min-version +hello-plugin-min-runtime-version+
+                 :provided-services
                  (list (list :id +greeting-service-id+
                              :version +greeting-service-contract-version+))
+                 :published-events (list (list :type +greet-event-type+))
+                 :subscribed-events (list (list :type +greet-event-type+))
+                 :configuration-requirements '(:optional (:greeting :recipient :punctuation))
+                 :capabilities '(:greeting-service :typed-events)
+                 :permissions nil
                  :config (append (when greeting (list :greeting greeting))
                                  (when recipient (list :recipient recipient))
                                  (when punctuation (list :punctuation punctuation)))))
@@ -106,7 +110,7 @@ formatted directly from the validated configuration."
                        :punctuation (plugin-config-value plugin :punctuation)))
   plugin)
 
-(defmethod plugin-start ((plugin hello-plugin) context)
+(defmethod plugin-activate ((plugin hello-plugin) context)
   (let ((service (or (hello-plugin-service plugin)
                      (progn
                        (plugin-initialize plugin context)
@@ -128,7 +132,7 @@ formatted directly from the validated configuration."
   (setf (hello-plugin-service plugin) nil)
   plugin)
 
-(defmethod plugin-dispose ((plugin hello-plugin) context)
+(defmethod plugin-unload ((plugin hello-plugin) context)
   (declare (ignore context))
   (setf (hello-plugin-service plugin) nil)
   plugin)

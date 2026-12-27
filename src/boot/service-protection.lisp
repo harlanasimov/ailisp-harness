@@ -141,7 +141,7 @@
 (defun plugin-descriptor-protected-services (descriptor)
   "Return protected contract entries declared by plugin DESCRIPTOR service contracts."
   (let ((services '()))
-    (dolist (contract (plugin-descriptor-service-contracts descriptor))
+    (dolist (contract (plugin-descriptor-provided-services descriptor))
       (let ((service-id (and (listp contract) (getf contract :id))))
         (when service-id
           (let ((protected (protected-service-contract service-id)))

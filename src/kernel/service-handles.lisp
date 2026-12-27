@@ -104,9 +104,9 @@ updates the handle's tracking counters."
 
 (defun %plugin-service-injection-specs (plugin)
   (append
-   (loop for entry in (plugin-required-service-injections plugin)
+   (loop for entry in (plugin-required-services plugin)
          collect (list :entry entry :required-p t))
-   (loop for entry in (plugin-optional-service-injections plugin)
+   (loop for entry in (plugin-optional-services plugin)
          collect (list :entry entry :required-p nil))))
 
 (defun %make-plugin-service-handle (kernel plugin spec)

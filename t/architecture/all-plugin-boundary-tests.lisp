@@ -485,10 +485,10 @@
                                         "ailh-platform")
     (%all-plugin-boundary-write-file
      directory "examples/plugins/a/plugin.sexp"
-     "(:id :a :depends-on (:b) :system \"a\" :factory \"A\" :version \"1.0.0\" :manifest-version 1)\n")
+     "(:id :a :system \"a\" :factory \"A\" :version \"1.0.0\" :manifest-version 2 :dependencies (:required (:b) :optional nil))\n")
     (%all-plugin-boundary-write-file
      directory "examples/plugins/b/plugin.sexp"
-     "(:id :b :depends-on (:a) :system \"b\" :factory \"B\" :version \"1.0.0\" :manifest-version 1)\n")
+     "(:id :b :system \"b\" :factory \"B\" :version \"1.0.0\" :manifest-version 2 :dependencies (:required (:a) :optional nil))\n")
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
