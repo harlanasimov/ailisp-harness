@@ -11,7 +11,7 @@
 - **Depends on:** RFC-0005 — Plugin Composition, Profiles, and Bundles
 - **Depends on:** RFC-0006 — Model Gateway and Provider Protocol
 - **Depends on:** RFC-0008 — Plugin Packaging and Lifecycle
-- **Depends on:** RFC-0009 — Agent Runtime Lifecycle
+- **Depends on:** RFC-0009 — Agent Execution Runtime and Run Lifecycle
 - **Depends on:** RFC-0010 — Session, Workspace, Task, and Artifact
 - **Target Implementation:** Common Lisp / SBCL
 - **Object Model:** CLOS
@@ -24,27 +24,24 @@
 # 1. Abstract
 
 This RFC specifies the Agent Runtime and Context Management capability of
-AILisp Harness under the kernel, plugin, service/event, and composition
-contracts of RFC-0002–RFC-0005.
+AILisp Harness, built on the lower-level Run execution contract of RFC-0009 and
+the kernel/plugin/service/composition contracts of RFC-0002–RFC-0005.
 
-Agent Runtime is composed as built-in core plugins (`:core/agent-registry`,
-`:core/run-manager`, `:core/agent-loop`, `:core/context*`) and consumes
-versioned services and guarded Effects. It does not implement kernel
-primitives, model providers, tool execution, persistence, or security policy.
+RFC-0009 owns Run identity, Run Manager, Run state transitions, Run Context/
+Scope binding, execution limits, Run lifecycle events, and finalization. This
+RFC owns the Agent-level runtime and context orchestration above that contract:
 
-It defines:
-
-1. Immutable Agent Definitions and registry ownership.
-2. Run execution boundaries and the replaceable Agent Loop contract
-   (lifecycle state ownership belongs to RFC-0009).
-3. Kernel Context/Scope/Fiber/cancellation binding for executions.
-4. Model context assembly, immutable Context Snapshots, budgets, and compaction.
-5. Provider-neutral model invocation and streaming consumption.
-6. Guarded tool-call orchestration through the Tool Runtime service.
-7. Handoff/delegation, execution budgets, and cooperative interruption.
-8. Checkpoint/recovery integration boundaries with persistence (RFC-0015/0028).
-9. Typed event publication and execution observability.
-10. Agent/context middleware, conditions, and testing requirements.
+1. Immutable Agent Definitions and the `:agent-registry` contract.
+2. Model Context Management: context sources, assembly, immutable Context
+   Snapshots, segments, provenance, window budgets, and compaction.
+3. Default Agent Loop orchestration behavior over the RFC-0009 Agent Loop
+   service contract: response processing, model gateway integration, tool-call
+   cycle, continuation/termination decisions, and Effect boundaries.
+4. Handoff/delegation contracts and their Run/Context/Scope interactions.
+5. Agent Loop budget consumption, cancellation/suspension handling, middleware,
+   memory/security/persistence integration, and agent-domain observability.
+6. Agent/Context/Registry APIs, Agent DSL, conditions, persistence records,
+   testing, and acceptance criteria.
 
 The Agent Runtime MUST consume RFC-0006 provider-neutral interfaces and MUST
 NOT depend on provider-specific payloads. External capability execution MUST
@@ -59,34 +56,28 @@ clean boundary for future external workers.
 
 The Agent Runtime MUST provide:
 
-- Explicit Agent definitions.
-- Explicit Agent and Task lifecycle management.
-- A reusable Agent execution loop.
-- Context assembly from messages, instructions, tools, memory, and task state.
-- Model Gateway integration.
-- Streaming response consumption.
-- Tool-call orchestration.
-- Tool authorization integration.
-- Multi-turn reasoning and execution.
-- Execution budgets and termination conditions.
-- Agent-to-Agent delegation.
-- Task interruption and cancellation.
-- Execution checkpoints.
-- Recovery after process or worker failure.
-- Structured errors and recoverable conditions.
-- Execution tracing and observability.
+- Immutable Agent Definitions and versioned registry management.
+- Model Context assembly, snapshots, budgets, compaction, and provenance.
+- A default Agent Loop orchestration strategy implementing the RFC-0009 Agent Loop contract.
+- Model Gateway integration and streaming response consumption.
+- Tool-call orchestration and authorization integration through guarded Effects.
+- Multi-turn reasoning, continuation, and termination decisions within Run limits.
+- Agent-to-Agent handoff/delegation contracts.
+- Cooperation with RFC-0009 Run cancellation, suspension, limits, and finalization.
+- Checkpoint/recovery record boundaries, structured conditions, and observability.
+- Agent/context/orchestration events and tracing.
 
 The architecture SHOULD support:
 
-- Persistent Agent sessions.
-- Multiple concurrent Agents.
+- Persistent Agent sessions through RFC-0010/persistence boundaries.
+- Multiple concurrent Runs using explicit Context/Scope/cancellation.
 - Hierarchical Agent delegation.
-- Dynamic Agent configuration.
+- Dynamic Agent configuration through versioned definitions and profiles.
 - Context compression and summarization.
 - Memory retrieval.
 - Human approval and intervention.
 - Different execution backends.
-- Long-running tasks.
+- Long-running Runs.
 - Interactive REPL-based Agent development.
 
 ---
@@ -95,21 +86,18 @@ The architecture SHOULD support:
 
 The Agent Runtime is not responsible for:
 
-- Provider-specific model communication.
-- Model protocol serialization.
-- Provider authentication.
-- Actual Tool implementation.
-- Long-term Memory storage implementation.
-- Arbitrary shell command execution.
-- Container lifecycle management.
-- Distributed scheduling.
-- GPU scheduling.
-- Model training.
-- Model fine-tuning.
+- Run identity, Run state machine, Run Manager ownership, or Run lifecycle events/API (RFC-0009).
+- Session, Workspace, Task, or Artifact lifecycle/storage ownership (RFC-0010).
+- Kernel Context/Scope/Fiber/Effect/Service/Event primitives (RFC-0002–RFC-0004).
+- Provider-specific model communication, protocol serialization, or authentication (RFC-0006).
+- Actual Tool implementation or vendor integration (RFC-0022).
+- Long-term Memory storage implementation (RFC-0013).
+- Arbitrary shell command execution or container lifecycle (RFC-0012/RFC-0030).
+- Distributed scheduling, GPU scheduling, model training, or fine-tuning.
+- Multi-Agent orchestration policy/implementation (RFC-0011), except explicit handoff/context transfer contracts.
 
-These responsibilities belong to other subsystems.
-
-The Agent Runtime coordinates these components through explicit interfaces.
+These responsibilities belong to the cited subsystems. This RFC coordinates
+them through versioned services and explicit Effect boundaries.
 
 ---
 
@@ -117,48 +105,50 @@ The Agent Runtime coordinates these components through explicit interfaces.
 
 ## 4.1 Agent Definition, Run, and Task Are Separate
 
-An Agent Definition is an immutable declarative record. A Run is one bounded
-execution of an Agent Definition and is lifecycle-owned by `:run-manager`
-(RFC-0009). A Task is a unit of work owned by the task domain (RFC-0010). A
-Task MAY spawn multiple Runs; a Run failure does not automatically fail its
-Task; closing a Session or archiving a Workspace does not delete Runs or Tasks.
+An Agent Definition is an immutable declarative record owned by this RFC. A Run
+is one bounded execution of an Agent Definition and is owned by RFC-0009. A Task
+is a unit of work owned by the task domain (RFC-0010). A Task MAY spawn multiple
+Runs; a Run failure does not automatically fail its Task; closing a Session or
+archiving a Workspace does not delete Runs or Tasks.
 
 ## 4.2 Kernel Context and Model Context Are Distinct
 
-Every managed execution has an explicit kernel Context (RFC-0002/0003) carrying
-identity, parentage, Scope, service-registry binding, cancellation signal, and
-trace/correlation metadata. Model context is a separately assembled prompt
-projection built for one model invocation and frozen into an immutable Context
-Snapshot. Kernel Context is never an unrestricted key/value dependency services
-locator; services resolve only through its bound registry.
+Every managed execution has an explicit kernel Context (RFC-0002/0003) and
+Run Scope binding (RFC-0009) carrying identity, parentage, service-registry
+binding, cancellation signal, and trace/correlation metadata. Model context is
+a separately assembled prompt projection built for one model invocation and
+frozen into an immutable Context Snapshot by this RFC. Kernel Context is never
+an unrestricted key/value service locator; services resolve through its bound
+registry.
 
 ## 4.3 Services and Guarded Effects Only
 
 Agent Runtime modules depend on versioned service contracts and the Effect
 pipeline, never on concrete plugin classes. Model calls, tool execution,
-persistence, execution backends, and high-risk operations cross policy and
-authorization boundaries; failures are typed and observable.
+context retrieval, persistence, execution backends, and high-risk operations
+cross policy and authorization boundaries; failures are typed and observable.
 
-## 4.4 Explicit, Bounded Control Flow
+## 4.4 Explicit, Bounded Orchestration
 
-The Agent Loop is an explicit state machine, not unbounded recursive model
-invocation. Every step, model call, tool call, context update, handoff, and
-termination is bounded by turn/token/time/output limits and emits structured
-events.
+The default Agent Loop is an explicit bounded orchestration strategy executed
+under the RFC-0009 Agent Loop service contract. Run limits, state transitions,
+cancellation, and finalization remain Run Manager authority; the loop reports
+step outcomes/termination decisions and never owns Run lifecycle directly.
 
 ## 4.5 Cooperative Interruption and Scoped Ownership
 
-Every execution is interruptible through kernel cancellation signals and
-supervised Fibers. Pause/cancel is cooperative at defined safe points; every
-Run owns a Scope whose resources are cleaned up in reverse order on
-finalization. Arbitrary thread termination is prohibited.
+Interruption uses the RFC-0003 kernel cancellation signals/Fibers and the
+RFC-0009 Run lifecycle. The Agent Loop checks cancellation at safe points and
+cancels model streams/tool Effects cooperatively. Arbitrary thread termination
+is prohibited; resources belong to Run/child Scopes.
 
 ## 4.6 Durable State Is Separate from Image State
 
-Live execution state, model context snapshots, session history, durable events,
+Live execution state, model Context Snapshots, Session history, durable events,
 checkpoints, and external side-effect records are distinct concepts. Recovery
-uses persisted boundaries, validates authorization and composition, and never
-assumes that an SBCL image or an uncertain external side effect is durable.
+uses persisted boundaries defined by RFC-0015/RFC-0028, validates authorization
+and composition, and never assumes that an SBCL image or uncertain external
+side effect is durable.
 
 ---
 
@@ -166,33 +156,38 @@ assumes that an SBCL image or an uncertain external side effect is durable.
 
 The bootstrap host and RFC-0005 Composition Manager assemble the effective
 plugin tree. Profiles select capabilities through canonical `:configuration`,
-`:bundles`, `:plugins`, and optional `:governance` sections; plugin activation
-follows kernel service dependencies. Agent Runtime is a set of built-in core
-plugins consuming kernel Context, Scope, Fiber, Effect, Service Registry, and
-Event Dispatcher contracts.
+`:bundles`, `:plugins`, and optional `:governance` sections. This RFC's Agent
+Runtime/Context capabilities are built-in core plugins layered above RFC-0009's
+Run execution contract and kernel contracts.
 
 ```text
 Application / Host Modes
         |
 Composition (RFC-0005) -> Plugin Manager (RFC-0003/0008)
         |
-Agent Runtime core plugins
-  :core/agent-registry   :core/run-manager   :core/agent-loop
-  :core/context*         :core/model-gateway  :core/tool-executor
+RFC-0007 Agent Runtime / Context core plugins
+  :core/agent-registry   :core/agent-loop (default loop)
+  :core/context*         :core/prompt-registry / budgets / compaction
+        |
+RFC-0009 Run execution contract (consumed)
+  :core/run-manager      Run lifecycle/state/events/limits
+  :agent-loop service    replaceable loop contract
         |
 Kernel contracts: Context | Scope | Fiber | Effect | Services | Events
         |
-Capability/Provider plugins: model providers, tool/integration, persistence,
-execution backends, observability, security, session/domain services
+Capability/Provider plugins: model gateway/providers, tool executor,
+security, persistence, session/domain services, observability
 ```
 
 - `:core/agent-registry` stores immutable Agent Definitions and versions.
-- `:core/run-manager` owns Run identity, state transitions, limits, Context,
-  Scope, cancellation, and event ordering (RFC-0009).
-- `:core/agent-loop` is replaceable and executes steps through service/Effect
-  contracts.
-- `:context-controller` assembles prompt context and immutable snapshots from
-  configured sources using `ailh-context`/`ailh-context-bridge`.
+- `:core/context-controller` assembles prompt context and immutable snapshots
+  from configured sources using `ailh-context`/`ailh-context-bridge`.
+- `:core/agent-loop` provides the default loop implementation that Run Manager
+  resolves through RFC-0009's Agent Loop contract; alternate loop plugins may
+  replace it without changing Run Manager or Kernel.
+- `:run-manager`, Run state machine, Run Manager API, Run lifecycle events, Run
+  Context/Scope binding, cancellation/timeout transitions, and finalization are
+  owned by RFC-0009 and consumed here.
 - `:model-gateway`, `:tool-executor`, `:security-manager`, `:persistence-service`
   and domain services are resolved through the bound Service Registry; missing
   required services fail closed.
@@ -207,16 +202,25 @@ mechanisms. The target ownership is:
 
 | Module/system | Responsibility |
 |---|---|
-| `ailh-agent-protocol` | Stable `:agent-registry`, `:run-manager`, `:agent-loop`, `:context-controller` contracts, values, events, and conditions |
-| `ailh-agent-runtime` | Agent definitions/registry, Run Manager default implementation, replaceable default loop, handoff/delegation orchestration, run limits, persistence integration |
+| `ailh-agent-protocol` | Shared protocol contracts: follows RFC-0009 for Run/run-manager/agent-loop/condition/event values; follows RFC-0007 for Agent Definition/Registry and Context Controller contracts |
+| `ailh-agent-runtime` | Agent definitions/registry, default Agent Loop implementation, context integration, handoff/delegation orchestration, agent runtime middleware/limits integration; consumes RFC-0009 Run Manager/loop contracts |
 | `ailh-agent-codec` | Agent/run event and record codec contracts |
 | `ailh-context` | Prompt sections/registry, instruction loading, budgets, compaction/spill policy, Context Snapshot and provenance models |
 | `ailh-context-bridge` | Session/event context sources and `:context-controller` implementation |
 | `ailh-session`, `ailh-workspace`, `ailh-task`, `ailh-content` | Domain models/services for Session, Workspace, Task, and Artifact/Content ownership (RFC-0010) |
-| `ailh-llm`, `ailh-llm-providers` | Provider-neutral model protocol/gateway and provider adapters |
+| `ailh-llm`, `ailh-llm-providers` | Provider-neutral model protocol/gateway (RFC-0006) and provider adapters |
 | `ailh-tools`, `ailh-security`, `ailh-persistence` | Guarded tool execution, policy/authorization, durable state services |
 | `ailh-kernel`, `ailh-platform`, `ailh-foundation` | Context/Scope/Fiber/Effect/Service/Event contracts and runtime primitives |
 | `ailh-boot`, `ailh-services`, `ailh-application`, `ailh-protocols`, `ailh-control`, `ailh-cli` | Composition/host facades and thin consumers; never imported by capability modules |
+
+Ownership boundaries between the two agent RFCs:
+
+- RFC-0009 owns Run value objects, Run Manager, Run lifecycle/state machine,
+  Run lifecycle events/conditions, Run Context/Scope binding, cancellation/
+  timeout/finalization, and limits enforcement.
+- RFC-0007 owns Agent Definition/registry content, Context Management, default
+  Agent Loop orchestration behavior, model/tool/handoff/middleware behavior, and
+  Agent-domain records/events above the Run contract.
 
 Dependencies are one-way: capability modules depend on kernel/platform/foundation
 and public protocol contracts; they never depend on host/control/CLI packages or
@@ -234,17 +238,16 @@ An Agent Definition is an immutable, versioned registry record describing how
 a Run should execute. It contains identity (`id`, `name`, `description`),
 instructions/system prompt, model/provider policy references, tool and skill
 references, context/execution/handoff policies, limits, middleware/hook
-declarations, and metadata. Modifications create a new version; Runs record the
-exact definition/version snapshot they execute.
+declarations, and metadata. Modifications create a new version; Runs capture
+the exact definition/version snapshot they execute.
 
-## 7.2 Run
+## 7.2 Run Boundary
 
-A Run is one bounded execution of an Agent Definition (RFC-0009). It carries a
-unique run id, agent id/definition version, session/workspace/task references,
-lifecycle state, Context and Scope ids, cancellation signal, limits/counters,
-step list/result references, timestamps, and metadata. The `:run-manager`
-service is its sole lifecycle authority; terminal Runs are immutable and new
-execution creates a new Run.
+A Run is one bounded execution of an Agent Definition. Its object model, state
+machine, lifecycle operations, Run Manager API, lifecycle events, Context/Scope
+binding, cancellation/timeout transitions, and finalization are defined by
+RFC-0009. This RFC references Run identity/version/Context/Scope/result values
+but MUST NOT redefine Run lifecycle state or Run Manager ownership.
 
 ## 7.3 Session, Workspace, Task, and Artifact
 
@@ -258,87 +261,87 @@ These domains belong to RFC-0010:
   retention metadata in the content domain (`ailh-content`).
 
 Runs do not own these records, and domain lifecycles are independent from Run
-lifecycle.
+lifecycle. This RFC defines only Agent Runtime integration boundaries with these
+domains.
 
-## 7.4 Kernel Context and Scope Binding
+## 7.4 Kernel Context and Run Scope Binding
 
-Every managed execution has a kernel Context (RFC-0002/0003) with runtime id,
-execution/run id, parent context, plugin identity, active Scope reference,
-cancellation signal, and trace/correlation metadata. Context lifetime is bounded
-by the Run; child executions inherit relevant metadata/cancellation while
-remaining isolated from unrelated executions. Services resolve only through the
-Context's bound Service Registry; arbitrary context-key dependency injection is
-prohibited. Scope owns resources (fibers, subscriptions, service registrations,
-handles, cleanup handlers) and guarantees deterministic reverse-order cleanup;
-Context never implicitly grants authorization.
+Run Context/Scope binding is owned by RFC-0009: each Run has a kernel Context
+with runtime/execution ids, parent context, plugin identity, active Scope,
+cancellation signal, and trace/correlation metadata. This RFC consumes that
+binding for model-context assembly and Agent Loop orchestration; model context
+is defined in §13. Services resolve only through the Context-bound Service
+Registry; arbitrary context-key dependency injection is prohibited. Context
+never implicitly grants authorization.
 
 ---
 
-# 8. Run Lifecycle and Execution Binding (RFC-0009)
+# 8. Agent Definition Registry and Run Integration
 
-Agent Definitions have no runtime lifecycle. Run lifecycle is owned exclusively
-by `:run-manager`:
+## 8.1 Agent Definition Registration
 
-```text
-:created -> :queued -> :starting -> :running
-                                      +-> :waiting -> :running
-                                      +-> :finalizing -> :completed
-                                                           :failed
-                                                           :cancelled
-                                                           :timed-out
+The `:agent-registry` service owns immutable Agent Definition records and
+version lookup. Registration validates required fields, unique id/version,
+model/tool/skill references, policy/limit structure, and compatibility with the
+active profile composition. Definitions are immutable; updating creates a new
+version. Run creation receives the resolved definition snapshot from Run
+Manager (RFC-0009) and MUST NOT observe later definition mutations.
+
+```lisp
+(register-agent-definition registry definition context)
+(get-agent-definition registry agent-id &key version context)
+(list-agent-definitions registry &key context)
+(register-agent-definition-version registry definition context)
 ```
 
-- Allowed targets follow RFC-0009; terminal states have no outgoing
-  transitions.
-- Every transition is persisted with its aggregate event atomically through
-  the persistence/outbox boundary when enabled.
-- `start-run` resolves services and creates the Run Context and Scope; the
-  configured `:agent-loop` executes bounded steps.
-- `suspend-run`/`resume-run` use `:waiting` for operator suspension, approvals,
-  external signals, timers, backpressure, or dependent Runs.
-- `cancel-run` is idempotent, sets the cancellation signal, propagates to child
-  Runs/Fibers/Scopes, and finalizes with `:cancelled`.
-- `finalize-run` closes the Scope, cancels/joins child Fibers, releases
-  resources in reverse order, persists the result/terminal event, and clears
-  active tracking under `unwind-protect`.
+## 8.2 Run Integration Boundary (RFC-0009)
 
-Invalid transitions signal `invalid-run-transition`; limit/deadline failures
-finalize with typed `run-limit-exceeded`/`run-timed-out` outcomes.
+- RFC-0009 Run Manager owns Run creation, lifecycle transitions, state/history,
+  Context/Scope/cancellation binding, limits/counters, Run events, and
+  finalization/cleanup.
+- Run creation validates the Agent definition/version through `:agent-registry`
+  and captures the definition snapshot.
+- Run Manager starts the Run by resolving the Available `:agent-loop` service
+  and executing it within the Run's supervised Fiber and Scope.
+- The default Agent Loop (this RFC) consumes the Run/Context/Scope values,
+  prepares model context snapshots, submits model/tool Effects, processes
+  responses, handles handoff/middleware, and reports step outcomes/termination
+  decisions to Run Manager through the RFC-0009 loop contract.
+- The Agent Loop MUST NOT mutate Run state directly; Run Manager performs all
+  transitions and finalization. Context/Scope cleanup and child Fiber joining
+  are Run Manager/finalization responsibilities.
 
----
+## 8.3 Responsibility Matrix
 
-# 9. Task Domain (RFC-0010)
-
-A Task is a unit of work owned by `ailh-task` (or the future task service), not
-by an Agent or Run. It records objective, description, owner/assignee,
-requirements, dependencies, completion criteria, assigned Run ids, result and
-artifact references, retry policy, version, and metadata.
-
-```text
-:created -> :pending -> :ready -> :running
-                                  +-> :completed
-                                  +-> :failed
-                                  +-> :cancelled
-                                  +-> :blocked -> :ready
-```
-
-- Task dependencies form a DAG; cycles signal `task-dependency-cycle`.
-- `:failed`/`:cancelled` may reopen to `:ready` only under explicit retry
-  policy; `:completed` is terminal.
-- Completion requires all completion criteria; a Run failure does not
-  automatically fail the Task.
-- A Task may have multiple Runs; Run results/artifacts are referenced by
-  identity rather than mutating Task history.
-- Domain state transitions validate version and authorization and persist
-  through domain repositories/outbox.
+| Responsibility | RFC-0009 (Run execution substrate) | RFC-0007 (Agent runtime/context) |
+|---|---|---|
+| Run identity/state machine/transitions/finalization | Authoritative | Consumes |
+| Run Manager API/lifecycle events/conditions | Authoritative | Consumes |
+| Run Context/Scope/cancellation binding | Authoritative | Consumes for orchestration |
+| Limits/counters/outcome mapping | Authoritative | Enforces/consumes in loop behavior |
+| Agent Definition/Registry | Opaque id/version boundary | Authoritative content/API |
+| Model Context assembly/snapshots/compaction | Not owned | Authoritative |
+| Agent Loop service contract | Authoritative | Implements default loop |
+| Default loop orchestration/model/tool/response/handoff | Not owned | Authoritative |
+| Model gateway/tool execution integration | Boundary only | Orchestration behavior |
 
 ---
 
-# 10. Agent Registry and Run Manager API
+# 9. Task and Domain Boundary (RFC-0010)
 
-Agent Runtime exposes services through versioned contracts; consumers resolve
-them from the Context-bound Service Registry and never construct concrete
-implementations directly.
+Task, Session, Workspace, and Artifact lifecycle, storage, and ownership belong
+to RFC-0010. This RFC's Agent Runtime MAY reference Task/Session/Workspace ids
+in Run requests/metadata and pass them through Run/correlation context, but MUST
+NOT own their state transitions or mutate their records. A Task may spawn
+multiple Runs; a Run failure does not automatically fail a Task; Task completion
+and retry/reopen policy belong to RFC-0010.
+
+---
+
+# 10. Agent Definition Registry API
+
+Agent Runtime exposes the Agent Registry contract through the Context-bound
+Service Registry; consumers never construct concrete implementations directly.
 
 ```lisp
 ;; :agent-registry
@@ -346,78 +349,67 @@ implementations directly.
 (get-agent-definition registry agent-id &key version context)
 (list-agent-definitions registry &key context)
 (register-agent-definition-version registry definition context)
-
-;; :run-manager
-(create-run manager request context)
-(get-run manager run-id context)
-(list-runs manager &key states agent-id session-id task-id context)
-(queue-run manager run-id context)
-(start-run manager run-id context)
-(suspend-run manager run-id &key reason context)
-(resume-run manager run-id context)
-(cancel-run manager run-id &key reason context)
-(finalize-run manager run-id outcome result &key reason context)
-(run-status manager run-id context)
-(run-result manager run-id context)
-(await-run manager run-id &key timeout context)
+(validate-agent-definition registry definition context)
 ```
 
-Run creation validates the Agent Definition/version, tenant/principal
-authorization, limits, and referenced domain records, then produces a
-`:created` Run. Lifecycle operations are idempotent where specified and signal
-typed `run-error` conditions with run id, reason, and state context.
+Run Manager and Run lifecycle APIs are defined by RFC-0009 §14; this RFC does
+not duplicate Run Manager operations. Run creation requests reference the
+registered agent id/version; the resolved immutable definition is supplied to
+the Run/Loop boundary and recorded with the Run context metadata. All registry
+operations validate authorization and return explicit results or typed
+conditions (`agent-definition-invalid`, `agent-definition-not-found`,
+`agent-definition-version-conflict`).
 
 ---
 
-# 11. Agent Loop
+# 11. Default Agent Loop Orchestration
 
-## 11.1 Purpose
+## 11.1 Purpose and Authority
 
-The Agent Loop is a replaceable service (`:agent-loop`) invoked by
-`:run-manager` to execute bounded Run steps. It coordinates explicit model
-context assembly, model calls, response interpretation, guarded tool calls,
-context updates, and termination evaluation. It MUST NOT own Run state
-transitions directly, call providers or tools directly, or recurse without
-bound.
+The Agent Loop is a replaceable service contract owned by RFC-0009. This RFC
+defines the default Agent Loop implementation behavior invoked by Run Manager
+for a Run: context preparation, model/tool orchestration, response processing,
+continuation/termination decisions, and Effect submission. The default loop
+MUST NOT own Run state transitions, lifecycle events, limits bookkeeping, or
+finalization; those remain RFC-0009 Run Manager authority.
 
 ## 11.2 Loop State
 
-The loop state tracks step number, model-call count, tool-call count, last
-response reference, termination reason, status, budget counters, and metadata.
-Run counters also record tokens, cost, output bytes, elapsed time, and child
-counts. Limits from policy/Agent Definition/Profile compose with the most
-restrictive value winning.
+Loop-local state tracks step sequence, model/tool invocation counts, last
+response reference, termination reason, loop status, and metadata. Run
+counters/limits/history are owned by RFC-0009; the loop reads/uses effective
+limits and reports usage/step results to Run Manager without storing duplicate
+authoritative Run state.
 
-## 11.3 Contract and Effect Boundary
+## 11.3 Orchestration Contract and Effect Boundary
 
 ```text
-start Run step
-  -> check cancellation/deadline/budget
+loop step
+  -> check Run cancellation/deadline/limits via RFC-0009 state/context
   -> assemble Context Snapshot via :context-controller
   -> submit :model/complete or :model/stream-open Effect
-  -> interpret normalized response
+  -> interpret normalized RFC-0006 response
   -> if tool calls: submit :tool/execute Effects
-  -> append results/update Run step state
-  -> checkpoint/emit events
-  -> continue | finalize | wait
+  -> append results/update loop step state
+  -> report step outcome/continuation decision to Run Manager
+  -> continue | suspend | finalize/terminate
 ```
 
 - Model and tool operations are submitted as guarded Effects (`:model/complete`,
   `:model/stream-open`, `:tool/execute`); the loop never calls providers or
   executors directly.
-- Context is assembled through `:context-controller` from immutable Run
-  snapshots, Session projections, Workspace instructions, Skill selections,
-  Memory retrieval, and tool definitions; each segment records provenance and
-  untrusted-data marking.
+- Context is assembled through `:context-controller` from immutable Run/Agent
+  definition snapshots, Session projections, Workspace instructions, Skill
+  selections, Memory retrieval, and tool definitions; each segment records
+  provenance and untrusted-data marking.
 - Streaming consumption is incremental and normalized; partial output is never
   treated as a completed assistant message or executable tool call.
-- Termination occurs on final response acceptance, cancellation, deadline
-  expiry, budget exhaustion, step/turn limit, context limit, unrecoverable
-  error, policy suspension, or controlled handoff; every termination records a
-  typed reason.
+- Termination decisions are returned through the Agent Loop contract; Run
+  Manager performs the corresponding Run transition/finalization per RFC-0009.
 - Safe points check cancellation before context assembly, model invocation,
   stream consumption, tool authorization/invocation, response processing,
-  handoff, and checkpoint commit.
+  handoff, and checkpoint commit; Run lifecycle/cancellation semantics are
+  RFC-0009/kernel authority.
 
 ---
 
@@ -614,107 +606,121 @@ are associated with the original Task/Run by identity.
 
 ---
 
-# 17. Execution Budget and Termination
+# 17. Loop Budget Enforcement and Termination Decisions
 
-Run limits include maximum turns/steps, model calls, tool calls, input/output
-tokens, estimated/actual cost, wall-clock deadline, output bytes, and child
-count. Run counters record actual usage and elapsed time. Limits from policy,
-Agent Definition, and Profile compose with the most restrictive value winning;
-exceeding a limit signals `run-limit-exceeded` and finalizes with `:failed`
-(`:limit-exceeded`) except deadline expiry, which finalizes with `:timed-out`.
+Run limits, counters, governance precedence, and terminal outcome mapping are
+owned by RFC-0009. The default Agent Loop reads effective limits through the
+Run/Agent Definition context, checks them at step boundaries/safe points, and
+reports usage/step outcomes through the RFC-0009 Agent Loop contract; it MUST
+NOT maintain or mutate duplicate authoritative Run counters/state.
 
-Parent and child Runs have independently enforced budgets; a child budget is
-bounded by the remaining parent budget when aggregate enforcement applies.
-Every termination records a typed reason (`:completed`, `:cancelled`,
-`:timed-out`, `:limit-exceeded`, `:context-limit`, `:error`, `:waiting`,
-`:handoff`, etc.) and is persisted with the Run result and event.
+The loop returns a termination/continuation decision for Run Manager:
+
+- accepted final response -> `:completed` candidate;
+- Run cancellation -> `:cancelled`;
+- deadline expiry -> `:timed-out`;
+- turn/step/model/tool/token/cost/output/child limit violation ->
+  `:failed` with `:limit-exceeded`;
+- context-window/impossible assembly failure -> `:failed` with
+  `:context-limit` unless bounded compaction resolves it;
+- handoff/suspension/approval/external signal -> `:waiting` or handoff decision;
+- unrecoverable loop/model/tool error -> `:failed`.
+
+The loop records its termination reason and context/usage metadata; Run Manager
+performs the state transition, persists the result/event, and finalizes the
+Scope per RFC-0009. Parent/child budget boundaries and aggregate enforcement are
+defined by RFC-0009/RFC-0011.
 
 ---
 
-# 18. Interruption, Pause, and Resume
+# 18. Agent Loop Cancellation and Suspension Handling
 
-Execution uses the kernel cancellation signal and Fibers (RFC-0002/0003):
-Run cancellation sets its Context signal, propagates to child Fibers/Runs/
-Scopes, and is thread-safe and idempotent; cancellation handlers run at most
-once. Cancellation is cooperative and checked at safe points:
+Run cancellation/suspend/resume transitions, cancellation signals, deadlines,
+and Run state ownership are defined by RFC-0009 and kernel cancellation/Fiber
+contracts (RFC-0002/RFC-0003). This section defines how the default Agent Loop
+cooperates with them.
 
-- before context assembly, model invocation, and stream consumption;
-- before tool authorization, tool invocation, and after tool completion;
-- before handoff and before checkpoint commit.
+The loop checks cancellation/deadline/suspension at safe points: before context
+assembly, model invocation, stream consumption, tool authorization/invocation,
+response processing, handoff, and checkpoint commit. On cancellation it stops
+issuing new Effects, cancels active model streams, propagates cancellation to
+child Fibers/Effects/Scopes, marks partial output incomplete, records the
+interruption, and returns control to Run Manager. It MUST NOT call external
+side effects directly or prevent Run finalization.
 
-A non-idempotent external side effect is not abandoned without the Tool/Effect
-cancellation contract. Pause/suspend is cooperative: Run transitions to
-`:waiting` (for example `:operator-suspended`), active streams are closed or
-safely suspended, in-flight tool operations are resolved or recorded, a
-checkpoint/result is persisted, and the agent loop stops at a safe boundary.
-Arbitrary Lisp thread termination is prohibited.
-
-Resume transitions the Run back to `:running` only after loading the latest
-valid checkpoint, validating definition/composition compatibility and
-authorization, restoring budget/deadline/cancellation state, and rebuilding
-the required Context Snapshot. Resume MUST NOT blindly repeat an uncertain
-external side effect.
+On suspension/wait (approval, external signal, timer, operator suspension), the
+loop resolves or safely pauses the current operation, records any in-flight
+operation/stream state, returns a waiting decision to Run Manager, and does not
+start a new step. After RFC-0009 resumes the Run, the loop rebuilds the Context
+Snapshot, validates the Agent Definition/composition and authorization state,
+and restores effective limits/cancellation state before continuing. Resume MUST
+NOT blindly repeat an uncertain external side effect.
 
 ---
 
 # 19. Checkpointing and Recovery
 
-Checkpointing is coordinated with persistence/recovery (RFC-0015/RFC-0028) and
-records enough state to reconstruct a safe Run boundary. The runtime keeps
-these concepts distinct:
+Run identity/finalization and Run state/result persistence are owned by
+RFC-0009; durable checkpoint/undo/recovery semantics and storage are owned by
+RFC-0015/RFC-0028. This RFC defines the Agent Runtime records and boundaries
+they consume:
 
-- **Event Journal/Outbox**: durable record of what happened.
-- **Execution Checkpoint**: latest reconstructable Run/loop/step state.
-- **Session History**: conversation/domain messages.
-- **Context Snapshot**: exact model input referenced by a request.
-- **External Side Effect Record**: prepared/authorized/running/succeeded/
-  failed/cancelled/unknown operation state.
+- **Agent Definition/version snapshot** captured by each Run.
+- **Context Snapshot** referenced by model requests (exact input/provenance).
+- **Loop/step state** (step sequence, pending tool/model calls, budget/counters
+  reference, last response reference).
+- **External Side Effect Record** (prepared/authorized/running/succeeded/
+  failed/cancelled/unknown) for model/tool operations.
+- **Session history/messages** and checkpoint references owned by Session/
+  persistence domains.
 
-Checkpoints reference Run/agent definition version, Context Snapshot id, loop
-and step state, budget/deadline state, pending operations, and sequence number;
+Checkpoints record Run identity/definition version, Context Snapshot id, loop/
+step state, effective limits/deadline state, pending operations, and sequence;
 they are stored through persistence services, never Lisp object identity.
 Checkpoint boundaries include Run initialization, completed model response,
 committed tool results, before/after handoff, before long waits, and before
-terminal finalization.
+finalization.
 
-Recovery loads valid Run/agent/session/workspace/task state, validates the
-definition/composition, reconciles pending/unknown operations, reconstructs
-Context and budget/deadline/cancellation, revalidates authorization and
-governance, and resumes from a safe boundary as a new execution attempt/Run
-where required. Recovery is idempotent. An operation in `:unknown` state MUST
-NOT be automatically rerun; it is reconciled or requires explicit policy
-intervention. In-flight model requests distinguish not-submitted, submitted,
-response-received/persisted, and completion-uncertain; potentially billable
-requests are not automatically repeated without explicit retry policy.
+Recovery loads valid Run/Agent/Session/Workspace/Task state, validates
+definition/composition compatibility and authorization/governance, reconciles
+pending/unknown operations, reconstructs model Context and limits/deadline/
+cancellation, and resumes from a safe boundary as a new execution attempt/Run
+when required. Recovery is idempotent. Operations in `:unknown` state MUST NOT
+be automatically rerun; potentially billable in-flight model requests are not
+automatically repeated without explicit retry policy.
 
 ---
 
-# 20. Execution Journal and Events
+# 20. Agent, Context, and Orchestration Events
 
-Runtime events use RFC-0004 event catalog contracts and the standard immutable
-envelope (id, type, version, source, timestamp, correlation id, optional
-causation id, payload). Event types are registered with schemas; payloads are
-validated before publication. Representative Run/agent events include:
+Run lifecycle events (`:run/created`, `:run/queued`, `:run/started`,
+`:run/step-started`, `:run/step-completed`, `:run/waiting`, `:run/resumed`,
+`:run/finalizing`, `:run/completed`, `:run/failed`, `:run/cancelled`,
+`:run/timed-out`) and Run event ownership are defined by RFC-0009 §12. This RFC
+does not redefine them.
 
-```text
-:run/created :run/queued :run/started :run/step-started :run/step-completed
-:run/waiting :run/resumed :run/finalizing :run/completed :run/failed
-:run/cancelled :run/timed-out
-:model/request-started :model/request-completed :model/request-failed
-:model/stream-started :model/stream-completed :model/stream-cancelled
-:tool/started :tool/completed :tool/failed :tool/approval-required
-:agent/handoff-requested :agent/handoff-accepted :agent/handoff-completed
-:agent/handoff-failed
-```
+Agent Runtime publishes typed events through the RFC-0004 Event System and
+registered event catalog for its own domains, including:
 
-Kernel event delivery is process-local, best-effort, non-persistent, may
-duplicate async/retry delivery, and guarantees no global ordering. Domain/
-Run state transitions commit atomically with durable aggregate events through
-`:event-store`/outbox when persistence is configured; the kernel event is
-emitted after commit. Event publication failure is reported but does not reopen
-terminal Runs or corrupt state. A durable journal is append-only through the
-persistence service; sequence numbers are monotonic within the relevant Run/
-aggregate stream.
+- Model invocation/stream events: `:model/request-started`,
+  `:model/request-completed`, `:model/request-failed`,
+  `:model/stream-started`, `:model/stream-completed`,
+  `:model/stream-cancelled`.
+- Tool orchestration events: `:tool/started`, `:tool/completed`, `:tool/failed`,
+  `:tool/approval-required` (Tool Runtime may also emit backend events).
+- Context events: `:context/assembled`, `:context/compacted`,
+  `:context/source-failed`, `:context/snapshot-created`.
+- Handoff events: `:agent/handoff-requested`, `:agent/handoff-accepted`,
+  `:agent/handoff-completed`, `:agent/handoff-failed`.
+- Agent definition events: `:agent/definition-registered`,
+  `:agent/definition-version-registered`.
+
+Every event uses the RFC-0004 envelope (id, type, version, source, timestamp,
+correlation id, optional causation id, validated payload) with Run/Agent/Step/
+Context correlation metadata. Kernel delivery is process-local best-effort and
+non-persistent; durable audit/outbox records use persistence/event-store
+services when required. Events MUST NOT expose unredacted prompts/credentials/
+tool results; sensitive fields follow data-protection policies.
 
 ---
 
@@ -735,65 +741,78 @@ injecting every available memory. Retrieved memory carries provenance, trust,
 retention, and namespace metadata; it enters context as untrusted segments and
 cannot override system/developer instructions or grant permissions. Memory
 configuration includes retrieval strategy, maximum items/tokens, allowed
-namespaces, recency/relevance thresholds, and trust classification.
+namespaces, recency/relevance thresholds, and trust classification. Memory
+operations invoked during a Run remain bound to the Run Context/Scope and obey
+RFC-0009 limits/cancellation.
 
 ---
 
 # 22. Middleware and Lifecycle Hooks
 
-Middleware/hooks extend explicit loop or Run boundaries through registered
-versioned contracts and the guarded Effect/event system; they are not an
-uncontrolled dynamic hook list. Representative points include Run start/step/
-finalize, context assembly, model request/response, tool authorization/
-execution, handoff, and error handling.
+Middleware/hooks extend explicit Agent Loop orchestration boundaries through
+registered versioned contracts and the guarded Effect/event system; they are
+not an uncontrolled dynamic hook list. Representative points include loop
+step/context assembly/model request-response, tool-call orchestration, handoff,
+and error handling.
 
 Middleware declares identity, owner plugin, priority, and execution
 requirements; ordering is deterministic, failures are isolated and observable
-according to policy, and middleware MUST NOT bypass budgets, authorization,
-approval, sandbox policy, or resource ownership. Hook execution runs within
-the applicable Context and Scope.
+according to policy, and middleware MUST NOT bypass Run/Effect budgets,
+authorization, approval, sandbox policy, or resource ownership. Hook execution
+runs within the applicable Run Context and Scope. Run lifecycle hooks/events
+belong to RFC-0009.
 
 ---
 
 # 23. Conditions and Restarts
 
-Runtime failures use typed Common Lisp conditions carrying Run/Context/agent/
-tool/step identity, reason, and relevant state/limit context. Condition
-families include invalid Run/Task/state transitions, missing services/effect
-handlers, context assembly/assembly-source/window errors, model invocation and
-stream errors, tool validation/authorization/execution errors, approval errors,
-invalid/expired handoffs, budget/deadline/cancellation, checkpoint/recovery,
-and policy/governance denials.
+Run conditions/restarts (invalid Run transition, Run not found, limit exceeded,
+cancelled/timed-out, already finalized, Run Manager unavailable, loop error,
+and `cancel-run`/`finalize-run`/`use-existing-run` restarts) are defined by
+RFC-0009 §13. This RFC adds typed conditions for its scope:
 
-Suggested restarts (conceptual) include `retry-model-call`,
+- Agent Definition/registry invalid, not found, duplicate/version conflict;
+- Context source/assembly/window/provenance/compaction failures;
+- Model invocation/stream/provider/routing failures (normalized RFC-0006
+  conditions);
+- Tool definition validation/authorization/approval/execution failures;
+- Handoff validation/acceptance/transfer/cancellation/cycle/depth failures;
+- Middleware/hook failures;
+- Checkpoint/recovery record/validation/reconciliation failures;
+- Policy/governance/authorization denials.
+
+Conditions carry Run/Agent/Context/Step/tool/handoff identity, reason, and
+relevant state/limit metadata. Suggested restarts include `retry-model-call`,
 `rebuild-context`, `use-fallback-model`, `retry-tool-call`,
-`skip-optional-context-source`, `cancel-run`, `finalize-run`,
-`pause-task`/`suspend-run`, and `use-existing-run`. Restarts MUST NOT bypass
-security authorization, tool approval, policy, budgets, or ownership rules;
-with no invoked restart, the typed condition propagates to the caller/supervisor.
+`skip-optional-context-source`, `cancel-handoff`, and `reconcile-operation`.
+Restarts MUST NOT bypass security authorization, tool approval, policy,
+budgets, or resource ownership; without an invoked restart the typed condition
+propagates to the caller/supervisor/loop boundary.
 
 ---
 
 # 24. Persistence Model
 
-Persistence is provided through `:persistence-service` and backend provider
-plugins (RFC-0015); Agent Runtime stores/reads versioned records through
-service/codec contracts and never depends on a concrete database or persists
-CLOS object identity directly.
+Run lifecycle state/results/lifecycle events persistence is owned by RFC-0009;
+Session/Workspace/Task/Artifact record ownership is RFC-0010; durable storage,
+transactions, outbox, codecs, and migrations are RFC-0015/RFC-0028. This RFC
+owns or defines logical records within that storage boundary:
 
-Logical records include Agent Definitions/versions, Runs, Run steps/results,
-attempts, Session/Workspace/Task references, Context Snapshots, checkpoints,
-handoff records, tool/effect operations, messages, and durable Run/domain
-events. IDs remain stable across recovery; message/event ordering is
-deterministic; checkpoints reference their Run/definition version; tool
-records preserve call ids; attempts and handoffs are distinguishable.
+- Agent Definition records/versions;
+- Context Snapshot/segment/provenance records;
+- default Agent Loop/step/request/response reference records;
+- handoff records and capability/context transfer decisions;
+- tool/model operation references and external side-effect records;
+- checkpoint references linking Run/Context/Loop/Operation state.
 
-State transitions and their durable aggregate event are committed atomically
-via repositories/outbox when persistence is enabled. External side effects
-cannot be assumed to participate in local transactions and use operation
-records/reconciliation. Domain record ownership is separated: Agent Runtime
-owns Run records, Session/Workspace/Task/Content domains own their aggregates,
-and plugins MUST NOT mutate records owned by another domain.
+Records are versioned DTOs/codecs stored through `:persistence-service`; CLOS
+objects and Lisp image identity are never persisted directly. IDs remain stable
+across recovery; message/event ordering is deterministic; checkpoints reference
+their Run/definition version; tool records preserve call ids; attempts and
+handoffs are distinguishable. Plugins MUST NOT mutate records owned by another
+domain. State transitions and durable aggregate events commit atomically via
+repositories/outbox when persistence is enabled; external side effects use
+operation records/reconciliation.
 
 ---
 
@@ -822,61 +841,56 @@ plugins remain trusted code.
 
 ---
 
-# 26. Concurrency, Fibers, and Scheduling
+# 26. Agent Loop Concurrency and Scoped Effects
 
-Concurrency uses the kernel Fiber/Supervisor/Cancellation abstraction
-(RFC-0002/0003) with the default implementation in `ailh-platform`. Every
-managed execution runs in an explicit Context and owns or shares a Scope
-according to resource ownership rules; parent-child Fibers propagate
-cancellation, report failures to the responsible supervisor, and carry
-execution metadata. Unbounded thread creation is prohibited; a bounded
-scheduler/worker pool coordinates Run queues, concurrency limits, priorities,
-backpressure, and deadline-aware dispatch.
+Run execution is started by RFC-0009 Run Manager in a managed Fiber supervised
+by the kernel supervisor. The default Agent Loop executes within that Run
+Context/Scope; it MUST NOT create unmanaged long-lived threads. Run queueing,
+concurrency limits, and scheduler policy belong to RFC-0009/RFC-0011.
 
-Resources acquired during execution register with the owning Scope and are
-released in deterministic reverse order under `unwind-protect`; cleanup is
-idempotent and failures are isolated/reported. Fiber execution is not a
-security boundary: untrusted or potentially dangerous tool/workload execution
-MUST use the isolated Execution Backend contract (RFC-0012/RFC-0030). Runtime
-state is explicit in Context/arguments/services, never hidden global dynamic
-state; asynchronous tasks explicitly hold their Context/Scopes so ownership
-and cancellation remain traceable.
+When policy permits parallel tool calls, the loop creates managed child Fibers
+inside the Run Scope or tool execution Scope according to the guarded Tool
+Executor contract, with deterministic result ordering and cancellation
+propagation. Every model/tool/context operation carries its Run/Step identity
+and uses explicit Context/Scope arguments; hidden global dynamic state is
+prohibited. Asynchronous operations explicitly hold their Context/Scope so
+ownership and cancellation remain traceable.
+
+Resources acquired during loop orchestration register with the owning Scope and
+are released in deterministic reverse order under `unwind-protect`; cleanup is
+idempotent and failures are isolated/reported. Fiber/thread isolation is not a
+security boundary; untrusted workloads use RFC-0012/RFC-0030 isolation.
 
 ---
 
 # 27. Public Runtime Interfaces
 
-All public access is through versioned service contracts resolved from the
-Context-bound Service Registry. Missing required services or unavailable
-handlers fail closed with typed conditions; consumers never construct concrete
-implementations or use arbitrary context keys.
+This RFC exposes only Agent Runtime/Context contracts; Run Manager/Agent Loop
+service contracts are defined by RFC-0009 §14 and resolved through the
+Context-bound Service Registry.
 
 ```lisp
-;; :agent-registry
+;; :agent-registry (see §10)
 (register-agent-definition registry definition context)
 (get-agent-definition registry agent-id &key version context)
 (list-agent-definitions registry &key context)
 
-;; :run-manager
-(create-run manager request context)
-(queue-run manager run-id context)
-(start-run manager run-id context)
-(suspend-run manager run-id &key reason context)
-(resume-run manager run-id context)
-(cancel-run manager run-id &key reason context)
-(finalize-run manager run-id outcome result &key reason context)
-(await-run manager run-id &key timeout context)
-
-;; :context-controller / :agent-loop
+;; :context-controller
+(context-controller-for-run controller run &key model budget context)
 (prepare-run-context controller run request context)
 (compact-run-context controller run &key reason budget context)
-(run-loop-step loop run context)
+(agent-context-project-tool-output controller run tool-call-id output context)
+(agent-context-observe-response controller run request response context)
+(agent-context-report controller run &key request context)
 ```
 
-Model invocation and tool execution are not direct runtime APIs: they are
-submitted as `:model/complete`, `:model/stream-open`, and `:tool/execute`
-Effects through the guarded pipeline. Lifecycle operations are idempotent where
-specified and return explicit results or signal typed runtime conditions.
+The default `:agent-loop` implementation registers through RFC-0009's Agent
+Loop contract. Model invocation and tool execution are not direct runtime APIs:
+they are submitted as `:model/complete`, `:model/stream-open`, and
+`:tool/execute` Effects through the guarded pipeline. Missing required
+`Available` services or unavailable handlers fail closed with typed conditions;
+consumers never construct concrete implementations or use arbitrary context
+keys.
 
 ---
 
@@ -906,7 +920,8 @@ side effects at macro-expansion time.
 ```
 
 `define-agent` expands into immutable Agent Definition metadata/registration;
-starting execution creates a Run through `:run-manager`. REPL helpers inspect
+starting execution creates a Run through RFC-0009 `:run-manager` APIs. Loop DSL
+and Agent Loop registration follow RFC-0009/RFC-0014. REPL helpers inspect
 Run/Context/events/checkpoints and perform suspend/resume/cancel through public
 services under the same lifecycle, authorization, and redaction rules as other
 callers. DSL expansion is deterministic, validates required arguments, exposes
@@ -916,29 +931,37 @@ expansion for debugging, and avoids hidden global state.
 
 # 29. Testing Requirements
 
-Focused tests MUST cover:
+Run state machine/Run Manager/lifecycle tests belong to RFC-0009; Task/Session/
+Workspace/Artifact lifecycle tests belong to RFC-0010. RFC-0007 focused tests
+MUST cover:
 
-- Run/Task/Session/Workspace/Artifact transitions, invalid transitions,
-  idempotency, optimistic version conflicts, and terminal immutability.
-- Kernel Context propagation, Scope resource ownership/cleanup, Fiber
-  parent-child cancellation/supervision, and guarded Effect pipeline behavior.
-- Agent Loop normal/multi-step/tool cycles, model/tool errors, budget/deadline/
-  cancellation, suspend/resume, handoff, and context-window exhaustion.
+- Agent Definition validation/versioning/registry and immutable snapshot
+  resolution at Run creation.
 - Context assembly determinism/order, source failure policy, snapshot
   immutability/reproducibility, token accounting, compaction, provenance, and
   untrusted-content handling.
-- Tool validation, authorization-before-invocation, approval, correlation,
-  duplicate-execution prevention, parallel policy, timeout/cancellation, and
-  uncertain-operation reconciliation.
+- Default Agent Loop orchestration over the RFC-0009 loop contract: normal/
+  multi-step/tool cycles, model/tool errors, response processing, budget/
+  deadline/cancellation/suspension decisions, handoff, and context-window
+  exhaustion.
+- Model gateway integration via `:model/complete`/`:model/stream-open` Effects
+  and normalized RFC-0006 responses/streams.
+- Tool-call orchestration via the guarded Tool Executor/`:tool/execute` Effect
+  pipeline, authorization/approval, correlation, duplicate-execution prevention,
+  parallel policy, timeout/cancellation, and uncertain-operation reconciliation.
 - Handoff types, capability/context transfer, deadline/budget propagation,
   circular-delegation prevention, and parent recovery after child failure.
-- Recovery from process restart/worker failure/interrupted stream or tool call,
-  checkpoint corruption, definition version mismatch, and duplicate recovery.
-- Event envelope/schema validation, sync/async dispatch failure isolation,
-  service resolution via registry, and no-bypass Effect/Context guardrails.
+- Recovery integration: interrupted stream/tool call, checkpoint corruption,
+  definition version mismatch, duplicate recovery, and no automatic replay of
+  unknown side effects.
+- Agent/context/tool/handoff/model event envelope/schema validation and failure
+  isolation; service resolution via registry; no-bypass Effect/Context
+  guardrails.
 
-Tests are deterministic/offline by default, use local fixtures/loopback, clean up
-temporary resources/processes, and restore dynamic/global state.
+Tests are deterministic/offline by default, use local fixtures/loopback, clean
+up temporary resources/processes, and restore dynamic/global state. RFC-0007
+tests MUST include integration checks against RFC-0009 Run Manager/lifecycle
+contracts.
 
 ---
 
@@ -947,19 +970,18 @@ temporary resources/processes, and restore dynamic/global state.
 RFC-0007 is implemented when:
 
 - [ ] Agent Definitions are immutable versioned records registered via `:agent-registry`.
-- [ ] Run lifecycle is owned exclusively by `:run-manager` (RFC-0009).
-- [ ] Every Run executes within an explicit kernel Context, Scope, and cancellation relationship.
-- [ ] Agent Loop is explicit, bounded, replaceable, and does not manage Run state directly.
-- [ ] Context assembly is deterministic and produces immutable snapshots with provenance.
-- [ ] Context window/budget/compaction and untrusted-data handling are enforced.
+- [ ] RFC-0009 Run lifecycle/manager ownership is consumed without duplicating Run state or APIs in RFC-0007.
+- [ ] Context assembly is deterministic and produces immutable snapshots with provenance and untrusted-data marking.
+- [ ] Context window/budget/compaction and required/optional source failure policies are enforced.
+- [ ] Default Agent Loop implements the RFC-0009 Agent Loop contract and never mutates Run state directly.
 - [ ] Model calls go through `:model/complete`/`:model/stream-open` Effects and RFC-0006 contracts.
 - [ ] Every tool call passes the centralized guarded Tool Executor/`:tool/execute` Effect pipeline.
-- [ ] Handoff/delegation creates child Runs with explicit Context/Scope/capability/budget boundaries.
-- [ ] Cancellation, pause/resume, deadlines, limits, and supervision are cooperative and observable.
-- [ ] Checkpoints/recovery integrate with persistence/outbox and never repeat unknown side effects.
-- [ ] Typed events are emitted through the event catalog with correlation/causation and durable commits where required.
+- [ ] Handoff/delegation creates child Runs with explicit Context/Scope/capability/budget boundaries through RFC-0009 Run Manager.
+- [ ] Loop cancellation/suspension/deadline/limit handling is cooperative and reports decisions/usage to RFC-0009 Run Manager.
+- [ ] Checkpoint/recovery records integrate with persistence/outbox and never repeat unknown side effects.
+- [ ] Typed Agent/Context/Model/Tool/Handoff events are emitted through the event catalog with correlation/causation metadata.
 - [ ] Services resolve through the bound Service Registry; arbitrary context-key DI is absent.
-- [ ] Tests cover lifecycle, loop, context, model/tool boundaries, handoff, and recovery.
+- [ ] Tests cover Agent Definitions, context, default loop orchestration, model/tool boundaries, handoff, recovery, and RFC-0009 integration.
 
 ---
 
@@ -967,72 +989,87 @@ RFC-0007 is implemented when:
 
 Implementation status and the active task sequence are tracked in
 [docs/roadmap.md](../roadmap.md) and
-[phase-2-contracts.md](../phase-2-contracts.md). Agent Runtime work proceeds
-after kernel/plugin/service/composition contracts (RFC-0002–RFC-0005):
+[phase-2-contracts.md](../phase-2-contracts.md). Dependency order is explicit:
 
-1. Protocol and domain contracts: `ailh-agent-protocol`, `ailh-context`,
-   Session/Workspace/Task/Artifact services.
-2. Run Manager and Agent Loop default implementation over kernel Context/Scope/
-   Fiber/Effect contracts.
-3. Context controller/snapshots/budgets/compaction and model gateway Effects.
-4. Guarded tool execution, approvals, handoff/delegation, and budgets.
-5. Persistence/outbox checkpoints, recovery, and observability events.
+1. Kernel/plugin/service/composition contracts (RFC-0002–RFC-0005).
+2. RFC-0009 execution substrate: Run model, Run Manager, canonical lifecycle,
+   Agent Loop service contract, Run Context/Scope/limits/events/finalization.
+3. RFC-0007 Agent Runtime/Context: Agent Definition/registry, Context
+   controller/snapshots/budgets/compaction, default Agent Loop orchestration.
+4. Domain boundaries (RFC-0010) and model/tool Effect integration
+   (RFC-0006/RFC-0022).
+5. Handoff/delegation, middleware, persistence/outbox checkpoints, recovery,
+   and observability.
 6. Hardening: failure injection, concurrency, isolation boundaries, and
    architecture guards.
 
-Each phase completes only when its RFC acceptance criteria and tests pass.
+RFC-0007 implementation MUST NOT begin its Run lifecycle pieces independently;
+it consumes RFC-0009 contracts. Each phase completes only when its RFC
+acceptance criteria and tests pass.
 
 ---
 
 # 32. Architectural Decision Records
 
-- **ADR-001:** Agent Definition, Run, Task, Session, Workspace, and Artifact are
-  distinct entities with separate owners and lifecycles.
-- **ADR-002:** `:run-manager` is the sole Run lifecycle authority; Agent Loop is
-  an explicit, bounded, replaceable service that reports steps rather than
-  owning Run state.
+- **ADR-001:** Agent Definition (RFC-0007), Run/Run lifecycle (RFC-0009), Task/
+  Session/Workspace/Artifact (RFC-0010), and kernel Context/Scope (RFC-0002/0003)
+  are distinct entities with explicit owners.
+- **ADR-002:** RFC-0009 `:run-manager` is the sole Run lifecycle authority;
+  RFC-0009 defines the Agent Loop service contract; RFC-0007 defines the default
+  loop orchestration behavior and never mutates Run state directly.
 - **ADR-003:** Every model invocation uses an immutable Context Snapshot with
-  explicit provenance; kernel Context is separate from model prompt context.
+  explicit provenance; kernel Run Context is separate from model prompt context.
 - **ADR-004:** Agent Runtime consumes versioned services and guarded Effects;
   model/tool/provider/persistence implementations remain replaceable plugins.
-- **ADR-005:** Interruption uses kernel cooperative cancellation signals and
-  supervised Fibers at safe points, never arbitrary thread termination.
+- **ADR-005:** Interruption uses RFC-0009 Run lifecycle plus kernel cooperative
+  cancellation signals and supervised Fibers at safe points, never arbitrary
+  thread termination.
 - **ADR-006:** Recovery resumes from durable checkpoints/records as a new
   execution attempt and revalidates authorization/composition.
-- **ADR-007:** Handoff creates explicit child Runs/Tasks with Context/Scope,
-  budgets, and explicit capability/context transfer.
+- **ADR-007:** Handoff creates explicit child Runs/Tasks through RFC-0009 Run
+  Manager with Context/Scope, budgets, and explicit capability/context transfer.
 
 ---
 
 # 33. Related RFCs
 
-The canonical RFC index is [docs/rfcs/README.md](README.md). This RFC relies on
+The canonical RFC index is [docs/rfcs/README.md](README.md). This RFC builds on
 RFC-0002–RFC-0005 for kernel, plugin, service/event, and composition contracts;
-RFC-0006 for model gateway; RFC-0008 for plugin packaging/lifecycle;
-RFC-0009 for Run lifecycle; RFC-0010 for Session/Workspace/Task/Artifact;
-RFC-0012/RFC-0030 for execution/isolation; RFC-0015/RFC-0028 for persistence/
-recovery; RFC-0021/RFC-0022 for workflow/tools/skills integration. Where older
-text conflicts with a dedicated RFC, the dedicated RFC governs.
+RFC-0006 for model gateway; RFC-0008 for plugin packaging/lifecycle; and
+**RFC-0009 for Run identity, Run Manager, Run lifecycle, Agent Loop service
+contract, Run Context/Scope binding, execution limits, Run events, and
+finalization**. RFC-0010 owns Session/Workspace/Task/Artifact domains;
+RFC-0011 owns multi-Agent orchestration; RFC-0012/RFC-0030 own execution/
+isolation; RFC-0015/RFC-0028 own persistence/recovery; RFC-0021/RFC-0022 own
+workflow/tools/skills integration; RFC-0014 owns the DSL.
+
+RFC-0009 is the lower execution contract and MUST NOT depend on RFC-0007.
+RFC-0007 consumes RFC-0009 without redefining its Run lifecycle/manager/event/
+condition contracts. Where older text conflicts with a dedicated RFC, the
+dedicated RFC governs.
 
 ---
 
 # 34. Final Design Principle
 
-The Agent Runtime is the execution control plane of AILisp Harness, composed as
-built-in core plugins over kernel contracts and versioned services.
+The Agent Runtime is the Agent-level orchestration and context layer of AILisp
+Harness, composed as built-in core plugins over kernel contracts, RFC-0009 Run
+execution contracts, and versioned services.
 
-1. Agent Definitions and Runs are immutable records with distinct owners;
-   Run lifecycle belongs to `:run-manager`.
-2. Agent Loop is explicit, bounded, replaceable, observable, and interruptible.
-3. Kernel Context, Scope, Fiber, and guarded Effect boundaries own identity,
-   resources, cancellation, and external side effects.
-4. Context Assembly is deterministic and produces immutable snapshots with
+1. Agent Definitions (RFC-0007), Run/Run lifecycle (RFC-0009), Task/domains
+   (RFC-0010), and kernel Context/Scope (RFC-0002/0003) have distinct owners.
+2. RFC-0009 owns the Run lifecycle, Run Manager, Agent Loop service contract,
+   Run events/conditions, limits, and finalization.
+3. RFC-0007 owns Agent Definition/registry, Context Management, default Agent
+   Loop orchestration, model/tool response handling, handoff, and middleware.
+4. Agent Loop is explicit, bounded, replaceable, observable, and interruptible.
+5. Context Assembly is deterministic and produces immutable snapshots with
    provenance and untrusted-data marking.
-5. Model and tool operations cross service/Effect contracts; providers and
+6. Model and tool operations cross service/Effect contracts; providers and
    execution backends remain replaceable plugins.
-6. Handoff creates explicit child Runs with scoped Context, capabilities,
-   budgets, and cancellation propagation.
-7. Recovery resumes from durable safe boundaries and never repeats uncertain
+7. Handoff creates explicit child Runs through RFC-0009 with scoped Context,
+   capabilities, budgets, and cancellation propagation.
+8. Recovery resumes from durable safe boundaries and never repeats uncertain
    side effects automatically.
 
 The Agent Runtime MUST remain independent of provider protocols, tool
