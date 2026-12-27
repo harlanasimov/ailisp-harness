@@ -226,12 +226,14 @@ explicit `:plane`, `:session-backend`, and `:context` collaborators.
    resources and published services (`:healthy` otherwise `:degraded`).
    Emit structured start/stop diagnostics with plugin/service/provider
    identity, never credentials or raw provider payloads.
-6. **Service contracts and boundaries.** Update
-   [`docs/service-contracts.sexp`](service-contracts.sexp) and
-   [Service Contract Inventory](service-contract-inventory.md) when activating
-   or changing a contract. Consumers must depend on interface systems only and
-   must not import concrete implementation systems; run
-   `./scripts/check-all-plugin-boundaries.sh`.
+6. **Service contracts and boundaries.** Update the canonical service contract
+   catalog in `src/boot/service-contract-catalog*.lisp` (and
+   [Service Contract Inventory](service-contract-inventory.md)) when activating
+   or changing a contract, then regenerate with
+   `./scripts/contract-matrix.sh --write`. Do not hand-edit the generated
+   [`docs/service-contracts.sexp`](service-contracts.sexp). Consumers must depend
+   on interface systems only and must not import concrete implementation
+   systems; run `./scripts/check-all-plugin-boundaries.sh`.
 7. **Tests.** Add focused tests in `t/plugins/` (and register them in
    `ailh-tests.asd`/`t/suite.lisp`) covering config validation, service
    publication, context bindings, health/diagnostics, shutdown cleanup, profile

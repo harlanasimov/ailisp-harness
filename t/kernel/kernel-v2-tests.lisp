@@ -702,7 +702,7 @@
             (dispatch-event
              registry
              (make-runtime-event :alias)
-             :mode :waterfall
+             :mode :cascade
              :continuation (lambda ()
                              (setf terminal-called-p t)
                              "base"))))))

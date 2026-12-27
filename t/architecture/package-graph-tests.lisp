@@ -411,3 +411,24 @@
       (is (not (member forbidden dependencies :test #'string=))
           "security imports concrete domain/application package ~A"
           forbidden))))
+
+(defparameter *r0-foundation-packages*
+  '("ailh-config" "ailh-definition-registry" "ailh-event-catalog"
+    "ailh-ir" "ailh-json" "ailh-telemetry" "ailh-transport"))
+
+(test r0-target-module-map-covers-active-production-packages
+  (let* ((root (asdf:system-source-directory "ailh"))
+         (graph (%package-graph-from-root root))
+         (packages (mapcar #'car graph))
+         (architecture (uiop:read-file-string
+                        (merge-pathnames "docs/architecture.md" root))))
+    (dolist (package packages)
+      (is (or (search (format nil "| `~A` |" package) architecture)
+              (and (member package *r0-foundation-packages* :test #'string=)
+                   (search "| `ailh-foundation` | L1 | Retain |"
+                           architecture)))
+          "active production package ~A has no frozen R0 disposition" package))
+    (dolist (retired '("ailh-runtime" "ailh-agent" "ailh-agent-lifecycle"))
+      (is (search (format nil "`~A`" retired) architecture)
+          "retired/renamed package ~A must remain documented in R0 map"
+          retired))))

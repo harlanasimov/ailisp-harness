@@ -1,7 +1,9 @@
 # Generated Contract and Event Matrix
 
-This document is generated from `docs/service-contracts.sexp`,
-the built-in core plugin catalog, and registered `ailh-event-catalog` descriptors.
+This document is generated from the canonical service contract source
+catalog (`src/boot/service-contract-catalog*.lisp`), the built-in core
+plugin catalog, and registered `ailh-event-catalog` descriptors.
+The generated machine-readable inventory is `docs/service-contracts.sexp`.
 Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 
 ## 1. Summary

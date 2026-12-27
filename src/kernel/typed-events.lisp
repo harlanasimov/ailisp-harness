@@ -1,10 +1,9 @@
 (in-package #:ailh-kernel)
 
-(defparameter +event-dispatch-modes+ '(:emit :waterfall :cascade :parallel :serial :bail)
+(defparameter +event-dispatch-modes+ '(:emit :cascade :parallel :serial :bail)
   "Closed set of typed event dispatch modes.
 
-:WATERFALL is retained as a Cordis-compatible alias for :CASCADE; both use
-next-continuation middleware semantics.")
+:CASCADE uses next-continuation middleware semantics.")
 
 (defun event-dispatch-mode-p (mode)
   "Return true when MODE is a supported kernel event dispatch mode."
@@ -418,7 +417,6 @@ them. The outermost return value becomes EVENT-CONTEXT-VALUE."
 
 Modes:
 - :EMIT invokes all eligible listeners; errors are isolated/recorded.
-- :WATERFALL is a Cordis-compatible alias for :CASCADE.
 - :CASCADE invokes listeners outermost-first as (HANDLER CONTEXT NEXT). NEXT
   invokes the remaining chain and finally CONTINUATION (default: return the
   current context value); omitting NEXT short-circuits the chain. The outermost
@@ -466,7 +464,7 @@ Modes:
       (cond
         ((eq mode :parallel)
          (%dispatch-parallel listeners context))
-        ((member mode '(:waterfall :cascade) :test #'eq)
+        ((eq mode :cascade)
          (%dispatch-cascade listeners context effective-continuation))
         (t
          (%dispatch-sequential listeners context)))

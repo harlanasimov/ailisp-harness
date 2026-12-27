@@ -104,6 +104,10 @@ not diverge or leak scoped state.
 
 ## D13 — Unify reversible registration under kernel effect fibers
 
+(Pre-R0 API terminology: the cleanup-ownership mechanism called "effect fiber"
+here is renamed `resource-owner`/`scope-resource` by D32; execution `fiber` is
+reserved for RFC-0002 concurrency.)
+
 Reversible registrations attach to kernel effect fibers owned by plugin,
 scope, or transaction boundaries. Registrations for services, events, tools,
 permissions, providers, prompts, skills, and scopes share one ownership and
@@ -260,3 +264,66 @@ boundaries; untrusted code requires OS-level isolation, tenant isolation covers
 persistent storage and integrations, production disables unrestricted runtime
 mutation by default, and incident recovery follows RFC-0026/RFC-0028 without
 restoring revoked credentials or permissions.
+
+## D31 — Freeze a compatibility-free target module map
+
+The RFC-0002–RFC-0030 refactor has no compatibility or migration burden: no
+external system or user depends on AILisp Harness. The target ASDF module map
+is frozen in `docs/architecture.md` (R0 table): retain `ailh-platform`,
+`ailh-kernel`, `ailh-foundation`, and the existing capability/protocol/host
+modules unless explicitly merged; rename `ailh-agent` and merge
+`ailh-agent-lifecycle` into `ailh-agent-runtime`; delete `ailh-runtime` by
+folding composition into `ailh-boot`/`ailh-services`; narrow `ailh-management`
+to plugin store/management/health; add the RFC-owned modules `ailh-workspace`,
+`ailh-task`, `ailh-recovery`, `ailh-identity`, `ailh-governance`,
+`ailh-capability`, `ailh-isolation`, `ailh-memory`, `ailh-inference`,
+`ailh-image`, `ailh-change`, `ailh-dsl`, `ailh-operations`, `ailh-evaluation`,
+`ailh-devtools`, and `ailh-testing`. Target dependency directions are frozen in
+`docs/package-dependencies.md`: execution protocol depends on isolation
+contracts (not vice versa), session/content/task/workspace/persistence are
+domain base modules independent of agent/LLM/tool/orchestration, `ailh-task` is
+shared below workflow/orchestration, `ailh-security` never depends on
+identity/governance, `ailh-recovery` depends only on persistence/domain/security
+contracts (not image/operations), and host/boot modules remain capability-free
+while UI/devtools/testing consume public services/protocols only.
+
+## D32 — Freeze canonical runtime terminology
+
+R0 fixes one meaning per core term and requires qualified names where domains
+overlap. `effect`/`effect-handler`/`effect-pipeline` mean controlled kernel
+operations; reversible cleanup resources are `cleanup`/`scope-resource`, never
+`effect`. `fiber`/`fiber-supervisor`/`cancellation-token` mean execution
+concurrency and cancellation; existing `effect-fiber` cleanup ownership is
+renamed `resource-owner`/`scope-resource`. Runtime capabilities
+(`runtime-capability`), authorization grants (`auth-capability`), and skill
+bundles (`skill-bundle`) are distinct. `workspace` is a domain entity,
+`task` is an RFC-0010 entity consumed by both orchestration and workflow,
+`image` covers RFC-0016/0025 in `ailh-image`, `isolation-*` belongs to
+`ailh-isolation` while `execution-backend` remains in `ailh-execution-core`,
+and `checkpoint`/`undo-record`/`recovery-plan` are distinct under
+`ailh-persistence`/`ailh-recovery`.
+
+## D33 — Generate service contract artifacts from one source catalog
+
+`docs/service-contracts.sexp` is no longer a hand-maintained source of truth.
+The canonical data lives in the compiled source catalog
+`src/boot/service-contract-catalog-core.lisp`,
+`src/boot/service-contract-catalog-runtime.lisp`,
+`src/boot/service-contract-catalog-platform.lisp`, and
+`src/boot/service-contract-catalog.lisp` (plus built-in plugin descriptors and
+protected contracts). `ailh-boot:service-contract-inventory-data` exposes it,
+and `scripts/contract-matrix.lisp` generates `docs/service-contracts.sexp`,
+`docs/contract-matrix.md`, the generated inventory sections, orchestration
+export-map counters, and the package dependency baseline. `--check` fails on
+drift; contributors regenerate with `./scripts/contract-matrix.sh --write`.
+
+## D34 — Measure roadmap completion by RFC refactor acceptance
+
+`docs/roadmap.md` status values describe whether work has been refactored to
+the new RFC architecture and accepted, not whether a pre-refactor feature
+merely exists. `Refactored` means the RFC scope is implemented according to
+the target module map/naming/dependency rules and its acceptance tests pass;
+`Partial` means some RFC scope is refactored and accepted; `Baseline` means only
+the pre-refactor implementation exists; `Planned` means no implementation yet.
+RFC and milestone statuses are reclassified against this definition as the
+refactor progresses.

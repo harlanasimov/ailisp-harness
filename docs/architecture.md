@@ -209,14 +209,98 @@ systems live in top-level `ailh-*.asd` files. Major source areas are:
 - `examples/`, `templates/new-module/`, `t/`, `docs/`, `scripts/`, `emacs/` —
   examples, scaffolding, tests, documentation, tooling, and Emacs interface.
 
+### Target refactor module map (R0)
+
+The RFC-0002–RFC-0030 refactor is compatibility-free: legacy APIs, formats,
+protocols, aliases, and migration paths are replaced rather than preserved.
+The table below freezes the target ASDF module map. The "R0 disposition"
+column defines how each pre-refactor module changes in the refactor. New
+modules are created only when their RFC phase starts.
+
+| System | Target layer | R0 disposition | Target owner / RFC | Notes |
+| --- | --- | --- | --- | --- |
+| `ailh-platform` | L0 | Retain | Kernel platform (RFC-0002) | OS/runtime adapters, threads, cancellation, clocks, locks, process/fs primitives |
+| `ailh-kernel` | L0 | Retain | Kernel (RFC-0002/0003/0004) | Context, Service Registry, Event Dispatcher, Fiber/Supervisor, Effect/Handler/Pipeline, Scope, Plugin Manager |
+| `ailh-foundation` | L1 | Retain | Shared contracts (RFC-0000/0001) | Multi-package bundle: `ailh-config`, `ailh-definition-registry`, `ailh-event-catalog`, `ailh-ir`, `ailh-json`, `ailh-telemetry`, `ailh-transport` |
+| `ailh-llm` | L2 | Retain | Model Gateway (RFC-0006) | Provider-neutral message IR, streaming, routing, middleware, token/cost |
+| `ailh-llm-providers` | L2 provider | Retain | Model providers (RFC-0006) | Concrete provider adapters; never imported by core capability packages |
+| `ailh-agent-protocol` | L2 protocol | Retain | Agent Run protocol (RFC-0007/0009) | Stable Run Manager / Agent Loop / delegation contracts |
+| `ailh-agent` | L2 | Rename, merge | Agent Runtime (RFC-0007/0009) | Rename to `ailh-agent-runtime`; merge `ailh-agent-lifecycle` into it |
+| `ailh-agent-lifecycle` | L2 | Merge, delete | Agent Runtime (RFC-0009) | Merge definitions/instances/runs/manager/scheduler into `ailh-agent-runtime` |
+| `ailh-agent-codec` | L2 | Retain | Session/agent codecs (RFC-0009/0015) | Event and session codec contracts remain independent from runtime implementation |
+| `ailh-context` | L2 | Retain | Context management (RFC-0007) | Prompt sections, budgets, compaction/spill, workspace instructions |
+| `ailh-context-bridge` | L2 | Retain | Context governor (RFC-0007) | Session/event specializations and context controller plugin |
+| `ailh-session` | L2 | Retain (decouple) | Session domain (RFC-0010) | Remove `ailh-agent`/`ailh-llm` dependencies; Session is independent of Run state |
+| `ailh-content` | L2 | Retain | Artifact/Content domain (RFC-0010) | Owns content/artifact identity, stores, spill, and attachment contracts; remove `ailh-llm` dependency |
+| `ailh-workspace` | L2 | New | Workspace domain (RFC-0010) | Separate module for Workspace identity, ownership, resources, and lifecycle |
+| `ailh-task` | L2 | New | Task domain (RFC-0010) | Task entity/dependencies/completion criteria; orchestration and workflow consume it |
+| `ailh-persistence` | L2 | Retain | Persistence (RFC-0015) | State/event/checkpoint/definition stores, outbox/inbox, leases, idempotency |
+| `ailh-recovery` | L2 | New | Execution recovery (RFC-0028) | Undo/compensation, recovery plans/operations, execution journal coordination |
+| `ailh-security` | L2 | Retain (narrow) | Authorization core (RFC-0012/0023/0024) | Authorization, policy decision, capability lifecycle, approval/audit hooks; never imports `ailh-identity` or `ailh-governance` |
+| `ailh-identity` | L2 | New | Identity/trust (RFC-0023) | Identity/principal registry, authentication/credential providers, tenant/trust/delegation adapters |
+| `ailh-governance` | L2 | New | Governance (RFC-0024) | Risk classification, behavior boundaries, policy lifecycle, oversight, emergency control |
+| `ailh-capability` | L2 | New | Runtime capability (RFC-0029) | Capability contracts, discovery/resolution, composition plans; distinct from `auth-capability` |
+| `ailh-isolation` | L2 | New | Runtime isolation (RFC-0030) | Isolation levels 0–4, trust profiles, OS sandbox/process/container/VM providers |
+| `ailh-execution-core` | L2 | Retain | Execution protocol (RFC-0012) | Execution service/backends/profiles/quotas; depends on `ailh-isolation` contracts |
+| `ailh-execution-adapters` | L2 provider | Retain (decouple) | Execution backends (RFC-0012) | Terminal/browser/computer/worktree/local backends; target must not depend on `ailh-tools` |
+| `ailh-tools` | L2 | Retain | Tool pipeline (RFC-0012/0022) | Tool registry/executor/guarded pipeline; all invocations route through Effect pipeline |
+| `ailh-builtins` | L2 | Retain | Built-in tools (RFC-0022) | Filesystem/search/shell/web/interaction tools |
+| `ailh-integrations` | L2 | Retain | MCP/LSP (RFC-0022) | Protocol-backed integrations and scoped contributions |
+| `ailh-orchestration` | L2 | Retain | Orchestration (RFC-0011) | Task scheduling/coordination; consumes `ailh-task`; no dependency on `ailh-workflow` |
+| `ailh-orchestration-runtime-protocol` | L2 protocol | Retain | Orchestration protocol | Stable service interface for host/application consumers |
+| `ailh-orchestration-runtime` | L2 | Retain | Orchestration product runtime | Implements the orchestration runtime plugin and product tools |
+| `ailh-workflow` | L2 | Retain (decouple) | Workflow (RFC-0021) | Durable workflows/activities; consumes `ailh-task`; must not depend on `ailh-orchestration` |
+| `ailh-skills` | L2 | Retain | Skills (RFC-0022) | Skill definitions/catalog/selection; marketplace attaches through identity/governance/capability protocols |
+| `ailh-observability` | L2 | Retain | Observability (RFC-0017) | Telemetry bridges, provenance/cost hooks, OTLP export |
+| `ailh-memory` | L2 | New | Memory (RFC-0013) | Memory models, scopes/provenance, retrieval, knowledge graph, backend protocols |
+| `ailh-inference` | L2 | New | Recursive inference (RFC-0027) | RLM/RIR nodes, Context Environment, budgets, result composition, traces |
+| `ailh-image` | L3 | New | Lisp image/live programming (RFC-0016/0025) | Image lifecycle, definition management, controlled live programming, introspection |
+| `ailh-change` | L3 | New | Self-modification (RFC-0026) | Change/ChangeSet lifecycle, validation, deployment, recovery, audit |
+| `ailh-dsl` | L3 | New | Lisp-native DSL (RFC-0014) | Declarative macros, compile-time validation, definition versioning/activation |
+| `ailh-operations` | L3 | New | Deployment/operations/HA (RFC-0018) | Deployment/upgrade/backup/restore, supervision, worker registration, failover |
+| `ailh-evaluation` | L3 | New | Evaluation/quality (RFC-0017) | Datasets, evaluators, scoring, regression comparison, quality gates |
+| `ailh-boot` | L3 | Retain (expand) | Bootstrap host + composition (RFC-0002/0005) | Capability-free host; owns Profile/Bundle/Composition Manager and plugin-tree boot |
+| `ailh-management` | L3 | Retain (narrow) | Plugin management (RFC-0008) | Plugin store, install/update/health/reload; profile composition moves to `ailh-boot` |
+| `ailh-application` | L3 | Retain | Application services | Host-facing application services over public capability protocols |
+| `ailh-services` | L3 | Retain | Host composition/facade | Host-mode composition, service facades, mode entry points |
+| `ailh-protocols` | L3 | Retain | Wire/protocol adapters | Control wire/JSON-RPC 2.0/ACP/SDK protocol adapters |
+| `ailh-control` | L3 | Retain | Control plane | Control host/plane/client/transport/inspect/human commands |
+| `ailh-runtime` | L3 | Delete | Composition host (RFC-0005) | Fold service assembly into `ailh-boot`/`ailh-services`; no separate runtime module remains |
+| `ailh-cli` | L4 | Retain | CLI/TUI | Headless CLI/TUI through public services/protocols only |
+| `ailh-devtools` | L4 | New | Developer workbench (RFC-0019) | Workbench read models/commands, trace explorer, inspectors, consoles |
+| `ailh-testing` | L4 | New | Testing/simulation (RFC-0020) | Simulation DSL, deterministic fixtures, fault scenarios, contract suites |
+| `ailh-plugin-hello` | Reference | Retain | Reference plugin | External plugin example under the target plugin contract |
+| `ailh-product` | Product | Retain | Product entry system | Aggregates production systems; updated as modules are renamed/added |
+| `ailh-tests` | Test | Retain | Test system | Collects RFC conformance, architecture, and module tests |
+
+### Target concept naming (R0)
+
+These canonical names are frozen for the refactor. Qualified names are
+required whenever two domains use the same English word.
+
+| Domain | Canonical terms | Owner module | Disallowed / replaced meaning |
+| --- | --- | --- | --- |
+| Execution | `fiber`, `fiber-supervisor`, `cancellation-token` | `ailh-kernel`, `ailh-platform` | `effect-fiber` is a cleanup-ownership artifact, not an execution fiber; rename it to `resource-owner`/`scope-resource` |
+| Effects | `effect`, `effect-handler`, `effect-pipeline` | `ailh-kernel` | Do not use `effect` for reversible cleanup thunks; those are `cleanup`/`scope-resource` |
+| Capabilities | `auth-capability` (authorization grant), `runtime-capability` (declared runtime function), `skill-bundle` (packaged skill set) | `ailh-security`, `ailh-capability`, `ailh-skills` | Bare `capability` is forbidden across module boundaries; never conflate authorization grants with runtime or skill capabilities |
+| Workspace | `workspace` (domain entity), `workspace-root`/`workspace-directory`, `workspace-instructions` | `ailh-workspace`, filesystem/config, `ailh-context` | Do not call a filesystem path or prompt instruction document a "Workspace" |
+| Tasks | `task` (domain entity), `task-assignment` (scheduling), `workflow-activity` (workflow step) | `ailh-task`, `ailh-orchestration`, `ailh-workflow` | No duplicate Task models in orchestration/workflow; scheduling and durable execution are separate from the Task entity |
+| Images | `image`, `image-metadata`, `image-manifest`, `image-compatibility` | `ailh-image` | One image module covers RFC-0016 and RFC-0025; deployment outputs are `image-artifact` in `ailh-operations`, not `image` |
+| Isolation | `isolation-level` (0–4), `isolation-profile`, `isolation-provider` | `ailh-isolation` | `execution-backend` remains in `ailh-execution-core`; Lisp packages, symbols, lexical scope, and dynamic bindings are never isolation boundaries |
+| Recovery | `checkpoint` (durable captured state), `undo-record`/`compensation`, `recovery-plan`/`recovery-operation`, `execution-journal` | `ailh-persistence` (storage), `ailh-recovery` (policy/operations) | Do not treat checkpoint, undo, and recovery as synonyms; runtime-change recovery belongs to `ailh-change` |
+| Execution runs | `run`, `run-manager`, `execution-step`, `model-invocation`, `tool-invocation` | `ailh-agent-runtime` | Run is one bounded Agent execution; Session and Task are distinct domain entities |
+| Context/services | `context` (execution environment), `service-registry`, `service-lifecycle` | `ailh-kernel` | Service lookup goes through the service registry; context is not an unrestricted key/value service locator and never grants authorization |
+
 ## 4. Contracts, extension seams, and module template
 
 ### Service contracts and protected services
 
 Versioned service contracts are defined by protocol/service-definition
 libraries and published by plugins through the kernel service registry. The
-authoritative inventory lives in [service-contract-inventory.md](service-contract-inventory.md)
-and [service-contracts.sexp](service-contracts.sexp). Core service IDs include
+canonical source data lives in `src/boot/service-contract-catalog*.lisp`; the
+inventory is documented in [service-contract-inventory.md](service-contract-inventory.md)
+and generated as [service-contracts.sexp](service-contracts.sexp) by
+`./scripts/contract-matrix.sh --write`. Core service IDs include
 context, content/attachment stores, security/approval/policy/audit, execution
 service/backends, tool registry/executor, model gateway/provider registry,
 agent registry/loop/manager, skills, workflow, orchestration scheduler/subagent
@@ -327,15 +411,15 @@ security boundaries.
 | RFC | Design surface | Current anchor / future owner |
 | --- | --- | --- |
 | RFC-0002 | Minimal kernel and runtime mechanisms (context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle) | `ailh-kernel`, `ailh-platform`, foundation contracts |
-| RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin lifecycle/effect fibers/scopes, `ailh-boot` activation transaction |
+| RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin lifecycle/scopes/controls, `ailh-boot` activation transaction; target names `resource-owner`/`cleanup` and Effect/Effect Handler/Effect Pipeline replace legacy `effect-fiber` |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog` |
-| RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot`, `ailh-config`, `ailh-management`, `ailh-runtime` |
-| RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`, `ailh-agent`, `ailh-agent-lifecycle` |
-| RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-orchestration`; future `ailh-workspace` |
+| RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; `ailh-runtime` is deleted |
+| RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
+| RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
 | RFC-0026 | Governed self-modification, validation pipeline, deployment, rollback/recovery | future `ailh-change` over `ailh-image`, `ailh-security`, `ailh-governance`, and `ailh-persistence` |
 | RFC-0027 | RLM / recursive inference runtime, programmable context environment, inference budgets/traces | future `ailh-inference` |
-| RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, `ailh-agent-lifecycle`; future `ailh-recovery` |
+| RFC-0028 | Execution checkpoint, undo/compensation, recovery plans, execution journal | `ailh-persistence`, `ailh-session`, target `ailh-agent-runtime`; future `ailh-recovery` |
 | RFC-0029 | Capability contracts, discovery/resolution, runtime composition plans | `ailh-kernel` service registry plus future `ailh-capability` |
 | RFC-0030 | Production runtime isolation, trust boundaries, capability permissions, incident recovery | `ailh-security`, `ailh-execution-core`/`ailh-execution-adapters`; future `ailh-isolation` |
 
@@ -431,9 +515,12 @@ discovery, registration, resolution, installation, initialization, start,
 stop, disposal, failure, health changes, upgrade/rollback, and service
 registration changes.
 
-Effect ownership is unified through kernel effect fibers. `effect-fiber` binds
-an owner identity to a scope, and `with-effect-fiber` / `own-effect-in-current-fiber`
-route reversible registrations to that scope. Plugin lifecycles bind a
+Effect ownership is unified through kernel scopes. In the pre-refactor baseline,
+`effect-fiber` binds an owner identity to a scope, and `with-effect-fiber` /
+`own-effect-in-current-fiber` route reversible registrations to that scope; the
+R0 target terminology renames this cleanup ownership to
+`resource-owner`/`scope-resource`, reserving `fiber` for execution concurrency
+and `effect` for controlled operations. Plugin lifecycles bind a
 `:plugin` fiber over the plugin scope, so context keys, service definitions,
 event listeners, tool definitions/handlers/permissions, provider definitions,
 prompt sections, skills, and scoped contributions all register effects through

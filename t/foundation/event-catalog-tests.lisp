@@ -578,8 +578,9 @@
                 :mode :cascade))
              (is (zerop calls))
              (dispatch-event kernel-registry event :mode :cascade)
-             (dispatch-event kernel-registry event :mode :waterfall)
-             (is (= 2 calls)))
+             (signals invalid-event
+               (dispatch-event kernel-registry event :mode :waterfall))
+             (is (= 1 calls)))
            (scope-dispose scope :signal-errors nil)
            (is (null (ailh-event-catalog:find-event-descriptor
                       foundation-registry :m31/contracted)))
@@ -590,7 +591,7 @@
             kernel-registry
             (make-runtime-event :m31/contracted :data '(:id :demo))
             :mode :cascade)
-           (is (= 3 calls)))
+           (is (= 2 calls)))
       (unless (scope-disposed-p scope)
         (scope-dispose scope :signal-errors nil)))))
 

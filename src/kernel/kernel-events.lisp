@@ -25,8 +25,8 @@ otherwise the listener is global to the kernel until its effect is disposed."
 
 EVENT-OR-TYPE may be a RUNTIME-EVENT or a non-nil symbol type; DATA is the
 payload for symbol types. MODE selects
-:emit/:waterfall/:cascade/:parallel/:serial/:bail. CONTINUATION is the terminal
-zero-argument function for :cascade/:waterfall chains. SCOPE controls scoped
+:emit/:cascade/:parallel/:serial/:bail. CONTINUATION is the terminal
+zero-argument function for :cascade chains. SCOPE controls scoped
 listener eligibility and diagnostics use KERNEL's context."
   (check-type kernel kernel)
   (let* ((event (if (typep event-or-type 'runtime-event)

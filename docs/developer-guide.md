@@ -221,7 +221,8 @@ are maintained in [Package dependencies](package-dependencies.md).
   modules; kernel configuration remains an opaque protocol view.
 - Resource-owning code uses `unwind-protect`, explicit scopes/effects, and
   reverse-order idempotent cleanup; plugin-scoped registrations use the active
-  kernel effect fiber and expose summaries through plugin/transaction reports.
+  kernel scope resource ownership (legacy `effect-fiber`, target `resource-owner`)
+  and expose summaries through plugin/transaction reports.
 
 ### 4.2 API exports, error policy, and module splits
 
@@ -247,8 +248,8 @@ Existing shared contracts are the attachment points for future modules:
   `event-catalog-contract-registry`) and shared by kernel `event-bus` dispatch
   and session/domain codecs. Register descriptors into a host/kernel/context/
   scope `event-contract-registry` for isolation; `dispatch-event` validates
-  dispatch mode and payload schema automatically (with `:waterfall` as the
-  `:cascade` alias and Cordis-compatible `(handler context next)` middleware).
+  dispatch mode and payload schema automatically with Cordis-compatible
+  `(handler context next)` cascade middleware.
   `event-descriptor-dispatch-mode` and `event-descriptor-payload-schema`
   expose descriptor contracts, `validate-event-payload` validates explicitly,
   and `event-catalog-contract-report` generates descriptor diagnostics.
@@ -334,14 +335,18 @@ preserves module boundaries:
      contracts (including version, description, and protected permission when
      applicable), register scoped contributions/events, implement
      `plugin-initialize`/`plugin-start`/`plugin-stop`/`plugin-dispose` with
-     reversible cleanup through the plugin effect fiber, and provide
+     reversible cleanup through the plugin scope resource owner (legacy
+     `effect-fiber`), and provide
      `plugin-health`/diagnostics. Do not repeat effect-managed cleanup in
      `plugin-stop`.
    - Register its descriptor in the owning module's core catalog manifest and
      add it to the appropriate built-in bundle(s) in `src/boot/` (or keep it
-     opt-in). Update `docs/service-contracts.sexp`,
+     opt-in). Update the canonical catalog in
+     `src/boot/service-contract-catalog*.lisp`,
      [Service contract inventory](service-contract-inventory.md), and the
-     [All-Plugin system inventory](all-plugin-system-inventory.md).
+     [All-Plugin system inventory](all-plugin-system-inventory.md), then run
+     `./scripts/contract-matrix.sh --write` to regenerate
+     `docs/service-contracts.sexp` and related generated documents.
    - Publish and consume versioned kernel service contracts; use scoped
      context/lookups for agent/user scopes. Resolve declared service injections
      during lifecycle/use through `plugin-resolve-service` (tracked service
@@ -521,9 +526,10 @@ events, or user workflows, update directly related documents:
 - [Observability](observability.md), [Error codes](error-codes.md), and
   [JSON events](json-events.md): protocols, diagnostics, and error codes.
 - [Service contract inventory](service-contract-inventory.md) /
-  [`service-contracts.sexp`](service-contracts.sexp) and
-  [Generated contract and event matrix](contract-matrix.md): canonical service IDs,
-  contract versions, providers, dependencies, and consumer rules enforced by
+  generated [`service-contracts.sexp`](service-contracts.sexp) and
+  [Generated contract and event matrix](contract-matrix.md): canonical service ID
+  catalog in `src/boot/service-contract-catalog*.lisp`, contract versions,
+  providers, dependencies, and consumer rules enforced by
   `./scripts/check-all-plugin-boundaries.sh`.
 - [All-Plugin system inventory](all-plugin-system-inventory.md): package roles
   and service/plugin ownership.

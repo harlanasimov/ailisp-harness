@@ -25,7 +25,10 @@ architecture notes, implementation comments, and review discussions.
   Runtime State ≠ Persistent State; Trace ≠ Log ≠ Metric; Replay ≠
   Re-execution; Approval ≠ permanent Permission; Session ≠ Run; Task ≠ Run;
   Checkpoint ≠ Undo ≠ Recovery; Validation ≠ Authorization; Composition ≠
-  Plugin.
+  Plugin. In code and cross-module prose, use qualified names `auth-capability`
+  (authorization grant), `runtime-capability` (RFC-0029 runtime unit), and
+  `skill-bundle` (RFC-0022 package); `cleanup`/`scope-resource` is not
+  `effect`, and an execution `fiber` is not a cleanup `resource-owner`.
 
 ## 2. Normative Keywords
 
@@ -60,7 +63,9 @@ Primary sources: RFC-0001, RFC-0008, RFC-0014, RFC-0016.
 | **Context** | An explicit scoped container for execution data or dependency injection; qualify it when needed, e.g. Runtime Context, Agent Execution Context, Shared Context. Service resolution uses the bound service registry. | RFC-0001, RFC-0006, RFC-0007, RFC-0003 |
 | **Service Registry** | Authoritative registry of versioned service definitions with dependency injection, scoped parent/child overlays, and protected-contract enforcement; contexts bind to it rather than storing services under context keys. | RFC-0001, RFC-0008, RFC-0004 |
 | **Dependency Injection (DI)** | Explicitly supplying dependencies through plugins, injected constructors, and scoped contexts/service registries instead of global mutable state. | RFC-0001 |
-| **Effect** | A runtime-registered resource or side effect with an explicit owner and reverse-order cleanup; keep `Effect` for kernel-managed objects and use `Side Effect` for external mutations. | RFC-0001, RFC-0003 |
+| **Effect** | A declared controlled operation submitted through an Effect Handler/Pipeline with explicit owner, Context, Scope, authorization/policy checks, and audit/trace; use `Side Effect` for external mutations. Reversible cleanup resources are `cleanup`/`scope-resource`, not Effect. | RFC-0001, RFC-0003 |
+| **Cleanup / Scope Resource** | A reversible resource released in reverse order when its owning Scope disposes; kernel-managed cleanup objects are `cleanup`/`scope-resource` and are never called Effect or Effect Fiber. | RFC-0003 |
+| **Resource Owner** | The Scope/plugin ownership object responsible for cleanup ordering; replaces the legacy `effect-fiber` name and is not an execution Fiber. | RFC-0003 |
 | **Scope** | An ownership or access boundary for resources, memory, plugins, capabilities, or execution; use "range" only for a general range or extent. | RFC-0001, RFC-0008, RFC-0013, RFC-0023, RFC-0003 |
 | **Lifecycle** | An explicit set of states, transitions, hooks, and cleanup rules for a runtime-managed component. | RFC-0001, RFC-0008, RFC-0016, RFC-0018 |
 | **Event Bus** | Decoupled runtime publish/subscribe transport for structured events. | RFC-0001, RFC-0015, RFC-0004 |
@@ -156,7 +161,7 @@ Primary sources: RFC-0007, RFC-0011, RFC-0014, RFC-0021.
 | **Coordinator** | Role responsible for coordinating a specific collaborative task. | RFC-0011 |
 | **Multi-Agent Orchestration** | Coordination of multiple agents and tasks using explicit messages, tasks, groups, and control flow. | RFC-0011 |
 | **Coordination Strategy** | Implemented policy for how multi-agent work is decomposed, assigned, and synchronized. | RFC-0011 |
-| **Task** | A work unit with an explicit objective, inputs, state, and result. | RFC-0011, RFC-0021, RFC-0010 |
+| **Task** | A work unit with an explicit objective, inputs, state, and result; the RFC-0010 Task entity is owned by `ailh-task` and consumed by orchestration and workflow. | RFC-0011, RFC-0021, RFC-0010 |
 | **Task Coordinator / Task Scheduler** | Component decomposing and assigning tasks vs component scheduling ready tasks under limits and policy. | RFC-0011 |
 | **Task Graph / Task DAG** | A dependency graph among tasks vs a directed acyclic task dependency graph. | RFC-0011 |
 | **Task Assignment** | The binding of a task to the agent responsible for it. | RFC-0011 |
@@ -197,7 +202,7 @@ Primary sources: RFC-0007, RFC-0012, RFC-0022.
 | **Security Boundary** | A boundary enforced by OS, process, or isolation mechanisms rather than Lisp packages or dynamic bindings. | RFC-0012, RFC-0030 |
 | **Default Deny / Least Privilege** | Deny unless explicitly authorized vs grant only what the current task requires. | RFC-0012, RFC-0023 |
 | **Fail Closed** | Deny or stop safely when security, authorization, or policy state cannot be verified. | RFC-0024 |
-| **Capability** | An authorized, scoped, non-forgeable credential or grant expressing allowed operations; distinguish from Permission, from Skill/Tool, and from Runtime Capability (RFC-0029). | RFC-0012, RFC-0022, RFC-0023, RFC-0029 |
+| **Capability** | An authorized, scoped, non-forgeable credential or grant expressing allowed operations; use the qualified identifier `auth-capability` in code/cross-module prose and distinguish from Permission, Skill/Tool, and `runtime-capability` (RFC-0029). | RFC-0012, RFC-0022, RFC-0023, RFC-0029 |
 | **Capability Scope** | The resource, action, time, and tenant limits bound to a capability. | RFC-0012 |
 | **Capability-based Security** | Security model in which possession of a valid scoped capability authorizes an operation. | RFC-0012 |
 | **Execution Service** | Control interface that validates and dispatches execution requests. | RFC-0012 |
@@ -205,10 +210,10 @@ Primary sources: RFC-0007, RFC-0012, RFC-0022.
 | **Execution Request / Execution Result** | Structured request to execute an operation vs its structured outcome and side-effect metadata. | RFC-0012 |
 | **Execution Session** | Persistent handle and state for an execution environment. | RFC-0012 |
 | **Execution Profile** | Declarative statement of the security and isolation attributes of an execution environment. | RFC-0012 |
-| **Isolation Level** | The degree of isolation provided by an execution profile or backend; RFC-0030 defines levels 0–4 from logical Context/Scope isolation through OS processes, sandboxes/containers, and VMs/microVMs. | RFC-0012, RFC-0030 |
+| **Isolation Level** | The degree of isolation provided by an execution profile or backend; RFC-0030 defines levels 0–4 from logical Context/Scope isolation through OS processes, sandboxes/containers, and VMs/microVMs. Owned by `ailh-isolation`; execution backends in `ailh-execution-core` consume isolation contracts. | RFC-0012, RFC-0030 |
 | **Indeterminate Execution** | An execution whose external side effect cannot be confirmed; it requires reconciliation rather than blind retry. | RFC-0012, RFC-0015 |
 | **Idempotency** | The property that repeating an operation does not create additional side effects. | RFC-0015 |
-| **Workspace / Host Filesystem** | The configured tool and execution root vs filesystem outside the isolated execution boundary; RFC-0010 also defines Workspace as an isolated domain entity for resources, artifacts, and tasks. | RFC-0012, RFC-0010 |
+| **Workspace / Host Filesystem** | The configured tool and execution root (`workspace-root`/`workspace-directory`) vs filesystem outside the isolated execution boundary; RFC-0010 defines the Workspace domain entity owned by `ailh-workspace` for resources, artifacts, and tasks. | RFC-0012, RFC-0010 |
 | **Secret** | Sensitive credential or value that must not be exposed to models, logs, or diagnostics. | RFC-0012, RFC-0017 |
 
 ### 3.5 Memory, Persistence, Image Lifecycle, and Recovery
@@ -241,10 +246,10 @@ Primary sources: RFC-0013, RFC-0015, RFC-0016.
 | **Optimistic Concurrency** | Concurrency control using version checks instead of long-held locks. | RFC-0015 |
 | **Idempotency Key** | A scoped key that makes repeated requests or deliveries safe. | RFC-0015 |
 | **Snapshot / Projection / Replay** | Persisted state copy vs read model derived from events or state vs re-processing recorded events to reproduce results. | RFC-0015 |
-| **Checkpoint** | A durable snapshot at a recovery boundary containing execution state and provenance; RFC-0028 distinguishes checkpointing from undo and recovery. | RFC-0015, RFC-0021, RFC-0028 |
-| **Recovery Manager** | Component that scans, decides, and executes recovery for unfinished work after restart. | RFC-0015, RFC-0028 |
+| **Checkpoint** | A durable snapshot at a recovery boundary containing execution state and provenance; storage is owned by `ailh-persistence` while checkpoint policy/Recovery Plan/Recovery Operation coordination is owned by `ailh-recovery`; RFC-0028 distinguishes checkpointing from undo and recovery. | RFC-0015, RFC-0021, RFC-0028 |
+| **Recovery Manager** | Component that scans, decides, and executes recovery for unfinished work after restart; execution recovery policy/operations belong to `ailh-recovery`, durable stores to `ailh-persistence`, and runtime-change recovery to `ailh-change`. | RFC-0015, RFC-0028 |
 | **Reconciliation** | Determining the real status of uncertain external side effects; required for indeterminate execution. | RFC-0015 |
-| **Image Manager / Image Bootstrap** | Component managing Lisp Image lifecycle vs controlled runtime initialization after image start. | RFC-0016, RFC-0025 |
+| **Image Manager / Image Bootstrap** | Component managing Lisp Image lifecycle vs controlled runtime initialization after image start; both RFC-0016 and RFC-0025 image/live-programming/introspection capabilities are owned by `ailh-image`, distinct from deployment `image-artifact` in `ailh-operations`. | RFC-0016, RFC-0025 |
 | **Development Session** | A REPL or workbench session bound to an image, project, and workspace context. | RFC-0016, RFC-0019 |
 
 ### 3.6 Observability, Testing, Deployment, and Workbench
@@ -292,7 +297,7 @@ Primary sources: RFC-0022, RFC-0023, RFC-0024.
 | English | Definition | RFC |
 | --- | --- | --- |
 | **Skill** | Reusable task knowledge and behavior guidance describing how to accomplish a class of tasks; not the same as a Tool. | RFC-0022 |
-| **Skill Package / Capability Bundle** | An installable, versioned skill distribution unit vs a composed, verified capability set; not the same as a Runtime Composition Bundle (RFC-0005). | RFC-0022, RFC-0005 |
+| **Skill Package / Capability Bundle** | An installable, versioned skill distribution unit vs a composed, verified capability set (qualified identifier `skill-bundle`); not the same as a Runtime Composition Bundle (RFC-0005) or `auth-capability`. | RFC-0022, RFC-0005 |
 | **Tool Provider** | A local module, plugin, or remote service that implements Tool definitions. | RFC-0022 |
 | **Marketplace** | Discovery, publication, installation, update, and distribution mechanism for capabilities. | RFC-0022 |
 | **Tool Discovery / Capability Selection** | Finding available tools vs selecting suitable skills/tools for a task context. | RFC-0022 |
@@ -331,7 +336,7 @@ Primary sources: RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0029.
 | English | Definition | RFC |
 | --- | --- | --- |
 | **Kernel Mechanism** | A foundational runtime mechanism provided by the Kernel (context, services, events, fibers, effects, scopes, lifecycle); business capabilities belong to plugins. | RFC-0002 |
-| **Fiber / Fiber Management** | Execution abstraction for concurrent runtime operations with parent-child relationships, cancellation, supervision, and associated Context/Scope; implementation specifics stay behind stable runtime interfaces. | RFC-0002, RFC-0003 |
+| **Fiber / Fiber Management** | Execution abstraction for concurrent runtime operations with parent-child relationships, cancellation, supervision, and associated Context/Scope; implementation specifics stay behind stable runtime interfaces. A Fiber is distinct from a cleanup `resource-owner`. | RFC-0002, RFC-0003 |
 | **Effect Handler** | Registered handler executing a declared Effect type within an appropriate Context and Scope after applicable authorization and policy checks. | RFC-0003 |
 | **Effect Pipeline** | Controlled sequence from Effect construction through Context resolution, policy/authorization checks, handler resolution, execution, and audit/tracing. | RFC-0003 |
 | **Plugin Lifecycle State** | Explicit plugin states Discovered → Registered → Resolved → Initialized → Activated → Deactivating → Stopped → Unloaded, with Failed reachable when a lifecycle operation cannot complete. | RFC-0003 |
@@ -360,8 +365,8 @@ Primary sources: RFC-0009, RFC-0010, RFC-0027, RFC-0028.
 | **Run Lifecycle State** | Created → Queued → Starting → Running ↔ Waiting → Finalizing → Completed, Failed, Cancelled, or TimedOut; terminal Runs never transition back to active states. | RFC-0009 |
 | **Execution Step / Model Invocation / Tool Invocation** | One logical step within a Run vs one interaction with a model provider vs one requested tool operation; each has independent identity and traceability. | RFC-0009 |
 | **Session (Domain Entity)** | Continuous interaction context between users/clients and Agents organizing conversation history, execution references, metadata, and lifecycle; may contain multiple Runs and Tasks and is not a single Run. | RFC-0010 |
-| **Workspace (Domain Entity)** | Isolated working environment organizing resources, artifacts, tasks, configuration, and access boundaries; may be shared across Sessions/Tasks/Runs and is not a specific filesystem implementation. | RFC-0010 |
-| **Task (Domain Entity)** | Bounded unit of work with objective, dependencies, completion criteria, status lifecycle, and associated Runs and Artifacts; a Run failure does not automatically imply Task failure. | RFC-0010 |
+| **Workspace (Domain Entity)** | Isolated working environment organizing resources, artifacts, tasks, configuration, and access boundaries; owned by `ailh-workspace`; may be shared across Sessions/Tasks/Runs and is not a specific filesystem implementation. | RFC-0010 |
+| **Task (Domain Entity)** | Bounded unit of work with objective, dependencies, completion criteria, status lifecycle, and associated Runs and Artifacts; owned by `ailh-task`; a Run failure does not automatically imply Task failure. | RFC-0010 |
 | **Artifact** | Persistent output, resource, or reference produced or consumed during execution with stable identity, type, version, provenance, access metadata, and metadata/content separation. | RFC-0010 |
 | **Inference / Inference Node / Child Inference** | One logical recursive inference operation vs one node in a recursive execution tree vs a nested inference delegated by a parent node. | RFC-0027 |
 | **Context Environment** | Programmable RLM interface for inspecting, searching, transforming, storing, and referencing large inputs without placing the entire input in every model call; distinct from Memory and Artifact Management. | RFC-0027 |
@@ -389,7 +394,7 @@ Primary sources: RFC-0025, RFC-0026, RFC-0030.
 | **Deployment (Change)** | Controlled application of an approved Change through the Deployment Manager with declared scope, dependency-aware ordering, verification, and recovery readiness. | RFC-0026 |
 | **Recovery Plan (Change)** | Predefined strategy for definition, plugin, or image recovery before a production Change is applied; rollback does not reverse external side effects. | RFC-0026 |
 | **Trusted Kernel / Trusted Plugin / Untrusted Execution** | Security domains with explicit access boundaries: privileged Kernel infrastructure, reviewed authorized plugins, and isolated user/experimental/untrusted code. | RFC-0030 |
-| **Isolation Profile / Isolation Provider** | Declarative isolation, trust, and permission profile vs implementation providing process, sandbox/container, or VM/microVM enforcement outside the Lisp runtime. | RFC-0030 |
+| **Isolation Profile / Isolation Provider** | Declarative isolation, trust, and permission profile vs implementation providing process, sandbox/container, or VM/microVM enforcement outside the Lisp runtime; owned by `ailh-isolation`. | RFC-0030 |
 | **Trust Policy** | Rules determining plugin trust from publisher identity, signature/integrity verification, review status, declared permissions, behavior history, and environment policy. | RFC-0030 |
 | **Tenant Environment** | Tenant-specific identity, configuration, resources, storage, and external integrations isolated from other tenants. | RFC-0030 |
 | **Incident Containment** | Restricting or terminating affected execution, revoking capabilities/credentials, isolating affected plugins or processes, preserving evidence, and validating recovery. | RFC-0030 |

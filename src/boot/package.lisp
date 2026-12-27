@@ -168,6 +168,8 @@
    #:bootstrap-service-contract-matrix
    #:bootstrap-service-contract-diagnostics
    #:bootstrap-contract-diagnostics
+   ;; Canonical service contract inventory source
+   #:service-contract-inventory-data
    ;; Protected/trusted service contracts and plugin permissions
    #:+protected-plugin-permissions+
    #:+protected-service-contracts+

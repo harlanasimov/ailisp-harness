@@ -8,12 +8,20 @@ architecture described in [Architecture](architecture.md); future ownership and
 dependency boundaries are recorded in the
 [Future RFC Module Map](future-module-map.md).
 
-Status vocabulary:
+Status vocabulary (whether work is refactored to the new RFC architecture and
+accepted):
 
-- **Complete** — implemented and covered by automated tests/quality gates.
-- **Partial** — core subset implemented; remaining work is listed as unchecked
-  tasks below.
+- **Refactored** — RFC scope is implemented according to the target module map,
+  naming, and dependency rules and its acceptance tests pass.
+- **Partial** — some RFC scope is refactored and accepted; remaining work is
+  listed below.
+- **Baseline** — only the pre-refactor implementation exists; it is input to the
+  refactor and does not count as refactored/accepted.
 - **Planned** — no implementation yet; prerequisites and owner boundaries exist.
+
+The former **Complete** status is retired: pre-refactor features are recorded as
+**Baseline** until they are rebuilt and accepted under the new RFCs. Checked
+milestone boxes below record existing pre-refactor baseline evidence only.
 
 ## Current product scope
 
@@ -24,60 +32,62 @@ than a separate persistent business model. The runtime composes capabilities
 from built-in core plugins and extension plugins through layered profiles,
 versioned service contracts, and the capability-free bootstrap host.
 
-Version `0.4.0` is the completed baseline (milestones M0–M35): plugin kernel and
+Version `0.4.0` is the pre-refactor baseline (milestones M0–M35): plugin kernel and
 All-Plugin composition, provider-independent model gateway and block streaming,
 guarded tools and integrations, bounded agent/context runtime, durable
 sessions, skills, workflows, orchestration, observability, and
-CLI/control/Emacs interfaces.
+CLI/control/Emacs interfaces. Under the new RFC architecture this baseline is
+marked **Baseline**, not **Refactored**; the R0 target module map and status
+definition are recorded in [Architecture decisions](architecture-decisions.md).
 
-## Completed baseline (M0–M35, complete)
+## Pre-refactor baseline (M0–M35, baseline)
 
-| Milestone group | Status | Delivered scope |
+| Milestone group | Refactor status | Pre-refactor delivered scope |
 | --- | --- | --- |
-| M0–M7 | Complete | Engineering bootstrap; plugin kernel; model gateway abstraction; agent loop; tool permissions; session persistence/replay; skills/workflows/subagents; Emacs control interface |
-| M8–M18 | Complete | Event-sourced runtime; durable persistence/recovery; context governance/compaction; guarded tool pipeline/sandbox; streaming v2; concrete providers; plugin kernel 2.0; orchestration 2.0; control protocol/CLI; MCP/LSP; observability/hardening |
-| M19–M25 | Complete | Default runtime assembly/profile v2; built-in tools; interactive CLI/TUI; headless sessions/NDJSON; orchestration productization; plugin/profile management; ACP/SDK, multimodal attachments, advanced execution |
-| M26–M35 | Complete | Shared IR/JSON/config/application/events/platform foundation; model gateway telemetry; unified execution/security manager; persistence/checkpoints/recovery/leases; agent lifecycle; orchestration/workflow decomposition |
+| M0–M7 | Baseline | Engineering bootstrap; plugin kernel; model gateway abstraction; agent loop; tool permissions; session persistence/replay; skills/workflows/subagents; Emacs control interface |
+| M8–M18 | Baseline | Event-sourced runtime; durable persistence/recovery; context governance/compaction; guarded tool pipeline/sandbox; streaming v2; concrete providers; plugin kernel 2.0; orchestration 2.0; control protocol/CLI; MCP/LSP; observability/hardening |
+| M19–M25 | Baseline | Default runtime assembly/profile v2; built-in tools; interactive CLI/TUI; headless sessions/NDJSON; orchestration productization; plugin/profile management; ACP/SDK, multimodal attachments, advanced execution |
+| M26–M35 | Baseline | Shared IR/JSON/config/application/events/platform foundation; model gateway telemetry; unified execution/security manager; persistence/checkpoints/recovery/leases; agent lifecycle; orchestration/workflow decomposition |
 
-## RFC completion status
+## RFC refactor status
 
-| RFC | Area | Status | Current evidence and remaining gap |
+| RFC | Area | Status | Refactor evidence and acceptance gap |
 | --- | --- | --- | --- |
-| RFC-0000 | Common Lisp engineering standard | Complete | Engineering, naming, and documentation standards enforced by architecture/compliance suites |
-| RFC-0001 | AILisp Harness architecture | Complete | All-Plugin runtime: bootstrap host, kernel/platform/foundation, core and extension plugins, host modes |
-| RFC-0002 | Minimal kernel and runtime | Partial | Context, service registry, typed events, scopes, effect fibers, plugin lifecycle, introspection exist in `ailh-kernel`/`ailh-platform`; generic fiber/supervision contract and generalized effect-handler pipeline remain |
-| RFC-0003 | Plugin lifecycle, context, scope, effects | Partial | Transactional lifecycle, scopes, effect ownership, context propagation, replace/upgrade exist; full Discovered→Unloaded state contract and manifest event/service declarations remain |
-| RFC-0004 | Service registry and event system | Partial | Scoped service registry, dependency resolution, provider replacement, typed event catalog and sync/async/cascade dispatch exist; explicit service lifecycle states and delivery-guarantee documentation remain |
-| RFC-0005 | Plugin composition, profiles, bundles | Partial | Layered profiles/patches, `:plugin-bundles`, core bundles, trusted plugins, composition metadata and plugin management exist; lock manifest and profile-switch API remain |
-| RFC-0006 | Model Gateway and provider protocol | Complete | Gateway, message IR, block streaming, providers, credentials, routing/fallback, retries, capability catalogs, token/cost, multimodal blocks |
-| RFC-0007 | Agent Runtime and context management | Complete | Event-sourced agent loop, state machine, hooks/controls, context governance/budgets/compaction/artifacts, runtime protocol |
-| RFC-0008 | Plugin packaging and lifecycle | Complete | `plugin.sexp`/catalog manifests, safe parsing, dependencies/versions, transactional boot/replace/upgrade, plugin store/management |
-| RFC-0009 | Agent run lifecycle | Partial | Agent definitions/instances/runs, manager, scheduler, pause/resume, checkpoints, recovery, middleware exist; full Run Manager state set/events (starting/waiting/finalizing/timed out) remain |
-| RFC-0010 | Session/Workspace/Task/Artifact domain | Partial | Session log/projections/replay/fork/export, content/artifact stores, task records exist; first-class Workspace domain/lifecycle and retention policy remain |
-| RFC-0011 | Multi-agent orchestration | Complete | Task DAGs, planning/jobs, groups, coordination strategies, budgets, handoffs, supervisors, blackboard, security-aware selection |
-| RFC-0012 | Execution backend and security isolation | Partial | Execution service/backends/profiles/quotas, container/remote protocol models, sandbox policy, terminal/browser/computer/worktree adapters exist; concrete container/remote transports and OS-enforced quotas remain |
+| RFC-0000 | Common Lisp engineering standard | Refactored | Engineering, naming, and documentation standards enforced by architecture/compliance suites |
+| RFC-0001 | AILisp Harness architecture | Partial | All-Plugin runtime: bootstrap host, kernel/platform/foundation, core and extension plugins, host modes |
+| RFC-0002 | Minimal kernel and runtime | Baseline | Context, service registry, typed events, scopes, effect fibers, plugin lifecycle, introspection exist in `ailh-kernel`/`ailh-platform`; generic fiber/supervision contract and generalized effect-handler pipeline remain |
+| RFC-0003 | Plugin lifecycle, context, scope, effects | Baseline | Transactional lifecycle, scopes, effect ownership, context propagation, replace/upgrade exist; full Discovered→Unloaded state contract and manifest event/service declarations remain |
+| RFC-0004 | Service registry and event system | Baseline | Scoped service registry, dependency resolution, provider replacement, typed event catalog and sync/async/cascade dispatch exist; explicit service lifecycle states and delivery-guarantee documentation remain |
+| RFC-0005 | Plugin composition, profiles, bundles | Baseline | Layered profiles/patches, `:plugin-bundles`, core bundles, trusted plugins, composition metadata and plugin management exist; lock manifest and profile-switch API remain |
+| RFC-0006 | Model Gateway and provider protocol | Baseline | Gateway, message IR, block streaming, providers, credentials, routing/fallback, retries, capability catalogs, token/cost, multimodal blocks |
+| RFC-0007 | Agent Runtime and context management | Baseline | Event-sourced agent loop, state machine, hooks/controls, context governance/budgets/compaction/artifacts, runtime protocol |
+| RFC-0008 | Plugin packaging and lifecycle | Baseline | `plugin.sexp`/catalog manifests, safe parsing, dependencies/versions, transactional boot/replace/upgrade, plugin store/management |
+| RFC-0009 | Agent run lifecycle | Baseline | Agent definitions/instances/runs, manager, scheduler, pause/resume, checkpoints, recovery, middleware exist; full Run Manager state set/events (starting/waiting/finalizing/timed out) remain |
+| RFC-0010 | Session/Workspace/Task/Artifact domain | Baseline | Session log/projections/replay/fork/export, content/artifact stores, task records exist; first-class Workspace domain/lifecycle and retention policy remain |
+| RFC-0011 | Multi-agent orchestration | Baseline | Task DAGs, planning/jobs, groups, coordination strategies, budgets, handoffs, supervisors, blackboard, security-aware selection |
+| RFC-0012 | Execution backend and security isolation | Baseline | Execution service/backends/profiles/quotas, container/remote protocol models, sandbox policy, terminal/browser/computer/worktree adapters exist; concrete container/remote transports and OS-enforced quotas remain |
 | RFC-0013 | Memory and knowledge | Planned | Session-level persistence only; no `ailh-memory` subsystem |
-| RFC-0014 | Lisp-native DSL and definition versioning | Partial | `ailh-definition-registry` descriptors/versions and `ailh-config` schema validation exist; `ailh-dsl` macros, expansion introspection, activation/audit helpers remain |
-| RFC-0015 | Persistence, event sourcing and recovery | Complete | State/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, leases, recovery manager, memory/file backends; optional relational backends documented |
-| RFC-0016 | Lisp image lifecycle and live programming | Partial | Kernel introspection, plugin upgrade/rollback, REPL/CLI workflows exist; Image Manager, build manifest/compatibility, hot update/rollback and state migration remain |
-| RFC-0017 | Observability, tracing, evaluation, quality | Partial | Telemetry, spans/metrics/logs, provenance/cost records, OTLP exporters, session-event bridge exist; evaluation datasets/evaluators/scoring/regression/quality gates remain |
-| RFC-0018 | Deployment, operations and HA | Partial | Runtime leases/epoch fencing, recovery manager, health/readiness reports, shutdown/recovery exist; deployment/upgrade/backup/restore, worker registration and HA failover remain |
-| RFC-0019 | Developer experience and workbench | Partial | CLI/TUI, control protocol, ACP/SDK, Emacs, diagnostics, inspect/replay tools exist; workbench read models and consoles remain |
-| RFC-0020 | Testing, simulation and reliability | Partial | Deterministic offline suites, recorded-provider fixtures, fault-injection/security/stress/property/portability tests exist; reusable `ailh-testing` simulation DSL and scenario contracts remain |
-| RFC-0021 | Workflow, planning and durable execution | Complete | Sequential and versioned DAG workflows, durable events/projections, approvals, timers/signals, retries/compensation; documented parser limitation |
-| RFC-0022 | Skills, tool discovery and marketplace | Partial | Skills catalog/selection/lazy loading, guarded tool registry/pipeline, built-ins, MCP/LSP integrations exist; external marketplace distribution/signing/trust remain |
-| RFC-0023 | Identity, authorization and trust | Partial | Security principal/request/policy decision/capability delegation/revocation/audit pipeline exists; identity/authentication/tenant/trust evidence/federation providers remain |
-| RFC-0024 | Governance, oversight and policy lifecycle | Partial | Governance/approval hooks, risk level, decision audit, durable workflow approvals exist; policy lifecycle/simulation/rollback, dual approval, oversight sessions, emergency control remain |
-| RFC-0025 | Lisp image, live programming and introspection | Partial | Kernel introspection, definition registry, plugin upgrade/rollback, REPL/CLI exist; image lifecycle, definition management and controlled redefinition APIs remain |
+| RFC-0014 | Lisp-native DSL and definition versioning | Baseline | `ailh-definition-registry` descriptors/versions and `ailh-config` schema validation exist; `ailh-dsl` macros, expansion introspection, activation/audit helpers remain |
+| RFC-0015 | Persistence, event sourcing and recovery | Baseline | State/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, leases, recovery manager, memory/file backends; optional relational backends documented |
+| RFC-0016 | Lisp image lifecycle and live programming | Baseline | Kernel introspection, plugin upgrade/rollback, REPL/CLI workflows exist; Image Manager, build manifest/compatibility, hot update/rollback and state migration remain |
+| RFC-0017 | Observability, tracing, evaluation, quality | Baseline | Telemetry, spans/metrics/logs, provenance/cost records, OTLP exporters, session-event bridge exist; evaluation datasets/evaluators/scoring/regression/quality gates remain |
+| RFC-0018 | Deployment, operations and HA | Baseline | Runtime leases/epoch fencing, recovery manager, health/readiness reports, shutdown/recovery exist; deployment/upgrade/backup/restore, worker registration and HA failover remain |
+| RFC-0019 | Developer experience and workbench | Baseline | CLI/TUI, control protocol, ACP/SDK, Emacs, diagnostics, inspect/replay tools exist; workbench read models and consoles remain |
+| RFC-0020 | Testing, simulation and reliability | Baseline | Deterministic offline suites, recorded-provider fixtures, fault-injection/security/stress/property/portability tests exist; reusable `ailh-testing` simulation DSL and scenario contracts remain |
+| RFC-0021 | Workflow, planning and durable execution | Baseline | Sequential and versioned DAG workflows, durable events/projections, approvals, timers/signals, retries/compensation; documented parser limitation |
+| RFC-0022 | Skills, tool discovery and marketplace | Baseline | Skills catalog/selection/lazy loading, guarded tool registry/pipeline, built-ins, MCP/LSP integrations exist; external marketplace distribution/signing/trust remain |
+| RFC-0023 | Identity, authorization and trust | Baseline | Security principal/request/policy decision/capability delegation/revocation/audit pipeline exists; identity/authentication/tenant/trust evidence/federation providers remain |
+| RFC-0024 | Governance, oversight and policy lifecycle | Baseline | Governance/approval hooks, risk level, decision audit, durable workflow approvals exist; policy lifecycle/simulation/rollback, dual approval, oversight sessions, emergency control remain |
+| RFC-0025 | Lisp image, live programming and introspection | Baseline | Kernel introspection, definition registry, plugin upgrade/rollback, REPL/CLI exist; image lifecycle, definition management and controlled redefinition APIs remain |
 | RFC-0026 | Self-modification, validation and recovery | Planned | No `ailh-change`; Change/ChangeSet lifecycle, validation pipeline, deployment and recovery managers not implemented |
 | RFC-0027 | RLM and recursive inference runtime | Planned | No `ailh-inference`; recursive inference runtime not implemented |
-| RFC-0028 | Execution checkpoint, undo and recovery | Partial | Persistence checkpoints/snapshots/idempotency/reconciliation/leases/recovery manager and agent run checkpoint/resume exist; undo/compensation records, recovery plans/operations, execution journal API remain |
-| RFC-0029 | Capability discovery and runtime composition | Partial | Kernel service registry, plugin/service contracts and runtime composition exist; `ailh-capability` capability contracts, discovery/resolution queries and composition plans remain |
-| RFC-0030 | Production runtime isolation and security boundaries | Partial | Security manager, execution isolation/quota plans, sandbox policy, protected plugin trust, redaction exist; `ailh-isolation` isolation levels, tenant isolation, OS sandbox/container/VM providers and incident containment remain |
+| RFC-0028 | Execution checkpoint, undo and recovery | Baseline | Persistence checkpoints/snapshots/idempotency/reconciliation/leases/recovery manager and agent run checkpoint/resume exist; undo/compensation records, recovery plans/operations, execution journal API remain |
+| RFC-0029 | Capability discovery and runtime composition | Baseline | Kernel service registry, plugin/service contracts and runtime composition exist; `ailh-capability` capability contracts, discovery/resolution queries and composition plans remain |
+| RFC-0030 | Production runtime isolation and security boundaries | Baseline | Security manager, execution isolation/quota plans, sandbox policy, protected plugin trust, redaction exist; `ailh-isolation` isolation levels, tenant isolation, OS sandbox/container/VM providers and incident containment remain |
 
 ## Remaining milestones
 
-### M36 — Core runtime contract convergence (partial)
+### M36 — Core runtime contract convergence (baseline)
 
 - [x] Context, service registry, typed events, scopes, effect fibers, plugin
   lifecycle, introspection, transactional startup/replace/upgrade.
@@ -94,7 +104,7 @@ CLI/control/Emacs interfaces.
   validation for RFC-0005.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M37 — Agent run lifecycle and domain model convergence (partial)
+### M37 — Agent run lifecycle and domain model convergence (baseline)
 
 - [x] Agent definitions/instances/runs, manager, scheduler, middleware,
   pause/resume/checkpoint/recovery.
@@ -108,7 +118,7 @@ CLI/control/Emacs interfaces.
   RFC-0010.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M38 — Identity, authorization, trust, and governance (partial)
+### M38 — Identity, authorization, trust, and governance (baseline)
 
 - [x] Security principal/request/policy decision, capability
   issue/delegate/revoke, approval/governance hooks, correlated audit pipeline.
@@ -122,7 +132,7 @@ CLI/control/Emacs interfaces.
   emergency control.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M39 — Capability discovery and runtime composition (partial)
+### M39 — Capability discovery and runtime composition (baseline)
 
 - [x] Kernel service registry, plugin/service dependency contracts, runtime
   service composition, contract inventory and protected contracts.
@@ -141,7 +151,7 @@ CLI/control/Emacs interfaces.
   making memory authoritative over instructions or policy.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M41 — Lisp-native DSL and definition versioning (partial)
+### M41 — Lisp-native DSL and definition versioning (baseline)
 
 - [x] Versioned definition descriptors/registry and declarative configuration
   schema/validation foundation.
@@ -151,7 +161,7 @@ CLI/control/Emacs interfaces.
   activation and audit hooks; keep direct CLOS/GF APIs first-class.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M42 — Lisp image, live programming, and self-modification (partial)
+### M42 — Lisp image, live programming, and self-modification (baseline)
 
 - [x] Kernel introspection, Definition Registry, plugin upgrade/rollback,
   REPL/CLI development workflows.
@@ -173,7 +183,7 @@ CLI/control/Emacs interfaces.
   model/tool calls through authorized adapters and Effect/governance controls.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M44 — Execution checkpoint, undo, and recovery (partial)
+### M44 — Execution checkpoint, undo, and recovery (baseline)
 
 - [x] Persistence checkpoint stores, definition snapshots, idempotency,
   outbox/inbox, reconciliation, runtime leases and recovery manager.
@@ -186,7 +196,7 @@ CLI/control/Emacs interfaces.
   resumption (RFC-0028).
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M45 — Production runtime isolation and security boundaries (partial)
+### M45 — Production runtime isolation and security boundaries (baseline)
 
 - [x] Security manager, execution profiles/backends, quota/isolation plans,
   sandbox policy, protected plugin trust, secret reference redaction.
@@ -198,7 +208,7 @@ CLI/control/Emacs interfaces.
   isolation and incident containment (RFC-0012/RFC-0030).
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M46 — Evaluation, testing, and development workbench (partial)
+### M46 — Evaluation, testing, and development workbench (baseline)
 
 - [x] Telemetry/spans/metrics/logs, provenance/cost records, OTLP exporters;
   deterministic offline fixtures and comprehensive test suites; CLI/TUI,
@@ -213,7 +223,7 @@ CLI/control/Emacs interfaces.
   consoles.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M47 — Deployment, operations, and high availability (planned)
+### M47 — Deployment, operations, and high availability (baseline)
 
 - [ ] Add `ailh-operations`: deployment/upgrade/backup/restore/rolling/
   blue-green primitives, supervision, worker registration, scheduler recovery
@@ -223,7 +233,7 @@ CLI/control/Emacs interfaces.
   the default; optional relational persistence backends remain opt-in.
 - Owner/interface/dependency boundaries: [Future RFC Module Map](future-module-map.md).
 
-### M48 — Skills, tool discovery, and capability marketplace (partial)
+### M48 — Skills, tool discovery, and capability marketplace (baseline)
 
 - [x] Skills definitions/catalogs/selection/lazy loading, guarded tool
   registry/pipeline, built-in tools, MCP/LSP integrations.

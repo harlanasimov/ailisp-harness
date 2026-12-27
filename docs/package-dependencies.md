@@ -95,6 +95,22 @@ plugin is owned by the core `ailh-orchestration-runtime` package and consumed
 through the `ailh-orchestration-runtime-protocol` interface. Any host-package
 core-plugin factory fails the All-Plugin boundary check.
 
+## Target dependency directions (R0)
+
+The R0 target module map in [Architecture](architecture.md#target-refactor-module-map-r0) fixes the dependency directions the refactor must satisfy. Current guards enforce the active graph; after each refactor phase the corresponding target rule becomes a hard guard, and no target exception is allowed.
+
+- **L0/L1 baseline:** `ailh-platform` depends on nothing; `ailh-kernel` depends only on `ailh-platform`; `ailh-foundation` packages depend only on kernel/platform. Kernel/foundation remain capability-free.
+- **Domain base independence:** `ailh-session`, `ailh-workspace`, `ailh-task`, `ailh-content`, and `ailh-persistence` must not depend on `ailh-agent`, `ailh-agent-runtime`, `ailh-llm`, `ailh-tools`, `ailh-orchestration`, or `ailh-workflow`. `ailh-session` and `ailh-content` must be decoupled from `ailh-agent`/`ailh-llm`.
+- **Task below scheduling and workflow:** `ailh-orchestration` and `ailh-workflow` both consume `ailh-task`; neither depends on the other, and `ailh-task` depends only on domain/kernel/foundation boundaries.
+- **Isolation below execution:** `ailh-isolation` sits below `ailh-execution-core`; `ailh-execution-core` and `ailh-execution-adapters` consume isolation contracts, and execution adapters must not depend on `ailh-tools`.
+- **Security/identity/governance layering:** `ailh-security` never depends on `ailh-identity` or `ailh-governance`. `ailh-identity` and `ailh-governance` may depend on `ailh-security` public authorization/policy protocols and persistence. `ailh-governance` may consume public workflow contracts; security remains independent.
+- **Capability discovery:** `ailh-capability` depends on kernel/platform/foundation plus event catalog and security public protocol; it must not depend on host/application/UI packages and must not replace domain registries or grant authorization.
+- **Recovery boundary:** `ailh-recovery` depends on `ailh-persistence`, domain public protocols, and `ailh-security` public protocols; it must not depend on `ailh-image`, `ailh-operations`, or `ailh-change`.
+- **L2/L3 direction:** capability modules (L2) must not import L3 modules (`ailh-image`, `ailh-change`, `ailh-dsl`, `ailh-operations`, `ailh-evaluation`) or host/application/UI modules.
+- **Host/application and UI:** `ailh-boot` depends only on `ailh-kernel`/`ailh-platform`/`ailh-foundation` and composes plugins through public contracts; `ailh-management`, `ailh-application`, `ailh-services`, `ailh-protocols`, and `ailh-control` are plugin-free and depend on public capability protocols. `ailh-runtime` is deleted. `ailh-cli`, `ailh-devtools`, and `ailh-testing` are L4 consumers of public services/protocols only.
+- **Agent runtime merge:** `ailh-agent-runtime` owns agent definitions, lifecycle, runs, manager, and scheduler; `ailh-agent` and `ailh-agent-lifecycle` disappear after the merge, and host/application modules depend on `ailh-agent-protocol` rather than agent internals.
+- **No cycles and no security-by-namespace:** every target dependency graph is acyclic; Common Lisp packages, symbols, lexical scopes, and dynamic bindings are never treated as security or isolation boundaries (RFC-0030).
+
 ## ASDF system-to-package dependency contract
 
 Production module `.asd` files declare the owning systems of their packages'

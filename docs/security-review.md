@@ -379,7 +379,9 @@ security-relevant change is complete.
    bypass helper, scope overlay, or direct registry path that skips trusted/
    permission/contract validation.
 4. Require explicit profile `:trusted-plugins` and manifest permission for new
-   protected contracts; update `service-contracts.sexp`/inventory and boot
+   protected contracts; update the canonical source catalog
+   `src/boot/service-contract-catalog*.lisp`, regenerate `service-contracts.sexp`
+   with `./scripts/contract-matrix.sh --write`, and update inventory/boot
    validation consistently.
 5. Redact any new secret field/collection at every dump/inspect/diagnostic
    surface, while keeping runtime config usable; never log raw credentials.

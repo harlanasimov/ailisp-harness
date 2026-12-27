@@ -3,7 +3,7 @@
 This document is the current system, package, and contract inventory for the
 All-Plugin architecture. It complements [Architecture](architecture.md) and
 [Service Contract Inventory](service-contract-inventory.md) /
-[`service-contracts.sexp`](service-contracts.sexp).
+generated [`service-contracts.sexp`](service-contracts.sexp).
 
 Related documents:
 
@@ -85,9 +85,10 @@ than constructing capability internals.
 
 ## 3. Service contract inventory
 
-The canonical service contract inventory lives in
-[Service Contract Inventory](service-contract-inventory.md) and
-[`service-contracts.sexp`](service-contracts.sexp). It records service IDs,
+The canonical service contract data lives in the source catalog
+`src/boot/service-contract-catalog*.lisp`; the generated artifact is
+[`service-contracts.sexp`](service-contracts.sexp), documented by
+[Service Contract Inventory](service-contract-inventory.md). It records service IDs,
 contract versions, owner/interface systems, provider plugins, permissions,
 protected metadata, dependencies, events, and consumers.
 

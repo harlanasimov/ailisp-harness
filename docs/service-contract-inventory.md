@@ -5,13 +5,21 @@ IDs, contract versions, interface/system ownership, provider/implementation
 systems, event names, required/optional service dependencies, and consumer
 dependencies.
 
-The machine-readable source of truth is
-[`docs/service-contracts.sexp`](service-contracts.sexp). It is validated by
+The canonical source data is the service contract catalog in
+`src/boot/service-contract-catalog-core.lisp`,
+`src/boot/service-contract-catalog-runtime.lisp`,
+`src/boot/service-contract-catalog-platform.lisp`, and
+`src/boot/service-contract-catalog.lisp`, combined with built-in plugin
+descriptors and protected-contract definitions. The machine-readable artifact
+[`docs/service-contracts.sexp`](service-contracts.sexp) is generated from that
+catalog by `./scripts/contract-matrix.sh --write`; never edit it by hand, and
+verify drift with `./scripts/contract-matrix.sh --check`.
 `scripts/all-plugin-boundary-check.lisp` (run through
-`./scripts/check-all-plugin-boundaries.sh`) and by
-`t/architecture/service-contract-tests.lisp`, which cross-checks it against
-runtime capabilities, built-in core descriptors, protected contracts, host mode
-service resolution, and the reference `:hello/greeting` plugin.
+`./scripts/check-all-plugin-boundaries.sh`) and
+`t/architecture/service-contract-tests.lisp` cross-check the generated artifact
+and source catalog against runtime capabilities, built-in core descriptors,
+protected contracts, host mode service resolution, and the reference
+`:hello/greeting` plugin.
 
 Related documents:
 
@@ -188,8 +196,9 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 The core catalog contains 48 built-in descriptors and the service contract
 inventory contains 56 contracts (56 active, 0 reserved, 0 planned), including
 21 protected contracts. The table above and these counts are generated from
-`docs/service-contracts.sexp` and the built-in core catalog by
-`scripts/contract-matrix.sh --write`. Plugin scopes dispose backend registrations
+the canonical service contract source catalog and the built-in core catalog by
+`scripts/contract-matrix.sh --write`. The generated machine-readable artifact is
+`docs/service-contracts.sexp`. Plugin scopes dispose backend registrations
 and service publications on stop/rollback; health and structured diagnostics
 report the started service/provider identity.
 <!-- generated-service-contract-summary:end -->

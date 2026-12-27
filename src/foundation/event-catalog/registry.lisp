@@ -28,17 +28,13 @@
              :reader event-descriptor-metadata))
   (:documentation "Versioned metadata, payload schema, dispatch mode, and codec for one registered event type."))
 
-(defun %normalize-declared-dispatch-mode (mode)
-  (if (eq mode :waterfall) :cascade mode))
-
 (defmethod event-contract-type ((descriptor event-descriptor))
   (event-descriptor-type descriptor))
 
 (defmethod validate-event-contract-dispatch ((descriptor event-descriptor) type mode payload)
   (let ((declared (event-descriptor-dispatch-mode descriptor)))
     (when declared
-      (unless (eq (%normalize-declared-dispatch-mode declared)
-                  (%normalize-declared-dispatch-mode mode))
+      (unless (eq declared mode)
         (error 'event-contract-violation
                :type type
                :expected declared
