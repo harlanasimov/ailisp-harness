@@ -1,15 +1,21 @@
 # RFC-0013: Memory Architecture and Knowledge Management
 
-- **Status:** Draft
-- **Version:** 0.1.0
-- **Created:** 2026-12-22
-- **Target:** AILisp Harness
-- **Language:** Common Lisp
-- **Primary Implementation:** SBCL
-- **Object System:** CLOS
-- **Persistence:** Persistence service/protocol (PostgreSQL is the initial default backend provider)
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011, RFC-0012
+| Field | Value |
+| --- | --- |
+| RFC | 0013 |
+| Title | Memory Architecture and Knowledge Management |
+| Status | Draft |
+| Implementation | Planned |
+| Category | Memory / Knowledge |
+| Version | 0.1.0 |
+| Depends On | RFC-0001, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012 |
+| Related RFCs | None |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
+| Created | 2026-12-22 |
+| Target | AILisp Harness |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 
 ---
 
@@ -2353,7 +2359,7 @@ specific external vector database or model service.
 
 ### 17.4 Plugin Lifecycle
 
-All Memory Plugins must follow the RFC-0008 lifecycle:
+All Memory Plugins must follow the RFC-0003 plugin lifecycle:
 
 - Discovered
 - Registered
@@ -3118,7 +3124,9 @@ The final model context remains the responsibility of RFC-0009 and RFC-0006.
 
 ### 27.2 RFC-0008 Integration
 
-All external Memory Providers and Index Providers must be managed through the Plugin System.
+All external Memory Providers and Index Providers must be managed through the
+RFC-0008 plugin packaging/Plugin Manager following the RFC-0003 plugin
+lifecycle.
 
 ### 27.3 RFC-0011 Integration
 

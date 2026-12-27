@@ -1,13 +1,20 @@
 # RFC-0012: Execution Backend and Security Isolation
 
-- **Status:** Draft
-- **Version:** 0.1.0
-- **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition; capability-based Security + isolated Execution Backends
-- **Object Model:** CLOS
-- **Initial Deployment:** Single-machine bootstrap host + service-driven All-Plugin tree
-- **Persistence:** Persistence service/protocol (PostgreSQL is the initial default backend provider)
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011
+| Field | Value |
+| --- | --- |
+| RFC | 0012 |
+| Title | Execution Backend and Security Isolation |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Execution Backend / Security Isolation |
+| Version | 0.1.0 |
+| Depends On | RFC-0001, RFC-0006, RFC-0008, RFC-0009, RFC-0011 |
+| Related RFCs | None |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition; capability-based Security + isolated Execution Backends |
+| Initial Deployment | Single-machine bootstrap host + service-driven All-Plugin tree |
 
 ---
 
@@ -187,7 +194,8 @@ This RFC defines:
 |---|---|
 | Agent Definition/Registry and Run Lifecycle | RFC-0007 / RFC-0009 |
 | Agent-to-Agent Coordination | RFC-0011 |
-| Plugin Lifecycle | RFC-0008 |
+| Plugin Lifecycle | RFC-0003 |
+| Plugin Packaging / Plugin Manager | RFC-0008 |
 | Model Provider | RFC-0006 |
 | Memory | RFC-0013 |
 | Persistence Schema | RFC-0015 |
@@ -1990,8 +1998,8 @@ For example, `request-user-approval` must go through an independent approval pro
 # 24. Plugin Integration
 
 Execution and security capabilities are installed and managed through the
-RFC-0008 kernel plugin lifecycle as part of the All-Plugin Architecture
-(RFC-0008). The built-in core catalog provides `:core/security-manager`
+RFC-0003 plugin lifecycle and RFC-0008 plugin packaging/Plugin Manager as part
+of the All-Plugin Architecture. The built-in core catalog provides `:core/security-manager`
 (publishing the protected security, policy, capability, approval, and audit
 service contracts), `:core/execution-usage-ledger`,
 `:core/execution-service`, and `:core/execution`. Concrete backends are
@@ -2016,7 +2024,7 @@ Protected execution and security contracts require the declared contract
 permission; external plugins must also be explicitly authorized through profile
 `:trusted-plugins` and fail closed when unauthorized or incompatible.
 
-Plugin Lifecycle (RFC-0008):
+Plugin Lifecycle (RFC-0003):
 
 ```text
 DISCOVERED
@@ -2548,7 +2556,7 @@ RFC-0001: Runtime Architecture
        +--------------------------+
        |                          |
        v                          v
-RFC-0008: Plugin Lifecycle   RFC-0006: Model Gateway
+RFC-0003: Plugin Lifecycle   RFC-0006: Model Gateway
        |                          |
        +------------+-------------+
                     |

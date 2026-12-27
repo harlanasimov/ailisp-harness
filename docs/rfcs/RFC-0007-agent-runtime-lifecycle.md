@@ -1,13 +1,17 @@
 # RFC-0007: Agent Execution Runtime and Run Lifecycle
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | RFC | 0007 |
 | Title | Agent Execution Runtime and Run Lifecycle |
 | Status | Proposed |
+| Implementation | Baseline |
 | Category | Agent Runtime Execution Substrate |
-| Version | 1.1 |
-| Depends on | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006 |
+| Version | 1.1.0 |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006 |
+| Related RFCs | RFC-0008, RFC-0009, RFC-0010, RFC-0011, RFC-0014, RFC-0022, RFC-0023, RFC-0024, RFC-0028 |
+
+---
 
 ## 1. Abstract
 
@@ -71,7 +75,7 @@ criteria.
 | Profiles, Bundles, Composition Manager, configuration precedence | RFC-0005 |
 | Model Gateway, provider protocol, model request/response IR | RFC-0006 |
 | Agent Definition/Registry, model Context assembly/snapshots/compaction, default Agent Loop orchestration, response/tool-cycle/handoff/middleware behavior | RFC-0009 |
-| Plugin package format and lifecycle | RFC-0008 |
+| Plugin package format/Plugin Manager; lifecycle semantics | RFC-0008 / RFC-0003 |
 | Session, Workspace, Task, Artifact domains | RFC-0010 |
 | Multi-Agent orchestration and delegation policies | RFC-0011 |
 | Tool/skill definitions and marketplace contracts | RFC-0022 |
@@ -435,7 +439,7 @@ The implementation is compliant when:
 | RFC-0005 | Profiles, Bundles, Composition Manager, configuration precedence |
 | RFC-0006 | Model Gateway and Provider Protocol boundary for model invocations |
 | RFC-0009 | Agent Runtime and Context Management; **builds on this RFC** for Run lifecycle/manager/API and owns Agent Definition/Registry, Context Management, default Agent Loop orchestration, model/tool response-handoff behavior |
-| RFC-0008 | Plugin packaging/lifecycle for execution runtime core/provider plugins |
+| RFC-0008 | Plugin packaging/manifest/Plugin Manager for execution runtime core/provider plugins; lifecycle semantics from RFC-0003 |
 | RFC-0010 | Session/Workspace/Task/Artifact domains reference Run identity/outcomes |
 | RFC-0011 | Multi-Agent orchestration composes child Runs/delegation |
 | RFC-0014 | DSL for Agent definitions and Agent Loop registration |

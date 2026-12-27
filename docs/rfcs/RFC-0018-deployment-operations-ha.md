@@ -1,13 +1,20 @@
 # RFC-0018: Deployment, Operations and High Availability
 
-- **Status**: Draft
-- **Version**: 0.1.0
-- **Created**: 2026-12-22
-- **Target Implementation**: Common Lisp / SBCL / CLOS
-- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition + Isolated Execution Workers
-- **Default Persistence Backend**: PostgreSQL (replaceable provider; not a Kernel dependency)
-- **Deployment Model**: Single Node → Multi-Node → High Availability
-- **Dependencies**: RFC-0005, RFC-0008, RFC-0012, RFC-0015, RFC-0017, RFC-0025, RFC-0028
+| Field | Value |
+| --- | --- |
+| RFC | 0018 |
+| Title | Deployment, Operations and High Availability |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Deployment / Operations / HA |
+| Version | 0.1.0 |
+| Depends On | RFC-0005, RFC-0008, RFC-0012, RFC-0015, RFC-0017, RFC-0025, RFC-0028 |
+| Related RFCs | RFC-0001, RFC-0002, RFC-0006, RFC-0009, RFC-0011, RFC-0013, RFC-0014, RFC-0016 |
+| Target Runtime | Common Lisp / SBCL |
+| Persistence | PostgreSQL (replaceable provider; not a Kernel dependency) |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition + Isolated Execution Workers |
+| Deployment Model | Single Node → Multi-Node → High Availability |
 
 ---
 
@@ -2667,7 +2674,7 @@ Objective: Establish a complete production operations system.
 | RFC-0002 | Kernel mechanisms and kernel start/stop only; no Runtime Manager, lease, scheduler, or worker-registry primitives |
 | RFC-0006 | Model Provider Failover, Rate Limit, and Gateway Health |
 | RFC-0009 | Agent Run, Task, Checkpoint, and Recovery |
-| RFC-0008 | Plugin Version, Compatibility, and Lifecycle |
+| RFC-0008 | Plugin Packaging/Plugin Manager, Version, Compatibility; lifecycle semantics RFC-0003 |
 | RFC-0011 | Multi-Agent Task Ownership and Coordination |
 | RFC-0012 | Worker Isolation, Security Policy, and Execution Reconciliation |
 | RFC-0013 | Memory Persistence, Index Recovery, and Data Consistency |

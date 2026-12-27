@@ -1,34 +1,46 @@
 # RFC-0008: Plugin Packaging and Lifecycle
 
-- **Status:** Draft
-- **Version:** 0.1.0
-- **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Modular monolith with composed plugin tree (RFC-0002–RFC-0005)
-- **Persistence:** Persistence service/backend plugins (RFC-0015/RFC-0028)
-- **Primary Object Model:** CLOS
-- **Package Management:** ASDF + manifest v2 plugin packages
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005
+| Field | Value |
+| --- | --- |
+| RFC | 0008 |
+| Title | Plugin Packaging and Lifecycle |
+| Status | Accepted |
+| Implementation | Refactored |
+| Category | Plugin Packaging / Plugin Manager |
+| Version | 0.1.0 |
+| Depends On | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005 |
+| Related RFCs | RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0015, RFC-0021, RFC-0022, RFC-0028, RFC-0030 |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Persistence | Persistence service/backend plugins (RFC-0015/RFC-0028) |
+| Architecture | Modular monolith with composed plugin tree (RFC-0002–RFC-0005) |
+| Package Management | ASDF + manifest v2 plugin packages |
 
 ---
 
 ## 1. Abstract
 
-This RFC defines Plugin Packaging and Lifecycle for AILisp Harness under the
-kernel, plugin, service/event, and composition architecture of
-RFC-0002–RFC-0005.
+This RFC defines Plugin Packaging and Plugin Manager implementation for AILisp
+Harness under the kernel, plugin, service/event, and composition architecture of
+RFC-0002–RFC-0005. The canonical Plugin Lifecycle state machine and operational
+semantics are owned by RFC-0003; this RFC defines manifest v2, package layout,
+Plugin Manager APIs/resolution implementation, and the lifecycle entry points
+that implement the RFC-0003 lifecycle.
 
 Product capabilities are built-in core plugins (`:core/*`) or extension/
-provider plugins composed through the same kernel lifecycle. The bootstrap
-host, kernel, platform, foundation, protocol/service-definition libraries, and
-host modes are non-plugin infrastructure.
+provider plugins composed through the same RFC-0003 plugin lifecycle. The
+bootstrap host, kernel, platform, foundation, protocol/service-definition
+libraries, and host modes are non-plugin infrastructure.
 
 The plugin system is responsible for:
 
 1. Safe plugin manifests (`plugin.sexp`, manifest version 2) and package
    metadata.
 2. Discovery, registration, dependency/version resolution, and compatibility.
-3. Lifecycle operations: resolve, initialize, activate, deactivate, stop, unload.
-4. Plugin Context and Scope ownership with deterministic resource cleanup.
+3. Plugin Manager operations implementing the RFC-0003 lifecycle entry points:
+   discover, register, resolve, initialize, activate, deactivate, stop, unload.
+4. Plugin packaging metadata for Context/Scope ownership and deterministic
+   resource cleanup under RFC-0003 semantics.
 5. Service/event registration through RFC-0004 contracts.
 6. Configuration schema and component configuration resolution under RFC-0005.
 7. Capability/permission declaration, trust, and governance integration.
@@ -47,7 +59,7 @@ The plugin system is responsible for:
   execution, model gateway, tools, context, agent runtime, session/domain,
   workflow, orchestration, observability, and control-facing services.
 - Extension/provider plugins supply concrete model, storage, execution,
-  integration, and tool providers through the same kernel lifecycle.
+  integration, and tool providers through the same RFC-0003 plugin lifecycle.
 - A plugin is a runtime composition/lifecycle unit, not every ASDF system or
   function. Core modules remain layered ASDF implementation substrate wrapped
   by plugin descriptors.
@@ -68,11 +80,12 @@ Manager.
 
 ### 2.2 Explicit Lifecycle
 
-All plugins follow explicit kernel-managed stages. Prohibited: external
-connections during ASDF load/`defclass`, background tasks started during class
-or method initialization, irreversible side effects during loading, unmanaged
-long-lived threads, or retaining resources after unload. ASDF loads code; the
-Plugin Manager manages lifecycle.
+All plugins follow the explicit, kernel-managed lifecycle owned by RFC-0003.
+This RFC specifies packaging and Plugin Manager behavior around that lifecycle.
+Prohibited: external connections during ASDF load/`defclass`, background tasks
+started during class or method initialization, irreversible side effects during
+loading, unmanaged long-lived threads, or retaining resources after unload.
+ASDF loads code; the Plugin Manager invokes RFC-0003 lifecycle operations.
 
 ### 2.3 Dependency Inversion
 
@@ -101,10 +114,11 @@ services.
 ### 3.1 In Scope
 
 Plugin manifest/package format, definition/instance model, discovery,
-registration, dependency/version resolution, lifecycle operations, lifecycle
-commands, Plugin Scope/resource ownership, service/event registration
-integration, configuration, compatibility, failure isolation, recovery,
-replacement, health, security/trust boundaries, and manager APIs.
+registration, dependency/version resolution, Plugin Manager lifecycle
+operations implementing RFC-0003, Plugin Scope/resource ownership, service/event
+registration integration, configuration, compatibility, failure isolation,
+entries for recovery/replacement, health, security/trust boundaries, and
+manager APIs.
 
 ### 3.2 Out of Scope
 
@@ -120,18 +134,19 @@ replacement, health, security/trust boundaries, and manager APIs.
 | Persistence and recovery | RFC-0015, RFC-0028 |
 | Tool/skill/workflow business contracts | RFC-0021, RFC-0022 |
 
-This RFC defines how capabilities are packaged, composed, and lifecycle-managed;
-it does not redefine their business protocols.
+This RFC defines how capabilities are packaged and managed by the Plugin
+Manager under RFC-0003 lifecycle semantics; it does not redefine plugin
+lifecycle semantics or capability business protocols.
 
 ## 4. Terminology
 
 | Name | Definition |
 |---|---|
-| Plugin | Lifecycle-managed runtime extension component |
+| Plugin | RFC-0003 lifecycle-managed runtime extension component |
 | Plugin Manifest | Safe S-expression descriptor (`plugin.sexp`, version 2) |
 | Plugin Definition | Static immutable descriptor/definition record |
 | Plugin Instance | Runtime object owned by a Plugin Manager and Scope |
-| Plugin Manager | Service owning discovery, registration, lifecycle, health, replacement |
+| Plugin Manager | Service implementing discovery, registration, resolution, health, replacement, and RFC-0003 lifecycle transitions |
 | Plugin Resolver | Deterministic dependency/version/compatibility resolver |
 | Plugin Scope | Kernel Scope owning a plugin's resources |
 | Service Contract | Versioned interface defined by a protocol/service-definition library |
@@ -156,7 +171,7 @@ Kernel Context + Plugin Manager
         +-- Plugin Registry / Descriptor Catalog
         +-- Plugin Resolver (dependencies, compatibility, cycles)
         +-- Loader (ASDF + safe manifest discovery)
-        +-- Lifecycle Engine (Resolve/Initialize/Activate/Deactivate/Stop/Unload)
+        +-- Lifecycle Entry Points (RFC-0003 transitions; Resolve/Initialize/Activate/Deactivate/Stop/Unload)
         +-- Health/Recovery/Replacement Coordinator
         |
         v
@@ -177,15 +192,17 @@ Kernel Services: Context | Scope | Fibers | Effects | Services | Events
    code or executes side effects.
 3. **Resolution:** dependency graph, version constraints, kernel compatibility,
    cycle/conflict detection, deterministic order.
-4. **Lifecycle:** Resolve -> Initialize -> Activate -> Deactivate -> Stop ->
-   Unload with bounded timeout and failure isolation.
+4. **Lifecycle integration:** Invoke RFC-0003 lifecycle operations with
+   bounded timeout and failure isolation; this RFC does not define a parallel
+   state model.
 5. **Services/Events:** registration through RFC-0004 Service Registry and
    Event Dispatcher; scoped cleanup on deactivation.
 6. **Resource Management:** kernel Scope resource registration, cancellation,
    reverse-order deterministic cleanup.
 
 The Plugin Manager runs inside the kernel runtime; host composition selects
-which plugins exist, while the Plugin Manager alone owns lifecycle transitions.
+which plugins exist, while the Plugin Manager implements RFC-0003 lifecycle
+transitions without redefining lifecycle semantics.
 
 ## 6. Plugin Manifest v2
 
@@ -315,70 +332,33 @@ tool/permission registration. Closing a Scope is idempotent and rejects new
 resources; cleanup runs in reverse order even when individual handlers fail.
 Registering resources after Scope closure is prohibited.
 
-## 9. Plugin Lifecycle
+## 9. Plugin Lifecycle Integration
 
-### 9.1 States
+Plugin lifecycle states, legal transitions, lifecycle operation semantics,
+dependency-ordered activation/deactivation, failure isolation/recovery, and
+lifecycle event semantics are owned exclusively by RFC-0003 (§3). This RFC
+MUST NOT define a parallel plugin state model, transition table, or competing
+lifecycle state machine.
 
-```text
-Discovered
-    |
-Registered
-    |
-Resolved
-    |
-Initialized
-    |
-Activated
-    |
-Deactivating
-    |
-Stopped
-    |
-Unloaded
-```
+RFC-0008 defines only the packaging, manifest v2, and Plugin Manager
+implementation details around that lifecycle:
 
-Any lifecycle operation MAY move a plugin to `Failed`. Recovery is a controlled
-operation (reinitialization/replacement/restart through dependency and
-governance validation), not a direct state jump from `Failed` to `Activated`.
+- Manifest v2 supplies identity, version, kernel compatibility, dependencies,
+  lifecycle entry points, provided/consumed services, published/subscribed
+  events, configuration, capabilities/permissions, and metadata.
+- Discover/Register normalize and validate manifest metadata without code
+  side effects; Resolve implements deterministic dependency/version/kernel
+  compatibility ordering, cycle/conflict detection, and failure reporting.
+- Initialize, Activate, Deactivate, Stop, and Unload invoke the canonical
+  RFC-0003 lifecycle operations, create/release kernel Context/Scope resources,
+  and register/unregister RFC-0004 services, events, and health state.
+- The Plugin Manager serializes operations per plugin instance, enforces
+  bounded shutdown/failure isolation, and fails closed on illegal transitions
+  with `invalid-plugin-state-transition`.
 
-### 9.2 Operations
-
-| Operation | Responsibility |
-|---|---|
-| Discover | Locate/validate descriptor metadata and entry point without code side effects |
-| Register | Register identity and manifest in the Plugin Manager/registry |
-| Resolve | Validate dependencies, versions, kernel compatibility, cycles, conflicts |
-| Initialize | Allocate Context/Scope, validate configuration, resolve dependencies, prepare internal components/resources |
-| Activate | Make capabilities available: publish services, subscribe events, start managed background work/health |
-| Deactivate | Stop accepting new work, mark services unavailable, drain/cancel plugin-owned effects |
-| Stop | Terminate active work within timeout, unregister services/subscriptions, release Scope resources |
-| Unload | Remove plugin-owned runtime registrations/instance after cleanup completes |
-
-Each operation has an explicit success/failure result. Jumping from
-`Discovered` directly to `Activated` is prohibited; all transitions go through
-`transition-plugin-state` and illegal transitions signal
-`invalid-plugin-state-transition`.
-
-### 9.3 Lifecycle Semantics
-
-- **Discover/Register:** safe descriptor parsing; duplicate IDs rejected;
-  external descriptors cannot claim built-in source.
-- **Resolve:** check kernel compatibility, dependencies, provided/consumed
-  contracts, cycles, and conflicts; produce deterministic order.
-- **Initialize:** create Context binding/Scope, apply configuration schema,
-  resolve required services; failure rolls back partially initialized resources.
-- **Activate:** publish services via `plugin-provide-service`, subscribe events
-  through Scope-managed helpers, start managed Fibers/tasks/health; only after
-  successful initialization and dependency activation.
-- **Deactivate/Stop:** stop new work, mark services unavailable, cancel/drain
-  active operations under shutdown policy/timeout, unregister services and
-  event subscriptions, close Scope and release resources; cleanup is idempotent.
-- **Unload:** only after cleanup completes; removes instance/runtime
-  registrations; does not delete durable package records/migrations.
-
-Failure in any stage is isolated, recorded, and reported through events and
-health; dependent plugins are deactivated/stopped in reverse order when
-required. Automatic recovery MUST NOT bypass dependency or governance checks.
+The canonical state set and recovery rules are exactly those defined by
+RFC-0003; this RFC's tests verify their implementation but do not redefine
+them.
 
 ## 10. Dependency Management
 
@@ -447,7 +427,7 @@ services resolve for normal work. Registration validates identifier/contract,
 rejects conflicting registrations unless explicitly authorized, binds owner
 plugin/Scope, and validates required dependencies before activation.
 
-Plugin lifecycle owns service transitions: activation publishes services;
+The RFC-0003 plugin lifecycle owns service transitions: activation publishes services;
 deactivation marks them unavailable and stops new dispatch; drain completes
 before registration removal; stop/unload cleans up Scope/service resources. The
 registry MUST NOT report an available service after its plugin stopped. Service
@@ -690,7 +670,7 @@ catalog and contract versions are implementation-defined within these domains
 and tracked by the generated service-contract inventory.
 
 Core plugins package product capabilities; provider/extension plugins implement
-or extend contracts through the same lifecycle. Provider plugins MUST NOT
+or extend contracts through the same RFC-0003 lifecycle. Provider plugins MUST NOT
 redefine contract interfaces or silently replace protected contracts.
 
 ## 21. Event Model and Observability
@@ -832,9 +812,9 @@ resources, and use bounded timeouts.
 2. Plugin code loads via ASDF and plugin dependencies resolve independently
    with version constraints, kernel compatibility, cycle/conflict rejection,
    and deterministic order.
-3. Plugin lifecycle follows Discovered -> Registered -> Resolved -> Initialized
-   -> Activated -> Deactivating -> Stopped -> Unloaded, with Failed reachable
-   and invalid transitions rejected.
+3. Plugin Manager implements the RFC-0003 lifecycle state machine and rejects
+   illegal transitions; this RFC does not restate or redefine the canonical
+   states or transition table.
 4. Plugin Manager exposes discover/register/resolve/initialize/activate/
    deactivate/stop/unload/restart/replace/health operations and enforces
    serialization, bounded shutdown, failure isolation, and dependency-aware
@@ -874,7 +854,7 @@ pass.
 | Plugin runtime | CLOS + generic lifecycle protocol |
 | Code loading | ASDF |
 | Plugin metadata | Safe S-expression `plugin.sexp`, manifest v2; same shape for built-ins |
-| Lifecycle | Discovered -> Registered -> Resolved -> Initialized -> Activated -> Deactivating -> Stopped -> Unloaded / Failed |
+| Lifecycle | Owned by RFC-0003; RFC-0008 implements manifest/Plugin Manager integration and lifecycle entry points |
 | Dependency management | Dedicated deterministic Resolver with cycle/version checks |
 | Service discovery | Context-bound Service Registry (RFC-0004); no context-key DI |
 | Resource ownership | Kernel Scope + reverse-order cleanup resources |
@@ -894,7 +874,7 @@ pass.
 |---|---|
 | RFC-0001 | Overall architecture; this RFC implements its plugin extension infrastructure |
 | RFC-0002 | Kernel boundaries and Context/Scope/Fiber/Effect primitives |
-| RFC-0003 | Plugin lifecycle, Context/Scope/Effect contracts summarized here |
+| RFC-0003 | Sole normative owner of plugin lifecycle semantics, plus Context/Scope/Effect contracts consumed here |
 | RFC-0004 | Service Registry and Event System contracts used by plugins |
 | RFC-0005 | Profiles, Bundles, Composition Manager and configuration precedence |
 | RFC-0006 | Model Gateway/provider contract implemented by model provider plugins |
@@ -916,7 +896,7 @@ Harness, not a dynamic code loader:
 - ASDF manages code loading.
 - Manifest v2 describes static metadata, dependencies, lifecycle entry points,
   configuration, capabilities, and service/event contracts.
-- The Plugin Manager manages lifecycle transitions and recovery.
+- The Plugin Manager implements RFC-0003 lifecycle transitions, entry points, and recovery integration without redefining lifecycle semantics.
 - The Resolver manages deterministic dependency/version ordering.
 - The Composition Manager manages Profile/Bundle compositions and lock manifests.
 - The Service Registry and Event Dispatcher manage capability discovery and

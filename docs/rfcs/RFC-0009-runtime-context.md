@@ -1,23 +1,22 @@
 # RFC-0009: Agent Runtime and Context Management
 
-- **Status:** Draft
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Version:** 0.1
-- **Date:** 2026-12-22
-- **Depends on:** RFC-0001 — AILisp Harness Architecture
-- **Depends on:** RFC-0002 — Minimal Kernel and Runtime Architecture
-- **Depends on:** RFC-0003 — Plugin Lifecycle, Context, Scope, and Effects
-- **Depends on:** RFC-0004 — Service Registry and Event System
-- **Depends on:** RFC-0005 — Plugin Composition, Profiles, and Bundles
-- **Depends on:** RFC-0006 — Model Gateway and Provider Protocol
-- **Depends on:** RFC-0007 — Agent Execution Runtime and Run Lifecycle
-- **Depends on:** RFC-0008 — Plugin Packaging and Lifecycle
-- **Depends on:** RFC-0010 — Session, Workspace, Task, and Artifact
-- **Target Implementation:** Common Lisp / SBCL
-- **Object Model:** CLOS
-- **Concurrency:** Kernel Fibers/Supervisor/Cancellation (platform default)
-- **Persistence:** Persistence service/backend plugins (RFC-0015/RFC-0028)
-- **Execution Model:** Explicit bounded Agent Loop over Run/Context/Effects
+| Field | Value |
+| --- | --- |
+| RFC | 0009 |
+| Title | Agent Runtime and Context Management |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Agent Runtime / Context |
+| Version | 0.1.0 |
+| Depends On | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007, RFC-0008, RFC-0010 |
+| Related RFCs | RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0022, RFC-0028, RFC-0030 |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Persistence | Persistence service/backend plugins (RFC-0015/RFC-0028) |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
+| Concurrency | Kernel Fibers/Supervisor/Cancellation (platform default) |
+| Execution Model | Explicit bounded Agent Loop over Run/Context/Effects |
 
 ---
 
@@ -1035,7 +1034,7 @@ acceptance criteria and tests pass.
 
 The canonical RFC index is [docs/rfcs/README.md](README.md). This RFC builds on
 RFC-0002–RFC-0005 for kernel, plugin, service/event, and composition contracts;
-RFC-0006 for model gateway; RFC-0008 for plugin packaging/lifecycle; and
+RFC-0006 for model gateway; RFC-0008 for plugin packaging/Plugin Manager and RFC-0003 for lifecycle semantics; and
 **RFC-0007 for Run identity, Run Manager, Run lifecycle, Agent Loop service
 contract, Run Context/Scope binding, execution limits, Run events, and
 finalization**. RFC-0010 owns Session/Workspace/Task/Artifact domains;

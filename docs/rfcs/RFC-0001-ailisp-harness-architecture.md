@@ -1,15 +1,19 @@
 # RFC-0001: AILisp Harness Architecture
 
-**Title:** AILisp Harness — Architecture and Runtime Specification  
-**RFC:** 0001  
-**Version:** 0.1.0  
-**Status:** Accepted
-**Date:** 2026-12-22  
-**Language:** Common Lisp  
-**Primary Implementation:** SBCL  
-**Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-**Category:** Software Architecture / Agent Runtime  
-**Target:** Long-term Personal Agent Computing Environment
+| Field | Value |
+| --- | --- |
+| RFC | 0001 |
+| Title | AILisp Harness Architecture |
+| Status | Accepted |
+| Implementation | Partial |
+| Category | Software Architecture / Agent Runtime |
+| Version | 0.1.0 |
+| Depends On | None |
+| Related RFCs | RFC-0002, RFC-0005, RFC-0006, RFC-0007, RFC-0010, RFC-0030 |
+| Target Runtime | Common Lisp / SBCL |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
+| Target | Long-term Personal Agent Computing Environment |
 
 ---
 

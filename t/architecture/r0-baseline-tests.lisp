@@ -6,6 +6,18 @@
   (uiop:read-file-string
    (merge-pathnames relative (asdf:system-source-directory "ailh"))))
 
+(defun %r0-collapsed-text (text)
+  (with-output-to-string (out)
+    (let ((last-space nil))
+      (loop for char across text
+            do (if (member char '(#\Space #\Tab #\Newline #\Return))
+                   (unless last-space
+                     (write-char #\Space out)
+                     (setf last-space t))
+                   (progn
+                     (write-char char out)
+                     (setf last-space nil)))))))
+
 (test r0-target-module-map-and-naming-are-frozen
   (let ((architecture (%r0-read-file "docs/architecture.md"))
         (decisions (%r0-read-file "docs/architecture-decisions.md"))
@@ -66,8 +78,8 @@
     (with-input-from-string (stream roadmap)
       (loop for line = (read-line stream nil nil)
             while line
-            when (and (>= (length line) 5)
-                      (string= "| RFC-" (subseq line 0 5)))
+            when (and (>= (length line) 6)
+                      (string= "| RFC-" (subseq line 0 6)))
               do (let* ((parts (uiop:split-string line :separator '(#\|)))
                         (status (string-trim " " (fourth parts))))
                    (is (member status '("Refactored" "Partial" "Baseline" "Planned")
@@ -134,6 +146,54 @@
           for line = (read-line stream nil nil)
           while line
           collect line)))
+
+(defun %r0-rfc-metadata (pathname)
+  (let ((rows '()))
+    (dolist (line (rest (%r0-rfc-header-lines pathname)) (nreverse rows))
+      (let ((trimmed (string-trim '(#\Space #\Tab #\Return) line)))
+        (when (and (>= (length trimmed) 2)
+                   (char= #\| (char trimmed 0))
+                   (char= #\| (char trimmed (1- (length trimmed))))
+                   (not (string= trimmed "| --- | --- |")))
+          (let* ((parts (uiop:split-string trimmed :separator '(#\|)))
+                 (key (string-trim '(#\Space #\Tab) (or (nth 1 parts) "")))
+                 (value (string-trim '(#\Space #\Tab) (or (nth 2 parts) ""))))
+            (unless (or (string= key "")
+                        (string= key "Field")
+                        (string= key "Attribute")
+                        (every (lambda (c) (or (char= c #\-) (char= c #\:) (char= c #\Space)))
+                               key))
+              (push (cons key value) rows))))))))
+
+(defun %r0-rfc-metadata-value (metadata key)
+  (cdr (assoc key metadata :test #'string=)))
+
+(defun %r0-rfc-h1-title (pathname)
+  (let ((h1 (first (%r0-rfc-header-lines pathname))))
+    (let ((colon (position #\: h1)))
+      (if colon
+          (string-trim '(#\Space #\Tab) (subseq h1 (1+ colon)))
+          (string-trim '(#\Space #\Tab) (string-left-trim "# " h1))))))
+
+(defun %r0-parse-rfc-list (value)
+  (if (string= value "None")
+      '()
+      (handler-case
+          (loop for item in (uiop:split-string value :separator '(#\,))
+                collect (let ((trimmed (string-trim '(#\Space #\Tab) item)))
+                          (unless (and (= (length trimmed) 8)
+                                       (string= "RFC-" (subseq trimmed 0 4)))
+                            (error "Invalid RFC reference: ~A" trimmed))
+                          (parse-integer trimmed :start 4 :end 8)))
+        (error () :invalid))))
+
+(defun %r0-semver-p (value)
+  (let ((parts (uiop:split-string value :separator '(#\.))))
+    (and (= 3 (length parts))
+         (every (lambda (part)
+                  (and (> (length part) 0)
+                       (every (lambda (c) (digit-char-p c)) part)))
+                parts))))
 
 (defun %r0-rfc-dependency-line-p (line)
   (let ((normalized (string-downcase
@@ -394,8 +454,8 @@
                 rfc-0022))
     (is (search "RFC-0004 is the sole Service Registry and Event System" rfc-0022))
     (is (search "RFC-0005 is the sole Profile/Bundle/Composition Manager" rfc-0022))
-    (is (search "RFC-0008 owns plugin manifests and lifecycle" rfc-0022))
-    (is (search "RFC-0003 owns the Effect pipeline" rfc-0022))
+    (is (search "RFC-0008 owns plugin packaging, manifests, and Plugin Manager implementation" rfc-0022))
+    (is (search "RFC-0003 owns plugin lifecycle semantics and the Effect pipeline" rfc-0022))
     (is (search "MUST NOT create a second generic capability registry" rfc-0022))
     (is (search "Agent-facing Skill Capability Bundle" rfc-0022))
     (is (search "Authorization Capability (`auth-capability`)" rfc-0022))
@@ -420,6 +480,159 @@
     (is (search "RFC-0022 Agent-facing installable skill distribution unit" glossary))
     (is (search "generic capability metadata/catalog/query/resolution comes from RFC-0029"
                 module-map))))
+
+(test rfc-metadata-schema-is-valid-and-synchronized
+  (let* ((files (%r0-rfc-pathnames))
+         (readme (%r0-read-file "docs/rfcs/README.md"))
+         (roadmap (%r0-read-file "docs/roadmap.md"))
+         (roadmap-statuses (make-hash-table))
+         (metadata-by-number (make-hash-table))
+         (valid-statuses '("Draft" "Proposed" "Accepted" "Superseded"))
+         (valid-implementations '("Planned" "Partial" "Baseline" "Refactored"))
+         (required-keys '("RFC" "Title" "Status" "Implementation"
+                          "Category" "Version" "Depends On" "Related RFCs")))
+    (with-input-from-string (stream roadmap)
+      (loop for line = (read-line stream nil nil)
+            while line
+            when (and (>= (length line) 6)
+                      (string= "| RFC-" (subseq line 0 6)))
+              do (let* ((parts (uiop:split-string line :separator '(#\|)))
+                        (rfc-id (string-trim '(#\Space #\Tab) (nth 1 parts)))
+                        (number (parse-integer rfc-id :start 4 :end 8))
+                        (status (string-trim '(#\Space #\Tab) (nth 3 parts))))
+                   (setf (gethash number roadmap-statuses) status))))
+    (dolist (file files)
+      (let* ((number (%r0-rfc-number file))
+             (metadata (%r0-rfc-metadata file))
+             (keys (mapcar #'car metadata)))
+        (setf (gethash number metadata-by-number) metadata)
+        (dolist (key required-keys)
+          (is (= 1 (count key keys :test #'string=))
+              "RFC-~4,'0D metadata table must contain exactly one ~A field"
+              number key))
+        (is (string= (format nil "~4,'0D" number)
+                     (%r0-rfc-metadata-value metadata "RFC"))
+            "RFC-~4,'0D RFC metadata field must match filename" number)
+        (is (string= (%r0-rfc-h1-title file)
+                     (%r0-rfc-metadata-value metadata "Title"))
+            "RFC-~4,'0D Title metadata must match H1 heading" number)
+        (let ((status (%r0-rfc-metadata-value metadata "Status"))
+              (implementation (%r0-rfc-metadata-value metadata "Implementation")))
+          (is (member status valid-statuses :test #'string=)
+              "RFC-~4,'0D has invalid design status ~S" number status)
+          (is (member implementation valid-implementations :test #'string=)
+              "RFC-~4,'0D has invalid implementation status ~S" number implementation)
+          (is (equal implementation (gethash number roadmap-statuses))
+              "RFC-~4,'0D Implementation metadata must match roadmap status" number))
+        (is (%r0-semver-p (%r0-rfc-metadata-value metadata "Version"))
+            "RFC-~4,'0D Version metadata must be semver MAJOR.MINOR.PATCH"
+            number)
+        (dolist (field '("Depends On" "Related RFCs"))
+          (let ((numbers (%r0-parse-rfc-list
+                          (%r0-rfc-metadata-value metadata field))))
+            (is (listp numbers)
+                "RFC-~4,'0D ~A must be None or a comma-separated RFC list"
+                number field)
+            (when (listp numbers)
+              (is (= (length numbers) (length (remove-duplicates numbers)))
+                  "RFC-~4,'0D ~A contains duplicate RFC references" number field)
+              (dolist (dependency numbers)
+                (is (member dependency (mapcar #'%r0-rfc-number files))
+                    "RFC-~4,'0D ~A references missing RFC-~4,'0D"
+                    number field dependency)
+                (is (/= dependency number)
+                    "RFC-~4,'0D ~A must not reference itself" number field)))))
+        (let ((deps (%r0-parse-rfc-list
+                     (%r0-rfc-metadata-value metadata "Depends On")))
+              (related (%r0-parse-rfc-list
+                        (%r0-rfc-metadata-value metadata "Related RFCs"))))
+          (when (and (listp deps) (listp related))
+            (is (null (intersection deps related))
+                "RFC-~4,'0D Related RFCs must not duplicate direct dependencies"
+                number)))))
+    (with-input-from-string (stream readme)
+      (loop for line = (read-line stream nil nil)
+            while line
+            when (and (>= (length line) 6)
+                      (string= "| RFC-" (subseq line 0 6)))
+              do (let* ((parts (uiop:split-string line :separator '(#\|)))
+                        (rfc-id (string-trim '(#\Space #\Tab) (nth 1 parts)))
+                        (number (parse-integer rfc-id :start 4 :end 8))
+                        (status (string-trim '(#\Space #\Tab) (nth 4 parts)))
+                        (implementation (string-trim '(#\Space #\Tab) (nth 5 parts)))
+                        (metadata (gethash number metadata-by-number)))
+                   (is (not (null metadata)) "README lists unknown RFC-~4,'0D" number)
+                   (when metadata
+                     (is (string= status
+                                  (%r0-rfc-metadata-value metadata "Status"))
+                         "README Status for RFC-~4,'0D must match metadata" number)
+                     (is (string= implementation
+                                  (%r0-rfc-metadata-value metadata "Implementation"))
+                         "README Implementation for RFC-~4,'0D must match metadata"
+                         number)))))))
+
+(test plugin-lifecycle-authority-is-rfc-0003
+  (let ((rfc-0003 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0003-plugin-lifecycle.md")))
+        (rfc-0008 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0008-plugin-lifecycle.md")))
+        (rfc-0012 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0012-execution-isolation.md")))
+        (rfc-0013 (%r0-collapsed-text (%r0-read-file "docs/rfcs/RFC-0013-memory-knowledge.md")))
+        (architecture (%r0-collapsed-text (%r0-read-file "docs/architecture.md")))
+        (decisions (%r0-collapsed-text (%r0-read-file "docs/architecture-decisions.md")))
+        (glossary (%r0-collapsed-text (%r0-read-file "docs/rfcs/glossary.md")))
+        (readme (%r0-collapsed-text (%r0-read-file "docs/rfcs/README.md")))
+        (module-map (%r0-collapsed-text (%r0-read-file "docs/future-module-map.md")))
+        (roadmap (%r0-collapsed-text (%r0-read-file "docs/roadmap.md"))))
+    (is (search "**Lifecycle semantics authority:** RFC-0003 is the sole normative owner of plugin lifecycle"
+                rfc-0003))
+    (is (search "RFC-0008 owns plugin packaging, manifest v2, and Plugin Manager implementation details"
+                rfc-0003))
+    (is (search "Plugin lifecycle states, legal transitions, lifecycle operation semantics"
+                rfc-0008))
+    (is (search "owned exclusively by RFC-0003" rfc-0008))
+    (is (not (search "### 9.1 States" rfc-0008))
+        "RFC-0008 must not restate lifecycle states")
+    (is (not (search "### 9.2 Operations" rfc-0008))
+        "RFC-0008 must not restate lifecycle operations")
+    (is (not (search "Discovered
+    |
+Registered" rfc-0008))
+        "RFC-0008 must not duplicate the plugin lifecycle state diagram")
+    (is (not (search "| Lifecycle | Discovered ->" rfc-0008))
+        "RFC-0008 must delegate lifecycle state model to RFC-0003")
+    (is (search "Plugin Lifecycle (RFC-0003):" rfc-0012))
+    (is (search "RFC-0003 plugin lifecycle" rfc-0013))
+    (is (search "RFC-0003 owns plugin lifecycle" architecture))
+    (is (search "RFC-0008 owns plugin packaging" architecture))
+    (is (search "RFC-0003 is the sole plugin" roadmap))
+    (is (search "## D51 — Enforce RFC metadata schema, lifecycle authority, and stable baseline gate"
+                decisions))
+    (is (search "RFC-0003 is the sole normative owner of plugin lifecycle" decisions))
+    (is (search "RFC-0003 is the sole semantic authority" glossary))
+    (is (search "RFC-0003 is the sole plugin lifecycle semantics authority" readme))
+    (is (search "sole normative owner of plugin lifecycle" module-map))))
+
+(test rfc-stable-baseline-and-kernel-change-gate-are-frozen
+  (let ((architecture (%r0-collapsed-text (%r0-read-file "docs/architecture.md")))
+        (roadmap (%r0-collapsed-text (%r0-read-file "docs/roadmap.md")))
+        (decisions (%r0-collapsed-text (%r0-read-file "docs/architecture-decisions.md")))
+        (readme (%r0-collapsed-text (%r0-read-file "docs/rfcs/README.md"))))
+    (dolist (text (list architecture roadmap decisions readme))
+      (is (search "RFC-0007 Run execution substrate" text))
+      (is (search "RFC-0009" text))
+      (is (search "RFC-0010" text))
+      (is (search "explicit ADR" text))
+      (is (search "two independent upper-layer consumers" text))
+      (is (search "versioned compatibility/migration plan" text)))
+    (dolist (number '(2 3 4 5 8))
+      (let* ((file (find number (%r0-rfc-pathnames) :key #'%r0-rfc-number))
+             (metadata (%r0-rfc-metadata file)))
+        (is (string= "Accepted" (%r0-rfc-metadata-value metadata "Status"))
+            "Baseline RFC-~4,'0D must have Accepted design status" number)
+        (is (string= "Refactored" (%r0-rfc-metadata-value metadata "Implementation"))
+            "Baseline RFC-~4,'0D must have Refactored implementation status" number)))
+    (is (search "Stable baseline and implementation gate" roadmap))
+    (is (search "frozen Kernel/Plugin/Service/Event/Composition baseline"
+                architecture))))
 
 (test runtime-lifecycle-ownership-is-host-owned
   (let ((rfc-0001 (%r0-read-file "docs/rfcs/RFC-0001-ailisp-harness-architecture.md"))
@@ -554,7 +767,7 @@
   (let ((rfc-0011 (%r0-read-file "docs/rfcs/RFC-0011-orchestration-coordination.md"))
         (rfc-0012 (%r0-read-file "docs/rfcs/RFC-0012-execution-isolation.md"))
         (rfc-0013 (%r0-read-file "docs/rfcs/RFC-0013-memory-knowledge.md")))
-    (is (search "Plugin Lifecycle (RFC-0008):" rfc-0012))
+    (is (search "Plugin Lifecycle (RFC-0003):" rfc-0012))
     (dolist (state '("DISCOVERED" "REGISTERED" "RESOLVED" "INITIALIZED"
                      "ACTIVATED" "DEACTIVATING" "STOPPED" "UNLOADED"))
       (is (search state rfc-0012)

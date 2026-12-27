@@ -1,13 +1,17 @@
 # RFC-0010: Session, Workspace, Task and Artifact Domain Model
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | RFC | 0010 |
 | Title | Session, Workspace, Task and Artifact Domain Model |
 | Status | Proposed |
+| Implementation | Baseline |
 | Category | Agent Runtime |
-| Version | 1.0 |
-| Depends on | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007 |
+| Version | 1.0.0 |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007 |
+| Related RFCs | RFC-0013, RFC-0014, RFC-0022, RFC-0023, RFC-0024 |
+
+---
 
 ## 1. Abstract
 

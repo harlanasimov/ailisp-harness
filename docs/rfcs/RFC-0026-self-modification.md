@@ -1,10 +1,18 @@
 # RFC-0026: Self-Modification, Code Validation and Recovery
 
-- **Project:** AILisp Harness
-- **Status:** Proposed
-- **Category:** Lisp Runtime and Governance
-- **Version:** 1.0
-- **Depends On:** RFC-0002, RFC-0003, RFC-0023, RFC-0024, RFC-0007, RFC-0025
+| Field | Value |
+| --- | --- |
+| RFC | 0026 |
+| Title | Self-Modification, Code Validation and Recovery |
+| Status | Proposed |
+| Implementation | Planned |
+| Category | Lisp Runtime / Governance |
+| Version | 1.0.0 |
+| Depends On | RFC-0002, RFC-0003, RFC-0007, RFC-0023, RFC-0024, RFC-0025 |
+| Related RFCs | None |
+| Project | AILisp Harness |
+
+---
 
 ## 1. Abstract
 

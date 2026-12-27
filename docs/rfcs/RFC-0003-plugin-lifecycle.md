@@ -1,12 +1,17 @@
 # RFC-0003: Plugin Lifecycle, Context, Scope and Effects
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | RFC | 0003 |
 | Title | Plugin Lifecycle, Context, Scope and Effects |
-| Status | Proposed |
+| Status | Accepted |
+| Implementation | Refactored |
 | Category | Core Runtime |
-| Version | 1.0 |
+| Version | 1.0.0 |
+| Depends On | None |
+| Related RFCs | RFC-0002, RFC-0004, RFC-0014, RFC-0022, RFC-0023, RFC-0024 |
+
+---
 
 ## 1. Abstract
 
@@ -30,6 +35,8 @@ The implementation MUST follow these principles:
 8. **Runtime Extensibility:** Plugins can be dynamically managed without compromising runtime consistency.
 
 ## 3. Plugin Lifecycle
+
+**Lifecycle semantics authority:** RFC-0003 is the sole normative owner of plugin lifecycle states, legal transitions, lifecycle operation semantics, dependency-ordered activation/deactivation, failure isolation/recovery, and lifecycle event semantics. RFC-0008 owns plugin packaging, manifest v2, and Plugin Manager implementation details and delegates lifecycle semantics to this RFC. Other RFCs MUST reference this lifecycle contract and MUST NOT define a competing plugin state model or transition table.
 
 ### 3.1 Lifecycle States
 
@@ -379,7 +386,7 @@ This RFC defines lifecycle and execution semantics. Detailed service discovery, 
 
 AILisp Harness MUST maintain four fundamental guarantees:
 
-- **Lifecycle Integrity:** Plugins have explicit, dependency-aware lifecycle management.
+- **Lifecycle Integrity:** Plugins have explicit, dependency-aware lifecycle management governed by this RFC.
 - **Execution Integrity:** Context preserves execution identity and propagation boundaries.
 - **Resource Integrity:** Scopes guarantee clear resource ownership and deterministic cleanup.
 - **Effect Integrity:** Side effects pass through controlled execution and governance mechanisms.

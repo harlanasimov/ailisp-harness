@@ -1,16 +1,17 @@
 # RFC-0023: Agent Identity, Authorization and Trust Management
 
-**Agent Identity, Authorization and Trust Management Specification**
-
-| Attribute | Content |
-|---|---|
-| RFC Number | RFC-0023 |
+| Field | Value |
+| --- | --- |
+| RFC | 0023 |
 | Title | Agent Identity, Authorization and Trust Management |
 | Status | Draft |
+| Implementation | Baseline |
+| Category | Identity / Authorization / Trust |
 | Version | 0.1.0 |
-| Created Date | 2026-12-22 |
+| Depends On | RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015 |
+| Related RFCs | None |
+| Created | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
-| Dependencies | RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015 |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 | Core Modules | Identity, Authorization, Trust, Tenant, Delegation, Governance |
 

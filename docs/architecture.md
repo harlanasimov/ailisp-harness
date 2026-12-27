@@ -85,7 +85,9 @@ Key runtime rules:
    query, and resolution over RFC-0004/RFC-0008 metadata; RFC-0015 owns the
    persistence substrate; RFC-0028 owns execution checkpoint/undo/recovery
    semantics; RFC-0025 owns Lisp Image/Live Programming/Introspection; RFC-0016
-   only defines development-environment/REPL workflows (ADR D47).
+   only defines development-environment/REPL workflows; RFC-0003 owns plugin lifecycle
+   semantics; RFC-0008 owns plugin packaging, manifest v2, and Plugin Manager
+   implementation (ADR D47, ADR D51).
 9. Runtime instance lifecycle is host orchestration, not a Kernel component:
    the bootstrap/application host (`ailh-boot`/`ailh-services`, future
    `ailh-operations`) orchestrates one Runtime instance around one Kernel
@@ -94,6 +96,14 @@ Key runtime rules:
    mechanisms. Runtime lease/fencing records belong to `ailh-persistence`;
    lease coordination, worker registry, and scheduler recovery belong to future
    `ailh-operations` plugin services, never Kernel primitives (ADR D48).
+10. Stable baseline and Kernel change gate: RFC-0002, RFC-0003, RFC-0004,
+   RFC-0005, and RFC-0008 form the frozen Kernel/Plugin/Service/Event/Composition
+   baseline. Implementation after the freeze proceeds in dependency order:
+   RFC-0007 Run execution substrate, then RFC-0009 Agent Runtime/Context, then
+   RFC-0010 Session/Workspace/Task/Artifact domain layer. All remaining RFCs
+   integrate through plugin/service/Effect contracts; a new Kernel mechanism
+   requires an explicit ADR, at least two independent upper-layer consumers, and
+   a versioned compatibility/migration plan (ADR D51).
 
 ### Configuration and profile composition
 
@@ -483,8 +493,8 @@ security boundaries.
 | RFC | Design surface | Current anchor / future owner |
 | --- | --- | --- |
 | RFC-0002 | Minimal kernel and kernel mechanisms only (kernel start/stop, context, service registry, event dispatcher, fibers, effects, scopes, plugin lifecycle); no Runtime Manager, leases, scheduler, or worker-registry orchestration | `ailh-kernel`, `ailh-platform`, foundation contracts |
-| RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin manager, manifest, lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations; R2 provides the full discover-to-unload state machine and manifest declarations |
-| RFC-0008 | Plugin packaging, manifest schema, lifecycle entry points, dependency ordering, and controlled recovery | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus discovery/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover |
+| RFC-0003 | Sole plugin lifecycle semantics authority (states, transitions, operations, dependency ordering, failure/recovery), plus context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin manager lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations; R2 implements the canonical discover-to-unload lifecycle state machine and semantics; RFC-0008 owns manifest/packaging declarations |
+| RFC-0008 | Plugin packaging, manifest v2, Plugin Manager APIs/implementation, and lifecycle entry points consuming RFC-0003 semantics | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus Plugin Manager discover/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover implementation over RFC-0003 lifecycle |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, and explicit in-memory delivery semantics |
 | RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
 | RFC-0007 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |

@@ -1,15 +1,20 @@
 # RFC-0021: Agent Workflow, Planning and Durable Execution
 
-- **Status**: Draft
-- **Version**: 0.1.0
-- **Created**: 2026-12-22
-- **Category**: Workflow / Planning / Orchestration / Durable Execution
-- **Target Language**: Common Lisp
-- **Primary Runtime**: SBCL
-- **Object Model**: CLOS
-- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Persistence**: Persistence service/protocol (PostgreSQL is the initial default backend provider)
-- **Dependencies**: RFC-0005, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017
+| Field | Value |
+| --- | --- |
+| RFC | 0021 |
+| Title | Agent Workflow, Planning and Durable Execution |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Workflow / Planning / Execution |
+| Version | 0.1.0 |
+| Depends On | RFC-0005, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0013, RFC-0016, RFC-0018, RFC-0019, RFC-0020, RFC-0025 |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 
 ---
 

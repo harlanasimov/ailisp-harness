@@ -1,15 +1,20 @@
 # RFC-0020: Agent Testing, Simulation and Reliability Engineering
 
-- **Status**: Draft
-- **Version**: 0.1.0
-- **Created**: 2026-12-22
-- **Category**: Testing / Simulation / Reliability Engineering
-- **Target Language**: Common Lisp
-- **Primary Runtime**: SBCL
-- **Object Model**: CLOS
-- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Persistence**: Persistence service/protocol (PostgreSQL is the initial default backend provider)
-- **Dependencies**: RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017, RFC-0018
+| Field | Value |
+| --- | --- |
+| RFC | 0020 |
+| Title | Agent Testing, Simulation and Reliability Engineering |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Testing / Simulation / Reliability |
+| Version | 0.1.0 |
+| Depends On | RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017, RFC-0018 |
+| Related RFCs | RFC-0001, RFC-0006, RFC-0013, RFC-0016, RFC-0019, RFC-0025 |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 
 ---
 
@@ -2892,7 +2897,7 @@ After the implementation of RFC-0020 is complete, the following must be satisfie
 | RFC-0001 | Runtime Architecture, Event Bus, Dependency Management |
 | RFC-0006 | Model Provider Contract, Message IR, Stream Testing |
 | RFC-0009 | Agent Loop, State Machine, Context, Checkpoint |
-| RFC-0008 | Plugin Contract, Lifecycle Testing |
+| RFC-0008 | Plugin Packaging/Plugin Manager Contract Testing; RFC-0003 Lifecycle Testing |
 | RFC-0011 | Multi-Agent Coordination, Handoff Testing |
 | RFC-0012 | Security Testing, Capability, Execution Isolation |
 | RFC-0013 | Memory Retrieval, Isolation, Consolidation Testing |

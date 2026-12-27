@@ -1,12 +1,19 @@
 # RFC-0011: Multi-Agent Orchestration and Coordination
 
-- **Status:** Draft
-- **Version:** 0.1.0
-- **Target Implementation:** Common Lisp / SBCL
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition; shared Runtime, multi-Agent, task-oriented Orchestration
-- **Object Model:** CLOS
-- **Persistence:** Persistence service/protocol (PostgreSQL is the initial default backend provider)
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008
+| Field | Value |
+| --- | --- |
+| RFC | 0011 |
+| Title | Multi-Agent Orchestration and Coordination |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Orchestration / Coordination |
+| Version | 0.1.0 |
+| Depends On | RFC-0001, RFC-0006, RFC-0008, RFC-0009 |
+| Related RFCs | None |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition; shared Runtime, multi-Agent, task-oriented Orchestration |
 
 ---
 
@@ -2540,7 +2547,7 @@ RFC-0001: Runtime Architecture
        +--------------------------------+
        |                                |
        v                                v
-RFC-0008: Plugin Lifecycle        RFC-0006: Model Gateway
+RFC-0003: Plugin Lifecycle        RFC-0006: Model Gateway
        |                                |
        +----------------+---------------+
                         |

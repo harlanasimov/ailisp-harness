@@ -1,12 +1,17 @@
 # RFC-0005: Plugin Composition, Profiles and Bundles
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | RFC | 0005 |
 | Title | Plugin Composition, Profiles and Bundles |
-| Status | Proposed |
+| Status | Accepted |
+| Implementation | Refactored |
 | Category | Core Architecture |
-| Version | 1.0 |
+| Version | 1.0.0 |
+| Depends On | None |
+| Related RFCs | RFC-0000, RFC-0002, RFC-0003, RFC-0004, RFC-0014, RFC-0022, RFC-0023, RFC-0024 |
+
+---
 
 ## 1. Abstract
 

@@ -1,13 +1,17 @@
 # RFC-0025: Lisp Image, Live Programming and Runtime Introspection
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | RFC | 0025 |
 | Title | Lisp Image, Live Programming and Runtime Introspection |
 | Status | Proposed |
-| Category | Lisp Runtime |
-| Version | 1.0 |
-| Depends on | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007, RFC-0014, RFC-0023, RFC-0024 |
+| Implementation | Baseline |
+| Category | Lisp Image / Live Programming / Introspection |
+| Version | 1.0.0 |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007, RFC-0014, RFC-0023, RFC-0024 |
+| Related RFCs | RFC-0000, RFC-0016 |
+
+---
 
 ## 1. Abstract
 

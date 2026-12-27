@@ -1,10 +1,18 @@
 # RFC-0028: Execution Checkpoint, Undo and Recovery
 
-- **Project:** AILisp Harness
-- **Status:** Proposed
-- **Category:** Runtime Execution and Reliability
-- **Version:** 1.0
-- **Depends On:** RFC-0002, RFC-0003, RFC-0007, RFC-0009, RFC-0010, RFC-0015, RFC-0023, RFC-0024, RFC-0025, RFC-0026, RFC-0027
+| Field | Value |
+| --- | --- |
+| RFC | 0028 |
+| Title | Execution Checkpoint, Undo and Recovery |
+| Status | Proposed |
+| Implementation | Baseline |
+| Category | Checkpoint / Undo / Recovery |
+| Version | 1.0.0 |
+| Depends On | RFC-0002, RFC-0003, RFC-0007, RFC-0009, RFC-0010, RFC-0015, RFC-0023, RFC-0024, RFC-0025, RFC-0026, RFC-0027 |
+| Related RFCs | None |
+| Project | AILisp Harness |
+
+---
 
 ## 1. Abstract
 

@@ -85,6 +85,19 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0029 | Capability discovery and resolution | Baseline | Kernel service registry, plugin/service contracts and RFC-0005 composition exist; `ailh-capability` plugin-layer capability catalog/query/resolution results remain; no second registry or composition lifecycle |
 | RFC-0030 | Production runtime isolation and security boundaries | Baseline | Security manager, execution isolation/quota plans, sandbox policy, protected plugin trust, redaction exist; `ailh-isolation` isolation levels, tenant isolation, OS sandbox/container/VM providers and incident containment remain |
 
+## Stable baseline and implementation gate (P2 — frozen)
+
+The frozen Kernel/Plugin/Service/Event/Composition baseline is RFC-0002,
+RFC-0003, RFC-0004, RFC-0005, and RFC-0008. RFC-0003 is the sole plugin
+lifecycle semantics owner; RFC-0008 owns plugin packaging, manifest v2, and
+Plugin Manager implementation. After the baseline freeze, implementation
+proceeds in dependency order: RFC-0007 Run execution substrate, then RFC-0009
+Agent Runtime/Context, then RFC-0010 Session/Workspace/Task/Artifact domain
+layer. All remaining RFCs MUST integrate through stable plugin/service/Effect
+contracts. A new Kernel mechanism requires an explicit ADR, at least two
+independent upper-layer consumers, and a versioned compatibility/migration plan
+(ADR D51).
+
 ## Phase 2 contract design (R6 — design complete)
 
 R6 freezes the Phase 2 interfaces and ADRs before implementation: RFC-0007 Run

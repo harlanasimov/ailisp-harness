@@ -1,15 +1,20 @@
 # RFC-0000: Common Lisp Engineering Standard
 
-**Document:** `COMMON-LISP-ENGINEERING-STANDARD.md`  
-**Project:** Lisp Harness  
-**RFC:** 0000  
-**Status:** Accepted — Project Foundation  
-**Version:** 1.0.0  
-**Category:** Engineering Standards  
-**Language:** Common Lisp  
-**Primary Implementation:** SBCL  
-**Build System:** ASDF  
-**Last Updated:** 2026-12-23
+| Field | Value |
+| --- | --- |
+| RFC | 0000 |
+| Title | Common Lisp Engineering Standard |
+| Status | Accepted |
+| Implementation | Refactored |
+| Category | Engineering Standards |
+| Version | 1.0.0 |
+| Depends On | None |
+| Related RFCs | None |
+| Target Runtime | Common Lisp / SBCL |
+| Document | `COMMON-LISP-ENGINEERING-STANDARD.md` |
+| Project | Lisp Harness |
+| Build System | ASDF |
+| Last Updated | 2026-12-23 |
 
 ---
 

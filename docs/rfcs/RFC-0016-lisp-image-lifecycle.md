@@ -1,14 +1,20 @@
 # RFC-0016: Development Environment and REPL Integration
 
-- **RFC:** 0016
-- **Title:** Development Environment and REPL Integration
-- **Status:** Draft
-- **Version:** 1.1.0
-- **Created:** 2026-12-22
-- **Target Implementation:** Common Lisp / SBCL / CLOS
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0002, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0023, RFC-0024, RFC-0025
-- **Related Specifications:** RFC-0017 Observability, RFC-0018 Deployment and Operations, RFC-0019 Developer Experience and Workbench, RFC-0028 Execution Recovery, RFC-0030 Runtime Isolation
+| Field | Value |
+| --- | --- |
+| RFC | 0016 |
+| Title | Development Environment and REPL Integration |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Development Environment / REPL |
+| Version | 1.1.0 |
+| Depends On | RFC-0002, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0023, RFC-0024, RFC-0025 |
+| Related RFCs | RFC-0004, RFC-0017, RFC-0018, RFC-0019, RFC-0028, RFC-0030 |
+| Target Runtime | Common Lisp / SBCL |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
+
+---
 
 ## 1. Abstract
 
@@ -70,7 +76,7 @@ This RFC is not responsible for:
 | Lisp Image lifecycle, metadata, compatibility, save/restore | RFC-0025 | Consume public RFC-0025 APIs from development sessions; do not redefine |
 | Live Programming, Definition change lifecycle, introspection | RFC-0025 | Invoke public change/introspection APIs; provide REPL workflow |
 | Definition DSL and versioned Definitions | RFC-0014 | Load and activate through RFC-0014 contracts |
-| Plugin packaging, manifest, lifecycle | RFC-0008 | Trigger lifecycle operations through Plugin Manager |
+| Plugin packaging, manifest v2, Plugin Manager | RFC-0008; lifecycle semantics RFC-0003 | Trigger lifecycle operations through Plugin Manager using RFC-0003 lifecycle |
 | Runtime instance lifecycle (create/start/drain/stop/shutdown) | Bootstrap/application host `ailh-boot`/`ailh-services` (future `ailh-operations`) | Development sessions attach to a host-managed Runtime instance; no Runtime Manager or kernel runtime lifecycle APIs |
 | Agent Run lifecycle and execution | RFC-0007/RFC-0009 | Inspect and debug Runs through public APIs |
 | Persistence, event log, leases | RFC-0015 | Persist development audit references; no storage schema ownership |
@@ -172,7 +178,7 @@ Compilation and loading MUST NOT automatically imply activation or execution per
 Development loading rules:
 
 - Source revision, system names, and build provenance SHOULD be recorded.
-- Plugin code loading/activation MUST follow RFC-0008 manifests and lifecycle.
+- Plugin code loading/activation MUST follow RFC-0008 manifests and RFC-0003 lifecycle semantics.
 - Definition validation/activation MUST follow RFC-0014 and RFC-0025.
 - Kernel code is never dynamically loaded as a live change; Kernel evolution follows the offline versioned build and Image/process switch process in RFC-0025.
 - FASLs and remote artifacts MUST be verified and MUST NOT be downloaded from untrusted remote addresses and executed.
@@ -262,7 +268,7 @@ An implementation conforms to this RFC when:
 
 - **RFC-0002/0003:** Kernel fiber, context, scope, effect, plugin integration.
 - **RFC-0004/0005:** Service registry/events and profile/composition selection for modes.
-- **RFC-0008:** Plugin packaging and lifecycle; plugin tools delegate to it.
+- **RFC-0008:** Plugin packaging, manifest v2, and Plugin Manager; lifecycle semantics are owned by RFC-0003 and plugin tools delegate to both.
 - **RFC-0007/0009:** Agent Run execution and context runtime inspected/debugged by development sessions.
 - **RFC-0012/0030:** Execution isolation and security boundaries for untrusted code.
 - **RFC-0014:** Definition DSL and versioned Definition activation.

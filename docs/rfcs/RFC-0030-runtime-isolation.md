@@ -1,10 +1,18 @@
 # RFC-0030: Production Runtime Isolation and Security Boundaries
 
-- **Project:** AILisp Harness
-- **Status:** Proposed
-- **Category:** Security and Runtime Architecture
-- **Version:** 1.0
-- **Depends On:** RFC-0002, RFC-0003, RFC-0005, RFC-0007, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0025, RFC-0026, RFC-0028, RFC-0029
+| Field | Value |
+| --- | --- |
+| RFC | 0030 |
+| Title | Production Runtime Isolation and Security Boundaries |
+| Status | Proposed |
+| Implementation | Baseline |
+| Category | Runtime Isolation / Security |
+| Version | 1.0.0 |
+| Depends On | RFC-0002, RFC-0003, RFC-0005, RFC-0007, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0025, RFC-0026, RFC-0028, RFC-0029 |
+| Related RFCs | None |
+| Project | AILisp Harness |
+
+---
 
 ## 1. Abstract
 

@@ -605,3 +605,30 @@ plugin lifecycle, and RFC-0003 Effect/governance boundaries. Authorization
 remains RFC-0012/RFC-0023/RFC-0024; neither discovery nor Capability Resolution
 grants execution permission or creates a second authorization path. Enforced by
 RFC dependency declarations, documentation guards, and architecture tests.
+
+## D51 — Enforce RFC metadata schema, lifecycle authority, and stable baseline gate
+
+RFC headers use one canonical two-column metadata table with the fields `RFC`,
+`Title`, `Status`, `Implementation`, `Category`, `Version` (semver), `Depends
+On`, and `Related RFCs`. `Status` records design lifecycle (`Draft`, `Proposed`,
+`Accepted`, `Superseded`); `Implementation` mirrors the roadmap maturity
+vocabulary (`Planned`, `Partial`, `Baseline`, `Refactored`). Repository tests
+validate metadata schema, filename/title/number consistency, dependency and
+related-RFC syntax, README/roadmap synchronization, and the acyclic dependency
+graph.
+
+RFC-0003 is the sole normative owner of plugin lifecycle states, transitions,
+operation semantics, dependency-ordered activation/deactivation, and failure/
+recovery behavior. RFC-0008 is limited to plugin packaging, manifest v2,
+Plugin Manager APIs/resolution implementation, and lifecycle entry points
+consuming RFC-0003 semantics; it must not restate a competing state model.
+Other RFCs and implementation tests reference the RFC-0003 lifecycle.
+
+The stable implementation baseline is frozen as RFC-0002, RFC-0003, RFC-0004,
+RFC-0005, and RFC-0008. Implementation proceeds in dependency order: RFC-0007
+Run execution substrate, then RFC-0009 Agent Runtime/Context, then RFC-0010
+Session/Workspace/Task/Artifact domain layer. All remaining RFCs integrate
+through stable plugin, service, and Effect contracts. Any new Kernel mechanism
+requires an explicit ADR, at least two independent upper-layer consumers, and a
+versioned compatibility/migration plan. Enforced by RFC documentation and
+architecture guards.

@@ -1,14 +1,19 @@
 # RFC-0015: Persistence and Event Sourcing Substrate
 
-- **RFC:** 0015
-- **Title:** Persistence and Event Sourcing Substrate
-- **Status:** Draft
-- **Version:** 0.1.0
-- **Created:** 2026-12-22
-- **Target Implementation:** Common Lisp / SBCL / CLOS
-- **Default Persistence Backend:** PostgreSQL (replaceable provider; not a Kernel dependency)
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011, RFC-0012, RFC-0013, RFC-0014
+| Field | Value |
+| --- | --- |
+| RFC | 0015 |
+| Title | Persistence and Event Sourcing Substrate |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Persistence / Event Sourcing |
+| Version | 0.1.0 |
+| Depends On | RFC-0001, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014 |
+| Related RFCs | RFC-0007, RFC-0016, RFC-0025, RFC-0028 |
+| Target Runtime | Common Lisp / SBCL |
+| Persistence | PostgreSQL (replaceable provider; not a Kernel dependency) |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 
 ---
 
@@ -1865,7 +1870,7 @@ Recovery decisions, recovery plans/operations/lifecycle, checkpoint selection/re
 | RFC-0006 | Message IR, Model Request/Response, Stream Event Protocol |
 | RFC-0007 | Agent Execution Runtime and Run Lifecycle |
 | RFC-0009 | Agent Run, Turn, Step, Context Snapshot, Checkpoint references, Handoff |
-| RFC-0008 | Plugin Lifecycle, Plugin Version, Migration |
+| RFC-0008 | Plugin Packaging/Plugin Manager, Plugin Version, Migration; lifecycle semantics RFC-0003 |
 | RFC-0011 | Multi-Agent Task, Workflow, Coordination, Handoff |
 | RFC-0012 | Execution Session, Security Audit, Capability, Reconciliation |
 | RFC-0013 | Memory Record, Episode, Knowledge Graph, Consolidation |

@@ -1,10 +1,18 @@
 # RFC-0029: Capability Discovery and Resolution
 
-- **Project:** AILisp Harness
-- **Status:** Proposed
-- **Category:** Core Architecture
-- **Version:** 1.2
-- **Depends On:** RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0023, RFC-0024
+| Field | Value |
+| --- | --- |
+| RFC | 0029 |
+| Title | Capability Discovery and Resolution |
+| Status | Proposed |
+| Implementation | Baseline |
+| Category | Core Architecture / Capability Discovery |
+| Version | 1.2.0 |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0023, RFC-0024 |
+| Related RFCs | RFC-0012, RFC-0014, RFC-0022 |
+| Project | AILisp Harness |
+
+---
 
 ## 1. Abstract
 
@@ -15,14 +23,14 @@ It establishes how runtime capabilities are declared, indexed, queried, and reso
 Single ownership is explicit:
 
 - **RFC-0004** is the sole lower-layer Service Registry and Event System.
-- **RFC-0008** is the sole plugin manifest and lifecycle contract.
+- **RFC-0008** is the sole plugin manifest/package and Plugin Manager contract; **RFC-0003** owns plugin lifecycle semantics.
 - **RFC-0005** is the sole authority for Profiles, Bundles, Composition Manager, Composition Plan, Composition Lock Manifest, and composition activation/deactivation.
 - **RFC-0029** defines only the plugin-layer Capability Catalog, capability queries, and provider resolution. It MUST NOT create a second Kernel Registry, Service Registry, plugin lifecycle, composition lifecycle, Composition Plan, or Composition Lock Manifest.
 - **RFC-0022** owns the Agent-facing Skills, Tools, Tool Providers, Skill Packages, Capability Bundles, and Marketplace domain model. RFC-0029 supplies generic capability metadata/catalog/query/resolution consumed by RFC-0022 and other upper layers; it MUST NOT define a parallel Skill/Tool/Provider/Marketplace domain model or domain registry.
 
 The Capability Catalog is a derived query index over authoritative metadata from RFC-0004, RFC-0008, and domain definition registries (including the RFC-0022 Skill/Tool/Provider domain registries). Resolution returns explainable candidate provider selections; composition and activation decisions flow through RFC-0005.
 
-Both RFC-0022 and RFC-0029 reuse the RFC-0004 Service Registry, RFC-0005 Composition Manager, RFC-0008 plugin lifecycle, and RFC-0003 Effect/governance boundaries; neither creates a second runtime registry or execution authorization path.
+Both RFC-0022 and RFC-0029 reuse the RFC-0004 Service Registry, RFC-0005 Composition Manager, RFC-0008 packaging/Plugin Manager, RFC-0003 plugin lifecycle and Effect/governance boundaries; neither creates a second runtime registry or execution authorization path.
 
 **Capability discovery answers what the runtime can do and which providers may satisfy a query; RFC-0005 determines how the runtime is composed and activated.**
 
@@ -35,7 +43,7 @@ Both RFC-0022 and RFC-0029 reuse the RFC-0004 Service Registry, RFC-0005 Composi
 5. **Derived, Not Authoritative:** The Capability Catalog MUST NOT become an independent source of service availability, plugin lifecycle state, or composition state.
 6. **Deterministic Resolution:** Resolution MUST produce explainable and reproducible candidate provider sets for declared inputs.
 7. **Minimal Kernel:** Capability catalog, query, and resolution MUST remain above the Kernel.
-8. **Lifecycle Integration:** Capability availability MUST reflect RFC-0004 service state and RFC-0008 plugin lifecycle without maintaining parallel lifecycle state.
+8. **Lifecycle Integration:** Capability availability MUST reflect RFC-0004 service state and the RFC-0003 plugin lifecycle (implemented by RFC-0008 Plugin Manager) without maintaining parallel lifecycle state.
 9. **No Duplicate Composition:** Composition planning, validation, and activation MUST remain owned by RFC-0005.
 10. **Extensibility:** New capability types MUST NOT require changes to the Kernel.
 
@@ -103,7 +111,7 @@ The Capability Catalog MUST be implemented as a plugin-layer service, never as a
 It is a derived query index that consumes:
 
 - RFC-0004 Service Registry definitions, service ownership, lifecycle state, and event notifications.
-- RFC-0008 plugin manifests for provided capabilities, versions, permissions, and lifecycle state.
+- RFC-0008 plugin manifests/Plugin Manager metadata for provided capabilities, versions, permissions, and RFC-0003 lifecycle state.
 - Domain definition registries for capability declarations owned by Definitions where applicable.
 
 The Catalog MAY maintain search, filtering, and explainability metadata. It MUST NOT maintain authoritative service availability, plugin lifecycle, or composition state. Stale capability entries MUST be invalidated or filtered when RFC-0004 reports service unavailability/unregistration or RFC-0008 reports plugin deactivation/unload/failure.
@@ -140,7 +148,7 @@ Capability Resolution selects candidate providers that satisfy a consumer's requ
 The resolver MUST evaluate:
 
 1. Capability identity and contract compatibility.
-2. Provider availability from authoritative RFC-0004 Service Registry state and RFC-0008 plugin lifecycle state.
+2. Provider availability from authoritative RFC-0004 Service Registry state and RFC-0003/RFC-0008 plugin lifecycle state.
 3. Required dependencies.
 4. Version constraints.
 5. Runtime and environment compatibility.
@@ -178,7 +186,7 @@ Capability discovery and resolution feed RFC-0005; they do not replace it. Compo
 
 RFC-0029 MUST NOT define a parallel composition lifecycle. RFC-0005 is the only model for composition states and transitions. RFC-0029 resolution operations are query-style operations and MUST NOT introduce an independent composition state machine, composition request lifecycle, or persisted composition state for a runtime composition.
 
-Dynamic capability availability changes MUST be realized through RFC-0008 plugin lifecycle and RFC-0005 composition/profile switching. Active executions remain protected according to RFC-0005, RFC-0003, and RFC-0007.
+Dynamic capability availability changes MUST be realized through the RFC-0003 plugin lifecycle implemented by RFC-0008 Plugin Manager and RFC-0005 composition/profile switching. Active executions remain protected according to RFC-0005, RFC-0003, and RFC-0007.
 
 ## 8. Capability Invocation and Governance
 
@@ -251,7 +259,7 @@ An implementation conforms to this RFC when:
 4. Multiple providers can implement the same capability contract.
 5. Resolution evaluates dependencies, versions, trust, permissions, and authoritative service/plugin state.
 6. Resolution results are explainable and side-effect-free, with no activation or composition planning behavior.
-7. The Capability Catalog is derived from RFC-0004/RFC-0008 metadata and never becomes an authoritative second Service Registry or plugin lifecycle.
+7. The Capability Catalog is derived from RFC-0004/RFC-0008 metadata and never becomes an authoritative second Service Registry or plugin lifecycle; RFC-0003 remains lifecycle semantics owner.
 8. No second composition lifecycle, Composition Plan, or Composition Lock Manifest exists in RFC-0029; RFC-0005 owns those contracts.
 9. Provider changes and failures are observable through RFC-0004 events, and stale capabilities are not reported as available.
 10. Capability invocation follows RFC-0003/RFC-0024 governance and Effect mechanisms.
@@ -264,18 +272,18 @@ An implementation conforms to this RFC when:
 - **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
 - **RFC-0004:** Defines the sole Service Registry and Event System.
 - **RFC-0005:** Defines the sole Profile, Bundle, Composition Manager, Composition Plan, and Composition Lock Manifest authority.
-- **RFC-0008:** Defines Plugin Packaging and Lifecycle metadata consumed by the catalog.
+- **RFC-0008:** Defines Plugin Packaging and Plugin Manager metadata consumed by the catalog; lifecycle semantics are owned by RFC-0003.
 - **RFC-0014:** Defines Lisp-native DSL and Definition versioning where capabilities are declared by Definitions.
 - **RFC-0022:** Defines the upper-layer Agent-facing Skills, Tools, Tool Providers, Skill Packages, Capability Bundles, and Marketplace domain model; it consumes RFC-0029 generic capability metadata/catalog/resolution.
 - **RFC-0023:** Defines Identity, Authorization, and Trust Management.
 - **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
 
-RFC-0029 is the generic lower capability metadata/discovery layer; RFC-0022 is an upper Agent-facing domain model that consumes it. RFC-0022 owns Skill/Tool/Provider domain registries and Marketplace distribution; RFC-0029 does not depend on RFC-0022 and does not define Skills, Tools, Tool Providers, Capability Bundles, or Marketplace. RFC-0004 owns service availability; RFC-0005 owns runtime composition and activation; RFC-0008 owns plugin lifecycle; RFC-0003/RFC-0012/RFC-0023/RFC-0024 own Effect/governance authorization. Neither RFC-0029 Capability Resolution nor RFC-0022 discovery grants execution permission.
+RFC-0029 is the generic lower capability metadata/discovery layer; RFC-0022 is an upper Agent-facing domain model that consumes it. RFC-0022 owns Skill/Tool/Provider domain registries and Marketplace distribution; RFC-0029 does not depend on RFC-0022 and does not define Skills, Tools, Tool Providers, Capability Bundles, or Marketplace. RFC-0004 owns service availability; RFC-0005 owns runtime composition and activation; RFC-0003 owns plugin lifecycle semantics; RFC-0008 owns plugin packaging/Plugin Manager; RFC-0012/RFC-0023/RFC-0024 own Effect/governance authorization. Neither RFC-0029 Capability Resolution nor RFC-0022 discovery grants execution permission.
 
 ## 13. Final Principles
 
 AILisp Harness SHOULD treat capabilities as explicit, discoverable contracts rather than implicit properties of loaded Plugins.
 
-Capability discovery and resolution SHOULD remain derived, explainable, and side-effect-free. Runtime composition MUST be performed by RFC-0005 using authoritative RFC-0004 service state and RFC-0008 plugin lifecycle metadata.
+Capability discovery and resolution SHOULD remain derived, explainable, and side-effect-free. Runtime composition MUST be performed by RFC-0005 using authoritative RFC-0004 service state, RFC-0003 lifecycle semantics, and RFC-0008 packaging/Plugin Manager metadata.
 
 **Plugins and services provide implementations. Capabilities declare contracts. The Capability Catalog indexes metadata. Resolution selects candidates. RFC-0005 builds and activates the runtime. Governance controls access.**

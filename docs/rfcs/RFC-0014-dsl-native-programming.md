@@ -1,16 +1,22 @@
 # RFC-0014: Agent DSL and Lisp-Native Programming Model
 
-- **Status:** Draft
-- **Version:** 0.1.0
-- **Created:** 2026-12-22
-- **Target:** AILisp Harness
-- **Language:** Common Lisp
-- **Primary Implementation:** SBCL
-- **Object System:** CLOS
-- **Macro System:** Common Lisp Macros
-- **Module System:** ASDF
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Dependencies:** RFC-0005, RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013
+| Field | Value |
+| --- | --- |
+| RFC | 0014 |
+| Title | Agent DSL and Lisp-Native Programming Model |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | DSL / Programming Model |
+| Version | 0.1.0 |
+| Depends On | RFC-0005, RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013 |
+| Related RFCs | None |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Created | 2026-12-22 |
+| Target | AILisp Harness |
+| Macro System | Common Lisp Macros |
+| Module System | ASDF |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 
 ---
 

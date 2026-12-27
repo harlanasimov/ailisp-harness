@@ -1,12 +1,17 @@
 # RFC-0004: Service Registry and Event System
 
 | Field | Value |
-|---|---|
+| --- | --- |
 | RFC | 0004 |
 | Title | Service Registry and Event System |
-| Status | Proposed |
+| Status | Accepted |
+| Implementation | Refactored |
 | Category | Core Runtime |
-| Version | 1.0 |
+| Version | 1.0.0 |
+| Depends On | None |
+| Related RFCs | RFC-0002, RFC-0003, RFC-0014, RFC-0022, RFC-0023, RFC-0024 |
+
+---
 
 ## 1. Abstract
 

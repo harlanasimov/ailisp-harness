@@ -1,10 +1,18 @@
 # RFC-0027: RLM and Recursive Inference Runtime
 
-- **Project:** AILisp Harness
-- **Status:** Proposed
-- **Category:** AI Runtime
-- **Version:** 1.0
-- **Depends On:** RFC-0002, RFC-0003, RFC-0004, RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0026
+| Field | Value |
+| --- | --- |
+| RFC | 0027 |
+| Title | RLM and Recursive Inference Runtime |
+| Status | Proposed |
+| Implementation | Planned |
+| Category | Recursive Inference Runtime |
+| Version | 1.0.0 |
+| Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0006, RFC-0007, RFC-0009, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0026 |
+| Related RFCs | RFC-0013 |
+| Project | AILisp Harness |
+
+---
 
 ## 1. Abstract
 

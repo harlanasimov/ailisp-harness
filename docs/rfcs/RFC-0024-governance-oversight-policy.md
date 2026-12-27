@@ -1,16 +1,17 @@
 # RFC-0024: Agent Governance, Human Oversight and Policy Lifecycle Management
 
-**Specification for Agent Governance, Human Oversight, and Policy Lifecycle Management**
-
-| Attribute | Content |
-|---|---|
-| RFC Number | RFC-0024 |
+| Field | Value |
+| --- | --- |
+| RFC | 0024 |
 | Title | Agent Governance, Human Oversight and Policy Lifecycle Management |
 | Status | Draft |
+| Implementation | Baseline |
+| Category | Governance / Oversight / Policy |
 | Version | 0.1.0 |
+| Depends On | RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0023 |
+| Related RFCs | None |
 | Created | 2026-12-22 |
 | Scope | Common Lisp-native Agent Harness |
-| Dependent Specifications | RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015, RFC-0021, RFC-0023 |
 | Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 | Core Modules | Governance, Human Oversight, Policy Lifecycle, Risk Management, Approval, Compliance |
 

@@ -16,6 +16,11 @@ ownership contracts on top of the implemented kernel/runtime contracts
 these interfaces directly and must not preserve legacy Run, domain, gateway,
 execution, persistence, workflow, tool, or skill compatibility surfaces.
 
+RFC-0003 is the sole plugin lifecycle semantics owner; RFC-0008 owns plugin
+packaging, manifest v2, and Plugin Manager implementation. The frozen
+Kernel/Plugin/Service/Event/Composition baseline and Kernel change gate are
+recorded in ADR D51.
+
 Every Phase 2 capability follows these rules:
 
 1. **Service contract ownership:** a protocol package owns the versioned

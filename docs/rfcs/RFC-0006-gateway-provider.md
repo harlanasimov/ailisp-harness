@@ -1,16 +1,22 @@
 # RFC-0006: Model Gateway and Provider Protocol
 
-- **Status:** Draft
-- **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Version:** 0.1
-- **Date:** 2026-12-22
-- **Depends on:** RFC-0001 — AILisp Harness Architecture
-- **Depends on:** RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008
-- **Target Implementation:** Common Lisp / SBCL
-- **Primary Runtime Model:** CLOS + ASDF
-- **Initial Providers:** OpenAI-compatible APIs, Anthropic, Google Gemini
-- **Initial Transport:** HTTP / SSE
-- **Persistence:** Persistence service/protocol; PostgreSQL is the initial default backend provider (configuration and operational metadata; not required for every request)
+| Field | Value |
+| --- | --- |
+| RFC | 0006 |
+| Title | Model Gateway and Provider Protocol |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Model Gateway / Provider Protocol |
+| Version | 0.1.0 |
+| Depends On | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |
+| Related RFCs | None |
+| Target Runtime | Common Lisp / SBCL |
+| Persistence | Persistence service/protocol; PostgreSQL is the initial default backend provider (configuration and operational metadata; not required for every request) |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
+| Primary Runtime Model | CLOS + ASDF |
+| Initial Providers | OpenAI-compatible APIs, Anthropic, Google Gemini |
+| Initial Transport | HTTP / SSE |
 
 ---
 
@@ -2874,7 +2880,7 @@ Reason:
 The following RFCs SHOULD build on this specification:
 
 - **RFC-0009:** Agent Runtime and Context Management.
-- **RFC-0008:** Plugin Packaging and Lifecycle.
+- **RFC-0008:** Plugin Packaging and Plugin Manager; lifecycle semantics are owned by RFC-0003.
 - **RFC-0011:** Multi-Agent Orchestration.
 - **RFC-0012:** Execution Backend and Security.
 - **RFC-0013:** Memory and Retrieval Architecture.

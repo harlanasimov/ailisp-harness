@@ -1,13 +1,19 @@
 # RFC-0017: Observability, Tracing, Evaluation and Agent Quality
 
-- **Status**: Draft
-- **Version**: 0.1.0
-- **Created**: 2026-12-22
-- **Target Implementation**: Common Lisp / SBCL / CLOS
-- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Persistence**: Persistence service/protocol (PostgreSQL is the initial default backend provider)
-- **Dependencies**: RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015
-- **Related RFCs**: RFC-0006 Model Gateway, RFC-0009 Agent Runtime, RFC-0011 Multi-Agent Orchestration, RFC-0012 Execution Backend and Security Isolation, RFC-0013 Memory Architecture, RFC-0014 Agent DSL, RFC-0015 Persistence Substrate, RFC-0016 Development Environment and REPL Integration, RFC-0025 Lisp Image and Live Programming
+| Field | Value |
+| --- | --- |
+| RFC | 0017 |
+| Title | Observability, Tracing, Evaluation and Agent Quality |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Observability / Evaluation / Quality |
+| Version | 0.1.0 |
+| Depends On | RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015 |
+| Related RFCs | RFC-0001, RFC-0013, RFC-0016, RFC-0019, RFC-0025 |
+| Target Runtime | Common Lisp / SBCL |
+| Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 
 ---
 
@@ -2991,7 +2997,7 @@ After RFC-0017 is implemented, it must satisfy at least the following acceptance
 | RFC-0001 | Runtime, Plugin, Event Bus, and infrastructure observability |
 | RFC-0006 | Model Gateway, Provider, Token Usage, and Streaming Trace |
 | RFC-0009 | Agent Run, Turn, Step, Context, Checkpoint, and Handoff |
-| RFC-0008 | Plugin Lifecycle, Plugin Health, and Exporter Plugin |
+| RFC-0008 | Plugin Packaging/Plugin Manager, Plugin Health, and Exporter Plugin; lifecycle semantics RFC-0003 |
 | RFC-0011 | Multi-Agent Trace, Task Coordination, and Collaboration Quality |
 | RFC-0012 | Security Decision, Execution Trace, Capability, and Audit |
 | RFC-0013 | Memory Retrieval, Provenance, Memory Quality |

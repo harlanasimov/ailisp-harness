@@ -1,15 +1,20 @@
 # RFC-0019: Developer Experience, Interactive Debugging and Agent Development Workbench
 
-- **Status**: Draft
-- **Version**: 0.1.0
-- **Created**: 2026-12-22
-- **Category**: Developer Experience / Debugging / Workbench
-- **Target Language**: Common Lisp
-- **Primary Runtime**: SBCL
-- **Object Model**: CLOS
-- **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Persistence**: Persistence service/protocol (PostgreSQL is the initial default backend provider)
-- **Dependencies**: RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016, RFC-0017, RFC-0018, RFC-0025
+| Field | Value |
+| --- | --- |
+| RFC | 0019 |
+| Title | Developer Experience, Interactive Debugging and Agent Development Workbench |
+| Status | Draft |
+| Implementation | Baseline |
+| Category | Developer Experience / Debugging / Workbench |
+| Version | 0.1.0 |
+| Depends On | RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016, RFC-0017, RFC-0018, RFC-0025 |
+| Related RFCs | RFC-0001, RFC-0011 |
+| Target Runtime | Common Lisp / SBCL |
+| Object Model | CLOS |
+| Persistence | Persistence service/protocol (PostgreSQL is the initial default backend provider) |
+| Created | 2026-12-22 |
+| Architecture | Modular Monolith implementation layers with All-Plugin Runtime composition |
 
 ---
 
@@ -2327,7 +2332,7 @@ An Extension MUST:
 - Register as a scoped contribution owned by its owner plugin's kernel scope;
   it MUST NOT manage an independent lifecycle or resources outside the plugin
   runtime.
-- Follow the RFC-0008 Plugin Lifecycle.
+- Follow RFC-0008 plugin packaging/Plugin Manager and the RFC-0003 Plugin Lifecycle.
 - Support health checks.
 - Support uninstallation and failure cleanup through plugin scope/effect
   disposal.
@@ -3125,7 +3130,7 @@ After the implementation of RFC-0019 is complete, at least the following must be
 | RFC-0001 | Core Architecture, Runtime Context, Event Bus |
 | RFC-0006 | Message IR, Model Gateway, Stream Event |
 | RFC-0009 | Agent Runtime, Agent Run, Context Snapshot, Handoff |
-| RFC-0008 | Plugin Lifecycle, Workbench Extensions |
+| RFC-0008 | Plugin Packaging/Plugin Manager and Workbench Extensions; lifecycle semantics RFC-0003 |
 | RFC-0011 | Multi-Agent Inspection, Task Coordination |
 | RFC-0012 | Security Manager, Capability, Execution Profile |
 | RFC-0013 | Memory Explorer, Retrieval Debugging |
