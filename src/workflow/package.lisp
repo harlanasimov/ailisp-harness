@@ -17,7 +17,20 @@
                 #:plugin-register-resource
                 #:plugin-provide-service
                 #:diagnostics-emit
-                #:context)
+                #:context
+                #:current-kernel
+                #:context-kernel
+                #:current-context
+                #:current-fiber
+                #:fiber-context
+                #:kernel-context
+                #:kernel-fiber-supervisor
+                #:make-context
+                #:make-fiber
+                #:fiber-start
+                #:fiber-join
+                #:fiber-cancel
+                #:fiber-completed-p)
   (:import-from #:ailh-definition-registry
                 #:+definition-default-version+
                 #:definition-descriptor-of
@@ -69,8 +82,6 @@
                 #:platform-sleep
                 #:platform-monotonic-seconds
                 #:platform-threading-supported-p
-                #:spawn-thread
-                #:join-thread
                 #:call-with-platform-timeout
                 #:platform-timeout
                 #:make-lock

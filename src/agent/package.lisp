@@ -25,7 +25,23 @@
                 #:plugin-provide-service
                 #:diagnostics-emit
                 #:current-kernel
+                #:current-context
+                #:current-fiber
+                #:context-kernel
+                #:context-cancellation-token
+                #:kernel-context
+                #:kernel-fiber-supervisor
                 #:kernel-service-registry
+                #:make-context
+                #:make-fiber
+                #:fiber-start
+                #:fiber-join
+                #:fiber-cancel
+                #:fiber-completed-p
+                #:fiber-condition
+                #:fiber-context
+                #:fiber-cancelled
+                #:fiber-cancelled-reason
                 #:service-registry-resolve)
   (:import-from #:ailh-agent-protocol
                 #:invalid-agent-runtime-transition
@@ -95,8 +111,6 @@
                 #:cancel-cancellation-token
                 #:make-lock
                 #:with-lock
-                #:spawn-thread
-                #:join-thread
                 #:platform-threading-supported-p
                 #:platform-now)
   (:import-from #:ailh-llm

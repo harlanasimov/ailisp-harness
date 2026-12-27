@@ -9,6 +9,7 @@
 (defun complete-with-context (context provider-id request &key
                               (retry-policy (make-retry-policy))
                               timeout
+                              cancellation-token
                               (sleep-function #'sleep))
   "Resolve PROVIDER-ID from CONTEXT and complete REQUEST through the model gateway.
 
@@ -22,9 +23,12 @@ provider's COMPLETION-RESPONSE after validating its type."
                     :provider-id provider-id
                     :retry-policy retry-policy
                     :timeout timeout
+                    :cancellation-token cancellation-token
+                    :kernel-context context
                     :sleep-function sleep-function))
 
-(defun complete-once-with-context (context provider-id request &key timeout)
+(defun complete-once-with-context (context provider-id request &key timeout
+                                                                   cancellation-token)
   "Resolve PROVIDER-ID from CONTEXT and perform one gateway completion attempt.
 
 This helper performs no retry scheduling; callers such as the agent runtime
@@ -36,7 +40,9 @@ errors are normalized like CALL-WITH-RETRY."
                     request
                     :provider-id provider-id
                     :retry-policy nil
-                    :timeout timeout))
+                    :timeout timeout
+                    :cancellation-token cancellation-token
+                    :kernel-context context))
 
 (defun stream-with-context (context provider-id request &key
                             (retry-policy (make-retry-policy))
@@ -56,6 +62,7 @@ LLM-STREAM."
                   :retry-policy retry-policy
                   :timeout timeout
                   :cancellation-token cancellation-token
+                  :kernel-context context
                   :sleep-function sleep-function))
 
 (defun stream-once-with-context (context provider-id request &key timeout
@@ -71,4 +78,5 @@ subsequent LLM-STREAM-NEXT call when non-NIL."
                   :provider-id provider-id
                   :retry-policy nil
                   :timeout timeout
-                  :cancellation-token cancellation-token))
+                  :cancellation-token cancellation-token
+                  :kernel-context context))

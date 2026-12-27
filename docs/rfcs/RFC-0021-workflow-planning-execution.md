@@ -5,7 +5,7 @@
 | RFC | 0021 |
 | Title | Agent Workflow, Planning and Durable Execution |
 | Status | Draft |
-| Implementation | Baseline |
+| Implementation | Partial |
 | Category | Workflow / Planning / Execution |
 | Version | 0.1.0 |
 | Depends On | RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0011, RFC-0014, RFC-0015, RFC-0017, RFC-0023, RFC-0028 |

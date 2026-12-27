@@ -25,7 +25,7 @@
                        :reader managed-subagent-cancellation-token)
    (interrupted-p :initform nil :accessor managed-subagent-interrupted-p)
    (metadata :initarg :metadata :initform nil :reader %managed-subagent-metadata)
-   (thread :initform nil :accessor %managed-subagent-thread))
+   (fiber :initform nil :accessor %managed-subagent-fiber))
   (:documentation "Handle for one asynchronous named managed subagent run with durable session ownership."))
 
 (defclass subagent-manager ()
@@ -277,14 +277,19 @@ count and nesting depth."
             (append (slot-value manager 'order) (list name)))
       (setf (managed-subagent-status handle) :running)
       (setf (managed-subagent-result handle) nil)
-      (setf (%managed-subagent-thread handle)
-            (if (platform-threading-supported-p)
-                (spawn-thread
-                 (lambda () (%run-managed-in-thread manager handle provider))
-                 :name (format nil "subagent-~A" name))
-                (progn
-                  (%run-managed-in-thread manager handle provider)
-                  nil)))
+      (if (platform-threading-supported-p)
+          (let ((fiber
+                  (%make-orchestration-fiber
+                   (lambda ()
+                     (%run-managed-in-thread manager handle provider))
+                   :context effective-context
+                   :name (format nil "subagent-~A" name)
+                   :metadata (list :subagent-name name
+                                   :session-id effective-session-id
+                                   :provider-id provider-id))))
+            (setf (%managed-subagent-fiber handle) fiber)
+            (fiber-start fiber))
+          (%run-managed-in-thread manager handle provider))
       handle)))
 
 (defun subagent-manager-spawn (manager name task spec &key (provider :local)

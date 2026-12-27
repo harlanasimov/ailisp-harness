@@ -35,6 +35,8 @@
    (correlation-id :accessor request-context-correlation-id)
    (cancellation-token :initarg :cancellation-token :initform nil
                        :accessor request-context-cancellation-token)
+   (kernel-context :initarg :kernel-context :initform nil
+                   :accessor request-context-kernel-context)
    (agent-id :initarg :agent-id :initform nil :reader request-context-agent-id)
    (run-id :initarg :run-id :initform nil :reader request-context-run-id)
    (task-id :initarg :task-id :initform nil :reader request-context-task-id)
@@ -69,8 +71,12 @@
                                         span-id parent-span-id agent-id task-id
                                         runtime-id session-id provider-id
                                         selected-provider selected-model metadata
-                                        stream-p)
-  "Create a structured MODEL-REQUEST-CONTEXT."
+                                        stream-p kernel-context)
+  "Create a structured MODEL-REQUEST-CONTEXT.
+
+KERNEL-CONTEXT, when supplied, bridges Kernel trace/correlation/runtime identity
+and cancellation into the model request lifecycle."
+  (check-type kernel-context (or null context))
   (let* ((id (or request-id (%make-request-id)))
          (base (cond
                  (telemetry-context
@@ -91,6 +97,18 @@
                    :metadata metadata))
                  ((current-telemetry-context)
                   (current-telemetry-context))
+                 (kernel-context
+                  (make-telemetry-context
+                   :trace-id (context-trace-id kernel-context)
+                   :correlation-id (or correlation-id
+                                       (context-correlation-id kernel-context))
+                   :session-id session-id
+                   :agent-id agent-id
+                   :task-id task-id
+                   :runtime-id (or runtime-id
+                                   (context-runtime-id kernel-context))
+                   :request-id id
+                   :metadata metadata))
                  (t
                   (make-telemetry-context
                    :session-id session-id
@@ -106,7 +124,12 @@
                                  :started-universal-time (platform-universal-time)
                                  :deadline deadline
                                  :telemetry-context base
-                                 :cancellation-token cancellation-token
+                                 :cancellation-token
+                                 (or cancellation-token
+                                     (and kernel-context
+                                          (context-cancellation-token
+                                           kernel-context)))
+                                 :kernel-context kernel-context
                                  :agent-id (or agent-id
                                                (telemetry-context-agent-id base))
                                  :task-id (or task-id

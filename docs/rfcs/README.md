@@ -39,12 +39,12 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0003 | [RFC-0003](./RFC-0003-plugin-lifecycle.md) | Plugin Lifecycle, Context, Scope and Effects | Accepted | Refactored |
 | RFC-0004 | [RFC-0004](./RFC-0004-service-event.md) | Service Registry and Event System | Accepted | Refactored |
 | RFC-0005 | [RFC-0005](./RFC-0005-profiles-bundles.md) | Plugin Composition, Profiles and Bundles | Accepted | Refactored |
-| RFC-0006 | [RFC-0006](./RFC-0006-gateway-provider.md) | Model Gateway and Provider Protocol | Draft | Baseline |
-| RFC-0007 | [RFC-0007](./RFC-0007-agent-runtime-lifecycle.md) | Agent Execution Runtime and Run Lifecycle | Proposed | Baseline |
+| RFC-0006 | [RFC-0006](./RFC-0006-gateway-provider.md) | Model Gateway and Provider Protocol | Draft | Partial |
+| RFC-0007 | [RFC-0007](./RFC-0007-agent-runtime-lifecycle.md) | Agent Execution Runtime and Run Lifecycle | Proposed | Partial |
 | RFC-0008 | [RFC-0008](./RFC-0008-plugin-lifecycle.md) | Plugin Packaging and Plugin Manager | Accepted | Refactored |
-| RFC-0009 | [RFC-0009](./RFC-0009-runtime-context.md) | Agent Runtime and Context Management | Draft | Baseline |
+| RFC-0009 | [RFC-0009](./RFC-0009-runtime-context.md) | Agent Runtime and Context Management | Draft | Partial |
 | RFC-0010 | [RFC-0010](./RFC-0010-session-workspace-task.md) | Session, Workspace, Task and Artifact Domain Model | Proposed | Baseline |
-| RFC-0011 | [RFC-0011](./RFC-0011-orchestration-coordination.md) | Multi-Agent Orchestration and Coordination | Draft | Baseline |
+| RFC-0011 | [RFC-0011](./RFC-0011-orchestration-coordination.md) | Multi-Agent Orchestration and Coordination | Draft | Partial |
 | RFC-0012 | [RFC-0012](./RFC-0012-execution-isolation.md) | Execution Backend and Security Isolation | Draft | Baseline |
 | RFC-0013 | [RFC-0013](./RFC-0013-memory-knowledge.md) | Memory Architecture and Knowledge Management | Draft | Planned |
 | RFC-0014 | [RFC-0014](./RFC-0014-dsl-native-programming.md) | Agent DSL and Lisp-Native Programming Model | Draft | Baseline |
@@ -54,8 +54,8 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0018 | [RFC-0018](./RFC-0018-deployment-operations-ha.md) | Deployment, Operations and High Availability | Draft | Baseline |
 | RFC-0019 | [RFC-0019](./RFC-0019-experience-debugging-workbench.md) | Developer Experience, Interactive Debugging and Agent Development Workbench | Draft | Baseline |
 | RFC-0020 | [RFC-0020](./RFC-0020-testing-simulation-reliability.md) | Agent Testing, Simulation and Reliability Engineering | Draft | Baseline |
-| RFC-0021 | [RFC-0021](./RFC-0021-workflow-planning-execution.md) | Agent Workflow, Planning and Durable Execution | Draft | Baseline |
-| RFC-0022 | [RFC-0022](./RFC-0022-skills-tool-marketplace.md) | Agent Skills, Tool Discovery and Capability Marketplace | Draft | Baseline |
+| RFC-0021 | [RFC-0021](./RFC-0021-workflow-planning-execution.md) | Agent Workflow, Planning and Durable Execution | Draft | Partial |
+| RFC-0022 | [RFC-0022](./RFC-0022-skills-tool-marketplace.md) | Agent Skills, Tool Discovery and Capability Marketplace | Draft | Partial |
 | RFC-0023 | [RFC-0023](./RFC-0023-identity-authorization-trust.md) | Agent Identity, Authorization and Trust Management | Draft | Baseline |
 | RFC-0024 | [RFC-0024](./RFC-0024-governance-oversight-policy.md) | Agent Governance, Human Oversight and Policy Lifecycle Management | Draft | Baseline |
 | RFC-0025 | [RFC-0025](./RFC-0025-lisp-live-programming.md) | Lisp Image, Live Programming and Runtime Introspection | Proposed | Baseline |

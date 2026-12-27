@@ -35,6 +35,23 @@
                 #:diagnostics-emit
                 #:context-diagnostics-sink
                 #:diagnostics-write
+                #:context-trace-id
+                #:context-correlation-id
+                #:context-runtime-id
+                #:context-cancellation-token
+                #:context-kernel
+                #:context-disposed-p
+                #:current-context
+                #:current-fiber
+                #:fiber-context
+                #:make-context
+                #:make-fiber
+                #:fiber-start
+                #:fiber-join
+                #:fiber-cancelled
+                #:fiber-cancelled-reason
+                #:kernel-fiber-supervisor
+                #:kernel-context
                 #:scope
                 #:scope-find
                 #:scope-effective-entries
@@ -100,6 +117,11 @@
                 #:platform-now
                 #:platform-universal-time
                 #:deadline-expired-p
+                #:cancellation-token
+                #:cancellation-token-cancelled-p
+                #:cancellation-token-reason
+                #:make-cancellation-token
+                #:platform-threading-supported-p
                 #:make-lock
                 #:with-lock)
   (:documentation "LLM provider abstraction: message/request/response model,
@@ -319,6 +341,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:complete-once-with-context
    #:stream-with-context
    #:stream-once-with-context
+   #:call-with-model-request-fiber
    ;; Error mapping
    #:retryable-error-p
    #:map-provider-status
@@ -461,6 +484,7 @@ streaming protocol, provider registry, retry/timeout handling, and fake provider
    #:request-context-parent-span-id
    #:request-context-correlation-id
    #:request-context-cancellation-token
+   #:request-context-kernel-context
    #:request-context-agent-id
    #:request-context-run-id
    #:request-context-task-id

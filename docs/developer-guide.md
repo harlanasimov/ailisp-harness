@@ -336,6 +336,15 @@ Existing shared contracts are the attachment points for future modules:
   `kernel-snapshot-supervisor`. Clear retained state with
   `kernel-clear-observer-errors`, `kernel-clear-transactions`,
   `kernel-clear-cleanup-failures`, and `kernel-clear-history`.
+- Upper-layer Kernel adoption uses `context-kernel` to resolve a Context's
+  owning Kernel and `kernel-fiber-supervisor` to create managed Fibers. Tool
+  executors participate in the `:tool/execute` Effect pipeline when constructed
+  with `:effect-pipeline` (or activated through the core tools plugin) and
+  otherwise keep direct execution. Agent model/tool steps, LLM requests,
+  orchestration callbacks, workflow parallel activities, and control runs use
+  managed Fibers; bind `*current-resource-owner*` to `nil` when creating
+  child contexts/registries that must outlive the spawning Fiber. See
+  [Kernel conformance](kernel-conformance.md) and ADR D55 for the full matrix.
 - Security/governance extension seams (RFC-0023/RFC-0024) use
   `security-governance-hook`, `security-approval-hook`,
   `authorize-security-request`, and `execution-adapters` boundaries without

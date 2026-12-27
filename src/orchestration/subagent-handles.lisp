@@ -17,6 +17,9 @@
 (defun subagent-wait (handle)
   "Wait until HANDLE settles and return its structured SUBAGENT-RUN-RESULT."
   (check-type handle managed-subagent)
+  (let ((fiber (%managed-subagent-fiber handle)))
+    (when fiber
+      (fiber-join fiber :signal-errors nil)))
   (loop until (eq (managed-subagent-status handle) :settled)
         do (platform-sleep 0.005))
   (managed-subagent-result handle))

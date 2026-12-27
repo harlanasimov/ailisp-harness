@@ -1,5 +1,7 @@
 (in-package #:ailh-tools)
 
+(declaim (ftype (function (t) t) %ensure-tool-execution-effect-handler))
+
 (defun %normalize-pipeline-callback (value description)
   (cond
     ((null value) nil)
@@ -39,6 +41,9 @@
    (event-bus :initarg :event-bus
                    :initform nil
                    :accessor %tool-executor-event-bus)
+   (effect-pipeline :initarg :effect-pipeline
+                    :initform nil
+                    :accessor %tool-executor-effect-pipeline)
    (approval-policy :initarg :approval-policy
                     :initform :ask
                     :accessor %tool-executor-approval-policy)
@@ -107,7 +112,7 @@ EXECUTE-TOOL-CALL and the centralized execution pipeline."))
                                 pre-execute-hooks guards
                                 sandbox-policy sandbox-backend
                                 security-manager execution-service
-                                event-bus
+                                event-bus effect-pipeline
                                 timeout (max-attempts 1) retry-p)
   "Create a tool executor and configure its centralized execution pipeline.
 
@@ -154,6 +159,10 @@ RETRY-P configure handler retry wrappers (default single attempt)."
       (error 'invalid-tool-pipeline
              :reason (format nil "Tool executor event bus must be NIL or an EVENT-BUS, got ~S."
                              event-bus)))
+    (when (and effect-pipeline (not (typep effect-pipeline 'effect-pipeline)))
+      (error 'invalid-tool-pipeline
+             :reason (format nil "Tool executor effect pipeline must be NIL or an EFFECT-PIPELINE, got ~S."
+                             effect-pipeline)))
     (let ((effective-security-manager security-manager))
     (unless (and (integerp max-attempts) (plusp max-attempts))
       (error 'invalid-tool-pipeline
@@ -173,9 +182,12 @@ RETRY-P configure handler retry wrappers (default single attempt)."
                            :security-manager effective-security-manager
                            :execution-service execution-service
                            :event-bus event-bus
+                           :effect-pipeline effect-pipeline
                            :timeout timeout
                            :max-attempts max-attempts
                            :retry-p (%normalize-pipeline-callback retry-p "Retry predicate"))))
+        (when effect-pipeline
+          (%ensure-tool-execution-effect-handler executor))
         (loop for (tool-id handler) on handlers by #'cddr
               do (tool-executor-register executor tool-id handler))
         (dolist (permission permissions executor)
@@ -283,6 +295,11 @@ Return true when a declaration was removed, NIL otherwise."
   "Return EXECUTOR's kernel event bus used for interception chains, or NIL."
   (check-type executor tool-executor)
   (%tool-executor-event-bus executor))
+
+(defun tool-executor-effect-pipeline (executor)
+  "Return EXECUTOR's controlled effect pipeline, or NIL."
+  (check-type executor tool-executor)
+  (%tool-executor-effect-pipeline executor))
 
 (defun tool-executor-approval-hook (executor)
   "Return EXECUTOR's approval hook object, or NIL."

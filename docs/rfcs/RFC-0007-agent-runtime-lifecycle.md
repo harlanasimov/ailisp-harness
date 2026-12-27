@@ -5,7 +5,7 @@
 | RFC | 0007 |
 | Title | Agent Execution Runtime and Run Lifecycle |
 | Status | Proposed |
-| Implementation | Baseline |
+| Implementation | Partial |
 | Category | Agent Runtime Execution Substrate |
 | Version | 1.1.0 |
 | Depends On | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006 |

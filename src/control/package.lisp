@@ -4,7 +4,15 @@
                 #:harness-error
                 #:context
                 #:context-child
+                #:context-kernel
                 #:context-service-registry
+                #:kernel-fiber-supervisor
+                #:make-fiber
+                #:fiber-start
+                #:fiber-join
+                #:fiber-cancel
+                #:fiber-completed-p
+                #:scope-disposed-p
                 #:make-service-registry
                 #:make-scope
                 #:scope
@@ -242,6 +250,7 @@
                 #:join-thread
                 #:thread-alive-p
                 #:platform-threading-supported-p
+                #:make-cancellation-token
                 #:platform-sleep
                 #:make-platform-deadline
                 #:deadline-expired-p

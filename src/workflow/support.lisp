@@ -139,3 +139,35 @@
     (funcall condition-maker
              (format nil "~A must contain only safe Lisp data, got ~S." description value)))
   (%copy-data value))
+
+(defun %workflow-fiber-context ()
+  (or (current-context)
+      (and (current-fiber) (fiber-context (current-fiber)))
+      (and (current-kernel) (kernel-context (current-kernel)))
+      (make-context)))
+
+(defun %call-with-workflow-fibers (functions &key (name "workflow-version-activity"))
+  "Run zero-argument FUNCTIONS concurrently in managed Kernel Fibers."
+  (if (or (not (platform-threading-supported-p))
+          (<= (length functions) 1))
+      (mapcar #'funcall functions)
+      (let* ((context (%workflow-fiber-context))
+             (kernel (context-kernel context))
+             (supervisor (and kernel (kernel-fiber-supervisor kernel)))
+             (fibers
+               (mapcar
+                (lambda (function)
+                  (let ((fiber (make-fiber :name name
+                                           :supervisor supervisor
+                                           :context context
+                                           :function function)))
+                    (fiber-start fiber)
+                    fiber))
+                functions)))
+        (unwind-protect
+             (mapcar (lambda (fiber)
+                       (fiber-join fiber :signal-errors t))
+                     fibers)
+          (dolist (fiber fibers)
+            (unless (fiber-completed-p fiber)
+              (fiber-cancel fiber)))))))

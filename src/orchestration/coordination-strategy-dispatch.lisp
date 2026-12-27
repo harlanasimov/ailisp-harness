@@ -284,20 +284,22 @@
               for chunk = (subseq assignments 0 chunk-size)
               do (setf assignments (nthcdr chunk-size assignments))
                  (let* ((prior (reverse results))
-                        (threads
+                        (callables
                           (mapcar
                            (lambda (assignment)
                              (let ((assignment assignment))
-                               (spawn-thread
-                                (lambda ()
-                                  (handler-case
-                                      (%coordination-run-assignment assignment
-                                                                     context prior)
-                                    (error (condition)
-                                      (%coordination-failed-result assignment condition))))
-                                :name "coordination-worker")))
+                               (lambda ()
+                                 (handler-case
+                                     (%coordination-run-assignment assignment
+                                                                    context prior)
+                                   (error (condition)
+                                     (%coordination-failed-result assignment condition))))))
                            chunk))
-                        (chunk-results (mapcar #'join-thread threads)))
+                        (chunk-results
+                          (call-with-orchestration-fibers
+                           callables
+                           :context context
+                           :name "coordination-worker")))
                    (setf results (append results chunk-results))
                    (when (some #'coordination-result-budget-exceeded-p
                                chunk-results)

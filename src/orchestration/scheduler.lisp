@@ -114,10 +114,10 @@ LIMIT optionally caps the number of returned tasks."
     (if (and (> (scheduler-max-concurrent scheduler) 1)
              (> (length contexts) 1)
              (platform-threading-supported-p))
-        (mapcar #'join-thread
-                (mapcar (lambda (callback)
-                          (spawn-thread callback :name "orchestration-task"))
-                        callables))
+        (call-with-orchestration-fibers
+         callables
+         :cancellation-token cancellation-token
+         :name "orchestration-task")
         (mapcar #'funcall callables))))
 
 (defun %scheduler-begin-task (store task)

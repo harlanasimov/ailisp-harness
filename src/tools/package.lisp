@@ -9,11 +9,40 @@
                 #:context
                 #:diagnostics-emit
                 #:current-kernel
+                #:current-plugin-id
+                #:current-context
+                #:current-fiber
+                #:fiber-context
+                #:make-context
+                #:context-kernel
+                #:context-disposed-p
                 #:current-resource-owner
                 #:make-scope-resource
                 #:own-resource-in-current-owner
                 #:kernel-service-registry
+                #:kernel-effect-pipeline
                 #:kernel-event-bus
+                #:kernel-context
+                #:effect
+                #:effect-handler
+                #:effect-pipeline
+                #:effect-metadata
+                #:effect-payload
+                #:effect-type
+                #:effect-side-effect
+                #:make-tool-execution-effect
+                #:make-effect-handler
+                #:effect-handler-execute
+                #:effect-pipeline-handler
+                #:effect-pipeline-register-handler
+                #:effect-pipeline-unregister-handler
+                #:submit-effect
+                #:effect-result-status
+                #:effect-result-value
+                #:effect-result-condition
+                #:effect-result-succeeded-p
+                #:effect-result-audit-record
+                #:effect-handler-conflict
                 #:service-registry-resolve
                 #:plugin-resolve-service
                 #:event-bus
@@ -114,6 +143,9 @@
                 #:execution-result-stderr-truncated-p
                 #:execution-service-name)
   (:import-from #:ailh-platform
+                #:cancellation-token
+                #:cancellation-token-cancelled-p
+                #:cancellation-token-reason
                 #:platform-sleep
                 #:platform-now
                 #:platform-universal-time
@@ -214,6 +246,7 @@ and execution adapters must not evaluate policy or identity locally.")
    #:tool-execution-context
    #:make-tool-execution-context
    #:tool-execution-context-context
+   #:tool-execution-context-scope
    #:tool-execution-context-definition
    #:tool-execution-context-permission
    #:tool-execution-context-observer
@@ -388,4 +421,6 @@ and execution adapters must not evaluate policy or identity locally.")
    #:make-tool-registry-core-plugin
    #:tool-executor-core-plugin
    #:make-tool-executor-core-plugin
-   #:tool-executor-plugin-configuration))
+   #:tool-executor-plugin-configuration
+   #:tool-executor-effect-pipeline
+   #:tool-executor-enable-effect-pipeline))

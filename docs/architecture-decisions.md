@@ -739,3 +739,37 @@ Compatibility/migration: all new arguments and classifications have backward-
 compatible defaults (`:side-effect :external`, `:check-dependents nil`, bounded
 history/audit with NIL opt-out), existing Effect/Event/Service contracts remain
 valid, and no new dependency or Kernel Runtime primitive is introduced.
+
+## D55 — Adopt Kernel Effect/Fiber execution across upper layers through explicit bridges
+
+K10–K12 extend the Kernel execution model into tools, agents, LLM requests,
+orchestration, workflow, and control without adding capability semantics to
+`ailh-kernel`. New public Kernel surface is limited to `context-kernel`, which
+resolves the owning Kernel from a Context service registry. The mechanism has
+multiple consumers (tools, agents, LLM, orchestration, workflow, control), so
+it satisfies the D51 new-Kernel-mechanism gate; no other Kernel API is added.
+
+Tool execution becomes the Effect-pipeline pilot. The guarded pipeline runs
+unchanged first, then invokes the resolved tool handler through a single
+`:tool/execute` Effect handler registered by the executor's Effect pipeline.
+The Effect records tool metadata, inherits the execution-context Scope, maps
+outcomes to existing tool conditions, and disables automatic Effect retry so
+tool policy stays authoritative. Executors constructed without
+`:effect-pipeline` preserve their previous direct execution path.
+
+Agent model/tool steps, LLM gateway requests, orchestration scheduler and
+coordination callbacks, managed subagents, workflow parallel activities, and
+control host runs migrate to managed Kernel Fibers with inherited
+Context/Scope/cancellation/telemetry propagation. LLM request contexts gain an
+optional `kernel-context` bridge and Fiber wrapper, but explicit/current
+telemetry remains higher priority and function-based cancellation tokens keep
+their established streaming semantics. Platforms without threading fall back
+to direct or sequential execution. Subagent child contexts and scoped
+registries explicitly clear the transient Fiber resource owner because they
+outlive the spawning Fiber, and control event handlers resolve active runs from
+the host table when dynamic bindings cannot cross Fiber threads.
+
+Compatibility/migration: all additions are optional or activated through
+existing core plugin activation; existing standalone tool executors, telemetry
+precedence, cancellation contracts, and stream event timing are preserved.
+Kernel remains capability-free and no new external dependency is introduced.

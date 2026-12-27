@@ -354,3 +354,34 @@
     (install-default-model-gateway context)
     (signals provider-response-error
       (stream-with-context context :bad (make-test-request)))))
+
+(test k11-model-request-bridges-kernel-context-and-managed-fiber
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((kernel (make-kernel))
+               (context (make-context :parent (kernel-context kernel)
+                                      :trace-id "k11-trace"
+                                      :correlation-id "k11-corr"))
+               (request-context (make-model-request-context
+                                 :kernel-context context
+                                 :stream-p t)))
+          (is (eq context (request-context-kernel-context request-context)))
+          (is (eq (context-cancellation-token context)
+                  (request-context-cancellation-token request-context)))
+          (is (string= "k11-trace" (request-context-trace-id request-context)))
+          (is (string= "k11-corr" (request-context-correlation-id request-context)))
+          (let ((captured-fiber nil)
+                (captured-context nil))
+            (multiple-value-bind (one two)
+                (call-with-model-request-fiber
+                 request-context
+                 (lambda ()
+                   (setf captured-fiber (current-fiber)
+                         captured-context (current-context))
+                   (values :one :two)))
+              (is (eq :one one))
+              (is (eq :two two))
+              (is (typep captured-fiber 'fiber))
+              (is (fiber-completed-p captured-fiber))
+              (is (eq kernel (context-kernel captured-context))))))))))

@@ -904,6 +904,21 @@ the default scheduling/cancellation implementation:
   `kernel-stop` and per-plugin lifecycle operations are serialized with
   reentrant locks; `kernel-stop` failure and unrecoverable service
   reconciliation failures escalate to the host callback.
+- **Upper-layer adoption (K10–K12):** `context-kernel` resolves the Kernel
+  associated with a Context through the service registry and is the public
+  bridge used by tools, agents, LLM requests, orchestration, workflow, and
+  control to reach `kernel-fiber-supervisor` without adding dependencies to
+  `ailh-kernel`. Tool execution runs the existing guarded pipeline first and
+  then submits a `:tool/execute` Effect through a plugin/Scope-owned handler;
+  Effect outcomes map back to existing tool conditions, side-effect-free tools
+  map to `:pure`, and no `:effect-pipeline` means the legacy direct-call path.
+  Agent model/parallel-tool steps, LLM gateway requests, orchestration
+  scheduler/coordination/subagent callbacks, workflow parallel activities, and
+  control host runs execute in managed Kernel Fibers with Context/Scope/
+  cancellation/telemetry propagation. Telemetry precedence, function-token
+  streaming cancellation, non-threading fallbacks, and subagent/registry
+  resource ownership escaping transient Fiber scopes are preserved. See
+  [Kernel conformance](kernel-conformance.md) and ADR D55.
 
 ### Model gateway and providers
 

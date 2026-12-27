@@ -17,6 +17,7 @@
    (:file "controls")
    (:file "hooks")
    (:file "agent")
+   (:file "managed-execution")
    (:file "state")
    (:file "loop-steps")
    (:file "loop")

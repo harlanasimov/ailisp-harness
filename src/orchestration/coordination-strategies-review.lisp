@@ -110,21 +110,24 @@
                        (collected '()))
                   (dolist (chunk chunks)
                     (let* ((prior (reverse collected))
-                           (threads
+                           (callables
                              (mapcar
                               (lambda (assignment)
                                 (let ((assignment assignment))
-                                  (spawn-thread
-                                   (lambda ()
-                                     (handler-case
-                                         (%coordination-run-assignment
-                                          assignment context prior)
-                                       (error (condition)
-                                         (%coordination-failed-result
-                                          assignment condition))))
-                                   :name "debate-proposer")))
+                                  (lambda ()
+                                    (handler-case
+                                        (%coordination-run-assignment
+                                         assignment context prior)
+                                      (error (condition)
+                                        (%coordination-failed-result
+                                         assignment condition))))))
                               chunk)))
-                      (setf collected (append collected (mapcar #'join-thread threads)))))
+                      (setf collected
+                            (append collected
+                                    (call-with-orchestration-fibers
+                                     callables
+                                     :context context
+                                     :name "debate-proposer")))))
                   collected)
                 (mapcar (lambda (assignment)
                           (%coordination-run-assignment

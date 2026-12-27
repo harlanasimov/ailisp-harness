@@ -21,6 +21,7 @@
    (:file "boundaries")
    (:file "executor")
    (:file "pipeline")
+   (:file "effect-integration")
    (:file "plugin")
   )
 )

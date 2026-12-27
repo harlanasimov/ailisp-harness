@@ -1,5 +1,8 @@
 (in-package #:ailh-tools)
 
+(declaim (ftype (function (t t t t t t t) t)
+                %call-handler-through-effect))
+
 (defun %notify-tool-observer (execution-context &rest event)
   (let ((observer (tool-execution-context-observer execution-context)))
     (when observer
@@ -606,9 +609,13 @@ wrappers -> output validation/content projection."
                   :arguments (freeze-tool-arguments frozen-arguments)
                   :correlation-id correlation-id)
                  (let ((raw-result
-                         (%call-handler-with-wrappers
-                          executor tool-call definition permission handler
-                          frozen-arguments execution-context)))
+                         (if (tool-executor-effect-pipeline executor)
+                             (%call-handler-through-effect
+                              executor tool-call definition permission handler
+                              frozen-arguments execution-context)
+                             (%call-handler-with-wrappers
+                              executor tool-call definition permission handler
+                              frozen-arguments execution-context))))
                    (if definition
                        (project-tool-output definition raw-result execution-context)
                        (if (stringp raw-result)

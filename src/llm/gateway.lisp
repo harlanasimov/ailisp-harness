@@ -293,6 +293,8 @@
 
 (defun %gateway-invoke-provider-once (gateway provider provider-id request
                                       operation timeout cancellation-token context)
+  (when (eq operation :complete)
+    (%check-model-request-cancelled context cancellation-token))
   (let* ((parent (request-context-telemetry-context context))
          (attributes (%gateway-octet-pairs
                       (list :provider-id provider-id
@@ -313,6 +315,8 @@
                     (:complete (provider-complete provider request))
                     (:stream (provider-stream provider request)))))
             (%gateway-validate-response provider-id operation result)
+            (when (eq operation :complete)
+              (%check-model-request-cancelled context cancellation-token))
             (if (eq operation :stream)
                 (%wrap-stream-guards result timeout provider-id cancellation-token)
                 result)))
@@ -530,8 +534,16 @@
   (let ((operation-name (%gateway-operation-name operation))
         (sleep-fn (or sleep-function #'platform-sleep)))
     (flet ((invoke ()
+             (when (eq operation :complete)
+               (%check-model-request-cancelled context cancellation-token))
              (%gateway-invoke-selected gateway provider request context operation
-                                       timeout cancellation-token)))
+                                       timeout cancellation-token))
+           (checked-sleep (delay)
+             (when (eq operation :complete)
+               (%check-model-request-cancelled context cancellation-token))
+             (funcall sleep-fn delay)
+             (when (eq operation :complete)
+               (%check-model-request-cancelled context cancellation-token))))
       (if retry-policy
           (let* ((diagnostics-context (model-gateway-context gateway))
                  (diagnostics-callback
@@ -542,7 +554,7 @@
              (provider-id provider)
              #'invoke
              :policy retry-policy
-             :sleep-function sleep-fn
+             :sleep-function #'checked-sleep
              :on-retry
              (lambda (condition attempt delay)
                (incf (request-context-retry-count context))
@@ -658,7 +670,8 @@
           :status :error))))
 
 (defun %gateway-prepare-context (gateway provider provider-id request request-context
-                                 cancellation-token deadline stream-p policy)
+                                 cancellation-token deadline stream-p policy
+                                 kernel-context)
   (declare (ignore gateway))
   (let ((context (or request-context
                      (make-model-request-context
@@ -666,6 +679,7 @@
                       :selected-provider (provider-id provider)
                       :selected-model (completion-request-model request)
                       :cancellation-token cancellation-token
+                      :kernel-context kernel-context
                       :deadline deadline
                       :stream-p stream-p
                       :metadata (when policy (list :policy policy))))))
@@ -676,7 +690,13 @@
             (or (request-context-selected-model context)
                 (completion-request-model request)))
       (when cancellation-token
-        (setf (request-context-cancellation-token context) cancellation-token)))
+        (setf (request-context-cancellation-token context) cancellation-token))
+      (when (and kernel-context (null (request-context-kernel-context context)))
+        (setf (request-context-kernel-context context) kernel-context))
+      (when (and (null (request-context-cancellation-token context))
+                 (request-context-kernel-context context))
+        (setf (request-context-cancellation-token context)
+              (context-cancellation-token (request-context-kernel-context context)))))
     (setf (slot-value context 'stream-p) stream-p)
     (when (and policy (not (getf (request-context-metadata context) :policy)))
       (setf (request-context-metadata context)

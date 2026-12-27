@@ -148,19 +148,23 @@ without one so model calls fail closed."
              :reason (format nil "Scope must be NIL or a SCOPE, got ~S." scope))))
   (let ((child (isolate parent-context :copy-p nil))
         (registry nil))
-    (handler-case
-        (let ((parent-registry (context-provider-registry parent-context)))
-          (setf registry (provider-registry-for-scope parent-registry scope))
-          (install-provider-registry child registry))
-      (provider-registry-missing ()
-        nil))
-    (handler-case
-        (let ((gateway (context-model-gateway parent-context)))
-          (install-model-gateway
-           child
-           (model-gateway-for-context gateway child registry)))
-      (model-gateway-missing ()
-        nil))
+    ;; The isolated child context survives the execution Fiber that created it;
+    ;; bind no current resource owner so its services are not auto-disposed
+    ;; when that Fiber's execution Scope closes.
+    (let ((*current-resource-owner* nil))
+      (handler-case
+          (let ((parent-registry (context-provider-registry parent-context)))
+            (setf registry (provider-registry-for-scope parent-registry scope))
+            (install-provider-registry child registry))
+        (provider-registry-missing ()
+          nil))
+      (handler-case
+          (let ((gateway (context-model-gateway parent-context)))
+            (install-model-gateway
+             child
+             (model-gateway-for-context gateway child registry)))
+        (model-gateway-missing ()
+          nil)))
     child))
 
 (defclass budgeted-tool-executor (tool-executor)
@@ -262,9 +266,12 @@ without one so model calls fail closed."
     effective-loop))
 
 (defun %subagent-tool-registry-for-scope (subagent scope)
-  (if scope
-      (tool-registry-for-scope (subagent-tool-registry subagent) scope)
-      (subagent-tool-registry subagent)))
+  ;; The scoped registry is captured by the subagent context/result, not owned
+  ;; by the execution Fiber that happened to build it.
+  (let ((*current-resource-owner* nil))
+    (if scope
+        (tool-registry-for-scope (subagent-tool-registry subagent) scope)
+        (subagent-tool-registry subagent))))
 
 (defun %build-subagent-runtime (loop context subagent scope tool-registry tool-executor
                                 event-log

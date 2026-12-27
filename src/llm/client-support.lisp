@@ -61,3 +61,71 @@
                                provider-id condition)
               :cause condition)))))
 
+
+(defun %llm-request-token-cancelled-p (token)
+  (and token
+       (handler-case
+           (not (null (llm-cancellation-requested-p token)))
+         (error ()
+           (and (typep token 'cancellation-token)
+                (cancellation-token-cancelled-p token))))))
+
+(defun %check-model-request-cancelled (context &optional (token nil token-supplied-p))
+  (let ((effective-token (if token-supplied-p
+                             token
+                             (request-context-cancellation-token context))))
+    (when (%llm-request-token-cancelled-p effective-token)
+      (error (make-condition
+              'model-request-cancelled
+              :provider-id (request-context-provider-id context)
+              :code :cancelled
+              :message "Model request was cancelled.")))))
+
+(defun call-with-model-request-fiber (request-context function &key name)
+  "Execute FUNCTION in a managed Kernel Fiber bound to REQUEST-CONTEXT.
+
+The Fiber inherits REQUEST-CONTEXT's Kernel Context, cancellation token, and
+Telemetry Context. Returns FUNCTION's values and re-signals its failure
+conditions. When no Kernel Context is attached or threading is unavailable,
+FUNCTION executes directly inside the request Telemetry Context."
+  (check-type request-context model-request-context)
+  (check-type function function)
+  (let* ((kernel-context (request-context-kernel-context request-context))
+         (token (request-context-cancellation-token request-context))
+         (telemetry (request-context-telemetry-context request-context)))
+    (flet ((invoke ()
+             (if telemetry
+                 (with-telemetry-context (telemetry)
+                   (funcall function))
+                 (funcall function))))
+      (if (or (null kernel-context)
+              (not (platform-threading-supported-p)))
+          (invoke)
+          (let* ((kernel (context-kernel kernel-context))
+                 (supervisor (and kernel (kernel-fiber-supervisor kernel)))
+                 (fiber-token (and token
+                                   (typep token 'cancellation-token)
+                                   (make-cancellation-token :parent token)))
+                 (values nil)
+                 (fiber
+                   (make-fiber
+                    :name (or name "model-request")
+                    :supervisor supervisor
+                    :context kernel-context
+                    :cancellation-token fiber-token
+                    :metadata (list :request-id (request-context-id request-context)
+                                    :trace-id (request-context-trace-id request-context))
+                    :function (lambda ()
+                                (setf values (multiple-value-list (invoke)))))))
+            (fiber-start fiber)
+            (handler-case
+                (progn
+                  (fiber-join fiber :signal-errors t)
+                  (values-list values))
+              (fiber-cancelled (condition)
+                (error (make-condition
+                        'model-request-cancelled
+                        :provider-id (request-context-provider-id request-context)
+                        :code :cancelled
+                        :message (or (fiber-cancelled-reason condition)
+                                     "Model request was cancelled."))))))))))

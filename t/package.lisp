@@ -294,7 +294,7 @@
                 #:context-active-scope #:context-cancellation-token #:context-trace-id #:context-correlation-id
                 #:context-span-id #:context-trace-metadata #:context-metadata #:context-cancel #:context-cancelled-p
                 #:context-diagnostics-sink
-                #:context-service-registry #:context-bind-service-registry
+                #:context-service-registry #:context-kernel #:context-bind-service-registry
                 #:context-resolve-service #:context-install-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p #:context-disposed-p #:context-dispose #:with-context #:current-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
                 #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
@@ -487,7 +487,7 @@
                 #:model-capability-feature-p #:model-capability-features #:model-capability-plist #:provider-model-capabilities #:provider-model-capability #:provider-config-summary
                 #:provider-credential-available-p #:provider-capability-catalog #:invalid-model-route #:make-model-route-target #:routing-provider #:make-routing-provider
                 #:make-routing-provider-from-config #:routing-provider-targets #:routing-provider-fallback-on #:routing-provider-default-model #:routing-provider-last-attempts #:install-model-route-from-config
-                #:invalid-provider-config #:make-model-request-context #:request-context-id #:model-request-context #:request-context-selected-provider #:request-context-selected-model #:request-context-attempts #:request-context-metadata
+                #:invalid-provider-config #:make-model-request-context #:request-context-kernel-context #:request-context-cancellation-token #:request-context-trace-id #:request-context-correlation-id #:call-with-model-request-fiber #:request-context-id #:model-request-context #:request-context-selected-provider #:request-context-selected-model #:request-context-attempts #:request-context-metadata
                 #:request-context-usage #:request-context-usage-source #:request-context-cost #:request-context-finish-reason #:request-context-duration-seconds #:request-context-retry-count
                 #:request-context-fallback-count #:request-context-stream-metrics #:request-context-ended-p #:model-request-context-data #:model-gateway #:make-model-gateway #:model-gateway-for-context
                 #:model-gateway-name #:model-gateway-stats #:gateway-state #:gateway-complete #:gateway-stream #:gateway-resolve-model
@@ -848,7 +848,7 @@
                 #:tool-execution-context-permission #:tool-execution-context-question-hook
                 #:tool-execution-context-sandbox-policy
                 #:tool-execution-context-sandbox-enforcement #:tool-execution-context-timeout
-                #:tool-execution-context-security-decision #:tool-executor #:make-tool-executor #:tool-executor-event-bus
+                #:tool-execution-context-security-decision #:tool-execution-context-scope #:tool-executor #:make-tool-executor #:tool-executor-effect-pipeline #:tool-executor-enable-effect-pipeline #:tool-executor-event-bus
                 #:tool-executor-register #:tool-executor-unregister #:tool-executor-find #:tool-executor-ids
                 #:tool-executor-register-permission #:tool-executor-find-permission #:tool-executor-remove-permission
                 #:tool-executor-permissions #:tool-executor-approval-hook #:tool-executor-set-approval-hook

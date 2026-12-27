@@ -1,7 +1,16 @@
 (in-package #:ailh-control)
 
+(defun %control-run-for (host agent-id)
+  "Resolve the active CONTROL-RUN for AGENT-ID on HOST.
+
+Fiber execution does not inherit dynamic bindings, so hooks fall back to the
+host's active run registry when *CONTROL-CURRENT-RUN* is unbound."
+  (or *control-current-run*
+      (%with-host-lock (host)
+        (gethash agent-id (%host-active-runs host)))))
+
 (defun %control-map-pre-step (host agent-id info)
-  (let* ((run *control-current-run*)
+  (let* ((run (%control-run-for host agent-id))
          (run-id (and run (control-run-id run)))
          (turn (getf info :turn))
          (step (getf info :step))
@@ -48,7 +57,7 @@
              :arguments (copy-tree (tool-call-arguments tool-call)))))))
 
 (defun %control-map-turn-stopping (host agent-id info)
-  (let* ((run *control-current-run*)
+  (let* ((run (%control-run-for host agent-id))
          (condition (getf info :condition))
          (data (list :agent-id agent-id
                      :run-id (and run (control-run-id run))
@@ -68,7 +77,7 @@
                              :condition-type (%condition-type condition)))))
 
 (defun %control-map-tool-event (host agent-id info)
-  (let* ((run *control-current-run*)
+  (let* ((run (%control-run-for host agent-id))
          (run-id (and run (control-run-id run)))
          (phase (getf info :phase))
          (tool-call (getf info :tool-call))
@@ -138,7 +147,7 @@
       (t nil))))
 
 (defun %control-map-assistant-stream (host agent-id info)
-  (let* ((run *control-current-run*)
+  (let* ((run (%control-run-for host agent-id))
          (run-id (and run (control-run-id run)))
          (event (getf info :stream-event))
          (turn (getf info :turn))

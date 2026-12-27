@@ -215,7 +215,7 @@
     (is (equal '("ailh-product") (%direct-system-dependencies "ailh")))))
 
 (defparameter *reviewed-export-budgets*
-  '((:ailh-kernel "src/kernel/package.lisp" . 788)
+  '((:ailh-kernel "src/kernel/package.lisp" . 789)
     (:ailh-services "src/services/package.lisp" . 340)))
 
 (test kernel-and-services-export-budgets

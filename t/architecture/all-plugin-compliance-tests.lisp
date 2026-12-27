@@ -227,8 +227,11 @@
       "src/kernel/isolation.lisp"
       "src/kernel/kernel.lisp"
       "src/kernel/scopes.lisp"
+      "src/orchestration/managed-execution.lisp"
       "src/orchestration/subagent-runtime.lisp"
-      "src/services/profile.lisp")
+      "src/services/profile.lisp"
+      "src/tools/effect-integration.lisp"
+      "src/workflow/support.lisp")
     ("MAKE-CONTEXT-GOVERNOR"
       "src/agent/context-bridge/governor.lisp"
       "src/agent/context-bridge/plugin.lisp")
@@ -352,7 +355,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 64 (length actual)))
+    (is (= 67 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.

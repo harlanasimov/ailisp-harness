@@ -6,6 +6,7 @@
                                              (retry-policy nil retry-policy-supplied-p)
                                              (timeout nil timeout-supplied-p)
                                              cancellation-token request-context policy
+                                             kernel-context
                                              sleep-function deadline)
   "Complete REQUEST through GATEWAY. Returns (values response request-context)."
   (check-type gateway model-gateway)
@@ -20,7 +21,7 @@
                                 (model-gateway-default-timeout gateway)))
          (context (%gateway-prepare-context gateway provider provider-id request
                                                request-context cancellation-token
-                                               deadline nil policy))
+                                               deadline nil policy kernel-context))
          (span (%gateway-start-request-span gateway context "model.request" :complete))
          (operation :complete))
     (handler-case
@@ -30,9 +31,13 @@
                     gateway provider processed-request context operation
                     retry effective-timeout cancellation-token sleep-function)))
                (response
-                 (with-telemetry-context
-                     ((request-context-telemetry-context context))
-                   (%gateway-run-middleware gateway request context terminal))))
+                 (call-with-model-request-fiber
+                  context
+                  (lambda ()
+                    (with-telemetry-context
+                        ((request-context-telemetry-context context))
+                      (%gateway-run-middleware gateway request context terminal)))
+                  :name "model-request-complete")))
           (unless (typep response 'completion-response)
             (error 'provider-response-error
                    :provider-id (provider-id provider)
@@ -60,6 +65,7 @@
                                            (retry-policy nil retry-policy-supplied-p)
                                            (timeout nil timeout-supplied-p)
                                            cancellation-token request-context policy
+                                           kernel-context
                                            sleep-function deadline)
   "Start a streamed REQUEST through GATEWAY. Returns (values stream request-context)."
   (check-type gateway model-gateway)
@@ -75,7 +81,7 @@
          (operation :stream)
          (context (%gateway-prepare-context gateway provider provider-id request
                                                request-context cancellation-token
-                                               deadline t policy))
+                                               deadline t policy kernel-context))
          (span (%gateway-start-request-span gateway context "model.request" operation))
          (stream nil))
     (handler-case
@@ -85,9 +91,13 @@
                    gateway provider processed-request context operation
                    retry effective-timeout cancellation-token sleep-function))))
           (setf stream
-                (with-telemetry-context
-                    ((request-context-telemetry-context context))
-                  (%gateway-run-middleware gateway request context terminal)))
+                (call-with-model-request-fiber
+                 context
+                 (lambda ()
+                   (with-telemetry-context
+                       ((request-context-telemetry-context context))
+                     (%gateway-run-middleware gateway request context terminal)))
+                 :name "model-request-stream"))
           (unless (typep stream 'llm-stream)
             (error 'provider-response-error
                    :provider-id (provider-id provider)

@@ -46,7 +46,7 @@ introspection, diagnostics, and plugin loading.")
    #:context #:make-context #:context-id #:context-runtime-id #:context-execution-id
    #:context-plugin-id #:context-active-scope #:context-cancellation-token #:context-trace-id
    #:context-correlation-id #:context-span-id #:context-trace-metadata #:context-metadata
-   #:context-cancel #:context-cancelled-p #:context-service-registry #:context-bind-service-registry
+   #:context-cancel #:context-cancelled-p #:context-service-registry #:context-bind-service-registry #:context-kernel
    #:ensure-context-service-registry #:context-install-service #:context-resolve-service
    #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p
    #:context-disposed-p #:context-dispose #:with-context #:current-context

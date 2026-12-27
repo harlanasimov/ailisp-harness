@@ -5,7 +5,7 @@
 | RFC | 0006 |
 | Title | Model Gateway and Provider Protocol |
 | Status | Draft |
-| Implementation | Baseline |
+| Implementation | Partial |
 | Category | Model Gateway / Provider Protocol |
 | Version | 0.1.0 |
 | Depends On | RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008 |

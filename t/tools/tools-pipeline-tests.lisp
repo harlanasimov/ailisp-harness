@@ -1246,3 +1246,109 @@
   (signals security-manager-missing
     (ailh-tools:authorize-tool-operation
      (make-tool-execution-context) :tool-call :target)))
+
+(test tool-execution-routes-through-effect-pipeline-and-propagates-cancellation
+  (let* ((kernel (make-kernel))
+         (pipeline (kernel-effect-pipeline kernel))
+         (root-scope (kernel-root-scope kernel))
+         (definition (pipeline-echo-definition :id :effect-echo :side-effect-p t))
+         (calls 0)
+         (executor
+           (make-standalone-tool-executor
+            :effect-pipeline pipeline
+            :handlers (list :effect-echo
+                            (lambda (arguments execution-context)
+                              (declare (ignore execution-context))
+                              (incf calls)
+                              (format nil "effect:~A" (getf arguments :text)))))))
+    (is (eq pipeline (tool-executor-effect-pipeline executor)))
+    (is (not (null (effect-pipeline-handler pipeline :tool/execute))))
+    (let ((security-manager (default-security-manager)))
+      (let* ((execution-context
+               (make-tool-execution-context
+                :context (kernel-context kernel)
+                :scope root-scope
+                :definition definition
+                :security-manager security-manager))
+             (call (make-tool-call :id "c1" :name :effect-echo :arguments '(:text "hi"))))
+        (is (string= "effect:hi" (execute-tool-call executor call execution-context)))
+        (let ((record (car (last (effect-pipeline-audit-records pipeline)))))
+          (is (eq :tool/execute (getf record :effect-type)))
+          (is (eq :succeeded (getf record :status)))
+          (is (eq (scope-id root-scope) (getf record :scope-id)))
+          (is (eq :effect-echo (getf (getf record :metadata) :tool-id)))
+          (is (string= "c1" (getf (getf record :metadata) :tool-call-id)))))
+      (let* ((token (make-cancellation-token))
+             (canceled-context
+               (make-tool-execution-context
+                :context (kernel-context kernel)
+                :scope root-scope
+                :definition definition
+                :security-manager security-manager
+                :cancellation-token token))
+             (canceled-call (make-tool-call :id "c2" :name :effect-echo :arguments '(:text "bye"))))
+        (cancel-cancellation-token token "stop")
+        (signals tool-execution-cancelled
+          (execute-tool-call executor canceled-call canceled-context))
+        (is (= 1 calls))
+        (let ((record (car (last (effect-pipeline-audit-records pipeline)))))
+          (is (eq :tool/execute (getf record :effect-type)))
+          (is (eq :cancelled (getf record :status)))
+          (is (eq :effect-echo (getf (getf record :metadata) :tool-id))))))))
+
+(test agent-parallel-tool-calls-run-in-managed-fibers
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((kernel (make-kernel))
+               (context (make-context :parent (kernel-context kernel)))
+               (definition (pipeline-echo-definition
+                            :id :fiber-echo
+                            :concurrency-safety :parallel-safe))
+               (lock (make-lock :name "k11-tool-fibers"))
+               (fibers '())
+               (contexts '())
+               (provider (make-fake-provider
+                          :id :fake
+                          :responses
+                          (list (list :tool-calls
+                                      (list (list :id "a" :name :fiber-echo
+                                                  :arguments (list :text "a"))
+                                            (list :id "b" :name :fiber-echo
+                                                  :arguments (list :text "b"))))
+                                "done")))
+               (executor
+                 (make-standalone-tool-executor
+                  :handlers (list :fiber-echo
+                                  (lambda (arguments execution-context)
+                                    (declare (ignore execution-context))
+                                    (let ((fiber (current-fiber))
+                                          (kernel-context (current-context)))
+                                      (with-lock (lock)
+                                        (push fiber fibers)
+                                        (push kernel-context contexts)))
+                                    (format nil "fiber:~A" (getf arguments :text))))))
+               (agent (make-standalone-agent
+                       :context (progn
+                                  (install-provider-registry
+                                   context
+                                   (make-provider-registry :providers (list provider)))
+                                  (install-default-model-gateway context)
+                                  context)
+                       :provider-id :fake
+                       :model "m"
+                       :conversation (make-conversation
+                                      :messages (list (make-user-message "run tools")))
+                       :tool-registry (make-tool-registry
+                                        :definitions (list definition))
+                       :tool-executor executor)))
+          (let ((result (run-agent agent)))
+            (is (eq :completed (agent-run-result-stop-reason result)))
+            (is (= 2 (length fibers)))
+            (is (= 2 (length contexts)))
+            (is (every (lambda (fiber) (and (typep fiber 'fiber)
+                                           (fiber-completed-p fiber)))
+                       fibers))
+            (is (not (eq (first fibers) (second fibers))))
+            (is (every (lambda (item) (eq kernel (context-kernel item)))
+                       contexts))))))))

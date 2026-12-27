@@ -27,7 +27,7 @@ Bind or install it explicitly; core modules never read it.")
    (usage-completion-tokens :initform nil :accessor %control-run-usage-completion-tokens)
    (usage-total-tokens :initform nil :accessor %control-run-usage-total-tokens)
    (token :initarg :token :reader control-run-token)
-   (thread :initarg :thread :initform nil :accessor control-run-thread))
+   (fiber :initarg :fiber :initform nil :accessor control-run-fiber))
   (:documentation "Tracked agent run managed by a control host."))
 
 (defclass control-approval ()

@@ -35,6 +35,7 @@
               :context (or (and scope (not (scope-disposed-p scope))
                                 (scope-context scope))
                            (agent-context runtime))
+              :scope (and scope (not (scope-disposed-p scope)) scope)
               :definition resolved
               :agent runtime
               :cancellation-token

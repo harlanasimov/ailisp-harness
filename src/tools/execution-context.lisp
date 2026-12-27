@@ -17,6 +17,9 @@ cancellation tokens specialize this generic in the agent system."))
   ((context :initarg :context
             :initform nil
             :reader tool-execution-context-context)
+   (scope :initarg :scope
+          :initform nil
+          :reader tool-execution-context-scope)
    (definition :initarg :definition
                :initform nil
                :reader tool-execution-context-definition)
@@ -70,6 +73,7 @@ execution and process wrappers."))
 
 (defmethod initialize-instance :after ((execution-context tool-execution-context) &key)
   (let ((context (tool-execution-context-context execution-context))
+        (scope (tool-execution-context-scope execution-context))
         (definition (tool-execution-context-definition execution-context))
         (permission (tool-execution-context-permission execution-context))
         (observer (tool-execution-context-observer execution-context))
@@ -78,6 +82,7 @@ execution and process wrappers."))
         (security-decision (tool-execution-context-security-decision execution-context))
         (execution-service (tool-execution-context-execution-service execution-context)))
     (check-type context (or null context))
+    (check-type scope (or null scope))
     (check-type definition (or null tool-definition))
     (check-type permission (or null tool-permission))
     (check-type observer (or null function))
@@ -98,7 +103,7 @@ execution and process wrappers."))
              :reason (format nil "Execution service must be NIL or an EXECUTION-SERVICE, got ~S."
                              execution-service)))))
 
-(defun make-tool-execution-context (&key context definition permission observer
+(defun make-tool-execution-context (&key context scope definition permission observer
                                          sandbox-policy sandbox-backend
                                          sandbox-enforcement cancellation-token
                                          question-hook timeout agent
@@ -107,6 +112,7 @@ execution and process wrappers."))
   "Create a TOOL-EXECUTION-CONTEXT."
   (make-instance 'tool-execution-context
                  :context context
+                 :scope scope
                  :definition definition
                  :permission permission
                  :observer observer

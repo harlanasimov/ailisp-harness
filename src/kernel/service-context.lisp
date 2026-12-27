@@ -97,3 +97,13 @@ definitions visible from parent registries for this registry."
         (dolist (definition definitions)
           (%service-definition-cache-clear definition target)))))
   registry)
+
+(defun context-kernel (context)
+  "Return the Kernel associated with CONTEXT's service registry, or NIL.
+
+This bridges upper-layer execution context propagation to Kernel-scoped
+mechanisms such as managed Fibers and Effect pipelines without exposing
+service-registry internals."
+  (check-type context context)
+  (let ((registry (context-service-registry context)))
+    (and registry (%service-registry-kernel registry))))

@@ -375,6 +375,30 @@ agents keep host-owned session persistence."
                                 0)
                             nil condition)))))
 
+(defun %start-control-run-fiber (host run)
+  (let* ((agent (control-run-agent run))
+         (scope (agent-scope agent))
+         (scope-live-p (and scope (not (scope-disposed-p scope))))
+         (context (or (and scope-live-p (scope-context scope))
+                      (agent-context agent)))
+         (kernel (context-kernel context))
+         (supervisor (and kernel (kernel-fiber-supervisor kernel)))
+         (fiber
+           (apply #'make-fiber
+                  (append
+                   (list :name (format nil "control-run-~A" (control-run-id run))
+                         :supervisor supervisor
+                         :context context
+                         :cancellation-token (control-run-token run)
+                         :metadata (list :run-id (control-run-id run)
+                                         :agent-id (control-run-agent-id run)
+                                         :session-id (control-run-session-id run))
+                         :function (lambda () (%control-run-worker host run)))
+                   (when scope-live-p (list :scope scope))))))
+    (setf (control-run-fiber run) fiber)
+    (fiber-start fiber)
+    fiber))
+
 (defun %control-block-plist-p (value)
   (and (%proper-list-p value) (evenp (length value))))
 
@@ -484,11 +508,8 @@ blocks (the prompt string remains the textual message content)."
           (remhash actual-id (%host-agent-turns host))
           (let ((started-summary (control-host-run-summary host run)))
             (%host-emit-locked host :run.started started-summary)
-            (setf (control-run-thread run)
-                  (when (platform-threading-supported-p)
-                    (spawn-thread
-                     (lambda () (%control-run-worker host run))
-                     :name (format nil "control-run-~A" run-id))))))))
+            (when (platform-threading-supported-p)
+              (%start-control-run-fiber host run))))))
     (unless run
       (error 'invalid-control-request :reason "Could not start agent run."))
     (progn

@@ -5,7 +5,7 @@
 | RFC | 0011 |
 | Title | Multi-Agent Orchestration and Coordination |
 | Status | Draft |
-| Implementation | Baseline |
+| Implementation | Partial |
 | Category | Orchestration / Coordination |
 | Version | 0.1.0 |
 | Depends On | RFC-0003, RFC-0004, RFC-0005, RFC-0007, RFC-0008, RFC-0009, RFC-0010, RFC-0015, RFC-0023, RFC-0028 |

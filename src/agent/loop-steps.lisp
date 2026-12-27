@@ -341,17 +341,28 @@
       (llm-stream-close stream))))
 
 (defun %call-model-once (state request attempt)
-  (let ((agent (agent-run-state-agent state)))
-    (if (agent-streaming-p agent)
-        (%call-model-stream state request attempt)
-        (let ((response (complete-once-with-context
-                         (agent-context agent)
-                         (agent-provider-id agent)
-                         request
-                         :timeout (agent-timeout agent))))
-          (%emit-completion-stream-summary state response attempt)
-          (%signal-if-cancelled state)
-          response))))
+  (let ((agent (agent-run-state-agent state))
+        (token (agent-run-state-cancellation-token state)))
+    (%call-with-agent-fiber
+     agent
+     (lambda ()
+       (if (agent-streaming-p agent)
+           (%call-model-stream state request attempt)
+           (let ((response (complete-once-with-context
+                            (agent-context agent)
+                            (agent-provider-id agent)
+                            request
+                            :timeout (agent-timeout agent)
+                            :cancellation-token token)))
+             (%emit-completion-stream-summary state response attempt)
+             (%signal-if-cancelled state)
+             response)))
+     :name "agent-model-call"
+     :cancellation-token token
+     :metadata (list :kind :model
+                     :turn (agent-run-state-current-turn state)
+                     :step (agent-run-state-current-step state)
+                     :attempt attempt))))
 
 (defun %run-model-step-body (state)
   (let* ((agent (agent-run-state-agent state))
@@ -744,25 +755,42 @@
         (run))))
 
 (defun %run-tool-step-batch (state infos)
-  (let ((threads '())
-        (telemetry-context (current-telemetry-context))
-        (telemetry-collector (current-telemetry-collector)))
-    (dolist (info infos)
-      (let* ((agent (agent-run-state-agent state))
-             (tool-call (getf info :tool-call))
-             (definition (getf info :definition)))
-        (setf threads
-              (append threads
-                      (list
-                       (spawn-thread
-                        (lambda ()
-                          (%parallel-tool-worker
-                           agent tool-call definition state
-                           :telemetry-context telemetry-context
-                           :telemetry-collector telemetry-collector))
-                        :name "agent-tool-worker"))))))
-    (let* ((workers (mapcar #'join-thread threads))
-           (cancellation nil))
+  (let* ((agent (agent-run-state-agent state))
+         (telemetry-context (current-telemetry-context))
+         (telemetry-collector (current-telemetry-collector))
+         (cancellation-token (agent-run-state-cancellation-token state))
+         (fibers
+           (mapcar
+            (lambda (info)
+              (let ((tool-call (getf info :tool-call))
+                    (definition (getf info :definition)))
+                (%start-agent-fiber
+                 agent
+                 (lambda ()
+                   (%parallel-tool-worker
+                    agent tool-call definition state
+                    :telemetry-context telemetry-context
+                    :telemetry-collector telemetry-collector))
+                 :name "agent-tool-worker"
+                 :cancellation-token cancellation-token
+                 :metadata (list :kind :tool-worker
+                                 :tool-id (tool-call-name tool-call)))))
+            infos)))
+    (unwind-protect
+         (let* ((workers
+                  (mapcar
+                   (lambda (fiber)
+                     (or (fiber-join fiber :signal-errors nil)
+                         (list :ok-p nil
+                               :result nil
+                               :condition
+                               (or (fiber-condition fiber)
+                                   (make-condition
+                                    'agent-cancelled
+                                    :reason "Tool worker fiber was cancelled."))
+                               :events nil)))
+                   fibers))
+                (cancellation nil))
       (loop for info in infos
             for worker in workers
             for tool-call = (getf info :tool-call)
@@ -785,9 +813,12 @@
                   state turn step tool-call-id tool-id
                   status outcome condition
                   (%tool-observation-for status condition result))))
-      (when cancellation
-        (%maybe-signal-tool-cancellation cancellation))
-      nil)))
+           (when cancellation
+             (%maybe-signal-tool-cancellation cancellation))
+           nil)
+      (dolist (fiber fibers)
+        (unless (fiber-completed-p fiber)
+          (fiber-cancel fiber))))))
 
 (defun %parallel-safe-tool-call-p (agent tool-call)
   (let ((definition (agent-runtime-tool-definition agent

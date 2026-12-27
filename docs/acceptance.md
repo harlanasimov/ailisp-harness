@@ -25,3 +25,12 @@ Common entry points:
 ```
 
 Complete steps, exit codes, output fields, and known limitations are documented by the scripts and their acceptance suites.
+
+
+## Kernel conformance validation
+
+The Kernel hardening and upper-layer adoption matrix (K1–K12) is documented in
+[Kernel conformance](kernel-conformance.md). It maps each task to source files,
+focused tests, and compatibility constraints. Run `./scripts/run-tests.sh` for
+the full FiveAM suite and `./scripts/check-docs.sh` after documentation
+changes; optional protocol/plugin gates are listed in the matrix.

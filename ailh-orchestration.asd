@@ -10,6 +10,7 @@
    (:file "package")
    (:file "conditions")
    (:file "util")
+   (:file "managed-execution")
    (:file "budget")
    (:file "agent-registry")
    (:file "message")

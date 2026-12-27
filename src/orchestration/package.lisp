@@ -26,7 +26,24 @@
                 #:plugin-provide-service
                 #:diagnostics-emit
                 #:current-kernel
+                #:*current-resource-owner*
+                #:current-context
+                #:current-fiber
+                #:context-kernel
+                #:context-cancellation-token
+                #:context-disposed-p
+                #:kernel-context
+                #:kernel-fiber-supervisor
                 #:kernel-service-registry
+                #:make-fiber
+                #:fiber-start
+                #:fiber-join
+                #:fiber-cancel
+                #:fiber-completed-p
+                #:fiber-condition
+                #:fiber-context
+                #:fiber-cancelled
+                #:fiber-cancelled-reason
                 #:service-registry-resolve)
   (:import-from #:ailh-definition-registry
                 #:definition-descriptor-of
@@ -114,9 +131,7 @@
                 #:register-persistence-snapshot-codec)
   (:import-from #:ailh-platform
                 #:platform-sleep
-                #:spawn-thread
                 #:platform-threading-supported-p
-                #:join-thread
                 #:platform-monotonic-seconds
                 #:make-lock
                 #:with-lock

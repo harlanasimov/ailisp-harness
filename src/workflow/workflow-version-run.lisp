@@ -418,12 +418,7 @@
                            (if (and (> parallel-limit 1)
                                     (> (length callables) 1)
                                     (platform-threading-supported-p))
-                               (mapcar #'join-thread
-                                       (mapcar (lambda (callback)
-                                                 (spawn-thread
-                                                  callback
-                                                  :name "workflow-version-activity"))
-                                               callables))
+                               (%call-with-workflow-fibers callables)
                                (mapcar #'funcall callables))))
                     (dolist (outcome outcomes)
                       (dolist (event (getf outcome :events))
