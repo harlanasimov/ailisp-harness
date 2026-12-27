@@ -28,6 +28,13 @@ configuration templates, grouped by purpose:
   examples as sibling directories under `examples/plugins/<name>/` with their
   own ASDF system and `plugin.sexp` manifest; see
   `plugins/hello/README.md` for loading, configuration, and copying guidance.
+- `mini-app/` — standalone application built directly on `ailh-kernel`
+  (`mini-app` ASDF system). It demonstrates loading only `ailh-platform` and
+  `ailh-kernel`, starting/stopping a Kernel, and attaching one minimal
+  service-publishing plugin without the Harness bootstrap host, profiles, or
+  core plugin catalog. Run it with
+  `sbcl --noinform --non-interactive --load examples/mini-app/run.lisp`; see
+  `mini-app/README.md`.
 - `market-data-mcp/` — local credential wrapper example for a market-data MCP
   server.
 

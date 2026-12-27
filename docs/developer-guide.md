@@ -62,6 +62,7 @@ Git commit ID from `git describe --tags --always --dirty`.
 - `examples/`: runnable examples and templates grouped by purpose
   (`profiles/` with `:configuration`/`:bundles`/`:plugins` sections; `skills/` with
   `skill.sexp`; `plugins/hello/` reference plugin `ailh-plugin-hello`;
+  `mini-app/` standalone application built directly on `ailh-kernel`;
   `market-data-mcp/` local wrapper example).
 - `templates/new-module/`: contributor scaffolding for new modules.
 - `scripts/`: CLI wrapper, quality gates, acceptance, benchmark, coverage,
