@@ -6,7 +6,7 @@
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition; capability-based Security + isolated Execution Backends
 - **Object Model:** CLOS
 - **Initial Deployment:** Single-machine bootstrap host + service-driven All-Plugin tree
-- **Persistence:** PostgreSQL
+- **Persistence:** Persistence service/protocol (PostgreSQL is the initial default backend provider)
 - **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011
 
 ---

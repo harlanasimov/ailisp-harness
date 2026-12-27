@@ -580,3 +580,9 @@ The runtime concepts have one canonical relationship:
 - **Plugin tree (RFC-0005/0008):** active plugins resolved by the Composition Manager and managed by the Plugin Manager inside a Runtime instance; it is not a Runtime definition.
 
 Runtime Lease/Fencing durable records belong to RFC-0015 `ailh-persistence`. Lease coordination, heartbeat, ownership transfer, worker registry, and scheduler-recovery coordination belong to future `ailh-operations` core plugin capabilities (and existing scheduler/orchestration plugin services); Kernel MUST NOT add lease, scheduling, or worker-registry primitives. Enforced by RFC documentation and architecture guards.
+
+## D49 — Treat PostgreSQL as a replaceable persistence provider, not a Kernel dependency
+
+Persistence is accessed only through RFC-0015 persistence protocols and service contracts. PostgreSQL is the initial default backend provider selected through plugin/profile composition; it may be replaced by another persistence backend without changing the Kernel or domain contracts.
+
+The Kernel MUST NOT depend on PostgreSQL or any database driver. Domain and capability modules depend only on persistence protocols/services and MUST NOT connect to a database directly. Durable events are stored and delivered through event-store/outbox core plugin services; the in-memory Event Bus remains process-local, best-effort, and is never the durable event source. PostgreSQL HA, backup, migrations, and operational procedures are provider-specific deployment concerns, not Kernel or domain requirements.

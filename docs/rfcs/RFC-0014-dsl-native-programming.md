@@ -1809,7 +1809,7 @@ Both must enter the unified Definition Registry.
 
 ### 21.2 Persistence Model
 
-It is recommended that PostgreSQL store:
+It is recommended that the persistence service store through its configured backend (PostgreSQL default provider):
 
 ```text
 definitions
@@ -2508,7 +2508,7 @@ After RFC-0014 is completed, the following subsequent designs are recommended:
 
 Defines:
 
-- PostgreSQL Persistence.
+- Persistence Service (PostgreSQL default provider).
 - Event Log.
 - Event Sourcing.
 - Transactional Outbox.

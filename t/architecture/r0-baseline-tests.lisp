@@ -588,3 +588,45 @@
                    (sort (copy-list (cdr entry)) #'<))
             "RFC-~4,'0D must declare only direct contract dependencies; got ~S"
             number deps)))))
+
+(test postgresql-is-default-replaceable-persistence-provider
+  (let ((rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md"))
+        (rfc-0018 (%r0-read-file "docs/rfcs/RFC-0018-deployment-operations-ha.md"))
+        (architecture (%r0-read-file "docs/architecture.md"))
+        (decisions (%r0-read-file "docs/architecture-decisions.md"))
+        (backends (%r0-read-file "docs/persistence-backends.md"))
+        (glossary (%r0-read-file "docs/rfcs/glossary.md")))
+    (is (search "PostgreSQL is the initial default backend provider for the persistence"
+                architecture))
+    (is (search "not a Kernel dependency" architecture))
+    (is (search "not a durable event source" architecture))
+    (is (search "## D49 — Treat PostgreSQL as a replaceable persistence provider, not a Kernel dependency"
+                decisions))
+    (is (search "PostgreSQL is the initial default backend provider for the persistence service"
+                rfc-0018))
+    (is (search "PostgreSQL is the initial default provider and is not a Kernel dependency"
+                rfc-0015))
+    (is (search "in-memory Event Bus is not a durable event source" rfc-0015))
+    (is (search "the Event Bus is not a durable event source" rfc-0018))
+    (is (search "default backend provider for the persistence service" backends))
+    (is (search "not a durable event source" backends))
+    (is (search "PostgreSQL is the initial default backend provider (replaceable, not a Kernel dependency)"
+                glossary))
+    (is (search "not a durable event source" glossary))
+    (dolist (entry (%r0-all-rfc-texts))
+      (dolist (banned '("- **Persistence:** PostgreSQL"
+                        "- **Persistence**: PostgreSQL"
+                        "- **Primary Database:** PostgreSQL"
+                        "- **Primary Database**: PostgreSQL"
+                        "PostgreSQL is the core persistence infrastructure"
+                        "PostgreSQL is responsible for core persistent facts."
+                        "PostgreSQL is the authoritative store."
+                        "PostgreSQL is the persistent source of truth."
+                        "PostgreSQL Is the Persistence Authority"
+                        "PostgreSQL as Source of Truth"
+                        "PostgreSQL stores the authoritative persistent state"
+                        "PostgreSQL provides the persistent Task Queue"
+                        "PostgreSQL is the initial authoritative persistence database"))
+        (is (not (search banned (cdr entry)))
+            "RFC ~A still binds persistence authority to PostgreSQL: ~A"
+            (car entry) banned)))))

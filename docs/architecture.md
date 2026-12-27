@@ -884,6 +884,14 @@ schema/migration support, and backend contracts. `:core/session` and
 `:core/persistence` publish protected session-persistence/persistence
 services and resolve backend provider plugins through profile rows.
 
+PostgreSQL is the initial default backend provider for the persistence
+service and is replaceable through profile-selected provider plugins; it is
+not a Kernel dependency. Domain and capability modules depend only on persistence
+protocols and never connect to PostgreSQL directly. The in-memory Event Bus is
+not a durable event source: durable events are persisted and delivered by
+event-store/outbox core plugin services, then optionally dispatched through the
+Event System.
+
 Durable session metadata records effective plugin composition and is
 validated on replay/fork/export/import. Runtime leases/epochs and
 recovery scans coordinate crash recovery; external side effects with unknown

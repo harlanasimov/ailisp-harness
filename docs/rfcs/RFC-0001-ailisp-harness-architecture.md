@@ -1312,7 +1312,7 @@ The following decisions are binding for v0.1 unless superseded by a later RFC.
 | ADR-009 | Model Gateway normalizes provider APIs | Accepted |
 | ADR-010 | Tools use capability-based authorization | Accepted |
 | ADR-011 | External execution is isolated from the Lisp Image | Accepted |
-| ADR-012 | PostgreSQL is the initial persistence backend | Accepted |
+| ADR-012 | PostgreSQL is the initial default persistence backend provider | Accepted |
 | ADR-013 | MCP is the initial external Tool interoperability protocol | Accepted |
 | ADR-014 | ACP is a planned Agent interoperability interface | Proposed |
 | ADR-015 | DSLs are implemented using Common Lisp macros | Accepted |

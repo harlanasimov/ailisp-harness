@@ -8,7 +8,7 @@
 - **Primary Runtime**: SBCL
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Persistence**: PostgreSQL
+- **Persistence**: Persistence service/protocol (PostgreSQL is the initial default backend provider)
 - **Dependencies**: RFC-0006, RFC-0007, RFC-0008, RFC-0009, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016, RFC-0017, RFC-0018, RFC-0025
 
 ---

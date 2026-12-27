@@ -6,7 +6,7 @@
 - **Version:** 0.1.0
 - **Created:** 2026-12-22
 - **Target Implementation:** Common Lisp / SBCL / CLOS
-- **Primary Database:** PostgreSQL
+- **Default Persistence Backend:** PostgreSQL (replaceable provider; not a Kernel dependency)
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011, RFC-0012, RFC-0013, RFC-0014
 
@@ -35,7 +35,7 @@ This RFC establishes the following infrastructure:
 
 Core design principle:
 
-> PostgreSQL stores the authoritative persistent state; the Event Log stores committed facts; the Checkpoint Store stores versioned checkpoint payloads and metadata; RFC-0028 owns checkpoint selection, undo, and recovery semantics; the Lisp Image is merely a rebuildable runtime environment.
+> The persistence service's configured durable backend (PostgreSQL as the initial default provider) stores authoritative persistent state through persistence protocols; the Event Log stores committed facts; the Checkpoint Store stores versioned checkpoint payloads and metadata; RFC-0028 owns checkpoint selection, undo, and recovery semantics; the in-memory Event Bus is not a durable event source—durable events are provided by the event-store/outbox plugin services; the Lisp Image is merely a rebuildable runtime environment.
 
 This RFC does not require the entire system to fully adopt Event Sourcing; instead, it adopts a hybrid persistence model of **Relational State + Append-only Event Log + Transactional Outbox + Checkpoint Storage**.
 
@@ -121,7 +121,7 @@ domains and implementation substrate, not fixed composition-root wiring.
               |                   |
               +---------+---------+
                         |
-                 PostgreSQL
+      Persistence Backend (PostgreSQL default)
                         |
         +---------------+----------------+
         |               |                |
@@ -147,7 +147,7 @@ The system is divided into six logical layers:
 | Definition Store | Stores immutable Definition Versions |
 | Recovery Support Store | Stores runtime epochs, leases, checkpoint metadata, and reconciliation records consumed by RFC-0028 |
 
-All logical layers initially use the same PostgreSQL database, but they MUST be accessed through independent Repository and Service interfaces.
+All logical layers initially use the same persistence backend instance (PostgreSQL as the default provider), but they MUST be accessed through independent Repository and Service protocols. Domain and capability modules depend only on persistence protocols and MUST NOT connect to PostgreSQL directly.
 
 ### 3.3 Source of Truth
 
@@ -172,7 +172,7 @@ The Event Log records committed facts, but this does not mean that every busines
 
 The initial system adopts:
 
-- PostgreSQL Transactional Consistency.
+- Persistence Backend Transactional Consistency (PostgreSQL default provider).
 - ACID Transactions.
 - Optimistic Concurrency Control.
 - Append-only Event Log.
@@ -257,7 +257,7 @@ Agent Runtime objects defined by RFC-0009 must be associated with these persiste
 
 ### 5.1 General Requirements
 
-The database uses PostgreSQL.
+The persistence backend is selected through the persistence service; PostgreSQL is the initial default provider and is not a Kernel dependency. Domain and capability modules depend only on persistence protocols and MUST NOT connect to a database directly.
 
 Table names use `snake_case`, primary keys uniformly use `id`, and time fields uniformly use `timestamptz`.
 
@@ -803,7 +803,7 @@ Upcasters may only transform events during read or projection.
 
 ### 7.1 Core Rule
 
-State changes and their corresponding events must be committed in the same PostgreSQL Transaction.
+State changes and their corresponding events must be committed in the same durable persistence transaction (PostgreSQL default provider).
 
 Incorrect approach:
 
@@ -1031,7 +1031,7 @@ This system provides:
 
 | Operation | Guarantee |
 |---|---|
-| PostgreSQL Transaction | ACID |
+| Durable Persistence Transaction | ACID (PostgreSQL default provider) |
 | Event Log Append | Transactional |
 | Outbox Delivery | At-least-once |
 | Inbox Processing | Effectively-once DB mutation |
@@ -1323,7 +1323,7 @@ Recovery policies are reference/configuration data that MAY be stored through th
 
 ### 12.1 Task Claim Transaction
 
-The Task Scheduler must not rely on an in-memory queue as the authoritative task source. PostgreSQL provides the persistent Task Queue primitive.
+The Task Scheduler must not rely on an in-memory queue as the authoritative task source. The persistence service's durable backend (PostgreSQL initially) provides the persistent Task Queue primitive; domain modules use persistence protocols rather than direct database access.
 
 Example:
 
@@ -1562,7 +1562,7 @@ Artifact Store
     +-- Model Attachments
 ```
 
-PostgreSQL stores Artifact Metadata and References.
+The persistence service stores Artifact Metadata and References through its configured backend (PostgreSQL default provider).
 
 An Artifact Reference should contain:
 
@@ -1994,7 +1994,7 @@ ailisp-harness-persistence-tests
 
 `ailh-recovery` (RFC-0028) is a separate L2 module implementing execution checkpoint/undo/recovery semantics on top of these persistence protocols; it is not part of the persistence substrate layout.
 
-The core Persistence Protocol should not depend on PostgreSQL implementation details. The PostgreSQL Adapter is the initial default implementation.
+The core Persistence Protocol MUST NOT depend on PostgreSQL implementation details. PostgreSQL is a replaceable backend provider selected through plugin/profile composition, not a Kernel dependency. Domain and capability modules depend only on persistence protocols and MUST NOT connect directly to PostgreSQL. The in-memory Event Bus is not a durable event source; durable events are stored and delivered by event-store/outbox core plugin services. The PostgreSQL Adapter is the initial default implementation.
 
 ---
 
@@ -2091,7 +2091,7 @@ Recommended verification:
 
 ## 25. Implementation Roadmap
 
-### Phase 1: PostgreSQL Persistence Foundation
+### Phase 1: Persistence Protocol Foundation and PostgreSQL Default Provider
 
 Implement:
 
@@ -2188,7 +2188,7 @@ Implement:
 Acceptance:
 
 - Can pass complete persistence fault injection tests.
-- After PostgreSQL backup and restore, Event, Checkpoint, and Run records remain consistent.
+- After default persistence backend (PostgreSQL) backup and restore, Event, Checkpoint, and Run records remain consistent.
 - Persistence exposes structured invalid/unrecoverable candidate data for RFC-0028.
 
 ---
@@ -2199,7 +2199,7 @@ Acceptance:
 
 The initial deployment must have:
 
-- PostgreSQL periodic backups.
+- Default persistence backend periodic backups (PostgreSQL).
 - WAL Archiving.
 - Point-in-Time Recovery.
 - Artifact Store backups.
@@ -2235,7 +2235,7 @@ Artifacts must not be deleted solely based on file age.
 Recommended for the initial version:
 
 - Single SBCL Lisp Image.
-- PostgreSQL.
+- Persistence service with PostgreSQL default backend provider.
 - Local Artifact Store.
 - One RFC-0028 Recovery Manager service (when enabled).
 - One Outbox Dispatcher.
@@ -2273,7 +2273,7 @@ Completion of the RFC-0015 implementation must satisfy:
 
 This RFC establishes the following architectural decisions:
 
-1. PostgreSQL is the initial authoritative persistence database (with backend abstraction).
+1. Persistence is accessed only through persistence protocols; PostgreSQL is the initial default backend provider, not a Kernel dependency, and domain modules never connect to a database directly.
 2. A hybrid model of Relational State + Append-only Event Log is adopted.
 3. Not all business objects are required to use full Event Sourcing.
 4. State changes, Event Log writes, and Outbox writes must be committed in the same transaction.
@@ -2288,7 +2288,7 @@ This RFC establishes the following architectural decisions:
 13. Runtime Lease and Epoch are used to manage running ownership and fencing.
 14. Unknown external execution outcomes are persisted as reconciliation-required records; reconciliation decisions follow RFC-0028/RFC-0012.
 15. CLOS objects can be reconstructed, but in-memory Lisp Image state must not be treated as persistent fact.
-16. The Artifact Store and PostgreSQL are associated through stable References and Hashes.
+16. The Artifact Store and persistence backend (PostgreSQL default provider) are associated through stable References and Hashes.
 17. The initial architecture remains a single-machine runtime composed through the bootstrap host and a service-driven All-Plugin tree and does not introduce unnecessary distributed infrastructure.
 
 Final architecture:
@@ -2312,7 +2312,7 @@ Final architecture:
           |              |              |
           +--------------+--------------+
                          |
-                     PostgreSQL
+        Persistence Backend (PostgreSQL default)
                          |
           +--------------+--------------+
           |              |              |

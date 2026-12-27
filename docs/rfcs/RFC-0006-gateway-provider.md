@@ -10,7 +10,7 @@
 - **Primary Runtime Model:** CLOS + ASDF
 - **Initial Providers:** OpenAI-compatible APIs, Anthropic, Google Gemini
 - **Initial Transport:** HTTP / SSE
-- **Persistence:** PostgreSQL (configuration and operational metadata; not required for every request)
+- **Persistence:** Persistence service/protocol; PostgreSQL is the initial default backend provider (configuration and operational metadata; not required for every request)
 
 ---
 

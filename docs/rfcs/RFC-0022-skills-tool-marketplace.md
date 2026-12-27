@@ -8,7 +8,7 @@
 - **Primary Runtime**: SBCL
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Persistence**: PostgreSQL
+- **Persistence**: Persistence service/protocol (PostgreSQL is the initial default backend provider)
 - **Dependencies**: RFC-0008, RFC-0009, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0021, RFC-0023
 
 ---
@@ -2840,7 +2840,7 @@ capability_evaluation_references
 - The Definition Registry is the authoritative source for Skill and Tool Definitions.
 - The Package Registry stores Package metadata and versions.
 - The Artifact Store stores Package content.
-- PostgreSQL stores relationships, states, and references.
+- The persistence service stores relationships, states, and references through its configured backend (PostgreSQL default provider).
 - Large Packages and binary files should not be stored directly in ordinary relational tables.
 - Published versions must not be overwritten in place.
 - Installation records must include the Content Hash.

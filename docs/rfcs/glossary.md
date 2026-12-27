@@ -68,7 +68,7 @@ Primary sources: RFC-0001, RFC-0008, RFC-0014, RFC-0016.
 | **Resource Owner** | The Scope/plugin ownership object responsible for cleanup ordering; replaces the legacy `effect-fiber` name and is not an execution Fiber. | RFC-0003 |
 | **Scope** | An ownership or access boundary for resources, memory, plugins, capabilities, or execution; use "range" only for a general range or extent. | RFC-0001, RFC-0008, RFC-0013, RFC-0023, RFC-0003 |
 | **Lifecycle** | An explicit set of states, transitions, hooks, and cleanup rules for a runtime-managed component. | RFC-0001, RFC-0008, RFC-0016, RFC-0018 |
-| **Event Bus** | Decoupled runtime publish/subscribe transport for structured events. | RFC-0001, RFC-0015, RFC-0004 |
+| **Event Bus** | Process-local, best-effort runtime publish/subscribe transport for structured events; it is not a durable event source, while durable events use event-store/outbox plugins. | RFC-0001, RFC-0015, RFC-0004 |
 | **Generic Function** | CLOS polymorphic dispatch point used as a stable extension interface. | RFC-0001 |
 | **CLOS / MOP** | Common Lisp Object System and Metaobject Protocol; primary object model and controlled introspection mechanism. | RFC-0001 |
 | **Macro** | Compile-time Lisp transformation used to build declarative DSLs. | RFC-0001, RFC-0014 |
@@ -235,7 +235,7 @@ Primary sources: RFC-0013, RFC-0015, RFC-0016.
 | **Entity / Relation** | A node in the knowledge graph vs a typed edge between entities or resources. | RFC-0013 |
 | **Retrieval / Reranking** | Querying memory for relevant items via vector, keyword, or hybrid methods vs re-scoring retrieved candidates. | RFC-0013 |
 | **Consolidation / Forgetting** | Combining and updating memories into consistent knowledge vs controlled expiry or removal of memory. | RFC-0013 |
-| **Persistence** | Durable storage of state that survives a process or Lisp Image restart. | RFC-0015 |
+| **Persistence** | Durable storage of state that survives a process or Lisp Image restart, accessed through RFC-0015 persistence protocols; PostgreSQL is the initial default backend provider (replaceable, not a Kernel dependency), and domain modules do not connect directly to databases. | RFC-0015 |
 | **Persistent Entity / Source of Truth** | An entity with stable identity and durable state vs the authoritative store for a given state. | RFC-0015 |
 | **Consistency Model** | Guarantees about ordering, visibility, and durability of state changes. | RFC-0015 |
 | **Event Sourcing** | Deriving state from an ordered event history; RFC-0015 uses a hybrid model rather than full event sourcing for every entity. | RFC-0015 |

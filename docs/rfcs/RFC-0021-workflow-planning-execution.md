@@ -8,7 +8,7 @@
 - **Primary Runtime**: SBCL
 - **Object Model**: CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
-- **Persistence**: PostgreSQL
+- **Persistence**: Persistence service/protocol (PostgreSQL is the initial default backend provider)
 - **Dependencies**: RFC-0005, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0014, RFC-0015, RFC-0017
 
 ---
@@ -168,7 +168,7 @@ This RFC does not attempt to:
 9. Let the LLM control durable state and security permissions by itself.
 10. Bind a long-running Workflow to a particular Lisp Thread or Image process.
 
-The initial implementation adopts a Common Lisp-native Workflow Engine plus PostgreSQL Durable State.
+The initial implementation adopts a Common Lisp-native Workflow Engine plus durable state through persistence protocols (PostgreSQL default provider).
 
 ---
 
@@ -2102,7 +2102,7 @@ Workflow Recovery MUST follow the persistence and recovery model of RFC-0015.
 
 Core principles:
 
-- PostgreSQL is the persistent source of truth.
+- The configured persistence backend (PostgreSQL default provider) is the persistent source of truth through persistence protocols; domain modules do not connect directly to the database.
 - The Event Log is the append-only execution history.
 - Workflow State can be rebuilt from persisted state and events.
 - Checkpoints are used to accelerate recovery.
@@ -3277,7 +3277,7 @@ Initially, multiple logical Worker Pools can be implemented within the same Runt
 
 When scaling out:
 
-- Workflow State is still managed by PostgreSQL.
+- Workflow State remains in the configured persistence backend (PostgreSQL default provider) through persistence protocols.
 - The Scheduler uses Lease and Fencing Token.
 - Workers claim Steps through a persistent task queue.
 - Activities use Idempotency Keys to prevent duplicate side effects.

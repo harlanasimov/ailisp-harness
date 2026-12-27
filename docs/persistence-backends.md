@@ -2,6 +2,13 @@
 
 This document summarizes the optional SQLite/PostgreSQL persistence implementation plan.
 
+PostgreSQL is the initial default backend provider for the persistence service,
+not a Kernel dependency. Backend selection is a profile/plugin-composition
+choice; domain and capability modules depend only on persistence protocols and
+never connect to PostgreSQL or another database directly. The in-memory Event
+Bus is not a durable event source; durable events are stored and delivered
+through event-store/outbox plugin services.
+
 The default runtime does not require a relational database; the existing memory/file backend and S-expression persistence remain compatible. Relational backends are optional deployment choices and must pass the same persistence contract, migration, concurrency, and recovery tests.
 
 ## Session backend contract

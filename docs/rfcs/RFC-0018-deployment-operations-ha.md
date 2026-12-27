@@ -5,7 +5,7 @@
 - **Created**: 2026-12-22
 - **Target Implementation**: Common Lisp / SBCL / CLOS
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition + Isolated Execution Workers
-- **Primary Database**: PostgreSQL
+- **Default Persistence Backend**: PostgreSQL (replaceable provider; not a Kernel dependency)
 - **Deployment Model**: Single Node → Multi-Node → High Availability
 - **Dependencies**: RFC-0005, RFC-0008, RFC-0012, RFC-0015, RFC-0017, RFC-0025, RFC-0028
 
@@ -38,7 +38,7 @@ The system must support:
 1. Building, starting, stopping, upgrading, and rolling back the Lisp Image.
 2. Host-orchestrated Runtime instance lifecycle management and multi-instance deployment.
 3. Independent deployment, registration, scheduling, and fault recovery of Execution Workers.
-4. High availability, backup, restore, and Schema Migration for PostgreSQL.
+4. High availability, backup, restore, and Schema Migration for the persistence backend (PostgreSQL default provider).
 5. Version management for Plugins, Definitions, and Configuration.
 6. Fault recovery for Agent Runs, Tasks, and the Scheduler.
 7. Blue-Green, Rolling, and Canary Deployment.
@@ -190,9 +190,9 @@ Independent services should be split out only when actual throughput, fault isol
 | Lisp Image | Main Application Runtime | SBCL Process |
 | Bootstrap Host / Kernel | Profile/bundle/patch composition, plugin lifecycle, service contracts | Lisp Image (non-plugin) |
 | Core Plugin Services | Agent, workflow, scheduler, model gateway, memory, security, observability | Lisp Image plugin tree |
-| SQLite/PostgreSQL Providers | Persistent state backends | Lisp Image plugin / Database Service |
+| SQLite/PostgreSQL Providers | Persistent state backends | Persistence service / provider plugin |
 | Execution Worker | External Execution | Provider plugin / Independent Process/Container |
-| PostgreSQL | Persistent State | Database Service |
+| Persistence Backend (PostgreSQL default) | Persistent State | Persistence service / provider plugin |
 | Artifact Storage | Large Objects and Artifacts | Filesystem/Object Storage |
 | Telemetry Collector | Telemetry Routing | Optional Independent Process |
 | Backup Service | Database and Artifact Backup | Scheduled Job |
@@ -1323,11 +1323,9 @@ Rollback cannot be considered complete simply because the Image has been switche
 
 ## 13. Database Operations and High Availability
 
-### 13.1 PostgreSQL Role
+### 13.1 Persistence Backend Role (PostgreSQL Default Provider)
 
-PostgreSQL is the core persistence infrastructure of AILisp Harness.
-
-It stores:
+PostgreSQL is the initial default backend provider for the persistence service, not a Kernel dependency. Domain and capability modules depend only on persistence protocols and MUST NOT connect to PostgreSQL directly. The configured persistence backend stores:
 
 - Runtime State.
 - Agent Run.
@@ -2701,9 +2699,9 @@ Workers must be able to register, scale, isolate, upgrade, and be replaced indep
 
 A Worker Crash should not directly crash the entire AILisp Harness.
 
-### 27.4 PostgreSQL Is the Persistence Authority
+### 27.4 Durable Persistence Is the Authority
 
-PostgreSQL is responsible for core persistent facts.
+The configured durable persistence backend (PostgreSQL initially) is responsible for core persistent facts through persistence protocols; the Event Bus is not a durable event source, and durable events are provided by event-store/outbox plugin services.
 
 Database backups, WAL, PITR, and recovery drills are essential capabilities of a production system.
 
@@ -2857,7 +2855,7 @@ The final architecture can be summarized as:
 - **Lisp Image**: A long-running Lisp environment/build artifact (RFC-0025).
 - **Runtime instance**: One host-orchestrated composition execution (one Kernel instance + one active plugin tree) inside a Lisp Image/process; managed by the bootstrap/application host (future `ailh-operations` coordination), not a Kernel Runtime Manager.
 - **Kernel**: Capability-free mechanisms with single-Kernel start/stop only; no Runtime Manager, lease, scheduler, or worker-registry primitives.
-- **PostgreSQL**: The persistent facts and recovery basis.
+- **Persistence Backend (PostgreSQL default provider)**: The persistent facts and recovery basis through persistence protocols; replaceable and not a Kernel dependency.
 - **Worker**: Independently isolated execution resources.
 - **Scheduler**: Persistent task scheduling and coordination plugin.
 - **Recovery Manager**: RFC-0028 execution recovery semantics and side-effect coordination.

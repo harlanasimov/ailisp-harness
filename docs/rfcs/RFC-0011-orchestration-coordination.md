@@ -5,7 +5,7 @@
 - **Target Implementation:** Common Lisp / SBCL
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition; shared Runtime, multi-Agent, task-oriented Orchestration
 - **Object Model:** CLOS
-- **Persistence:** PostgreSQL
+- **Persistence:** Persistence service/protocol (PostgreSQL is the initial default backend provider)
 - **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008
 
 ---
@@ -1031,7 +1031,7 @@ Broadcast and Multicast must be restricted by permissions and message scope; bro
 
 The initial version does not require an independent message server.
 
-It can be implemented based on the RFC-0001 Event Bus and a PostgreSQL Message Store:
+It can be implemented based on the RFC-0001 Event Bus plus a durable message/event-store plugin over persistence protocols (PostgreSQL default provider):
 
 ```text
 Agent A
@@ -1790,7 +1790,7 @@ However, not all internal Agent state is required to use Event Sourcing.
 
 The initial version may use:
 
-- PostgreSQL Current State Tables.
+- Persistence Current State Records (PostgreSQL default provider).
 - Append-only Lifecycle Event Tables.
 - Checkpoint Snapshots.
 - Outbox / Inbox.
@@ -2524,7 +2524,7 @@ Cross-process and remote Agent collaboration is supported.
 | Aggregation | Pluggable Aggregator |
 | Supervision | Agent Supervisor |
 | Security | Capability Delegation |
-| Persistence | PostgreSQL |
+| Persistence | Persistence service/protocol (PostgreSQL default provider) |
 | Event System | RFC-0001 Event Bus |
 | Runtime Composition | All-Plugin Architecture: bootstrap host + service-driven plugin tree |
 | Initial Deployment | In-process bootstrap host + service-driven All-Plugin tree |

@@ -7,7 +7,7 @@
 - **Language:** Common Lisp
 - **Primary Implementation:** SBCL
 - **Object System:** CLOS
-- **Persistence:** PostgreSQL
+- **Persistence:** Persistence service/protocol (PostgreSQL is the initial default backend provider)
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Dependencies:** RFC-0001, RFC-0006, RFC-0009, RFC-0008, RFC-0011, RFC-0012
 
@@ -182,7 +182,7 @@ The Memory System is divided into seven logical layers:
 | Access control | RFC-0012 Security Manager |
 | Multi-Agent sharing | RFC-0011 coordination + explicit Memory ACL |
 
-The initial version uses PostgreSQL for primary persistence.
+The initial version uses PostgreSQL as the default persistence backend provider; domain modules depend only on persistence protocols and do not connect directly to the database.
 
 There is no requirement to deploy a standalone Vector Database or Graph Database.
 
@@ -1284,7 +1284,7 @@ Validation does not mean the fact has been externally verified.
 
 ### 9.9 Persistence and Indexing
 
-PostgreSQL is the authoritative store.
+The persistence backend (PostgreSQL default provider) is the authoritative store through persistence protocols; domain modules MUST NOT connect directly to the database.
 
 Index updates are handled through the Outbox Pattern.
 
@@ -1891,9 +1891,9 @@ For shared indexes, tenant and scope filtering must be implemented at the retrie
 
 ## 14. Persistence Architecture
 
-### 14.1 PostgreSQL as Source of Truth
+### 14.1 Durable Persistence as Source of Truth
 
-PostgreSQL stores:
+The persistence service's configured backend (PostgreSQL default provider) stores through persistence protocols:
 
 - Memory Records.
 - Memory Versions.
@@ -3157,7 +3157,7 @@ RFC-0013 establishes the following final principles:
 2. Working Memory and Long-term Memory must be separated.
 3. Episodic Memory stores experiences, Semantic Memory stores knowledge, and Procedural Memory stores methods.
 4. The Knowledge Graph is responsible for structured entities and relationships.
-5. PostgreSQL is the initial authoritative store.
+5. The persistence service's default backend (PostgreSQL) is the initial authoritative store; domain modules depend only on persistence protocols.
 6. Vector Search, Embedding, Reranking, and Graph Storage all use a pluggable architecture.
 7. All long-term memory must have Provenance.
 8. Model inference cannot automatically become verified fact.
