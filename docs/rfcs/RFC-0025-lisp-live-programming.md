@@ -15,6 +15,12 @@ This RFC defines the Lisp Image, Live Programming, and Runtime Introspection arc
 
 It establishes how the runtime supports persistent Lisp environments, dynamic code development, runtime inspection, controlled redefinition, and image-based recovery.
 
+Kernel code and definitions are immutable in a running Image. Live
+Programming applies to plugin implementations, Agent/Workflow/Tool
+Definitions, configuration, and data; Kernel evolution is performed only by
+offline source changes, versioned builds, and switching to a new validated
+Image/process.
+
 The objective is to make Common Lisp a first-class programming and operational environment for AILisp Harness, rather than merely an implementation language.
 
 ## 2. Design Principles
@@ -113,7 +119,7 @@ The runtime SHOULD support:
 
 - Interactive REPL access.
 - Runtime compilation and loading.
-- Function and macro redefinition.
+- Function and macro redefinition for plugin/Definition-level code (Kernel definitions excluded).
 - Package and symbol inspection.
 - Controlled plugin reload.
 - Runtime configuration updates.
@@ -124,14 +130,19 @@ The runtime SHOULD support:
 
 Runtime modification MUST respect the following boundaries:
 
-- Kernel modifications require elevated authorization.
+- Kernel code and definitions are immutable in a running Image; no live
+  programming operation may redefine, patch, or hot-reload Kernel code or
+  definitions.
+- Kernel evolution MUST be performed through offline source changes, versioned
+  builds, and controlled switching to a new validated Image/process; it is not
+  a live-programming operation.
 - Plugin modifications MUST follow plugin lifecycle rules.
 - Active execution changes MUST define their impact on existing Runs.
 - Shared service replacement MUST respect active consumers.
 - Configuration changes MUST pass applicable validation.
 - Untrusted code MUST NOT execute with unrestricted runtime privileges.
 
-A code update MUST NOT silently bypass plugin registration, resource ownership, or governance controls.
+A code update MUST NOT silently bypass plugin registration, resource ownership, or governance controls. A runtime change API MUST reject any attempt to target Kernel definitions or packages.
 
 ### 4.4 Definition Management
 
@@ -207,7 +218,7 @@ Code compilation MUST NOT automatically imply permission to execute the resultin
 
 Dynamic code loading MUST identify its source, ownership, and applicable permissions.
 
-Kernel and plugin code MUST follow their respective compatibility and lifecycle requirements.
+Plugin code MUST follow plugin lifecycle and compatibility requirements. Kernel code is not dynamically changed in a running Image; Kernel changes follow the offline versioned build/Image compatibility process above.
 
 ## 7. Runtime Change Management
 
@@ -244,6 +255,10 @@ Rollback MUST restore definitions and runtime registrations where possible.
 
 It MUST NOT imply automatic reversal of external side effects.
 
+The runtime change lifecycle applies only to plugin, Definition, configuration,
+and data changes. Kernel changes are rejected as runtime changes and MUST follow
+the versioned offline Image build and deployment process.
+
 ## 8. Image Consistency and Recovery
 
 Image persistence MUST account for resources that cannot safely be serialized.
@@ -279,7 +294,8 @@ The implementation MUST support policies controlling:
 - Plugin reload.
 - Image creation and restoration.
 - Runtime inspection.
-- Kernel modification.
+- Attempted runtime Kernel modification (which MUST fail closed; Kernel changes
+  are handled by offline build/Image deployment).
 
 Every privileged modification MUST have an identifiable execution principal and auditable origin.
 
@@ -312,6 +328,8 @@ The implementation SHOULD expose stable interfaces with the following conceptual
 ```
 
 These names define conceptual interfaces, not mandatory function signatures.
+`redefine-runtime-definition` and related change APIs MUST reject Kernel
+definitions/packages; Kernel changes are not exposed as runtime mutation APIs.
 
 Implementation-specific image operations MUST remain behind an Image Manager abstraction.
 
@@ -321,7 +339,7 @@ The implementation is compliant when:
 
 1. Runtime images can be created and restored through managed interfaces.
 2. Images contain sufficient metadata for compatibility validation.
-3. Live code modification is supported through controlled interfaces.
+3. Live code modification is supported through controlled interfaces for non-Kernel plugin/Definition/configuration/data targets.
 4. Runtime definitions can be inspected and tracked.
 5. Plugin modifications respect plugin lifecycle contracts.
 6. Runtime introspection exposes structured component and execution metadata.
@@ -329,6 +347,7 @@ The implementation is compliant when:
 8. Image recovery accounts for external resource limitations.
 9. Runtime changes support validation and failure reporting.
 10. Core image and introspection interfaces remain independent of a specific Lisp implementation.
+11. Kernel code and definitions are immutable at runtime: attempts to redefine or patch them are rejected, and Kernel evolution requires a versioned offline Image build and process/Image switch with compatibility validation.
 
 ## 12. Relationship to Other RFCs
 
@@ -355,5 +374,6 @@ AILisp Harness MUST preserve the following capabilities:
 - Dynamic compilation and loading remain governed operations.
 - Image recovery respects external resource boundaries.
 - Runtime modifications remain traceable and recoverable.
+- Kernel code and definitions remain immutable within a running Image; Kernel evolution is an offline, versioned deployment operation.
 
-**AILisp Harness treats the Lisp runtime as a living, inspectable, and programmable environment, with controlled evolution as a first-class architectural capability.**
+**AILisp Harness treats the Lisp runtime as a living, inspectable, and programmable environment, while preserving an immutable, versioned Kernel contract.**

@@ -4,7 +4,7 @@
 - **Status:** Proposed
 - **Category:** Security and Runtime Architecture
 - **Version:** 1.0
-- **Depends On:** RFC-0002, RFC-0003, RFC-0005, RFC-0007, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0026, RFC-0028, RFC-0029
+- **Depends On:** RFC-0002, RFC-0003, RFC-0005, RFC-0007, RFC-0010, RFC-0012, RFC-0023, RFC-0024, RFC-0025, RFC-0026, RFC-0028, RFC-0029
 
 ## 1. Abstract
 
@@ -78,11 +78,17 @@ The Kernel MUST be treated as a privileged security boundary.
 
 Requirements:
 
-- Only authorized components may modify Kernel definitions.
-- Kernel modification MUST follow RFC-0026.
+- Kernel code and definitions are immutable in a running Image; no component,
+  plugin, Agent, or dynamically executed code may redefine, patch, or
+  hot-reload Kernel code or definitions.
+- Kernel evolution MUST occur only through offline source changes, versioned
+  builds, and controlled switching to a new validated Image/process with
+  compatibility validation (RFC-0025); it is not a runtime mutation operation.
 - Kernel-level code MUST NOT be dynamically replaced by untrusted execution.
 - Runtime configuration and security policies MUST be protected from unauthorized mutation.
 - Production execution MUST NOT expose unrestricted Kernel introspection or mutation.
+- Capability/runtime layers MUST NOT expose Kernel mutation APIs; attempted
+  runtime Kernel modification MUST fail closed and be audited.
 - Critical runtime services MUST remain available or fail safely when application plugins fail.
 
 The trusted runtime SHOULD expose narrowly defined interfaces instead of unrestricted internal access.
@@ -296,7 +302,7 @@ An implementation conforms to this RFC when:
 1. Trusted and untrusted execution environments are explicitly distinguished.
 2. Untrusted code cannot rely on Lisp-level namespaces as its security boundary.
 3. Isolation levels can be selected according to execution risk.
-4. Kernel modification is protected by stronger authorization controls.
+4. Kernel code and definitions are immutable at runtime; modification attempts fail closed, and Kernel evolution requires versioned offline Image build and process/Image switching.
 5. Plugin trust and permissions are independently managed.
 6. Agent Runs and tenants have enforceable resource boundaries.
 7. Filesystem, process, and network access can be restricted externally.
@@ -313,6 +319,7 @@ An implementation conforms to this RFC when:
 - **RFC-0005:** Defines Plugin Composition, Profiles, and Bundles.
 - **RFC-0007:** Defines Agent Execution Runtime and Run Lifecycle.
 - **RFC-0010:** Defines Session, Workspace, Task, and Artifact.
+- **RFC-0025:** Defines Lisp Image Lifecycle, Live Programming, and Runtime Introspection.
 - **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
 - **RFC-0028:** Defines Execution Checkpoint, Undo, and Recovery.
 - **RFC-0029:** Defines Capability Discovery and Runtime Composition.
@@ -325,4 +332,4 @@ AILisp Harness MUST preserve the distinction between programmable runtime flexib
 
 Common Lisp provides dynamic execution and introspection. Trusted runtime services provide policy enforcement. The operating system provides process, filesystem, network, and resource isolation.
 
-**The runtime may be programmable, extensible, and self-modifying, but no plugin, Agent, or dynamically executed code may bypass the security boundaries of the production environment.**
+**The runtime may be programmable, extensible, and self-modifying for plugins, definitions, configuration, and data, but no plugin, Agent, or dynamically executed code may modify Kernel code/definitions or bypass the security boundaries of the production environment.**

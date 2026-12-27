@@ -534,3 +534,21 @@ through identity/governance/content/persistence contracts without a parallel
 registry. Workflow recovery remains at-least-once plus idempotency,
 reconciliation, explicit indeterminate outcomes, and compensation; exactly-once
 external side effects are not assumed.
+
+## D46 — Freeze Kernel runtime immutability
+
+Runtime Kernel code and Kernel definitions are immutable within a running
+Image/process. Extensibility is provided exclusively through plugins, versioned
+services, registered events, Effect handlers, Profiles, and Definitions; no
+capability/runtime layer may expose or invoke Kernel mutation APIs.
+
+Kernel evolution requires an offline source change, versioned build, and
+controlled deployment/switch to a new validated Image/process with compatibility
+validation under RFC-0025. RFC-0026 self-modification is limited to plugins,
+Agent/Workflow/Tool Definitions, configuration, and data; it must reject
+attempts to target Kernel code, packages, or definitions. RFC-0030 treats
+runtime Kernel mutation attempts as fail-closed security violations. This keeps
+Kernel behavior reproducible and guarantees new upper-layer features compose
+through stable extension points without modifying the Kernel. Enforced by RFC
+documentation checks and architecture guards against Kernel mutation APIs in
+capability/runtime layers.

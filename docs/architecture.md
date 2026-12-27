@@ -75,6 +75,10 @@ Key runtime rules:
 6. Durable session metadata records effective plugin composition (plugin IDs,
    versions, service providers, and contract versions); replay, fork, export,
    and import validate that composition.
+7. Kernel code and definitions are immutable in a running Image. Extension uses
+   plugins, services, events, Effect handlers, Profiles, and Definitions;
+   Kernel evolution requires an offline versioned build and Image/process switch
+   with compatibility validation (RFC-0025/RFC-0026, ADR D46).
 
 ### Configuration and profile composition
 

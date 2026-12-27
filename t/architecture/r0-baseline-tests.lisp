@@ -239,3 +239,71 @@
     (is (%r0-rfc-dependency-range-line-p "RFC-0001 ~ RFC-0018"))
     (is (not (%r0-rfc-dependency-range-line-p
               "RFC-0001 — AILisp Harness Architecture")))))
+
+(defun %r0-all-rfc-texts ()
+  (loop for path in (%r0-rfc-pathnames)
+        collect (cons (file-namestring path) (uiop:read-file-string path))))
+
+(defun %r0-lisp-source-files ()
+  (labels ((walk (directory)
+             (append (uiop:directory-files directory "*.lisp")
+                     (loop for subdirectory in (uiop:subdirectories directory)
+                           append (walk subdirectory)))))
+    (walk (merge-pathnames "src/" (asdf:system-source-directory "ailh")))))
+
+(test rfc-kernel-immutability-boundary-is-enforced
+  (let ((rfc-0025 (uiop:read-file-string
+                   (merge-pathnames "docs/rfcs/RFC-0025-lisp-live-programming.md"
+                                    (asdf:system-source-directory "ailh"))))
+        (rfc-0026 (uiop:read-file-string
+                   (merge-pathnames "docs/rfcs/RFC-0026-self-modification.md"
+                                    (asdf:system-source-directory "ailh"))))
+        (rfc-0030 (uiop:read-file-string
+                   (merge-pathnames "docs/rfcs/RFC-0030-runtime-isolation.md"
+                                    (asdf:system-source-directory "ailh"))))
+        (architecture (%r0-read-file "docs/architecture.md"))
+        (decisions (%r0-read-file "docs/architecture-decisions.md")))
+    (dolist (text (list rfc-0025 rfc-0030 architecture))
+      (is (search "Kernel code and definitions are immutable in a running Image"
+                  text)))
+    (is (search "Kernel code and Kernel definitions are immutable in a running Image"
+                rfc-0026))
+    (is (search "Kernel Immutability" rfc-0026))
+    (is (search "Capability/runtime layers MUST NOT expose or invoke Kernel mutation APIs"
+                rfc-0026))
+    (is (search "Capability/runtime layers MUST NOT expose Kernel mutation APIs"
+                rfc-0030))
+    (is (search "## D46 — Freeze Kernel runtime immutability" decisions))
+    (dolist (entry (%r0-all-rfc-texts))
+      (dolist (banned '("Kernel modifications require elevated authorization"
+                        "Only authorized components may modify Kernel definitions"
+                        "Kernel modification MUST follow RFC-0026"
+                        "Proposing changes to Kernel-level code"
+                        "Kernel modifications receive stronger protection"
+                        "Kernel changes, security boundaries"))
+        (is (not (search banned (cdr entry)))
+            "RFC ~A still contains obsolete Kernel mutation policy: ~A"
+            (car entry) banned)))))
+
+(test capability-runtime-layers-expose-no-kernel-mutation-api
+  (let ((forbidden-tokens '("KERNEL-MUTATE"
+                            "KERNEL-MUTATION"
+                            "KERNEL-REDEFINE"
+                            "KERNEL-HOT-UPDATE"
+                            "KERNEL-PATCH"
+                            "MODIFY-KERNEL"
+                            "REDEFINE-KERNEL"
+                            "REPLACE-KERNEL-DEFINITION"
+                            "HOT-UPDATE-KERNEL"
+                            "UPDATE-KERNEL-DEFINITION")))
+    (do-external-symbols (symbol :ailh-kernel)
+      (dolist (token forbidden-tokens)
+        (is (not (search token (symbol-name symbol)))
+            "ailh-kernel exposes forbidden Kernel mutation API ~A: ~A"
+            token (symbol-name symbol))))
+    (dolist (file (%r0-lisp-source-files))
+      (let ((text (string-upcase (uiop:read-file-string file))))
+        (dolist (token forbidden-tokens)
+          (is (not (search token text))
+              "Source ~A exposes/uses forbidden Kernel mutation API ~A"
+              file token))))))

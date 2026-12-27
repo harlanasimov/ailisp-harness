@@ -14,11 +14,11 @@ It establishes how the runtime can propose, generate, validate, apply, monitor, 
 
 Self-modification includes:
 
-- Creating or modifying Lisp functions, macros, and other definitions.
+- Creating or modifying plugin-level Lisp functions, macros, classes, and definitions.
 - Modifying plugin implementations and configurations.
-- Updating Agent definitions, execution logic, and workflows.
-- Creating or modifying runtime components.
-- Proposing changes to Kernel-level code.
+- Updating Agent, Workflow, and Tool definitions and execution logic.
+- Creating or modifying runtime components above the Kernel.
+- Kernel code and Kernel definitions are excluded from runtime self-modification; Kernel evolution is handled through offline versioned builds and new Images/processes (RFC-0025).
 
 The objective is to support a continuously evolving Lisp environment without sacrificing runtime integrity, security, or operational stability.
 
@@ -33,7 +33,7 @@ The objective is to support a continuously evolving Lisp environment without sac
 5. **Recoverability:** Every production modification must have a defined recovery strategy.
 6. **Incremental Deployment:** Changes should be applied in bounded scopes rather than modifying the entire runtime at once.
 7. **Auditable Evolution:** Every change must retain its origin, authorization, validation results, and execution history.
-8. **Kernel Protection:** Kernel modifications require stricter controls than ordinary plugin modifications.
+8. **Kernel Immutability:** Kernel code and Kernel definitions are immutable in a running Image. Runtime self-modification MUST NOT target Kernel definitions/packages; Kernel evolution requires offline source change, versioned build, new Image/process switch, and compatibility validation with release-level controls.
 
 ## 3. Core Domain Model
 
@@ -62,6 +62,8 @@ A Change MUST identify:
 
 A ChangeSet MAY contain multiple Changes but MUST define their dependencies and application boundaries.
 
+No Change or ChangeSet MAY target Kernel code, Kernel packages, or Kernel definitions as a runtime modification target. Attempts to do so MUST be rejected by the change API and by any underlying definition-loading safeguards.
+
 ## 4. Self-Modification Architecture
 
 Self-modification is implemented above the Kernel through cooperating plugins.
@@ -79,6 +81,8 @@ Self-modification is implemented above the Kernel through cooperating plugins.
 These components MAY be implemented as independent plugins or composed into larger runtime services.
 
 The Kernel provides execution, lifecycle, context, scope, and effect mechanisms. It MUST NOT implement application-specific self-modification logic.
+
+Self-modification is restricted to plugins, Agent/Workflow/Tool Definitions, configuration, and data above the Kernel. Kernel code and definitions are fixed build artifacts for the lifetime of an Image/process; Kernel evolution requires an offline source build and controlled Image/process replacement with compatibility validation. Capability/runtime layers MUST NOT expose or invoke Kernel mutation APIs.
 
 ## 5. Change Lifecycle
 
@@ -139,7 +143,9 @@ Changes MUST be classified according to their potential impact.
 | Low | Local function changes, isolated configuration updates | Automated validation and policy authorization |
 | Medium | Plugin behavior changes, Agent logic updates | Full validation and controlled deployment |
 | High | Shared runtime services, permission changes, execution infrastructure | Explicit approval and staged deployment |
-| Critical | Kernel changes, security boundaries, governance mechanisms | Human approval, isolated testing, and recovery readiness |
+| Critical | Security boundaries, governance mechanisms, shared runtime infrastructure | Human approval, isolated testing, and recovery readiness |
+
+Kernel code and definitions are not a runtime Change risk class: they are changed only through the offline versioned build/Image deployment process (RFC-0025).
 
 The Change Policy Engine MUST support:
 
@@ -168,7 +174,7 @@ The deployment process SHOULD support:
 - Deployment cancellation.
 - Recovery on verification failure.
 
-Changes MUST declare their application scope.
+Changes MUST declare their application scope. Kernel code/definitions MUST NOT be accepted as an application/deployment target; Kernel changes use the versioned Image build and process/Image replacement path.
 
 The Deployment Manager SHOULD minimize the period during which dependent components observe inconsistent definitions.
 
@@ -182,7 +188,7 @@ The Recovery Manager SHOULD support three complementary strategies:
 
 ### 9.1 Definition Recovery
 
-Restore previous versions of affected functions, macros, classes, packages, or configurations.
+Restore previous versions of affected plugin/Definition-level functions, macros, classes, packages, or configurations. Kernel recovery is performed only by restoring/starting a compatible known-good Image per RFC-0025, not by runtime definition rollback.
 
 ### 9.2 Plugin Recovery
 
@@ -222,8 +228,8 @@ The following operations MUST be governed:
 - Service and event registration changes.
 - Agent execution logic modification.
 - Permission and policy modification.
-- Kernel modification.
 - Runtime image creation and restoration.
+- Runtime Kernel modification attempts (which MUST fail closed; Kernel changes are handled by offline versioned build/Image deployment).
 
 Additional security requirements:
 
@@ -261,7 +267,7 @@ Conceptual interfaces:
 
 These interfaces describe architectural capabilities, not mandatory function signatures.
 
-Direct operations such as `eval`, `compile`, `load`, and definition replacement remain available where appropriate, but MUST be subject to the applicable runtime security and governance policies.
+Direct operations such as `eval`, `compile`, `load`, and definition replacement remain available where appropriate, but MUST be subject to the applicable runtime security and governance policies. They MUST reject attempts to redefine Kernel code/packages or expose Kernel mutation APIs in capability/runtime layers.
 
 ## 12. Observability and Audit
 
@@ -294,7 +300,7 @@ An implementation conforms to this RFC when:
 6. Failed deployments can trigger controlled recovery.
 7. External side effects are not incorrectly represented as automatically reversible.
 8. All managed modifications have auditable provenance.
-9. Kernel modifications receive stronger protection than ordinary plugin changes.
+9. Kernel code and definitions are immutable at runtime; Kernel modification attempts are rejected, and Kernel evolution requires a versioned offline Image build and process/Image switch with compatibility validation.
 10. Self-modification cannot bypass runtime security and governance controls.
 
 ## 14. Relationship to Other RFCs
@@ -314,5 +320,5 @@ AILisp Harness MUST treat self-modification as a first-class, governed runtime c
 
 The system should support continuous evolution without allowing unrestricted mutation of its own execution environment.
 
-**The runtime may modify itself, but every production modification must be authorized, validated, observable, and recoverable.**
+**The runtime may modify its plugins, definitions, configuration, and data under governance, but every production modification must be authorized, validated, observable, and recoverable. Kernel code and definitions remain immutable build artifacts in a running Image.**
 
