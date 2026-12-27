@@ -202,12 +202,22 @@ does not exist or contains no descriptors."
   "Return CATALOG's plugin ids in registration order."
   (mapcar #'plugin-descriptor-id (catalog-descriptors catalog)))
 
-(defun load-plugin-system (descriptor)
+(defun load-plugin-system (descriptor &key kernel)
   "Load the ASDF system named by DESCRIPTOR and return DESCRIPTOR.
 
-Systems already loaded in the current image are not reloaded. Errors signaled
-while resolving or loading the system are wrapped in PLUGIN-LOAD-ERROR."
+When KERNEL is supplied, KERNEL's governance hook authorizes :PLUGIN/LOAD
+before ASDF loads the system. Systems already loaded in the current image are
+not reloaded. Errors signaled while resolving or loading the system are
+wrapped in PLUGIN-LOAD-ERROR."
   (check-type descriptor plugin-descriptor)
+  (when kernel
+    (check-type kernel kernel)
+    (kernel-authorize kernel :plugin/load
+                      :plugin-id (plugin-descriptor-id descriptor)
+                      :descriptor descriptor
+                      :system (plugin-descriptor-system descriptor)
+                      :source-type (plugin-descriptor-source-type descriptor)
+                      :source :load-plugin-system))
   (let ((system (plugin-descriptor-system descriptor)))
     (handler-case
         (unless (asdf:component-loaded-p system)
@@ -219,13 +229,15 @@ while resolving or loading the system are wrapped in PLUGIN-LOAD-ERROR."
                :cause cause))))
   descriptor)
 
-(defun catalog-load-plugin-system (catalog plugin-id)
-  "Load the ASDF system for PLUGIN-ID from CATALOG and return its descriptor."
+(defun catalog-load-plugin-system (catalog plugin-id &key kernel)
+  "Load the ASDF system for PLUGIN-ID from CATALOG and return its descriptor.
+
+When KERNEL is supplied, governance authorizes :PLUGIN/LOAD before loading."
   (check-type catalog plugin-catalog)
   (let ((descriptor (catalog-find-descriptor catalog plugin-id)))
     (unless descriptor
       (error 'unknown-plugin-descriptor :plugin-id plugin-id))
-    (load-plugin-system descriptor)))
+    (load-plugin-system descriptor :kernel kernel)))
 
 (defun %resolve-plugin-factory (descriptor)
   (let ((factory (plugin-descriptor-factory descriptor)))
@@ -256,7 +268,8 @@ while resolving or loading the system are wrapped in PLUGIN-LOAD-ERROR."
         (t
          (invalid "Plugin factory is not a function, symbol, or string."))))))
 
-(defun catalog-load-plugin (catalog plugin-id &key kernel initargs trusted-p)
+(defun catalog-load-plugin (catalog plugin-id &key kernel governance-kernel
+                                                      initargs trusted-p)
   "Load, instantiate, and optionally register a plugin from CATALOG.
 
 The manifest's ASDF system is loaded, its factory is resolved, and the factory
@@ -264,11 +277,18 @@ is called with INITARGS (a property list). The resulting instance must be a
 PLUGIN whose id equals PLUGIN-ID. The manifest metadata is applied to the
 instance. When KERNEL is supplied the plugin is registered with its plugin
 manager; registration never activates the plugin automatically.
+GOVERNANCE-KERNEL may be supplied for load-only/replacement flows to enforce
+the same pre-load and pre-instantiation governance checks without registering.
+When KERNEL or GOVERNANCE-KERNEL is present, :PLUGIN/LOAD authorization runs
+before ASDF loads the system and :PLUGIN/INSTANTIATE before the factory runs.
 
 Return the new plugin instance."
   (check-type catalog plugin-catalog)
   (check-type initargs list)
-  (let ((descriptor (catalog-find-descriptor catalog plugin-id)))
+  (when kernel (check-type kernel kernel))
+  (when governance-kernel (check-type governance-kernel kernel))
+  (let* ((descriptor (catalog-find-descriptor catalog plugin-id))
+         (authorization-kernel (or kernel governance-kernel)))
     (unless descriptor
       (error 'unknown-plugin-descriptor :plugin-id plugin-id))
     (validate-plugin-descriptor-compatibility descriptor)
@@ -276,7 +296,14 @@ Return the new plugin instance."
               (eq (plugin-descriptor-source-type descriptor)
                   +plugin-source-type-built-in+))
       (validate-plugin-bundle descriptor))
-    (load-plugin-system descriptor)
+    (load-plugin-system descriptor :kernel authorization-kernel)
+    (when authorization-kernel
+      (kernel-authorize authorization-kernel :plugin/instantiate
+                        :plugin-id plugin-id
+                        :descriptor descriptor
+                        :system (plugin-descriptor-system descriptor)
+                        :source-type (plugin-descriptor-source-type descriptor)
+                        :source :catalog-load-plugin))
     (let* ((factory (%resolve-plugin-factory descriptor))
            (plugin (apply factory initargs)))
       (unless (typep plugin 'plugin)
@@ -291,7 +318,6 @@ Return the new plugin instance."
                     +plugin-source-type-built-in+)
                 (and trusted-p t)))
       (when kernel
-        (check-type kernel kernel)
         (let ((manager (kernel-plugin-manager kernel)))
           (plugin-manager-register manager plugin)))
       plugin)))

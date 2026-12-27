@@ -1,5 +1,65 @@
 (in-package #:ailh-kernel)
 
+;;; Per-plugin lifecycle serialization and governance helpers
+
+(defvar *held-plugin-operation-locks* nil
+  "Dynamic list of (MANAGER PLUGIN-ID) pairs whose operation locks are held.")
+
+(defun %plugin-operation-lock-held-p (manager plugin-id)
+  (loop for entry in *held-plugin-operation-locks*
+        thereis (and (eq (first entry) manager)
+                     (eq (second entry) plugin-id))))
+
+(defun %plugin-operation-lock (manager plugin-id)
+  (with-lock ((%plugin-manager-lock-table-lock manager))
+    (or (gethash plugin-id (%plugin-manager-plugin-locks manager))
+        (setf (gethash plugin-id (%plugin-manager-plugin-locks manager))
+              (make-lock :name (format nil "plugin-lifecycle-~A"
+                                       plugin-id))))))
+
+(defun %call-with-plugin-operation-lock (manager plugin-id function)
+  (if (%plugin-operation-lock-held-p manager plugin-id)
+      (funcall function)
+      (let ((lock (%plugin-operation-lock manager plugin-id)))
+        (with-lock (lock)
+          (let ((*held-plugin-operation-locks*
+                  (cons (list manager plugin-id)
+                        *held-plugin-operation-locks*)))
+            (funcall function))))))
+
+(defmacro %with-plugin-operation-lock ((manager plugin-id) &body body)
+  (let ((manager-var (gensym "MANAGER"))
+        (plugin-id-var (gensym "PLUGIN-ID")))
+    `(let ((,manager-var ,manager)
+           (,plugin-id-var ,plugin-id))
+       (%call-with-plugin-operation-lock
+        ,manager-var ,plugin-id-var (lambda () ,@body)))))
+
+(defun %plugin-governance-details (plugin)
+  (list :plugin-id (plugin-id plugin)
+        :plugin plugin
+        :capabilities (plugin-capabilities plugin)
+        :permissions (plugin-permissions plugin)
+        :trusted-p (and (%plugin-trusted-p plugin) t)
+        :source-type (%plugin-source-type plugin)))
+
+(defun %plugin-manager-authorize (manager plugin operation &key reason extra)
+  (let ((kernel (plugin-manager-kernel manager)))
+    (when kernel
+      (apply #'kernel-authorize kernel operation
+             (append (%plugin-governance-details plugin)
+                     (list :reason reason)
+                     extra))))
+  t)
+
+(defun %plugin-manager-drain-effects (kernel plugin timeout)
+  (multiple-value-bind (drained-p remaining)
+      (effect-pipeline-drain
+       (kernel-effect-pipeline kernel)
+       :plugin-id (plugin-id plugin)
+       :timeout timeout)
+    (values drained-p remaining)))
+
 ;;; Unified lifecycle state machine
 
 (defparameter +plugin-state-transitions+
@@ -184,10 +244,11 @@
 (defun %plugin-manager-store-definition (manager descriptor)
   (check-type descriptor plugin-descriptor)
   (let ((id (plugin-descriptor-id descriptor)))
-    (setf (gethash id (%plugin-manager-definitions manager)) descriptor)
-    (unless (member id (%plugin-manager-definition-order manager) :test #'eq)
-      (setf (%plugin-manager-definition-order manager)
-            (append (%plugin-manager-definition-order manager) (list id))))
+    (with-lock ((%plugin-manager-lock manager))
+      (setf (gethash id (%plugin-manager-definitions manager)) descriptor)
+      (unless (member id (%plugin-manager-definition-order manager) :test #'eq)
+        (setf (%plugin-manager-definition-order manager)
+              (append (%plugin-manager-definition-order manager) (list id)))))
     descriptor))
 
 (defun %plugin-manager-missing-required-dependencies (kernel plugin)
@@ -309,24 +370,30 @@ Each returned descriptor is usable with PLUGIN-MANAGER-REGISTER."
     descriptors))
 
 (defun %plugin-manager-instantiate-descriptor (manager descriptor &key initargs trusted-p)
-  (declare (ignore manager))
-  (load-plugin-system descriptor)
-  (let* ((factory (%resolve-plugin-factory descriptor))
-         (plugin (apply factory initargs)))
-    (unless (typep plugin 'plugin)
-      (error 'invalid-plugin-instance
-             :plugin-id (plugin-descriptor-id descriptor)
-             :value plugin))
-    (unless (eq (plugin-id plugin) (plugin-descriptor-id descriptor))
-      (error 'plugin-id-mismatch
-             :plugin plugin
-             :expected-id (plugin-descriptor-id descriptor)))
-    (%copy-plugin-descriptor-to-plugin plugin descriptor)
-    (setf (slot-value plugin 'trusted-p)
-          (or (eq (plugin-descriptor-source-type descriptor)
-                  +plugin-source-type-built-in+)
-              (and trusted-p t)))
-    plugin))
+  (let ((kernel (plugin-manager-kernel manager)))
+    (load-plugin-system descriptor :kernel kernel)
+    (when kernel
+      (kernel-authorize kernel :plugin/instantiate
+                        :plugin-id (plugin-descriptor-id descriptor)
+                        :descriptor descriptor
+                        :system (plugin-descriptor-system descriptor)
+                        :source-type (plugin-descriptor-source-type descriptor)))
+    (let* ((factory (%resolve-plugin-factory descriptor))
+           (plugin (apply factory initargs)))
+      (unless (typep plugin 'plugin)
+        (error 'invalid-plugin-instance
+               :plugin-id (plugin-descriptor-id descriptor)
+               :value plugin))
+      (unless (eq (plugin-id plugin) (plugin-descriptor-id descriptor))
+        (error 'plugin-id-mismatch
+               :plugin plugin
+               :expected-id (plugin-descriptor-id descriptor)))
+      (%copy-plugin-descriptor-to-plugin plugin descriptor)
+      (setf (slot-value plugin 'trusted-p)
+            (or (eq (plugin-descriptor-source-type descriptor)
+                    +plugin-source-type-built-in+)
+                (and trusted-p t)))
+      plugin)))
 
 (defmethod plugin-manager-register ((manager plugin-manager) plugin-or-descriptor
                                     &key initargs trusted-p)
@@ -338,40 +405,50 @@ REGISTERED and never initializes or activates it automatically."
   (let* ((kernel (plugin-manager-kernel manager))
          (descriptor (and (typep plugin-or-descriptor 'plugin-descriptor)
                           plugin-or-descriptor))
-         (plugin (if descriptor
-                     (progn
-                       (%plugin-manager-store-definition manager descriptor)
-                       (%plugin-manager-instantiate-descriptor
-                        manager descriptor :initargs initargs :trusted-p trusted-p))
-                     plugin-or-descriptor)))
-    (check-type plugin plugin)
-    (check-type kernel kernel)
-    (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-register)
-    (unless (member (%plugin-state-slot plugin) '(:discovered))
-      (error 'invalid-plugin-state-transition
-             :plugin plugin
-             :from-state (%plugin-state-slot plugin)
-             :to-state :registered
-             :operation 'plugin-manager-register))
-    (when (kernel-find-plugin kernel (plugin-id plugin))
-      (error 'duplicate-plugin :plugin-id (plugin-id plugin)))
-    (when (and descriptor
-               (not (eq (plugin-id plugin) (plugin-descriptor-id descriptor))))
-      (error 'plugin-id-mismatch
-             :plugin plugin
-             :expected-id (plugin-descriptor-id descriptor)))
-    (setf (%plugin-manager-slot plugin) manager)
-    (setf (gethash (plugin-id plugin) (%plugin-manager-instances manager))
-          plugin)
-    (when (or descriptor (plugin-manifest plugin))
-      (setf (gethash (plugin-id plugin) (%plugin-manager-definitions manager))
-            (or descriptor (plugin-manifest plugin))))
-    (remhash (plugin-id plugin) (%kernel-service-handles kernel))
-    (setf (%kernel-plugins kernel)
-          (append (%kernel-plugins kernel) (list plugin)))
-    (transition-plugin-state plugin :registered
-                             :operation 'plugin-manager-register)
-    plugin))
+         (lock-key (or (and descriptor
+                            (plugin-descriptor-id descriptor))
+                       (and (typep plugin-or-descriptor 'plugin)
+                            (plugin-id plugin-or-descriptor))
+                       plugin-or-descriptor)))
+    (%with-plugin-operation-lock (manager lock-key)
+      (let* ((plugin (if descriptor
+                         (progn
+                           (%plugin-manager-store-definition manager descriptor)
+                           (%plugin-manager-instantiate-descriptor
+                            manager descriptor :initargs initargs
+                            :trusted-p trusted-p))
+                         plugin-or-descriptor)))
+        (check-type plugin plugin)
+        (check-type kernel kernel)
+        (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-register)
+        (unless (member (%plugin-state-slot plugin) '(:discovered))
+          (error 'invalid-plugin-state-transition
+                 :plugin plugin
+                 :from-state (%plugin-state-slot plugin)
+                 :to-state :registered
+                 :operation 'plugin-manager-register))
+        (when (kernel-find-plugin kernel (plugin-id plugin))
+          (error 'duplicate-plugin :plugin-id (plugin-id plugin)))
+        (when (and descriptor
+                   (not (eq (plugin-id plugin) (plugin-descriptor-id descriptor))))
+          (error 'plugin-id-mismatch
+                 :plugin plugin
+                 :expected-id (plugin-descriptor-id descriptor)))
+        (%plugin-manager-authorize manager plugin :plugin/register
+                                   :reason "Plugin registration.")
+        (setf (%plugin-manager-slot plugin) manager)
+        (with-lock ((%plugin-manager-lock manager))
+          (setf (gethash (plugin-id plugin) (%plugin-manager-instances manager))
+                plugin)
+          (when (or descriptor (plugin-manifest plugin))
+            (setf (gethash (plugin-id plugin) (%plugin-manager-definitions manager))
+                  (or descriptor (plugin-manifest plugin)))))
+        (remhash (plugin-id plugin) (%kernel-service-handles kernel))
+        (setf (%kernel-plugins kernel)
+              (append (%kernel-plugins kernel) (list plugin)))
+        (transition-plugin-state plugin :registered
+                                 :operation 'plugin-manager-register)
+        plugin))))
 
 ;;; Resolve
 
@@ -381,10 +458,12 @@ REGISTERED and never initializes or activates it automatically."
 
 Returns a resolution report plist. Moves the plugin to RESOLVED or FAILS it on
 resolution errors."
-  (let* ((kernel (plugin-manager-kernel manager))
-         (plugin (%plugin-manager-require-instance manager plugin-or-id))
-         (state (plugin-state plugin)))
-    (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-resolve)
+  (let ((lock-plugin (%plugin-manager-require-instance manager plugin-or-id)))
+    (%with-plugin-operation-lock (manager (plugin-id lock-plugin))
+      (let* ((kernel (plugin-manager-kernel manager))
+             (plugin (%plugin-manager-require-instance manager plugin-or-id))
+             (state (plugin-state plugin)))
+        (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-resolve)
     (unless (member state '(:registered :resolved :stopped :failed))
       (error 'invalid-plugin-state-transition
              :plugin plugin
@@ -425,36 +504,38 @@ resolution errors."
                 :published-events (plugin-published-events plugin)
                 :subscribed-events (plugin-subscribed-events plugin)))
       (error (condition)
-        (%plugin-manager-fail manager plugin condition 'plugin-manager-resolve)))))
+        (%plugin-manager-fail manager plugin condition 'plugin-manager-resolve)))))))
 
 ;;; Initialize
 
 (defmethod plugin-manager-initialize ((manager plugin-manager) plugin-id)
   "Initialize PLUGIN-ID and transition it to INITIALIZED."
-  (let* ((kernel (plugin-manager-kernel manager))
-         (plugin (%plugin-manager-require-instance manager plugin-id))
-         (context (kernel-context kernel)))
-    (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-initialize)
-    (unless (eq (plugin-state plugin) :resolved)
-      (error 'invalid-plugin-state-transition
-             :plugin plugin
-             :from-state (plugin-state plugin)
-             :to-state :initialized
-             :operation 'plugin-manager-initialize))
-    (let ((context-snapshot (%snapshot-context context)))
-      (handler-case
-          (progn
-            (%with-plugin-lifecycle (kernel plugin)
-              (%invoke-plugin-lifecycle plugin :initialize context))
-            (setf (%plugin-failure-condition plugin) nil)
-            (transition-plugin-state plugin :initialized
-                                     :operation 'plugin-manager-initialize)
-            plugin)
-        (error (condition)
-          (%dispose-plugin-scope kernel (plugin-id plugin))
-          (%restore-context context context-snapshot)
-          (%plugin-manager-fail manager plugin condition
-                                'plugin-manager-initialize))))))
+  (let ((lock-plugin (%plugin-manager-require-instance manager plugin-id)))
+    (%with-plugin-operation-lock (manager (plugin-id lock-plugin))
+      (let* ((kernel (plugin-manager-kernel manager))
+             (plugin (%plugin-manager-require-instance manager plugin-id))
+             (context (kernel-context kernel)))
+        (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-initialize)
+        (unless (eq (plugin-state plugin) :resolved)
+          (error 'invalid-plugin-state-transition
+                 :plugin plugin
+                 :from-state (plugin-state plugin)
+                 :to-state :initialized
+                 :operation 'plugin-manager-initialize))
+        (let ((context-snapshot (%snapshot-context context)))
+          (handler-case
+              (progn
+                (%with-plugin-lifecycle (kernel plugin)
+                  (%invoke-plugin-lifecycle plugin :initialize context))
+                (setf (%plugin-failure-condition plugin) nil)
+                (transition-plugin-state plugin :initialized
+                                         :operation 'plugin-manager-initialize)
+                plugin)
+            (error (condition)
+              (%dispose-plugin-scope kernel (plugin-id plugin))
+              (%restore-context context context-snapshot)
+              (%plugin-manager-fail manager plugin condition
+                                    'plugin-manager-initialize))))))))
 
 ;;; Activate
 
@@ -478,31 +559,35 @@ resolution errors."
 
 (defmethod plugin-manager-activate ((manager plugin-manager) plugin-id)
   "Activate PLUGIN-ID and transition it to ACTIVATED."
-  (let* ((kernel (plugin-manager-kernel manager))
-         (plugin (%plugin-manager-require-instance manager plugin-id))
-         (context (kernel-context kernel)))
-    (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-activate)
-    (unless (eq (plugin-state plugin) :initialized)
-      (error 'invalid-plugin-state-transition
-             :plugin plugin
-             :from-state (plugin-state plugin)
-             :to-state :activated
-             :operation 'plugin-manager-activate))
-    (let ((context-snapshot (%snapshot-context context)))
-      (handler-case
-          (progn
-            (%plugin-activate-requirements-error kernel plugin)
-            (%with-plugin-lifecycle (kernel plugin)
-              (%invoke-plugin-lifecycle plugin :activate context))
-            (setf (%plugin-failure-condition plugin) nil)
-            (transition-plugin-state plugin :activated
-                                     :operation 'plugin-manager-activate)
-            plugin)
-        (error (condition)
-          (%dispose-plugin-scope kernel (plugin-id plugin))
-          (%restore-context context context-snapshot)
-          (%plugin-manager-fail manager plugin condition
-                                'plugin-manager-activate))))))
+  (let ((lock-plugin (%plugin-manager-require-instance manager plugin-id)))
+    (%with-plugin-operation-lock (manager (plugin-id lock-plugin))
+      (let* ((kernel (plugin-manager-kernel manager))
+             (plugin (%plugin-manager-require-instance manager plugin-id))
+             (context (kernel-context kernel)))
+        (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-activate)
+        (unless (eq (plugin-state plugin) :initialized)
+          (error 'invalid-plugin-state-transition
+                 :plugin plugin
+                 :from-state (plugin-state plugin)
+                 :to-state :activated
+                 :operation 'plugin-manager-activate))
+        (%plugin-manager-authorize manager plugin :plugin/activate
+                                   :reason "Plugin activation.")
+        (let ((context-snapshot (%snapshot-context context)))
+          (handler-case
+              (progn
+                (%plugin-activate-requirements-error kernel plugin)
+                (%with-plugin-lifecycle (kernel plugin)
+                  (%invoke-plugin-lifecycle plugin :activate context))
+                (setf (%plugin-failure-condition plugin) nil)
+                (transition-plugin-state plugin :activated
+                                         :operation 'plugin-manager-activate)
+                plugin)
+            (error (condition)
+              (%dispose-plugin-scope kernel (plugin-id plugin))
+              (%restore-context context context-snapshot)
+              (%plugin-manager-fail manager plugin condition
+                                    'plugin-manager-activate))))))))
 
 ;;; Deactivate / Stop / Unload
 
@@ -512,41 +597,43 @@ resolution errors."
 
 If the deactivate hook or timeout fails, PLUGIN is restored to its prior
 ACTIVATED state and the error is re-signaled without disposing resources."
-  (let* ((kernel (plugin-manager-kernel manager))
-         (plugin (%plugin-manager-require-instance manager plugin-id))
-         (context (kernel-context kernel)))
-    (%validate-shutdown-timeout plugin 'plugin-manager-deactivate timeout)
-    (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-deactivate)
-    (when (eq (plugin-state plugin) :deactivating)
-      (return-from plugin-manager-deactivate plugin))
-    (unless (eq (plugin-state plugin) :activated)
-      (error 'invalid-plugin-state-transition
-             :plugin plugin
-             :from-state (plugin-state plugin)
-             :to-state :deactivating
-             :operation 'plugin-manager-deactivate))
-    (let ((previous-state (plugin-state plugin))
-          (previous-history (plugin-state-history plugin)))
-      (transition-plugin-state plugin :deactivating
-                               :operation 'plugin-manager-deactivate)
-      (handler-case
-          (progn
-            (%with-plugin-lifecycle (kernel plugin)
-              (%call-with-plugin-timeout
-               plugin 'plugin-manager-deactivate timeout
-               (lambda ()
-                 (%invoke-plugin-lifecycle plugin :deactivate context))))
-            plugin)
-        (error (condition)
-          (setf (%plugin-state-slot plugin) previous-state
-                (%plugin-state-history-slot plugin) previous-history)
-          (setf (%plugin-failure-condition plugin) condition)
-          (%emit-event kernel :failed plugin
-                       :condition condition
-                       :data (list :from-state :deactivating
-                                   :operation 'plugin-manager-deactivate
-                                   :reason condition))
-          (error condition))))))
+  (let ((lock-plugin (%plugin-manager-require-instance manager plugin-id)))
+    (%with-plugin-operation-lock (manager (plugin-id lock-plugin))
+      (let* ((kernel (plugin-manager-kernel manager))
+             (plugin (%plugin-manager-require-instance manager plugin-id))
+             (context (kernel-context kernel)))
+        (%validate-shutdown-timeout plugin 'plugin-manager-deactivate timeout)
+        (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-deactivate)
+        (when (eq (plugin-state plugin) :deactivating)
+          (return-from plugin-manager-deactivate plugin))
+        (unless (eq (plugin-state plugin) :activated)
+          (error 'invalid-plugin-state-transition
+                 :plugin plugin
+                 :from-state (plugin-state plugin)
+                 :to-state :deactivating
+                 :operation 'plugin-manager-deactivate))
+        (let ((previous-state (plugin-state plugin))
+              (previous-history (plugin-state-history plugin)))
+          (transition-plugin-state plugin :deactivating
+                                   :operation 'plugin-manager-deactivate)
+          (handler-case
+              (progn
+                (%with-plugin-lifecycle (kernel plugin)
+                  (%call-with-plugin-timeout
+                   plugin 'plugin-manager-deactivate timeout
+                   (lambda ()
+                     (%invoke-plugin-lifecycle plugin :deactivate context))))
+                plugin)
+            (error (condition)
+              (setf (%plugin-state-slot plugin) previous-state
+                    (%plugin-state-history-slot plugin) previous-history)
+              (setf (%plugin-failure-condition plugin) condition)
+              (%emit-event kernel :failed plugin
+                           :condition condition
+                           :data (list :from-state :deactivating
+                                       :operation 'plugin-manager-deactivate
+                                       :reason condition))
+              (error condition))))))))
 
 (defun %plugin-manager-stop-hook-and-scope (manager plugin operation timeout)
   (%validate-shutdown-timeout plugin operation timeout)
@@ -576,98 +663,115 @@ ACTIVATED state and the error is re-signaled without disposing resources."
                                    :operation operation
                                    :reason condition))
           (error condition))))
-    (let* ((disposal-errors
-             (%dispose-plugin-scope
-              kernel (plugin-id plugin)
-              :timeout (%remaining-shutdown-timeout deadline timeout)))
-           (cleanup-timeout-p (%scope-cleanup-timeout-p disposal-errors)))
-      (unless (eq (plugin-state plugin) :stopped)
-        (transition-plugin-state plugin :stopped :operation operation))
-      (setf (%plugin-failure-condition plugin) nil)
-      (%clear-plugin-optional-degraded-state kernel (plugin-id plugin))
-      (when disposal-errors
-        (diagnostics-emit context :error
-                          (format nil "Plugin ~S scope disposal reported ~D error~:P."
-                                  (plugin-id plugin) (length disposal-errors))
-                          :data (list :plugin-id (plugin-id plugin)
-                                      :errors disposal-errors)))
-      (setf (%kernel-start-order kernel)
-            (remove plugin (%kernel-start-order kernel) :test #'eq))
-      (when cleanup-timeout-p
-        (error 'plugin-shutdown-timeout
-               :plugin plugin
-               :operation operation
-               :timeout-seconds timeout))
-      plugin)))
+    (multiple-value-bind (effect-drained-p effect-remaining)
+        (%plugin-manager-drain-effects
+         kernel plugin
+         (%remaining-shutdown-timeout deadline timeout))
+      (unless effect-drained-p
+        (diagnostics-emit
+         context :error
+         (format nil "Plugin ~S still had ~D active Effect~:P during stop."
+                 (plugin-id plugin) (length effect-remaining))
+         :data (list :plugin-id (plugin-id plugin)
+                     :remaining-effects effect-remaining)))
+      (let* ((disposal-errors
+               (%dispose-plugin-scope
+                kernel (plugin-id plugin)
+                :timeout (%remaining-shutdown-timeout deadline timeout)))
+             (cleanup-timeout-p (%scope-cleanup-timeout-p disposal-errors)))
+        (unless (eq (plugin-state plugin) :stopped)
+          (transition-plugin-state plugin :stopped :operation operation))
+        (setf (%plugin-failure-condition plugin) nil)
+        (%clear-plugin-optional-degraded-state kernel (plugin-id plugin))
+        (when disposal-errors
+          (diagnostics-emit context :error
+                            (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                                    (plugin-id plugin) (length disposal-errors))
+                            :data (list :plugin-id (plugin-id plugin)
+                                        :errors disposal-errors)))
+        (setf (%kernel-start-order kernel)
+              (remove plugin (%kernel-start-order kernel) :test #'eq))
+        (when (or cleanup-timeout-p (not effect-drained-p))
+          (error 'plugin-shutdown-timeout
+                 :plugin plugin
+                 :operation operation
+                 :timeout-seconds timeout))
+        plugin))))
 
 (defmethod plugin-manager-stop ((manager plugin-manager) plugin-id
                                 &key (timeout +default-shutdown-timeout+))
   "Stop PLUGIN-ID and transition it to STOPPED under a bounded timeout."
-  (let* ((kernel (plugin-manager-kernel manager))
-         (plugin (%plugin-manager-require-instance manager plugin-id))
-         (state (plugin-state plugin)))
-    (%validate-shutdown-timeout plugin 'plugin-manager-stop timeout)
-    (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-stop)
-    (when (eq state :stopped)
-      (return-from plugin-manager-stop plugin))
-    (unless (member state '(:activated :deactivating :initialized :resolved :registered :failed))
-      (error 'invalid-plugin-state-transition
-             :plugin plugin
-             :from-state state
-             :to-state :stopped
-             :operation 'plugin-manager-stop))
-    (%plugin-manager-ensure-no-dependents kernel plugin :active-only t)
-    (%plugin-manager-stop-hook-and-scope manager plugin 'plugin-manager-stop timeout)))
+  (let ((lock-plugin (%plugin-manager-require-instance manager plugin-id)))
+    (%with-plugin-operation-lock (manager (plugin-id lock-plugin))
+      (let* ((kernel (plugin-manager-kernel manager))
+             (plugin (%plugin-manager-require-instance manager plugin-id))
+             (state (plugin-state plugin)))
+        (%validate-shutdown-timeout plugin 'plugin-manager-stop timeout)
+        (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-stop)
+        (when (eq state :stopped)
+          (return-from plugin-manager-stop plugin))
+        (unless (member state '(:activated :deactivating :initialized :resolved :registered :failed))
+          (error 'invalid-plugin-state-transition
+                 :plugin plugin
+                 :from-state state
+                 :to-state :stopped
+                 :operation 'plugin-manager-stop))
+        (%plugin-manager-ensure-no-dependents kernel plugin :active-only t)
+        (%plugin-manager-stop-hook-and-scope manager plugin 'plugin-manager-stop timeout)))))
 
 (defmethod plugin-manager-unload ((manager plugin-manager) plugin-id
                                   &key (timeout +default-shutdown-timeout+))
   "Unload PLUGIN-ID and transition it to UNLOADED under a bounded timeout."
-  (let* ((kernel (plugin-manager-kernel manager))
-         (plugin (%plugin-manager-require-instance manager plugin-id)))
-    (%validate-shutdown-timeout plugin 'plugin-manager-unload timeout)
-    (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-unload)
-    (when (eq (plugin-state plugin) :unloaded)
-      (return-from plugin-manager-unload plugin))
-    (%plugin-manager-ensure-no-dependents kernel plugin)
-    (let ((deadline (%shutdown-deadline timeout)))
-      (unless (member (plugin-state plugin) '(:stopped :failed))
-        (plugin-manager-stop
-         manager plugin-id
-         :timeout (%remaining-shutdown-timeout deadline timeout)))
-      (let ((context (kernel-context kernel)))
-        (handler-case
-            (progn
-              (%with-plugin-lifecycle (kernel plugin)
-                (%call-with-plugin-timeout
-                 plugin 'plugin-manager-unload
-                 (%remaining-shutdown-timeout deadline timeout)
-                 (lambda ()
-                   (%invoke-plugin-lifecycle plugin :unload context))))
-              (let ((disposal-errors
-                      (%dispose-plugin-scope
-                       kernel plugin-id
-                       :timeout (%remaining-shutdown-timeout deadline timeout))))
-                (setf (%kernel-plugins kernel)
-                      (remove plugin (%kernel-plugins kernel) :test #'eq))
-                (setf (%kernel-start-order kernel)
-                      (remove plugin (%kernel-start-order kernel) :test #'eq))
-                (remhash plugin-id (%kernel-service-handles kernel))
-                (transition-plugin-state plugin :unloaded
-                                         :operation 'plugin-manager-unload)
-                (when disposal-errors
-                  (diagnostics-emit context :error
-                                    (format nil "Plugin ~S scope disposal reported ~D error~:P."
-                                            plugin-id (length disposal-errors))
-                                    :data (list :plugin-id plugin-id
-                                                :errors disposal-errors)))
-                plugin))
-          (error (condition)
-            (%plugin-manager-fail manager plugin condition 'plugin-manager-unload)))))))
+  (let ((lock-plugin (%plugin-manager-require-instance manager plugin-id)))
+    (%with-plugin-operation-lock (manager (plugin-id lock-plugin))
+      (let* ((kernel (plugin-manager-kernel manager))
+             (plugin (%plugin-manager-require-instance manager plugin-id)))
+        (%validate-shutdown-timeout plugin 'plugin-manager-unload timeout)
+        (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-unload)
+        (when (eq (plugin-state plugin) :unloaded)
+          (return-from plugin-manager-unload plugin))
+        (%plugin-manager-ensure-no-dependents kernel plugin)
+        (let ((deadline (%shutdown-deadline timeout)))
+          (unless (member (plugin-state plugin) '(:stopped :failed))
+            (plugin-manager-stop
+             manager plugin-id
+             :timeout (%remaining-shutdown-timeout deadline timeout)))
+          (let ((context (kernel-context kernel)))
+            (handler-case
+                (progn
+                  (%with-plugin-lifecycle (kernel plugin)
+                    (%call-with-plugin-timeout
+                     plugin 'plugin-manager-unload
+                     (%remaining-shutdown-timeout deadline timeout)
+                     (lambda ()
+                       (%invoke-plugin-lifecycle plugin :unload context))))
+                  (let ((disposal-errors
+                          (%dispose-plugin-scope
+                           kernel plugin-id
+                           :timeout (%remaining-shutdown-timeout deadline timeout))))
+                    (with-lock ((%plugin-manager-lock manager))
+                      (setf (gethash plugin-id (%plugin-manager-instances manager))
+                            plugin))
+                    (setf (%kernel-plugins kernel)
+                          (remove plugin (%kernel-plugins kernel) :test #'eq))
+                    (setf (%kernel-start-order kernel)
+                          (remove plugin (%kernel-start-order kernel) :test #'eq))
+                    (remhash plugin-id (%kernel-service-handles kernel))
+                    (transition-plugin-state plugin :unloaded
+                                             :operation 'plugin-manager-unload)
+                    (when disposal-errors
+                      (diagnostics-emit context :error
+                                        (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                                                plugin-id (length disposal-errors))
+                                        :data (list :plugin-id plugin-id
+                                                    :errors disposal-errors)))
+                    plugin))
+              (error (condition)
+                (%plugin-manager-fail manager plugin condition 'plugin-manager-unload)))))))))
 
 ;;; Restart / Recover
 
-(defmethod plugin-manager-restart ((manager plugin-manager) plugin-id)
-  "Restart PLUGIN-ID through Resolve, Initialize, and Activate transitions."
+(defun %plugin-manager-restart (manager plugin-id)
   (let ((plugin (%plugin-manager-require-instance manager plugin-id)))
     (when (eq (plugin-state plugin) :activated)
       (plugin-manager-stop manager plugin-id))
@@ -680,24 +784,32 @@ ACTIVATED state and the error is re-signaled without disposing resources."
                :from-state state
                :to-state :resolved
                :operation 'plugin-manager-restart)))
-    (if (eq (plugin-state plugin) :registered)
-        (plugin-manager-resolve manager plugin-id)
-        (progn
-          (plugin-manager-resolve manager plugin-id)))
+    (plugin-manager-resolve manager plugin-id)
     (plugin-manager-initialize manager plugin-id)
     (plugin-manager-activate manager plugin-id)
     plugin))
 
+(defmethod plugin-manager-restart ((manager plugin-manager) plugin-id)
+  "Restart PLUGIN-ID through Resolve, Initialize, and Activate transitions."
+  (let ((plugin (%plugin-manager-require-instance manager plugin-id)))
+    (%with-plugin-operation-lock (manager (plugin-id plugin))
+      (%plugin-manager-authorize manager plugin :plugin/restart
+                                 :reason "Plugin restart.")
+      (%plugin-manager-restart manager plugin-id))))
+
 (defmethod plugin-manager-recover ((manager plugin-manager) plugin-id)
   "Recover a failed or stopped plugin through controlled restart."
   (let ((plugin (%plugin-manager-require-instance manager plugin-id)))
-    (unless (member (plugin-state plugin) '(:failed :stopped))
-      (error 'invalid-plugin-state-transition
-             :plugin plugin
-             :from-state (plugin-state plugin)
-             :to-state :resolved
-             :operation 'plugin-manager-recover))
-    (plugin-manager-restart manager plugin-id)))
+    (%with-plugin-operation-lock (manager (plugin-id plugin))
+      (unless (member (plugin-state plugin) '(:failed :stopped))
+        (error 'invalid-plugin-state-transition
+               :plugin plugin
+               :from-state (plugin-state plugin)
+               :to-state :resolved
+               :operation 'plugin-manager-recover))
+      (%plugin-manager-authorize manager plugin :plugin/recover
+                                 :reason "Plugin recovery.")
+      (%plugin-manager-restart manager plugin-id))))
 
 ;;; Listing and health
 

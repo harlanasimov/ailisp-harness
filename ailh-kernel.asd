@@ -34,6 +34,7 @@
    (:file "manifest")
    (:file "plugin")
    (:file "kernel")
+   (:file "governance")
    (:file "plugin-manager")
    (:file "protected-services")
    (:file "service-handles")

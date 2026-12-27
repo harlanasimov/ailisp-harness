@@ -13,7 +13,8 @@ introspection, diagnostics, and plugin loading.")
    #:kernel #:make-kernel #:kernel-context #:kernel-state #:kernel-running-p
    #:kernel-register-plugin #:kernel-find-plugin #:kernel-plugins #:kernel-start #:kernel-stop
    #:kernel-start-plugin #:kernel-stop-plugin #:kernel-unload-plugin #:kernel-replace-plugin
-   #:kernel-plugin-manager
+   #:kernel-plugin-manager #:kernel-governance-authorizer #:kernel-authorize
+   #:kernel-on-failure #:kernel-report-failure #:kernel-failures #:kernel-clear-failures
    #:kernel-add-observer #:kernel-remove-observer #:kernel-observers #:kernel-observer-errors
    ;; Plugin protocol
    #:plugin #:plugin-id #:plugin-name #:plugin-version #:plugin-state #:plugin-state-history
@@ -180,7 +181,10 @@ introspection, diagnostics, and plugin loading.")
    #:effect-pipeline-check-policy #:effect-pipeline-check-authorization #:effect-result
    #:effect-result-effect #:effect-result-status #:effect-result-value #:effect-result-condition
    #:effect-result-handler #:effect-result-context #:effect-result-audit-record
-   #:effect-result-succeeded-p #:submit-effect #:kernel-transactions #:plugin-register-resource
+   #:effect-result-succeeded-p #:submit-effect #:current-effect-cancellation-token
+   #:effect-pipeline-active-effects #:effect-pipeline-active-effect-count
+   #:effect-pipeline-cancel #:effect-pipeline-drain
+   #:kernel-transactions #:plugin-register-resource
    #:plugin-contribute #:plugin-contribution-validation-error #:plugin-provide-service
    #:service-handle #:service-handle-p #:service-handle-service-id #:service-handle-contract-version
    #:service-handle-required-p #:service-handle-owner-plugin-id #:service-handle-available-p
@@ -195,8 +199,12 @@ introspection, diagnostics, and plugin loading.")
    #:invalid-context-metadata-value #:context-disposed #:context-disposed-context
    #:context-disposed-operation #:kernel-error #:invalid-kernel-state #:invalid-kernel-state-kernel
    #:invalid-kernel-state-operation #:invalid-kernel-state-state #:duplicate-plugin
-   #:duplicate-plugin-id #:unknown-plugin #:unknown-plugin-id #:kernel-stop-error
-   #:kernel-stop-error-errors #:plugin-error #:plugin-error-plugin
+   #:duplicate-plugin-id #:unknown-plugin #:unknown-plugin-id #:kernel-governance-denied
+   #:kernel-governance-denied-operation #:kernel-governance-denied-plugin-id
+   #:kernel-governance-denied-reason #:kernel-governance-denied-request
+   #:kernel-stop-error #:kernel-stop-error-errors #:kernel-failure
+   #:kernel-failure-kernel #:kernel-failure-operation #:kernel-failure-reason
+   #:kernel-failure-cause #:plugin-error #:plugin-error-plugin
    #:invalid-plugin-state-transition #:invalid-plugin-state-transition-from-state
    #:invalid-plugin-state-transition-to-state #:invalid-plugin-state-transition-operation
    #:plugin-shutdown-timeout #:plugin-shutdown-timeout-seconds
@@ -239,7 +247,9 @@ introspection, diagnostics, and plugin loading.")
    #:unknown-effect-handler #:unknown-effect-handler-type #:effect-denied
    #:effect-denied-effect #:effect-denied-reason #:effect-unauthorized #:effect-unauthorized-effect
    #:effect-unauthorized-reason #:effect-timeout #:effect-timeout-effect #:effect-timeout-seconds
-   #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason #:fiber-error
+   #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason
+   #:effect-drain-timeout #:effect-drain-timeout-plugin-id
+   #:effect-drain-timeout-remaining-effects #:effect-drain-timeout-timeout-seconds #:fiber-error
    #:invalid-fiber #:invalid-fiber-reason #:fiber-cancelled #:fiber-cancelled-fiber
    #:fiber-cancelled-reason #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace
    #:invalid-plugin-contribution-id #:invalid-plugin-contribution-reason #:scope-error

@@ -3,6 +3,8 @@
 (declaim (ftype (function (t t t t) t)
                 %enforce-protected-service-provision))
 
+(declaim (ftype (function (t t &rest t) t) kernel-authorize))
+
 ;;; Active plugin scope bindings (bound dynamically by the kernel lifecycle)
 
 (defvar *current-kernel* nil
@@ -200,7 +202,8 @@ AVAILABLE must be greater than or equal to REQUIRED."
 
 (defun %service-registry-authorize
     (registry operation service-id &key context owner reason)
-  (let ((authorizer (service-registry-authorizer registry)))
+  (let ((authorizer (service-registry-authorizer registry))
+        (kernel (%service-registry-kernel registry)))
     (when authorizer
       (let ((decision
               (funcall authorizer
@@ -214,7 +217,14 @@ AVAILABLE must be greater than or equal to REQUIRED."
                  :service-id service-id
                  :operation operation
                  :reason (or reason
-                             "Service registry authorizer denied the operation."))))))
+                             "Service registry authorizer denied the operation.")))))
+    (when kernel
+      (kernel-authorize kernel operation
+                        :service-id service-id
+                        :owner owner
+                        :context context
+                        :reason reason
+                        :service-registry registry)))
   t)
 
 (defun %service-registry-notify-listeners (registry type id definition
@@ -478,6 +488,8 @@ AVAILABLE must be greater than or equal to REQUIRED."
   "Initialize service ID, validating declared dependencies and cycles."
   (check-type registry service-registry)
   (let ((definition (%require-local-service-definition registry id)))
+    (%service-registry-authorize registry :initialize id
+                                 :owner (service-definition-owner definition))
     (unless (eq (service-definition-state definition) :registered)
       (error 'invalid-service-state-transition
              :service-id id
@@ -503,6 +515,8 @@ AVAILABLE must be greater than or equal to REQUIRED."
   "Activate service ID into AVAILABLE state after dependency validation."
   (check-type registry service-registry)
   (let ((definition (%require-local-service-definition registry id)))
+    (%service-registry-authorize registry :activate id
+                                 :owner (service-definition-owner definition))
     (unless (member (service-definition-state definition)
                     '(:initialized :unavailable) :test #'eq)
       (error 'invalid-service-state-transition
@@ -529,6 +543,8 @@ AVAILABLE must be greater than or equal to REQUIRED."
   "Move AVAILABLE service ID to UNAVAILABLE, making it unresolvable."
   (check-type registry service-registry)
   (let ((definition (%require-local-service-definition registry id)))
+    (%service-registry-authorize registry :deactivate id
+                                 :owner (service-definition-owner definition))
     (unless (eq (service-definition-state definition) :available)
       (error 'invalid-service-state-transition
              :service-id id
@@ -545,6 +561,9 @@ AVAILABLE must be greater than or equal to REQUIRED."
   "Mark service ID FAILED, preventing resolution until unregistered/recovered."
   (check-type registry service-registry)
   (let ((definition (%require-local-service-definition registry id)))
+    (%service-registry-authorize registry :fail id
+                                 :owner (service-definition-owner definition)
+                                 :reason (and condition (princ-to-string condition)))
     (%service-registry-clear-cache registry)
     (when (not (eq (service-definition-state definition) :failed))
       (%service-definition-transition
@@ -800,7 +819,11 @@ parent definition; removing a local override restores parent lookup."
   (check-type registry service-registry)
   (let ((definition (%service-registry-local-definition registry id)))
     (if definition
-        (%service-registry-remove-local registry id definition)
+        (progn
+          (%service-registry-authorize registry :unregister id
+                                       :owner (service-definition-owner definition)
+                                       :reason "Service unregistration.")
+          (%service-registry-remove-local registry id definition))
         nil)))
 
 (defun %resolve-service-dependency

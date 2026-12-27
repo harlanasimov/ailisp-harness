@@ -335,3 +335,138 @@
                       :activate)))
     (is (getf (ailh-kernel:plugin-descriptor-compatibility-report descriptor)
               :ok))))
+
+;;; K5 — unified governance hooks on direct Kernel APIs
+
+(test governance-hooks-cover-direct-plugin-scope-service-and-event-paths
+  (let* ((denied-operation nil)
+         (last-request nil)
+         (kernel (make-kernel
+                  :authorize
+                  (lambda (request)
+                    (setf last-request request)
+                    (if (eq (getf request :operation) denied-operation)
+                        (values nil (format nil "denied ~A" denied-operation))
+                        t))))
+         (manager (kernel-plugin-manager kernel))
+         (plugin (make-instance 'pm-test-plugin
+                                :id :gov-probe
+                                :version "1.0.0"
+                                :capabilities '(:probe/capability)
+                                :permissions '(:probe/permission)))
+         (root-scope (kernel-root-scope kernel))
+         (registry (kernel-service-registry kernel)))
+    (plugin-manager-register manager plugin)
+    (plugin-manager-resolve manager :gov-probe)
+    (plugin-manager-initialize manager :gov-probe)
+    (setf denied-operation :plugin/activate)
+    (signals kernel-governance-denied
+      (plugin-manager-activate manager :gov-probe))
+    (is (eq :initialized (plugin-state plugin)))
+    (setf denied-operation nil)
+    (plugin-manager-activate manager :gov-probe)
+    (plugin-manager-stop manager :gov-probe)
+    (is (eq :stopped (plugin-state plugin)))
+    (setf denied-operation :plugin/recover)
+    (let ((condition nil))
+      (handler-case
+          (plugin-manager-recover manager :gov-probe)
+        (kernel-governance-denied (caught) (setf condition caught)))
+      (is (not (null condition)))
+      (is (eq :stopped (plugin-state plugin)))
+      (is (equal '(:probe/capability)
+                 (getf (kernel-governance-denied-request condition)
+                       :capabilities)))
+      (is (equal '(:probe/permission)
+                 (getf (kernel-governance-denied-request condition)
+                       :permissions))))
+    (setf denied-operation :scope/resource-add)
+    (let ((before (length (scope-owned-resources root-scope))))
+      (signals kernel-governance-denied
+        (scope-register-cleanup root-scope (lambda () nil)))
+      (is (= before (length (scope-owned-resources root-scope)))))
+    (setf denied-operation :scope/register)
+    (signals kernel-governance-denied
+      (scope-register root-scope :gov :entry :value))
+    (setf denied-operation nil)
+    (service-registry-register registry :gov/service :value :ready)
+    (setf denied-operation :deactivate)
+    (signals kernel-governance-denied
+      (service-registry-deactivate registry :gov/service))
+    (is (eq :available (service-registry-state registry :gov/service)))
+    (setf denied-operation :fail)
+    (signals kernel-governance-denied
+      (service-registry-fail registry :gov/service))
+    (is (eq :available (service-registry-state registry :gov/service)))
+    (setf denied-operation :unregister)
+    (signals kernel-governance-denied
+      (service-registry-unregister registry :gov/service))
+    (is (not (null (service-registry-find registry :gov/service))))
+    (setf denied-operation :publish)
+    (signals kernel-governance-denied
+      (dispatch-event (kernel-event-bus kernel)
+                      (make-runtime-event :gov/probe :kernel kernel)))
+    (setf denied-operation nil)
+    (is (eq :publish (getf last-request :operation)))
+    (ignore-errors (kernel-stop kernel))))
+
+;;; K6 — lifecycle serialization and fatal failure escalation
+
+(test plugin-manager-serializes-concurrent-stop-operations
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((kernel (make-kernel))
+               (manager (kernel-plugin-manager kernel))
+               (log (make-event-log))
+               (plugin (make-pm-test-plugin :serial :log log :stop-sleep 0.05))
+               (first-result nil)
+               (second-result nil))
+          (plugin-manager-register manager plugin)
+          (plugin-manager-resolve manager :serial)
+          (plugin-manager-initialize manager :serial)
+          (plugin-manager-activate manager :serial)
+          (setf (fill-pointer log) 0)
+          (let ((first-worker
+                  (spawn-thread
+                   (lambda ()
+                     (setf first-result
+                           (plugin-manager-stop manager :serial)))))
+                (second-worker
+                  (spawn-thread
+                   (lambda ()
+                     (setf second-result
+                           (plugin-manager-stop manager :serial))))))
+            (join-thread first-worker)
+            (join-thread second-worker))
+          (is (eq plugin first-result))
+          (is (eq plugin second-result))
+          (is (eq :stopped (plugin-state plugin)))
+          (is (equal '((:serial :deactivate) (:serial :stop))
+                     (coerce log 'list)))
+          (ignore-errors (kernel-stop kernel)))))))
+
+(test kernel-fatal-failure-report-and-host-callback
+  (let* ((reports '())
+         (kernel (make-kernel
+                  :on-failure (lambda (report)
+                                (push report reports))))
+         (failure (kernel-report-failure
+                   kernel :probe-consistency
+                   (make-condition 'simple-error
+                                   :format-control "broken invariant")
+                   :reason "invariant-failed")))
+    (is (typep failure 'kernel-failure))
+    (is (eq kernel (kernel-failure-kernel failure)))
+    (is (eq :probe-consistency (kernel-failure-operation failure)))
+    (is (string= "invariant-failed" (kernel-failure-reason failure)))
+    (is (typep (kernel-failure-cause failure) 'simple-error))
+    (is (= 1 (length reports)))
+    (let ((report (first reports)))
+      (is (eq failure (getf report :condition)))
+      (is (eq :probe-consistency (getf report :operation)))
+      (is (string= "invariant-failed" (getf report :reason)))
+      (is (eq kernel (getf report :kernel))))
+    (is (equal (list failure) (kernel-failures kernel)))
+    (is (eq kernel (kernel-clear-failures kernel)))
+    (is (null (kernel-failures kernel)))))

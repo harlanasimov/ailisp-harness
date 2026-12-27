@@ -298,6 +298,17 @@ Existing shared contracts are the attachment points for future modules:
   `agent-context-prepare-request`.
 - Protocol conformance fixtures live under `t/conformance/` and use
   `ailh-protocol-conformance` with `ailh-conformance-sample`.
+- Kernel governance uses the single optional `make-kernel :authorize` hook
+  (checked via `kernel-authorize`) for plugin load/instantiate/lifecycle,
+  Scope resources/contributions, Service Registry mutations, Event Bus
+  operations, and catalog loading; denial signals `kernel-governance-denied`.
+  Fatal consistency failures use `kernel-report-failure`/`kernel-failure` and
+  notify the host `:on-failure` callback, which owns Runtime shutdown.
+- Controlled Effects track in-flight ownership with
+  `effect-pipeline-active-effects`, support `effect-pipeline-cancel` /
+  `effect-pipeline-drain`, expose
+  `current-effect-cancellation-token` to handlers, reject Effects for
+  deactivated/unactivated owning plugins, and are drained on plugin/Kernel stop.
 - Security/governance extension seams (RFC-0023/RFC-0024) use
   `security-governance-hook`, `security-approval-hook`,
   `authorize-security-request`, and `execution-adapters` boundaries without

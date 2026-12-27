@@ -37,7 +37,7 @@
           (append (%kernel-start-order kernel) (list plugin)))
     plugin))
 
-(defun kernel-start-plugin (kernel plugin-id)
+(defun %kernel-start-plugin-locked (kernel plugin-id)
   "Resolve, initialize, and activate a single registered or stopped plugin.
 
 A plugin in state :REGISTERED, :RESOLVED, or :STOPPED is accepted. Required
@@ -70,6 +70,14 @@ without running initialize/activate hooks. Return the plugin on success."
             plugin)
           (%with-service-reconcile-deferred (kernel)
             (%activate-plugin-from-state kernel plugin))))))
+
+(defun kernel-start-plugin (kernel plugin-id)
+  "Resolve, initialize, and activate a single registered or stopped plugin.
+
+Serialized per Kernel. Return the plugin on success or in RESOLVED blocked state."
+  (check-type kernel kernel)
+  (%with-kernel-operation-lock (kernel)
+    (%kernel-start-plugin-locked kernel plugin-id)))
 
 (defun %plugin-runtime-compatible-p (plugin &optional (runtime-version +ailisp-harness-version+))
   (%plugin-manager-runtime-compatible-p plugin runtime-version))
@@ -178,7 +186,7 @@ services are reported :DEGRADED instead of :HEALTHY."
           :issues (%kernel-health-issues entries)
           :plugins entries)))
 
-(defun kernel-upgrade-plugin (kernel plugin-id new-plugin &key from-version)
+(defun %kernel-upgrade-plugin-locked (kernel plugin-id new-plugin &key from-version)
   "Upgrade PLUGIN-ID to NEW-PLUGIN transactionally and return NEW-PLUGIN.
 
 The new plugin must be discovered and have a strictly greater version.
@@ -206,6 +214,11 @@ failures leave the old plugin untouched."
     (%ensure-plugin-runtime-compatible new-plugin)
     (%ensure-required-dependencies-registered kernel new-plugin)
     (%check-version-requirements kernel new-plugin)
+    (kernel-authorize kernel :plugin/replace
+                      :plugin-id plugin-id
+                      :old-plugin old-plugin
+                      :new-plugin new-plugin
+                      :reason "Plugin upgrade.")
     (handler-case
         (%with-plugin-lifecycle (kernel new-plugin)
           (plugin-upgrade-instance new-plugin effective-from (kernel-context kernel)))
@@ -218,7 +231,16 @@ failures leave the old plugin untouched."
       (%emit-event kernel :upgraded result)
       result)))
 
-(defun kernel-stop-plugin (kernel plugin-id)
+(defun kernel-upgrade-plugin (kernel plugin-id new-plugin &key from-version)
+  "Upgrade PLUGIN-ID to NEW-PLUGIN transactionally and return NEW-PLUGIN.
+
+Serialized per Kernel under the governance :PLUGIN/REPLACE check."
+  (check-type kernel kernel)
+  (%with-kernel-operation-lock (kernel)
+    (%kernel-upgrade-plugin-locked kernel plugin-id new-plugin
+                                   :from-version from-version)))
+
+(defun %kernel-stop-plugin-locked (kernel plugin-id)
   "Stop a single active, initialized, blocked, or failed plugin in a running kernel.
 
 The plugin remains registered in STOPPED state and can be restarted later.
@@ -245,7 +267,15 @@ requires it."
             (plugin-manager-stop manager plugin-id)
             plugin)))))
 
-(defun kernel-unload-plugin (kernel plugin-id)
+(defun kernel-stop-plugin (kernel plugin-id)
+  "Stop a single active, initialized, blocked, or failed plugin in a running kernel.
+
+Serialized per Kernel; the plugin remains registered in STOPPED state."
+  (check-type kernel kernel)
+  (%with-kernel-operation-lock (kernel)
+    (%kernel-stop-plugin-locked kernel plugin-id)))
+
+(defun %kernel-unload-plugin-locked (kernel plugin-id)
   "Stop (when active) and unload PLUGIN-ID from KERNEL, returning the plugin.
 
 The plugin's final state is :UNLOADED and it is removed from the kernel plugin
@@ -297,6 +327,14 @@ plugin remains registered."
                    :operation :unload
                    :plugin-id plugin-id
                    :cause condition)))))))
+
+(defun kernel-unload-plugin (kernel plugin-id)
+  "Stop (when active) and unload PLUGIN-ID from KERNEL, returning the plugin.
+
+Serialized per Kernel."
+  (check-type kernel kernel)
+  (%with-kernel-operation-lock (kernel)
+    (%kernel-unload-plugin-locked kernel plugin-id)))
 
 (defun %restart-replaced-service-consumers (kernel consumers replacement-id)
   "Restart stopped CONSUMERS against the replacement provider in start order."
@@ -361,7 +399,7 @@ plugin remains registered."
         (%restore-replacement-start-order kernel original-start-order)
         (nreverse (cons condition errors))))))
 
-(defun kernel-replace-plugin (kernel plugin-id new-plugin)
+(defun %kernel-replace-plugin-locked (kernel plugin-id new-plugin)
   "Transactionally replace PLUGIN-ID with NEW-PLUGIN and return NEW-PLUGIN.
 
 For an active plugin in a running kernel the old plugin is stopped and its
@@ -382,6 +420,11 @@ Successful replacement marks the old plugin :UNLOADED."
              :from-state (plugin-state new-plugin)
              :to-state :registered
              :operation 'kernel-replace-plugin))
+    (kernel-authorize kernel :plugin/replace
+                      :plugin-id plugin-id
+                      :old-plugin old-plugin
+                      :new-plugin new-plugin
+                      :reason "Plugin replacement.")
     (%ensure-no-dependents kernel old-plugin)
     (%ensure-no-service-provider-conflicts kernel)
     (%ensure-no-service-cycles kernel)
@@ -400,6 +443,14 @@ Successful replacement marks the old plugin :UNLOADED."
               (%ensure-required-dependencies-started kernel new-plugin)
               (%replace-active-plugin kernel plugin-id old-plugin new-plugin
                                       context transaction)))))))
+
+(defun kernel-replace-plugin (kernel plugin-id new-plugin)
+  "Transactionally replace PLUGIN-ID with NEW-PLUGIN and return NEW-PLUGIN.
+
+Serialized per Kernel under the governance :PLUGIN/REPLACE check."
+  (check-type kernel kernel)
+  (%with-kernel-operation-lock (kernel)
+    (%kernel-replace-plugin-locked kernel plugin-id new-plugin)))
 
 (defun %replace-inactive-plugin (kernel old-plugin new-plugin
                                 context transaction)

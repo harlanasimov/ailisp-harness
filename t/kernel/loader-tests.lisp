@@ -363,3 +363,47 @@
                   (protected-service-violation-service-id condition)))
           (is (eq :scope-probe
                   (protected-service-violation-plugin-id condition))))))))
+
+(test catalog-load-governance-blocks-before-system-load
+  (let* ((descriptor (make-plugin-descriptor
+                      :id :blocked-load
+                      :system "ailisp-harness-definitely-missing-system"
+                      :factory "CL:IDENTITY"))
+         (catalog (make-plugin-catalog :descriptors (list descriptor)))
+         (kernel (make-kernel
+                  :authorize
+                  (lambda (request)
+                    (if (eq (getf request :operation) :plugin/load)
+                        (values nil "denied before load")
+                        t)))))
+    (handler-case
+        (progn
+          (catalog-load-plugin catalog :blocked-load :kernel kernel)
+          (fail "Expected KERNEL-GOVERNANCE-DENIED."))
+      (kernel-governance-denied (condition)
+        (is (eq :plugin/load (kernel-governance-denied-operation condition)))
+        (is (eq :blocked-load (kernel-governance-denied-plugin-id condition)))
+        (is (string= "denied before load"
+                     (kernel-governance-denied-reason condition)))
+        (is (eq :plugin/load
+                (getf (kernel-governance-denied-request condition)
+                      :operation)))
+        (is (null (kernel-find-plugin kernel :blocked-load)))))))
+
+(test catalog-load-governance-blocks-before-factory-instantiation
+  (let* ((catalog (hello-catalog))
+         (kernel (make-kernel
+                  :authorize
+                  (lambda (request)
+                    (if (eq (getf request :operation) :plugin/instantiate)
+                        (values nil "denied before instantiate")
+                        t)))))
+    (handler-case
+        (progn
+          (catalog-load-plugin catalog :hello :kernel kernel)
+          (fail "Expected KERNEL-GOVERNANCE-DENIED."))
+      (kernel-governance-denied (condition)
+        (is (eq :plugin/instantiate
+                (kernel-governance-denied-operation condition)))
+        (is (eq :hello (kernel-governance-denied-plugin-id condition)))
+        (is (null (kernel-find-plugin kernel :hello)))))))

@@ -834,18 +834,37 @@ the default scheduling/cancellation implementation:
   `effect` (type, payload, context, scope, cancellation token, deadline, audit
   metadata) without executing it. `effect-pipeline` resolves context (explicit,
   Effect, `current-context`/Fiber, or Kernel fallback), inherits the active
-  Scope when none is declared, rejects disposed Context/Scope, checks
-  cancellation and deadline, evaluates policy/authorization hooks, resolves a
-  registered `effect-handler`, executes it with `current-context` bound, and
-  records an `effect-result` plus audit/trace record. Handlers declare
-  identity, owner, required capabilities, execution requirements,
-  result/error semantics, and resource ownership; duplicate types signal
-  `effect-handler-conflict` unless `:replace t` is explicit, and registrations
-  can be owned by a Scope or `effect-pipeline-unregister-handler`. Reserve
-  `:service/call`, `:event/publish`, and `:tool/execute` handler contracts are
-  created with `make-service-call-effect`, `make-event-publish-effect`, and
+  Scope when none is declared, rejects disposed Context/Scope and Effects whose
+  owning plugin is not activated, checks cancellation and deadline, evaluates
+  policy/authorization hooks, resolves a registered `effect-handler`, executes
+  it with `current-context` and `current-effect-cancellation-token` bound, and
+  records an `effect-result` plus audit/trace record with the effective owning
+  plugin and terminal status. `effect-pipeline-active-effects` /
+  `effect-pipeline-active-effect-count` expose in-flight ownership by plugin or
+  Scope; `effect-pipeline-cancel` and `effect-pipeline-drain` cancel and wait
+  under a timeout, and plugin stop/kernel stop drain active plugin Effects
+  before resource closure. Handlers declare identity, owner, required
+  capabilities, execution requirements, result/error semantics, and resource
+  ownership; duplicate types signal `effect-handler-conflict` unless
+  `:replace t` is explicit, and registrations can be owned by a Scope or
+  `effect-pipeline-unregister-handler`. Reserve `:service/call`,
+  `:event/publish`, and `:tool/execute` handler contracts are created with
+  `make-service-call-effect`, `make-event-publish-effect`, and
   `make-tool-execution-effect`; `submit-effect` is the only execution path.
   Every kernel owns a pipeline accessible via `kernel-effect-pipeline`.
+- **Governance and fatal failure escalation:** `make-kernel :authorize` installs
+  an optional single governance hook (default allow-all) evaluated through
+  `kernel-authorize` at plugin load/instantiate/register/activate/restart/
+  recover/replace, Scope resource/contribution acquisition, Service Registry
+  lifecycle mutations, Event Bus publish/subscribe, and pre-load catalog paths.
+  Denials signal `kernel-governance-denied`; existing component-level
+  authorizers remain additive. Fatal consistency failures are recorded as
+  `kernel-failure` through `kernel-report-failure`, surfaced by
+  `kernel-failures`, and delivered to the optional host `:on-failure` callback;
+  the host owns Runtime shutdown (no Kernel Runtime Manager). `kernel-start` /
+  `kernel-stop` and per-plugin lifecycle operations are serialized with
+  reentrant locks; `kernel-stop` failure and unrecoverable service
+  reconciliation failures escalate to the host callback.
 
 ### Model gateway and providers
 

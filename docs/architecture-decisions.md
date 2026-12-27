@@ -680,3 +680,30 @@ architecture tests that reject duplicate security/capability APIs, legacy
 Agent Instance/Agent State/Turn target terminology, stale RFC-0015 recovery
 ownership, RFC-0001 Event Bus ownership, duplicate plugin lifecycle models, and
 non-acyclic or coarse dependency declarations.
+
+## D53 — Centralize Kernel governance hooks, Effect draining, and fatal escalation
+
+RFC-0002/0003/0004/0008 require governance enforcement points, coordinated
+Effect/plugin lifecycle, and host-orchestrated shutdown without a Kernel Runtime
+Manager. Kernel implementation adds one optional governance hook at
+`make-kernel :authorize` (default allow-all) invoked through `kernel-authorize`
+before plugin load/instantiation/registration/activation/restart/recovery/
+replacement, Scope resource and contribution acquisition, Service Registry
+lifecycle mutations, Event Bus publish/subscribe, and catalog loading. Existing
+component authorizers remain additive and backward compatible. Two independent
+upper-layer consumers share this entry point: host composition
+(`ailh-boot` catalog load/start paths) and management (`ailh-management`
+reload/upgrade paths), with Security Manager/Governance policies injectable as
+the hook predicate. Denials fail closed with `kernel-governance-denied`.
+
+Effect handlers and pipelines remain the controlled execution path; Effect
+ownership is checked against activated plugin state, in-flight Effects are
+tracked by plugin/Scope, and plugin stop plus `kernel-stop` cancel and drain
+them under bounded timeouts. Lifecycle operations are serialized per plugin and
+per Kernel. Fatal consistency failures are reported as structured
+`kernel-failure` records and delivered to the optional host `:on-failure`
+callback, which owns Runtime shutdown orchestration.
+
+Compatibility/migration: omitting `:authorize` preserves allow-all behavior,
+existing service/event authorizers continue to apply, and no new Runtime
+Manager, lease, or worker-registry Kernel primitives are introduced.

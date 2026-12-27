@@ -531,3 +531,146 @@
           (is (fiber-cancelled-p fiber))
           (is (null (fiber-supervisor-fibers
                      (kernel-fiber-supervisor kernel)))))))))
+
+;;; K3 — Effect lifecycle gates, active tracking, and drain
+
+(test r3-effect-lifecycle-gate-active-tracking-and-drain
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((kernel (make-kernel))
+               (manager (kernel-plugin-manager kernel))
+               (plugin (make-recording-plugin :effect-owner))
+               (scope nil)
+               (context nil)
+               (handler-started nil)
+               (worker-result nil)
+               (worker nil)
+               (calls 0))
+          (kernel-register-plugin kernel plugin)
+          (kernel-start kernel)
+          (setf scope (kernel-plugin-scope kernel :effect-owner)
+                context (make-context
+                         :plugin-id :effect-owner
+                         :active-scope scope
+                         :cancellation-token (scope-cancellation-token scope)))
+          (effect-pipeline-register-handler
+           (kernel-effect-pipeline kernel)
+           (make-effect-handler
+            :r3/lifecycle
+            (lambda (effect context)
+              (declare (ignore effect context))
+              (incf calls)
+              (setf handler-started t)
+              (let ((token (current-effect-cancellation-token)))
+                (loop while (not (cancellation-token-cancelled-p token))
+                      do (sleep 0.005)))
+              :stopped)
+            :id :handler/lifecycle
+            :owner :effect-owner)
+           :scope scope :owner :effect-owner)
+          (let ((effect (make-effect :r3/lifecycle :context context)))
+            (setf worker
+                  (spawn-thread
+                   (lambda ()
+                     (setf worker-result
+                           (submit-effect (kernel-effect-pipeline kernel) effect)))))
+            (loop repeat 200
+                  until (and handler-started
+                             (= 1 (effect-pipeline-active-effect-count
+                                   (kernel-effect-pipeline kernel))))
+                  do (sleep 0.005))
+            (is-true handler-started)
+            (let ((active (effect-pipeline-active-effects
+                           (kernel-effect-pipeline kernel)
+                           :plugin-id :effect-owner)))
+              (is (= 1 (length active)))
+              (is (eq :effect-owner (getf (first active) :plugin-id)))
+              (is (string= (scope-id scope) (getf (first active) :scope-id)))
+              (is (eq :running (getf (first active) :status))))
+            (plugin-manager-deactivate manager :effect-owner)
+            (is (eq :deactivating (plugin-state plugin)))
+            (let ((denied (submit-effect
+                           (kernel-effect-pipeline kernel)
+                           (make-effect :r3/lifecycle :context context))))
+              (is (eq :denied (effect-result-status denied)))
+              (is (string= "plugin-not-active"
+                           (effect-denied-reason (effect-result-condition denied))))
+              (is (eq :effect-owner
+                      (getf (effect-result-audit-record denied) :plugin-id))))
+            (is (= 1 calls))
+            (is (eq plugin
+                    (plugin-manager-stop manager :effect-owner :timeout 2)))
+            (is (eq :stopped (plugin-state plugin)))
+            (join-thread worker)
+            (is (eq :cancelled (effect-result-status worker-result)))
+            (is (= 0 (effect-pipeline-active-effect-count
+                      (kernel-effect-pipeline kernel))))
+            (let ((records (effect-pipeline-audit-records
+                            (kernel-effect-pipeline kernel))))
+              (is (= 2 (length records)))
+              (is (every (lambda (record)
+                           (eq :effect-owner (getf record :plugin-id)))
+                         records))
+              (is (member :cancelled
+                          (mapcar (lambda (record)
+                                    (getf record :status))
+                                  records))))))))))
+
+(test r1-effect-pipeline-drain-timeout-and-kernel-stop-escalation
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((reports '())
+               (kernel (make-kernel
+                        :on-failure (lambda (report)
+                                      (push report reports))))
+               (pipeline (kernel-effect-pipeline kernel))
+               (started nil)
+               (release nil)
+               (conditions '())
+               (worker nil))
+          (effect-pipeline-register-handler
+           pipeline
+           (make-effect-handler
+            :r3/stubborn
+            (lambda (effect context)
+              (declare (ignore effect context))
+              (setf started t)
+              (loop until release do (sleep 0.005))
+              :done)))
+          (setf worker
+                (spawn-thread
+                 (lambda ()
+                   (submit-effect
+                    pipeline
+                    (make-effect :r3/stubborn
+                                 :context (kernel-context kernel))))))
+          (loop repeat 200 until (and started
+                                     (= 1 (effect-pipeline-active-effect-count
+                                           pipeline)))
+                do (sleep 0.005))
+          (is-true started)
+          (handler-case
+              (progn
+                (kernel-stop kernel :timeout 0.03)
+                (fail "Expected KERNEL-STOP-ERROR."))
+            (kernel-stop-error (condition)
+              (setf conditions (kernel-stop-error-errors condition))))
+          (is (some (lambda (condition)
+                      (typep condition 'effect-drain-timeout))
+                    conditions))
+          (is (eq :stopped (kernel-state kernel)))
+          (is (= 1 (length reports)))
+          (let ((report (first reports)))
+            (is (eq :kernel-stop (getf report :operation)))
+            (is (string= "shutdown-errors" (getf report :reason)))
+            (is (eq kernel
+                    (kernel-failure-kernel (getf report :condition)))))
+          (is (= 1 (length (kernel-failures kernel))))
+          (setf release t)
+          (join-thread worker)
+          (loop repeat 200
+                until (zerop (effect-pipeline-active-effect-count pipeline))
+                do (sleep 0.005))
+          (is (zerop (effect-pipeline-active-effect-count pipeline))))))))

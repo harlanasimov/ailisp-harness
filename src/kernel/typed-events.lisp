@@ -1,5 +1,7 @@
 (in-package #:ailh-kernel)
 
+(declaim (ftype (function (t t &rest t) t) kernel-authorize))
+
 (defparameter +event-dispatch-modes+ '(:emit :cascade :parallel :serial :bail :async)
   "Closed set of typed event dispatch modes.
 
@@ -358,6 +360,9 @@ EVENT-CONTEXT-WAIT after cancellation to join and merge the terminated tasks."
    (authorizer :initarg :authorize
                :initform nil
                :reader event-bus-authorizer)
+   (kernel :initarg :kernel
+           :initform nil
+           :accessor %event-bus-kernel)
    (next-sequence :initform 0
                   :accessor %event-bus-next-sequence))
   (:documentation "Typed event listener bus dispatching against an EVENT-CONTRACT-REGISTRY.
@@ -395,6 +400,15 @@ with a plist (:OPERATION :PUBLISH/:SUBSCRIBE :EVENT-TYPE :EVENT :SCOPE :OWNER)."
                :operation operation
                :reason (or reason
                            "Event bus authorizer denied the operation.")))))
+  (let ((kernel (%event-bus-kernel registry)))
+    (when kernel
+      (kernel-authorize kernel operation
+                        :event-type type
+                        :event event
+                        :scope scope
+                        :owner owner
+                        :reason reason
+                        :event-bus registry)))
   t)
 
 (defun %normalize-event-filter (filter)

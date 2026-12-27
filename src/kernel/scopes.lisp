@@ -1,5 +1,7 @@
 (in-package #:ailh-kernel)
 
+(declaim (ftype (function (t t &rest t) t) kernel-authorize))
+
 (defun %valid-scope-name-p (name)
   (or (and name (symbolp name))
       (and (stringp name) (plusp (length name)))
@@ -261,9 +263,30 @@ contract registry overlays are also isolated."
           (append (%scope-resources scope) (list resource))))
   resource)
 
+(defun %scope-governance-kernel (scope)
+  (or *current-kernel*
+      (let ((context (scope-context scope)))
+        (and context
+             (let ((registry (context-service-registry context)))
+               (and registry (%service-registry-kernel registry)))))))
+
+(defun %scope-authorize (scope operation &rest details)
+  (let ((kernel (%scope-governance-kernel scope)))
+    (when kernel
+      (apply #'kernel-authorize kernel operation
+             :scope scope
+             :scope-id (scope-id scope)
+             details)))
+  t)
+
 (defun scope-add-resource (scope resource)
   "Attach RESOURCE to SCOPE for disposal and return RESOURCE."
   (check-type resource scope-resource)
+  (%scope-authorize scope :scope/resource-add
+                    :resource resource
+                    :resource-id (scope-resource-id resource)
+                    :description (scope-resource-description resource)
+                    :owner (scope-resource-owner resource))
   (with-lock ((%scope-lock scope))
     (when (%scope-disposed-p scope)
       (error 'scope-disposed :scope scope :operation 'scope-add-resource))
@@ -385,6 +408,12 @@ active, the returned resource is also owned by that owner."
       (error 'invalid-scope
              :reason (format nil "Scope contribution owner must be NIL, a non-nil symbol, or a non-empty string, got ~S."
                              owner))))
+  (%scope-authorize scope :scope/register
+                    :namespace namespace
+                    :id id
+                    :value value
+                    :owner owner
+                    :replace replace)
   (let ((key (scope-entry-key namespace id))
         (token (list :scope-token))
         (resource nil))

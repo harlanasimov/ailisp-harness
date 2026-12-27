@@ -962,3 +962,32 @@
         (when runtime
           (ailh-kernel:with-cleanup-errors-ignored
             (runtime-close runtime)))))))
+
+(test m24-plugin-reload-enforces-kernel-governance-before-load
+  (m24-with-temp-dir (directory)
+    (let* ((data-home (merge-pathnames "data/" directory))
+           (store-dir (merge-pathnames "ailisp-harness/plugins/" data-home))
+           (store (make-plugin-store :directory store-dir))
+           (hello-dir (m24-hello-plugin-directory))
+           (denied-operation nil)
+           (kernel (make-kernel
+                    :authorize
+                    (lambda (request)
+                      (if (eq (getf request :operation) denied-operation)
+                          (values nil "management governance denied")
+                          t)))))
+      (plugin-install store hello-dir)
+      (setf denied-operation :plugin/load)
+      (handler-case
+          (progn
+            (plugin-reload store :hello :kernel kernel)
+            (fail "Expected KERNEL-GOVERNANCE-DENIED."))
+        (kernel-governance-denied (condition)
+          (is (eq :plugin/load (kernel-governance-denied-operation condition)))
+          (is (eq :hello (kernel-governance-denied-plugin-id condition)))
+          (is (null (kernel-find-plugin kernel :hello)))))
+      (setf denied-operation nil)
+      (let ((result (plugin-reload store :hello :kernel kernel)))
+        (is (getf result :reloaded-p))
+        (is (eq :registered (getf result :status))))
+      (ignore-errors (kernel-stop kernel)))))

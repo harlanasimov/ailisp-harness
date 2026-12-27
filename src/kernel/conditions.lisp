@@ -63,6 +63,25 @@
                      (unknown-plugin-id condition))))
   (:documentation "Signaled when a kernel operation references an unregistered plugin id."))
 
+(define-condition kernel-governance-denied (kernel-error)
+  ((operation :initarg :operation
+              :reader kernel-governance-denied-operation)
+   (plugin-id :initarg :plugin-id
+              :initform nil
+              :reader kernel-governance-denied-plugin-id)
+   (reason :initarg :reason
+           :initform nil
+           :reader kernel-governance-denied-reason)
+   (request :initarg :request
+            :initform nil
+            :reader kernel-governance-denied-request))
+  (:report (lambda (condition stream)
+             (format stream "Kernel governance denied operation ~S~@[ for plugin ~S~]~@[ (~A)~]."
+                     (kernel-governance-denied-operation condition)
+                     (kernel-governance-denied-plugin-id condition)
+                     (kernel-governance-denied-reason condition))))
+  (:documentation "Signaled when a configured Kernel governance hook denies an operation."))
+
 (define-condition kernel-stop-error (kernel-error)
   ((errors :initarg :errors
            :reader kernel-stop-error-errors))
@@ -71,6 +90,27 @@
                      (length (kernel-stop-error-errors condition))
                      (kernel-stop-error-errors condition))))
   (:documentation "Signaled after all stop attempts finish when one or more plugins fail to stop."))
+
+(define-condition kernel-failure (kernel-error)
+  ((kernel :initarg :kernel
+           :reader kernel-failure-kernel)
+   (operation :initarg :operation
+              :reader kernel-failure-operation)
+   (reason :initarg :reason
+           :initform nil
+           :reader kernel-failure-reason)
+   (cause :initarg :cause
+          :initform nil
+          :reader kernel-failure-cause))
+  (:report (lambda (condition stream)
+             (format stream "Kernel fatal inconsistency during ~S~@[ (~A)~]~@[: ~A~]."
+                     (kernel-failure-operation condition)
+                     (kernel-failure-reason condition)
+                     (kernel-failure-cause condition))))
+  (:documentation "Structured fatal Kernel consistency failure reported to the host.
+
+The Kernel records the failure and notifies its host callback; host/runtime
+orchestration remains responsible for shutdown."))
 
 (define-condition invalid-version-string (harness-error)
   ((version :initarg :version
@@ -535,6 +575,23 @@
                           (effect-id (effect-cancelled-effect condition)))
                      (effect-cancelled-reason condition))))
   (:documentation "Signaled when an Effect observes cancellation."))
+
+(define-condition effect-drain-timeout (kernel-v2-error)
+  ((plugin-id :initarg :plugin-id
+              :initform nil
+              :reader effect-drain-timeout-plugin-id)
+   (remaining-effects :initarg :remaining-effects
+                      :initform 0
+                      :reader effect-drain-timeout-remaining-effects)
+   (timeout-seconds :initarg :timeout-seconds
+                    :initform nil
+                    :reader effect-drain-timeout-timeout-seconds))
+  (:report (lambda (condition stream)
+             (format stream "Effect drain~@[ for plugin ~S~] timed out after ~A second~:P with ~D active effect~:P remaining."
+                     (effect-drain-timeout-plugin-id condition)
+                     (effect-drain-timeout-timeout-seconds condition)
+                     (effect-drain-timeout-remaining-effects condition))))
+  (:documentation "Signaled when active Effects do not drain within the shutdown timeout."))
 
 (define-condition fiber-error (kernel-v2-error)
   ()

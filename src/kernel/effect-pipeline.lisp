@@ -1,5 +1,7 @@
 (in-package #:ailh-kernel)
 
+(declaim (ftype (function (t t) t) kernel-find-plugin))
+
 (defparameter +effect-type-service-call+ :service/call
   "Reserved Effect type for service invocation handler contracts.")
 
@@ -291,13 +293,36 @@ execution requirements, result/error semantics, and resource ownership."
                    :resource-ownership resource-ownership
                    :function fn)))
 
+(defvar *current-effect-cancellation-token* nil
+  "Execution cancellation token bound while an Effect handler runs.")
+
+(defun current-effect-cancellation-token ()
+  "Return the active Effect execution cancellation token, or NIL."
+  *current-effect-cancellation-token*)
+
+(defstruct (effect-execution (:constructor %make-effect-execution))
+  effect
+  handler
+  context
+  scope
+  plugin-id
+  token
+  started-at)
+
 (defclass effect-pipeline ()
   ((handlers :initform (make-hash-table :test #'eq)
              :reader %effect-pipeline-handlers)
    (handler-resources :initform (make-hash-table :test #'eq)
                       :reader %effect-pipeline-handler-resources)
+   (active-effects :initform (make-hash-table :test #'equal)
+                   :reader %effect-pipeline-active-table)
+   (active-order :initform '()
+                 :accessor %effect-pipeline-active-order)
    (lock :initform (make-lock :name "effect-pipeline")
          :reader %effect-pipeline-lock)
+   (kernel :initarg :kernel
+           :initform nil
+           :accessor %effect-pipeline-kernel)
    (policy-checker :initarg :policy-checker
                    :initform nil
                    :reader effect-pipeline-policy-checker)
@@ -311,15 +336,171 @@ execution requirements, result/error semantics, and resource ownership."
                   :accessor %effect-pipeline-audit-records))
   (:documentation "Controlled execution pipeline for declarative Effects."))
 
-(defun make-effect-pipeline (&key policy-checker authorization-checker audit-sink)
-  "Create an EFFECT-PIPELINE with optional policy, authorization, and audit hooks."
+(defun make-effect-pipeline (&key policy-checker authorization-checker audit-sink kernel)
+  "Create an EFFECT-PIPELINE with optional policy, authorization, and audit hooks.
+
+KERNEL, when supplied, binds lifecycle ownership checks to that Kernel."
   (dolist (checker (list policy-checker authorization-checker))
     (when checker (check-type checker function)))
   (when audit-sink (check-type audit-sink function))
   (make-instance 'effect-pipeline
                  :policy-checker policy-checker
                  :authorization-checker authorization-checker
-                 :audit-sink audit-sink))
+                 :audit-sink audit-sink
+                 :kernel kernel))
+
+(defun %effect-scope-plugin-id (scope)
+  (loop for current = scope then (scope-parent current)
+        while current
+        for name = (scope-name current)
+        when (and (consp name)
+                  (eq (first name) :plugin)
+                  (second name))
+          return (second name)))
+
+(defun %effect-owner-plugin-id (context scope)
+  (or (context-plugin-id context)
+      (and scope (%effect-scope-plugin-id scope))
+      *current-plugin-id*))
+
+(defun %effect-plugin-lifecycle-denial (pipeline plugin-id)
+  (let ((kernel (%effect-pipeline-kernel pipeline)))
+    (when (and kernel plugin-id)
+      (let ((plugin (kernel-find-plugin kernel plugin-id)))
+        (cond
+          ((null plugin) "unknown-plugin")
+          ((not (eq (plugin-state plugin) :activated)) "plugin-not-active"))))))
+
+(defun %effect-execution-matches-p (execution plugin-id scope)
+  (and (or (null plugin-id)
+           (eq plugin-id (effect-execution-plugin-id execution)))
+       (or (null scope)
+           (eq scope (effect-execution-scope execution)))))
+
+(defun %effect-execution-summary (execution)
+  (let* ((effect (effect-execution-effect execution))
+         (handler (effect-execution-handler execution))
+         (context (effect-execution-context execution))
+         (scope (effect-execution-scope execution)))
+    (list :effect-id (effect-id effect)
+          :effect-type (effect-type effect)
+          :plugin-id (effect-execution-plugin-id execution)
+          :scope-id (and scope (scope-id scope))
+          :context-id (and context (context-id context))
+          :handler-type (and handler (effect-handler-type handler))
+          :handler-id (and handler (effect-handler-id handler))
+          :token (effect-execution-token execution)
+          :status :running
+          :started-at (effect-execution-started-at execution))))
+
+(defun %effect-register-active (pipeline execution)
+  (let ((effect-id (effect-id (effect-execution-effect execution))))
+    (with-lock ((%effect-pipeline-lock pipeline))
+      (setf (gethash effect-id (%effect-pipeline-active-table pipeline))
+            execution)
+      (unless (member execution (%effect-pipeline-active-order pipeline)
+                      :test #'eq)
+        (setf (%effect-pipeline-active-order pipeline)
+              (append (%effect-pipeline-active-order pipeline)
+                      (list execution))))))
+  execution)
+
+(defun %effect-unregister-active (pipeline execution)
+  (let ((effect-id (effect-id (effect-execution-effect execution))))
+    (with-lock ((%effect-pipeline-lock pipeline))
+      (when (eq (gethash effect-id (%effect-pipeline-active-table pipeline))
+                execution)
+        (remhash effect-id (%effect-pipeline-active-table pipeline)))
+      (setf (%effect-pipeline-active-order pipeline)
+            (remove execution (%effect-pipeline-active-order pipeline)
+                    :test #'eq))))
+  execution)
+
+(defun %effect-active-executions (pipeline &key plugin-id scope)
+  (with-lock ((%effect-pipeline-lock pipeline))
+    (loop for execution in (%effect-pipeline-active-order pipeline)
+          when (%effect-execution-matches-p execution plugin-id scope)
+            collect execution)))
+
+(defun effect-pipeline-active-effects (pipeline &key plugin-id scope)
+  "Return detached summaries of in-flight Effects in PIPELINE.
+
+PLUGIN-ID and SCOPE optionally restrict the result."
+  (check-type pipeline effect-pipeline)
+  (mapcar #'%effect-execution-summary
+          (%effect-active-executions pipeline
+                                     :plugin-id plugin-id
+                                     :scope scope)))
+
+(defun effect-pipeline-active-effect-count (pipeline &key plugin-id scope)
+  "Return the number of in-flight Effects in PIPELINE."
+  (length (%effect-active-executions pipeline
+                                     :plugin-id plugin-id
+                                     :scope scope)))
+
+(defun effect-pipeline-cancel (pipeline &key plugin-id scope effect-id reason)
+  "Request cancellation of matching in-flight Effects and return the count.
+
+PLUGIN-ID, SCOPE, and EFFECT-ID optionally restrict matching Effects."
+  (check-type pipeline effect-pipeline)
+  (when (and reason (not (stringp reason)))
+    (error 'invalid-effect
+           :reason (format nil "Effect cancellation reason must be a string, got ~S."
+                           reason)))
+  (let ((executions
+          (remove-if-not
+           (lambda (execution)
+             (or (null effect-id)
+                 (equal effect-id
+                        (effect-id (effect-execution-effect execution)))))
+           (%effect-active-executions pipeline
+                                      :plugin-id plugin-id
+                                      :scope scope)))
+        (reason (or reason "Effect was cancelled.")))
+    (dolist (execution executions)
+      (ailh-platform:cancel-cancellation-token
+       (effect-execution-token execution) reason))
+    (length executions)))
+
+(defun %validate-effect-drain-timeout (timeout)
+  (unless (or (null timeout)
+              (and (realp timeout) (>= timeout 0)))
+    (error 'invalid-effect
+           :reason (format nil
+                           "Effect drain timeout must be NIL or a non-negative real, got ~S."
+                           timeout)))
+  timeout)
+
+(defun effect-pipeline-drain (pipeline &key plugin-id scope timeout (cancel t))
+  "Wait for matching in-flight Effects to finish within TIMEOUT.
+
+When CANCEL is true, matching execution tokens are cancelled before waiting.
+Returns (VALUES DRAINED-P REMAINING-SUMMARIES)."
+  (check-type pipeline effect-pipeline)
+  (%validate-effect-drain-timeout timeout)
+  (when cancel
+    (effect-pipeline-cancel pipeline
+                            :plugin-id plugin-id
+                            :scope scope
+                            :reason "Effect pipeline drain."))
+  (let ((deadline (and timeout
+                       (ailh-platform:make-platform-deadline timeout))))
+    (loop
+      (let ((remaining (effect-pipeline-active-effects
+                        pipeline :plugin-id plugin-id :scope scope)))
+        (cond
+          ((null remaining)
+           (return (values t nil)))
+          ((and deadline
+                (<= (ailh-platform:deadline-remaining deadline) 0))
+           (return (values nil remaining)))
+          (t
+           (ailh-platform:platform-sleep
+            (if deadline
+                (min 0.005
+                     (max 0.001
+                          (ailh-platform:deadline-remaining deadline)))
+                0.005))))))))
 
 (defun %remove-effect-handler (pipeline type handler)
   (check-type pipeline effect-pipeline)
@@ -496,7 +677,7 @@ object does not remove a different handler registered for the same type."
 (defun %effect-deadline-expired-p (deadline)
   (and deadline (ailh-platform:deadline-expired-p deadline)))
 
-(defun %effect-audit-record (effect context scope handler status condition reason
+(defun %effect-audit-record (effect context scope handler plugin-id status condition reason
                              started-at finished-at)
   (list :effect-id (effect-id effect)
         :effect-type (effect-type effect)
@@ -509,7 +690,7 @@ object does not remove a different handler registered for the same type."
         :context-id (context-id context)
         :runtime-id (context-runtime-id context)
         :execution-id (context-execution-id context)
-        :plugin-id (context-plugin-id context)
+        :plugin-id (or plugin-id (context-plugin-id context))
         :trace-id (context-trace-id context)
         :correlation-id (context-correlation-id context)
         :scope-id (and scope (scope-id scope))
@@ -517,10 +698,10 @@ object does not remove a different handler registered for the same type."
         :started-at started-at
         :finished-at finished-at))
 
-(defun %record-effect-result (pipeline effect context scope handler status
+(defun %record-effect-result (pipeline effect context scope handler plugin-id status
                               &key value condition reason started-at)
   (let* ((finished-at (ailh-platform:platform-universal-time))
-         (audit-record (%effect-audit-record effect context scope handler status
+         (audit-record (%effect-audit-record effect context scope handler plugin-id status
                                             condition reason started-at finished-at))
          (result (make-instance 'effect-result
                                 :effect effect
@@ -545,10 +726,12 @@ object does not remove a different handler registered for the same type."
 
 The controlled pipeline resolves Context from the explicit argument, Effect,
 current Context/Fiber/Kernel, or a fresh Context; inherits the active Scope when
-the Effect does not declare one; rejects disposed Context/Scope and cancelled or
-expired work; evaluates policy/authorization hooks; resolves a scope-owned
-handler; executes it with CURRENT-CONTEXT bound; and records an audit/trace
-record for every outcome. Construction alone never executes the Effect."
+the Effect does not declare one; rejects disposed Context/Scope, inactive
+owning plugins, and cancelled or expired work; evaluates policy/authorization
+hooks; resolves a scope-owned handler; tracks the Effect as in-flight while
+executing it with CURRENT-CONTEXT and CURRENT-EFFECT-CANCELLATION-TOKEN bound;
+and records an audit/trace record with the Effect's owner and final status.
+Construction alone never executes the Effect."
   (check-type pipeline effect-pipeline)
   (check-type effect effect)
   (let* ((effective-context
@@ -561,13 +744,18 @@ record for every outcome. Construction alone never executes the Effect."
          (effective-scope
            (or (effect-scope effect)
                (context-active-scope effective-context)))
+         (effective-plugin-id
+           (%effect-owner-plugin-id effective-context effective-scope))
+         (plugin-denial
+           (%effect-plugin-lifecycle-denial pipeline effective-plugin-id))
          (token (or (effect-cancellation-token effect)
                     (context-cancellation-token effective-context)))
          (deadline (%effect-deadline (effect-deadline effect)))
          (started-at (ailh-platform:platform-universal-time)))
     (flet ((finish (status &key value condition reason handler)
              (%record-effect-result
-              pipeline effect effective-context effective-scope handler status
+              pipeline effect effective-context effective-scope handler
+              effective-plugin-id status
               :value value :condition condition :reason reason
               :started-at started-at)))
       (cond
@@ -583,6 +771,12 @@ record for every outcome. Construction alone never executes the Effect."
                                             :effect effect
                                             :reason "scope-disposed")
                  :reason "scope-disposed"))
+        ((not (null plugin-denial))
+         (finish :denied
+                 :condition (make-condition 'effect-denied
+                                            :effect effect
+                                            :reason plugin-denial)
+                 :reason plugin-denial))
         ((and token (ailh-platform:cancellation-token-cancelled-p token))
          (finish :cancelled
                  :condition (make-condition
@@ -618,64 +812,103 @@ record for every outcome. Construction alone never executes the Effect."
                                                'unknown-effect-handler
                                                :effect-type (effect-type effect))
                                    :reason "no-handler")
-                           (handler-case
-                               (let* ((invoke
-                                        (lambda ()
-                                          (let ((*current-context* effective-context))
-                                            (effect-handler-execute
-                                             handler effect effective-context))))
-                                      (value
-                                        (if deadline
-                                            (let ((remaining
-                                                    (ailh-platform:deadline-remaining deadline)))
-                                              (if (<= remaining 0)
-                                                  (error (make-condition
-                                                          'effect-timeout
-                                                          :effect effect
-                                                          :seconds 0))
-                                                  (ailh-platform:call-with-platform-timeout
-                                                   remaining invoke)))
-                                            (funcall invoke))))
-                                 (cond
-                                   ((and token
-                                         (ailh-platform:cancellation-token-cancelled-p token))
-                                    (finish :cancelled
-                                            :condition (make-condition
-                                                        'effect-cancelled
-                                                        :effect effect
-                                                        :reason
-                                                        (ailh-platform:cancellation-token-reason
-                                                         token))
-                                            :reason "cancelled"
-                                            :handler handler))
-                                   ((%effect-deadline-expired-p deadline)
-                                    (finish :timed-out
-                                            :condition (make-condition
-                                                        'effect-timeout
-                                                        :effect effect :seconds 0)
-                                            :reason "deadline-expired"
-                                            :handler handler))
-                                   (t
-                                    (finish :succeeded
-                                            :value value
-                                            :handler handler))))
-                             (ailh-platform:platform-cancelled (condition)
-                               (finish :cancelled
-                                       :condition condition
-                                       :reason "cancelled"
-                                       :handler handler))
-                             (ailh-platform:platform-timeout (condition)
-                               (finish :timed-out
-                                       :condition (make-condition
-                                                   'effect-timeout
-                                                   :effect effect
-                                                   :seconds
-                                                   (ailh-platform:platform-timeout-seconds
-                                                    condition))
-                                       :reason "deadline-expired"
-                                       :handler handler))
-                             (error (condition)
-                               (finish :failed
-                                       :condition condition
-                                       :reason "handler-failed"
-                                       :handler handler))))))))))))))
+                           (let* ((execution-token
+                                    (ailh-platform:make-cancellation-token
+                                     :parent token))
+                                  (execution
+                                    (%make-effect-execution
+                                     :effect effect
+                                     :handler handler
+                                     :context effective-context
+                                     :scope effective-scope
+                                     :plugin-id effective-plugin-id
+                                     :token execution-token
+                                     :started-at started-at)))
+                             (unwind-protect
+                                  (progn
+                                    (%effect-register-active pipeline execution)
+                                    (handler-case
+                                        (let* ((invoke
+                                                 (lambda ()
+                                                   (let ((*current-context*
+                                                           effective-context)
+                                                         (*current-effect-cancellation-token*
+                                                           execution-token))
+                                                     (effect-handler-execute
+                                                      handler effect
+                                                      effective-context))))
+                                               (value
+                                                 (if deadline
+                                                     (let ((remaining
+                                                             (ailh-platform:deadline-remaining
+                                                              deadline)))
+                                                       (if (<= remaining 0)
+                                                           (error
+                                                            (make-condition
+                                                             'effect-timeout
+                                                             :effect effect
+                                                             :seconds 0))
+                                                           (ailh-platform:call-with-platform-timeout
+                                                            remaining invoke)))
+                                                     (funcall invoke))))
+                                          (cond
+                                            ((ailh-platform:cancellation-token-cancelled-p
+                                              execution-token)
+                                             (finish :cancelled
+                                                     :condition
+                                                     (make-condition
+                                                      'effect-cancelled
+                                                      :effect effect
+                                                      :reason
+                                                      (ailh-platform:cancellation-token-reason
+                                                       execution-token))
+                                                     :reason "cancelled"
+                                                     :handler handler))
+                                            ((%effect-deadline-expired-p deadline)
+                                             (finish :timed-out
+                                                     :condition
+                                                     (make-condition
+                                                      'effect-timeout
+                                                      :effect effect :seconds 0)
+                                                     :reason "deadline-expired"
+                                                     :handler handler))
+                                            (t
+                                             (finish :succeeded
+                                                     :value value
+                                                     :handler handler))))
+                                      (ailh-platform:platform-cancelled
+                                          (condition)
+                                        (finish :cancelled
+                                                :condition condition
+                                                :reason "cancelled"
+                                                :handler handler))
+                                      (ailh-platform:platform-timeout
+                                          (condition)
+                                        (finish :timed-out
+                                                :condition
+                                                (make-condition
+                                                 'effect-timeout
+                                                 :effect effect
+                                                 :seconds
+                                                 (ailh-platform:platform-timeout-seconds
+                                                  condition))
+                                                :reason "deadline-expired"
+                                                :handler handler))
+                                      (error (condition)
+                                        (if (ailh-platform:cancellation-token-cancelled-p
+                                             execution-token)
+                                            (finish :cancelled
+                                                    :condition
+                                                    (make-condition
+                                                     'effect-cancelled
+                                                     :effect effect
+                                                     :reason
+                                                     (ailh-platform:cancellation-token-reason
+                                                      execution-token))
+                                                    :reason "cancelled"
+                                                    :handler handler)
+                                            (finish :failed
+                                                    :condition condition
+                                                    :reason "handler-failed"
+                                                    :handler handler)))))
+                                (%effect-unregister-active pipeline execution))))))))))))))

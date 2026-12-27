@@ -353,7 +353,9 @@
                 #:event-authorization-denied-operation #:event-authorization-denied-reason
                 #:event-contract #:event-contract-registry #:event-contract-registry-p #:make-event-contract-registry #:default-event-contract-registry #:register-event-contract #:find-event-contract #:event-contract-registry-types #:event-contract-registry-count #:context-bind-event-contract-registry #:context-event-contract-registry #:ensure-context-event-contract-registry #:scope-event-contract-registry #:kernel-event-contract-registry
                 #:kernel-config #:kernel-service-registry #:kernel-event-bus #:kernel-effective-config #:kernel-plugin-scope #:kernel-root-scope #:kernel-transactions #:plugin-register-resource
-                #:kernel-fiber-supervisor #:kernel-effect-pipeline
+                #:kernel-fiber-supervisor #:kernel-effect-pipeline #:kernel-governance-authorizer
+                #:kernel-authorize #:kernel-on-failure #:kernel-report-failure #:kernel-failures
+                #:kernel-clear-failures
                 #:fiber #:make-fiber #:fiber-id #:fiber-name #:fiber-parent #:fiber-children #:fiber-supervisor #:fiber-context #:fiber-scope #:fiber-resource-owner
                 #:fiber-cancellation-token #:fiber-metadata #:fiber-status #:fiber-start #:fiber-join #:fiber-cancel #:fiber-result #:fiber-condition
                 #:fiber-running-p #:fiber-completed-p #:fiber-failed-p #:fiber-cancelled-p #:fiber-execution-metadata #:current-fiber
@@ -372,9 +374,17 @@
                 #:effect-pipeline-audit-records #:effect-pipeline-check-policy #:effect-pipeline-check-authorization
                 #:effect-result #:effect-result-effect #:effect-result-status #:effect-result-value #:effect-result-condition #:effect-result-handler
                 #:effect-result-context #:effect-result-audit-record #:effect-result-succeeded-p #:submit-effect
+                #:current-effect-cancellation-token #:effect-pipeline-active-effects
+                #:effect-pipeline-active-effect-count #:effect-pipeline-cancel
+                #:effect-pipeline-drain
                 #:plugin-contribute #:plugin-contribution-validation-error #:plugin-provide-service #:plugin-listen-event #:service-handle-p #:service-handle-service-id #:service-handle-contract-version #:service-handle-required-p #:service-handle-owner-plugin-id #:service-handle-available-p #:service-handle-provider-id #:service-handle-resolve #:service-handle-report #:plugin-service-handles #:plugin-service-handle #:current-plugin-service-handle #:plugin-resolve-service #:plugin-transaction-operation #:plugin-transaction-plugin-id #:plugin-transaction-status
                 #:plugin-transaction-condition #:plugin-transaction-rollback-errors #:plugin-transaction-owned-resources #:kernel-plugin-owned-resources #:invalid-context-metadata #:invalid-context-metadata-field #:invalid-context-metadata-value #:context-disposed #:context-disposed-context #:context-disposed-operation #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace #:invalid-plugin-contribution-id #:invalid-plugin-contribution-reason #:invalid-kernel-state #:duplicate-plugin
-                #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors #:plugin-error-plugin #:plugin-dependency-error
+                #:unknown-plugin #:kernel-stop-error #:kernel-stop-error-errors
+                #:kernel-governance-denied #:kernel-governance-denied-operation
+                #:kernel-governance-denied-plugin-id #:kernel-governance-denied-reason
+                #:kernel-governance-denied-request #:kernel-failure #:kernel-failure-kernel
+                #:kernel-failure-operation #:kernel-failure-reason #:kernel-failure-cause
+                #:plugin-error-plugin #:plugin-dependency-error
                 #:plugin-dependency-error-dependency #:plugin-dependency-error-dependencies #:plugin-dependency-not-started #:plugin-dependency-not-started-dependencies #:plugin-dependency-cycle #:plugin-dependency-cycle-plugin-ids
                 #:plugin-has-dependents #:plugin-has-dependents-dependent-ids #:plugin-service-conflict #:plugin-service-conflict-service-id #:plugin-service-conflict-provider-ids #:plugin-service-conflict-reason #:plugin-service-cycle #:plugin-service-cycle-plugin-ids #:plugin-service-cycle-service-ids #:plugin-service-rebind-error #:plugin-service-rebind-error-service-ids #:plugin-service-rebind-error-consumer-ids #:plugin-service-rebind-error-reason #:plugin-id-mismatch #:plugin-id-mismatch-expected-id #:plugin-version-mismatch #:plugin-version-mismatch-dependency
                 #:plugin-version-mismatch-actual-version #:plugin-version-mismatch-min-version #:plugin-version-mismatch-max-version #:invalid-plugin-configuration #:invalid-plugin-configuration-reason #:unknown-plugin-config-key #:unknown-plugin-config-key-key
@@ -384,7 +394,10 @@
                 #:effect-error #:effect-handler-conflict #:effect-handler-conflict-effect-type #:effect-handler-conflict-existing-handler #:effect-handler-conflict-handler
                 #:unknown-effect-handler #:unknown-effect-handler-type #:effect-denied #:effect-denied-effect #:effect-denied-reason
                 #:effect-unauthorized #:effect-unauthorized-effect #:effect-unauthorized-reason #:effect-timeout #:effect-timeout-effect #:effect-timeout-seconds
-                #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason #:fiber-error #:invalid-fiber #:invalid-fiber-reason
+                #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason
+                #:effect-drain-timeout #:effect-drain-timeout-plugin-id
+                #:effect-drain-timeout-remaining-effects #:effect-drain-timeout-timeout-seconds
+                #:fiber-error #:invalid-fiber #:invalid-fiber-reason
                 #:fiber-cancelled #:fiber-cancelled-fiber #:fiber-cancelled-reason
                 #:invalid-scope #:scope-disposed #:duplicate-scope-contribution #:missing-scope-contribution #:scope-disposal-error #:scope-disposal-error-scope
                 #:scope-disposal-error-errors #:scope-cleanup-timeout #:scope-cleanup-timeout-scope #:scope-cleanup-timeout-operation #:scope-cleanup-timeout-timeout-seconds

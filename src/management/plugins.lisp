@@ -708,7 +708,9 @@ the built-in catalog and STORE are reported as diagnostics."
   (let* ((descriptor (%ensure-plugin-descriptor store id))
          (catalog (make-plugin-catalog :descriptors (list descriptor)))
          (plugin-id (plugin-descriptor-id descriptor))
-         (new-plugin (catalog-load-plugin catalog plugin-id :initargs initargs))
+         (new-plugin (catalog-load-plugin catalog plugin-id
+                                          :initargs initargs
+                                          :governance-kernel kernel))
          (registered-p (and kernel (kernel-find-plugin kernel plugin-id))))
     (cond
       ((null kernel)
@@ -780,7 +782,8 @@ the built-in catalog and STORE are reported as diagnostics."
     (let ((kernel-result nil))
       (when (and kernel (kernel-find-plugin kernel id))
         (let* ((catalog (make-plugin-catalog :descriptors (list new-descriptor)))
-               (new-plugin (catalog-load-plugin catalog id)))
+               (new-plugin (catalog-load-plugin catalog id
+                                                :governance-kernel kernel)))
           (setf kernel-result
                 (kernel-upgrade-plugin kernel id new-plugin
                                        :from-version old-version))))

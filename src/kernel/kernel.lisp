@@ -47,11 +47,22 @@
                      :reader kernel-fiber-supervisor)
    (effect-pipeline :initarg :effect-pipeline
                     :reader kernel-effect-pipeline)
+   (governance-authorizer :initarg :authorize
+                          :initform nil
+                          :reader kernel-governance-authorizer)
+   (on-failure :initarg :on-failure
+               :initform nil
+               :reader kernel-on-failure)
+   (failures :initform '()
+             :accessor %kernel-failures)
+   (operation-lock :initform (make-lock :name "kernel-operations")
+                   :reader %kernel-operation-lock)
    (plugin-manager :initarg :plugin-manager
                    :accessor kernel-plugin-manager))
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
-(defun make-kernel (&key context observers config event-contract-registry)
+(defun make-kernel (&key context observers config event-contract-registry
+                          (authorize nil) (on-failure nil))
   "Create and return a kernel in state :CREATED.
 
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
@@ -61,9 +72,14 @@ source instead of replacing the binding. OBSERVERS is an optional list of
 lifecycle observers invoked in order. CONFIG is NIL or an object implementing
 the minimal kernel configuration protocol (KERNEL-CONFIGURATION-P); schema,
 layer, and effective configuration resolution belong to AILH-CONFIG and are
-provided by the composition root."
+provided by the composition root. AUTHORIZE is an optional governance hook
+predicate receiving a request plist and defaulting to allow-all. ON-FAILURE is
+an optional host callback invoked with a report plist when a fatal Kernel
+inconsistency is recorded; the host remains responsible for Runtime shutdown."
   (check-type context (or null context))
   (check-type observers list)
+  (check-type authorize (or null function))
+  (check-type on-failure (or null function))
   (unless (or (null config) (kernel-configuration-p config))
     (error 'invalid-kernel-configuration
            :configuration config
@@ -89,6 +105,8 @@ provided by the composition root."
                           :event-bus (make-event-bus
                                       :contract-registry contract-registry)
                           :config config
+                          :authorize authorize
+                          :on-failure on-failure
                           :fiber-supervisor
                           (make-fiber-supervisor
                            :id (%next-object-id "kernel-fiber-supervisor"))
@@ -99,6 +117,8 @@ provided by the composition root."
     (context-bind-service-registry context service-registry)
     (context-bind-event-contract-registry context contract-registry)
     (setf (%service-registry-kernel service-registry) kernel)
+    (setf (%effect-pipeline-kernel (kernel-effect-pipeline kernel)) kernel
+          (%event-bus-kernel (kernel-event-bus kernel)) kernel)
     (setf (kernel-plugin-manager kernel)
           (make-plugin-manager :kernel kernel))
     (%service-registry-add-listener
@@ -106,6 +126,30 @@ provided by the composition root."
      (lambda (change)
        (%handle-service-registry-change kernel change)))
     kernel))
+
+(defvar *held-kernel-operation-locks* nil
+  "Dynamic list of (KERNEL) entries whose operation lock the current call chain holds.")
+
+(defun %kernel-operation-lock-held-p (kernel)
+  (member kernel *held-kernel-operation-locks* :test #'eq))
+
+(defun %call-with-kernel-operation-lock (kernel function)
+  (if (%kernel-operation-lock-held-p kernel)
+      (funcall function)
+      (with-lock ((%kernel-operation-lock kernel))
+        (let ((*held-kernel-operation-locks*
+                (cons kernel *held-kernel-operation-locks*)))
+          (funcall function)))))
+
+(defmacro %with-kernel-operation-lock ((kernel) &body body)
+  (let ((kernel-var (gensym "KERNEL")))
+    `(let ((,kernel-var ,kernel))
+       (%call-with-kernel-operation-lock
+        ,kernel-var (lambda () ,@body)))))
+
+(declaim (ftype (function (t t &rest t) t) kernel-authorize))
+(declaim (ftype (function (&rest t) t) kernel-failures
+                kernel-clear-failures kernel-report-failure))
 
 (defun kernel-root-scope (kernel)
   "Return KERNEL's root SCOPE."
@@ -235,7 +279,8 @@ Registration requires PLUGIN in state :DISCOVERED and KERNEL in state
 :REGISTERED until activated explicitly with the plugin manager."
   (check-type kernel kernel)
   (check-type plugin plugin)
-  (plugin-manager-register (kernel-plugin-manager kernel) plugin)
+  (%with-kernel-operation-lock (kernel)
+    (plugin-manager-register (kernel-plugin-manager kernel) plugin))
   plugin)
 
 (defun %missing-required-dependencies (kernel plugin)
@@ -668,7 +713,10 @@ dependencies and services become available are initialized and activated."
                                   "Plugin ~S could not stop after losing required services: ~A"
                                   (plugin-id plugin) condition)
                           :data (list :plugin-id (plugin-id plugin)
-                                      :condition condition))))
+                                      :condition condition))
+                         (kernel-report-failure
+                          kernel :kernel/service-reconcile condition
+                          :reason "required-service-stop-failed")))
                      (when (%sync-plugin-optional-degraded-state kernel plugin)
                        (setf changed t))))))
            (dolist (plugin (copy-list (%kernel-plugins kernel)))
@@ -734,7 +782,7 @@ after scope cleanup; active plugins are stopped best-effort."
              (%dispose-plugin-scope-after-failed-stop kernel plugin))))))
     (nreverse errors)))
 
-(defun kernel-start (kernel)
+(defun %kernel-start-locked (kernel)
   "Resolve, initialize, and activate all eligible registered plugins.
 
 Return KERNEL on success. Plugins whose required services are unavailable are
@@ -820,15 +868,28 @@ the original condition."
       (error (condition)
         (setf (%kernel-start-order kernel) '())
         (setf (%kernel-service-reconcile-pending-p kernel) nil)
-        (%rollback-started-plugins kernel attempted)
-        (%restore-context context start-context-snapshot)
-        (setf (kernel-state kernel) :stopped)
-        (diagnostics-emit context
-                          :error
-                          (format nil "Kernel start failed and was rolled back: ~A"
-                                  condition)
-                          :data (list :condition condition))
+        (let ((rollback-errors (%rollback-started-plugins kernel attempted)))
+          (%restore-context context start-context-snapshot)
+          (setf (kernel-state kernel) :stopped)
+          (diagnostics-emit context
+                            :error
+                            (format nil "Kernel start failed and was rolled back: ~A"
+                                    condition)
+                            :data (list :condition condition
+                                        :rollback-errors rollback-errors))
+          (when rollback-errors
+            (kernel-report-failure kernel :kernel-start condition
+                                   :reason "startup-rollback-errors")))
         (error condition)))))
+
+(defun kernel-start (kernel)
+  "Resolve, initialize, and activate all eligible registered plugins.
+
+Serialized per Kernel. Return KERNEL on success; see %KERNEL-START-LOCKED for
+rollback and failure semantics."
+  (check-type kernel kernel)
+  (%with-kernel-operation-lock (kernel)
+    (%kernel-start-locked kernel)))
 
 (defun %validate-kernel-shutdown-timeout (timeout)
   (unless (or (null timeout)
@@ -841,17 +902,17 @@ the original condition."
                    timeout)))
   timeout)
 
-(defun kernel-stop (kernel &key (timeout +default-shutdown-timeout+))
+(defun %kernel-stop-locked (kernel timeout)
   "Stop all active plugins in reverse activation order and return KERNEL.
 
-FIBERS are cancelled and drained under the same bounded TIMEOUT as plugin
-shutdown and scope cleanup. TIMEOUT defaults to
+FIBERS and in-flight Effects are cancelled and drained under the same bounded
+TIMEOUT as plugin shutdown and scope cleanup. TIMEOUT defaults to
 +default-shutdown-timeout+; pass NIL explicitly for an unbounded wait.
 
-If any fiber drain or plugin stop fails, remaining cleanup is still attempted,
-KERNEL is put into state :STOPPED, and KERNEL-STOP-ERROR is signaled with
+If any fiber drain, Effect drain, or plugin stop fails, remaining cleanup is
+still attempted, KERNEL is put into state :STOPPED, a KERNEL-FAILURE is recorded
+and reported to the host callback, and KERNEL-STOP-ERROR is signaled with
 collected conditions."
-  (check-type kernel kernel)
   (%validate-kernel-shutdown-timeout timeout)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-stop)
   (let ((deadline (and timeout
@@ -889,16 +950,39 @@ collected conditions."
                  :timeout (if deadline
                               (ailh-platform:deadline-remaining deadline)
                               timeout))))))
+        (multiple-value-bind (drained-p remaining)
+            (effect-pipeline-drain
+             (kernel-effect-pipeline kernel)
+             :timeout (if deadline
+                          (ailh-platform:deadline-remaining deadline)
+                          timeout))
+          (unless drained-p
+            (push (make-condition 'effect-drain-timeout
+                                  :remaining-effects (length remaining)
+                                  :timeout-seconds timeout)
+                  errors)))
         (setf (kernel-state kernel) :stopped)
         (setf (%kernel-service-reconcile-pending-p kernel) nil)
         (if errors
-            (progn
+            (let ((stop-error (make-condition 'kernel-stop-error
+                                              :errors errors)))
               (diagnostics-emit (kernel-context kernel)
                                 :error
                                 (format nil "Kernel stopped with ~D shutdown error~:P."
                                         (length errors))
                                 :data (list :errors errors))
-              (error 'kernel-stop-error :errors errors))
+              (kernel-report-failure kernel :kernel-stop stop-error
+                                     :reason "shutdown-errors")
+              (error stop-error))
             (progn
               (diagnostics-emit (kernel-context kernel) :info "Kernel stopped.")
               kernel))))))
+
+(defun kernel-stop (kernel &key (timeout +default-shutdown-timeout+))
+  "Stop KERNEL under TIMEOUT, draining Fibers and Effects and stopping plugins.
+
+Serialized per Kernel; see %KERNEL-STOP-LOCKED for cleanup and failure
+semantics."
+  (check-type kernel kernel)
+  (%with-kernel-operation-lock (kernel)
+    (%kernel-stop-locked kernel timeout)))
