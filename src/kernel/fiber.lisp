@@ -32,7 +32,7 @@ failed fiber and must not control execution directly."
                  :on-failure on-failure))
 
 (defun fiber-supervisor-fibers (supervisor)
-  "Return FIBER-SUPERVISOR's registered fibers in registration order."
+  "Return FIBER-SUPERVISOR's active registered fibers in registration order."
   (check-type supervisor fiber-supervisor)
   (with-lock ((%fiber-supervisor-lock supervisor))
     (copy-list (%fiber-supervisor-fibers supervisor))))
@@ -55,6 +55,12 @@ failed fiber and must not control execution directly."
     (unless (member fiber (%fiber-supervisor-fibers supervisor) :test #'eq)
       (setf (%fiber-supervisor-fibers supervisor)
             (append (%fiber-supervisor-fibers supervisor) (list fiber)))))
+  fiber)
+
+(defun %fiber-supervisor-unregister (supervisor fiber)
+  (with-lock ((%fiber-supervisor-lock supervisor))
+    (setf (%fiber-supervisor-fibers supervisor)
+          (remove fiber (%fiber-supervisor-fibers supervisor) :test #'eq)))
   fiber)
 
 (defun fiber-supervisor-report-failure (supervisor fiber condition)
@@ -163,6 +169,7 @@ execution concurrency, cancellation, supervision reporting, and metadata."))
       (handler-case
           (context-dispose context)
         (error () nil)))
+    (%fiber-supervisor-unregister (fiber-supervisor fiber) fiber)
     fiber))
 
 (defun make-fiber (&key id name function (parent +fiber-unset+)
@@ -257,6 +264,7 @@ is linked to its parent's token so cancellation propagates to descendants."
              resolved-platform
              (lambda ()
                (let ((*current-fiber* fiber)
+                     (*current-context* execution-context)
                      (*current-resource-owner* resource-owner))
                  (funcall fn)))
              :id fiber-id
@@ -266,6 +274,13 @@ is linked to its parent's token so cancellation propagates to descendants."
              :on-complete (lambda (platform-fiber status result error)
                             (declare (ignore platform-fiber))
                             (%fiber-finalize fiber status result error))))
+      (ailh-platform:cancellation-token-register-callback
+       (scope-cancellation-token execution-scope)
+       (lambda (token)
+         (declare (ignore token))
+         (ailh-platform:platform-fiber-cancel
+          (%fiber-platform-fiber fiber)
+          "Fiber execution scope was cancelled.")))
       (%fiber-supervisor-register effective-supervisor fiber)
       (when effective-parent
         (with-lock ((%fiber-lock effective-parent))
@@ -388,3 +403,54 @@ recorded condition or FIBER-CANCELLED respectively."
     (unless (fiber-completed-p child)
       (fiber-cancel child reason)))
   fiber)
+
+(defun %validate-fiber-wait-timeout (timeout)
+  (unless (or (null timeout) (and (realp timeout) (>= timeout 0)))
+    (error 'invalid-fiber
+           :reason (format nil
+                           "Fiber wait timeout must be NIL or a non-negative real, got ~S."
+                           timeout)))
+  timeout)
+
+(defun fiber-supervisor-wait (supervisor &key timeout)
+  "Wait for active fibers observed by SUPERVISOR to finish.
+
+TIMEOUT, when supplied, is a shared deadline for the wait. Failed or cancelled
+fibers are not re-signaled here; their outcomes remain observable through the
+fibers and supervisor failure records. Signals PLATFORM-TIMEOUT when the
+deadline expires."
+  (check-type supervisor fiber-supervisor)
+  (%validate-fiber-wait-timeout timeout)
+  (let ((deadline (and timeout
+                       (ailh-platform:make-platform-deadline timeout))))
+    (dolist (fiber (fiber-supervisor-fibers supervisor) supervisor)
+      (unless (fiber-completed-p fiber)
+        (let ((remaining (and deadline
+                              (ailh-platform:deadline-remaining deadline))))
+          (when (and deadline (<= remaining 0))
+            (error 'ailh-platform:platform-timeout
+                   :timeout-seconds timeout))
+          (fiber-join fiber :timeout remaining :signal-errors nil))))))
+
+(defun %fiber-supervisor-drain (supervisor timeout reason)
+  "Cancel SUPERVISOR's active fibers and wait up to TIMEOUT seconds.
+
+Returns a list of timeout conditions for any fibers that did not finish before
+the deadline. Successful cancellation is not treated as an error."
+  (fiber-supervisor-cancel supervisor reason)
+  (let ((deadline (and timeout
+                       (ailh-platform:make-platform-deadline timeout)))
+        (errors '()))
+    (dolist (fiber (fiber-supervisor-fibers supervisor)
+                   (nreverse errors))
+      (unless (fiber-completed-p fiber)
+        (let ((remaining (and deadline
+                              (ailh-platform:deadline-remaining deadline))))
+          (if (and deadline (<= remaining 0))
+              (push (make-condition 'ailh-platform:platform-timeout
+                                    :timeout-seconds timeout)
+                    errors)
+              (handler-case
+                  (fiber-join fiber :timeout remaining :signal-errors nil)
+                (ailh-platform:platform-timeout (condition)
+                  (push condition errors)))))))))

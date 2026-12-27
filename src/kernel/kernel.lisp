@@ -1,5 +1,8 @@
 (in-package #:ailh-kernel)
 
+(defparameter +default-shutdown-timeout+ 30.0
+  "Default bounded timeout in seconds for Kernel and plugin shutdown operations.")
+
 (defclass kernel ()
   ((context :initarg :context
             :reader kernel-context)
@@ -485,11 +488,11 @@ in ordering. Ties are broken by registration order."
           (setf (gethash plugin-id (%kernel-plugin-scopes kernel)) scope)
           scope))))
 
-(defun %dispose-plugin-scope (kernel plugin-id)
+(defun %dispose-plugin-scope (kernel plugin-id &key timeout)
   (let ((scope (gethash plugin-id (%kernel-plugin-scopes kernel))))
     (when scope
       (remhash plugin-id (%kernel-plugin-scopes kernel))
-      (scope-dispose scope :signal-errors nil))))
+      (scope-dispose scope :signal-errors nil :timeout timeout))))
 
 (defmacro %with-plugin-lifecycle ((kernel plugin) &body body)
   (let ((plugin-var (gensym "PLUGIN"))
@@ -697,9 +700,9 @@ dependencies and services become available are initialized and activated."
     (setf (%kernel-service-reconcile-active-p kernel) nil))
   nil)
 
-(defun %dispose-plugin-scope-after-failed-stop (kernel plugin)
+(defun %dispose-plugin-scope-after-failed-stop (kernel plugin &key timeout)
   (with-cleanup-errors-ignored
-    (%dispose-plugin-scope kernel (plugin-id plugin))))
+    (%dispose-plugin-scope kernel (plugin-id plugin) :timeout timeout)))
 
 (defun %stop-plugins (kernel plugins)
   "Attempt to stop PLUGINS in the given order and return all errors as a list."
@@ -827,44 +830,75 @@ the original condition."
                           :data (list :condition condition))
         (error condition)))))
 
-(defun kernel-stop (kernel)
+(defun %validate-kernel-shutdown-timeout (timeout)
+  (unless (or (null timeout)
+              (and (realp timeout) (>= timeout 0)))
+    (error 'invalid-kernel-configuration
+           :configuration timeout
+           :reason
+           (format nil
+                   "Kernel shutdown timeout must be NIL or a non-negative real, got ~S."
+                   timeout)))
+  timeout)
+
+(defun kernel-stop (kernel &key (timeout +default-shutdown-timeout+))
   "Stop all active plugins in reverse activation order and return KERNEL.
 
-If any plugin fails to stop, remaining plugins are still stopped, KERNEL is
-put into state :STOPPED, and KERNEL-STOP-ERROR is signaled with collected
-conditions."
+FIBERS are cancelled and drained under the same bounded TIMEOUT as plugin
+shutdown and scope cleanup. TIMEOUT defaults to
++default-shutdown-timeout+; pass NIL explicitly for an unbounded wait.
+
+If any fiber drain or plugin stop fails, remaining cleanup is still attempted,
+KERNEL is put into state :STOPPED, and KERNEL-STOP-ERROR is signaled with
+collected conditions."
   (check-type kernel kernel)
+  (%validate-kernel-shutdown-timeout timeout)
   (%ensure-kernel-state kernel '(:created :running) 'kernel-stop)
-  (fiber-supervisor-cancel (kernel-fiber-supervisor kernel) "Kernel stopped.")
-  (%with-service-reconcile-suppressed (kernel)
-    (let* ((manager (kernel-plugin-manager kernel))
-           (ordered
-             (sort (copy-list
-                    (%kernel-plugins kernel))
-                   #'>
-                   :key (lambda (plugin)
-                          (or (position plugin (%kernel-start-order kernel) :test #'eq)
-                              -1))))
-           (errors '()))
-      (dolist (plugin ordered)
-        (when (member (plugin-state plugin)
-                      '(:initialized :activated :deactivating)
-                      :test #'eq)
-          (handler-case
-              (plugin-manager-stop manager (plugin-id plugin))
-            (error (condition)
-              (push condition errors)
-              (%dispose-plugin-scope-after-failed-stop kernel plugin)))))
-      (setf (kernel-state kernel) :stopped)
-      (setf (%kernel-service-reconcile-pending-p kernel) nil)
-      (if errors
-          (progn
-            (diagnostics-emit (kernel-context kernel)
-                              :error
-                              (format nil "Kernel stopped with ~D plugin stop error~:P."
-                                      (length errors))
-                              :data (list :errors errors))
-            (error 'kernel-stop-error :errors errors))
-          (progn
-            (diagnostics-emit (kernel-context kernel) :info "Kernel stopped.")
-            kernel)))))
+  (let ((deadline (and timeout
+                       (ailh-platform:make-platform-deadline timeout)))
+        (errors '()))
+    (setf errors
+          (append errors
+                  (%fiber-supervisor-drain (kernel-fiber-supervisor kernel)
+                                           timeout
+                                           "Kernel stopped.")))
+    (%with-service-reconcile-suppressed (kernel)
+      (let* ((manager (kernel-plugin-manager kernel))
+             (ordered
+               (sort (copy-list
+                      (%kernel-plugins kernel))
+                     #'>
+                     :key (lambda (plugin)
+                            (or (position plugin (%kernel-start-order kernel)
+                                          :test #'eq)
+                                -1)))))
+        (dolist (plugin ordered)
+          (when (member (plugin-state plugin)
+                        '(:initialized :activated :deactivating)
+                        :test #'eq)
+            (handler-case
+                (plugin-manager-stop
+                 manager (plugin-id plugin)
+                 :timeout (if deadline
+                              (ailh-platform:deadline-remaining deadline)
+                              timeout))
+              (error (condition)
+                (push condition errors)
+                (%dispose-plugin-scope-after-failed-stop
+                 kernel plugin
+                 :timeout (if deadline
+                              (ailh-platform:deadline-remaining deadline)
+                              timeout))))))
+        (setf (kernel-state kernel) :stopped)
+        (setf (%kernel-service-reconcile-pending-p kernel) nil)
+        (if errors
+            (progn
+              (diagnostics-emit (kernel-context kernel)
+                                :error
+                                (format nil "Kernel stopped with ~D shutdown error~:P."
+                                        (length errors))
+                                :data (list :errors errors))
+              (error 'kernel-stop-error :errors errors))
+            (progn
+              (diagnostics-emit (kernel-context kernel) :info "Kernel stopped.")
+              kernel))))))

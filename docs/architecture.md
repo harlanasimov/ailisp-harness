@@ -435,11 +435,16 @@ in the kernel `event-contract-registry` validate dispatch mode and payload
 schema before listeners run. Subscriptions support priority ordering,
 `once`, scope/owner lifecycle cleanup, and optional function or property-list
 filters. Dispatch modes are `:emit`, `:cascade`, `:parallel`, `:serial`,
-`:bail`, and `:async`. Listener failures are isolated, recorded in the
-dispatch context, and reported through injected diagnostics without being
-silently discarded. `:async` returns immediately and `event-context-wait`
-joins workers and merges results and errors deterministically in listener
-order. In-memory delivery semantics are explicitly process-local,
+`:bail`, and `:async`. `:parallel` and `:async` run each listener in a managed
+Kernel Fiber with a child Context/Scope and inherited cancellation; the
+execution Context is available via `event-context-execution-context`, and
+listener authorization is rechecked at the worker boundary. Listener failures
+are isolated, recorded in the dispatch context, and reported through injected
+diagnostics without being silently discarded. `:async` returns immediately and
+`event-context-wait` joins the fibers (optionally under a shared `:timeout`)
+and merges results and errors deterministically in listener order;
+`event-context-cancel` cancels pending listener fibers. Timed-out or cancelled
+listener fibers are cancelled and recorded as listener errors. In-memory delivery semantics are explicitly process-local,
 best-effort, non-durable across process termination, potentially duplicating
 delivery under async execution or retry, and without global ordering
 guarantees; durable delivery, replay, and cross-process messaging belong to
@@ -795,9 +800,14 @@ the default scheduling/cancellation implementation:
   control surface. `fiber-supervisor` observes managed fibers, records failure
   reports through `fiber-supervisor-report-failure`, exposes
   `fiber-supervisor-failures`, and can cancel children with
-  `fiber-supervisor-cancel`. Kernels create a default supervisor accessible via
-  `kernel-fiber-supervisor`, and fibers created under a kernel attach to it
-  unless an explicit supervisor is supplied.
+  `fiber-supervisor-cancel` or wait under a deadline with
+  `fiber-supervisor-wait`. Completed fibers leave the supervisor's active
+  registry; `kernel-stop` cancels and drains remaining fibers under the same
+  bounded shutdown timeout used for plugin stop and scope cleanup. Kernels
+  create a default supervisor accessible via `kernel-fiber-supervisor`, and
+  fibers created under a kernel attach to it unless an explicit supervisor is
+  supplied. Cancelling a fiber's execution Scope cancels the fiber, and
+  `current-context` is bound inside each fiber execution.
 - **Platform default:** `ailh-platform` provides `platform-fiber`,
   `make-platform-fiber`, `platform-fiber-start`/`join`/`cancel`, and
   cancellation tokens with `cancellation-token-parent`,
@@ -811,20 +821,29 @@ the default scheduling/cancellation implementation:
   `context-cancellation-token`, trace/correlation metadata, and
   `context-diagnostics-sink`. Child contexts inherit execution metadata and
   link cancellation tokens unless isolated; contexts never store arbitrary
-  key/value dependency injection entries.
+  key/value dependency injection entries. `with-context` and managed Fiber
+  execution bind `current-context` for nested Event/Effect submission.
 - **Scopes and resources:** `scope` has a unique `scope-id`, lifecycle status
   (`scope-status`: `:active`, `:closing`, `:closed`), parent/child links,
   `scope-cancellation-token` propagated from parent scopes, contribution
   records, and reverse-order `scope-resource` cleanup handlers. Cleanup failures
-  are isolated and reported deterministically.
+  are isolated and reported deterministically. `scope-dispose` accepts a
+  shared `:timeout`; unresponsive or skipped cleanup operations are reported as
+  `scope-cleanup-timeout` errors while the Scope is still marked closed.
 - **Controlled Effect pipeline:** `make-effect` constructs a declarative
   `effect` (type, payload, context, scope, cancellation token, deadline, audit
-  metadata) without executing it. `effect-pipeline` resolves context, checks
+  metadata) without executing it. `effect-pipeline` resolves context (explicit,
+  Effect, `current-context`/Fiber, or Kernel fallback), inherits the active
+  Scope when none is declared, rejects disposed Context/Scope, checks
   cancellation and deadline, evaluates policy/authorization hooks, resolves a
-  registered `effect-handler`, executes it, and records an `effect-result` plus
-  audit/trace record. Reserve `:service/call`, `:event/publish`, and
-  `:tool/execute` handler contracts are created with
-  `make-service-call-effect`, `make-event-publish-effect`, and
+  registered `effect-handler`, executes it with `current-context` bound, and
+  records an `effect-result` plus audit/trace record. Handlers declare
+  identity, owner, required capabilities, execution requirements,
+  result/error semantics, and resource ownership; duplicate types signal
+  `effect-handler-conflict` unless `:replace t` is explicit, and registrations
+  can be owned by a Scope or `effect-pipeline-unregister-handler`. Reserve
+  `:service/call`, `:event/publish`, and `:tool/execute` handler contracts are
+  created with `make-service-call-effect`, `make-event-publish-effect`, and
   `make-tool-execution-effect`; `submit-effect` is the only execution path.
   Every kernel owns a pipeline accessible via `kernel-effect-pipeline`.
 

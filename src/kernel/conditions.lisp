@@ -470,6 +470,20 @@
                      (unknown-effect-handler-type condition))))
   (:documentation "Signaled when an Effect has no registered handler."))
 
+(define-condition effect-handler-conflict (effect-error)
+  ((effect-type :initarg :effect-type
+                :reader effect-handler-conflict-effect-type)
+   (existing-handler :initarg :existing-handler
+                     :reader effect-handler-conflict-existing-handler)
+   (handler :initarg :handler
+            :reader effect-handler-conflict-handler))
+  (:report (lambda (condition stream)
+             (format stream
+                     "An Effect handler is already registered for type ~S (~S); explicit replacement is required."
+                     (effect-handler-conflict-effect-type condition)
+                     (effect-handler-conflict-existing-handler condition))))
+  (:documentation "Signaled when registering a second Effect handler for the same type without replacement."))
+
 (define-condition effect-denied (effect-error)
   ((effect :initarg :effect
            :reader effect-denied-effect)
@@ -615,6 +629,22 @@
                      (length (scope-disposal-error-errors condition))
                      (scope-disposal-error-errors condition))))
   (:documentation "Signaled after all scope disposers are attempted when errors occurred."))
+
+(define-condition scope-cleanup-timeout (scope-error)
+  ((scope :initarg :scope
+          :reader scope-cleanup-timeout-scope)
+   (operation :initarg :operation
+              :reader scope-cleanup-timeout-operation)
+   (timeout-seconds :initarg :timeout-seconds
+                    :initform nil
+                    :reader scope-cleanup-timeout-timeout-seconds))
+  (:report (lambda (condition stream)
+             (format stream
+                     "Scope ~S did not complete cleanup operation ~S within ~A second~:P."
+                     (scope-name (scope-cleanup-timeout-scope condition))
+                     (scope-cleanup-timeout-operation condition)
+                     (scope-cleanup-timeout-timeout-seconds condition))))
+  (:documentation "Signaled when a scope cleanup operation exceeds its disposal deadline."))
 
 (define-condition service-error (kernel-v2-error)
   ()

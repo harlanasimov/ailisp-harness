@@ -644,7 +644,16 @@ service registry. Returns the effective SERVICE-DEFINITION."
     (or (%service-registry-local-definition registry id)
         (service-registry-find registry id))))
 
-(defun %collect-scope-disposal-errors (scope)
+(defun %validate-scope-dispose-timeout (timeout)
+  (unless (or (null timeout)
+              (and (realp timeout) (>= timeout 0)))
+    (error 'invalid-scope
+           :reason (format nil
+                           "Scope disposal timeout must be NIL or a non-negative real, got ~S."
+                           timeout)))
+  timeout)
+
+(defun %collect-scope-disposal-errors (scope &key deadline timeout)
   (let ((errors '())
         (children '())
         (resources '())
@@ -655,84 +664,117 @@ service registry. Returns the effective SERVICE-DEFINITION."
         (contract-registry nil)
         (dispose-contract-registry-p nil)
         (parent nil))
-    (with-lock ((%scope-lock scope))
-      (unless (eq (%scope-status-slot scope) :active)
-        (return-from %collect-scope-disposal-errors '()))
-      (setf (%scope-status-slot scope) :closing
-            children (reverse (copy-list (%scope-children scope)))
-            resources (reverse (copy-list (%scope-resources scope)))
-            context (scope-context scope)
-            dispose-context-p (%scope-context-owned-p scope)
-            registry (scope-service-registry scope)
-            dispose-registry-p (%scope-service-registry-owned-p scope)
-            contract-registry (scope-event-contract-registry scope)
-            dispose-contract-registry-p
-            (%scope-event-contract-registry-owned-p scope)
-            parent (scope-parent scope)
-            (%scope-children scope) '()
-            (%scope-resources scope) '()
-            (%scope-contribution-order scope) '())
-      (clrhash (%scope-contributions scope)))
-    (dolist (child children)
-      (handler-case
-          (let ((child-errors (scope-dispose child :signal-errors nil)))
-            (setf errors (append errors child-errors)))
-        (error (condition)
-          (setf errors (append errors
-                               (list (list :scope child :condition condition)))))))
-    (ailh-platform:cancel-cancellation-token
-     (scope-cancellation-token scope)
-     "Scope was disposed.")
-    (dolist (resource resources)
-      (handler-case
-          (scope-resource-dispose resource)
-        (error (condition)
-          (setf errors (append errors
-                               (list (list :resource resource
-                                           :condition condition)))))))
-    (when (and context dispose-context-p)
-      (handler-case
-          (context-dispose context)
-        (error (condition)
-          (setf errors (append errors
-                               (list (list :context context :condition condition)))))))
-    (when (and registry dispose-registry-p)
-      (handler-case
-          (progn
-            (%service-registry-dispose-local registry)
-            (%service-registry-detach registry))
-        (error (condition)
-          (setf errors (append errors
-                               (list (list :service-registry registry
-                                           :condition condition)))))))
-    (when (and contract-registry dispose-contract-registry-p)
-      (handler-case
-          (%event-contract-registry-dispose contract-registry)
-        (error (condition)
-          (setf errors (append errors
-                               (list (list :event-contract-registry
-                                           contract-registry
-                                           :condition condition)))))))
-    (when parent
-      (with-lock ((%scope-lock parent))
-        (unless (%scope-disposed-p parent)
-          (setf (%scope-children parent)
-                (remove scope (%scope-children parent) :test #'eq)))))
-    (with-lock ((%scope-lock scope))
-      (setf (%scope-status-slot scope) :closed))
-    errors))
+    (labels ((timeout-condition (operation)
+               (make-condition 'scope-cleanup-timeout
+                               :scope scope
+                               :operation operation
+                               :timeout-seconds timeout))
+             (call-bounded (operation thunk)
+               (if deadline
+                   (let ((remaining
+                           (ailh-platform:deadline-remaining deadline)))
+                     (if (<= remaining 0)
+                         (error (timeout-condition operation))
+                         (handler-case
+                             (ailh-platform:call-with-platform-timeout
+                              remaining thunk)
+                           (ailh-platform:platform-timeout ()
+                             (error (timeout-condition operation))))))
+                   (funcall thunk))))
+      (with-lock ((%scope-lock scope))
+        (unless (eq (%scope-status-slot scope) :active)
+          (return-from %collect-scope-disposal-errors '()))
+        (setf (%scope-status-slot scope) :closing
+              children (reverse (copy-list (%scope-children scope)))
+              resources (reverse (copy-list (%scope-resources scope)))
+              context (scope-context scope)
+              dispose-context-p (%scope-context-owned-p scope)
+              registry (scope-service-registry scope)
+              dispose-registry-p (%scope-service-registry-owned-p scope)
+              contract-registry (scope-event-contract-registry scope)
+              dispose-contract-registry-p
+              (%scope-event-contract-registry-owned-p scope)
+              parent (scope-parent scope)
+              (%scope-children scope) '()
+              (%scope-resources scope) '()
+              (%scope-contribution-order scope) '())
+        (clrhash (%scope-contributions scope)))
+      (dolist (child children)
+        (handler-case
+            (let ((child-errors
+                    (%collect-scope-disposal-errors
+                     child :deadline deadline :timeout timeout)))
+              (setf errors (append errors child-errors)))
+          (error (condition)
+            (setf errors (append errors
+                                 (list (list :scope child :condition condition)))))))
+      (ailh-platform:cancel-cancellation-token
+       (scope-cancellation-token scope)
+       "Scope was disposed.")
+      (dolist (resource resources)
+        (handler-case
+            (call-bounded :dispose-resource
+                          (lambda () (scope-resource-dispose resource)))
+          (error (condition)
+            (setf errors (append errors
+                                 (list (list :resource resource
+                                             :condition condition)))))))
+      (when (and context dispose-context-p)
+        (handler-case
+            (call-bounded :dispose-context
+                          (lambda () (context-dispose context)))
+          (error (condition)
+            (setf errors (append errors
+                                 (list (list :context context
+                                             :condition condition)))))))
+      (when (and registry dispose-registry-p)
+        (handler-case
+            (call-bounded
+             :dispose-service-registry
+             (lambda ()
+               (%service-registry-dispose-local registry)
+               (%service-registry-detach registry)))
+          (error (condition)
+            (setf errors (append errors
+                                 (list (list :service-registry registry
+                                             :condition condition)))))))
+      (when (and contract-registry dispose-contract-registry-p)
+        (handler-case
+            (call-bounded
+             :dispose-event-contract-registry
+             (lambda ()
+               (%event-contract-registry-dispose contract-registry)))
+          (error (condition)
+            (setf errors (append errors
+                                 (list (list :event-contract-registry
+                                             contract-registry
+                                             :condition condition)))))))
+      (when parent
+        (with-lock ((%scope-lock parent))
+          (unless (%scope-disposed-p parent)
+            (setf (%scope-children parent)
+                  (remove scope (%scope-children parent) :test #'eq)))))
+      (with-lock ((%scope-lock scope))
+        (setf (%scope-status-slot scope) :closed))
+      errors)))
 
-(defun scope-dispose (scope &key (signal-errors t))
+(defun scope-dispose (scope &key (signal-errors t) timeout)
   "Dispose SCOPE, its children, and its effects once.
 
 Children are disposed in reverse creation order before this scope's effects,
 which run in reverse registration order. Owned child context and local service
-overlay definitions are also disposed. Returns the list of collected error
-plists (:SCOPE/:RESOURCE/:CONTEXT/:SERVICE-REGISTRY :CONDITION). When
-SIGNAL-ERRORS is true and errors occurred, signals SCOPE-DISPOSAL-ERROR after
-all disposers ran."
+overlay definitions are also disposed. When TIMEOUT is supplied, cleanup
+operations share that bounded deadline and unfinished operations are reported
+as SCOPE-CLEANUP-TIMEOUT errors. Returns the list of collected error plists
+(:SCOPE/:RESOURCE/:CONTEXT/:SERVICE-REGISTRY :CONDITION). When SIGNAL-ERRORS
+is true and errors occurred, signals SCOPE-DISPOSAL-ERROR after all disposers
+that could run were attempted."
   (check-type scope scope)
-  (let ((errors (%collect-scope-disposal-errors scope)))
+  (%validate-scope-dispose-timeout timeout)
+  (let* ((deadline (and timeout
+                        (ailh-platform:make-platform-deadline timeout)))
+         (errors (%collect-scope-disposal-errors
+                  scope :deadline deadline :timeout timeout)))
     (when (and errors signal-errors)
       (error 'scope-disposal-error :scope scope :errors errors))
     errors))

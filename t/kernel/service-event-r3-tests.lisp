@@ -868,3 +868,140 @@
         (is (string= "cause" (runtime-event-causation-id event)))
         (is (equal '(:value 1) (runtime-event-payload event))))
       (is (eq kernel (runtime-event-kernel (first seen)))))))
+
+
+(test r3-event-async-listeners-use-managed-fibers-context-and-scope
+  (with-platform ((make-fake-platform))
+    (let* ((kernel-context (make-context :trace-id "event-trace"
+                                         :correlation-id "event-corr"))
+           (kernel (make-kernel :context kernel-context))
+           (contracts (make-event-contract-registry
+                       :inherit-default-contracts nil :isolated t))
+           (bus (make-event-bus :contract-registry contracts))
+           (scope (scope-child (kernel-root-scope kernel) :name :event-scope))
+           (seen '()))
+      (unwind-protect
+           (progn
+             (event-bus-register
+              bus :demo/managed
+              (lambda (context)
+                (let* ((execution-context
+                         (event-context-execution-context context))
+                       (fiber (current-fiber)))
+                  (push (list :fiber fiber
+                              :context execution-context
+                              :trace-id (context-trace-id execution-context)
+                              :scope (context-active-scope execution-context))
+                        seen)
+                  :ok))
+              :scope scope)
+             (let ((context
+                     (dispatch-event
+                      bus
+                      (make-runtime-event :demo/managed :data '(:x 1))
+                      :mode :parallel
+                      :scope scope
+                      :kernel kernel)))
+               (is (equal '(:ok) (event-context-results context)))
+               (is (null (event-context-errors context)))
+               (let ((entry (first seen)))
+                 (is (not (null (getf entry :fiber))))
+                 (is (typep (getf entry :context) 'context))
+                 (is (string= "event-trace" (getf entry :trace-id)))
+                 (is (scope-ancestor-p scope (getf entry :scope)))
+                 (is (eq (kernel-fiber-supervisor kernel)
+                         (fiber-supervisor (getf entry :fiber))))))
+             (is (null (fiber-supervisor-fibers
+                        (kernel-fiber-supervisor kernel)))))
+        (ignore-errors
+          (when (not (scope-disposed-p scope))
+            (scope-dispose scope)))
+        (ignore-errors
+          (when (member (kernel-state kernel) '(:created :running))
+            (kernel-stop kernel)))))))
+
+(test r3-event-async-cancel-and-wait-timeout-are-bounded
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((contracts (make-event-contract-registry
+                           :inherit-default-contracts nil :isolated t))
+               (bus (make-event-bus :contract-registry contracts))
+               (started nil)
+               (finished nil)
+               (attempts 0))
+          (event-bus-register
+           bus :demo/cancel
+           (lambda (context)
+             (setf started t)
+             (loop while
+                     (and (not (context-cancelled-p
+                                (event-context-execution-context context)))
+                          (< (incf attempts) 200))
+                   do (sleep 0.005))
+             (setf finished t)
+             :stopped))
+          (let ((context (dispatch-event
+                          bus
+                          (make-runtime-event :demo/cancel)
+                          :mode :async)))
+            (loop repeat 100 until started do (sleep 0.005))
+            (is-true started)
+            (is (event-context-pending-p context))
+            (is (eq context (event-context-cancel context "cancel event")))
+            (is (eq context (event-context-wait context :timeout 1)))
+            (is (not (event-context-pending-p context)))
+            (is-true finished)
+            (is (some (lambda (entry)
+                        (typep (getf entry :condition) 'fiber-cancelled))
+                      (event-context-errors context))))
+          (setf started nil
+                finished nil
+                attempts 0)
+          (let ((context (dispatch-event
+                          bus
+                          (make-runtime-event :demo/cancel)
+                          :mode :async)))
+            (loop repeat 100 until started do (sleep 0.005))
+            (is-true started)
+            (let ((returned (event-context-wait context :timeout 0.01)))
+              (is (eq context returned))
+              (is (not (event-context-pending-p context)))
+              (is (some (lambda (entry)
+                          (typep (getf entry :condition) 'platform-timeout))
+                        (event-context-errors context))))
+            (loop repeat 100 until finished do (sleep 0.005))
+            (is-true finished)))))))
+
+(test r3-event-async-authorization-rechecked-at-worker-boundary
+  (with-platform ((make-fake-platform))
+    (let* ((contracts (make-event-contract-registry
+                       :inherit-default-contracts nil :isolated t))
+           (subscribe-calls 0)
+           (bus (make-event-bus
+                 :contract-registry contracts
+                 :authorize
+                 (lambda (request)
+                   (if (eq :subscribe (getf request :operation))
+                       (progn
+                         (incf subscribe-calls)
+                         (<= subscribe-calls 1))
+                       t))))
+           (handler-called nil))
+      (event-bus-register
+       bus :auth/async
+       (lambda (context)
+         (declare (ignore context))
+         (setf handler-called t)
+         :ok))
+      (let ((context
+              (dispatch-event
+               bus
+               (make-runtime-event :auth/async :data nil)
+               :mode :parallel)))
+        (is (not handler-called))
+        (is (= 2 subscribe-calls))
+        (is (some (lambda (entry)
+                    (typep (getf entry :condition)
+                           'event-authorization-denied))
+                  (event-context-errors context)))))))

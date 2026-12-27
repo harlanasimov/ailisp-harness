@@ -273,8 +273,11 @@ Existing shared contracts are the attachment points for future modules:
   causation/payload metadata. Subscriptions accept priority, once, scope,
   owner, and function or property-list filters; dispatch supports `:emit`,
   `:cascade`, `:parallel`, `:serial`, `:bail`, and `:async` (wait with
-  `event-context-wait`). Handler failures are isolated, recorded, and reported
-  through diagnostics; optional `:authorize` hooks enforce governance.
+  `event-context-wait`, optionally bounded by `:timeout`, and cancel with
+  `event-context-cancel`). Parallel/async listeners run in managed Fibers with
+  `event-context-execution-context`; handler failures are isolated, recorded,
+  and reported through diagnostics, and optional `:authorize` hooks enforce
+  governance at subscription, publication, and worker execution boundaries.
   In-memory delivery is process-local, best-effort, non-durable, may duplicate
   under async/retry, and has no global ordering; use a dedicated plugin for
   durable delivery. Security policy, approval, and tool question interception

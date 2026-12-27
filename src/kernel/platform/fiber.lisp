@@ -173,7 +173,10 @@ without threading the scheduler task runs synchronously."
     fiber))
 
 (defun platform-fiber-join (fiber &key timeout)
-  "Wait for FIBER to finish and return its result value."
+  "Wait for FIBER to finish and return its result value.
+
+When TIMEOUT expires before the fiber reaches a terminal status, signals
+PLATFORM-TIMEOUT instead of returning a partial result."
   (check-type fiber platform-fiber)
   (let ((status (platform-fiber-status fiber)))
     (when (eq status :created)
@@ -182,6 +185,11 @@ without threading the scheduler task runs synchronously."
           (platform-fiber-cancel fiber)
           (platform-fiber-start fiber))))
   (scheduler-wait (platform-fiber-scheduler fiber) :timeout timeout)
+  (when (and timeout
+             (not (member (platform-fiber-status fiber)
+                          '(:completed :failed :cancelled)
+                          :test #'eq)))
+    (error 'platform-timeout :timeout-seconds timeout))
   (platform-fiber-result fiber))
 
 (defun platform-fiber-cancel (fiber &optional reason)

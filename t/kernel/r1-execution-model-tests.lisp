@@ -336,3 +336,198 @@
                    (getf (effect-payload event-effect) :event-type)))
         (is (equal :demo/tool
                    (getf (effect-payload tool-effect) :tool-id)))))))
+
+(test r1-effect-handler-contract-conflict-scope-ownership-and-unregister
+  (with-platform ((make-fake-platform))
+    (let* ((pipeline (make-effect-pipeline))
+           (scope (make-scope :name :effect-handler-scope))
+           (handler
+             (make-effect-handler
+              :r2/meta
+              (lambda (effect context)
+                (declare (ignore effect context))
+                :ok)
+              :id :handler/meta
+              :owner :plugin/meta
+              :description "metadata handler"
+              :capabilities '(:tool/call :audit)
+              :execution-requirements '(:timeout 5 :cancellable t)
+              :result-semantics :last-value
+              :error-semantics :propagate
+              :resource-ownership '(:scope :owner))))
+      (is (eq :handler/meta (effect-handler-id handler)))
+      (is (eq :plugin/meta (effect-handler-owner handler)))
+      (is (equal '(:tool/call :audit) (effect-handler-capabilities handler)))
+      (is (equal '(:timeout 5 :cancellable t)
+                 (effect-handler-execution-requirements handler)))
+      (is (eq :last-value (effect-handler-result-semantics handler)))
+      (is (eq :propagate (effect-handler-error-semantics handler)))
+      (is (equal '(:scope :owner)
+                 (effect-handler-resource-ownership handler)))
+      (is (eq handler
+              (effect-pipeline-register-handler
+               pipeline handler :scope scope)))
+      (is (eq handler (effect-pipeline-handler pipeline :r2/meta)))
+      (signals effect-handler-conflict
+        (effect-pipeline-register-handler
+         pipeline
+         (make-effect-handler :r2/meta
+                              (lambda (effect context)
+                                (declare (ignore effect context))
+                                :replacement))))
+      (let ((replacement
+              (make-effect-handler
+               :r2/meta
+               (lambda (effect context)
+                 (declare (ignore effect context))
+                 :replacement))))
+        (is (eq replacement
+                (effect-pipeline-register-handler
+                 pipeline replacement :scope scope :replace t)))
+        (is (eq replacement (effect-pipeline-handler pipeline :r2/meta))))
+      (is (effect-pipeline-unregister-handler pipeline :r2/meta))
+      (is (null (effect-pipeline-handler pipeline :r2/meta)))
+      (is (not (effect-pipeline-unregister-handler pipeline :r2/meta)))
+      (let ((scoped
+              (make-effect-handler
+               :r2/scoped
+               (lambda (effect context)
+                 (declare (ignore effect context))
+                 :scoped))))
+        (effect-pipeline-register-handler pipeline scoped :scope scope)
+        (is (eq scoped (effect-pipeline-handler pipeline :r2/scoped)))
+        (scope-dispose scope)
+        (is (null (effect-pipeline-handler pipeline :r2/scoped))))
+      (signals invalid-effect
+        (make-effect-handler :r2/invalid (lambda (effect context)
+                                           (declare (ignore effect context))
+                                           :ok)
+                             :owner 42))
+      (signals invalid-effect
+        (make-effect-handler :r2/invalid (lambda (effect context)
+                                           (declare (ignore effect context))
+                                           :ok)
+                             :capabilities '(:ok 42))))))
+
+(test r1-effect-submit-inherits-context-active-scope-and-handler-audit
+  (with-platform ((make-fake-platform))
+    (let* ((pipeline (make-effect-pipeline))
+           (scope (make-scope :name :effect-submit-scope))
+           (context (make-context :trace-id "effect-inherit"
+                                  :correlation-id "effect-corr"
+                                  :active-scope scope))
+           (captured-context nil)
+           (captured-scope nil))
+      (let ((handler
+              (make-effect-handler
+               :r2/inherit
+               (lambda (effect context)
+                 (declare (ignore effect))
+                 (setf captured-context context
+                       captured-scope (context-active-scope context))
+                 :ok)
+               :id :handler/inherit
+               :owner :owner/inherit)))
+        (effect-pipeline-register-handler pipeline handler))
+      (let* ((result (submit-effect
+                      pipeline
+                      (make-effect :r2/inherit :context context)))
+             (record (effect-result-audit-record result)))
+        (is (eq :succeeded (effect-result-status result)))
+        (is (eq context captured-context))
+        (is (eq scope captured-scope))
+        (is (string= "effect-inherit" (getf record :trace-id)))
+        (is (string= "effect-corr" (getf record :correlation-id)))
+        (is (string= (scope-id scope) (getf record :scope-id)))
+        (is (eq :handler/inherit (getf record :handler-id)))
+        (is (eq :owner/inherit (getf record :handler-owner))))
+      (scope-dispose scope)
+      (let ((result (submit-effect pipeline
+                                   (make-effect :r2/inherit :context context))))
+        (is (eq :denied (effect-result-status result)))
+        (is (string= "scope-disposed"
+                     (effect-denied-reason
+                      (effect-result-condition result))))))))
+
+(test r1-effect-submit-inherits-current-fiber-context
+  (with-platform ((make-fake-platform))
+    (let* ((pipeline (make-effect-pipeline))
+           (base-context (make-context :trace-id "fiber-effect-trace"))
+           (captured-context nil)
+           (fiber-result nil))
+      (effect-pipeline-register-handler
+       pipeline
+       (make-effect-handler
+        :r2/fiber
+        (lambda (effect context)
+          (declare (ignore effect))
+          (setf captured-context context)
+          :ok)))
+      (let ((fiber
+              (make-fiber
+               :context base-context
+               :function
+               (lambda ()
+                 (setf fiber-result
+                       (submit-effect pipeline
+                                      (make-effect :r2/fiber)))
+                 :done))))
+        (fiber-start fiber)
+        (is (eq :done (fiber-join fiber)))
+        (is (eq :succeeded (effect-result-status fiber-result)))
+        (is (typep captured-context 'context))
+        (is (not (eq base-context captured-context)))
+        (is (eq base-context (context-parent captured-context)))
+        (is (string= "fiber-effect-trace"
+                     (context-trace-id captured-context)))))))
+
+(test r1-scope-disposal-timeout-bounds-unresponsive-cleanup
+  (with-platform ((default-native-platform))
+    (let* ((scope (make-scope :name :r1-timeout-scope))
+           (cleanup-started nil)
+           (earlier-cleanup-ran nil))
+      (scope-register-cleanup scope (lambda () (setf earlier-cleanup-ran t)))
+      (scope-register-cleanup scope
+                              (lambda ()
+                                (setf cleanup-started t)
+                                (sleep 0.5)))
+      (let ((errors (scope-dispose scope :signal-errors nil :timeout 0.02)))
+        (is-true cleanup-started)
+        (is (not earlier-cleanup-ran))
+        (is (not (null errors)))
+        (is (every (lambda (entry)
+                     (typep (getf entry :condition)
+                            'scope-cleanup-timeout))
+                   errors))
+        (is (eq scope
+                (scope-cleanup-timeout-scope
+                 (getf (first errors) :condition)))))
+      (is (scope-disposed-p scope)))))
+
+(test r1-kernel-stop-drains-managed-fibers-within-timeout
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((kernel (make-kernel))
+               (started nil)
+               (fiber
+                 (make-fiber
+                  :name "kernel-drain-test"
+                  :supervisor (kernel-fiber-supervisor kernel)
+                  :context (kernel-context kernel)
+                  :function
+                  (lambda ()
+                    (setf started t)
+                    (loop while (not (fiber-cancelled-p (current-fiber)))
+                          do (sleep 0.005))
+                    :drained))))
+          (fiber-start fiber)
+          (loop repeat 100 until started do (sleep 0.005))
+          (is-true started)
+          (is (= 1 (length (fiber-supervisor-fibers
+                            (kernel-fiber-supervisor kernel)))))
+          (is (eq kernel (kernel-stop kernel :timeout 2)))
+          (is (fiber-completed-p fiber))
+          (is (fiber-cancelled-p fiber))
+          (is (null (fiber-supervisor-fibers
+                     (kernel-fiber-supervisor kernel)))))))))

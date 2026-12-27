@@ -3,6 +3,9 @@
 (defparameter *runtime-object-id-counter* 0)
 (defparameter *runtime-object-id-lock* (make-lock :name "runtime-object-id"))
 
+(defvar *current-context* nil
+  "Dynamically bound execution context for the current managed code path.")
+
 (defun %next-object-id (prefix &optional explicit)
   "Return EXPLICIT when supplied, otherwise a fresh monotonic object ID."
   (or explicit
@@ -299,9 +302,14 @@ detaches CONTEXT from its parent; returns CONTEXT."
                   (remove context (%context-children parent) :test #'eq))))))
     context))
 
+(defun current-context ()
+  "Return the dynamically bound execution context, or NIL."
+  *current-context*)
+
 (defmacro with-context ((var &rest initargs) &body body)
   "Execute BODY with VAR bound to a fresh CONTEXT, disposing it afterwards."
-  `(let ((,var (make-context ,@initargs)))
+  `(let* ((,var (make-context ,@initargs))
+          (*current-context* ,var))
      (unwind-protect
           (progn ,@body)
        (context-dispose ,var))))

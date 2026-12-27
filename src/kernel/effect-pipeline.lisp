@@ -104,12 +104,146 @@ seconds, or a platform deadline object."
                :metadata metadata))
 
 (defclass effect-handler ()
-  ((type :initarg :type
+  ((id :initarg :id
+       :initform nil
+       :accessor %effect-handler-id)
+   (type :initarg :type
          :reader effect-handler-type)
    (description :initarg :description
                 :initform nil
-                :reader effect-handler-description))
-  (:documentation "Base class for registered Effect handlers."))
+                :reader effect-handler-description)
+   (owner :initarg :owner
+          :initform nil
+          :accessor %effect-handler-owner)
+   (capabilities :initarg :capabilities
+                 :initform nil
+                 :accessor %effect-handler-capabilities)
+   (execution-requirements :initarg :execution-requirements
+                           :initform nil
+                           :accessor %effect-handler-execution-requirements)
+   (result-semantics :initarg :result-semantics
+                     :initform nil
+                     :accessor %effect-handler-result-semantics)
+   (error-semantics :initarg :error-semantics
+                    :initform nil
+                    :accessor %effect-handler-error-semantics)
+   (resource-ownership :initarg :resource-ownership
+                       :initform nil
+                       :accessor %effect-handler-resource-ownership))
+  (:documentation "Base class for registered Effect handlers.
+
+A handler declares its type, identity, owner, required capabilities, execution
+requirements, result/error semantics, and resource-ownership requirements so
+registration can be scope-owned and audited."))
+
+(defun %effect-handler-proper-plist-p (value)
+  (and (listp value)
+       (handler-case (evenp (length value)) (error () nil))))
+
+(defun %effect-handler-semantics-p (value)
+  (or (null value)
+      (keywordp value)
+      (stringp value)
+      (%effect-handler-proper-plist-p value)))
+
+(defun %effect-handler-capabilities-p (value)
+  (and (listp value)
+       (every (lambda (item)
+                (or (and item (symbolp item))
+                    (and (stringp item) (plusp (length item)))))
+              value)))
+
+(defun %copy-effect-handler-semantics (value)
+  (if (and (listp value) value)
+      (copy-tree value)
+      value))
+
+(defun effect-handler-id (handler)
+  "Return HANDLER's identity, defaulting to its Effect type."
+  (check-type handler effect-handler)
+  (or (%effect-handler-id handler)
+      (effect-handler-type handler)))
+
+(defun effect-handler-owner (handler)
+  "Return the owner metadata declared by HANDLER, or NIL."
+  (check-type handler effect-handler)
+  (%effect-handler-owner handler))
+
+(defun effect-handler-capabilities (handler)
+  "Return a copy of HANDLER's declared required capability list."
+  (check-type handler effect-handler)
+  (copy-list (%effect-handler-capabilities handler)))
+
+(defun effect-handler-execution-requirements (handler)
+  "Return HANDLER's declared execution requirements."
+  (check-type handler effect-handler)
+  (copy-tree (%effect-handler-execution-requirements handler)))
+
+(defun effect-handler-result-semantics (handler)
+  "Return HANDLER's declared result semantics."
+  (check-type handler effect-handler)
+  (%copy-effect-handler-semantics
+   (%effect-handler-result-semantics handler)))
+
+(defun effect-handler-error-semantics (handler)
+  "Return HANDLER's declared error semantics."
+  (check-type handler effect-handler)
+  (%copy-effect-handler-semantics
+   (%effect-handler-error-semantics handler)))
+
+(defun effect-handler-resource-ownership (handler)
+  "Return HANDLER's declared resource-ownership requirements."
+  (check-type handler effect-handler)
+  (%copy-effect-handler-semantics
+   (%effect-handler-resource-ownership handler)))
+
+(defmethod initialize-instance :after ((handler effect-handler) &key)
+  (let ((owner (%effect-handler-owner handler))
+        (capabilities (%effect-handler-capabilities handler))
+        (requirements (%effect-handler-execution-requirements handler))
+        (result-semantics (%effect-handler-result-semantics handler))
+        (error-semantics (%effect-handler-error-semantics handler))
+        (resource-ownership (%effect-handler-resource-ownership handler)))
+    (when (and owner (not (%valid-scope-key-p owner)))
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler owner must be NIL, a symbol, or a non-empty string, got ~S."
+                             owner)))
+    (unless (%effect-handler-capabilities-p capabilities)
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler capabilities must be a list of symbols or non-empty strings, got ~S."
+                             capabilities)))
+    (unless (%effect-handler-proper-plist-p requirements)
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler execution requirements must be NIL or a property list, got ~S."
+                             requirements)))
+    (unless (%effect-handler-semantics-p result-semantics)
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler result semantics must be NIL, a keyword, string, or property list, got ~S."
+                             result-semantics)))
+    (unless (%effect-handler-semantics-p error-semantics)
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler error semantics must be NIL, a keyword, string, or property list, got ~S."
+                             error-semantics)))
+    (unless (%effect-handler-semantics-p resource-ownership)
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler resource ownership must be NIL, a keyword, string, or property list, got ~S."
+                             resource-ownership)))
+    (setf (%effect-handler-capabilities handler) (copy-list capabilities)
+          (%effect-handler-execution-requirements handler)
+          (copy-tree requirements)
+          (%effect-handler-result-semantics handler)
+          (%copy-effect-handler-semantics result-semantics)
+          (%effect-handler-error-semantics handler)
+          (%copy-effect-handler-semantics error-semantics)
+          (%effect-handler-resource-ownership handler)
+          (%copy-effect-handler-semantics resource-ownership)))
+  handler)
 
 (defgeneric effect-handler-execute (handler effect context)
   (:documentation "Execute EFFECT within CONTEXT using HANDLER and return its value.
@@ -125,8 +259,14 @@ supplied through the Effect pipeline."))
 (defmethod effect-handler-execute ((handler function-effect-handler) effect context)
   (funcall (%function-effect-handler-function handler) effect context))
 
-(defun make-effect-handler (type function &key description)
-  "Create an EFFECT-HANDLER for TYPE invoking FUNCTION with (EFFECT CONTEXT)."
+(defun make-effect-handler (type function &key id description owner
+                                           capabilities execution-requirements
+                                           result-semantics error-semantics
+                                           resource-ownership)
+  "Create an EFFECT-HANDLER for TYPE invoking FUNCTION with (EFFECT CONTEXT).
+
+Optional metadata declares handler identity, owner, required capabilities,
+execution requirements, result/error semantics, and resource ownership."
   (unless (and type (symbolp type))
     (error 'invalid-effect
            :reason (format nil "Effect handler type must be a non-nil symbol, got ~S." type)))
@@ -140,13 +280,22 @@ supplied through the Effect pipeline."))
              :reason (format nil "Effect handler function must be a function or fbound symbol, got ~S."
                              function)))
     (make-instance 'function-effect-handler
+                   :id id
                    :type type
                    :description description
+                   :owner owner
+                   :capabilities capabilities
+                   :execution-requirements execution-requirements
+                   :result-semantics result-semantics
+                   :error-semantics error-semantics
+                   :resource-ownership resource-ownership
                    :function fn)))
 
 (defclass effect-pipeline ()
   ((handlers :initform (make-hash-table :test #'eq)
              :reader %effect-pipeline-handlers)
+   (handler-resources :initform (make-hash-table :test #'eq)
+                      :reader %effect-pipeline-handler-resources)
    (lock :initform (make-lock :name "effect-pipeline")
          :reader %effect-pipeline-lock)
    (policy-checker :initarg :policy-checker
@@ -172,15 +321,107 @@ supplied through the Effect pipeline."))
                  :authorization-checker authorization-checker
                  :audit-sink audit-sink))
 
-(defun effect-pipeline-register-handler (pipeline handler)
-  "Register HANDLER for its effect type and return HANDLER."
+(defun %remove-effect-handler (pipeline type handler)
+  (check-type pipeline effect-pipeline)
+  (with-lock ((%effect-pipeline-lock pipeline))
+    (let ((current (gethash type (%effect-pipeline-handlers pipeline))))
+      (when (and current (or (null handler) (eq current handler)))
+        (remhash type (%effect-pipeline-handlers pipeline))
+        (remhash type (%effect-pipeline-handler-resources pipeline))
+        t))))
+
+(defun effect-pipeline-register-handler (pipeline handler &key scope owner replace)
+  "Register HANDLER for its effect type and return HANDLER.
+
+When SCOPE is supplied, the registration is owned by SCOPE and removed when it
+closes. When no SCOPE is supplied but a resource owner is active, the
+registration resource follows that owner. Duplicate handler types signal
+EFFECT-HANDLER-CONFLICT unless REPLACE is true."
   (check-type pipeline effect-pipeline)
   (check-type handler effect-handler)
-  (with-lock ((%effect-pipeline-lock pipeline))
-    (setf (gethash (effect-handler-type handler)
-                   (%effect-pipeline-handlers pipeline))
-          handler))
-  handler)
+  (when scope
+    (check-type scope scope)
+    (%require-live-scope scope 'effect-pipeline-register-handler))
+  (when owner
+    (unless (%valid-scope-key-p owner)
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler registration owner must be NIL, a symbol, or a non-empty string, got ~S."
+                             owner))))
+  (let* ((type (effect-handler-type handler))
+         (effective-owner (or owner
+                              (effect-handler-owner handler)
+                              *current-plugin-id*))
+         (resource nil)
+         (old-resource nil))
+    (when (and owner (null (%effect-handler-owner handler)))
+      (setf (%effect-handler-owner handler) owner))
+    (with-lock ((%effect-pipeline-lock pipeline))
+      (let ((existing (gethash type (%effect-pipeline-handlers pipeline))))
+        (when (and existing (not replace))
+          (error 'effect-handler-conflict
+                 :effect-type type
+                 :existing-handler existing
+                 :handler handler)))
+      (setf old-resource
+            (gethash type (%effect-pipeline-handler-resources pipeline))
+            resource
+            (make-scope-resource
+             (lambda () (%remove-effect-handler pipeline type handler))
+             :description (format nil "effect handler ~S" type)
+             :owner effective-owner)
+            (gethash type (%effect-pipeline-handlers pipeline))
+            handler
+            (gethash type (%effect-pipeline-handler-resources pipeline))
+            resource))
+    (when old-resource
+      (handler-case
+          (scope-resource-dispose old-resource)
+        (error () nil)))
+    (handler-case
+        (progn
+          (when scope (scope-add-resource scope resource))
+          (own-resource-in-current-owner resource :exclude-scope scope))
+      (error (condition)
+        (%remove-effect-handler pipeline type handler)
+        (handler-case
+            (scope-resource-dispose resource)
+          (error () nil))
+        (error condition)))
+    handler))
+
+(defun effect-pipeline-unregister-handler (pipeline handler-or-type)
+  "Unregister an Effect handler by HANDLER or TYPE and return true when removed.
+
+The handler's registration resource is detached/disposed. A mismatched handler
+object does not remove a different handler registered for the same type."
+  (check-type pipeline effect-pipeline)
+  (let* ((handler (and (typep handler-or-type 'effect-handler)
+                       handler-or-type))
+         (type (if handler
+                   (effect-handler-type handler)
+                   handler-or-type)))
+    (unless (and type (symbolp type))
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler unregister key must be an effect handler or non-nil symbol, got ~S."
+                             handler-or-type)))
+    (let ((removed nil)
+          (resource nil))
+      (with-lock ((%effect-pipeline-lock pipeline))
+        (let ((current (gethash type (%effect-pipeline-handlers pipeline))))
+          (when (and current (or (null handler) (eq current handler)))
+            (setf removed current
+                  resource (gethash type
+                                    (%effect-pipeline-handler-resources
+                                     pipeline)))
+            (remhash type (%effect-pipeline-handlers pipeline))
+            (remhash type (%effect-pipeline-handler-resources pipeline)))))
+      (when resource
+        (handler-case
+            (scope-resource-dispose resource)
+          (error () nil)))
+      (not (null removed)))))
 
 (defun effect-pipeline-handler (pipeline type)
   "Return the registered handler for TYPE in PIPELINE, or NIL."
@@ -255,28 +496,31 @@ supplied through the Effect pipeline."))
 (defun %effect-deadline-expired-p (deadline)
   (and deadline (ailh-platform:deadline-expired-p deadline)))
 
-(defun %effect-audit-record (effect context handler status condition reason started-at finished-at)
+(defun %effect-audit-record (effect context scope handler status condition reason
+                             started-at finished-at)
   (list :effect-id (effect-id effect)
         :effect-type (effect-type effect)
         :status status
         :reason reason
         :condition condition
         :handler-type (and handler (effect-handler-type handler))
+        :handler-id (and handler (effect-handler-id handler))
+        :handler-owner (and handler (effect-handler-owner handler))
         :context-id (context-id context)
         :runtime-id (context-runtime-id context)
         :execution-id (context-execution-id context)
         :plugin-id (context-plugin-id context)
         :trace-id (context-trace-id context)
         :correlation-id (context-correlation-id context)
-        :scope-id (and (effect-scope effect) (scope-id (effect-scope effect)))
+        :scope-id (and scope (scope-id scope))
         :metadata (copy-tree (effect-metadata effect))
         :started-at started-at
         :finished-at finished-at))
 
-(defun %record-effect-result (pipeline effect context handler status
+(defun %record-effect-result (pipeline effect context scope handler status
                               &key value condition reason started-at)
   (let* ((finished-at (ailh-platform:platform-universal-time))
-         (audit-record (%effect-audit-record effect context handler status
+         (audit-record (%effect-audit-record effect context scope handler status
                                             condition reason started-at finished-at))
          (result (make-instance 'effect-result
                                 :effect effect
@@ -299,22 +543,46 @@ supplied through the Effect pipeline."))
 (defun submit-effect (pipeline effect &key context)
   "Submit EFFECT through PIPELINE and return an EFFECT-RESULT.
 
-The controlled pipeline resolves Context, checks cancellation/deadline,
-policy, and authorization, resolves a registered handler, executes it, and
-records an audit/trace record for every outcome. Construction alone never
-executes the Effect."
+The controlled pipeline resolves Context from the explicit argument, Effect,
+current Context/Fiber/Kernel, or a fresh Context; inherits the active Scope when
+the Effect does not declare one; rejects disposed Context/Scope and cancelled or
+expired work; evaluates policy/authorization hooks; resolves a scope-owned
+handler; executes it with CURRENT-CONTEXT bound; and records an audit/trace
+record for every outcome. Construction alone never executes the Effect."
   (check-type pipeline effect-pipeline)
   (check-type effect effect)
-  (let* ((effective-context (or context (effect-context effect) (make-context)))
+  (let* ((effective-context
+           (or context
+               (effect-context effect)
+               *current-context*
+               (and *current-fiber* (fiber-context *current-fiber*))
+               (and *current-kernel* (kernel-context *current-kernel*))
+               (make-context)))
+         (effective-scope
+           (or (effect-scope effect)
+               (context-active-scope effective-context)))
          (token (or (effect-cancellation-token effect)
                     (context-cancellation-token effective-context)))
          (deadline (%effect-deadline (effect-deadline effect)))
          (started-at (ailh-platform:platform-universal-time)))
     (flet ((finish (status &key value condition reason handler)
-             (%record-effect-result pipeline effect effective-context handler status
-                                    :value value :condition condition :reason reason
-                                    :started-at started-at)))
+             (%record-effect-result
+              pipeline effect effective-context effective-scope handler status
+              :value value :condition condition :reason reason
+              :started-at started-at)))
       (cond
+        ((context-disposed-p effective-context)
+         (finish :denied
+                 :condition (make-condition 'effect-denied
+                                            :effect effect
+                                            :reason "context-disposed")
+                 :reason "context-disposed"))
+        ((and effective-scope (scope-disposed-p effective-scope))
+         (finish :denied
+                 :condition (make-condition 'effect-denied
+                                            :effect effect
+                                            :reason "scope-disposed")
+                 :reason "scope-disposed"))
         ((and token (ailh-platform:cancellation-token-cancelled-p token))
          (finish :cancelled
                  :condition (make-condition
@@ -351,7 +619,12 @@ executes the Effect."
                                                :effect-type (effect-type effect))
                                    :reason "no-handler")
                            (handler-case
-                               (let* ((value
+                               (let* ((invoke
+                                        (lambda ()
+                                          (let ((*current-context* effective-context))
+                                            (effect-handler-execute
+                                             handler effect effective-context))))
+                                      (value
                                         (if deadline
                                             (let ((remaining
                                                     (ailh-platform:deadline-remaining deadline)))
@@ -361,12 +634,8 @@ executes the Effect."
                                                           :effect effect
                                                           :seconds 0))
                                                   (ailh-platform:call-with-platform-timeout
-                                                   remaining
-                                                   (lambda ()
-                                                     (effect-handler-execute
-                                                      handler effect effective-context)))))
-                                            (effect-handler-execute
-                                             handler effect effective-context))))
+                                                   remaining invoke)))
+                                            (funcall invoke))))
                                  (cond
                                    ((and token
                                          (ailh-platform:cancellation-token-cancelled-p token))

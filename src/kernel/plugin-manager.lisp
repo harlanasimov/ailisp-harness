@@ -110,15 +110,34 @@
 
 ;;; Shutdown timeout helpers
 
+(defun %validate-shutdown-timeout (plugin operation timeout)
+  (unless (or (null timeout)
+              (and (realp timeout) (>= timeout 0)))
+    (error 'invalid-plugin-configuration
+           :plugin plugin
+           :configuration (plugin-config plugin)
+           :reason (format nil
+                           "Shutdown timeout for ~S must be a non-negative real or NIL, got ~S."
+                           operation timeout)))
+  timeout)
+
+(defun %shutdown-deadline (timeout)
+  (and timeout (ailh-platform:make-platform-deadline timeout)))
+
+(defun %remaining-shutdown-timeout (deadline timeout)
+  (if deadline
+      (ailh-platform:deadline-remaining deadline)
+      timeout))
+
+(defun %scope-cleanup-timeout-p (errors)
+  (some (lambda (entry)
+          (typep (getf entry :condition) 'scope-cleanup-timeout))
+        errors))
+
 (defun %call-with-plugin-timeout (plugin operation timeout thunk)
+  (%validate-shutdown-timeout plugin operation timeout)
   (cond
     ((null timeout) (funcall thunk))
-    ((not (and (realp timeout) (>= timeout 0)))
-     (error 'invalid-plugin-configuration
-            :plugin plugin
-            :configuration (plugin-config plugin)
-            :reason (format nil "Shutdown timeout must be a non-negative real or NIL, got ~S."
-                            timeout)))
     ((zerop timeout)
      (let ((deadline (ailh-platform:make-platform-deadline 0)))
        (funcall thunk)
@@ -487,7 +506,8 @@ resolution errors."
 
 ;;; Deactivate / Stop / Unload
 
-(defmethod plugin-manager-deactivate ((manager plugin-manager) plugin-id &key timeout)
+(defmethod plugin-manager-deactivate ((manager plugin-manager) plugin-id
+                                      &key (timeout +default-shutdown-timeout+))
   "Deactivate PLUGIN-ID and transition it to DEACTIVATING.
 
 If the deactivate hook or timeout fails, PLUGIN is restored to its prior
@@ -495,6 +515,7 @@ ACTIVATED state and the error is re-signaled without disposing resources."
   (let* ((kernel (plugin-manager-kernel manager))
          (plugin (%plugin-manager-require-instance manager plugin-id))
          (context (kernel-context kernel)))
+    (%validate-shutdown-timeout plugin 'plugin-manager-deactivate timeout)
     (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-deactivate)
     (when (eq (plugin-state plugin) :deactivating)
       (return-from plugin-manager-deactivate plugin))
@@ -528,17 +549,21 @@ ACTIVATED state and the error is re-signaled without disposing resources."
           (error condition))))))
 
 (defun %plugin-manager-stop-hook-and-scope (manager plugin operation timeout)
+  (%validate-shutdown-timeout plugin operation timeout)
   (let* ((kernel (plugin-manager-kernel manager))
          (context (kernel-context kernel))
          (initial-state (plugin-state plugin))
-         (initial-history (plugin-state-history plugin)))
+         (initial-history (plugin-state-history plugin))
+         (deadline (%shutdown-deadline timeout)))
     (when (eq initial-state :activated)
-      (plugin-manager-deactivate manager (plugin-id plugin) :timeout timeout))
+      (plugin-manager-deactivate
+       manager (plugin-id plugin)
+       :timeout (%remaining-shutdown-timeout deadline timeout)))
     (when (member (plugin-state plugin) '(:deactivating :initialized))
       (handler-case
           (%with-plugin-lifecycle (kernel plugin)
             (%call-with-plugin-timeout
-             plugin operation timeout
+             plugin operation (%remaining-shutdown-timeout deadline timeout)
              (lambda ()
                (%invoke-plugin-lifecycle plugin :stop context))))
         (error (condition)
@@ -551,7 +576,11 @@ ACTIVATED state and the error is re-signaled without disposing resources."
                                    :operation operation
                                    :reason condition))
           (error condition))))
-    (let ((disposal-errors (%dispose-plugin-scope kernel (plugin-id plugin))))
+    (let* ((disposal-errors
+             (%dispose-plugin-scope
+              kernel (plugin-id plugin)
+              :timeout (%remaining-shutdown-timeout deadline timeout)))
+           (cleanup-timeout-p (%scope-cleanup-timeout-p disposal-errors)))
       (unless (eq (plugin-state plugin) :stopped)
         (transition-plugin-state plugin :stopped :operation operation))
       (setf (%plugin-failure-condition plugin) nil)
@@ -564,13 +593,20 @@ ACTIVATED state and the error is re-signaled without disposing resources."
                                       :errors disposal-errors)))
       (setf (%kernel-start-order kernel)
             (remove plugin (%kernel-start-order kernel) :test #'eq))
+      (when cleanup-timeout-p
+        (error 'plugin-shutdown-timeout
+               :plugin plugin
+               :operation operation
+               :timeout-seconds timeout))
       plugin)))
 
-(defmethod plugin-manager-stop ((manager plugin-manager) plugin-id &key timeout)
-  "Stop PLUGIN-ID and transition it to STOPPED."
+(defmethod plugin-manager-stop ((manager plugin-manager) plugin-id
+                                &key (timeout +default-shutdown-timeout+))
+  "Stop PLUGIN-ID and transition it to STOPPED under a bounded timeout."
   (let* ((kernel (plugin-manager-kernel manager))
          (plugin (%plugin-manager-require-instance manager plugin-id))
          (state (plugin-state plugin)))
+    (%validate-shutdown-timeout plugin 'plugin-manager-stop timeout)
     (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-stop)
     (when (eq state :stopped)
       (return-from plugin-manager-stop plugin))
@@ -583,41 +619,50 @@ ACTIVATED state and the error is re-signaled without disposing resources."
     (%plugin-manager-ensure-no-dependents kernel plugin :active-only t)
     (%plugin-manager-stop-hook-and-scope manager plugin 'plugin-manager-stop timeout)))
 
-(defmethod plugin-manager-unload ((manager plugin-manager) plugin-id &key timeout)
-  "Unload PLUGIN-ID and transition it to UNLOADED."
+(defmethod plugin-manager-unload ((manager plugin-manager) plugin-id
+                                  &key (timeout +default-shutdown-timeout+))
+  "Unload PLUGIN-ID and transition it to UNLOADED under a bounded timeout."
   (let* ((kernel (plugin-manager-kernel manager))
          (plugin (%plugin-manager-require-instance manager plugin-id)))
+    (%validate-shutdown-timeout plugin 'plugin-manager-unload timeout)
     (%ensure-kernel-state kernel '(:created :running) 'plugin-manager-unload)
     (when (eq (plugin-state plugin) :unloaded)
       (return-from plugin-manager-unload plugin))
     (%plugin-manager-ensure-no-dependents kernel plugin)
-    (unless (member (plugin-state plugin) '(:stopped :failed))
-      (plugin-manager-stop manager plugin-id :timeout timeout))
-    (let ((context (kernel-context kernel)))
-      (handler-case
-          (progn
-            (%with-plugin-lifecycle (kernel plugin)
-              (%call-with-plugin-timeout
-               plugin 'plugin-manager-unload timeout
-               (lambda ()
-                 (%invoke-plugin-lifecycle plugin :unload context))))
-            (let ((disposal-errors (%dispose-plugin-scope kernel plugin-id)))
-              (setf (%kernel-plugins kernel)
-                    (remove plugin (%kernel-plugins kernel) :test #'eq))
-              (setf (%kernel-start-order kernel)
-                    (remove plugin (%kernel-start-order kernel) :test #'eq))
-              (remhash plugin-id (%kernel-service-handles kernel))
-              (transition-plugin-state plugin :unloaded
-                                       :operation 'plugin-manager-unload)
-              (when disposal-errors
-                (diagnostics-emit context :error
-                                  (format nil "Plugin ~S scope disposal reported ~D error~:P."
-                                          plugin-id (length disposal-errors))
-                                  :data (list :plugin-id plugin-id
-                                              :errors disposal-errors)))
-              plugin))
-        (error (condition)
-          (%plugin-manager-fail manager plugin condition 'plugin-manager-unload))))))
+    (let ((deadline (%shutdown-deadline timeout)))
+      (unless (member (plugin-state plugin) '(:stopped :failed))
+        (plugin-manager-stop
+         manager plugin-id
+         :timeout (%remaining-shutdown-timeout deadline timeout)))
+      (let ((context (kernel-context kernel)))
+        (handler-case
+            (progn
+              (%with-plugin-lifecycle (kernel plugin)
+                (%call-with-plugin-timeout
+                 plugin 'plugin-manager-unload
+                 (%remaining-shutdown-timeout deadline timeout)
+                 (lambda ()
+                   (%invoke-plugin-lifecycle plugin :unload context))))
+              (let ((disposal-errors
+                      (%dispose-plugin-scope
+                       kernel plugin-id
+                       :timeout (%remaining-shutdown-timeout deadline timeout))))
+                (setf (%kernel-plugins kernel)
+                      (remove plugin (%kernel-plugins kernel) :test #'eq))
+                (setf (%kernel-start-order kernel)
+                      (remove plugin (%kernel-start-order kernel) :test #'eq))
+                (remhash plugin-id (%kernel-service-handles kernel))
+                (transition-plugin-state plugin :unloaded
+                                         :operation 'plugin-manager-unload)
+                (when disposal-errors
+                  (diagnostics-emit context :error
+                                    (format nil "Plugin ~S scope disposal reported ~D error~:P."
+                                            plugin-id (length disposal-errors))
+                                    :data (list :plugin-id plugin-id
+                                                :errors disposal-errors)))
+                plugin))
+          (error (condition)
+            (%plugin-manager-fail manager plugin condition 'plugin-manager-unload)))))))
 
 ;;; Restart / Recover
 

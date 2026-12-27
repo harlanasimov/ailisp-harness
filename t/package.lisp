@@ -295,7 +295,7 @@
                 #:context-span-id #:context-trace-metadata #:context-metadata #:context-cancel #:context-cancelled-p
                 #:context-diagnostics-sink
                 #:context-service-registry #:context-bind-service-registry
-                #:context-resolve-service #:context-install-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p #:context-disposed-p #:context-dispose #:with-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
+                #:context-resolve-service #:context-install-service #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p #:context-disposed-p #:context-dispose #:with-context #:current-context #:compare-versions #:lifecycle-event-type #:lifecycle-event-kernel
                 #:lifecycle-event-plugin #:lifecycle-event-plugin-id #:lifecycle-event-condition #:lifecycle-event-data #:observe-lifecycle-event #:make-recording-observer #:recording-observer-events
                 #:diagnostics-sink #:diagnostics-write #:null-diagnostics #:stream-diagnostics #:make-recording-diagnostics
                 #:recording-diagnostics-entries #:recording-diagnostics-clear #:diagnostics-emit #:make-plugin-info #:plugin-info-id #:plugin-info-name
@@ -344,7 +344,7 @@
                 #:runtime-event-id #:runtime-event-version #:runtime-event-timestamp #:runtime-event-correlation-id
                 #:runtime-event-causation-id #:runtime-event-payload #:runtime-event-kernel
                 #:event-context-event #:event-context-value #:event-context-results #:event-context-errors #:event-context-stopped-p #:event-context-scope
-                #:event-context-stop #:event-context-async-p #:event-context-pending-p #:event-context-wait #:event-listener #:event-listener-priority
+                #:event-context-execution-context #:event-context-stop #:event-context-async-p #:event-context-pending-p #:event-context-wait #:event-context-cancel #:event-listener #:event-listener-priority
                 #:event-listener-filter #:event-listener-effect #:event-bus-authorizer #:event-bus-unregister #:unsubscribe-event
                 #:make-event-bus #:event-bus-register #:event-bus-listeners
                 #:event-bus-listener-count #:event-bus-contract-registry #:dispatch-event #:kernel-dispatch-event
@@ -358,12 +358,17 @@
                 #:fiber-cancellation-token #:fiber-metadata #:fiber-status #:fiber-start #:fiber-join #:fiber-cancel #:fiber-result #:fiber-condition
                 #:fiber-running-p #:fiber-completed-p #:fiber-failed-p #:fiber-cancelled-p #:fiber-execution-metadata #:current-fiber
                 #:fiber-supervisor-p #:make-fiber-supervisor #:fiber-supervisor-id #:fiber-supervisor-fibers #:fiber-supervisor-failures
-                #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure #:fiber-supervisor-cancel
+                #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure #:fiber-supervisor-cancel #:fiber-supervisor-wait
                 #:+effect-type-service-call+ #:+effect-type-event-publish+ #:+effect-type-tool-execute+
                 #:effect #:make-effect #:effect-id #:effect-type #:effect-payload #:effect-context #:effect-scope #:effect-cancellation-token
                 #:effect-deadline #:effect-metadata #:effect-created-at #:make-service-call-effect #:make-event-publish-effect #:make-tool-execution-effect
-                #:effect-handler #:effect-handler-type #:effect-handler-description #:effect-handler-execute #:make-effect-handler
-                #:effect-pipeline #:make-effect-pipeline #:effect-pipeline-register-handler #:effect-pipeline-handler #:effect-pipeline-handlers
+                #:effect-handler #:effect-handler-id #:effect-handler-type #:effect-handler-description
+                #:effect-handler-owner #:effect-handler-capabilities
+                #:effect-handler-execution-requirements #:effect-handler-result-semantics
+                #:effect-handler-error-semantics #:effect-handler-resource-ownership
+                #:effect-handler-execute #:make-effect-handler
+                #:effect-pipeline #:make-effect-pipeline #:effect-pipeline-register-handler
+                #:effect-pipeline-unregister-handler #:effect-pipeline-handler #:effect-pipeline-handlers
                 #:effect-pipeline-audit-records #:effect-pipeline-check-policy #:effect-pipeline-check-authorization
                 #:effect-result #:effect-result-effect #:effect-result-status #:effect-result-value #:effect-result-condition #:effect-result-handler
                 #:effect-result-context #:effect-result-audit-record #:effect-result-succeeded-p #:submit-effect
@@ -376,12 +381,14 @@
                 #:missing-plugin-config-key #:missing-plugin-config-key-key #:invalid-plugin-config-value #:invalid-plugin-config-value-key #:invalid-plugin-config-value-value #:invalid-plugin-config-value-expected-type
                 #:invalid-plugin-config-spec #:invalid-plugin-descriptor #:invalid-plugin-descriptor-reason #:duplicate-plugin-descriptor #:unknown-plugin-descriptor #:plugin-load-error #:plugin-load-error-plugin-id
                 #:plugin-load-error-system #:plugin-load-error-cause #:plugin-compatibility-error #:plugin-upgrade-error #:invalid-plugin-instance #:invalid-effect
-                #:effect-error #:unknown-effect-handler #:unknown-effect-handler-type #:effect-denied #:effect-denied-effect #:effect-denied-reason
+                #:effect-error #:effect-handler-conflict #:effect-handler-conflict-effect-type #:effect-handler-conflict-existing-handler #:effect-handler-conflict-handler
+                #:unknown-effect-handler #:unknown-effect-handler-type #:effect-denied #:effect-denied-effect #:effect-denied-reason
                 #:effect-unauthorized #:effect-unauthorized-effect #:effect-unauthorized-reason #:effect-timeout #:effect-timeout-effect #:effect-timeout-seconds
                 #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason #:fiber-error #:invalid-fiber #:invalid-fiber-reason
                 #:fiber-cancelled #:fiber-cancelled-fiber #:fiber-cancelled-reason
                 #:invalid-scope #:scope-disposed #:duplicate-scope-contribution #:missing-scope-contribution #:scope-disposal-error #:scope-disposal-error-scope
-                #:scope-disposal-error-errors #:invalid-service-definition #:duplicate-service #:unknown-service #:missing-service-dependency #:missing-service-dependency-service-id
+                #:scope-disposal-error-errors #:scope-cleanup-timeout #:scope-cleanup-timeout-scope #:scope-cleanup-timeout-operation #:scope-cleanup-timeout-timeout-seconds
+                #:invalid-service-definition #:duplicate-service #:unknown-service #:missing-service-dependency #:missing-service-dependency-service-id
                 #:missing-service-dependency-dependency #:service-dependency-cycle #:service-dependency-cycle-service-ids #:service-factory-error #:service-factory-error-service-id #:service-factory-error-cause
                 #:invalid-event #:invalid-event-handler #:invalid-kernel-configuration
                 #:plugin-transaction-error-operation #:plugin-transaction-error-plugin-id #:plugin-transaction-error-cause #:plugin-transaction-error-rollback-errors #:plugin-replace-error

@@ -46,7 +46,7 @@ introspection, diagnostics, and plugin loading.")
    #:context-cancel #:context-cancelled-p #:context-service-registry #:context-bind-service-registry
    #:ensure-context-service-registry #:context-install-service #:context-resolve-service
    #:context-parent #:context-children #:context-child #:context-ancestor-p #:context-isolated-p
-   #:context-disposed-p #:context-dispose #:with-context
+   #:context-disposed-p #:context-dispose #:with-context #:current-context
    ;; Versions
    #:compare-versions
    ;; Lifecycle events
@@ -134,8 +134,9 @@ introspection, diagnostics, and plugin loading.")
    #:runtime-event-causation-id #:runtime-event-kernel
    #:event-context #:event-context-event #:event-context-value #:event-context-results
    #:event-context-errors #:event-context-stopped-p #:event-context-mode
-   #:event-context-kernel #:event-context-scope #:event-context-stop
-   #:event-context-async-p #:event-context-pending-p #:event-context-wait
+   #:event-context-kernel #:event-context-scope #:event-context-execution-context
+   #:event-context-stop #:event-context-async-p #:event-context-pending-p
+   #:event-context-wait #:event-context-cancel
    #:event-listener #:event-listener-type #:event-listener-handler
    #:event-listener-priority #:event-listener-once-p #:event-listener-scope
    #:event-listener-owner #:event-listener-filter #:event-listener-effect
@@ -161,14 +162,20 @@ introspection, diagnostics, and plugin loading.")
    #:fiber-running-p #:fiber-completed-p #:fiber-failed-p #:fiber-cancelled-p
    #:fiber-execution-metadata #:current-fiber #:fiber-supervisor-p #:make-fiber-supervisor
    #:fiber-supervisor-id #:fiber-supervisor-fibers #:fiber-supervisor-failures
-   #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure #:fiber-supervisor-cancel
+   #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure
+   #:fiber-supervisor-cancel #:fiber-supervisor-wait
    ;; Controlled Effect pipeline
    #:+effect-type-service-call+ #:+effect-type-event-publish+ #:+effect-type-tool-execute+ #:effect
    #:make-effect #:effect-id #:effect-type #:effect-payload #:effect-context #:effect-scope
    #:effect-cancellation-token #:effect-deadline #:effect-metadata #:effect-created-at
    #:make-service-call-effect #:make-event-publish-effect #:make-tool-execution-effect
-   #:effect-handler #:effect-handler-type #:effect-handler-description #:effect-handler-execute
-   #:make-effect-handler #:effect-pipeline #:make-effect-pipeline #:effect-pipeline-register-handler
+   #:effect-handler #:effect-handler-id #:effect-handler-type #:effect-handler-description
+   #:effect-handler-owner #:effect-handler-capabilities
+   #:effect-handler-execution-requirements #:effect-handler-result-semantics
+   #:effect-handler-error-semantics #:effect-handler-resource-ownership
+   #:effect-handler-execute
+   #:make-effect-handler #:effect-pipeline #:make-effect-pipeline
+   #:effect-pipeline-register-handler #:effect-pipeline-unregister-handler
    #:effect-pipeline-handler #:effect-pipeline-handlers #:effect-pipeline-audit-records
    #:effect-pipeline-check-policy #:effect-pipeline-check-authorization #:effect-result
    #:effect-result-effect #:effect-result-status #:effect-result-value #:effect-result-condition
@@ -227,7 +234,9 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-upgrade-error #:plugin-upgrade-error-reason #:plugin-upgrade-error-from-version
    #:plugin-upgrade-error-to-version #:invalid-plugin-instance #:invalid-plugin-instance-plugin-id
    #:invalid-plugin-instance-value #:kernel-v2-error #:invalid-effect #:invalid-effect-reason
-   #:effect-error #:unknown-effect-handler #:unknown-effect-handler-type #:effect-denied
+   #:effect-error #:effect-handler-conflict #:effect-handler-conflict-effect-type
+   #:effect-handler-conflict-existing-handler #:effect-handler-conflict-handler
+   #:unknown-effect-handler #:unknown-effect-handler-type #:effect-denied
    #:effect-denied-effect #:effect-denied-reason #:effect-unauthorized #:effect-unauthorized-effect
    #:effect-unauthorized-reason #:effect-timeout #:effect-timeout-effect #:effect-timeout-seconds
    #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason #:fiber-error
@@ -239,7 +248,9 @@ introspection, diagnostics, and plugin loading.")
    #:duplicate-scope-contribution-namespace #:duplicate-scope-contribution-id
    #:missing-scope-contribution #:missing-scope-contribution-namespace
    #:missing-scope-contribution-id #:scope-disposal-error #:scope-disposal-error-scope
-   #:scope-disposal-error-errors #:service-error #:invalid-service-definition
+   #:scope-disposal-error-errors #:scope-cleanup-timeout
+   #:scope-cleanup-timeout-scope #:scope-cleanup-timeout-operation
+   #:scope-cleanup-timeout-timeout-seconds #:service-error #:invalid-service-definition
    #:invalid-service-definition-reason #:duplicate-service #:duplicate-service-id #:unknown-service
    #:unknown-service-id #:missing-service-dependency #:missing-service-dependency-service-id
    #:missing-service-dependency-dependency #:protected-service-violation

@@ -138,6 +138,9 @@ defaults to a generated unique identifier."
    (scope :initarg :scope
           :initform nil
           :reader event-context-scope)
+   (execution-context :initarg :execution-context
+                      :initform nil
+                      :accessor event-context-execution-context)
    (diagnostics-context :initarg :diagnostics-context
                         :initform nil
                         :reader %event-context-diagnostics-context)
@@ -199,7 +202,7 @@ When VALUE is supplied it also becomes the context value. Returns CONTEXT."
 (defstruct (event-async-task (:constructor %make-event-async-task (listener child)))
   listener
   child
-  thread
+  fiber
   (merged-p nil))
 
 (defun event-context-async-p (context)
@@ -213,34 +216,104 @@ When VALUE is supplied it also becomes the context value. Returns CONTEXT."
   (some (lambda (task) (not (event-async-task-merged-p task)))
         (%event-context-async-tasks context)))
 
-(defun event-context-wait (context)
+(defun %record-event-error (context listener condition)
+  (setf (%event-context-errors context)
+        (append (%event-context-errors context)
+                (list (list :listener listener :condition condition))))
+  (let ((diagnostics-context (%event-context-diagnostics-context context)))
+    (when diagnostics-context
+      (handler-case
+          (diagnostics-emit
+           diagnostics-context :warn
+           (format nil "Event ~S listener failed: ~A"
+                   (runtime-event-type (event-context-event context)) condition)
+           :data (list :event-type (runtime-event-type (event-context-event context))
+                       :listener listener
+                       :condition condition))
+        (error () nil))))
+  nil)
+
+(defun %event-wait-timeout-p (timeout)
+  (or (null timeout)
+      (and (realp timeout) (>= timeout 0))))
+
+(defun %merge-event-task (context task)
+  (with-lock ((%event-context-async-lock context))
+    (unless (event-async-task-merged-p task)
+      (let ((child (event-async-task-child task)))
+        (setf (%event-context-results context)
+              (append (%event-context-results context)
+                      (copy-list (%event-context-results child)))
+              (%event-context-errors context)
+              (append (%event-context-errors context)
+                      (copy-list (%event-context-errors child))))
+        (when (%event-context-stopped-p child)
+          (setf (%event-context-stopped-p context) t))
+        (setf (event-async-task-merged-p task) t))))
+  context)
+
+(defun %record-event-task-failure (task condition)
+  (%record-event-error (event-async-task-child task)
+                       (event-async-task-listener task)
+                       condition))
+
+(defun %join-event-task (task &key timeout)
+  (unless (event-async-task-merged-p task)
+    (let ((fiber (event-async-task-fiber task)))
+      (when fiber
+        (handler-case
+            (fiber-join fiber :timeout timeout :signal-errors t)
+          (error (condition)
+            (when (typep condition 'ailh-platform:platform-timeout)
+              (fiber-cancel fiber "Event dispatch wait timed out."))
+            (%record-event-task-failure task condition))))))
+  task)
+
+(defun event-context-wait (context &key timeout)
   "Join asynchronous listeners for CONTEXT and merge results/errors deterministically.
 
-Returns CONTEXT. Safe to call multiple times."
+TIMEOUT, when supplied, bounds the shared wait deadline. A timed-out listener
+fiber is cancelled and its timeout is recorded as a listener error. Returns
+CONTEXT. Safe to call multiple times."
   (check-type context event-context)
-  (dolist (task (%event-context-async-tasks context))
-    (unless (event-async-task-merged-p task)
-      (let ((thread (event-async-task-thread task)))
-        (when thread
-          (handler-case
-              (join-thread thread)
-            (error (condition)
-              (%record-event-error (event-async-task-child task)
-                                   (event-async-task-listener task)
-                                   condition)))))
-      (with-lock ((%event-context-async-lock context))
-        (unless (event-async-task-merged-p task)
-          (let ((child (event-async-task-child task)))
-            (setf (%event-context-results context)
-                  (append (%event-context-results context)
-                          (copy-list (%event-context-results child)))
-                  (%event-context-errors context)
-                  (append (%event-context-errors context)
-                          (copy-list (%event-context-errors child))))
-            (when (%event-context-stopped-p child)
-              (setf (%event-context-stopped-p context) t))
-            (setf (event-async-task-merged-p task) t))))))
+  (unless (%event-wait-timeout-p timeout)
+    (error 'invalid-event
+           :reason (format nil
+                           "Event wait timeout must be NIL or a non-negative real, got ~S."
+                           timeout)))
+  (let ((deadline (and timeout
+                       (ailh-platform:make-platform-deadline timeout))))
+    (dolist (task (%event-context-async-tasks context))
+      (unless (event-async-task-merged-p task)
+        (let* ((fiber (event-async-task-fiber task))
+               (remaining (and deadline
+                               (ailh-platform:deadline-remaining deadline))))
+          (cond
+            ((and deadline (<= remaining 0))
+             (when fiber
+               (fiber-cancel fiber "Event dispatch wait timed out."))
+             (%record-event-task-failure
+              task
+              (make-condition 'ailh-platform:platform-timeout
+                              :timeout-seconds timeout))
+             (%merge-event-task context task))
+            (t
+             (%join-event-task task :timeout remaining)
+             (%merge-event-task context task)))))))
   context)
+
+(defun event-context-cancel (context &optional reason)
+  "Cancel every unfinished asynchronous listener fiber for CONTEXT.
+
+Returns CONTEXT. Results/errors already recorded remain observable; call
+EVENT-CONTEXT-WAIT after cancellation to join and merge the terminated tasks."
+  (check-type context event-context)
+  (dolist (task (%event-context-async-tasks context) context)
+    (unless (event-async-task-merged-p task)
+      (let ((fiber (event-async-task-fiber task)))
+        (when fiber
+          (fiber-cancel fiber
+                        (or reason "Event dispatch was cancelled.")))))))
 
 (defclass event-listener ()
   ((type :initarg :type
@@ -472,23 +545,6 @@ filters are evaluated against it."
   "Alias for EVENT-BUS-UNREGISTER."
   (event-bus-unregister registry subscription))
 
-(defun %record-event-error (context listener condition)
-  (setf (%event-context-errors context)
-        (append (%event-context-errors context)
-                (list (list :listener listener :condition condition))))
-  (let ((diagnostics-context (%event-context-diagnostics-context context)))
-    (when diagnostics-context
-      (handler-case
-          (diagnostics-emit
-           diagnostics-context :warn
-           (format nil "Event ~S listener failed: ~A"
-                   (runtime-event-type (event-context-event context)) condition)
-           :data (list :event-type (runtime-event-type (event-context-event context))
-                       :listener listener
-                       :condition condition))
-        (error () nil))))
-  nil)
-
 (defun %invoke-event-listener (listener context)
   "Invoke LISTENER with CONTEXT, recording result/error; return (values result error)."
   (let ((result nil)
@@ -537,59 +593,84 @@ filters are evaluated against it."
                    :mode (event-context-mode context)
                    :kernel (event-context-kernel context)
                    :scope (event-context-scope context)
+                   :execution-context
+                   (event-context-execution-context context)
                    :diagnostics-context diagnostics-context)))
 
-(defun %dispatch-parallel (listeners context)
-  (let* ((children
-           (mapcar (lambda (listener)
-                     (let ((child (%make-child-event-context
-                                   context (event-context-value context))))
-                       (list listener child
-                             (spawn-thread
-                              (lambda ()
-                                (%invoke-event-listener listener child))
-                              :name "event-dispatch"))))
-                   listeners)))
-    (let ((results '())
-          (errors '())
-          (stopped-p nil))
-      (dolist (entry children)
-        (let* ((listener (first entry))
-               (child (second entry))
-               (thread (third entry)))
-          (handler-case
-              (join-thread thread)
-            (error (condition)
-              (%record-event-error context listener condition)))
-          (setf results (append results (copy-list (%event-context-results child)))
-                errors (append errors (copy-list (%event-context-errors child)))
-                stopped-p (or stopped-p (%event-context-stopped-p child)))))
-      (setf (%event-context-results context)
-            (append (%event-context-results context) results)
-            (%event-context-errors context)
-            (append (%event-context-errors context) errors)
-            (%event-context-stopped-p context)
-            stopped-p)))
+(defun %event-base-context (diagnostics-context scope kernel)
+  (or (and diagnostics-context
+           (typep diagnostics-context 'context)
+           diagnostics-context)
+      (and scope (scope-context scope))
+      (and kernel (kernel-context kernel))
+      (context-child nil)))
+
+(defun %event-listener-fiber (registry listener context)
+  (let* ((kernel (event-context-kernel context))
+         (base-context (or (event-context-execution-context context)
+                           (context-child nil)))
+         (base-scope (or (event-context-scope context)
+                         (context-active-scope base-context)))
+         (event (event-context-event context))
+         (event-type (runtime-event-type event)))
+    (make-fiber
+     :name (format nil "event-~(~A~)" event-type)
+     :supervisor (and kernel (kernel-fiber-supervisor kernel))
+     :context base-context
+     :scope base-scope
+     :metadata (list :event-type event-type
+                     :event-id (runtime-event-id event)
+                     :listener-owner (event-listener-owner listener))
+     :function
+     (lambda ()
+       (let* ((self (current-fiber))
+              (execution-context (fiber-context self)))
+         (setf (event-context-execution-context context)
+               execution-context)
+         (handler-case
+             (progn
+               (%event-bus-authorize
+                registry :subscribe event-type
+                :event event
+                :scope (event-context-scope context)
+                :owner (event-listener-owner listener)
+                :reason "Event listener execution boundary.")
+               (%invoke-event-listener listener context))
+           (error (condition)
+             (%record-event-error context listener condition))))))))
+
+(defun %start-event-task (registry listener context)
+  (let* ((child (%make-child-event-context
+                 context (event-context-value context)))
+         (fiber (%event-listener-fiber registry listener child))
+         (task (%make-event-async-task listener child)))
+    (setf (event-async-task-fiber task) fiber)
+    (fiber-start fiber)
+    task))
+
+(defun %dispatch-parallel (registry listeners context)
+  (let ((tasks
+          (mapcar (lambda (listener)
+                    (%start-event-task registry listener context))
+                  listeners)))
+    (dolist (task tasks)
+      (%join-event-task task)
+      (%merge-event-task context task)))
   context)
 
-(defun %dispatch-async (listeners context)
-  "Schedule listeners as asynchronous managed executions and return immediately.
+(defun %dispatch-async (registry listeners context)
+  "Schedule listeners as asynchronous managed Fiber executions and return immediately.
 
-Results and errors are isolated per listener and merged deterministically in
-listener order when EVENT-CONTEXT-WAIT joins the tasks. Handler failures are
-also emitted through diagnostics immediately in each worker context."
-  (let ((tasks '()))
-    (dolist (listener listeners)
-      (let* ((child (%make-child-event-context context
-                                               (event-context-value context)))
-             (task (%make-event-async-task listener child)))
-        (setf (event-async-task-thread task)
-              (spawn-thread
-               (lambda ()
-                 (%invoke-event-listener listener child))
-               :name "event-async-dispatch"))
-        (push task tasks)))
-    (setf (%event-context-async-tasks context) (nreverse tasks)))
+Each listener runs in its own managed Fiber with a child Context/Scope and
+inherited cancellation. Results and errors are isolated per listener and merged
+deterministically in listener order when EVENT-CONTEXT-WAIT joins the tasks.
+Handler failures are also emitted through diagnostics immediately in each
+worker context."
+  (let ((tasks
+          (mapcar (lambda (listener)
+                    (%start-event-task registry listener context))
+                  listeners)))
+    (setf (%event-context-async-tasks context) tasks))
   context)
 
 (defun %dispatch-cascade (listeners context continuation)
@@ -695,15 +776,18 @@ Modes:
                                    :mode mode
                                    :kernel kernel
                                    :scope scope
+                                   :execution-context
+                                   (%event-base-context
+                                    diagnostics-context scope kernel)
                                    :diagnostics-context diagnostics-context)))
       (when contract
         (validate-event-contract-dispatch
          contract event-type mode (runtime-event-data event)))
       (cond
         ((eq mode :parallel)
-         (%dispatch-parallel listeners context))
+         (%dispatch-parallel registry listeners context))
         ((eq mode :async)
-         (%dispatch-async listeners context))
+         (%dispatch-async registry listeners context))
         ((eq mode :cascade)
          (%dispatch-cascade listeners context effective-continuation))
         (t

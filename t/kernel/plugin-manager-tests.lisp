@@ -15,12 +15,15 @@
    (stop-sleep :initarg :stop-sleep
                :initform nil
                :accessor pm-test-plugin-stop-sleep)
+   (cleanup-sleep :initarg :cleanup-sleep
+                  :initform nil
+                  :accessor pm-test-plugin-cleanup-sleep)
    (health :initarg :health
            :initform :healthy
            :accessor pm-test-plugin-health)))
 
 (defun make-pm-test-plugin
-    (id &key log fail-on fail-remaining stop-sleep (health :healthy)
+    (id &key log fail-on fail-remaining stop-sleep cleanup-sleep (health :healthy)
                 required-dependencies optional-dependencies)
   (make-instance 'pm-test-plugin
                  :id id
@@ -31,6 +34,7 @@
                  :fail-on fail-on
                  :fail-remaining fail-remaining
                  :stop-sleep stop-sleep
+                 :cleanup-sleep cleanup-sleep
                  :health health))
 
 (defun %pm-test-record (plugin stage)
@@ -62,6 +66,11 @@
   (declare (ignore context))
   (%pm-test-record plugin :activate)
   (%pm-test-maybe-fail plugin :activate)
+  (let ((delay (pm-test-plugin-cleanup-sleep plugin)))
+    (when (and delay (plusp delay))
+      (plugin-register-resource
+       (lambda () (sleep delay))
+       :description "slow test cleanup")))
   plugin)
 
 (defmethod plugin-deactivate ((plugin pm-test-plugin) context)
@@ -262,6 +271,21 @@
     (is (eq plugin (ailh-kernel:plugin-manager-stop manager :slow)))
     (is (eq :stopped (plugin-state plugin)))
     (ignore-errors (kernel-stop kernel))))
+
+(test plugin-manager-stop-timeout-bounds-scope-cleanup
+  (with-platform ((default-native-platform))
+    (let* ((kernel (make-kernel))
+           (manager (ailh-kernel:kernel-plugin-manager kernel))
+           (plugin (make-pm-test-plugin :slow-cleanup :cleanup-sleep 0.5)))
+      (ailh-kernel:plugin-manager-register manager plugin)
+      (ailh-kernel:plugin-manager-resolve manager :slow-cleanup)
+      (ailh-kernel:plugin-manager-initialize manager :slow-cleanup)
+      (ailh-kernel:plugin-manager-activate manager :slow-cleanup)
+      (signals ailh-kernel:plugin-shutdown-timeout
+        (ailh-kernel:plugin-manager-stop manager :slow-cleanup :timeout 0.02))
+      (is (eq :stopped (plugin-state plugin)))
+      (is (null (kernel-plugin-scope kernel :slow-cleanup)))
+      (ignore-errors (kernel-stop kernel)))))
 
 (test plugin-manager-manifest-declares-lifecycle-services-events-and-policy
   (let ((descriptor
