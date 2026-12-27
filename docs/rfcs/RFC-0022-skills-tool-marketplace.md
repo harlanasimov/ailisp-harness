@@ -3448,7 +3448,8 @@ Once RFC-0022 is implemented, at least the following must be satisfied:
 | RFC-0013 | Skill Semantic Retrieval, Knowledge, Memory |
 | RFC-0014 | Skill/Tool/Bundle Definition, DSL, Versioning |
 | RFC-0015 | Package State, Installation Events, Audit, Recovery |
-| RFC-0016 | Live Programming, ASDF Loading, Runtime Update |
+| RFC-0016 | Development Environment, REPL, ASDF Loading Workflows |
+| RFC-0025 | Live Programming, Definition/Image Runtime Change |
 | RFC-0017 | Skill/Tool Evaluation, Quality Metrics |
 | RFC-0018 | Provider Deployment, Worker Discovery, Operations |
 | RFC-0019 | Skill Explorer, Tool Explorer, Marketplace Workbench |

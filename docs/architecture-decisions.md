@@ -226,9 +226,11 @@ failed switches while recording history. Lock manifests are schema-version 1
 deterministic S-expression data containing versions, dependencies,
 configuration fingerprints, compatibility/governance metadata, and a digest;
 configuration values themselves (especially secrets) are never serialized.
-RFC-0029 adds capability contracts, discovery/resolution, and reproducible
-composition plans; a Runtime Capability is distinct from an authorization
-Capability, and discovery never grants invocation permission.
+RFC-0029 adds capability contracts, plugin-layer capability catalog/query,
+and provider resolution results over RFC-0004/RFC-0008 metadata; RFC-0005
+remains the sole owner of Profiles/Composition/Composition Plans/Lock
+Manifests/activation. A Runtime Capability is distinct from an authorization
+Capability, and discovery/resolution never grants invocation permission.
 
 ## D25 — Execute agents as bounded Runs with replaceable Agent Loops
 
@@ -324,7 +326,7 @@ renamed `resource-owner`/`scope-resource`. Runtime capabilities
 (`runtime-capability`), authorization grants (`auth-capability`), and skill
 bundles (`skill-bundle`) are distinct. `workspace` is a domain entity,
 `task` is an RFC-0010 entity consumed by both orchestration and workflow,
-`image` covers RFC-0016/0025 in `ailh-image`, `isolation-*` belongs to
+`image` covers RFC-0025 in `ailh-image` while RFC-0016 owns development environment/REPL integration, `isolation-*` belongs to
 `ailh-isolation` while `execution-backend` remains in `ailh-execution-core`,
 and `checkpoint`/`undo-record`/`recovery-plan` are distinct under
 `ailh-persistence`/`ailh-recovery`.
@@ -552,3 +554,13 @@ Kernel behavior reproducible and guarantees new upper-layer features compose
 through stable extension points without modifying the Kernel. Enforced by RFC
 documentation checks and architecture guards against Kernel mutation APIs in
 capability/runtime layers.
+
+## D47 — Consolidate capability, recovery, and image/live-programming ownership
+
+Single ownership is enforced across the RFC set to prevent parallel registries, lifecycle state machines, and recovery specifications:
+
+- **Services and composition:** RFC-0004 remains the sole lower-layer Service Registry and Event System. RFC-0005 remains the sole authority for Profiles, Bundles, Composition Manager, Composition Plan, Composition Lock Manifest, profile switching, and activation/deactivation. RFC-0029 is limited to a plugin-layer Capability Catalog/Query/Resolution over RFC-0004/RFC-0008 metadata; its resolution results are side-effect-free inputs to RFC-0005 and MUST NOT define a parallel composition lifecycle, plan, lock, or activation API.
+- **Persistence and recovery:** RFC-0015 owns only the persistence substrate (repositories, codecs, event log, outbox/inbox, idempotency, runtime epoch/lease fencing, checkpoint payload/metadata storage, definition snapshots). RFC-0028 owns execution semantics: checkpoint scope/selection/restore, undo/compensation, execution journal semantics, Recovery Plan/Operation/Lifecycle/Decision, reconciliation decisions, and resumption. D44 remains the implementation boundary between `ailh-persistence` and `ailh-recovery`.
+- **Images and live programming:** RFC-0025 is the sole normative owner of Lisp Image lifecycle, Live Programming, Definition change protocols, runtime introspection, and image consistency/recovery; `ailh-image` implements these contracts. RFC-0016 is limited to development environment, REPL session, mode policy, compile/load workflow delegation, and remote development access over RFC-0025/RFC-0008/RFC-0014 public contracts, and MUST NOT define Image Manager, image lifecycle, or live-update lifecycles.
+
+Enforced by RFC documentation and architecture guards that require the ownership phrases and reject duplicate composition/recovery/image lifecycle APIs in the subordinate RFCs.

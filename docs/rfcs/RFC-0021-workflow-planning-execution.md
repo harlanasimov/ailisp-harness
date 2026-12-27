@@ -3491,7 +3491,8 @@ Once the RFC-0021 implementation is complete, at least the following MUST be sat
 | RFC-0013 | Planning Context, Memory Retrieval, Knowledge |
 | RFC-0014 | Workflow DSL, Definition Registry, Versioning |
 | RFC-0015 | Durable State, Event Log, Checkpoint, Recovery, Outbox |
-| RFC-0016 | Lisp Image, Runtime Lifecycle, Live Programming |
+| RFC-0016 | Development Environment and REPL Integration |
+| RFC-0025 | Lisp Image, Live Programming, Runtime Introspection |
 | RFC-0017 | Workflow Trace, Metrics, Evaluation |
 | RFC-0018 | Worker Deployment, Lease, Failover, Operations |
 | RFC-0019 | Workflow Explorer, Plan Inspector, Recovery Console |

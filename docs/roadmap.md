@@ -68,8 +68,8 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0012 | Execution backend and security isolation | Baseline | Execution service/backends/profiles/quotas, container/remote protocol models, sandbox policy, terminal/browser/computer/worktree adapters exist; concrete container/remote transports and OS-enforced quotas remain |
 | RFC-0013 | Memory and knowledge | Planned | Session-level persistence only; no `ailh-memory` subsystem |
 | RFC-0014 | Lisp-native DSL and definition versioning | Baseline | `ailh-definition-registry` descriptors/versions and `ailh-config` schema validation exist; `ailh-dsl` macros, expansion introspection, activation/audit helpers remain |
-| RFC-0015 | Persistence, event sourcing and recovery | Baseline | State/event/checkpoint/definition stores, outbox/inbox, idempotency, reconciliation, leases, recovery manager, memory/file backends; optional relational backends documented |
-| RFC-0016 | Lisp image lifecycle and live programming | Baseline | Kernel introspection, plugin upgrade/rollback, REPL/CLI workflows exist; Image Manager, build manifest/compatibility, hot update/rollback and state migration remain |
+| RFC-0015 | Persistence and event sourcing substrate | Baseline | Persistence substrate documented and partially implemented: repositories/state/event/checkpoint-payload/definition-snapshot stores, outbox/inbox, idempotency, lease/recovery-support records; execution recovery semantics are owned by RFC-0028 |
+| RFC-0016 | Development environment and REPL integration | Baseline | REPL/CLI workflows and development sessions exist; mode policies, session bounds/audit, remote REPL governance, compile/load delegation, and workbench integration remain; Image/Live Programming lifecycle is owned by RFC-0025 |
 | RFC-0017 | Observability, tracing, evaluation, quality | Baseline | Telemetry, spans/metrics/logs, provenance/cost records, OTLP exporters, session-event bridge exist; evaluation datasets/evaluators/scoring/regression/quality gates remain |
 | RFC-0018 | Deployment, operations and HA | Baseline | Runtime leases/epoch fencing, recovery manager, health/readiness reports, shutdown/recovery exist; deployment/upgrade/backup/restore, worker registration and HA failover remain |
 | RFC-0019 | Developer experience and workbench | Baseline | CLI/TUI, control protocol, ACP/SDK, Emacs, diagnostics, inspect/replay tools exist; workbench read models and consoles remain |
@@ -78,11 +78,11 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0022 | Skills, tool discovery and marketplace | Baseline | Skills catalog/selection/lazy loading, guarded tool registry/pipeline, built-ins, MCP/LSP integrations exist; external marketplace distribution/signing/trust remain |
 | RFC-0023 | Identity, authorization and trust | Baseline | Security principal/request/policy decision/capability delegation/revocation/audit pipeline exists; identity/authentication/tenant/trust evidence/federation providers remain |
 | RFC-0024 | Governance, oversight and policy lifecycle | Baseline | Governance/approval hooks, risk level, decision audit, durable workflow approvals exist; policy lifecycle/simulation/rollback, dual approval, oversight sessions, emergency control remain |
-| RFC-0025 | Lisp image, live programming and introspection | Baseline | Kernel introspection, definition registry, plugin upgrade/rollback, REPL/CLI exist; image lifecycle, definition management and controlled redefinition APIs remain |
+| RFC-0025 | Lisp image, live programming and introspection | Baseline | Sole normative owner for image/live-programming/introspection: kernel introspection, definition registry, plugin upgrade/rollback, REPL/CLI integration exist; Image Manager, image lifecycle/compatibility, definition management and controlled redefinition APIs remain |
 | RFC-0026 | Self-modification, validation and recovery | Planned | No `ailh-change`; Change/ChangeSet lifecycle, validation pipeline, deployment and recovery managers not implemented |
 | RFC-0027 | RLM and recursive inference runtime | Planned | No `ailh-inference`; recursive inference runtime not implemented |
-| RFC-0028 | Execution checkpoint, undo and recovery | Baseline | Persistence checkpoints/snapshots/idempotency/reconciliation/leases/recovery manager and agent run checkpoint/resume exist; undo/compensation records, recovery plans/operations, execution journal API remain |
-| RFC-0029 | Capability discovery and runtime composition | Baseline | Kernel service registry, plugin/service contracts and runtime composition exist; `ailh-capability` capability contracts, discovery/resolution queries and composition plans remain |
+| RFC-0028 | Execution checkpoint, undo and recovery | Baseline | Sole semantic owner for checkpoint scope/selection/restore, undo/compensation, recovery plans/operations/lifecycle, and resumption; persistence checkpoints/snapshots/leases and agent run checkpoint/resume exist; undo/compensation records, recovery plans/operations, execution journal API remain |
+| RFC-0029 | Capability discovery and resolution | Baseline | Kernel service registry, plugin/service contracts and RFC-0005 composition exist; `ailh-capability` plugin-layer capability catalog/query/resolution results remain; no second registry or composition lifecycle |
 | RFC-0030 | Production runtime isolation and security boundaries | Baseline | Security manager, execution isolation/quota plans, sandbox policy, protected plugin trust, redaction exist; `ailh-isolation` isolation levels, tenant isolation, OS sandbox/container/VM providers and incident containment remain |
 
 ## Phase 2 contract design (R6 — design complete)
@@ -217,7 +217,7 @@ Implementation tasks remain tracked in M37–M48.
   REPL/CLI development workflows.
 - [ ] Add `ailh-image`: image lifecycle/metadata/compatibility, image
   bootstrap, build manifest/artifact compatibility, hot update/rollback and
-  state migration (RFC-0016/RFC-0025).
+  state migration (RFC-0025).
 - [ ] Add runtime definition management, controlled redefinition, structured
   introspection protocols and change history (RFC-0025).
 - [ ] Add `ailh-change`: Change/ChangeSet lifecycle, validation pipeline,

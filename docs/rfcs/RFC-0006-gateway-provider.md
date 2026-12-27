@@ -2875,7 +2875,8 @@ The following RFCs SHOULD build on this specification:
 - **RFC-0013:** Memory and Retrieval Architecture.
 - **RFC-0014:** Lisp-native DSL.
 - **RFC-0015:** Persistence and Recovery.
-- **RFC-0016:** Lisp Image Lifecycle, Live Programming and Development Environment.
+- **RFC-0016:** Development Environment and REPL Integration.
+- **RFC-0025:** Lisp Image, Live Programming and Runtime Introspection.
 - **RFC-0017:** Observability, Tracing, Evaluation and Agent Quality.
 - **RFC-0019:** Developer Experience, Interactive Debugging and Agent Development Workbench.
 - **RFC-0027:** RLM and Recursive Inference Runtime.

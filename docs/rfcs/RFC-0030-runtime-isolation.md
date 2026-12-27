@@ -322,7 +322,7 @@ An implementation conforms to this RFC when:
 - **RFC-0025:** Defines Lisp Image Lifecycle, Live Programming, and Runtime Introspection.
 - **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
 - **RFC-0028:** Defines Execution Checkpoint, Undo, and Recovery.
-- **RFC-0029:** Defines Capability Discovery and Runtime Composition.
+- **RFC-0029:** Defines Capability Discovery and Resolution.
 
 This RFC establishes the production security boundaries within which all AILisp Harness runtime capabilities operate.
 

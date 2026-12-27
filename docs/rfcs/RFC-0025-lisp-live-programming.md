@@ -21,6 +21,8 @@ Definitions, configuration, and data; Kernel evolution is performed only by
 offline source changes, versioned builds, and switching to a new validated
 Image/process.
 
+RFC-0025 is the sole normative owner of Lisp Image lifecycle, Live Programming, Definition change protocols, and Runtime Introspection contracts. RFC-0016 is the companion development-environment/REPL integration specification and MUST NOT redefine these lifecycles.
+
 The objective is to make Common Lisp a first-class programming and operational environment for AILisp Harness, rather than merely an implementation language.
 
 ## 2. Design Principles
@@ -348,6 +350,7 @@ The implementation is compliant when:
 9. Runtime changes support validation and failure reporting.
 10. Core image and introspection interfaces remain independent of a specific Lisp implementation.
 11. Kernel code and definitions are immutable at runtime: attempts to redefine or patch them are rejected, and Kernel evolution requires a versioned offline Image build and process/Image switch with compatibility validation.
+12. RFC-0016 development environment/REPL workflows consume these Image/Live Programming/Introspection contracts without defining a second Image Manager, image lifecycle, or live-update lifecycle.
 
 ## 12. Relationship to Other RFCs
 
@@ -361,8 +364,9 @@ The implementation is compliant when:
 | RFC-0003 | Defines Plugin Lifecycle, Context, Scope, and Effects |
 | RFC-0005 | Defines Plugin Composition, Profiles, and Bundles |
 | RFC-0007 | Defines Agent Execution Runtime and Run Lifecycle |
+| RFC-0016 | Defines Development Environment and REPL integration over this RFC's image/live-programming contracts |
 
-This RFC defines image and live-programming contracts. Agent self-modification, autonomous code evolution, and advanced recovery strategies SHOULD be specified separately.
+This RFC is the sole normative specification of image, live-programming, and runtime-introspection contracts. RFC-0016 defines development environment, REPL, mode, and session workflows that consume these contracts and MUST NOT define a parallel image or live-programming lifecycle. Agent self-modification, autonomous code evolution, and advanced recovery strategies SHOULD be specified separately.
 
 ## 13. Final Principles
 

@@ -2884,7 +2884,8 @@ After the implementation of RFC-0020 is complete, the following must be satisfie
 | RFC-0013 | Memory Retrieval, Isolation, Consolidation Testing |
 | RFC-0014 | Definition Validation, DSL Testing, Activation Gate |
 | RFC-0015 | Persistence, Recovery, Idempotency, Replay |
-| RFC-0016 | Image Lifecycle, Live Update, Runtime Debugging |
+| RFC-0016 | Development Environment, REPL, Runtime Debugging |
+| RFC-0025 | Image Lifecycle, Live Programming, Runtime Introspection |
 | RFC-0017 | Evaluation, Metrics, Trace, Quality Analysis |
 | RFC-0018 | Deployment, Failover, Worker, Production Validation |
 | RFC-0019 | Workbench, Test Explorer, Simulation Explorer, Test Debugging |

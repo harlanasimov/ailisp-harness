@@ -7,7 +7,7 @@
 - **Architecture**: Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Persistence**: PostgreSQL
 - **Dependencies**: RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008, RFC-0009, RFC-0011, RFC-0012, RFC-0013, RFC-0014, RFC-0015, RFC-0016
-- **Related RFCs**: RFC-0006 Model Gateway, RFC-0009 Agent Runtime, RFC-0011 Multi-Agent Orchestration, RFC-0012 Execution Backend and Security Isolation, RFC-0013 Memory Architecture, RFC-0014 Agent DSL, RFC-0015 Persistence and Runtime Recovery, RFC-0016 Lisp Image Lifecycle
+- **Related RFCs**: RFC-0006 Model Gateway, RFC-0009 Agent Runtime, RFC-0011 Multi-Agent Orchestration, RFC-0012 Execution Backend and Security Isolation, RFC-0013 Memory Architecture, RFC-0014 Agent DSL, RFC-0015 Persistence Substrate, RFC-0016 Development Environment and REPL Integration, RFC-0025 Lisp Image and Live Programming
 
 ---
 
@@ -2995,7 +2995,8 @@ After RFC-0017 is implemented, it must satisfy at least the following acceptance
 | RFC-0013 | Memory Retrieval, Provenance, Memory Quality |
 | RFC-0014 | Observer, Metric, Evaluation, and Trace Policy DSL |
 | RFC-0015 | Event Log, Outbox, Checkpoint, Recovery, and Replay |
-| RFC-0016 | Image Lifecycle, Runtime Lifecycle, Live Update, and REPL Debugging |
+| RFC-0016 | Development Environment, REPL, and Debugging |
+| RFC-0025 | Image Lifecycle, Live Programming, Runtime Introspection, and Update Observability |
 
 ### 24.1 Integration with RFC-0009
 
@@ -3029,11 +3030,11 @@ Trace is diagnostic data, not an authoritative source for business state recover
 
 Replay must use the persisted events, Checkpoints, and state recovery mechanisms of RFC-0015.
 
-### 24.6 Integration with RFC-0016
+### 24.6 Integration with RFC-0025 and RFC-0016
 
-Image Bootstrap, Runtime Lifecycle, Live Update, and Plugin Reload must all produce observable records.
+Image lifecycle, Live Programming, Runtime Introspection, and controlled update behavior must follow RFC-0025 and produce observable records; plugin reload observability also follows RFC-0008.
 
-The REPL SHOULD provide Trace Inspection and Evaluation query interfaces.
+The development environment and REPL defined by RFC-0016 SHOULD provide Trace Inspection and Evaluation query interfaces through RFC-0019 workbench contracts.
 
 ---
 

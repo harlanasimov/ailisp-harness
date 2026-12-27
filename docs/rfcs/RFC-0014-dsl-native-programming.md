@@ -2496,7 +2496,7 @@ RFC-0014 ultimately establishes:
 
 After RFC-0014 is completed, the following subsequent designs are recommended:
 
-### RFC-0015: Persistence, Event Sourcing and Runtime Recovery
+### RFC-0015: Persistence and Event Sourcing Substrate
 
 Defines:
 
@@ -2504,26 +2504,25 @@ Defines:
 - Event Log.
 - Event Sourcing.
 - Transactional Outbox.
-- Agent Run Recovery.
-- Checkpoint.
-- Runtime Crash Recovery.
+- Checkpoint Storage Primitives.
+- Runtime Lease and Recovery Support Queries.
 - Definition Snapshot Persistence.
 - Idempotency.
-- Distributed State Reconciliation.
+- Reconciliation Storage.
 
-### RFC-0016: Lisp Image, Live Programming and Development Environment
+Execution checkpoint/undo/recovery semantics are owned by RFC-0028.
+
+### RFC-0016: Development Environment and REPL Integration
 
 Defines:
 
-- Long-running Lisp Image.
-- Runtime Introspection.
-- Hot Reload.
-- Live Object Migration.
-- Interactive Debugging.
-- Remote REPL.
-- Image Snapshot.
-- Development Console.
-- Production Image Management.
+- REPL-first development environment.
+- Development/Staging/Production modes.
+- Development sessions and bounded evaluation.
+- Compile/load workflow boundaries.
+- Remote REPL and development console integration.
+
+Image lifecycle, Live Programming, and Runtime Introspection are owned by RFC-0025.
 
 ### RFC-0017: Agent Observability and Evaluation
 

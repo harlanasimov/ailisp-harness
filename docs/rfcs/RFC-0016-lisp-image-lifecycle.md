@@ -1,2137 +1,285 @@
-# RFC-0016: Lisp Image Lifecycle, Live Programming and Development Environment
+# RFC-0016: Development Environment and REPL Integration
 
 - **RFC:** 0016
-- **Title:** Lisp Image Lifecycle, Live Programming and Development Environment
+- **Title:** Development Environment and REPL Integration
 - **Status:** Draft
-- **Version:** 0.1.0
+- **Version:** 1.1.0
 - **Created:** 2026-12-22
 - **Target Implementation:** Common Lisp / SBCL / CLOS
 - **Architecture:** Modular Monolith implementation layers with All-Plugin Runtime composition
 - **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0009, RFC-0012, RFC-0014, RFC-0015
-
----
+- **Related Specifications:** RFC-0017 Observability, RFC-0018 Deployment and Operations, RFC-0019 Developer Experience and Workbench, RFC-0023 Identity and Authorization, RFC-0024 Governance, RFC-0025 Lisp Image and Live Programming, RFC-0028 Execution Recovery, RFC-0030 Runtime Isolation
 
 ## 1. Abstract
 
-This document defines the long-running Lisp Image lifecycle, Live Programming, REPL, dynamic code loading, hot updates, Runtime state migration, and development environment of AILisp Harness.
+This RFC defines the development environment and REPL integration workflows of AILisp Harness.
 
-A major advantage of Common Lisp is that programs can be inspected, modified, extended, and recompiled while running. CLOS, Generic Functions, Conditions/Restarts, Macros, the Package System, ASDF, and SBCL Image provide the foundation for building dynamic software systems.
+It establishes how developers and authorized operators interactively inspect, develop, compile, load, debug, and operate AILisp Harness through Common Lisp sessions without redefining runtime lifecycle or live-programming contracts.
 
-AILisp Harness will fully leverage these capabilities so that it is not merely an Agent Framework implemented in Common Lisp, but a dynamic Agent Operating Environment that can be developed, extended, debugged, updated, and managed through Common Lisp itself.
+**Normative ownership boundary:** RFC-0025 is the sole normative owner for Lisp Image lifecycle, Live Programming, Definition change protocols, runtime introspection, image metadata/compatibility, and image consistency/recovery. RFC-0016 MUST NOT redefine an Image Manager, Image lifecycle, Live Programming model, Definition live-update lifecycle, CLOS hot-update lifecycle, or runtime state-migration lifecycle.
 
-However, dynamic capabilities must be constrained by explicit lifecycle, dependency, security boundary, and state migration rules.
+RFC-0016 defines only:
 
-This RFC defines:
-
-1. The creation, startup, operation, update, shutdown, and recovery of a Lisp Image.
-2. The separation of Runtime and Lisp Image lifecycles.
-3. REPL First-Class Development Environment.
-4. Dynamic loading and unloading of ASDF Systems and Packages.
-5. Hot updates to CLOS, Generic Functions, and Methods.
-6. Live Programming of Agent Definitions, Tools, Workflows, and Policies.
-7. Runtime State Migration.
-8. Plugin Hot Reload.
-9. Lifecycle management of Threads, Resources, Connections, and Background Tasks.
-10. The three runtime modes: Development, Staging, and Production.
-11. Code Provenance, Versioning, and Rollback.
-12. Secure remote REPL and management control interfaces.
-13. Integration of Crash Recovery with RFC-0015.
+1. Development, Staging, and Production development-mode behavior.
+2. REPL as a first-class development interface.
+3. Development Session lifecycle and scoping.
+4. Development compile/load workflows and their delegation to RFC-0014, RFC-0008, and RFC-0025.
+5. Development-session thread/resource and debugging integration through kernel Fiber/Scope contracts.
+6. Remote REPL and management-channel access controls.
+7. Integration with the Workbench (RFC-0019), observability (RFC-0017), and deployment operations (RFC-0018).
 
 Core principle:
 
-> A Lisp Image is a dynamic computing environment, a Runtime is a manageable service instance, PostgreSQL is the persistent source of truth, a Definition Snapshot is the basis for execution versions, and the REPL is a controlled system programming interface.
+> A Lisp Image is the runtime environment whose lifecycle is defined by RFC-0025; a development session is a governed REPL-based workflow over that environment and the active plugin tree. The REPL is a controlled system-programming interface, never an implicit authority to bypass lifecycle, definition, plugin, or security contracts.
 
----
-
-## 2. Goals
+## 2. Goals and Non-Goals
 
 ### 2.1 Goals
 
 The system MUST support:
 
-- Long-running SBCL Lisp Images.
-- Independent lifecycles for Images and Runtimes.
-- Interactive development and management via the REPL.
-- Dynamic loading of ASDF Systems.
-- Package and Symbol management.
-- Dynamic extension of CLOS Classes and Generic Functions.
-- Method Addition, Replacement, and Removal.
-- Dynamic loading and controlled unloading of Plugins.
-- Immediate creation, validation, and activation of Agent Definitions.
-- Dynamic programming of Workflow, Tool, Policy, and Memory DSLs.
-- Controlled Runtime Hot Updates.
-- Runtime State Migration.
-- Update Failure Detection.
-- Rollback and Recovery.
-- Lifecycle management of Background Threads, Connections, Timers, and Resources.
-- Security isolation between development and production environments.
-- Audit, traceability, and version management for update operations.
+- Interactive development and inspection via the Common Lisp REPL.
+- Development Sessions bound explicitly to a mode, profile/composition, Context, Scope, and project/workspace.
+- Clear Development, Staging, and Production mode policies for REPL availability and runtime changes.
+- Compile/build/load workflows using ASDF and explicit provenance.
+- Controlled development evaluation with cancellation, deadlines, output bounds, authorization, and audit.
+- Inspection of plugins, services, events, Fibers, Scopes, Effects, Runs, and Definitions through public introspection APIs.
+- Development-session thread/resource inspection and cancellation through kernel Fiber/Supervisor and Scope contracts.
+- Secure, audited remote REPL and management access for non-development modes.
+- Integration with Workbench tooling and CLI/control interfaces.
 
 ### 2.2 Non-Goals
 
 This RFC is not responsible for:
 
-- Redefining the Agent DSL (RFC-0014).
-- Redefining Definition Snapshots (RFC-0015).
-- Redefining Plugin Manifests and Plugin Lifecycle (RFC-0008).
-- Redefining the Agent Run State Machine (RFC-0009).
-- Redefining the Execution Sandbox (RFC-0012).
-- Providing a secure sandbox for arbitrary Common Lisp code.
-- Guaranteeing lossless hot updates for arbitrary CLOS Class changes.
-- Guaranteeing that arbitrary running threads can be safely migrated.
-- Guaranteeing that SBCL Images can be ported across CPU architectures or arbitrary SBCL versions.
+- Lisp Image lifecycle, Image Manager, image metadata/compatibility, image bootstrap, image save/restore, or image-based recovery (RFC-0025).
+- Live Programming model, Definition live update, code live update, update objects, quiescence, atomic activation, or runtime change lifecycle (RFC-0025).
+- CLOS class evolution, Generic Function hot update, or MOP policy (RFC-0025).
+- Plugin manifests, plugin lifecycle, plugin dependency ordering, or hot reload lifecycle (RFC-0008).
+- Kernel code or Kernel definition modification; Kernel code and definitions are immutable in a running Image (ADR D46).
+- Definition DSL, versioning, and activation semantics (RFC-0014).
+- Agent Run state machine or Agent Runtime execution loops (RFC-0007/RFC-0009).
+- Persistence schema, event sourcing, or execution recovery semantics (RFC-0015/RFC-0028).
+- Deployment rollout, blue-green switching, worker pools, or HA operations (RFC-0018).
+- Providing a security boundary for arbitrary Common Lisp code (RFC-0012/RFC-0030).
 
----
+## 3. Ownership Boundaries
 
-## 3. Design Principles
-
-### 3.1 Lisp Image Is Not Runtime
-
-The following must be distinguished:
-
-- Lisp Image
-- Runtime Instance
-- Runtime Context
-- Agent Instance
-- Agent Run
-- Plugin Instance
-- Development Session
-
-A single Lisp Image can host multiple Runtime Contexts and can continue running REPL, testing, and maintenance tasks after a Runtime stops.
-
-A Runtime Context can also be recreated after a Lisp Image restarts.
-
-```text
-                 Lisp Image
-                      |
-         +------------+------------+
-         |            |            |
-      Runtime A   Runtime B    REPL Session
-         |            |
-      Agents       Agents
-         |
-     PostgreSQL
-```
-
-A Lisp Image must not be the sole container of business state.
-
-### 3.2 Live Programming Is Not Unrestricted Mutation
-
-Live Programming allows developers to modify the system dynamically, but production environments must adhere to:
-
-- Explicit Authorization.
-- Definition Validation.
-- Dependency Validation.
-- Compatibility Validation.
-- Controlled Activation.
-- Version Tracking.
-- Audit Logging.
-- Rollback Strategy.
-
-### 3.3 Code and Data Separation
-
-The system must distinguish:
-
-| Category | Examples |
-|---|---|
-| Source Code | `.lisp` files |
-| Compiled Code | FASL |
-| Definition Data | Agent / Tool / Workflow DSL |
-| Runtime State | Agent Run / Task |
-| Persistent State | PostgreSQL Records |
-| Image State | Loaded Packages / Classes / Methods |
-| External Resources | Processes / Files / Connections |
-
-Not everything can be treated uniformly as a Lisp expression that can be directly `EVAL`ed.
-
-### 3.4 Explicit Lifecycle
-
-All resources that can exist for a long time must have an explicit lifecycle:
-
-- Create
-- Initialize
-- Activate
-- Suspend
-- Update
-- Deactivate
-- Dispose
-
-Do not rely on implicit cleanup when the Lisp Image exits.
-
----
-
-## 4. Core Architecture
-
-Under the All-Plugin Architecture (RFC-0008), the Lisp Image hosts the
-capability-free bootstrap host and kernel, which resolve a profile plugin tree.
-Agent, workflow, scheduler, observability, persistence, and resource-management
-capabilities are provided by built-in core plugins behind kernel service
-contracts; web/admin/REPL interfaces are host-launched modes. No component in
-the runtime-management layer directly constructs replaceable capabilities;
-capabilities are resolved through kernel service contracts.
-
-### 4.1 Architecture Layers
-
-```text
-+---------------------------------------------------+
-|               Development Interface               |
-|                                                   |
-| REPL | CLI | Web Console | Remote Admin Interface |
-+---------------------------------------------------+
-                        |
-+---------------------------------------------------+
-|              Live Programming Layer               |
-|                                                   |
-| Source Manager | Loader | Compiler | Evaluator    |
-| Definition DSL | Code Registry | Update Manager   |
-+---------------------------------------------------+
-                        |
-+---------------------------------------------------+
-|      Bootstrap Host + Kernel + Service Contracts  |
-|                                                   |
-| Profile/bundle/patch composition | Plugin Manager |
-| Runtime Context | Service Registry | Scopes       |
-+---------------------------------------------------+
-                        |
-+---------------------------------------------------+
-|          Built-in Core Plugin Tree + Extensions   |
-|                                                   |
-| Agent | Workflow | Scheduler | Resources          |
-| Persistence | Observability | Control | Providers |
-+---------------------------------------------------+
-                        |
-+---------------------------------------------------+
-|                Language Runtime                   |
-|                                                   |
-| SBCL | CLOS | Generic Functions | Packages         |
-| Conditions/Restarts | Threads | ASDF               |
-+---------------------------------------------------+
-                        |
-+---------------------------------------------------+
-|                Persistence Layer                  |
-|                                                   |
-| PostgreSQL | Event Log | Checkpoints | Snapshots   |
-+---------------------------------------------------+
-```
-
-### 4.2 Major Components
-
-| Component | Responsibility | All-Plugin Role |
+| Concern | Normative Owner | RFC-0016 Role |
 |---|---|---|
-| Image Manager | Lisp Image Lifecycle | Host/image runtime component |
-| Runtime Manager | Runtime Context Lifecycle | Host composition and kernel lifecycle |
-| Development Manager | REPL and Development Sessions | Host-launched mode |
-| Code Loader | ASDF System and Source Loading | Non-plugin infrastructure (ASDF) |
-| Compiler Service | Compilation and FASL Management | Non-plugin infrastructure |
-| Package Manager | Package and Symbol Management | Non-plugin infrastructure |
-| Live Update Manager | Runtime Hot Update | Coordinates plugin-tree replacement and image updates |
-| Class Migration Manager | CLOS Class Evolution | Non-plugin implementation support |
-| Plugin Manager | Plugin Lifecycle | Kernel plugin runtime, host-owned |
-| Resource Manager | Thread and Resource Cleanup | Kernel scopes/effects plus core plugin services |
-| State Migration Manager | Runtime State Migration | Persistence/recovery core plugin service |
-| Compatibility Manager | Version Compatibility | Kernel/plugin contract validation |
-| Audit Manager | Change History and Provenance | Observability/security core plugin service |
-
----
-
-## 5. Lisp Image Lifecycle
-
-### 5.1 Image Lifecycle
-
-Define the Image lifecycle:
-
-```text
-CREATED
-   |
-BOOTSTRAPPING
-   |
-INITIALIZING
-   |
-READY
-   |
-RUNNING
-   |
-MAINTENANCE
-   |
-SHUTTING_DOWN
-   |
-STOPPED
-```
-
-Exceptional states:
-
-- `BOOTSTRAP_FAILED`
-- `INITIALIZATION_FAILED`
-- `UPDATE_FAILED`
-- `SHUTDOWN_FAILED`
-
-The Image Manager is responsible for:
-
-- Bootstrap.
-- ASDF Initialization.
-- Package Initialization.
-- Runtime Initialization.
-- Resource Registration.
-- Health Checks.
-- Graceful Shutdown.
-
-### 5.2 Image Manager
-
-```lisp
-(defclass image-manager ()
-  ((image-id
-    :initarg :image-id
-    :reader image-id)
-   (image-version
-    :initarg :image-version
-    :accessor image-version)
-   (runtime-version
-    :initarg :runtime-version
-    :accessor image-runtime-version)
-   (status
-    :initarg :status
-    :accessor image-status)
-   (runtime-manager
-    :initarg :runtime-manager
-    :reader image-runtime-manager)
-   (resource-manager
-    :initarg :resource-manager
-    :reader image-resource-manager)
-   (started-at
-    :initarg :started-at
-    :accessor image-started-at)))
-```
-
-### 5.3 Image Lifecycle API
-
-```lisp
-(defgeneric bootstrap-image (manager))
-
-(defgeneric initialize-image (manager))
-
-(defgeneric start-image (manager))
-
-(defgeneric image-health (manager))
-
-(defgeneric enter-maintenance-mode (manager))
-
-(defgeneric leave-maintenance-mode (manager))
-
-(defgeneric shutdown-image (manager))
-
-(defgeneric image-status (manager))
-```
-
-### 5.4 Image Bootstrap
-
-Startup flow:
-
-```text
-SBCL Process Starts
-       |
-Load Bootstrap Image
-       |
-Initialize ASDF / kernel / platform / foundation
-       |
-Resolve layered profile/bundles/patches
-       |
-Create kernel/context/plugin catalog
-       |
-Boot/start plugin tree (core plugins provide persistence,
-security, scheduler, agent, workflow, resource, observability,
-control, and recovery services)
-       |
-Resolve host services
-       |
-Connect PostgreSQL via persistence service
-       |
-Verify Schema Compatibility
-       |
-Run RFC-0015 Recovery
-       |
-Start Scheduler and Event Consumers
-       |
-Mark Image READY
-```
-
-Bootstrap must remain as deterministic as possible. Profile resolution and
-plugin-tree activation are owned by the bootstrap host; capabilities are
-resolved through kernel service contracts.
-
-External business operations must not be executed automatically while loading base Packages.
-
-### 5.5 Image Identity
-
-Generate a new Image Instance ID each time the SBCL Process starts.
-
-The following must be distinguished:
-
-- `image-id`: The current Image Instance ID.
-- `image-build-id`: The build version.
-- `runtime-id`: The logical Runtime ID.
-- `runtime-epoch`: The Runtime startup Epoch.
-- `process-id`: The operating system process ID.
-
-Restarting an Image does not mean that the Runtime's business identity changes.
-
----
-
-## 6. Runtime Context Lifecycle
-
-### 6.1 Runtime and Image Separation
-
-Runtime Context is defined by RFC-0001.
-
-This RFC adds:
-
-- A Runtime Context can be stopped and recreated.
-- A Runtime Context can be updated within the same Image.
-- A Runtime Context does not depend on a fixed Image Instance.
-- Runtime State is persisted by RFC-0015.
-- Runtime Resources are managed by the Resource Manager.
-
-### 6.2 Runtime Manager
-
-```lisp
-(defclass runtime-manager ()
-  ((runtimes
-    :initform (make-hash-table :test 'equal)
-    :reader runtime-manager-runtimes)
-   (image-manager
-    :initarg :image-manager
-    :reader runtime-manager-image-manager)))
-```
-
-API:
-
-```lisp
-(defgeneric create-runtime (manager config))
-
-(defgeneric initialize-runtime (manager runtime))
-
-(defgeneric start-runtime (manager runtime))
-
-(defgeneric stop-runtime (manager runtime))
-
-(defgeneric dispose-runtime (manager runtime))
-
-(defgeneric restart-runtime (manager runtime))
-
-(defgeneric find-runtime (manager runtime-id))
-
-(defgeneric list-runtimes (manager))
-```
-
-Runtime-manager supervision is a future deployment/operations abstraction.
-Current runtime lifecycle uses the bootstrap host, `kernel-start`/`kernel-stop`,
-and `runtime-close`, with `:host/runtime` resolved through host services.
-
-### 6.3 Runtime Shutdown
-
-Runtime Shutdown must not directly shut down the entire Lisp Image.
-
-When a Runtime shuts down:
-
-1. Stop accepting new tasks.
-2. Stop scheduling new tasks.
-3. Stop or suspend Agent Runs.
-4. Save necessary Checkpoints.
-5. Stop Event Consumers.
-6. Stop Plugins.
-7. Clean up Runtime Resources.
-8. Release the Runtime Lease.
-9. Mark the Runtime as STOPPED.
-
-The REPL and other Runtimes can continue running.
-
----
-
-## 7. REPL as First-Class Interface
-
-### 7.1 REPL Philosophy
-
-The REPL is a first-class development and management interface for AILisp Harness.
-
-It is used not only to evaluate Lisp expressions, but should also support:
-
-- Runtime Inspection.
-- Agent Inspection.
-- Tool Inspection.
-- Workflow Inspection.
-- Definition Modification.
-- Plugin Management.
-- Live Update.
-- Event Inspection.
-- Memory Inspection.
-- Recovery Operations.
-- Debugging.
-- Performance Profiling.
-
-### 7.2 Development Session
-
-Definition:
-
-```lisp
-(defclass development-session ()
-  ((id
-    :initarg :id
-    :reader development-session-id)
-   (principal
-    :initarg :principal
-    :reader development-session-principal)
-   (mode
-    :initarg :mode
-    :reader development-session-mode)
-   (runtime-id
-    :initarg :runtime-id
-    :accessor development-session-runtime-id)
-   (package
-    :initarg :package
-    :accessor development-session-package)
-   (permissions
-    :initarg :permissions
-    :reader development-session-permissions)
-   (created-at
-    :initarg :created-at
-    :reader development-session-created-at)))
-```
-
-Session Mode:
-
-- `:development`
-- `:staging`
-- `:production-admin`
-- `:read-only`
-
-### 7.3 REPL Package Isolation
-
-It is recommended to provide a separate development Package:
-
-```lisp
-(defpackage #:ailisp-harness-user
-  (:use #:cl)
-  (:import-from #:ailisp-harness
-                #:find-runtime
-                #:list-runtimes
-                #:run-agent
-                #:find-definition
-                #:activate-definition))
-```
-
-Different Development Sessions can use independent Package Namespaces.
-
-However, Package isolation does not constitute security isolation.
-
-When different Sessions share the same Lisp Image, they may still access global functions, Special Variables, and shared objects.
-
-Therefore:
-
-- Development Mode may allow broad Lisp operations.
-- Production Admin Mode should operate through controlled APIs.
-- Untrusted user code must execute in an external isolated environment per RFC-0012.
-
-### 7.4 REPL Commands
-
-It is recommended to provide a unified command layer:
-
-```lisp
-(image-status)
-
-(runtime-list)
-
-(runtime-status "default")
-
-(agent-list :runtime "default")
-
-(agent-inspect agent-id)
-
-(run-inspect run-id)
-
-(task-list :status :running)
-
-(plugin-list)
-
-(plugin-inspect plugin-name)
-
-(definition-list :kind :agent)
-
-(definition-inspect 'research-agent)
-
-(event-tail :run-id run-id :limit 50)
-
-(checkpoint-list :run-id run-id)
-
-(recovery-status)
-
-(memory-search "query")
-```
-
-These commands are ordinary Common Lisp functions or Macros and do not require creating a proprietary Shell language.
-
-### 7.5 REPL Evaluation Context
-
-It is recommended:
-
-```lisp
-(defvar *development-session* nil)
-
-(defmacro with-development-session
-    ((session) &body body)
-  `(let ((*development-session* ,session))
-     ,@body))
-```
-
-Cross-thread operations, asynchronous Tasks, and Agent Execution must not rely on automatic propagation of `*development-session*`.
-
-Session Context must be passed explicitly or use controlled Context Propagation.
-
----
-
-## 8. Code Loading and Compilation
-
-### 8.1 Source of Truth
-
-Code sources should be divided into:
-
-1. Git Repository.
-2. Installed Plugin Source.
-3. Runtime Definition Store.
-4. Development Workspace.
-
-Code sources in production environments must have explicit versions and Hashes.
-
-Automatically loading an unreviewed working directory into a production Image is prohibited.
-
-### 8.2 ASDF Integration
-
-ASDF is the primary System Loader.
-
-Recommended:
-
-```text
-ailisp-harness.asd
-ailisp-harness-core.asd
-ailisp-harness-runtime.asd
-ailisp-harness-agents.asd
-ailisp-harness-tools.asd
-ailisp-harness-memory.asd
-ailisp-harness-dsl.asd
-ailisp-harness-persistence.asd
-ailisp-harness-development.asd
-```
-
-Manage the following through ASDF:
-
-- System Dependency.
-- Component Ordering.
-- Source Compilation.
-- FASL Loading.
-- System Version.
-
-### 8.3 Code Loader
-
-```lisp
-(defclass code-loader ()
-  ((source-registry
-    :initarg :source-registry
-    :reader code-loader-source-registry)
-   (system-registry
-    :initarg :system-registry
-    :reader code-loader-system-registry)
-   (compatibility-manager
-    :initarg :compatibility-manager
-    :reader code-loader-compatibility-manager)))
-```
-
-API:
-
-```lisp
-(defgeneric resolve-code-source (loader source))
-
-(defgeneric validate-code-source (loader source))
-
-(defgeneric compile-code-source (loader source))
-
-(defgeneric load-code-source (loader source))
-
-(defgeneric unload-code-source (loader source))
-
-(defgeneric code-source-status (loader source))
-```
-
-### 8.4 Compile and Load Pipeline
-
-```text
-Resolve Source
-      |
-Verify Provenance
-      |
-Verify Hash
-      |
-Validate Dependencies
-      |
-Compile
-      |
-Run Static Checks
-      |
-Load Into Staging Namespace
-      |
-Run Tests
-      |
-Check Compatibility
-      |
-Activate
-```
-
-Development mode may simplify the flow, but production mode must retain provenance verification, compatibility checks, and activation authorization.
-
-### 8.5 FASL Management
-
-FASLs are implementation-dependent compilation artifacts.
-
-The following must be considered:
-
-- SBCL Version.
-- CPU Architecture.
-- Operating System.
-- External Library ABI.
-- Compiler Features.
-- Source Hash.
-- Build Configuration.
-
-The FASL Cache Key must contain at least:
-
-```text
-System Name
-System Version
-Source Hash
-SBCL Version
-Architecture
-Operating System
-Build Features
-```
-
-Do not assume that FASLs are compatible across different SBCL versions or CPU architectures.
-
-### 8.6 Loading Side Effects
-
-Loading code may change:
-
-- Package.
-- Symbol.
-- Function Definition.
-- Method Combination.
-- Class Definition.
-- Global Variables.
-- Compiler Macro.
-- Reader Macro.
-- Hooks.
-
-Therefore, loading in production environments must use a controlled procedure.
-
-Do not treat `LOAD` or `COMPILE-FILE` itself as a transactional update.
-
-If an error occurs during loading, Update Failure Handling must be entered.
-
----
-
-## 9. Package and Symbol Management
-
-### 9.1 Package Namespace
-
-Recommended Package naming:
-
-```text
-ailisp-harness
-ailisp-harness.core
-ailisp-harness.runtime
-ailisp-harness.agents
-ailisp-harness.tools
-ailisp-harness.memory
-ailisp-harness.persistence
-ailisp-harness.execution
-ailisp-harness.dsl
-ailisp-harness.development
-
-ailisp-harness.plugins.<plugin-name>
-ailisp-harness.user.<session-id>
-```
-
-### 9.2 Package Ownership
-
-Each Plugin and Module should declare Package Ownership.
-
-Plugins must not arbitrarily modify the Internal Symbols of other Modules.
-
-External APIs should be exposed through explicitly exported Symbols.
-
-### 9.3 Symbol Lifecycle
-
-Symbols must explicitly specify:
-
-- Owner Package.
-- Public/Internal.
-- Definition Version.
-- Source Location.
-- Load Version.
-- Deprecation Status.
-
-Deleting and recreating Packages must not be used as a regular hot update method.
-
-In particular, when other Packages, Classes, or Closures already reference these Symbols, directly deleting a Package may cause a state that is difficult to recover from.
-
-### 9.4 Naming Conflicts
-
-Definition DSLs should use explicit Package Namespaces.
-
-Recommended:
-
-```lisp
-(ailisp-harness.dsl:define-agent ...)
-(ailisp-harness.dsl:define-tool ...)
-(ailisp-harness.dsl:define-workflow ...)
-```
-
-Different Plugins must not use unqualified public Macro names.
-
----
-
-## 10. CLOS and Generic Function Hot Update
-
-### 10.1 CLOS Dynamic Capability
-
-Common Lisp supports runtime modification of:
-
-- Class Definition.
-- Generic Function.
-- Method.
-- Method Combination.
-- Slot Definition.
-
-However, these operations do not mean the entire application can automatically migrate seamlessly.
-
-In particular, Class Redefinition involves Slot Migration for existing Instances.
-
-### 10.2 Class Evolution
-
-Recommended Class Migration Pipeline:
-
-```text
-New Class Definition
-       |
-Compatibility Check
-       |
-Migration Plan
-       |
-Test Existing Instances
-       |
-Enter Update Boundary
-       |
-Redefine Class
-       |
-Migrate Instances
-       |
-Validate New Instances
-       |
-Activate New Version
-```
-
-For standard CLOS Class Redefinition, `update-instance-for-redefined-class` can be used for instance migration.
-
-However, note the following:
-
-- Slot Removal.
-- Slot Renaming.
-- Slot Type Changes.
-- Initform Changes.
-- Shared Slot Changes.
-- Class Precedence Changes.
-
-These changes may affect existing objects.
-
-### 10.3 Class Migration API
-
-```lisp
-(defgeneric inspect-class-change
-    (old-definition new-definition))
-
-(defgeneric plan-class-migration
-    (old-class new-class))
-
-(defgeneric validate-class-migration
-    (migration-plan))
-
-(defgeneric migrate-class-instances
-    (migration-plan))
-
-(defgeneric verify-class-migration
-    (migration-plan))
-```
-
-The migration plan must describe:
-
-- Added Slots.
-- Removed Slots.
-- Renamed Slots.
-- Changed Slot Types.
-- Default Values.
-- Data Conversion.
-- Rollback Strategy.
-
-### 10.4 Generic Function Updates
-
-Generic Function updates can be accomplished through Method Addition, Removal, and Redefinition.
-
-However, the following must be managed:
-
-- Method Owner.
-- Method Source.
-- Method Version.
-- Method Qualifiers.
-- Method Combination.
-- Load Order.
-- Dependencies.
-
-`REMOVE-METHOD` must not be used as a generic solution for uninstalling arbitrary Plugins.
-
-Before unloading a Method, it must be verified that no other Module depends on its behavior.
-
-### 10.5 Extension Points
-
-The core system prioritizes Generic Functions:
-
-```lisp
-(defgeneric initialize-agent (agent))
-
-(defgeneric build-context (agent run))
-
-(defgeneric execute-agent-step (agent step))
-
-(defgeneric validate-tool-input (tool input))
-
-(defgeneric invoke-tool (tool input context))
-
-(defgeneric evaluate-policy (policy request))
-
-(defgeneric remember (memory-store item))
-
-(defgeneric recall (memory-store query))
-```
-
-Plugins extend behavior by adding Methods.
-
-Security-critical logic must not depend on Method execution order.
-
-The Security Manager in RFC-0012 must enforce independently.
-
-### 10.6 MOP Policy
-
-MOP can be used for:
-
-- Runtime Introspection.
-- Definition Inspection.
-- Class Metadata.
-- Dynamic Schema.
-- Development Tools.
-
-The initial version prioritizes standard CLOS.
-
-SBCL MOP extensions should be encapsulated in a Compatibility Layer.
-
-Core business protocols must not depend on unencapsulated SBCL-internal MOP implementation details.
-
----
-
-## 11. Live Programming
-
-### 11.1 Live Programming Model
-
-Live Programming is divided into three levels:
-
-| Level | Scope | Examples |
+| Lisp Image lifecycle, metadata, compatibility, save/restore | RFC-0025 | Consume public RFC-0025 APIs from development sessions; do not redefine |
+| Live Programming, Definition change lifecycle, introspection | RFC-0025 | Invoke public change/introspection APIs; provide REPL workflow |
+| Definition DSL and versioned Definitions | RFC-0014 | Load and activate through RFC-0014 contracts |
+| Plugin packaging, manifest, lifecycle | RFC-0008 | Trigger lifecycle operations through Plugin Manager |
+| Agent Run lifecycle and execution | RFC-0007/RFC-0009 | Inspect and debug Runs through public APIs |
+| Persistence, event log, leases | RFC-0015 | Persist development audit references; no storage schema ownership |
+| Execution checkpoint/undo/recovery | RFC-0028 | No recovery semantics; invoke public APIs where needed |
+| Development workbench and consoles | RFC-0019 | Provide REPL/session integration points |
+| Authorization, governance, isolation | RFC-0023/RFC-0024/RFC-0012/RFC-0030 | Enforce all development operations through these contracts |
+| Deployment and operations | RFC-0018 | Consume deployment/image-artifact workflows |
+
+RFC-0025 MUST remain the single specification of image/live-programming lifecycle. Any development tooling that creates, activates, inspects, or restores Images MUST delegate to RFC-0025 public contracts.
+
+## 4. Development Modes
+
+The runtime recognizes three modes, selected through validated Profiles/configuration (RFC-0005):
+
+| Mode | Purpose | REPL and change policy |
 |---|---|---|
-| L1 | Data-level | Agent / Tool / Workflow Definition |
-| L2 | Behavior-level | CLOS Method / Plugin Implementation |
-| L3 | Runtime-level | Runtime Configuration / Scheduler / Service |
+| Development | Local authoring, debugging, and iteration | REPL enabled by default for authorized principals; compile/load and definition activation follow RFC-0008/RFC-0014/RFC-0025; failures reported with full diagnostics; secrets redacted |
+| Staging | Production-like validation and controlled debugging | Production-like profile/composition; REPL restricted to authorized administrative channels; changes recorded and audited; higher-risk changes require RFC-0024 approval |
+| Production | Serving production work | Interactive REPL disabled by default; only an explicitly configured secure management channel is allowed; runtime changes follow RFC-0025/RFC-0024 governance; Agents and Runs never receive unrestricted EVAL capability |
 
-L1 is most suitable for routine dynamic modifications.
+Mode configuration MUST fail closed when an invalid or unknown mode is supplied. Mode selection MUST NOT relax authorization, isolation, or Kernel immutability constraints.
 
-L2 requires Code Validation and controlled loading.
+Configuration updates in development sessions use RFC-0005 validation and, where runtime state changes are involved, the RFC-0025 controlled runtime-change contract. RFC-0016 owns only the development-session trigger/feedback workflow.
 
-L3 requires the Runtime Update Protocol.
+## 5. REPL as a First-Class Interface
 
-### 11.2 Definition Live Update
+### 5.1 REPL Philosophy
 
-Dynamic modification of Definitions follows RFC-0014.
+The REPL is the primary Lisp-native development interface. It SHOULD expose runtime capabilities through public APIs rather than requiring direct mutation of internal module state.
 
-```text
-Create Definition
-       |
-Expand DSL
-       |
-Validate Definition
-       |
-Resolve Dependencies
-       |
-Compile / Normalize
-       |
-Create Snapshot
-       |
-Activate Definition
-       |
-New Runs Use New Version
-```
+The REPL is a development interface, not an authority boundary:
 
-Existing Agent Runs do not automatically switch to a new Definition Snapshot.
+- Evaluation is authorized for an explicit principal and development session.
+- Evaluation executes within an explicit Context and Scope with cancellation, deadline, and output bounds.
+- REPL access does not grant additional service permissions or approval bypasses.
+- Agents, Runs, and tool executions MUST NOT receive unrestricted REPL/EVAL access.
+- Kernel code and Kernel definitions remain immutable; Kernel mutation attempts fail closed.
 
-### 11.3 Code Live Update
+### 5.2 Development Session
 
-Code updates use an independent Update Manager.
+A Development Session is a bounded interactive workspace with:
 
-```lisp
-(defclass live-update-manager ()
-  ((code-loader
-    :initarg :code-loader
-    :reader update-code-loader)
-   (runtime-manager
-    :initarg :runtime-manager
-    :reader update-runtime-manager)
-   (resource-manager
-    :initarg :resource-manager
-    :reader update-resource-manager)
-   (compatibility-manager
-    :initarg :compatibility-manager
-    :reader update-compatibility-manager)))
-```
+- Session identity and owning principal.
+- Mode (Development/Staging/Production).
+- Active Profile/Composition reference.
+- Project/Workspace reference where applicable.
+- Execution Context and Scope.
+- Package/namespace preferences and working directory.
+- Authorization context and audit correlation metadata.
+- Command/evaluation history bounded by retention policy.
+- Startup, suspension, shutdown, and cleanup state.
 
-### 11.4 Update Object
+Sessions SHOULD have an explicit lifecycle (`created → active → suspended → closed`, with failure outcome) and deterministic cleanup through Scope-owned resources.
 
-```lisp
-(defclass live-update ()
-  ((id :initarg :id :reader update-id)
-   (source-version :initarg :source-version
-                   :reader update-source-version)
-   (target-version :initarg :target-version
-                   :reader update-target-version)
-   (status :initarg :status :accessor update-status)
-   (change-set :initarg :change-set
-               :reader update-change-set)
-   (migration-plan :initarg :migration-plan
-                   :reader update-migration-plan)
-   (created-at :initarg :created-at
-               :reader update-created-at)))
-```
+### 5.3 Package and Namespace Isolation
 
-### 11.5 Update Lifecycle
+A development session SHOULD make package context explicit. Package and symbol visibility are development organization mechanisms, not security boundaries. Development sessions MUST NOT modify Kernel packages/definitions or bypass ownership of plugin/application packages; definition changes flow through RFC-0014/RFC-0025 contracts.
 
-```text
-CREATED
-   |
-VALIDATING
-   |
-PREPARING
-   |
-TESTING
-   |
-WAITING_FOR_APPROVAL
-   |
-QUIESCING
-   |
-APPLYING
-   |
-MIGRATING
-   |
-VERIFYING
-   |
-ACTIVATING
-   |
-COMPLETED
-```
+### 5.4 REPL Commands
 
-Exceptional states:
+REPL tooling SHOULD provide structured commands for:
 
-- `REJECTED`
-- `FAILED`
-- `ROLLING_BACK`
-- `ROLLED_BACK`
-- `MANUAL_INTERVENTION_REQUIRED`
+- Session open/close/switch and mode inspection.
+- Package/symbol inspection and documentation lookup.
+- System compile/load and test execution.
+- Plugin/service/event/Effect inspection through public APIs.
+- Fiber/Scope/resource inspection and cancellation through kernel APIs.
+- Run/Context/Definition inspection through RFC-0007/RFC-0009/RFC-0014/RFC-0025 APIs.
+- Image and live-change commands delegated explicitly to RFC-0025 public APIs.
+- Trace/evaluation inspection through RFC-0017 APIs.
+- Workbench navigation through RFC-0019 APIs.
 
-For development modes that do not require manual approval, `WAITING_FOR_APPROVAL` may be skipped.
+Command execution MUST produce structured results/errors and audit records where privileged operations occur.
 
-Code and security policy updates in production environments should require explicit authorization.
+### 5.5 Evaluation Context
 
-### 11.6 Update API
+Every evaluation MUST have:
 
-```lisp
-(defgeneric create-live-update (manager change-set))
+- An execution Context and Scope.
+- Cancellation and timeout handling.
+- Bounded input/output capture.
+- Authorization and policy checks for privileged effects.
+- Provenance metadata identifying session, principal, source, and correlation ID.
 
-(defgeneric validate-live-update (manager update))
+Definition activation, plugin lifecycle changes, and image changes MUST call their owning RFC APIs; the REPL MUST NOT bypass them with direct internal mutation.
 
-(defgeneric prepare-live-update (manager update))
+## 6. Code Loading and Compilation Workflow
 
-(defgeneric test-live-update (manager update))
+ASDF is responsible for system definitions and dependency loading. The development workflow MUST distinguish:
 
-(defgeneric approve-live-update (manager update approval))
+1. Locating and validating source.
+2. Compiling source to FASLs or loadable artifacts.
+3. Loading code into the runtime.
+4. Registering or validating Definitions.
+5. Activating definitions/plugins through their owning lifecycle.
 
-(defgeneric apply-live-update (manager update))
+Compilation and loading MUST NOT automatically imply activation or execution permission.
 
-(defgeneric verify-live-update (manager update))
+Development loading rules:
 
-(defgeneric rollback-live-update (manager update))
+- Source revision, system names, and build provenance SHOULD be recorded.
+- Plugin code loading/activation MUST follow RFC-0008 manifests and lifecycle.
+- Definition validation/activation MUST follow RFC-0014 and RFC-0025.
+- Kernel code is never dynamically loaded as a live change; Kernel evolution follows the offline versioned build and Image/process switch process in RFC-0025.
+- FASLs and remote artifacts MUST be verified and MUST NOT be downloaded from untrusted remote addresses and executed.
+- Load failures MUST be explicit and MUST NOT leave partial plugin/definition registrations active.
 
-(defgeneric live-update-status (manager update))
-```
+## 7. Development Session Resources and Debugging
 
-### 11.7 Quiescence
+Development sessions use kernel Fiber/Supervisor and Scope contracts for concurrent work and cleanup.
 
-For code updates that may affect active execution, a Quiescence Boundary should be established.
+- Threads/Fibers are inspectable through runtime introspection; cancellation uses cancellation tokens and cooperative shutdown.
+- `SB-THREAD:TERMINATE-THREAD` MUST NOT be the normal debugging control mechanism.
+- Debugging hooks, breakpoints, tracing, and stepping MUST be explicit and authorized; they MUST NOT leave resources or suspended Fibers orphaned.
+- Session-owned resources (processes, streams, temporary files, connections) MUST be released through Scope cleanup on close/failure.
+- Development debugging and trace records integrate with RFC-0017 observability and redact secrets.
 
-Allowed:
+## 8. Remote REPL and Management Access
 
-- Stop claiming new tasks.
-- Wait for the current safety boundary.
-- Save Checkpoints.
-- Pause specific Workers.
-- Migrate eligible Instances.
+Remote REPL access is disabled in Production by default.
 
-Not allowed:
+When enabled:
 
-- Arbitrarily terminating external side effects that are currently executing.
-- Replacing a Class currently in use without inspection.
-- Modifying related Repository implementations while a database transaction is executing.
-- Assuming that a Closure running old code will automatically switch to the new implementation.
+- Access MUST use a secure administrative channel (SSH, mTLS, or equivalent).
+- Principals MUST be authenticated and authorized under RFC-0023 and RFC-0024.
+- Commands/targets SHOULD be constrained by policy and audited.
+- Session lifetime, idle timeout, concurrency, and output MUST be bounded.
+- Remote access MUST NOT grant unrestricted EVAL to ordinary Agents, Runs, or tools.
+- Transportation/control interfaces SHOULD reuse RFC-0019/RFC-0018 management surfaces.
 
-### 11.8 Atomic Activation
+## 9. Persistence, Observability and Security Integration
 
-Code modifications within a Lisp Image are generally not database-style atomic transactions.
+- Development session metadata and audit references MAY be persisted through RFC-0015 interfaces; persistence schema is owned by RFC-0015.
+- Privileged development operations SHOULD emit structured events/audit records through RFC-0004/RFC-0017 and durable audit references through RFC-0015 where configured.
+- Secrets MUST be redacted from REPL output, traces, session history, and diagnostics.
+- Package separation, symbol visibility, lexical scope, and dynamic binding MUST NOT be treated as security boundaries.
+- Untrusted code execution MUST use RFC-0012/RFC-0030 isolation.
+- Attempts to mutate Kernel code/definitions through REPL or development APIs MUST fail closed and be auditable.
 
-Therefore, Logical Activation is recommended:
+## 10. Common Lisp API Requirements
 
-1. Compile and validate the new implementation in a Staging Namespace.
-2. Prepare the new Definition and resources.
-3. Establish compatibility checks.
-4. Pause the relevant entry points.
-5. Update switchable Function Bindings or the Service Registry.
-6. Activate the new version.
-7. Restore service entry points.
-8. Record an Activation Event.
-
-For code updates that cannot be safely completed within the same Image, start a new Image and switch the Runtime instead of forcing in-place hot updates.
-
----
-
-## 12. Runtime State Migration
-
-### 12.1 Migration Categories
-
-The following must be distinguished:
-
-1. Database Schema Migration.
-2. Definition Migration.
-3. CLOS Instance Migration.
-4. Runtime Configuration Migration.
-5. Agent Run State Migration.
-6. Plugin State Migration.
-
-These migrations cannot be handled uniformly by a single generic Serializer.
-
-### 12.2 Database Migration
-
-Follows RFC-0015.
-
-Schema Migration must be executed through versioned Migration files.
-
-### 12.3 Definition Migration
-
-Follows RFC-0014 and RFC-0015.
-
-Definition Snapshots must retain historical versions.
-
-### 12.4 Agent Run Migration
-
-The persisted state of Agent Runs is managed by RFC-0015.
-
-A new Runtime can read old Checkpoints, but must verify:
-
-- Runtime Compatibility.
-- Definition Snapshot.
-- Message Schema.
-- Tool Schema.
-- Execution State.
-- Memory Context.
-- Security Context.
-
-When incompatible, recovery should be paused rather than forcing conversion.
-
-### 12.5 Plugin State Migration
-
-Plugins must declare:
-
-- State Schema Version.
-- Migration Function.
-- Backward Compatibility.
-- Rollback Capability.
-- External Resource Requirements.
-
-Plugin Migration must not be executed implicitly during Plugin initialization.
-
-### 12.6 Migration Interface
+Conceptual development-session interfaces:
 
 ```lisp
-(defclass state-migration ()
-  ((migration-id :initarg :migration-id
-                 :reader migration-id)
-   (source-version :initarg :source-version
-                   :reader migration-source-version)
-   (target-version :initarg :target-version
-                   :reader migration-target-version)
-   (migration-kind :initarg :migration-kind
-                   :reader migration-kind)
-   (status :initarg :status
-           :accessor migration-status)
-   (metadata :initarg :metadata
-             :reader migration-metadata)))
+(open-development-session ...)
+(close-development-session ...)
+(development-session-status ...)
+(development-session-mode ...)
+(eval-in-development-session ...)
+(compile-and-load-system ...)
+(inspect-development-session ...)
+(connect-remote-repl ...)
+(disconnect-remote-repl ...)
 ```
 
-```lisp
-(defgeneric plan-state-migration (migration))
-
-(defgeneric validate-state-migration (migration))
-
-(defgeneric apply-state-migration (migration))
-
-(defgeneric verify-state-migration (migration))
-
-(defgeneric rollback-state-migration (migration))
-```
-
----
-
-## 13. Resource Lifecycle Management
-
-### 13.1 Resource Ownership
-
-All long-lived resources must belong to an explicit Owner:
-
-- Image.
-- Runtime.
-- Plugin.
-- Agent.
-- Task.
-- Development Session.
-
-Resources must be registered through a unified Resource Manager.
-
-### 13.2 Managed Resources
-
-This includes:
-
-- Threads.
-- Database Connections.
-- Network Connections.
-- File Handles.
-- Timers.
-- Background Workers.
-- Event Consumers.
-- Process Handles.
-- Browser Sessions.
-- Temporary Directories.
-
-### 13.3 Resource Manager
-
-```lisp
-(defclass managed-resource ()
-  ((id :initarg :id :reader resource-id)
-   (owner-id :initarg :owner-id :reader resource-owner-id)
-   (resource-type :initarg :resource-type
-                  :reader resource-type)
-   (status :initarg :status :accessor resource-status)
-   (cleanup-function :initarg :cleanup-function
-                     :reader resource-cleanup-function)))
-```
-
-API:
-
-```lisp
-(defgeneric register-resource (manager resource))
-
-(defgeneric find-resource (manager resource-id))
-
-(defgeneric list-resources (manager &key owner-id))
-
-(defgeneric release-resource (manager resource-id))
-
-(defgeneric cleanup-owner-resources (manager owner-id))
-
-(defgeneric cleanup-all-resources (manager))
-```
-
-### 13.4 Cleanup Order
-
-Resource cleanup should follow dependency relationships.
-
-For example:
-
-```text
-Stop New Requests
-      |
-Stop Scheduler
-      |
-Stop Agent Workers
-      |
-Stop Event Consumers
-      |
-Stop Plugins
-      |
-Close Database Connections
-      |
-Release Runtime Lease
-```
-
-Cleanup must be idempotent.
-
-If a Resource Cleanup fails, the error must be recorded and processing must continue for other independent resources.
-
-### 13.5 Thread Management
-
-Arbitrarily using `SB-THREAD:TERMINATE-THREAD` as a regular shutdown mechanism is not allowed.
-
-Recommended:
-
-- Cooperative Cancellation.
-- Explicit Shutdown Channel.
-- Bounded Join.
-- Resource Cleanup.
-- Failure Logging.
-
-When a thread cannot exit normally, an explicit fault-handling procedure should be entered.
-
----
-
-## 14. Plugin Hot Reload
-
-### 14.1 Plugin Lifecycle Integration
-
-Plugin lifecycle follows RFC-0008; hot update applies to plugin rows in the
-effective profile-composed plugin tree through bootstrap-host/kernel
-transactional replacement, not global registry mutation.
-
-This RFC specifies its hot update flow:
-
-```text
-Discover New Version
-       |
-Resolve Dependencies
-       |
-Load New Code
-       |
-Initialize New Instance
-       |
-Validate Health
-       |
-Prepare State Migration
-       |
-Stop Old Instance
-       |
-Activate New Instance
-       |
-Verify
-       |
-Dispose Old Instance
-```
-
-### 14.2 Safe Reload
-
-Use New Instance Replacement by default.
-
-Do not assume that executing `ASDF:LOAD-SYSTEM` in the same Lisp Image can completely unload an old Plugin.
-
-Old Methods, Packages, Global Variables, and Closures may still exist.
-
-### 14.3 Plugin Compatibility
-
-The following must be checked:
-
-- Plugin API Version.
-- Dependency Version.
-- Definition Compatibility.
-- Persistence Schema.
-- Event Schema.
-- Resource Ownership.
-- Runtime Interface.
-
-### 14.4 Plugin Rollback
-
-If the new Plugin fails to initialize:
-
-1. Stop the new instance.
-2. Clean up the new instance's resources.
-3. Retain the old instance and its kernel-owned scoped effects/service
-   bindings.
-4. Revert the active profile plugin-row composition through bootstrap host and
-   kernel transactional replacement.
-5. Record the failure event.
-
-If the old instance can no longer be recovered, Manual Intervention should be entered.
-
----
-
-## 15. Development, Staging and Production Modes
-
-### 15.1 Development Mode
-
-Allowed:
-
-- Interactive REPL.
-- Direct Evaluation.
-- Live Definition Update.
-- Live Method Update.
-- Runtime Inspection.
-- Debugging.
-- Profiling.
-- Test Execution.
-
-Development environments should allow rapid iteration.
-
-### 15.2 Staging Mode
-
-Required:
-
-- Git Version.
-- Code Provenance.
-- Automated Tests.
-- Compatibility Validation.
-- Definition Snapshot Validation.
-- Migration Dry Run.
-- Update Audit.
-
-### 15.3 Production Mode
-
-Prohibited by default:
-
-- Unauthorized arbitrary `EVAL`.
-- Unreviewed Source Loading.
-- Unauthorized Package modification.
-- Arbitrary modification of the Security Manager.
-- Arbitrary modification of the Execution Policy.
-- Uncontrolled Runtime Hot Updates.
-- Unauditable Definition Activation.
-
-Production environments may expose a read-only REPL and controlled management interfaces.
-
-Code execution must follow the trust boundaries in RFC-0012.
-
-### 15.4 Mode Configuration
-
-```lisp
-(define-runtime-mode production
-  (:repl :restricted)
-  (:direct-eval nil)
-  (:source-load :approved-only)
-  (:plugin-reload :controlled)
-  (:definition-update :approved)
-  (:security-policy-update :restricted)
-  (:audit :required))
-```
-
-This DSL is an extension of RFC-0014.
-
----
-
-## 16. Remote REPL and Management Interface
-
-### 16.1 Remote REPL
-
-A Remote REPL can be used to manage a Lisp Image remotely.
-
-However, an unauthenticated TCP Listener should not be exposed directly to the public internet.
-
-Recommended:
-
-- SSH Tunnel.
-- Private Network.
-- mTLS.
-- Authenticated Management Gateway.
-- Role-based Authorization.
-
-### 16.2 Management API
-
-Expose controlled APIs:
-
-```text
-GET    /admin/image/status
-GET    /admin/runtime
-GET    /admin/runtime/{id}
-GET    /admin/plugins
-GET    /admin/definitions
-GET    /admin/updates/{id}
-
-POST   /admin/runtime/{id}/start
-POST   /admin/runtime/{id}/stop
-POST   /admin/updates
-POST   /admin/updates/{id}/approve
-POST   /admin/updates/{id}/rollback
-POST   /admin/recovery/run
-```
-
-Management interfaces must not provide an arbitrary Lisp Source Evaluation Endpoint.
-
-### 16.3 Authorization
-
-Management operations must distinguish:
-
-- Read-only Inspection.
-- Runtime Management.
-- Plugin Management.
-- Definition Management.
-- Code Deployment.
-- Security Policy Management.
-- Database Migration.
-
-High-risk operations must undergo Policy Evaluation per RFC-0012.
-
----
-
-## 17. Error Handling
-
-Define Conditions:
-
-```lisp
-(define-condition image-error (error) ())
-
-(define-condition image-bootstrap-failed (image-error) ())
-
-(define-condition runtime-lifecycle-error (image-error) ())
-
-(define-condition code-load-failed (image-error) ())
-
-(define-condition code-source-invalid (image-error) ())
-
-(define-condition package-conflict (image-error) ())
-
-(define-condition class-migration-failed (image-error) ())
-
-(define-condition live-update-failed (image-error) ())
-
-(define-condition live-update-incompatible (image-error) ())
-
-(define-condition plugin-reload-failed (image-error) ())
-
-(define-condition resource-cleanup-failed (image-error) ())
-
-(define-condition runtime-state-incompatible (image-error) ())
-
-(define-condition development-session-denied (image-error) ())
-```
-
-Recommended Restarts:
-
-- `retry-code-load`
-- `abort-live-update`
-- `rollback-live-update`
-- `use-compatible-version`
-- `defer-runtime-migration`
-- `restart-runtime`
-- `request-manual-intervention`
-
-Conditions/Restarts must not become a means to bypass Authorization.
-
----
-
-## 18. Persistence and Audit Integration
-
-The lifecycle management data in this RFC must be persisted using RFC-0015.
-
-The following data tables are recommended:
-
-### 18.1 image_instances
-
-```sql
-CREATE TABLE image_instances (
-    id UUID PRIMARY KEY,
-    image_build_id TEXT NOT NULL,
-    sbcl_version TEXT NOT NULL,
-    architecture TEXT NOT NULL,
-    operating_system TEXT NOT NULL,
-    status TEXT NOT NULL,
-    started_at TIMESTAMPTZ,
-    stopped_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-```
-
-### 18.2 code_versions
-
-```sql
-CREATE TABLE code_versions (
-    id UUID PRIMARY KEY,
-    module_name TEXT NOT NULL,
-    version TEXT NOT NULL,
-    source_hash TEXT NOT NULL,
-    source_ref TEXT NOT NULL,
-    build_id TEXT,
-    compatibility_metadata JSONB NOT NULL DEFAULT '{}',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(module_name, version)
-);
-```
-
-### 18.3 live_updates
-
-```sql
-CREATE TABLE live_updates (
-    id UUID PRIMARY KEY,
-    source_version TEXT NOT NULL,
-    target_version TEXT NOT NULL,
-    status TEXT NOT NULL,
-    change_set JSONB NOT NULL,
-    migration_plan JSONB,
-    approved_by UUID,
-    started_at TIMESTAMPTZ,
-    completed_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-```
-
-### 18.4 resource_registry
-
-```sql
-CREATE TABLE resource_registry (
-    id UUID PRIMARY KEY,
-    owner_type TEXT NOT NULL,
-    owner_id UUID NOT NULL,
-    resource_type TEXT NOT NULL,
-    status TEXT NOT NULL,
-    metadata JSONB NOT NULL DEFAULT '{}',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    released_at TIMESTAMPTZ
-);
-```
-
-The Resource Registry records only resources that require auditing or recovery; it does not mean that all operating system resources can be recovered after an Image restart.
-
-### 18.5 Lifecycle Events
-
-Recommended events:
-
-- `image.started`
-- `image.ready`
-- `image.maintenance_started`
-- `image.shutdown_started`
-- `image.stopped`
-- `runtime.created`
-- `runtime.started`
-- `runtime.stopped`
-- `code.loaded`
-- `code.activated`
-- `class.migrated`
-- `plugin.reloaded`
-- `live_update.started`
-- `live_update.completed`
-- `live_update.failed`
-- `live_update.rolled_back`
-- `resource.registered`
-- `resource.released`
-
-These events are managed through the Event Log and Transactional Outbox of RFC-0015.
-
----
-
-## 19. Observability
-
-Recommended:
-
-### Metrics
-
-- `image_uptime_seconds`
-- `image_restart_total`
-- `image_bootstrap_duration_seconds`
-- `runtime_active_count`
-- `runtime_restart_total`
-- `repl_session_active_count`
-- `code_load_total`
-- `code_load_failure_total`
-- `live_update_total`
-- `live_update_failure_total`
-- `live_update_rollback_total`
-- `class_migration_total`
-- `plugin_reload_total`
-- `resource_active_count`
-- `resource_cleanup_failure_total`
-
-### Diagnostics
-
-The REPL should provide:
-
-```lisp
-(image-inspect)
-
-(image-thread-list)
-
-(image-resource-list)
-
-(runtime-inspect runtime-id)
-
-(runtime-resource-list runtime-id)
-
-(code-version-list)
-
-(package-inspect package-name)
-
-(class-inspect class-name)
-
-(generic-function-inspect generic-function)
-
-(plugin-health-report)
-
-(live-update-history)
-
-(runtime-compatibility-report)
-```
-
-These operations should support permission checks and filter sensitive information in production environments.
-
----
-
-## 20. ASDF System Layout
-
-Recommended:
-
-```text
-ailisp-harness-development/
-    package.lisp
-
-    image/
-        image-manager.lisp
-        bootstrap.lisp
-        lifecycle.lisp
-
-    runtime/
-        runtime-manager.lisp
-        runtime-lifecycle.lisp
-
-    repl/
-        repl-session.lisp
-        repl-commands.lisp
-        development-package.lisp
-
-    loading/
-        code-loader.lisp
-        source-registry.lisp
-        compiler.lisp
-        fasl-cache.lisp
-
-    packages/
-        package-manager.lisp
-        symbol-registry.lisp
-
-    clos/
-        class-inspector.lisp
-        class-migration.lisp
-        method-registry.lisp
-
-    updates/
-        update-manager.lisp
-        update-pipeline.lisp
-        activation.lisp
-        rollback.lisp
-
-    resources/
-        resource-manager.lisp
-        thread-manager.lisp
-        cleanup.lisp
-
-    plugins/
-        plugin-reloader.lisp
-
-    migration/
-        state-migration.lisp
-        compatibility.lisp
-
-    remote/
-        management-api.lisp
-        authorization.lisp
-
-    observability/
-        diagnostics.lisp
-        metrics.lisp
-
-    tests/
-        image-tests.lisp
-        repl-tests.lisp
-        loading-tests.lisp
-        class-migration-tests.lisp
-        live-update-tests.lisp
-        resource-tests.lisp
-```
-
-Recommended ASDF Systems:
-
-```text
-ailisp-harness-development
-ailisp-harness-image
-ailisp-harness-repl
-ailisp-harness-code-loader
-ailisp-harness-live-update
-ailisp-harness-class-migration
-ailisp-harness-resource-manager
-ailisp-harness-remote-admin
-ailisp-harness-development-tests
-```
-
----
-
-## 21. Testing Strategy
-
-### 21.1 Image Lifecycle Tests
-
-Verify:
-
-- Image Bootstrap.
-- Runtime Initialization.
-- Graceful Shutdown.
-- Runtime Stop Without Image Shutdown.
-- Image Restart.
-- Recovery Integration.
-
-### 21.2 REPL Tests
-
-Verify:
-
-- Development Session Creation.
-- Package Namespace.
-- Runtime Inspection.
-- Definition Creation.
-- Permission Enforcement.
-- Read-only Production REPL.
-
-### 21.3 Code Loading Tests
-
-Verify:
-
-- ASDF Dependency Resolution.
-- FASL Compatibility.
-- Source Hash Verification.
-- Package Conflict.
-- Load Failure.
-- Partial Loading Failure.
-
-### 21.4 CLOS Migration Tests
-
-Verify:
-
-- Add Slot.
-- Remove Slot.
-- Rename Slot.
-- Change Initform.
-- Existing Instance Migration.
-- Method Replacement.
-- Method Removal.
-- Migration Failure.
-
-### 21.5 Live Update Tests
-
-Verify:
-
-- Definition Update.
-- Code Update.
-- Plugin Reload.
-- Update Approval.
-- Quiescence.
-- Activation.
-- Rollback.
-- Concurrent Run Compatibility.
-
-### 21.6 Crash Tests
-
-The following must be simulated:
-
-**Scenario A: Image Startup Failure**
-
-```text
-SBCL Starts
-ASDF Loads
-Database Initialization Fails
-Image Bootstrap Aborts
-```
-
-Expected: The Image does not enter the READY state.
-
-**Scenario B: Mid-Update Live Update Failure**
-
-```text
-Old Version Active
-New Code Loaded
-Migration Starts
-Migration Fails
-```
-
-Expected: The system keeps the old version available or enters an explicit Manual Intervention state.
-
-**Scenario C: Plugin Reload Failure**
-
-Expected: The old Plugin remains available, or the system enters an explicit unavailable state; the update must not be incorrectly reported as successful.
-
-**Scenario D: Image Restart**
-
-Expected: The Runtime can be rebuilt through RFC-0015, and Agent Runs do not depend on in-memory objects from the old Image.
-
-**Scenario E: Code Update Encountered by an Active Agent Run**
-
-Expected: Existing Runs continue to use compatible existing execution semantics; new Runs use the new version.
-
-**Scenario F: CLOS Class Migration Failure**
-
-Expected: Incompatible Instances must not continue to be used silently, and migration failures must be auditable.
-
----
-
-## 22. Implementation Roadmap
-
-### Phase 1: Image and Runtime Lifecycle
-
-Implementation:
-
-- Image Manager.
-- Runtime Manager.
-- Bootstrap.
-- Graceful Shutdown.
-- Resource Manager.
-
-Acceptance:
-
-- Lisp Image and Runtime lifecycles are separated.
-- Runtimes can be stopped and started independently.
-- All critical resources have explicit Owners.
-
-### Phase 2: REPL and Development Environment
-
-Implementation:
-
-- Development Session.
-- REPL Commands.
-- Package Namespace.
-- Runtime Inspection.
-- Read-only Production Management.
-
-Acceptance:
-
-- Runtimes can be managed through the REPL.
-- No separate proprietary Lisp-specific command language needs to be designed.
-
-### Phase 3: Code Loader
-
-Implementation:
-
-- ASDF Integration.
-- Source Registry.
-- FASL Cache.
-- Source Hash.
-- Compatibility Checks.
-
-Acceptance:
-
-- Systems can be loaded according to dependencies.
-- Code provenance and versions are traceable.
-
-### Phase 4: Definition Live Programming
-
-Implementation:
-
-- RFC-0014 DSL Integration.
-- Definition Validation.
-- Snapshot Creation.
-- Runtime Activation.
-
-Acceptance:
-
-- Agents, Tools, Workflows, and Policies can be dynamically created and activated in the REPL.
-- Running Agent Runs are not silently modified by a new Definition.
-
-### Phase 5: CLOS and Plugin Hot Update
-
-Implementation:
-
-- Class Inspection.
-- Method Registry.
-- Class Migration.
-- Plugin Reload.
-- Resource Migration.
-
-Acceptance:
-
-- Compatible Classes and Plugins can be updated in a controlled manner.
-- Migration failures can be identified and handled.
-
-### Phase 6: Production Live Update
-
-Implementation:
-
-- Update Manager.
-- Approval Workflow.
-- Quiescence.
-- Logical Activation.
-- Rollback.
-- Audit.
-
-Acceptance:
-
-- Production code updates have an auditable process.
-- Update failures are not incorrectly reported as successes.
-- Versions that cannot be safely updated in place can switch to a new Image.
-
----
-
-## 23. Operational Deployment Model
-
-The initial stage recommends using a single SBCL Image and PostgreSQL.
-
-When core code or the SBCL runtime environment needs to be updated, gradually introducing Blue-Green Image Deployment is recommended.
-
-### 23.1 Blue-Green Model
-
-```text
-              PostgreSQL
-                   |
-          +--------+--------+
-          |                 |
-      Blue Image        Green Image
-      Old Version       New Version
-          |                 |
-      Runtime A         Runtime B
-          |                 |
-          +--------+--------+
-                   |
-             Traffic Switch
-```
-
-Update flow:
-
-1. Build the new Image.
-2. Start the Green Image in an isolated environment.
-3. Check Schema Compatibility.
-4. Boot the Bootstrap Host and profile-composed plugin tree.
-5. Perform Health Checks.
-6. Perform Recovery Compatibility Checks.
-7. Verify resolved plugin composition, services, and capability contracts.
-8. Stop Blue from accepting new tasks.
-9. Complete or migrate tasks at the safety boundary.
-10. Switch the task entry point.
-11. Confirm that Green is running normally.
-12. Retain Blue as a short-term fallback instance.
-13. Shut down Blue.
-
-### 23.2 Shared Runtime Ownership
-
-Blue and Green must not own the same Runtime Lease simultaneously.
-
-Switching must use the Runtime Lease and Epoch from RFC-0015.
-
-Before Blue releases or loses its valid Lease, Green must not commit authoritative state changes for the same Runtime.
-
-### 23.3 Database Migration Compatibility
-
-Use Expand-and-Contract Migration:
-
-1. Add compatible fields and tables.
-2. Ensure both old and new Runtimes can use them.
-3. Complete data migration.
-4. Switch the Runtime.
-5. Confirm that the old version no longer accesses them.
-6. Finally, remove the old fields.
-
-Do not directly execute a Schema Migration that would break the old Image before the new Image starts.
-
----
-
-## 24. Acceptance Criteria
-
-Completion of RFC-0016 implementation must satisfy:
-
-1. Lisp Image and Runtime Context lifecycles are separated.
-2. Runtimes can be stopped, started, and rebuilt independently.
-3. Lisp Image startup has explicit stages and failure states.
-4. The REPL is a formal development and management interface.
-5. Development Sessions have independent identities and permissions.
-6. ASDF Systems can be dynamically loaded through a controlled process.
-7. Code Sources, FASLs, and Build Versions are traceable.
-8. Packages and Symbols have explicit ownership constraints.
-9. CLOS Class Migration has explicit compatibility checks.
-10. Generic Function extensions have Method Ownership and Version Tracking.
-11. Definition Live Updates follow RFC-0014 and RFC-0015.
-12. Plugin Hot Reload follows RFC-0008.
-13. Runtime State Migration follows RFC-0015.
-14. The Resource Manager can manage threads, connections, and background tasks.
-15. Production Mode does not allow unauthorized arbitrary code execution.
-16. Live Update failures can be identified, audited, and handled.
-17. Core versions unsuitable for in-place updates can adopt Blue-Green Image Deployment.
-18. After an Image restart, Runtimes can be rebuilt from persisted data.
-19. An old Image that has lost its Runtime Lease cannot continue committing authoritative state changes.
-20. Critical operations have observability and audit records.
-
----
-
-## 25. Final Design Decisions
-
-This RFC establishes the following architectural decisions:
-
-1. SBCL is the initial primary Lisp Runtime.
-2. Lisp Image and Runtime Context are separated.
-3. An Image can run for a long time but cannot serve as the persistent source of truth.
-4. PostgreSQL and RFC-0015 are the authoritative source of runtime state.
-5. The REPL is a first-class development and management interface.
-6. ASDF is the primary System Loader for implementation substrate; runtime composition is the bootstrap host plus the service-driven All-Plugin tree.
-7. Package Namespace is used for module organization and does not constitute a security boundary.
-8. CLOS and Generic Functions define service contracts and extension protocols inside core/extension plugins; runtime extension uses the kernel plugin lifecycle.
-9. MOP is initially an optional capability.
-10. Definition Live Updates follow RFC-0014.
-11. Definition Snapshots and Runtime Recovery follow RFC-0015.
-12. Plugin Hot Reload follows RFC-0008.
-13. CLOS Class Migration must have an explicit Migration Plan.
-14. No commitment is made that arbitrary Lisp Code can be atomically hot-updated.
-15. Production Code Updates must undergo authorization, validation, and auditing.
-16. The Resource Manager is responsible for explicitly managing long-lived resources.
-17. Runtime Updates should prioritize safety boundaries and Logical Activation.
-18. When the core runtime environment is incompatible, prioritize Blue-Green Image Deployment.
-19. Untrusted code can run only in the isolated execution environment defined by RFC-0012.
-
-The final architecture is:
-
-```text
-                 Lisp Image
-                      |
-          Bootstrap Host + Kernel / Service Contracts
-                      |
-        +-------------+-------------+
-        |                           |
-   Core Plugin Tree            Extension Plugins
-   (agent, workflow,           (providers, storage,
-    scheduler, resources,       integrations, MCP/LSP,
-    observability, control)     custom capabilities)
-        |                           |
-        +-------------+-------------+
-                      |
-              Live Update / Code Loader (ASDF)
-                      |
-             Compatibility Check
-                      |
-             Controlled Activation
-                      |
-             Runtime State Migration
-                      |
-                  PostgreSQL
-                      |
-                RFC-0015 Recovery
-```
-
-**Final Principle: Keep the Lisp Image dynamic, keep the Runtime manageable, keep persistent state independent, keep code updates auditable, and ensure that the system can re-establish a consistent runtime environment after any Image restart.**
-
----
-
-## 26. Future RFCs
-
-It is recommended to form the following in the next stage:
-
-- **RFC-0017: Observability, Tracing, Evaluation and Agent Quality**: Unify Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmarking, and quality assessment.
-- **RFC-0018: Runtime Deployment, Operations and High Availability**: Define multi-Image deployment, Worker Pools, Blue-Green Deployment, database high availability, backup and recovery, and operations.
-- **RFC-0019: AILisp Harness Developer Experience and Interactive Debugging**: Define in depth the REPL workflow, condition system debugging, Agent Trace, interactive debugger, Inspector, and visual development tools.
+These interfaces describe architectural capabilities, not mandatory function signatures.
+
+Image lifecycle, live programming, runtime introspection, and runtime change APIs are defined by RFC-0025. RFC-0016 MUST NOT expose duplicate Image Manager or Live Programming APIs.
+
+## 11. Testing Strategy
+
+Tests MUST cover:
+
+- Development/Staging/Production mode policy enforcement.
+- Development Session lifecycle, Context/Scope creation, and deterministic cleanup.
+- Evaluation authorization, cancellation, deadline, output bounds, and audit behavior.
+- Compile/load workflow delegation to RFC-0008/RFC-0014/RFC-0025 and rejection of direct Kernel mutation.
+- Package/symbol workflow not being treated as a security boundary.
+- Fiber/Scope resource cleanup and non-use of forced thread termination as normal control.
+- Remote REPL disabled by default in Production and enforced authorization/bounds when enabled.
+- Public introspection/image command delegation through RFC-0025 and RFC-0019 interfaces.
+
+## 12. Acceptance Criteria
+
+An implementation conforms to this RFC when:
+
+1. REPL is available as a first-class development interface with explicit session and authorization context.
+2. Development, Staging, and Production mode policies are enforced and fail closed.
+3. Evaluations are bounded, cancelable, authorized, and auditable.
+4. Compile/load and definition/plugin activation delegate to RFC-0008/RFC-0014/RFC-0025 contracts.
+5. Development session resources are deterministically cleaned through Scope contracts.
+6. Remote REPL is disabled by default in Production and secure/audited when explicitly enabled.
+7. Kernel mutation attempts through development tools fail closed.
+8. RFC-0016 defines no Image Manager, Image lifecycle, Live Programming model, Definition live-update lifecycle, CLOS hot-update lifecycle, or runtime state-migration lifecycle; all such behavior is owned by RFC-0025.
+9. Workbench, CLI, and control tooling consume public RFC-0016 session APIs and RFC-0025/RFC-0014/RFC-0008 inspection APIs.
+
+## 13. Relationship to Other RFCs
+
+- **RFC-0002/0003:** Kernel fiber, context, scope, effect, plugin integration.
+- **RFC-0004/0005:** Service registry/events and profile/composition selection for modes.
+- **RFC-0008:** Plugin packaging and lifecycle; plugin tools delegate to it.
+- **RFC-0007/0009:** Agent Run execution and context runtime inspected/debugged by development sessions.
+- **RFC-0012/0030:** Execution isolation and security boundaries for untrusted code.
+- **RFC-0014:** Definition DSL and versioned Definition activation.
+- **RFC-0015:** Persistence substrate for optional development audit references.
+- **RFC-0017:** Observability, tracing, and debugging data integration.
+- **RFC-0018:** Deployment/operations management surfaces and production REPL policy coordination.
+- **RFC-0019:** Developer Workbench UI/CLI/control integration.
+- **RFC-0023/0024:** Identity, authorization, approval, and audit governance.
+- **RFC-0025:** Sole normative owner of Lisp Image lifecycle, Live Programming, Definition change protocols, and runtime introspection.
+- **RFC-0028:** Execution checkpoint/undo/recovery semantics; development tooling invokes public APIs only.
+
+## 14. Final Principles
+
+Development tools MUST make the runtime inspectable and programmable through governed Lisp interfaces without duplicating lifecycle authorities.
+
+- RFC-0025 owns Image and Live Programming behavior. RFC-0016 owns development workflows around it.
+- REPL evaluation is not authorization; privileged operations require policy checks and audit.
+- Kernel code and definitions are immutable in a running Image; development tools cannot bypass this boundary.
+- Development resources are scope-owned and deterministically cleaned.
+- Production access is secure, restricted, and auditable.
+
+**AILisp Harness treats the Lisp development environment as a first-class, governed interface while preserving a single Image/Live Programming contract (RFC-0025) and an immutable Kernel.**

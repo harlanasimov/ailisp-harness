@@ -2283,7 +2283,7 @@ Identity, Capability, Delegation, Trust, and Policy state must be persisted.
 
 The database is the authoritative source of persistent state; Runtime Cache must not be the sole source of authorization truth.
 
-## 19.9 RFC-0016 Lisp Image
+## 19.9 RFC-0025 Lisp Image
 
 After a Lisp Image restarts, identity and policy state must be restored from persistent storage.
 

@@ -47,8 +47,8 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0012 | [RFC-0012](./RFC-0012-execution-isolation.md) | Execution Backend and Security Isolation | Draft |
 | RFC-0013 | [RFC-0013](./RFC-0013-memory-knowledge.md) | Memory Architecture and Knowledge Management | Draft |
 | RFC-0014 | [RFC-0014](./RFC-0014-dsl-native-programming.md) | Agent DSL and Lisp-Native Programming Model | Draft |
-| RFC-0015 | [RFC-0015](./RFC-0015-persistence-event-recovery.md) | Persistence, Event Sourcing and Runtime Recovery | Draft |
-| RFC-0016 | [RFC-0016](./RFC-0016-lisp-image-lifecycle.md) | Lisp Image Lifecycle, Live Programming and Development Environment | Draft |
+| RFC-0015 | [RFC-0015](./RFC-0015-persistence-event-recovery.md) | Persistence and Event Sourcing Substrate | Draft |
+| RFC-0016 | [RFC-0016](./RFC-0016-lisp-image-lifecycle.md) | Development Environment and REPL Integration | Draft |
 | RFC-0017 | [RFC-0017](./RFC-0017-observability-tracing-evaluation-quality.md) | Observability, Tracing, Evaluation and Agent Quality | Draft |
 | RFC-0018 | [RFC-0018](./RFC-0018-deployment-operations-ha.md) | Deployment, Operations and High Availability | Draft |
 | RFC-0019 | [RFC-0019](./RFC-0019-experience-debugging-workbench.md) | Developer Experience, Interactive Debugging and Agent Development Workbench | Draft |
@@ -61,7 +61,7 @@ service-provider domains rather than hardwired runtime modules.
 | RFC-0026 | [RFC-0026](./RFC-0026-self-modification.md) | Self-Modification, Code Validation and Recovery | Proposed |
 | RFC-0027 | [RFC-0027](./RFC-0027-RLM-recursive-runtime.md) | RLM and Recursive Inference Runtime | Proposed |
 | RFC-0028 | [RFC-0028](./RFC-0028-checkpoint-undo-recovery.md) | Execution Checkpoint, Undo and Recovery | Proposed |
-| RFC-0029 | [RFC-0029](./RFC-0029-discovery-composition.md) | Capability Discovery and Runtime Composition | Proposed |
+| RFC-0029 | [RFC-0029](./RFC-0029-discovery-composition.md) | Capability Discovery and Resolution | Proposed |
 | RFC-0030 | [RFC-0030](./RFC-0030-runtime-isolation.md) | Production Runtime Isolation and Security Boundaries | Proposed |
 
 ## Conventions

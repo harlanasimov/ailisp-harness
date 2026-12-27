@@ -1,7 +1,7 @@
-# RFC-0015: Persistence, Event Sourcing and Runtime Recovery
+# RFC-0015: Persistence and Event Sourcing Substrate
 
 - **RFC:** 0015
-- **Title:** Persistence, Event Sourcing and Runtime Recovery
+- **Title:** Persistence and Event Sourcing Substrate
 - **Status:** Draft
 - **Version:** 0.1.0
 - **Created:** 2026-12-22
@@ -14,28 +14,30 @@
 
 ## 1. Abstract
 
-This document defines the persistence, event recording, consistency control, Checkpoint, crash recovery, and runtime reconstruction mechanisms of AILisp Harness.
+This document defines the persistence substrate, event recording, consistency control, checkpoint storage primitives, and runtime reconstruction data of AILisp Harness.
 
 Harness is a long-running Agent Runtime. An Agent Run may last minutes, hours, or even days, and involves multiple Tasks, Model Requests, Tool Executions, Workflows, Memory operations, and external Execution Backends.
 
 A Lisp Image may stop running due to process crashes, host restarts, database connection interruptions, Plugin updates, Runtime upgrades, or manual maintenance. Therefore, the system must not treat CLOS objects, dynamic variables, thread state, and the in-memory Event Bus inside a Lisp Image as a reliable foundation for persistence.
 
+**Scope boundary (ADR D44):** RFC-0015 owns only the persistence substrate: Repository, Codec, Event Log, transactional Outbox/Inbox, idempotency records, runtime epoch/lease fencing, checkpoint payload/metadata storage, Definition Snapshot storage, and recovery-support queries. Execution checkpoint scope, undo/compensation, execution journal semantics, Recovery Plan/Operation/Lifecycle/Decision, and resumption are owned by RFC-0028, which consumes these persistence primitives. RFC-0015 MUST NOT define a second Recovery Manager or competing recovery lifecycle.
+
 This RFC establishes the following infrastructure:
 
 1. **Persistent State:** Persistence of runtime state such as Agents, Runs, Tasks, Turns, Steps, and Workflows.
-2. **Event Log:** Immutable, auditable, and replayable event records.
-3. **Transactional Consistency:** Consistency between state changes and event records.
-4. **Checkpoint:** Recoverable snapshots of Agent Runs and Workflows.
+2. **Event Log:** Immutable, auditable, and ordered event records.
+3. **Transactional Consistency:** Consistency between state changes, event records, and outbox records.
+4. **Checkpoint Storage Primitive:** Versioned, integrity-verifiable checkpoint payload/metadata storage and atomic metadata commit; semantic checkpointing belongs to RFC-0028.
 5. **Definition Snapshot:** Immutable execution versions of Definitions such as Agents, Tools, Workflows, and Policies.
-6. **Recovery Manager:** Scans, identifies, and recovers unfinished work after a Lisp Image restarts.
-7. **Idempotency:** Control over duplicate requests, duplicate events, and duplicate recovery operations.
-8. **Reconciliation:** Reconciliation of external side effects and unknown execution outcomes.
+6. **Runtime Lease and Recovery Support:** Runtime epoch/lease fencing, incomplete-execution candidate queries, event replay storage primitives, and reconciliation records consumed by RFC-0028.
+7. **Idempotency:** Control over duplicate requests, duplicate events, and duplicate delivery.
+8. **Reconciliation Storage:** Persistence of unknown/indeterminate external execution outcomes and reconciliation state; reconciliation decisions belong to RFC-0028 and RFC-0012.
 
 Core design principle:
 
-> PostgreSQL stores the authoritative persistent state; the Event Log stores committed facts; Checkpoints store the execution snapshots required for recovery; the Lisp Image is merely a rebuildable runtime environment.
+> PostgreSQL stores the authoritative persistent state; the Event Log stores committed facts; the Checkpoint Store stores versioned checkpoint payloads and metadata; RFC-0028 owns checkpoint selection, undo, and recovery semantics; the Lisp Image is merely a rebuildable runtime environment.
 
-This RFC does not require the entire system to fully adopt Event Sourcing; instead, it adopts a hybrid persistence model of **Relational State + Append-only Event Log + Transactional Outbox + Checkpoint**.
+This RFC does not require the entire system to fully adopt Event Sourcing; instead, it adopts a hybrid persistence model of **Relational State + Append-only Event Log + Transactional Outbox + Checkpoint Storage**.
 
 ---
 
@@ -45,30 +47,33 @@ This RFC does not require the entire system to fully adopt Event Sourcing; inste
 
 The system MUST support:
 
-- Recovery of Agent Runs across Lisp Image restarts.
-- Persistence, state transitions, and rescheduling of Tasks.
-- State tracking for Agent Turns, Agent Steps, and Tool Executions.
-- Reliable writes, queries, and bounded replay of the Event Log.
+- Persistence, state transitions, and durable records for Agent Runs, Tasks, Turns, Steps, and Tool Execution references.
+- Reliable writes, ordered queries, bounded reads, and schema-versioned upcasting hooks for the Event Log.
 - Separation of responsibilities between the Event Bus and the Event Log.
-- Transactional consistency between State Mutation and Event Publication.
-- Transactional Outbox / Inbox.
-- Checkpoint creation, loading, validation, and recovery.
+- Transactional consistency between State Mutation, Event Log append, and Outbox insert.
+- Transactional Outbox / Inbox primitives with duplicate-safe persistence semantics.
+- Checkpoint storage primitives: versioned payload/metadata persistence, payload hash/reference integrity, atomic metadata commit, invalidation markers, and retention hooks.
 - Version pinning and content addressing of Definition Snapshots.
-- Idempotent execution and deduplication of duplicate events.
-- Identification and reconciliation of uncertain states involving external side effects.
+- Idempotency records for requests, events, and operations.
+- Persistence of uncertain external execution outcomes as reconciliation-required records.
+- Runtime epoch and lease fencing records that prevent stale owners from committing authoritative changes.
+- Indexed candidate queries and ordered event reads for RFC-0028 recovery semantics.
 - Concurrency control when multiple Agents share a Runtime.
 - Database migration, Schema Versioning, and Runtime Version Compatibility.
-- Automatic recovery, delayed recovery, and manual intervention after a crash.
 
 ### 2.2 Non-Goals
 
 This RFC is not responsible for:
 
-- Redefining the complete execution loop of the Agent Runtime (RFC-0009).
-- Redefining Multi-Agent Orchestration (RFC-0011).
+- Defining checkpoint scope, checkpoint frequency, checkpoint selection, restore semantics, undo/compensation, Recovery Plan/Operation/Recovery Lifecycle, recovery decisions, or execution resumption (RFC-0028).
+- Defining a Recovery Manager or a competing recovery state machine (RFC-0028).
+- Redefining the complete execution loop of the Agent Runtime (RFC-0007/RFC-0009).
+- Redefining Multi-Agent Orchestration (RFC-0011) or Task scheduling policy (RFC-0010/RFC-0011).
 - Redefining Tool Security and Execution Isolation (RFC-0012).
 - Redefining Memory Retrieval and the Knowledge Graph (RFC-0013).
-- Redefining the Definition DSL and Live Programming (RFC-0014).
+- Redefining the Definition DSL and Live Programming (RFC-0014, RFC-0025).
+- Defining Lisp Image lifecycle, live programming, or runtime introspection (RFC-0025).
+- Defining Development Environment or REPL workflow semantics (RFC-0016).
 - Providing distributed transactions across multiple independent databases.
 - Providing strict Exactly-once external execution guarantees.
 - Forcing all database entities to use Event Sourcing.
@@ -119,12 +124,13 @@ domains and implementation substrate, not fixed composition-root wiring.
                         |
         +---------------+----------------+
         |               |                |
-   Checkpoint       Definition        Recovery
-     Store           Snapshot          Manager
+   Checkpoint       Definition       Recovery Support
+     Store           Snapshot          (leases/queries)
         |               |                |
         +---------------+----------------+
                         |
                Runtime Reconstruction
+        (semantic recovery decisions: RFC-0028)
 ```
 
 ### 3.2 Persistence Layers
@@ -138,7 +144,7 @@ The system is divided into six logical layers:
 | Outbox / Inbox | Reliable event delivery and deduplication |
 | Checkpoint Store | Stores execution recovery snapshots |
 | Definition Store | Stores immutable Definition Versions |
-| Recovery Store | Stores recovery tasks, Leases, and Reconciliation state |
+| Recovery Support Store | Stores runtime epochs, leases, checkpoint metadata, and reconciliation records consumed by RFC-0028 |
 
 All logical layers initially use the same PostgreSQL database, but they MUST be accessed through independent Repository and Service interfaces.
 
@@ -288,7 +294,7 @@ CREATE TABLE runtime_instances (
 
 `epoch` represents one Runtime startup cycle.
 
-When the Runtime restarts, it generates a new Epoch, and unfinished work from the old Epoch is taken over by the Recovery Manager.
+When the Runtime restarts, it generates a new Epoch, and unfinished work from the old Epoch is exposed to the RFC-0028 Recovery Manager through persistence queries.
 
 The same logical Runtime can persist across multiple Lisp Image lifecycles.
 
@@ -519,8 +525,8 @@ The following data uses State + Event:
 - Tool Invocation
 - Execution Lifecycle
 - Definition Activation
-- Checkpoint Lifecycle
-- Recovery Lifecycle
+- Checkpoint storage events (semantic checkpoint lifecycle is owned by RFC-0028)
+- Recovery events emitted by RFC-0028 services
 
 The following data does not require full Event Sourcing:
 
@@ -1042,171 +1048,73 @@ These four states must not be conflated.
 
 ---
 
-## 9. Checkpoint Architecture
+## 9. Checkpoint Storage Primitives
 
-### 9.1 Purpose
+### 9.1 Ownership Boundary
 
-Checkpoints are used to reduce recovery cost.
+RFC-0028 owns execution checkpoint semantics: checkpoint scope, consistency boundaries, creation schedules/frequency, selection, validation, restore, undo/compensation, and resumption.
 
-They store the recoverable state of an Agent Run at specific execution boundaries.
+RFC-0015 owns only the durable storage primitives used by RFC-0028:
 
-A Checkpoint is neither a memory Dump of the Lisp Image nor a binary serialization of arbitrary CLOS Objects.
+- Persisted checkpoint metadata and payload references.
+- Payload format/schema version references.
+- Content hash and integrity verification.
+- Atomic metadata commit with event/outbox records.
+- Invalidation markers and retention/deletion primitives.
+- Indexed lookups by execution owner, sequence, and event position.
 
-Checkpoints must use an explicit, versioned, verifiable Serialization Contract.
+RFC-0015 MUST NOT define a second Checkpoint Manager, checkpoint content policy, checkpoint frequency policy, or restore algorithm.
 
-### 9.2 Checkpoint Object
+### 9.2 Stored Metadata
 
-```lisp
-(defclass agent-checkpoint ()
-  ((id
-    :initarg :id
-    :reader checkpoint-id)
-   (run-id
-    :initarg :run-id
-    :reader checkpoint-run-id)
-   (sequence-no
-    :initarg :sequence-no
-    :reader checkpoint-sequence-no)
-   (event-position
-    :initarg :event-position
-    :reader checkpoint-event-position)
-   (definition-snapshot-id
-    :initarg :definition-snapshot-id
-    :reader checkpoint-definition-snapshot-id)
-   (runtime-version
-    :initarg :runtime-version
-    :reader checkpoint-runtime-version)
-   (schema-version
-    :initarg :schema-version
-    :reader checkpoint-schema-version)
-   (payload-reference
-    :initarg :payload-reference
-    :reader checkpoint-payload-reference)
-   (payload-hash
-    :initarg :payload-hash
-    :reader checkpoint-payload-hash)
-   (created-at
-    :initarg :created-at
-    :reader checkpoint-created-at)))
-```
+The persistence layer SHOULD store at least:
 
-### 9.3 Checkpoint Table
+- Unique checkpoint ID.
+- Execution owner reference (Run, Task, or Workflow).
+- Sequence/event position metadata supplied by RFC-0028.
+- Definition Snapshot reference where applicable.
+- Runtime/schema/format version metadata.
+- Payload reference and content hash.
+- Integrity/status marker (`valid`, `invalid`, or `expired` storage marker).
+- Creation timestamp and optional reason/metadata.
 
-```sql
-CREATE TABLE checkpoints (
-    id UUID PRIMARY KEY,
+Payload contents and their semantic meaning are defined by RFC-0028. Active thread handles, process pointers, socket descriptors, database connections, raw secrets, and unrecoverable external process state MUST NOT be persisted.
 
-    run_id UUID NOT NULL REFERENCES agent_runs(id),
-    sequence_no BIGINT NOT NULL,
+### 9.3 Storage and Commit Rules
 
-    aggregate_version BIGINT NOT NULL,
-    event_position BIGINT NOT NULL,
+Checkpoint storage MUST use an explicit, versioned, verifiable serialization contract and MUST NOT treat arbitrary in-memory CLOS state or SBCL memory dumps as portable checkpoints.
 
-    definition_snapshot_id UUID NOT NULL,
-
-    runtime_version TEXT NOT NULL,
-    schema_version INTEGER NOT NULL,
-
-    payload_ref TEXT NOT NULL,
-    payload_hash TEXT NOT NULL,
-
-    status TEXT NOT NULL,
-
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-
-    UNIQUE(run_id, sequence_no)
-);
-```
-
-### 9.4 Checkpoint Contents
-
-A Checkpoint SHOULD contain:
-
-- Agent Run ID.
-- Agent Definition Snapshot ID.
-- Current Agent Run state.
-- Current Turn ID.
-- Current Step ID.
-- Completed Step References.
-- Message IR References.
-- Context Snapshot Reference.
-- Task References.
-- Workflow Position.
-- Memory Reference.
-- Budget Usage.
-- Cancellation State.
-- Event Position.
-- Runtime Compatibility Version.
-
-A Checkpoint should not contain:
-
-- Active thread handles.
-- Process Pointers.
-- Socket Descriptors.
-- Database Connections.
-- Memory addresses of arbitrary Closures.
-- Dynamic variables that have not been persisted.
-- Raw Secrets.
-- Capabilities that can bypass RFC-0012.
-- External process states that cannot be safely recovered.
-
-### 9.5 Checkpoint Consistency
-
-Checkpoints must be created at consistency boundaries.
-
-Recommended process:
+Write sequence:
 
 ```text
-Acquire Run Lock
+Serialize payload (caller/RFC-0028 responsibility)
     |
-Load Current Aggregate State
+Write payload to Artifact Store
     |
-Verify Aggregate Version
-    |
-Serialize Recoverable State
-    |
-Write Checkpoint Artifact
-    |
-Verify Payload Hash
+Verify payload hash
     |
 BEGIN TRANSACTION
     |
-Insert Checkpoint Metadata
-Update Run.latest_checkpoint_id
-Append checkpoint.created Event
-Insert Outbox Record
+Insert checkpoint metadata
+    |
+Optionally update execution latest-checkpoint reference
+    |
+Append checkpoint event / Insert Outbox record
     |
 COMMIT
-    |
-Release Run Lock
 ```
 
-The Checkpoint Artifact should first be written to the Artifact Store, and then the database reference is committed.
+The payload MUST be durable and hash-verifiable before metadata is committed. A failed transaction may leave orphaned payloads for later garbage collection; metadata MUST NOT be committed before the payload is available.
 
-If the database transaction fails, orphaned Artifacts may appear in the Artifact Store and are later cleaned up by a Garbage Collector.
+### 9.4 Storage API Boundary
 
-You must not commit the Checkpoint database record first and then assume the external Artifact was definitely written successfully.
+Persistence provides storage-only operations such as `store-checkpoint-payload`, `load-checkpoint-payload`, `load-checkpoint-metadata`, `list-checkpoint-metadata`, `verify-checkpoint-integrity`, `mark-checkpoint-invalid`, and `delete-expired-checkpoints`.
 
-### 9.6 Checkpoint Frequency
+Semantic operations such as `create-checkpoint`, `restore-checkpoint`, `select-recovery-checkpoint`, `undo-operation`, and `resume-run` are defined by RFC-0028 and MUST call these storage primitives.
 
-The system SHOULD support:
+### 9.5 Definition Snapshot Independence
 
-- Turn Boundary Checkpoint.
-- Task Completion Checkpoint.
-- Workflow Step Boundary Checkpoint.
-- Tool Execution Boundary Checkpoint.
-- Periodic Checkpoint.
-- Manual Checkpoint.
-
-Initial default policy:
-
-1. Create a Checkpoint after an Agent Turn completes.
-2. For long-running Workflows, create Checkpoints at Step Boundaries.
-3. High-cost or long-running tasks may be configured with Periodic Checkpoints.
-4. Record persistent state before and after Tool Execution, though a full Checkpoint does not necessarily need to be created.
-5. Create a Recovery Checkpoint whenever possible on failure or interruption.
-
-Checkpoint frequency is determined by configuration; a large number of redundant snapshots should not be produced merely in pursuit of fine-grained recovery.
+Checkpoint metadata MAY reference immutable Definition Snapshots. Definition Snapshots remain independently addressable and MUST NOT be deleted while referenced by retained checkpoints or Runs.
 
 ---
 
@@ -1348,297 +1256,73 @@ different provider without an explicit migration.
 
 ---
 
-## 11. Runtime Recovery
+## 11. Runtime Lease, Epoch and Recovery Persistence Support
 
-### 11.1 Recovery Goals
+### 11.1 Ownership Boundary
 
-When the Lisp Image restarts, the Recovery Manager must be able to:
+RFC-0028 owns the Recovery Manager, Recovery Plan, Recovery Operation, recovery lifecycle, recovery decisions, checkpoint selection, undo/compensation coordination, event-replay semantics, external operation reconciliation decisions, and execution resumption.
 
-1. Confirm Runtime Ownership.
-2. Identify the previous Runtime Epoch.
-3. Scan unfinished Agent Runs.
-4. Scan unfinished Tasks.
-5. Scan unfinished Workflows.
-6. Validate Definition Snapshots.
-7. Find the latest valid Checkpoint.
-8. Check external Execution status.
-9. Resume work that can safely continue.
-10. Place work whose status cannot be determined into manual handling or a Reconciliation state.
+This section defines only the persistence-owned records and primitives that RFC-0028 consumes. It MUST NOT define a competing Recovery Manager or recovery lifecycle.
 
-### 11.2 Recovery Manager
+### 11.2 Runtime Epoch and Lease
 
-Definition:
+Runtime startup uses persistence primitives to:
 
-```lisp
-(defclass recovery-manager ()
-  ((runtime-context
-    :initarg :runtime-context
-    :reader recovery-runtime-context)
-   (state-repository
-    :initarg :state-repository
-    :reader recovery-state-repository)
-   (event-store
-    :initarg :event-store
-    :reader recovery-event-store)
-   (checkpoint-store
-    :initarg :checkpoint-store
-    :reader recovery-checkpoint-store)
-   (reconciliation-service
-    :initarg :reconciliation-service
-    :reader recovery-reconciliation-service)
-   (recovery-policy
-    :initarg :recovery-policy
-    :reader recovery-policy)))
-```
+1. Create a new Runtime Epoch record.
+2. Acquire the Runtime Lease transactionally.
+3. Verify whether the previous Epoch's Lease has expired.
+4. Expose whether active executions from the previous Runtime are still recorded.
+5. Validate lease ownership before committing authoritative state changes.
 
-Core API:
+Leases use a short validity period and periodic heartbeats. Lease transfer MUST use transactions or conditional updates. A Runtime that has lost its Lease MUST NOT continue claiming tasks or committing new authoritative state changes.
 
-```lisp
-(defgeneric initialize-recovery-manager (manager))
+For external side effects, a Lease cannot guarantee that an already-started old process stops immediately; backend fencing and execution status verification from RFC-0012 remain required.
 
-(defgeneric scan-incomplete-runs (manager))
+Recovery-phase orchestration after lease acquisition is owned by RFC-0028.
 
-(defgeneric scan-incomplete-tasks (manager))
+### 11.3 Recovery Candidate Queries
 
-(defgeneric scan-incomplete-workflows (manager))
+Persistence exposes indexed queries for incomplete Runs, Tasks, Workflows, executions, checkpoints, and reconciliation-required records. Queries MUST account for Runtime Ownership, Lease state, deadlines, and cancellation state.
 
-(defgeneric validate-recovery-candidate (manager candidate))
-
-(defgeneric select-recovery-checkpoint (manager run))
-
-(defgeneric restore-agent-run (manager run checkpoint))
-
-(defgeneric reconcile-external-execution (manager execution))
-
-(defgeneric recover-agent-run (manager run-id))
-
-(defgeneric recover-task (manager task-id))
-
-(defgeneric recover-workflow (manager workflow-run-id))
-
-(defgeneric run-recovery-cycle (manager))
-
-(defgeneric recovery-status (manager))
-```
-
-### 11.3 Recovery Lifecycle
-
-```text
-CREATED
-   |
-SCANNING
-   |
-CANDIDATES_FOUND
-   |
-VALIDATING
-   |
-RECONCILING
-   |
-RESTORING
-   |
-RESUMING
-   |
-COMPLETED
-```
-
-Exceptional states:
-
-- `FAILED`
-- `BLOCKED`
-- `MANUAL_INTERVENTION_REQUIRED`
-- `CANCELLED`
-
-The Recovery Manager must record every recovery attempt.
-
-### 11.4 Recovery Decision
-
-Each Run enters one of the following decisions:
-
-| Decision | Meaning |
-|---|---|
-| RESUME | Can safely continue |
-| REPLAY | Can replay deterministic events after the Checkpoint |
-| RECONCILE | External side effects need to be checked |
-| RETRY | The operation is provably safe and idempotent |
-| CANCEL | Terminate according to the cancellation request |
-| MANUAL | Manual confirmation is required |
-| ABORT | Unrecoverable or violates security policy |
-
-The default policy must be conservative.
-
-If it cannot be determined whether an external operation has already produced side effects, do not directly RETRY.
-
-### 11.5 Recovery Candidate Scan
-
-Scan example:
+Example candidate query:
 
 ```sql
 SELECT id, status, runtime_id, runtime_epoch
 FROM agent_runs
-WHERE status IN (
-    'queued',
-    'running',
-    'waiting',
-    'paused',
-    'recovering'
-)
+WHERE status IN ('queued', 'running', 'waiting', 'paused', 'recovering')
 ORDER BY created_at;
 ```
 
-The actual query must take Runtime Ownership, Lease, Deadline, and Cancellation state into account.
+These queries return candidates only. They MUST NOT decide `RESUME`, `REPLAY`, `RECONCILE`, `RETRY`, `CANCEL`, `MANUAL`, or `ABORT`; those decisions belong to RFC-0028.
 
-You must not conclude that all executions of an old Runtime have safely stopped merely because its old Runtime Heartbeat has timed out.
+### 11.4 Event Store and Replay Primitives
 
-### 11.6 Runtime Epoch and Lease
+Persistence provides append-only event storage, sequential reads, schema-version/upcasting hooks, and chain verification. RFC-0028 defines when and how event replay reconstructs execution state and enforces side-effect suppression.
 
-Runtime startup:
+**Storage replay primitives MUST NOT re-execute model requests, Tool Invocations, or external Executions.**
 
-1. Create a new Runtime Epoch.
-2. Acquire the Runtime Lease.
-3. Verify whether the Lease of the old Epoch has expired.
-4. Confirm whether active executions of the old Runtime exist.
-5. Enter the Recovery phase.
-6. Start accepting new tasks after completing the necessary recovery.
+### 11.5 Reconciliation Records
 
-Leases use a short validity period and periodic Heartbeats.
+Persistence stores:
 
-Lease transfer must be implemented through transactions or Conditional Update.
+- Idempotency keys and operation identity records.
+- External execution references and persisted outcomes when known.
+- `INDETERMINATE`/reconciliation-required markers.
+- Audit records and references to RFC-0012 execution sessions.
 
-When an old Runtime resumes running, it must check whether the Lease is still valid. A Runtime that has lost its Lease must not continue claiming tasks or committing new authoritative state changes.
+Persistence MUST NOT implement the reconciliation decision algorithm or retry policy; those belong to RFC-0028, RFC-0012, and owning backend plugins.
 
-For external side effects, a Lease cannot guarantee that an already-started old process stops immediately, so Backend Fencing and execution status verification from RFC-0012 are still required.
+### 11.6 Recovery Policy Storage
 
-### 11.7 Recovery Checkpoint Selection
-
-During recovery, select a Checkpoint that:
-
-- Passes Payload Hash verification.
-- Has a Schema Version that can be upgraded.
-- Has an available Definition Snapshot.
-- Is compatible with the Runtime Version.
-- Has an Aggregate Version consistent with the Event Position.
-- Is not marked as invalid or expired.
-
-If the latest Checkpoint does not meet the conditions, it may fall back to the previous valid Checkpoint.
-
-A Checkpoint must not be selected solely based on `created_at`.
-
-### 11.8 Event Replay
-
-Replay is used to reconstruct deterministic state after a Checkpoint.
-
-```text
-Checkpoint N
-    |
-Event N+1
-    |
-Event N+2
-    |
-Event N+3
-    |
-Current State
-```
-
-Replay must satisfy:
-
-- Event Sequence continuity checks.
-- Event Schema Upcasting.
-- Aggregate Version verification.
-- Deterministic Reducer.
-- Side Effect Suppression.
-
-**Replay must not re-execute model requests, Tool Invocations, or external Executions.**
-
-External operations can only be determined as needing continuation through Reconciliation.
-
-Definition:
-
-```lisp
-(defgeneric apply-event
-    (aggregate event))
-
-(defgeneric replay-events
-    (aggregate events))
-
-(defgeneric verify-event-chain
-    (event-store aggregate-id))
-```
-
-Event Replay is only responsible for state reconstruction, not for regenerating historical side effects.
-
-### 11.9 Recovery of External Operations
-
-This is the key risk point of system recovery.
-
-Consider:
-
-```text
-Agent
-  |
-Tool Invocation
-  |
-External API Request
-  |
-External API Successfully Executes
-  |
-Lisp Image Crashes
-  |
-Result Not Persisted
-```
-
-After a restart, the system must not assume an API request failed merely because there is no result record.
-
-Recovery logic:
-
-1. Read the original Idempotency Key.
-2. Query the external service's execution record.
-3. Query the Execution Backend status.
-4. If a completed result exists, restore the result reference.
-5. If it can be proven that the operation was not executed, it may be safely resubmitted.
-6. If it cannot be confirmed, mark it as `INDETERMINATE`.
-7. Enter manual handling according to the risk policy.
-
-For Execution Sessions in RFC-0012, follow their `INDETERMINATE` semantics.
-
-### 11.10 Recovery Policy
-
-It is recommended to provide:
-
-```lisp
-(define-recovery-policy default-recovery-policy
-  (:agent-run
-   :on-crash :checkpoint-resume
-   :on-unknown-outcome :reconcile
-   :on-incompatible-definition :manual)
-
-  (:task
-   :on-crash :requeue-if-unstarted
-   :on-running :reconcile
-   :on-max-retries :manual)
-
-  (:workflow
-   :on-crash :resume-from-checkpoint
-   :on-unknown-step :reconcile)
-
-  (:external-execution
-   :on-unknown-outcome :indeterminate
-   :on-timeout :query-backend
-   :on-unavailable-backend :manual))
-```
-
-This DSL is implemented by extending `define-policy` from RFC-0014.
-
-Recovery Policy must not override the mandatory security constraints of RFC-0012.
+Recovery policies are reference/configuration data that MAY be stored through the persistence service. The policy DSL and evaluation semantics are owned by RFC-0028 (extending RFC-0014), not by RFC-0015.
 
 ---
 
-## 12. Task Recovery and Scheduling
+## 12. Task Queue Persistence and Lease Primitives
 
-### 12.1 Task Claiming
+### 12.1 Task Claim Transaction
 
-The Task Scheduler must not rely on an in-memory queue as the authoritative task source.
-
-PostgreSQL is the persistent foundation of the Task Queue.
+The Task Scheduler must not rely on an in-memory queue as the authoritative task source. PostgreSQL provides the persistent Task Queue primitive.
 
 Example:
 
@@ -1665,39 +1349,20 @@ RETURNING *;
 
 The actual implementation must write the Task Claim, status events, and Outbox in the same transaction.
 
-### 12.2 Task Lease
+### 12.2 Task Lease Storage
 
-A Task Lease contains:
+A Task Lease record contains:
 
-- Owner ID
-- Lease Expiration
-- Heartbeat
-- Claim Version
+- Owner ID.
+- Lease Expiration.
+- Heartbeat metadata.
+- Claim Version.
 
-Workers must periodically renew the Lease.
+Workers must periodically renew the Lease. If the Lease expires, persistence marks the claim as reclaimable; whether and how the Task is retried or reconciled is owned by RFC-0028 and the Task/Orchestration RFCs.
 
-If the Lease expires, the Task can be claimed again, but it must first be checked whether the previous execution has already produced side effects.
+### 12.3 Retry Metadata Storage
 
-### 12.3 Task Retry
-
-Retry must distinguish between:
-
-- Never Started
-- Started Without External Side Effect
-- External Side Effect Confirmed
-- External Side Effect Unknown
-- Completed
-
-Only operations that can be proven safe may be retried automatically.
-
-A Retry Policy contains at least:
-
-- Maximum Attempts
-- Backoff Strategy
-- Maximum Delay
-- Deadline
-- Error Classification
-- Idempotency Requirement
+Persistence stores retry metadata such as attempts, next-attempt time, backoff/deadline fields, error classification references, and idempotency keys. Retry classification and policy evaluation are owned by RFC-0010, RFC-0011, RFC-0021, or RFC-0028 as applicable; RFC-0015 provides storage and conditional update primitives only.
 
 ---
 
@@ -1774,7 +1439,7 @@ No business-critical state may rely solely on in-memory Event Bus messages.
 
 ---
 
-## 15. Runtime Recovery and Lisp Image Lifecycle
+## 15. Persistence Startup, Shutdown and Image Hooks
 
 ### 15.1 Image Independence
 
@@ -1782,73 +1447,52 @@ The Lisp Image is not a persistent database.
 
 The system must not assume that the following can reliably survive a restart:
 
-- Dynamic Binding
-- Thread State
-- In-memory Queue
-- CLOS Instance
-- Open Socket
-- DB Connection
-- Process Handle
-- Closure
-- Runtime Scheduler State
+- Dynamic Binding.
+- Thread State.
+- In-memory Queue.
+- CLOS Instance.
+- Open Socket.
+- DB Connection.
+- Process Handle.
+- Closure.
+- Runtime Scheduler State.
 
-These objects must be reconstructable from persistent records, or must be explicitly marked as unrecoverable during recovery.
+These objects must be reconstructable from persistent records, or must be explicitly marked as unrecoverable during recovery. Lisp Image lifecycle, live programming, and runtime introspection are owned by RFC-0025; development environment and REPL workflows are owned by RFC-0016.
 
-### 15.2 Startup Sequence
+### 15.2 Startup Hooks
 
-Recommended Runtime startup sequence:
+Persistence exposes the following startup hooks to the bootstrap host and selected plugins:
 
 ```text
-Load Lisp Image
+Load Lisp Image / ASDF Systems
      |
-Load ASDF Systems
+Bootstrap Host resolves profile/bundles and boots plugin tree (RFC-0005/0008)
      |
-Bootstrap Host: resolve profile/bundles/patches,
-create kernel/context/catalog
+Persistence service connects and verifies Schema Version / Compatibility
      |
-Boot/start plugin tree (core plugins register persistence, event,
-security, scheduler, agent, workflow, observability services)
+Persistence service exposes Runtime Epoch / Lease acquisition primitives
      |
-Connect PostgreSQL via persistence service
+Persistence service exposes Recovery Candidate Queries and checkpoint metadata
      |
-Verify Schema Version / Compatibility
+RFC-0028 Recovery Manager (plugin/service) performs recovery decisions
      |
-Acquire Runtime Lease
+Persistence service exposes replay reads and outbox dispatch primitives
      |
-Run Recovery Manager
-     |
-Restore Scheduler / Start Event Consumers
-     |
-Mark Runtime READY
-     |
-Accept New Tasks
+Mark Runtime READY and accept new work according to bootstrap host policy
 ```
 
-The bootstrap host owns profile/plugin-tree boot and shutdown; the plugin
-lifecycle follows RFC-0008. Persistence, event, scheduler, and recovery
-capabilities are services supplied by selected plugins rather than fixed
-initialization steps.
+Persistence MUST NOT own the recovery decision sequence or mark executions resumed; RFC-0028 does. The bootstrap host owns profile/plugin-tree boot and shutdown; plugin lifecycle follows RFC-0008. Persistence, event, scheduler, and recovery capabilities are services supplied by selected plugins rather than fixed initialization steps.
 
-The Recovery Manager should complete the critical state scan before accepting new tasks.
+### 15.3 Graceful Shutdown Hooks
 
-The system may be configured with a restricted startup mode that only allows health checks and management operations during recovery.
+Normal shutdown interacts with persistence as follows:
 
-### 15.3 Graceful Shutdown
-
-Normal shutdown:
-
-1. Stop accepting new Tasks.
-2. Stop claiming new Tasks.
-3. Send cooperative stop requests to Agent Runs.
-4. Wait for safe execution boundaries.
-5. Save necessary Checkpoints.
-6. Persist the final state.
-7. Stop Event Consumers.
-8. Flush the Outbox.
-9. Shut down the plugin tree through the bootstrap host.
-10. Release the Runtime Lease.
-11. Close database connections.
-12. Exit the Lisp Image.
+1. Stop accepting and claiming new work.
+2. Let higher layers drain or preserve recoverable execution state.
+3. Persist final state and requested checkpoint payload/metadata through RFC-0028/RFC-0015 primitives.
+4. Flush the Outbox.
+5. Shut down the plugin tree through the bootstrap host.
+6. Release the Runtime Lease and close database connections.
 
 Tasks that time out or cannot end safely must retain recoverable state; Completed must not be fabricated just to achieve a graceful exit.
 
@@ -1950,7 +1594,7 @@ The persistence system must integrate with the RFC-0012 Security Architecture.
 - Agents can only access data within their authorized scope.
 - Agents cannot directly modify the Event Log.
 - Plugins cannot bypass Repository Authorization.
-- The Recovery Manager must re-verify Capabilities.
+- RFC-0028 recovery operations must re-verify Capabilities and current authorization.
 - Definition Snapshots must not contain plaintext Secrets.
 - Event Payloads must undergo sensitive field filtering.
 - Checkpoints must enforce data access control.
@@ -2029,19 +1673,19 @@ All persisted events and operations should propagate the following wherever poss
 
 Causality should be preserved across Agent Handoffs.
 
-### 19.3 Recovery Dashboard
+### 19.3 Recovery Support Data
 
-Management interfaces SHOULD provide:
+Management interfaces SHOULD expose persistence-owned data consumed by RFC-0028:
 
-- Incomplete Runs
-- Incomplete Tasks
-- Pending Outbox Events
-- Dead Letter Events
-- Invalid Checkpoints
-- Indeterminate Executions
-- Recovery Attempts
-- Expired Leases
-- Schema Compatibility Errors
+- Incomplete Run/Task candidate records.
+- Pending Outbox Events.
+- Dead Letter Events.
+- Invalid/expired Checkpoint storage markers.
+- Indeterminate execution records.
+- Expired Leases.
+- Schema Compatibility Errors.
+
+Recovery-attempt metrics and recovery decisions are owned by RFC-0028 and exposed through RFC-0017 interfaces.
 
 ---
 
@@ -2137,27 +1781,32 @@ The Event Log and Immutable Definition Snapshots must not be modified through or
 (defgeneric verify-event-chain (store aggregate-id))
 ```
 
-### 21.4 Checkpoint API
+### 21.4 Checkpoint Storage API
 
 ```lisp
-(defgeneric create-checkpoint
-    (store run &key reason))
+(defgeneric store-checkpoint-payload
+    (store checkpoint-id payload &key metadata))
 
-(defgeneric load-checkpoint
+(defgeneric load-checkpoint-payload
     (store checkpoint-id))
 
-(defgeneric latest-checkpoint
-    (store run-id))
+(defgeneric load-checkpoint-metadata
+    (store checkpoint-id))
 
-(defgeneric validate-checkpoint
-    (store checkpoint))
+(defgeneric list-checkpoint-metadata
+    (store owner-id &key limit))
 
-(defgeneric restore-checkpoint
-    (store run checkpoint))
+(defgeneric verify-checkpoint-integrity
+    (store checkpoint-id))
 
-(defgeneric invalidate-checkpoint
+(defgeneric mark-checkpoint-invalid
     (store checkpoint-id reason))
+
+(defgeneric delete-expired-checkpoints
+    (store &key before))
 ```
+
+Checkpoint generation, selection, restore, undo/compensation, and recovery APIs are defined by RFC-0028.
 
 ### 21.5 Definition Snapshot API
 
@@ -2178,25 +1827,32 @@ The Event Log and Immutable Definition Snapshots must not be modified through or
     (store snapshot))
 ```
 
-### 21.6 Recovery API
+### 21.6 Recovery Persistence Support API
 
 ```lisp
-(defgeneric scan-incomplete-runs (manager))
+(defgeneric acquire-runtime-lease
+    (store runtime-id epoch &key ttl))
 
-(defgeneric scan-incomplete-tasks (manager))
+(defgeneric renew-runtime-lease
+    (store runtime-id epoch))
 
-(defgeneric recover-agent-run (manager run-id))
+(defgeneric release-runtime-lease
+    (store runtime-id epoch))
 
-(defgeneric recover-task (manager task-id))
+(defgeneric find-incomplete-executions
+    (store &key owner limit))
 
-(defgeneric recover-workflow (manager workflow-run-id))
+(defgeneric read-event-range
+    (store aggregate-id &key from-sequence limit))
 
-(defgeneric reconcile-external-execution (manager execution-id))
+(defgeneric verify-event-chain
+    (store aggregate-id))
 
-(defgeneric run-recovery-cycle (manager))
-
-(defgeneric recovery-status (manager))
+(defgeneric record-reconciliation-required
+    (store execution-id details))
 ```
+
+Recovery decisions, recovery plans/operations/lifecycle, checkpoint selection/restoration, and execution resumption APIs are defined by RFC-0028.
 
 ---
 
@@ -2206,20 +1862,20 @@ The Event Log and Immutable Definition Snapshots must not be modified through or
 |---|---|
 | RFC-0001 | Runtime Lifecycle, Event Bus, Runtime Context |
 | RFC-0006 | Message IR, Model Request/Response, Stream Event Protocol |
-| RFC-0009 | Agent Run, Turn, Step, Context Snapshot, Checkpoint, Handoff |
+| RFC-0007 | Agent Execution Runtime and Run Lifecycle |
+| RFC-0009 | Agent Run, Turn, Step, Context Snapshot, Checkpoint references, Handoff |
 | RFC-0008 | Plugin Lifecycle, Plugin Version, Migration |
 | RFC-0011 | Multi-Agent Task, Workflow, Coordination, Handoff |
 | RFC-0012 | Execution Session, Security Audit, Capability, Reconciliation |
 | RFC-0013 | Memory Record, Episode, Knowledge Graph, Consolidation |
 | RFC-0014 | Definition, Definition Snapshot, DSL, Live Programming |
+| RFC-0016 | Development Environment and REPL integration |
+| RFC-0025 | Lisp Image lifecycle, Live Programming, Runtime Introspection |
+| RFC-0028 | Execution checkpoint/undo/recovery semantics consuming this persistence substrate |
 
-### 22.1 RFC-0009
+### 22.1 RFC-0007/RFC-0009
 
-The Agent Runtime no longer treats in-memory Agent Run state as the sole state.
-
-Runs, Turns, Steps, and Checkpoints must be managed through the Persistence Service.
-
-During recovery, state is reconstructed through Snapshot + Event Replay.
+The Agent Runtime no longer treats in-memory Agent Run state as the sole state. Runs, Turns, Steps, and checkpoint references are persisted through the Persistence Service. Recovery decisions and reconstruction semantics are owned by RFC-0028.
 
 ### 22.2 RFC-0008
 
@@ -2231,41 +1887,33 @@ Plugins must declare:
 - Recovery Compatibility.
 - Shutdown Behavior.
 
-Durable session metadata records effective plugin composition (plugin IDs,
-versions, service providers, and contract versions) so replay, fork, export,
-and import can validate or migrate the composition. Uninstalling a Plugin must
-not delete historical data still referenced by Agent Runs or Definition
-Snapshots.
+Durable session metadata records effective plugin composition (plugin IDs, versions, service providers, and contract versions) so replay, fork, export, and import can validate or migrate the composition. Uninstalling a Plugin must not delete historical data still referenced by Agent Runs or Definition Snapshots.
 
 ### 22.3 RFC-0011
 
-Multiple Agents share the Task Store and Event Infrastructure.
-
-Task Ownership, Leases, Handoffs, and Recovery must be persisted.
+Multiple Agents share the Task Store and Event Infrastructure. Task Ownership and Leases are persisted; recovery and coordination decisions follow RFC-0011 and RFC-0028.
 
 ### 22.4 RFC-0012
 
-Execution Results and Session states must be able to correspond to Agent Steps.
-
-Unknown Outcomes must enter Reconciliation and must not be bypassed through ordinary Agent Retry.
+Execution Results and Session states must be able to correspond to Agent Steps. Unknown Outcomes must be persisted as reconciliation-required records and must not be bypassed through ordinary Agent Retry.
 
 ### 22.5 RFC-0013
 
 Memory Persistence uses the same database infrastructure, but Memory Lifecycle, Scope, Retention, and Retrieval are still managed by RFC-0013.
 
-### 22.6 RFC-0014
+### 22.6 RFC-0014 and RFC-0025
 
-Definition Snapshots serve as immutable dependencies of Agent Runs.
+Definition Snapshots serve as immutable dependencies of Agent Runs. When Live Programming activates a new version under RFC-0025, it does not change the Definition Snapshot of existing Runs.
 
-When Live Programming activates a new version, it does not change the Definition Snapshot of existing Runs.
+### 22.7 RFC-0028
+
+RFC-0028 is the sole owner of execution checkpoint scope/consistency, undo/compensation, execution journal semantics, recovery plans/operations, recovery lifecycle and decisions, and resumption. RFC-0015 provides only persistence storage and query primitives (checkpoint payload/metadata store, event log/outbox/inbox, leases, candidate queries, reconciliation records). RFC-0015 MUST NOT define a competing Recovery Manager or recovery lifecycle.
 
 ---
 
 ## 23. ASDF System Layout
 
-These systems are implementation substrate; runtime persistence and session
-capabilities are exposed through `:core/session` and `:core/persistence` core
-plugins, with durable backends supplied by provider plugins. Recommended:
+These systems are implementation substrate; runtime persistence and session capabilities are exposed through `:core/session` and `:core/persistence` core plugins, with durable backends supplied by provider plugins. Recommended persistence substrate layout:
 
 ```text
 ailisp-harness-persistence/
@@ -2291,7 +1939,7 @@ ailisp-harness-persistence/
         event-store.lisp
         event-schema.lisp
         upcasting.lisp
-        replay.lisp
+        replay-store.lisp
 
     messaging/
         outbox.lisp
@@ -2299,9 +1947,8 @@ ailisp-harness-persistence/
         dispatcher.lisp
 
     checkpoints/
-        checkpoint.lisp
-        serializer.lisp
         checkpoint-store.lisp
+        serializer.lisp
         validation.lisp
 
     definitions/
@@ -2309,12 +1956,10 @@ ailisp-harness-persistence/
         snapshot-store.lisp
         dependency-resolution.lisp
 
-    recovery/
-        recovery-manager.lisp
-        recovery-policy.lisp
-        recovery-scan.lisp
-        recovery-execution.lisp
-        reconciliation.lisp
+    recovery-support/
+        lease.lisp
+        candidate-query.lisp
+        reconciliation-store.lisp
 
     artifacts/
         artifact-store.lisp
@@ -2328,8 +1973,8 @@ ailisp-harness-persistence/
         persistence-tests.lisp
         transaction-tests.lisp
         event-tests.lisp
-        checkpoint-tests.lisp
-        recovery-tests.lisp
+        checkpoint-storage-tests.lisp
+        lease-tests.lisp
         crash-tests.lisp
 ```
 
@@ -2340,16 +1985,15 @@ ailisp-harness-persistence
 ailisp-harness-persistence-postgres
 ailisp-harness-event-store
 ailisp-harness-event-bus-bridge
-ailisp-harness-checkpoint
+ailisp-harness-checkpoint-store
 ailisp-harness-definition-store
-ailisp-harness-recovery
 ailisp-harness-artifacts
 ailisp-harness-persistence-tests
 ```
 
-The core Persistence Protocol should not depend on PostgreSQL implementation details.
+`ailh-recovery` (RFC-0028) is a separate L2 module implementing execution checkpoint/undo/recovery semantics on top of these persistence protocols; it is not part of the persistence substrate layout.
 
-The PostgreSQL Adapter is the initial default implementation.
+The core Persistence Protocol should not depend on PostgreSQL implementation details. The PostgreSQL Adapter is the initial default implementation.
 
 ---
 
@@ -2357,19 +2001,21 @@ The PostgreSQL Adapter is the initial default implementation.
 
 ### 24.1 Unit Tests
 
-Must cover:
+Must cover persistence substrate behavior:
 
 - Event Serialization.
 - Event Schema Validation.
 - Event Upcasting.
 - Aggregate Version.
 - State Transition Validation.
-- Checkpoint Serialization.
-- Checkpoint Hash Verification.
+- Checkpoint payload serialization, storage round-trip, and hash verification.
 - Definition Snapshot Verification.
 - Idempotency Key.
-- Recovery Decision.
-- Event Replay.
+- Lease acquisition, renewal, expiry, and conditional update.
+- Candidate query ordering and filtering.
+- Event Log ordered reads and chain verification.
+
+Checkpoint scope/selection/restore, undo/compensation, recovery decisions, and resumption tests belong to RFC-0028.
 
 ### 24.2 Transaction Tests
 
@@ -2383,75 +2029,49 @@ Must test:
 6. Duplicate Outbox delivery.
 7. Duplicate Inbox consumption.
 8. Database connection drops mid-transaction.
+9. Checkpoint payload write succeeds but metadata commit fails (orphan cleanup).
+10. Checkpoint metadata commit fails but payload remains addressable for garbage collection.
 
-Require that no partial commits occur across state, events, and Outbox.
+Require that no partial commits occur across state, events, and Outbox, and that checkpoint metadata is never committed before payload durability.
 
-### 24.3 Crash Recovery Tests
+### 24.3 Persistence Crash and Restart Tests
 
 Must simulate:
 
-**Scenario A: Crash in the middle of a Run**
+**Scenario A: Crash after checkpoint metadata commit**
 
 ```text
-Run Started
-Turn Completed
-Checkpoint Created
+Checkpoint payload stored
+Metadata committed
 Lisp Image Crashed
 Runtime Restarted
-Recovery Manager
-Checkpoint Restored
-Run Resumed
 ```
 
-Expected: the Run can recover from the latest valid Checkpoint.
+Expected: stored checkpoint metadata and payload hash remain verifiable; candidate query returns the record for RFC-0028 recovery.
 
 **Scenario B: External Tool has executed, but the result is not persisted**
 
-```text
-Tool Request
-External Side Effect Completed
-Lisp Image Crashed
-Runtime Restarted
-Reconciliation
-```
-
-Expected: unknown side effects must not be automatically re-executed.
+Expected: persistence supports recording a reconciliation-required/indeterminate marker; the semantic reconciliation decision belongs to RFC-0028/RFC-0012.
 
 **Scenario C: Crash before Outbox publication**
-
-```text
-State Updated
-Event Appended
-Outbox Inserted
-Transaction Committed
-Lisp Image Crashed
-```
 
 Expected: after restart, the Dispatcher can continue delivery.
 
 **Scenario D: Duplicate Event delivery**
 
-Expected: the Inbox ensures the consumer's database state is not updated twice.
+Expected: Inbox prevents duplicate consumer database state updates.
 
-**Scenario E: Definition has been upgraded**
+**Scenario E: Definition Version change**
 
-```text
-Run A Uses Definition V1
-Definition V2 Activated
-Runtime Restarted
-Run A Recovered
-Run B Created
-```
-
-Expected: Run A uses V1; Run B uses V2.
+Expected: persisted Definition Snapshots remain immutable; existing Run records retain their Snapshot reference.
 
 **Scenario F: Runtime Lease expires**
 
 Expected: an old Runtime that has lost its Lease cannot continue committing authoritative state changes.
 
-**Scenario G: Corrupted Checkpoint**
+**Scenario G: Corrupted Checkpoint payload**
 
-Expected: after Hash verification fails, select the previous valid Checkpoint or enter Manual Intervention.
+Expected: storage integrity verification fails and exposes invalid metadata; fallback/selection behavior is governed by RFC-0028.
 
 ### 24.4 Property-Based Tests
 
@@ -2460,10 +2080,10 @@ Recommended verification:
 - Aggregate Version increases monotonically.
 - Event Sequence increases monotonically.
 - Event Log has no overwrites.
-- Replay results are consistent with the corresponding state projection.
+- Event reads are ordered deterministically.
 - Repeated processing of the same Event does not change the final result.
 - Definition Snapshot content Hash is stable.
-- Checkpoint Restore does not introduce illegal states.
+- Checkpoint storage round-trip preserves payload hash and metadata.
 - Uncertain external side effects are never silently judged as failures.
 
 ---
@@ -2505,21 +2125,21 @@ Acceptance:
 - Outbox can continue delivery after a crash.
 - Duplicate events do not commit consumer database state twice.
 
-### Phase 3: Checkpoint
+### Phase 3: Checkpoint Storage Substrate
 
 Implement:
 
-- Checkpoint Serializer.
-- Checkpoint Store.
-- Artifact Reference.
-- Hash Verification.
-- Snapshot Restore.
+- Checkpoint Serializer and payload codec.
+- Checkpoint Store and artifact references.
+- Hash verification, metadata commit, invalidation, retention.
+- Storage-only checkpoint API.
 
 Acceptance:
 
-- Agent Runs can save and restore Checkpoints.
-- Does not depend on Lisp Object Memory Layout.
-- Corrupted Checkpoints can be detected.
+- Checkpoint payload/metadata round-trip with integrity verification.
+- Storage does not depend on Lisp object memory layout.
+- Corrupted payloads are detected.
+- Semantic creation/selection/restore remains in RFC-0028.
 
 ### Phase 4: Definition Snapshot
 
@@ -2536,30 +2156,29 @@ Acceptance:
 - Definition updates do not change running Runs.
 - Snapshots can be reconstructed from persisted data.
 
-### Phase 5: Recovery Manager
+### Phase 5: Runtime Lease and Recovery Support Primitives
 
 Implement:
 
-- Runtime Epoch.
-- Runtime Lease.
-- Incomplete Run Scan.
-- Task Recovery.
-- Checkpoint Recovery.
-- Event Replay.
-- External Execution Reconciliation.
+- Runtime Epoch and Runtime Lease.
+- Incomplete-execution candidate queries.
+- Task Lease storage.
+- Ordered event replay reads and chain verification.
+- Reconciliation-required record storage.
+- Recovery policy reference storage.
 
 Acceptance:
 
-- Recoverable Runs can be recovered after Lisp Image restart.
-- Uncertain external executions enter Reconciliation.
-- Incompatible Snapshots are not silently loaded.
+- Persistence exposes lease fencing and candidate queries to RFC-0028.
+- Uncertain external executions can be recorded as reconciliation-required.
+- Persistence owns no Recovery Manager or recovery decision lifecycle.
 
 ### Phase 6: Hardening
 
 Implement:
 
 - Crash Injection Tests.
-- Recovery Dashboard.
+- Persistence support data for recovery dashboards.
 - Audit Integrity.
 - Retention Policy.
 - Backup and Restore.
@@ -2567,9 +2186,9 @@ Implement:
 
 Acceptance:
 
-- Can pass complete fault injection tests.
-- After PostgreSQL backup and restore, Event, Checkpoint, and Run states remain consistent.
-- The Recovery Manager can identify unrecoverable work and provide explicit reasons.
+- Can pass complete persistence fault injection tests.
+- After PostgreSQL backup and restore, Event, Checkpoint, and Run records remain consistent.
+- Persistence exposes structured invalid/unrecoverable candidate data for RFC-0028.
 
 ---
 
@@ -2617,7 +2236,7 @@ Recommended for the initial version:
 - Single SBCL Lisp Image.
 - PostgreSQL.
 - Local Artifact Store.
-- One Recovery Manager.
+- One RFC-0028 Recovery Manager service (when enabled).
 - One Outbox Dispatcher.
 - One Task Scheduler.
 - Optionally multiple controlled Worker Processes.
@@ -2631,21 +2250,21 @@ Kafka, a standalone Event Store, or distributed microservices are not needed.
 Completion of the RFC-0015 implementation must satisfy:
 
 1. Agent Runs, Tasks, Turns, and Steps have persistent identities.
-2. Run state and event records can be committed in the same transaction.
-3. The Event Log is Append-only.
+2. Run state, event records, and outbox records can be committed in the same transaction.
+3. The Event Log is append-only and supports ordered reads.
 4. Outbox can reliably recover delivery.
 5. Inbox can prevent duplicate database state updates.
 6. Aggregate Version can detect concurrency conflicts.
-7. Checkpoints are versioned, verifiable, and recoverable data structures.
-8. Definition Snapshots are immutable and can be verified through Hashes.
-9. Agent Runs can recover across Lisp Image restarts.
-10. Event Replay does not re-execute historical external side effects.
-11. Unknown external execution outcomes enter `INDETERMINATE` or Reconciliation.
-12. Runtime Lease can prevent an old Runtime that has lost ownership from continuing to commit authoritative state.
-13. The Recovery Manager can scan and recover unfinished Runs and Tasks.
-14. Schema Migration and Event Schema Versioning are independent of each other.
-15. Reference relationships among Artifacts, Events, Checkpoints, and Snapshots can be audited.
-16. Crash Injection Tests can cover the main transaction and recovery failure windows.
+7. Checkpoint payloads and metadata are versioned, hash-verifiable, and stored atomically.
+8. Definition Snapshots are immutable and can be verified through hashes.
+9. Event replay storage primitives provide ordered reads without executing external side effects.
+10. Unknown external execution outcomes can be persisted as reconciliation-required/indeterminate records.
+11. Runtime Lease fencing prevents an old Runtime that has lost ownership from continuing to commit authoritative state.
+12. Persistence exposes candidate queries and lease/checkpoint metadata to RFC-0028.
+13. Schema Migration and Event Schema Versioning are independent of each other.
+14. Reference relationships among Artifacts, Events, Checkpoints, and Snapshots can be audited.
+15. Crash Injection Tests cover the main transaction and storage failure windows.
+16. RFC-0015 defines no competing Recovery Manager, checkpoint selection/restore lifecycle, or recovery state machine; those semantics are owned by RFC-0028.
 
 ---
 
@@ -2653,7 +2272,7 @@ Completion of the RFC-0015 implementation must satisfy:
 
 This RFC establishes the following architectural decisions:
 
-1. PostgreSQL is the initial sole authoritative persistence database.
+1. PostgreSQL is the initial authoritative persistence database (with backend abstraction).
 2. A hybrid model of Relational State + Append-only Event Log is adopted.
 3. Not all business objects are required to use full Event Sourcing.
 4. State changes, Event Log writes, and Outbox writes must be committed in the same transaction.
@@ -2661,12 +2280,12 @@ This RFC establishes the following architectural decisions:
 6. Outbox uses At-least-once Delivery.
 7. Inbox uses persistent deduplication.
 8. Exactly-once external side effects are not promised.
-9. Agent Runs recover using Checkpoint + Event Replay.
-10. Replay only restores deterministic state and does not re-execute external side effects.
+9. Persistence stores versioned checkpoint payloads/metadata and ordered events; RFC-0028 owns checkpoint selection, undo, and recovery semantics.
+10. Replay storage primitives only reconstruct deterministic state reads and never re-execute external side effects.
 11. Definition Snapshots are immutable, and Agent Runs pin a reference to a Snapshot.
-12. The Recovery Manager is responsible for recovery across Lisp Images.
-13. Runtime Lease and Epoch are used to manage running ownership.
-14. Unknown external execution outcomes must enter Reconciliation.
+12. RFC-0028 owns the Recovery Manager, recovery lifecycle/decisions, and resumption; RFC-0015 owns persistence substrate, leases, and candidate queries consumed by RFC-0028.
+13. Runtime Lease and Epoch are used to manage running ownership and fencing.
+14. Unknown external execution outcomes are persisted as reconciliation-required records; reconciliation decisions follow RFC-0028/RFC-0012.
 15. CLOS objects can be reconstructed, but in-memory Lisp Image state must not be treated as persistent fact.
 16. The Artifact Store and PostgreSQL are associated through stable References and Hashes.
 17. The initial architecture remains a single-machine runtime composed through the bootstrap host and a service-driven All-Plugin tree and does not introduce unnecessary distributed infrastructure.
@@ -2696,15 +2315,15 @@ Final architecture:
                          |
           +--------------+--------------+
           |              |              |
-       Outbox          Recovery     Definition
-       / Inbox         Manager      Snapshots
+       Outbox          Recovery Support   Definition
+       / Inbox         (leases, queries)  Snapshots
           |              |              |
-       Event Bus     Reconciliation  Immutable Data
+       Event Bus   RFC-0028 Recovery   Immutable Data
                          |
                     Artifact Store
 ```
 
-**Core principle: The Lisp Image can restart at any time, but the identity, state, event history, Definition Versions, and recovery basis of Agent Runs must persist continuously.**
+**Core principle: The Lisp Image can restart at any time, but the identity, state, event history, Definition Versions, and storage substrate of Agent Runs must persist continuously; RFC-0028 defines how that substrate is used for execution recovery.**
 
 ---
 
@@ -2712,6 +2331,8 @@ Final architecture:
 
 Recommended follow-up designs:
 
-- **RFC-0016: Lisp Image Lifecycle, Live Programming and Development Environment**: Defines the long-running Lisp Image, REPL, Live Programming, controlled code loading, hot reload, Runtime Introspection, and development environment.
+- **RFC-0016: Development Environment and REPL Integration**: Defines developer workflows, REPL sessions, development/staging/production modes, and development tooling boundaries over RFC-0025 Image/Live Programming contracts.
+- **RFC-0025: Lisp Image, Live Programming and Runtime Introspection**: Sole normative owner for Image lifecycle, Live Programming, runtime introspection, and Definition change protocols.
+- **RFC-0028: Execution Checkpoint, Undo and Recovery**: Sole owner for execution checkpoint semantics, undo/compensation, Recovery Plan/Operation/Lifecycle, reconciliation decisions, and resumption.
 - **RFC-0017: Observability, Tracing, Evaluation and Agent Quality**: Defines Metrics, Tracing, Logging, Agent Evaluation, Replay-based Testing, Benchmark, and quality evaluation systems.
 - **RFC-0018: Runtime Deployment, Operations and High Availability**: Defines multi-process deployment, Worker Pool, database high availability, backup and restore, and operational maintenance strategies.

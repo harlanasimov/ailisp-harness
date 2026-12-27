@@ -12,6 +12,8 @@ This RFC defines the execution checkpoint, undo, and recovery architecture for A
 
 It establishes how the runtime captures execution state, restores previous execution points, reverses eligible operations, and recovers interrupted or failed executions.
 
+**Ownership boundary (ADR D44):** RFC-0015 owns the persistence substrate (repositories, event log/outbox/inbox, idempotency records, runtime epoch/lease fencing, checkpoint payload/metadata storage, definition snapshots). This RFC owns execution semantics: checkpoint scope and consistency, undo/compensation, execution journal semantics, Recovery Plan/Operation/Lifecycle/Decision, and execution resumption. This RFC MUST NOT define a second persistence store, competing Recovery Manager, or duplicate checkpoint storage lifecycle.
+
 The architecture supports:
 
 - Run and Task checkpoints.
@@ -62,18 +64,20 @@ A Checkpoint MUST identify:
 
 ## 4. Checkpoint Architecture
 
-Checkpointing SHOULD be implemented through a Checkpoint Manager plugin.
+Checkpointing SHOULD be implemented through a Checkpoint Manager plugin/service.
 
-Its responsibilities include:
+The Checkpoint Manager is the semantic owner of checkpointing. Its responsibilities include:
 
-- Creating and managing checkpoints.
+- Creating and managing checkpoints according to execution boundaries.
 - Coordinating execution-state capture.
-- Persisting checkpoint metadata and payloads.
-- Verifying checkpoint integrity.
+- Requesting durable persistence of checkpoint metadata and payloads through RFC-0015 checkpoint storage and Artifact storage.
+- Verifying checkpoint integrity using persistence/Artifact integrity primitives.
 - Resolving compatible recovery points.
-- Enforcing retention policies.
+- Applying checkpoint retention policy through RFC-0015 storage retention hooks.
 
 The Kernel provides lifecycle, Context, Scope, and resource-management mechanisms but MUST NOT implement application-specific checkpoint persistence.
+
+RFC-0015 provides only storage primitives (checkpoint payload store, metadata store, hash verification, invalidation/retention hooks). RFC-0015 MUST NOT define checkpoint scope, schedule/frequency, selection, restore semantics, or recovery lifecycle; those are owned by this RFC.
 
 The architecture SHOULD support:
 
@@ -85,6 +89,8 @@ The architecture SHOULD support:
 - Task-boundary checkpoints.
 
 Checkpoint creation MUST occur at a defined execution boundary or use an explicitly supported consistent-snapshot mechanism.
+
+---
 
 ## 5. Checkpoint Scope
 
@@ -154,11 +160,13 @@ It SHOULD record:
 
 The journal MUST preserve sufficient ordering and provenance information to reconstruct the execution history.
 
-The journal is not necessarily a complete event-sourcing system. Durable execution history and replay capabilities MAY be provided by dedicated plugins.
+The journal is not necessarily a complete event-sourcing system. Durable records are persisted through RFC-0015 repositories/event store; this RFC owns execution-journal semantics, while RFC-0015 owns the event-log and repository substrate. Replay capabilities MAY be provided by dedicated plugins.
 
 ## 8. Recovery Model
 
 Recovery restores execution to a valid state using a compatible checkpoint and, where necessary, additional reconstruction or compensation operations.
+
+The Recovery Manager defined by this RFC consumes RFC-0015 runtime epoch/lease fencing, incomplete-execution candidate queries, ordered event reads, and reconciliation-required records. RFC-0015 MUST NOT define a competing Recovery Manager or recovery lifecycle.
 
 The Recovery Manager SHOULD support:
 
@@ -226,23 +234,24 @@ The runtime SHOULD support idempotency keys and operation-status reconciliation 
 
 If safe continuation is impossible, the runtime SHOULD create a new Run using recovered Task and Artifact state rather than pretending the original execution can continue.
 
-## 11. Storage and Retention
+## 11. Storage, Retention and Persistence Boundary
 
-Checkpoint storage MUST be independent of the Kernel.
+Checkpoint storage MUST be independent of the Kernel and is provided through RFC-0015 persistence substrate plus Artifact storage (RFC-0010). RFC-0015 owns physical storage primitives; this RFC owns checkpoint metadata semantics, captured-state scope, selection/restoration, and retention policy.
 
-The storage implementation SHOULD support:
+The storage substrate SHOULD support:
 
-- Persistent checkpoint metadata.
-- Snapshot integrity verification.
-- Incremental or differential snapshots.
-- Content-addressed storage.
-- Retention and expiration policies.
-- Version compatibility checks.
-- Access control and encryption.
+- Persistent checkpoint metadata and payloads through RFC-0015 checkpoint storage.
+- Snapshot integrity verification and content-addressed storage.
+- Incremental or differential snapshot references where supported.
+- Retention policy evaluation owned by this RFC, with deletion executed through RFC-0015 retention hooks.
+- Version compatibility checks before restoration.
+- Access control and encryption through RFC-0012/RFC-0023 interfaces.
 
-Checkpoint payloads MAY reuse Artifact storage mechanisms defined in RFC-0010.
+Checkpoint payloads MAY reuse Artifact storage mechanisms defined in RFC-0010. Runtime Image snapshots MUST follow RFC-0025.
 
-Runtime Image snapshots MUST follow RFC-0025.
+RFC-0015 MUST NOT define checkpoint schedule/frequency, checkpoint scope, checkpoint selection, restore semantics, undo/compensation, or a recovery state machine; those remain normative here.
+
+---
 
 ## 12. Security and Governance
 
@@ -263,7 +272,7 @@ Restoring an older checkpoint MUST NOT automatically restore outdated permission
 
 ## 13. Common Lisp API Requirements
 
-AILisp Harness SHOULD expose a Lisp-native API for checkpointing and recovery.
+AILisp Harness SHOULD expose a Lisp-native API for checkpointing and recovery. Operations persist state through RFC-0015 storage protocols; the APIs below define execution semantics, not storage implementation.
 
 Conceptual interfaces:
 
@@ -304,28 +313,31 @@ An implementation conforms to this RFC when:
 8. Partial recovery is explicitly reported.
 9. Current authorization policies remain effective after restoration.
 10. Recovery operations are observable and auditable.
+11. RFC-0015 provides only persistence storage primitives; this RFC owns checkpoint scope/selection/restore, undo/compensation, recovery lifecycle/decisions, and resumption without a duplicate storage or Recovery Manager model.
 
 ## 15. Relationship to Other RFCs
 
 - **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
 - **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
 - **RFC-0007:** Defines Agent Execution Runtime and Run Lifecycle.
+- **RFC-0009:** Defines Agent Runtime and Context Management.
 - **RFC-0010:** Defines Session, Workspace, Task, and Artifact.
+- **RFC-0015:** Defines the persistence substrate (repositories, event log/outbox/inbox, idempotency, leases, checkpoint payload/metadata storage, definition snapshots) consumed by this RFC; it does not own recovery semantics.
 - **RFC-0025:** Defines Lisp Image, Live Programming, and Runtime Introspection.
 - **RFC-0026:** Defines Self-Modification, Code Validation, and Recovery.
 - **RFC-0027:** Defines RLM and Recursive Inference Runtime.
+
+This RFC owns execution checkpoint, undo, and recovery semantics. RFC-0015 owns durable storage and persistence primitives; RFC-0015 MUST NOT define a competing Recovery Manager or recovery lifecycle. RFC-0025 provides runtime Image capabilities, while this RFC defines when and how those capabilities participate in execution recovery.
 
 This RFC complements RFC-0026:
 
 - RFC-0026 governs recovery from code and runtime modifications.
 - RFC-0028 governs recovery from execution state changes and operational side effects.
 
-RFC-0025 provides runtime Image capabilities, while this RFC defines when and how those capabilities participate in execution recovery.
-
 ## 16. Final Principles
 
 AILisp Harness MUST distinguish checkpointing, undo, and recovery as separate runtime capabilities.
 
-Checkpoints preserve recoverable state. Undo reverses eligible operations. Recovery restores a valid execution state and coordinates external resources.
+Checkpoints preserve recoverable state. Undo reverses eligible operations. Recovery restores a valid execution state and coordinates external resources. RFC-0015 stores the necessary durable state; RFC-0028 owns the execution semantics that select, restore, reverse, and resume.
 
 **Every recoverable execution must have a known recovery point, an explicit recovery strategy, and a verifiable recovery outcome.**

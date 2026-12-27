@@ -18,6 +18,8 @@ The Event System provides decoupled communication between plugins and runtime co
 
 Both systems are foundational Kernel facilities. They provide infrastructure mechanisms without imposing application-specific service or event semantics.
 
+**Ownership:** This RFC is the sole lower-layer Service Registry and Event System for AILisp Harness. Service availability, service lifecycle, service dependencies, and service replacement are authoritative here. Capability discovery (RFC-0029), plugin composition (RFC-0005), and domain modules consume this registry and MUST NOT define a competing service registry, service lifecycle, or availability state.
+
 ## 2. Design Principles
 
 The implementation MUST follow these principles:

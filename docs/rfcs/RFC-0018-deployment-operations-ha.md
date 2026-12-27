@@ -499,7 +499,7 @@ FASLs must not be downloaded directly from untrusted remote addresses and execut
 
 ### 6.1 Image Lifecycle
 
-Following RFC-0016:
+Following RFC-0025:
 
 ```text
 CREATED
@@ -1294,7 +1294,7 @@ Rollback cannot be considered complete simply because the Image has been switche
 
 - Image Rollback SHOULD retain the old Artifact.
 - Definition Rollback should follow RFC-0014.
-- Live Update Rollback should follow RFC-0016.
+- Live Update Rollback should follow RFC-0025.
 - The database Schema must support a compatibility window.
 - External side effects that have already occurred cannot be undone by code rollback.
 - Running Agent Runs must continue to be bound to the original Definition Snapshot, or be handled according to an explicit migration strategy.
@@ -1620,7 +1620,7 @@ Configuration updates should:
 
 ### 15.4 Hot Reload
 
-Configuration hot reload follows RFC-0016.
+Configuration hot reload follows RFC-0025 controlled runtime-change rules and RFC-0005 configuration validation.
 
 The following configurations SHOULD support hot reload:
 
@@ -2646,7 +2646,8 @@ Objective: Establish a complete production operations system.
 | RFC-0013 | Memory Persistence, Index Recovery, and Data Consistency |
 | RFC-0014 | Definition Version, Activation, and Rollback |
 | RFC-0015 | Event Log, Outbox, Checkpoint, Recovery, and Idempotency |
-| RFC-0016 | Image Lifecycle, Live Update, Runtime Management, and Blue-Green Image |
+| RFC-0025 | Image Lifecycle, Live Programming, Runtime Introspection, and Controlled Updates |
+| RFC-0016 | Development Environment, Development Sessions, and Production REPL |
 | RFC-0017 | Logs, Metrics, Traces, Evaluation, SLO, and Regression Detection |
 
 ---

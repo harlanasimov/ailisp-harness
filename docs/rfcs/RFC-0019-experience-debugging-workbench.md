@@ -45,7 +45,8 @@ The Workbench must follow the responsibility boundaries of the existing RFCs:
 - RFC-0013 is responsible for the Memory Architecture.
 - RFC-0014 is responsible for the Definition DSL.
 - RFC-0015 is responsible for Persistence, Event Sourcing, and Recovery.
-- RFC-0016 is responsible for the Lisp Image Lifecycle and Live Programming.
+- RFC-0025 is responsible for the Lisp Image Lifecycle, Live Programming, and Runtime Introspection.
+- RFC-0016 is responsible for Development Environment and REPL Integration.
 - RFC-0017 is responsible for Observability, Tracing, and Evaluation.
 - RFC-0018 is responsible for Deployment and Operations.
 
@@ -2050,7 +2051,7 @@ An Evaluation Failure can block Definition Activation, but final activation is s
 
 ## 16.1 Goals
 
-Runtime Console provides a unified management entry point for RFC-0016 and RFC-0018.
+Runtime Console provides a unified management entry point for RFC-0025 Image/Live Programming, RFC-0016 development workflows, and RFC-0018 deployment operations.
 
 ## 16.2 Image View
 
@@ -3131,7 +3132,8 @@ After the implementation of RFC-0019 is complete, at least the following must be
 | RFC-0013 | Memory Explorer, Retrieval Debugging |
 | RFC-0014 | Definition Studio, DSL, Macro Expansion |
 | RFC-0015 | Event Explorer, Persistence, Replay, Recovery |
-| RFC-0016 | REPL, Image Lifecycle, Live Programming, Debugger |
+| RFC-0016 | REPL, Development Environment, Development Sessions, Debugger |
+| RFC-0025 | Image Lifecycle, Live Programming, Runtime Introspection |
 | RFC-0017 | Trace Explorer, Evaluation, Metrics |
 | RFC-0018 | Runtime Console, Worker Console, Deployment, Operations |
 
@@ -3154,7 +3156,7 @@ This RFC finalizes the following architectural decisions:
 9. **Tool Explorer**: All real Tool Invocations must still go through RFC-0012.
 10. **Memory Explorer**: Fully follows the Memory Model and Access Control of RFC-0013.
 11. **Evaluation Workbench**: Fully follows the Evaluation Model of RFC-0017.
-12. **Runtime Console**: Fully follows the Runtime, Worker, and Deployment Lifecycle of RFC-0016 and RFC-0018.
+12. **Runtime Console**: Fully follows the Image/Live Programming contracts of RFC-0025, development workflow contracts of RFC-0016, and Runtime/Worker/Deployment Lifecycle of RFC-0018.
 13. **Data Ownership**: The Workbench does not own the authoritative business state of other subsystems.
 14. **Security by Default**: Production is read-only by default, and all administrative operations must be authorized and audited.
 15. **Lisp-Native Extensibility**: Extend through the kernel plugin lifecycle, service contracts/scoped contributions, and CLOS/Generic Function/Macro/Condition/Restart protocols; ASDF loads code only.

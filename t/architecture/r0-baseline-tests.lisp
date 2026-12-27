@@ -307,3 +307,78 @@
           (is (not (search token text))
               "Source ~A exposes/uses forbidden Kernel mutation API ~A"
               file token))))))
+
+(test rfc-ownership-boundaries-are-single-source
+  (let ((rfc-0004 (%r0-read-file "docs/rfcs/RFC-0004-service-event.md"))
+        (rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005-profiles-bundles.md"))
+        (rfc-0015 (%r0-read-file "docs/rfcs/RFC-0015-persistence-event-recovery.md"))
+        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016-lisp-image-lifecycle.md"))
+        (rfc-0025 (%r0-read-file "docs/rfcs/RFC-0025-lisp-live-programming.md"))
+        (rfc-0028 (%r0-read-file "docs/rfcs/RFC-0028-checkpoint-undo-recovery.md"))
+        (rfc-0029 (%r0-read-file "docs/rfcs/RFC-0029-discovery-composition.md"))
+        (architecture (%r0-read-file "docs/architecture.md"))
+        (decisions (%r0-read-file "docs/architecture-decisions.md"))
+        (module-map (%r0-read-file "docs/future-module-map.md"))
+        (roadmap (%r0-read-file "docs/roadmap.md")))
+    (is (search "sole lower-layer Service Registry and Event System" rfc-0004))
+    (is (search "sole authority for Profiles, Bundles, Composition Manager, Composition Plan, Composition Lock Manifest"
+                rfc-0005))
+    (is (search "plugin-layer Capability Catalog" rfc-0029))
+    (is (search "**RFC-0004** is the sole lower-layer Service Registry" rfc-0029))
+    (is (search "**RFC-0005** is the sole authority for Profiles" rfc-0029))
+    (is (search "**RFC-0029** defines only" rfc-0029))
+    (dolist (banned '("Requested → Discovering → Resolving"
+                      "(create-composition ...)"
+                      "(resolve-composition ...)"
+                      "(validate-composition ...)"
+                      "(activate-composition ...)"
+                      "(deactivate-composition ...)"
+                      "(composition-status ...)"
+                      "Capability Registry"
+                      "## 8. Dynamic Composition Lifecycle"))
+      (is (not (search banned rfc-0029))
+          "RFC-0029 must not define a competing registry/composition API: ~A"
+          banned))
+    (is (search "RFC-0015 owns only the persistence substrate" rfc-0015))
+    (is (search "MUST NOT define a second Recovery Manager" rfc-0015))
+    (dolist (banned '("## 9. Checkpoint Architecture"
+                      "## 11. Runtime Recovery"
+                      "### 11.2 Recovery Manager"
+                      "### 11.3 Recovery Lifecycle"
+                      "### 11.7 Recovery Checkpoint Selection"
+                      "(defclass recovery-manager"
+                      "(defgeneric recover-agent-run"
+                      "(defgeneric run-recovery-cycle"
+                      "(defgeneric create-checkpoint"
+                      "(defgeneric restore-checkpoint"))
+      (is (not (search banned rfc-0015))
+          "RFC-0015 must not define recovery/checkpoint semantics: ~A" banned))
+    (is (search "RFC-0015 owns the persistence substrate" rfc-0028))
+    (is (search "This RFC owns execution semantics" rfc-0028))
+    (is (search "competing Recovery Manager" rfc-0028))
+    (is (search "RFC-0025 is the sole normative owner" rfc-0016))
+    (is (search "RFC-0016 MUST NOT redefine an Image Manager" rfc-0016))
+    (dolist (banned '("### 5.1 Image Lifecycle"
+                      "### 11.1 Live Programming Model"
+                      "### 10.2 Class Evolution"
+                      "defclass image-manager"
+                      "Image Lifecycle API"))
+      (is (not (search banned rfc-0016))
+          "RFC-0016 must not redefine image/live-programming lifecycle: ~A"
+          banned))
+    (is (search "RFC-0025 is the sole normative owner" rfc-0025))
+    (is (search "RFC-0016 is the companion development-environment/REPL integration"
+                rfc-0025))
+    (is (search "## D47 — Consolidate capability, recovery, and image/live-programming ownership"
+                decisions))
+    (is (search "Single ownership boundaries are enforced" architecture))
+    (is (search "RFC-0025 owns Lisp Image/Live Programming/Introspection"
+                architecture))
+    (is (search "M42 / RFC-0016** Development environment and REPL integration"
+                module-map))
+    (is (search "M42 / RFC-0025** Lisp image, live programming, and runtime introspection"
+                module-map))
+    (is (search "| RFC-0015 | Persistence and event sourcing substrate |"
+                roadmap))
+    (is (search "| RFC-0029 | Capability discovery and resolution |"
+                roadmap))))

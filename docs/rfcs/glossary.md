@@ -75,7 +75,7 @@ Primary sources: RFC-0001, RFC-0008, RFC-0014, RFC-0016.
 | **Condition / Restart** | Common Lisp mechanism for structured error signaling and recoverable execution. | RFC-0001 |
 | **REPL** | Interactive read-eval-print loop; a first-class development and inspection interface. | RFC-0016, RFC-0019 |
 | **ASDF** | Common Lisp system definition and build facility; loads code but does not manage runtime lifecycle. | RFC-0001, RFC-0008, RFC-0016 |
-| **Lisp Image** | A materialized Lisp runtime image; it is reproducible deployment state, not durable business state. | RFC-0016, RFC-0018, RFC-0025 |
+| **Lisp Image** | A materialized Lisp runtime image; it is reproducible deployment state, not durable business state. | RFC-0025 |
 | **Modular Monolith** | A single-process deployment with explicit internal module boundaries; the layered ASDF implementation substrate beneath All-Plugin Runtime composition. | RFC-0001, RFC-0008, RFC-0018 |
 | **Execution Fabric** | The service-contract layer providing execution services, backends, workers, tools, and isolated execution environments through core and extension plugins. | RFC-0001, RFC-0008 |
 | **Plugin** | A runtime-managed composition component (built-in core plugin or extension plugin) with manifest, explicit lifecycle, owned resources, optional services, and scoped contributions; Plugin Manager is responsible for its lifecycle. | RFC-0001, RFC-0008, RFC-0003 |
@@ -94,7 +94,7 @@ Primary sources: RFC-0001, RFC-0008, RFC-0014, RFC-0016.
 | **Definition Registry** | Registry of named definitions and their versions. | RFC-0014, RFC-0025 |
 | **DSL** | Declarative Lisp-native language for agents, tools, workflows, tests, or other definitions. | RFC-0014 |
 | **Macro Expansion** | Compile-time transformation of DSL forms into canonical forms or runtime objects. | RFC-0014 |
-| **Hot Update / Live Programming** | Controlled runtime replacement under explicit lifecycle rules vs interactive REPL-based development; neither permits unrestricted mutation. | RFC-0016, RFC-0025 |
+| **Hot Update / Live Programming** | Controlled runtime replacement under explicit lifecycle rules; RFC-0025 is the sole normative owner and neither live programming nor REPL-based development permits unrestricted mutation. | RFC-0025 |
 | **FASL** | Compiled Common Lisp file managed by the compile/load pipeline. | RFC-0016 |
 | **Package / Symbol** | Common Lisp namespace and symbol constructs; these are not security boundaries. | RFC-0012, RFC-0016 |
 
@@ -247,9 +247,9 @@ Primary sources: RFC-0013, RFC-0015, RFC-0016.
 | **Idempotency Key** | A scoped key that makes repeated requests or deliveries safe. | RFC-0015 |
 | **Snapshot / Projection / Replay** | Persisted state copy vs read model derived from events or state vs re-processing recorded events to reproduce results. | RFC-0015 |
 | **Checkpoint** | A durable snapshot at a recovery boundary containing execution state and provenance; storage is owned by `ailh-persistence` while checkpoint policy/Recovery Plan/Recovery Operation coordination is owned by `ailh-recovery`; RFC-0028 distinguishes checkpointing from undo and recovery. | RFC-0015, RFC-0021, RFC-0028 |
-| **Recovery Manager** | Component that scans, decides, and executes recovery for unfinished work after restart; execution recovery policy/operations belong to `ailh-recovery`, durable stores to `ailh-persistence`, and runtime-change recovery to `ailh-change`. | RFC-0015, RFC-0028 |
+| **Recovery Manager** | Component that scans, decides, and executes recovery for unfinished work after restart; execution recovery policy/operations belong to `ailh-recovery` (RFC-0028), durable stores to `ailh-persistence` (RFC-0015), and runtime-change recovery to `ailh-change` (RFC-0026). | RFC-0028 |
 | **Reconciliation** | Determining the real status of uncertain external side effects; required for indeterminate execution. | RFC-0015 |
-| **Image Manager / Image Bootstrap** | Component managing Lisp Image lifecycle vs controlled runtime initialization after image start; both RFC-0016 and RFC-0025 image/live-programming/introspection capabilities are owned by `ailh-image`, distinct from deployment `image-artifact` in `ailh-operations`. | RFC-0016, RFC-0025 |
+| **Image Manager / Image Bootstrap** | Component managing Lisp Image lifecycle vs controlled runtime initialization after image start; RFC-0025 is the sole normative owner of image/live-programming/introspection contracts implemented by `ailh-image`, distinct from deployment `image-artifact` in `ailh-operations` and from RFC-0016 development/REPL workflows. | RFC-0025 |
 | **Development Session** | A REPL or workbench session bound to an image, project, and workspace context. | RFC-0016, RFC-0019 |
 
 ### 3.6 Observability, Testing, Deployment, and Workbench
@@ -281,7 +281,7 @@ Primary sources: RFC-0017, RFC-0018, RFC-0019, RFC-0020.
 | **Artifact Integrity / Process Supervision** | Verification that an artifact is intact vs supervision and restart policy for runtime processes. | RFC-0018 |
 | **Runtime Lease / Fencing Token** | Exclusive ownership lease with an epoch token used to reject stale owners and writes. | RFC-0018 |
 | **Readiness / Liveness / Graceful Shutdown** | Health states and controlled shutdown that drains and releases resources safely. | RFC-0018 |
-| **Rollback** | Restoring a previous image, definition, or policy while accounting for already-committed side effects. | RFC-0016, RFC-0018, RFC-0026, RFC-0028 |
+| **Rollback** | Restoring a previous image, definition, or policy while accounting for already-committed side effects. | RFC-0018, RFC-0025, RFC-0026, RFC-0028 |
 | **Workbench / Development Workbench** | Unified development console providing REPL, inspection, debugging, replay, and evaluation tools. | RFC-0019 |
 | **Agent Inspector / Trace Explorer** | Structured inspection of agent objects and state vs browsing complete execution traces. | RFC-0019 |
 | **Replay Is Not Re-execution** | Replay reuses recorded data; it does not automatically repeat external side effects. | RFC-0019 |
@@ -346,13 +346,13 @@ Primary sources: RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0029.
 | **Event Delivery Semantics** | Explicit guarantees for in-memory events: process-local, best-effort delivery, no survival across process termination, possible duplicates with async execution or retry, and no global ordering; durable delivery belongs to dedicated plugins. | RFC-0004 |
 | **Profile** | Declarative complete runtime composition for an application or environment: Bundles, plugins, configuration, runtime settings, governance policies, and environment compatibility; all Profiles share one Kernel implementation. | RFC-0005 |
 | **Bundle (Runtime Composition)** | Versioned reusable collection of plugins and composition metadata; a distribution and reuse mechanism, not a separate Kernel or Skill Capability Bundle. | RFC-0005 |
-| **Composition / Composition Manager** | Process of assembling plugins, Bundles, Profiles, capabilities, and configuration into a functional runtime vs the component that resolves and validates it. | RFC-0005, RFC-0029 |
-| **Composition Plan** | Deterministic, explainable plan identifying selected capability providers, versions, dependencies, configuration, resource constraints, and activation order. | RFC-0029 |
+| **Composition / Composition Manager** | Process of assembling plugins, Bundles, Profiles, capabilities, and configuration into a functional runtime vs the RFC-0005 component that resolves and validates it; RFC-0029 only supplies capability query/resolution candidates. | RFC-0005 |
+| **Composition Plan** | Deterministic, explainable plan identifying selected capability providers, versions, dependencies, configuration, resource constraints, and activation order; owned by RFC-0005 Composition Manager. | RFC-0005 |
 | **Composition Lock Manifest** | Resolved Profile/Bundle/plugin versions, dependencies, configuration fingerprints, and compatibility information enabling reproducible deployments and diagnostics. | RFC-0005 |
 | **Configuration Precedence** | Ordered resolution: Plugin Defaults → Bundle Configuration → Profile Configuration → Environment Configuration → Explicit Runtime Overrides; higher priority may override unless restricted or immutable, and secrets are never exposed. | RFC-0005 |
 | **Runtime Capability** | A declared, discoverable unit of runtime functionality with a Capability Contract, independent of provider identity; distinct from an authorization Capability (RFC-0023). | RFC-0029 |
 | **Capability Contract** | Machine-readable interface, version, schemas, required dependencies, permissions, provider identity, and lifecycle/availability information for a Runtime Capability. | RFC-0029 |
-| **Capability Provider / Capability Registry** | A plugin or runtime component implementing a Capability Contract vs the registry maintaining capability declarations and provider metadata. | RFC-0029 |
+| **Capability Provider / Capability Catalog** | A plugin/service/definition implementing a Capability Contract vs the RFC-0029 plugin-layer derived query index over RFC-0004 service state and RFC-0008 plugin metadata; it is not a second lower Service Registry or composition authority. | RFC-0029 |
 | **Capability Discovery / Capability Resolution** | Structured queries distinguishing declared, available, compatible, and authorized capabilities vs selection of a compatible provider for a consumer query; discovery never grants invocation permission. | RFC-0029 |
 
 ### 3.9 Agent Runs, Domain Entities, Recursive Inference, and Recovery

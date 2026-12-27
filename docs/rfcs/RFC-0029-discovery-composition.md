@@ -1,41 +1,40 @@
-# RFC-0029: Capability Discovery and Runtime Composition
+# RFC-0029: Capability Discovery and Resolution
 
 - **Project:** AILisp Harness
 - **Status:** Proposed
 - **Category:** Core Architecture
-- **Version:** 1.0
-- **Depends On:** RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0022, RFC-0023, RFC-0024
+- **Version:** 1.1
+- **Depends On:** RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008, RFC-0022, RFC-0023, RFC-0024
 
 ## 1. Abstract
 
-This RFC defines Capability Discovery and Runtime Composition for AILisp Harness.
+This RFC defines the plugin-layer Capability Catalog, capability queries, and provider resolution for AILisp Harness.
 
-It establishes how runtime capabilities are declared, discovered, evaluated, resolved, and composed into executable environments.
+It establishes how runtime capabilities are declared, indexed, queried, and resolved into candidate provider recommendations without depending on specific plugin implementations.
 
-The architecture enables Agents, Plugins, and other runtime components to discover available capabilities dynamically without depending on specific implementations.
+Single ownership is explicit:
 
-It supports:
+- **RFC-0004** is the sole lower-layer Service Registry and Event System.
+- **RFC-0008** is the sole plugin manifest and lifecycle contract.
+- **RFC-0005** is the sole authority for Profiles, Bundles, Composition Manager, Composition Plan, Composition Lock Manifest, and composition activation/deactivation.
+- **RFC-0029** defines only the plugin-layer Capability Catalog, capability queries, and provider resolution. It MUST NOT create a second Kernel Registry, Service Registry, plugin lifecycle, composition lifecycle, Composition Plan, or Composition Lock Manifest.
 
-- Capability declaration and registration.
-- Runtime capability discovery.
-- Capability matching and resolution.
-- Dependency and compatibility analysis.
-- Dynamic runtime composition.
-- Permission-aware capability access.
-- Composition validation and lifecycle management.
+The Capability Catalog is a derived query index over authoritative metadata from RFC-0004, RFC-0008, and domain definition registries. Resolution returns explainable candidate provider selections; composition and activation decisions flow through RFC-0005.
 
-**Capability Discovery answers what the runtime can do; Runtime Composition determines how those capabilities are assembled into an executable environment.**
+**Capability discovery answers what the runtime can do and which providers may satisfy a query; RFC-0005 determines how the runtime is composed and activated.**
 
 ## 2. Design Principles
 
 1. **Explicit Declaration:** Capabilities MUST have machine-readable contracts.
 2. **Implementation Independence:** Consumers MUST depend on capability contracts rather than specific plugin implementations.
-3. **Dynamic Discovery:** Capabilities SHOULD be discoverable at runtime.
+3. **Dynamic Query:** Capabilities SHOULD be discoverable at runtime from current authoritative metadata.
 4. **Permission Awareness:** Discovery MUST NOT imply authorization to invoke a capability.
-5. **Deterministic Composition:** Composition MUST produce a validated and reproducible execution plan.
-6. **Minimal Kernel:** Capability discovery and composition MUST remain above the Kernel.
-7. **Lifecycle Integration:** Capability availability MUST reflect the lifecycle of its owning component.
-8. **Extensibility:** New capability types MUST NOT require changes to the Kernel.
+5. **Derived, Not Authoritative:** The Capability Catalog MUST NOT become an independent source of service availability, plugin lifecycle state, or composition state.
+6. **Deterministic Resolution:** Resolution MUST produce explainable and reproducible candidate provider sets for declared inputs.
+7. **Minimal Kernel:** Capability catalog, query, and resolution MUST remain above the Kernel.
+8. **Lifecycle Integration:** Capability availability MUST reflect RFC-0004 service state and RFC-0008 plugin lifecycle without maintaining parallel lifecycle state.
+9. **No Duplicate Composition:** Composition planning, validation, and activation MUST remain owned by RFC-0005.
+10. **Extensibility:** New capability types MUST NOT require changes to the Kernel.
 
 ## 3. Core Domain Model
 
@@ -43,12 +42,10 @@ It supports:
 |---|---|
 | Capability | A declared unit of functionality available to consumers. |
 | Capability Contract | Defines the interface, requirements, and behavior of a capability. |
-| Capability Provider | A Plugin or runtime component that implements a capability. |
-| Capability Registry | Maintains registered capability declarations. |
+| Capability Provider Reference | A reference to the Plugin, Service, or Definition that implements a capability. |
+| Capability Catalog | A plugin-layer derived query index of capability declarations and provider metadata. |
 | Capability Query | Describes a consumer's capability requirements. |
-| Capability Resolution | Identifies compatible providers for a query. |
-| Composition | Defines a set of capabilities and their dependencies. |
-| Composition Plan | Describes how selected providers are configured and activated. |
+| Capability Resolution Result | Ordered candidate provider references, compatibility checks, and explainability metadata. |
 
 A Capability Contract MUST define:
 
@@ -59,8 +56,8 @@ A Capability Contract MUST define:
 - Input and output schemas, where applicable.
 - Required dependencies.
 - Required permissions and capabilities.
-- Provider identity.
-- Availability and lifecycle information.
+- Provider declaration reference.
+- Compatibility and availability metadata source.
 
 Capability identity MUST remain independent of provider identity.
 
@@ -86,7 +83,7 @@ Capabilities MAY be classified by type:
 
 | Type | Description |
 |---|---|
-| Service | A reusable runtime service. |
+| Service | A reusable runtime service published through RFC-0004. |
 | Operation | An executable action. |
 | Resource | An accessible runtime resource. |
 | Provider | An implementation of an extensible interface. |
@@ -94,22 +91,30 @@ Capabilities MAY be classified by type:
 
 Capability classification is descriptive and MUST NOT replace the distinct domain models defined by other RFCs.
 
-A Plugin MAY provide multiple capabilities. Multiple Plugins MAY implement the same capability contract.
+A Plugin or Service MAY provide multiple capabilities. Multiple Plugins or Services MAY implement the same capability contract.
 
-## 5. Capability Registry and Discovery
+## 5. Capability Catalog and Discovery
 
-The Capability Registry SHOULD be implemented as a runtime service or plugin.
+The Capability Catalog MUST be implemented as a plugin-layer service, never as a Kernel primitive.
 
-It MUST support:
+It is a derived query index that consumes:
 
-- Capability registration and removal.
+- RFC-0004 Service Registry definitions, service ownership, lifecycle state, and event notifications.
+- RFC-0008 plugin manifests for provided capabilities, versions, permissions, and lifecycle state.
+- Domain definition registries for capability declarations owned by Definitions where applicable.
+
+The Catalog MAY maintain search, filtering, and explainability metadata. It MUST NOT maintain authoritative service availability, plugin lifecycle, or composition state. Stale capability entries MUST be invalidated or filtered when RFC-0004 reports service unavailability/unregistration or RFC-0008 reports plugin deactivation/unload/failure.
+
+The Catalog MUST support:
+
+- Capability declaration registration and removal tied to an owning plugin/service identity.
 - Contract and version lookup.
-- Provider identification.
+- Provider reference identification.
 - Dependency declarations.
-- Lifecycle-aware availability.
+- Lifecycle-aware projected availability.
 - Capability metadata queries.
 - Compatibility filtering.
-- Registry change notifications.
+- Catalog change notifications published through RFC-0004 events.
 
 Discovery SHOULD support queries based on:
 
@@ -123,16 +128,16 @@ Discovery SHOULD support queries based on:
 
 Discovery results MUST distinguish between declared, available, compatible, and authorized capabilities.
 
-The registry MUST NOT expose sensitive provider configuration or internal implementation details to unauthorized consumers.
+The Catalog MUST NOT expose sensitive provider configuration or internal implementation details to unauthorized consumers.
 
 ## 6. Capability Resolution
 
-Capability Resolution selects providers that satisfy a consumer's requirements.
+Capability Resolution selects candidate providers that satisfy a consumer's requirements.
 
 The resolver MUST evaluate:
 
 1. Capability identity and contract compatibility.
-2. Provider availability and lifecycle state.
+2. Provider availability from authoritative RFC-0004 Service Registry state and RFC-0008 plugin lifecycle state.
 3. Required dependencies.
 4. Version constraints.
 5. Runtime and environment compatibility.
@@ -148,70 +153,35 @@ When multiple providers satisfy the same contract, the resolver MAY apply config
 - Execution cost.
 - Trust level.
 
-Provider selection MUST be explainable and recorded in the resulting Composition Plan.
+A Capability Resolution Result MUST contain ordered candidate provider references and explanation metadata. It MUST NOT activate plugins, plan runtime composition, create lock manifests, or mutate runtime state.
+
+Provider selection MUST be explainable. When resolution is performed for composition, RFC-0005 Composition Manager records the chosen providers and constraints in the RFC-0005 Composition Plan and Composition Lock Manifest.
 
 Resolution MUST NOT silently substitute an incompatible implementation.
 
-## 7. Runtime Composition
+## 7. Integration with RFC-0004, RFC-0005, and RFC-0008
 
-Runtime Composition assembles selected capabilities into an executable environment.
+Responsibilities are split as follows:
 
-It builds upon RFC-0005, which defines Profiles, Bundles, and plugin composition.
-
-The architecture distinguishes:
-
-| Concept | Responsibility |
+| Concern | Sole Owner |
 |---|---|
-| Plugin | Provides an implementation. |
-| Capability | Declares functionality available to consumers. |
-| Bundle | Groups reusable Plugins. |
-| Profile | Defines a predefined runtime configuration. |
-| Composition | Resolves capabilities and providers for a particular execution environment. |
+| Service availability, service lifecycle, service dependencies, service replacement | RFC-0004 Service Registry |
+| Plugin manifest, plugin lifecycle, dependency ordering, failure isolation | RFC-0008 Plugin Manager |
+| Profile, Bundle, Composition Manager, Composition Plan, Composition Lock Manifest, activation/deactivation, profile switching | RFC-0005 |
+| Capability contracts, catalog queries, capability resolution results | RFC-0029 |
+| Definition identity, versioning, activation contract | RFC-0014 or the owning domain RFC |
 
-A Composition MAY include:
+Capability discovery and resolution feed RFC-0005; they do not replace it. Composition planning and activation MUST use the RFC-0005 Composition Manager and produce the RFC-0005 Composition Plan and Composition Lock Manifest.
 
-- Selected capability providers.
-- Plugin dependencies.
-- Service bindings.
-- Configuration.
-- Permission requirements.
-- Resource constraints.
-- Activation order.
-- Execution policies.
+RFC-0029 MUST NOT define a parallel composition lifecycle. RFC-0005 is the only model for composition states and transitions. RFC-0029 resolution operations are query-style operations and MUST NOT introduce an independent composition state machine, composition request lifecycle, or persisted composition state for a runtime composition.
 
-Composition MUST validate dependencies, conflicts, versions, permissions, and compatibility before activation.
+Dynamic capability availability changes MUST be realized through RFC-0008 plugin lifecycle and RFC-0005 composition/profile switching. Active executions remain protected according to RFC-0005, RFC-0003, and RFC-0007.
 
-The resulting Composition Plan MUST identify the exact providers and versions selected.
-
-## 8. Dynamic Composition Lifecycle
-
-A Composition SHOULD follow this lifecycle:
-
-`Requested → Discovering → Resolving → Validating → Prepared → Activating → Active`
-
-Additional outcomes:
-
-- Rejected
-- Failed
-- Deactivated
-- Invalidated
-
-Requirements:
-
-- Composition MUST be validated before activation.
-- Activation MUST respect plugin dependency ordering.
-- Capability availability MUST reflect provider lifecycle changes.
-- Provider failure MUST be observable by dependent consumers.
-- Composition changes MUST NOT silently invalidate active executions.
-- Runtime replacement MUST follow controlled lifecycle transitions.
-
-Dynamic composition MAY occur at runtime, but changes MUST respect the execution boundaries and policies of affected Runs.
-
-## 9. Capability Invocation and Governance
+## 8. Capability Invocation and Governance
 
 Discovery, resolution, authorization, and invocation are separate operations.
 
-A successful discovery result MUST NOT grant execution permission.
+A successful discovery or resolution result MUST NOT grant execution permission.
 
 Before invocation, the runtime MUST verify:
 
@@ -226,93 +196,82 @@ Capability invocation SHOULD use the unified Effect execution and governance mec
 
 Capability delegation MUST preserve identity and authorization constraints.
 
-## 10. Observability and Consistency
+## 9. Observability and Consistency
 
 The runtime SHOULD expose:
 
-- Registered capabilities.
-- Capability providers and versions.
-- Discovery and resolution results.
-- Active compositions.
-- Provider availability.
+- Declared capabilities and their owning providers.
+- Capability contracts and versions.
+- Discovery and resolution results with explanations.
+- Provider projected availability.
 - Dependency relationships.
-- Activation and deactivation events.
 - Resolution failures and compatibility conflicts.
 
-Composition Plans SHOULD be reproducible from their declared inputs and version constraints.
+Active compositions and composition plans MUST be observed through RFC-0005, not through a second capability-owned composition model.
 
-Runtime capability changes SHOULD generate events through RFC-0004.
+Runtime capability changes SHOULD generate events through RFC-0004. The Catalog MUST NOT expose stale capabilities as available after their providers have been unregistered, deactivated, failed, or unloaded.
 
-The registry MUST avoid exposing stale capabilities as available after their providers have been unloaded or deactivated.
+## 10. Common Lisp API Requirements
 
-## 11. Common Lisp API Requirements
-
-AILisp Harness SHOULD expose a Lisp-native capability discovery and composition API.
+AILisp Harness SHOULD expose a Lisp-native capability catalog and resolution API.
 
 Conceptual interfaces:
 
 ```lisp
 (define-capability ...)
-(register-capability ...)
-(unregister-capability ...)
+(register-capability-declaration ...)
+(unregister-capability-declaration ...)
 (get-capability ...)
 (list-capabilities ...)
 (discover-capabilities ...)
 (query-capabilities ...)
 
 (resolve-capability ...)
-(validate-capability ...)
+(explain-capability-resolution ...)
 (select-capability-provider ...)
-
-(create-composition ...)
-(resolve-composition ...)
-(validate-composition ...)
-(prepare-composition ...)
-(activate-composition ...)
-(deactivate-composition ...)
-(get-composition ...)
-(composition-status ...)
+(capability-available-p ...)
 ```
 
 These interfaces describe architectural capabilities, not mandatory function signatures.
 
-Capability contracts SHOULD support Lisp-native definitions while remaining serializable for registry exchange and external integration.
+Composition APIs such as resolve/validate/activate/deactivate composition belong to RFC-0005 and MUST NOT be redefined or shadowed by RFC-0029.
 
-## 12. Acceptance Criteria
+Capability contracts SHOULD support Lisp-native definitions while remaining serializable for catalog exchange and external integration.
+
+## 11. Acceptance Criteria
 
 An implementation conforms to this RFC when:
 
-1. Plugins and runtime components can declare capabilities independently of their implementations.
+1. Plugins and services can declare capabilities independently of their implementations.
 2. Capabilities can be discovered through structured queries.
-3. Discovery results distinguish availability, compatibility, and authorization.
+3. Discovery results distinguish declared, available, compatible, and authorized capabilities.
 4. Multiple providers can implement the same capability contract.
-5. Provider resolution evaluates dependencies, versions, trust, and permissions.
-6. Runtime compositions produce explicit and reproducible plans.
-7. Composition activation follows plugin lifecycle rules.
-8. Provider changes and failures are observable.
-9. Capability invocation follows established governance and Effect mechanisms.
-10. Capability discovery and composition operate independently of the Kernel.
+5. Resolution evaluates dependencies, versions, trust, permissions, and authoritative service/plugin state.
+6. Resolution results are explainable and side-effect-free, with no activation or composition planning behavior.
+7. The Capability Catalog is derived from RFC-0004/RFC-0008 metadata and never becomes an authoritative second Service Registry or plugin lifecycle.
+8. No second composition lifecycle, Composition Plan, or Composition Lock Manifest exists in RFC-0029; RFC-0005 owns those contracts.
+9. Provider changes and failures are observable through RFC-0004 events, and stale capabilities are not reported as available.
+10. Capability invocation follows RFC-0003/RFC-0024 governance and Effect mechanisms.
+11. Capability catalog, query, and resolution operate independently of the Kernel.
 
-## 13. Relationship to Other RFCs
+## 12. Relationship to Other RFCs
 
+- **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
+- **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
+- **RFC-0004:** Defines the sole Service Registry and Event System.
+- **RFC-0005:** Defines the sole Profile, Bundle, Composition Manager, Composition Plan, and Composition Lock Manifest authority.
+- **RFC-0008:** Defines Plugin Packaging and Lifecycle metadata consumed by the catalog.
+- **RFC-0014:** Defines Lisp-native DSL and Definition versioning where capabilities are declared by Definitions.
 - **RFC-0022:** Defines Agent Skills, Tool Discovery, and Capability Marketplace.
 - **RFC-0023:** Defines Identity, Authorization, and Trust Management.
 - **RFC-0024:** Defines Governance, Human Oversight, and Policy Lifecycle Management.
-- **RFC-0002:** Defines the Minimal Kernel and Runtime Architecture.
-- **RFC-0003:** Defines Plugin Lifecycle, Context, Scope, and Effects.
-- **RFC-0004:** Defines Service Registry and Event System.
-- **RFC-0005:** Defines Plugin Composition, Profiles, and Bundles.
 
-This RFC provides the general capability discovery and composition infrastructure.
+RFC-0022 defines how Agent-facing Skills and Tools use discoverable capabilities. RFC-0004 owns service availability. RFC-0005 owns composition and activation. Neither Capability nor Capability Resolution replaces those domain-specific models.
 
-RFC-0022 defines how Agent-facing Skills and Tools use discoverable capabilities. RFC-0005 defines reusable runtime composition through Profiles and Bundles.
-
-Neither Capability nor Composition replaces the domain-specific models defined by those RFCs.
-
-## 14. Final Principles
+## 13. Final Principles
 
 AILisp Harness SHOULD treat capabilities as explicit, discoverable contracts rather than implicit properties of loaded Plugins.
 
-Runtime Composition SHOULD dynamically assemble available and authorized capabilities into a validated execution environment.
+Capability discovery and resolution SHOULD remain derived, explainable, and side-effect-free. Runtime composition MUST be performed by RFC-0005 using authoritative RFC-0004 service state and RFC-0008 plugin lifecycle metadata.
 
-**Plugins provide implementations. Capabilities expose functionality. Discovery finds possibilities. Composition builds the runtime. Governance controls access.**
+**Plugins and services provide implementations. Capabilities declare contracts. The Capability Catalog indexes metadata. Resolution selects candidates. RFC-0005 builds and activates the runtime. Governance controls access.**

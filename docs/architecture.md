@@ -79,6 +79,13 @@ Key runtime rules:
    plugins, services, events, Effect handlers, Profiles, and Definitions;
    Kernel evolution requires an offline versioned build and Image/process switch
    with compatibility validation (RFC-0025/RFC-0026, ADR D46).
+8. Single ownership boundaries are enforced: RFC-0004 owns the sole Service
+   Registry/Event System; RFC-0005 owns Profiles/Bundles/Composition/Plan/Lock
+   and activation; RFC-0029 only provides plugin-layer capability catalog,
+   query, and resolution over RFC-0004/RFC-0008 metadata; RFC-0015 owns the
+   persistence substrate; RFC-0028 owns execution checkpoint/undo/recovery
+   semantics; RFC-0025 owns Lisp Image/Live Programming/Introspection; RFC-0016
+   only defines development-environment/REPL workflows (ADR D47).
 
 ### Configuration and profile composition
 
@@ -253,7 +260,7 @@ modules are created only when their RFC phase starts.
 | `ailh-security` | L2 | Retain (narrow) | Authorization core (RFC-0012/0023/0024) | Authorization, policy decision, capability lifecycle, approval/audit hooks; never imports `ailh-identity` or `ailh-governance` |
 | `ailh-identity` | L2 | New | Identity/trust (RFC-0023) | Identity/principal registry, authentication/credential providers, tenant/trust/delegation adapters |
 | `ailh-governance` | L2 | New | Governance (RFC-0024) | Risk classification, behavior boundaries, policy lifecycle, oversight, emergency control |
-| `ailh-capability` | L2 | New | Runtime capability (RFC-0029) | Capability contracts, discovery/resolution, composition plans; distinct from `auth-capability` |
+| `ailh-capability` | L2 | New | Runtime capability (RFC-0029) | Capability contracts, catalog/query/resolution; distinct from `auth-capability`; delegates composition plans/activation to RFC-0005 |
 | `ailh-isolation` | L2 | New | Runtime isolation (RFC-0030) | Isolation levels 0–4, trust profiles, OS sandbox/process/container/VM providers |
 | `ailh-execution-core` | L2 | Retain | Execution protocol (RFC-0012) | Execution service/backends/profiles/quotas; depends on `ailh-isolation` contracts |
 | `ailh-execution-adapters` | L2 provider | Retain (decouple) | Execution backends (RFC-0012) | Terminal/browser/computer/worktree/local backends; target must not depend on `ailh-tools` |
@@ -268,7 +275,7 @@ modules are created only when their RFC phase starts.
 | `ailh-observability` | L2 | Retain | Observability (RFC-0017) | Telemetry bridges, provenance/cost hooks, OTLP export |
 | `ailh-memory` | L2 | New | Memory (RFC-0013) | Memory models, scopes/provenance, retrieval, knowledge graph, backend protocols |
 | `ailh-inference` | L2 | New | Recursive inference (RFC-0027) | RLM/RIR nodes, Context Environment, budgets, result composition, traces |
-| `ailh-image` | L3 | New | Lisp image/live programming (RFC-0016/0025) | Image lifecycle, definition management, controlled live programming, introspection |
+| `ailh-image` | L3 | New | Lisp image/live programming (RFC-0025) | Sole image/live-programming/introspection owner; RFC-0016 development workflows consume public RFC-0025 APIs |
 | `ailh-change` | L3 | New | Self-modification (RFC-0026) | Change/ChangeSet lifecycle, validation, deployment, recovery, audit |
 | `ailh-dsl` | L3 | New | Lisp-native DSL (RFC-0014) | Declarative macros, compile-time validation, definition versioning/activation |
 | `ailh-operations` | L3 | New | Deployment/operations/HA (RFC-0018) | Deployment/upgrade/backup/restore, supervision, worker registration, failover |
@@ -299,7 +306,7 @@ required whenever two domains use the same English word.
 | Capabilities | `auth-capability` (authorization grant), `runtime-capability` (declared runtime function), `skill-bundle` (packaged skill set) | `ailh-security`, `ailh-capability`, `ailh-skills` | Bare `capability` is forbidden across module boundaries; never conflate authorization grants with runtime or skill capabilities |
 | Workspace | `workspace` (domain entity), `workspace-root`/`workspace-directory`, `workspace-instructions` | `ailh-workspace`, filesystem/config, `ailh-context` | Do not call a filesystem path or prompt instruction document a "Workspace" |
 | Tasks | `task` (domain entity), `task-assignment` (scheduling), `workflow-activity` (workflow step) | `ailh-task`, `ailh-orchestration`, `ailh-workflow` | No duplicate Task models in orchestration/workflow; scheduling and durable execution are separate from the Task entity |
-| Images | `image`, `image-metadata`, `image-manifest`, `image-compatibility` | `ailh-image` | One image module covers RFC-0016 and RFC-0025; deployment outputs are `image-artifact` in `ailh-operations`, not `image` |
+| Images | `image`, `image-metadata`, `image-manifest`, `image-compatibility` | `ailh-image` | `ailh-image` is the RFC-0025 image/live-programming module; RFC-0016 covers development environment/REPL integration; deployment outputs are `image-artifact` in `ailh-operations`, not `image` |
 | Isolation | `isolation-level` (0–4), `isolation-profile`, `isolation-provider` | `ailh-isolation` | `execution-backend` remains in `ailh-execution-core`; Lisp packages, symbols, lexical scope, and dynamic bindings are never isolation boundaries |
 | Recovery | `checkpoint` (durable captured state), `undo-record`/`compensation`, `recovery-plan`/`recovery-operation`, `execution-journal` | `ailh-persistence` (storage), `ailh-recovery` (policy/operations) | Do not treat checkpoint, undo, and recovery as synonyms; runtime-change recovery belongs to `ailh-change` |
 | Execution runs | `run`, `run-manager`, `execution-step`, `model-invocation`, `tool-invocation` | `ailh-agent-runtime` | Run is one bounded Agent execution; Session and Task are distinct domain entities |
@@ -962,7 +969,8 @@ typed event handling, health reporting, and reversible cleanup.
   operation.
 - Cross-session memory/knowledge (RFC-0013), DSL authoring (RFC-0014),
   identity/governance extensions (RFC-0023/RFC-0024), image lifecycle and
-  operations/HA (RFC-0016/RFC-0018), evaluation/workbench/simulation
+  operations/HA (RFC-0025/RFC-0018), development environment/REPL integration
+  (RFC-0016), evaluation/workbench/simulation
   extensions (RFC-0017/RFC-0019/RFC-0020), and runtime architecture
   refinements for the minimal kernel, plugin lifecycle, and service/event
   contracts (RFC-0002–RFC-0004), profiles/bundles and capability discovery
