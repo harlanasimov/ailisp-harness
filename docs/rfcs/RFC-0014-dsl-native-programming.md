@@ -286,9 +286,9 @@ not concrete plugin IDs.
 ```
 
 The bootstrap host and kernel service catalog resolve plugin/service
-availability at boot. Plugin composition is selected by profile
-`:plugin-bundles`/`:plugins` rows; agent definitions reference capability
-contracts, not concrete plugin composition.
+availability at boot. Plugin composition is selected by canonical RFC-0005
+profile `:configuration`/`:bundles`/`:plugins` sections; agent definitions
+reference capability contracts, not concrete plugin composition.
 
 The DSL must not perform network requests or start external services during macro expansion.
 
@@ -1383,9 +1383,10 @@ bundles and plugin rows. It does not wire concrete capability modules.
 
 ```lisp
 (define-runtime-profile development-runtime
-  (:environment :development)
+  (:configuration
+    (:start-plugins t))
 
-  (:plugin-bundles
+  (:bundles
     (:core-base :core-model :core-orchestration))
 
   (:plugins

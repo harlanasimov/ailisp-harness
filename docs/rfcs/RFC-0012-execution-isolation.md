@@ -280,7 +280,8 @@ concrete execution backends are provider plugins. The diagram is a logical
 view of those service-provider domains, not a fixed in-runtime module
 construction path. Agents and tools resolve `:security-manager`,
 `:execution-service`, and `:execution` service contracts through the kernel;
-profile `:plugin-bundles`/`:plugins` rows select the active plugins.
+canonical RFC-0005 profile sections (`:configuration`, `:bundles`, `:plugins`)
+select the active plugins.
 
 ```text
                   AILisp Harness Runtime (bootstrap host + plugin tree)
@@ -2015,31 +2016,31 @@ Protected execution and security contracts require the declared contract
 permission; external plugins must also be explicitly authorized through profile
 `:trusted-plugins` and fail closed when unauthorized or incompatible.
 
-Plugin Lifecycle:
+Plugin Lifecycle (RFC-0008):
 
 ```text
 DISCOVERED
    |
    v
-RESOLVED
+REGISTERED
    |
    v
-INSTALLED
+RESOLVED
    |
    v
 INITIALIZED
    |
    v
-STARTED
+ACTIVATED
    |
    v
-STOPPING
+DEACTIVATING
    |
    v
 STOPPED
    |
    v
-DISPOSED
+UNLOADED
 ```
 
 Backend Plugins must declare:
@@ -2190,7 +2191,7 @@ Actual deployment must verify that the image exists, the Digest matches, and the
 
 This execution-profile DSL is a domain configuration object, not a runtime
 profile. Runtime activation composes security and execution capabilities
-through profile `:plugin-bundles`/`:plugins` rows such as
+through canonical RFC-0005 profile `:bundles`/`:plugins` rows such as
 `:core/security-manager`, `:core/execution-service`, `:core/execution`, and the
 selected `:provider/execution-*` backends; backend row `:config` supplies
 deployment-specific limits and isolation settings.

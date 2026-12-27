@@ -2343,9 +2343,9 @@ Plugin types:
 
 The Memory core plugin depends on versioned kernel service contracts for the
 model gateway, security/authorization, persistence, event/context, and
-scheduler services. Concrete providers are supplied by profile
-`:plugin-bundles`/`:plugins` rows; the memory plugin does not construct or
-import concrete model, persistence, or execution modules.
+scheduler services. Concrete providers are supplied by canonical RFC-0005
+profile `:configuration`/`:bundles`/`:plugins` sections; the memory plugin does
+not construct or import concrete model, persistence, or execution modules.
 
 Embedding Provider, Vector Store, Reranker, Memory Storage, and Knowledge Graph
 providers are optional extension plugins. Memory Core must not require a
@@ -2355,14 +2355,15 @@ specific external vector database or model service.
 
 All Memory Plugins must follow the RFC-0008 lifecycle:
 
-- DISCOVERED
-- RESOLVED
-- INSTALLED
-- INITIALIZED
-- STARTED
-- STOPPING
-- STOPPED
-- DISPOSED
+- Discovered
+- Registered
+- Resolved
+- Initialized
+- Activated
+- Deactivating
+- Stopped
+- Unloaded
+- Failed
 
 Stopping a Plugin must not unconditionally delete Memory data.
 
@@ -2818,8 +2819,9 @@ This configuration is only an initial default. Specific retention periods and st
 In the All-Plugin model, this domain configuration is supplied through the
 memory core plugin row's `:config` (and provider plugin rows for storage,
 embedding, vector, or graph backends), not through flat profile
-fields. The memory plugin is activated only when selected by profile
-`:plugin-bundles`/`:plugins`; missing required services fail closed.
+fields. The memory plugin is activated only when selected by canonical
+RFC-0005 profile `:configuration`/`:bundles`/`:plugins` sections; missing
+required services fail closed.
 
 ---
 

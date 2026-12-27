@@ -442,15 +442,16 @@ It is recommended to use a machine-readable S-expression Manifest:
   :sbcl-version "2.x")
  :platform (:os :linux :architecture :x86_64)
  :asdf-systems (ailh-boot ailh-kernel ailh-platform ailh-foundation ...)
- :core-plugin-bundles (:core-base :core-model :core-tools ...)
- :extension-plugin-manifest-version 1
+ :bundles (:core-base :core-model :core-tools ...)
+ :extension-plugin-manifest-version 2
  :database (:schema-min 1 :schema-max 5))
 ```
 
 ASDF systems are implementation substrate; runtime composition is selected by
-the deployment profile's `:plugin-bundles`/`:plugins` rows. The above is only
-an example structure; specific versions and fields are subject to the actual
-build environment.
+canonical RFC-0005 profile sections (`:configuration`, `:bundles`, `:plugins`,
+and optional `:extends`/`:patches`/`:governance`). The above is only an example
+structure; specific versions and fields are subject to the actual build
+environment.
 
 ### 5.4 Image Artifact
 
@@ -1626,10 +1627,11 @@ Configuration must have a clear precedence and Schema.
 
 Every Runtime MUST record its current Configuration Version and effective
 plugin composition (plugin IDs, versions, service providers, and contract
-versions). Configuration is layered through profiles using `:plugin-bundles`/
-`:plugins` rows and runtime selection/safety keys; flat composition fields are
-not part of the profile schema, and profiles compose capabilities only through
-plugin rows/bundles and service contracts.
+versions). Configuration is layered through profiles using canonical RFC-0005
+`:configuration` (runtime selection/safety keys), `:bundles`, and `:plugins`
+sections with optional `:extends`/`:patches`/`:governance`; flat composition
+fields are not part of the profile schema, and profiles compose capabilities
+only through plugin rows/bundles and service contracts.
 
 Configuration updates should:
 

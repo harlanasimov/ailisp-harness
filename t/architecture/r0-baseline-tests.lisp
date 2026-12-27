@@ -471,3 +471,43 @@
             (is (not (search token text))
                 "Kernel source ~A exposes/uses Runtime lifecycle/operations primitive ~A"
                 file token)))))))
+
+(defun %r0-doc-markdown-pathnames ()
+  (labels ((walk (directory)
+             (append (uiop:directory-files directory "*.md")
+                     (loop for subdirectory in (uiop:subdirectories directory)
+                           append (walk subdirectory)))))
+    (sort (walk (merge-pathnames "docs/"
+                                 (asdf:system-source-directory "ailh")))
+          #'string< :key #'namestring)))
+
+(test docs-use-canonical-profile-and-manifest-v2
+  (let ((rfc-0005 (%r0-read-file "docs/rfcs/RFC-0005-profiles-bundles.md"))
+        (rfc-0008 (%r0-read-file "docs/rfcs/RFC-0008-plugin-lifecycle.md"))
+        (rfc-readme (%r0-read-file "docs/rfcs/README.md"))
+        (glossary (%r0-read-file "docs/rfcs/glossary.md")))
+    (dolist (token '(":configuration" ":bundles" ":plugins" ":extends" ":patches" ":governance"))
+      (is (search token rfc-0005)
+          "Canonical RFC-0005 profile section/key missing: ~A" token))
+    (dolist (text (list rfc-0005 rfc-readme glossary))
+      (dolist (token '(":configuration" ":bundles" ":plugins"))
+        (is (search token text)
+            "Canonical profile section ~A must be documented" token)))
+    (is (search ":manifest-version 2" rfc-0008))
+    (is (search "canonical manifest v2" glossary))
+    (dolist (path (%r0-doc-markdown-pathnames))
+      (let ((text (uiop:read-file-string path)))
+        (dolist (banned '(":plugin-bundles"
+                          ":core-plugin-bundles"
+                          ":manifest-version 1"
+                          "manifest-version 1"))
+          (is (not (search banned text))
+              "Documentation ~A still uses legacy profile/plugin contract keyword ~A"
+              (file-namestring path) banned))))
+    (dolist (relative '("docs/rfcs/RFC-0012-execution-isolation.md"
+                        "docs/rfcs/RFC-0013-memory-knowledge.md"))
+      (let ((text (%r0-read-file relative)))
+        (dolist (banned '("INSTALLED" "DISPOSED"))
+          (is (not (search banned text))
+              "~A still uses legacy plugin lifecycle state ~A"
+              relative banned))))))

@@ -87,8 +87,9 @@ Persistence and recovery capabilities are provided through the built-in
 `:core/session` and `:core/persistence` core plugins and the protected
 session-persistence/persistence contracts, with concrete backends as provider
 plugins (`:provider/session-*`, `:provider/persistence-*`). The bootstrap host
-resolves profile `:plugin-bundles`/`:plugins` rows, boots the service-driven
-plugin tree, and records the effective plugin composition in session metadata;
+resolves canonical RFC-0005 profile `:configuration`/`:bundles`/`:plugins`
+sections, boots the service-driven plugin tree, and records the effective
+plugin composition in session metadata;
 replay, fork, export, and import validate or migrate that recorded composition
 (RFC-0008). The diagram and packages below are logical service
 domains and implementation substrate, not fixed composition-root wiring.

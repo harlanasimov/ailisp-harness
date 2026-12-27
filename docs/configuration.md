@@ -206,8 +206,8 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   `:replaced-plugin` when replaced.
 - `bootstrap-profile-dump`, `profile-composition-dump`, and CLI
   `--dump-config` include `:plugin-tree` (`:rows`, `:active-row-ids`,
-  `:plugin-ids`, `:service-bindings`, `:plugin-bundles`,
-  `:disabled-plugin-bundles`, `:trusted-plugins`, `:issues`), and effective
+  `:plugin-ids`, `:service-bindings`, internal bundle-selection and
+  disabled-bundle metadata, `:trusted-plugins`, `:issues`), and effective
   `:plugins` contains sanitized canonical rows. Dump/inspect surfaces redact
   schema-marked secrets (for example `:auth-token`) and literal
   `:headers`/`:environment` values to `"[REDACTED]"`, while runtime/effective

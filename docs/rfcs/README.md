@@ -26,8 +26,9 @@ All RFCs use the All-Plugin Runtime composition model (RFC-0008):
 replaceable product capabilities are provided by built-in core plugins or
 extension plugins in a service-driven plugin tree booted by the capability-free
 bootstrap host. Layered ASDF modules, packages, and protocol/service-definition
-libraries remain implementation substrate; profiles compose plugins through
-`:plugin-bundles` and `:plugins` rows. Component diagrams in the RFCs describe
+libraries remain implementation substrate; profiles compose plugins through the
+canonical `:configuration`, `:bundles`, and `:plugins` sections plus optional
+`:extends`/`:patches`/`:governance`. Component diagrams in the RFCs describe
 service-provider domains rather than hardwired runtime modules.
 
 | RFC | Document | Topic | Status |

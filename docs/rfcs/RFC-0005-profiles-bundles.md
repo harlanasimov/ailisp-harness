@@ -158,6 +158,15 @@ A Profile MUST declare:
 - Governance requirements.
 - Environment compatibility.
 
+Canonical Profile files use `:id` and `:version` plus:
+
+- `:configuration` for runtime selection/safety keys;
+- `:bundles` for selected built-in or registered Bundles;
+- `:plugins` for plugin rows (`:id`, `:plugin`, `:config`, `:disabled`, `:replace`, optional `:service-binding`);
+- optional `:extends`, `:patches`, and `:governance` (`:trusted-plugins`) control sections.
+
+Flat composition fields and legacy profile keys are not part of the canonical schema; composition is expressed only through these sections, profiles, bundles, and service contracts.
+
 Secrets and sensitive credentials MUST be supplied through secure configuration mechanisms rather than embedded in Profile definitions.
 
 ## 6. Composition Resolution

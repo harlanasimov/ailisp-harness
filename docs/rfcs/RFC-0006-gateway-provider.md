@@ -96,9 +96,10 @@ In the All-Plugin Architecture (RFC-0008), the model gateway and
 router are provided by the built-in `:core/model-gateway` core plugin, which
 publishes the `:model-gateway` and `:provider-registry` kernel services.
 Concrete provider adapters are extension plugins (for example
-`:provider/deepseek` and `:provider/openai-compatible`) selected through profile
-`:plugin-bundles`/`:plugins` rows. The components below are service-provider
-domains rather than hardwired modules in the runtime.
+`:provider/deepseek` and `:provider/openai-compatible`) selected through
+canonical RFC-0005 profile sections (`:configuration`, `:bundles`, `:plugins`,
+and optional `:extends`/`:patches`/`:governance`). The components below are
+service-provider domains rather than hardwired modules in the runtime.
 
 ### 4.1 High-Level Architecture
 
@@ -2328,14 +2329,20 @@ The Gateway MUST distinguish actual provider-reported cost from estimated cost.
 
 ## 19.1 Configuration Example
 
-Model gateway and provider capabilities are configured through All-Plugin
-profile `:plugin-bundles`/`:plugins` rows. Provider connection values live in
-plugin-row `:config`; credentials are referenced through environment or secret
-references, never embedded as literals. The following conceptual S-expression
-illustrates the mapping:
+Model gateway and provider capabilities are configured through canonical
+RFC-0005 profile sections (`:configuration`, `:bundles`, `:plugins`, and
+optional `:extends`/`:patches`/`:governance`). Provider connection values live
+in plugin-row `:config`; credentials are referenced through environment or
+secret references, never embedded as literals. The following conceptual
+S-expression illustrates the mapping:
 
 ```lisp
-(:plugin-bundles (:core-base :core-model :core-providers)
+(:id "gateway-provider-example"
+ :version "1.0.0"
+ :configuration
+ (:provider-id :deepseek
+  :model "deepseek-chat")
+ :bundles (:core-base :core-model :core-providers)
  :plugins
  ((:id :core/model-gateway
    :plugin :core/model-gateway
@@ -2350,9 +2357,7 @@ illustrates the mapping:
    :plugin :provider/deepseek
    :config (:provider-id :deepseek
             :model "deepseek-chat"
-            :credential-env "DEEPSEEK_API_KEY")))
- :provider-id :deepseek
- :model "deepseek-chat")
+            :credential-env "DEEPSEEK_API_KEY"))))
 ```
 
 `:core/model-gateway` publishes the `:model-gateway` and `:provider-registry`

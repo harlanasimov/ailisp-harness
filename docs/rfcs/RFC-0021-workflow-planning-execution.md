@@ -288,7 +288,8 @@ are service-provider domains composed as built-in core plugins (for example
 `:core/orchestration`, and `:core/skills`). The diagram below is a logical
 domain view, not fixed runtime module wiring; activities resolve agent, tool,
 execution, memory, security, and persistence service contracts through the
-kernel, and profile `:plugin-bundles`/`:plugins` rows select the active tree.
+kernel, and canonical RFC-0005 profile `:configuration`/`:bundles`/`:plugins`
+sections select the active tree.
 
 ## 5.1 Architecture Overview
 
