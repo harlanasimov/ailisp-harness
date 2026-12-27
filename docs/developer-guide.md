@@ -65,6 +65,8 @@ Git commit ID from `git describe --tags --always --dirty`.
   `mini-app/` standalone application built directly on `ailh-kernel`;
   `mini-agent/` custom-agent example built on `ailh-kernel`, `ailh-foundation`,
   and `ailh-llm`;
+  `mini-harness/` programmatic custom harness built on `ailh-boot` and core
+  plugin bundles;
   `market-data-mcp/` local wrapper example).
 - `templates/new-module/`: contributor scaffolding for new modules.
 - `scripts/`: CLI wrapper, quality gates, acceptance, benchmark, coverage,

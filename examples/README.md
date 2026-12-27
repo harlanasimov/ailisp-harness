@@ -42,6 +42,14 @@ configuration templates, grouped by purpose:
   catalog. Run it with
   `sbcl --noinform --non-interactive --load examples/mini-agent/run.lisp`; see
   `mini-agent/README.md`.
+- `mini-harness/` — programmatic-host example (`mini-harness` ASDF system).
+  It builds a custom host directly on `ailh-boot`: creates a bootstrap host,
+  loads selected core plugin bundles, starts the Kernel plugin tree, registers
+  a custom `:mini` host mode, resolves core services, registers a custom tool
+  and offline provider, and runs an agent through the core agent loop and
+  guarded tool pipeline. Run it with
+  `sbcl --noinform --non-interactive --load examples/mini-harness/run.lisp`; see
+  `mini-harness/README.md`.
 - `market-data-mcp/` — local credential wrapper example for a market-data MCP
   server.
 
