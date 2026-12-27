@@ -634,19 +634,22 @@ The Test DSL must follow the macro design principles of RFC-0014:
    basic-agent-fixture)
 
   (:arrange
-   (let ((agent (make-test-agent)))
-     agent))
+   (find-agent-definition agent-registry 'research-agent :context context))
 
   (:act
-   (run-agent agent
-     :input "Explain what TCP is"))
+   (run-manager-create-run
+    run-manager
+    (make-run-request
+      :agent-id 'research-agent
+      :input "Explain what TCP is")
+    context))
 
   (:assert
    (assert-true
-     (agent-run-completed-p agent))
+     (run-completed-p run))
 
    (assert-output-contains
-     agent
+     run
      "transmission control protocol")))
 ```
 
@@ -743,7 +746,7 @@ Shared Fixtures must not implicitly share mutable state.
    :duration 10)
 
   (:expected
-   :agent-state :recoverable
+   :run-recovery :recoverable
    :retry-count <= 2))
 ```
 
@@ -822,9 +825,16 @@ Unit Tests MUST:
 Test:
 
 ```lisp
-(test-class agent-instance
-  (test-slot agent-state)
-  (test-initialize-instance)
+(test-class agent-definition
+  (test-slot definition-version)
+  (test-slot definition-metadata))
+
+(test-class agent-run
+  (test-slot run-state)
+  (test-slot run-scope))
+
+(test-class runtime-component
+  (test-slot component-scope)
   (test-method-combination)
   (test-class-redefinition))
 ```
@@ -1016,8 +1026,12 @@ Example:
   (:fixture research-agent-fixture)
 
   (:act
-   (run-agent research-agent
-     :input "Research three database technologies"))
+   (run-manager-create-run
+    run-manager
+    (make-run-request
+      :agent-id 'research-agent
+      :input "Research three database technologies")
+    context))
 
   (:assert
    (assert-run-completed)
@@ -2359,7 +2373,7 @@ test_artifact_references
 | Test Result | Test Service |
 | Evaluation Result | RFC-0017 Evaluation Service |
 | Trace | RFC-0017 Observability |
-| Agent Run | RFC-0009 / RFC-0015 |
+| Agent Run | RFC-0007 / RFC-0009 / RFC-0015 |
 | Definition | RFC-0014 |
 | Fault Experiment | Fault Injection Service |
 | Execution Session | RFC-0012 |

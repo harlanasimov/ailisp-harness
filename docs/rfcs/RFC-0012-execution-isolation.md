@@ -185,7 +185,7 @@ This RFC defines:
 
 | Area | Specification |
 |---|---|
-| Agent Lifecycle | RFC-0009 |
+| Agent Definition/Registry and Run Lifecycle | RFC-0007 / RFC-0009 |
 | Agent-to-Agent Coordination | RFC-0011 |
 | Plugin Lifecycle | RFC-0008 |
 | Model Provider | RFC-0006 |

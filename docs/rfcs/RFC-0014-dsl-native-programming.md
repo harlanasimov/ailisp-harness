@@ -705,7 +705,10 @@ An Agent Definition should contain:
 
 An Agent Definition does not directly store runtime state.
 
-Agent Instances and Agent Runs are managed by RFC-0009.
+Immutable Agent Definitions and their versioned registry are owned by RFC-0009
+(`:agent-registry`); bounded Agent Runs and Run lifecycle state are owned by
+RFC-0007 (`:run-manager`) and executed through the replaceable `:agent-loop`
+service. No separate mutable per-agent runtime state machine is introduced.
 
 ### 7.3 Agent Composition
 
@@ -738,31 +741,33 @@ By default, configuration merging is used:
 
 For complex behavior reuse, prefer CLOS Composition and Generic Functions over deeply nested DSL Inheritance.
 
-### 7.4 Agent Factory
+### 7.4 Agent Definition Registry and Run Creation
 
-API:
-
-```lisp
-(make-agent-instance definition
-  :runtime runtime
-  :principal principal
-  :configuration configuration)
-```
-
-Lookup:
+Agent Definitions are registered and looked up through the RFC-0009
+`:agent-registry` service contract:
 
 ```lisp
-(find-agent-definition 'research-agent)
+(register-agent-definition registry definition context)
+(find-agent-definition registry 'research-agent :context context)
 ```
 
-Run:
+Starting execution creates a bounded Run through the RFC-0007 `:run-manager`;
+the Run request references the immutable Agent Definition id/version:
 
 ```lisp
-(run-agent agent-instance
-  :input "Research Lisp Machine architecture.")
+(run-manager-create-run
+ run-manager
+ (make-run-request
+   :agent-id 'research-agent
+   :agent-version "1.0.0"
+   :input "Research Lisp Machine architecture.")
+ context)
 ```
 
-The detailed semantics of the run interface follow RFC-0009.
+Run Manager owns Run state, transitions, cancellation, limits, and result
+finalization; `:agent-loop` executes model/tool steps through its stable
+contract. RFC-0014 does not define a separate mutable per-agent object or
+state machine.
 
 ---
 
@@ -1512,7 +1517,6 @@ Including:
 
 - Runtime Context.
 - Agent Definition.
-- Agent Instance.
 - Agent Run.
 - Tool Definition.
 - Workflow Definition.
@@ -1533,10 +1537,12 @@ Core behavior is exposed through Generic Functions.
 For example:
 
 ```lisp
-(defgeneric initialize-agent (agent runtime))
-(defgeneric build-context (agent run))
-(defgeneric execute-agent-step (agent run step))
-(defgeneric handle-agent-error (agent condition))
+(defgeneric context-controller-for-run
+    (controller run &key model budget context))
+(defgeneric agent-loop-execute-step
+    (agent-loop run step context))
+(defgeneric run-manager-finalize-run
+    (manager run-id outcome result &key reason context))
 
 (defgeneric validate-tool-input (tool input))
 (defgeneric invoke-tool (tool input context))
@@ -1558,9 +1564,10 @@ Plugins can extend behavior by specializing Methods.
 For example:
 
 ```lisp
-(defmethod initialize-agent
-    :before ((agent research-agent-instance) runtime)
-  (verify-research-capabilities agent runtime))
+(defmethod context-controller-for-run
+    :before ((controller research-context-controller) run
+             &key model budget context)
+  (verify-research-capabilities run context))
 ```
 
 However, uncontrolled Method accumulation should be avoided.
@@ -1684,7 +1691,7 @@ Developers should be able to:
 - Reload Plugins.
 - Inspect Definitions.
 - Run unit tests.
-- Create new Agent Instances.
+- Create new Agent Definitions and start new Runs.
 - Update updatable components without restarting the entire Runtime.
 
 ### 20.2 Dynamic Definition API
@@ -2040,7 +2047,7 @@ Recommended commands:
 (compile-definition 'research-agent)
 (activate-definition 'research-agent)
 
-(list-agent-instances)
+(run-manager-list-runs)
 (list-active-runs)
 
 (reload-definition 'research-agent)
@@ -2128,7 +2135,7 @@ Must test:
 
 Must test:
 
-- Agent DSL to Agent Instance.
+- Agent DSL to Agent Definition/Registry and Run creation (RFC-0007/RFC-0009).
 - Tool DSL to Tool Runtime.
 - Workflow DSL to Orchestration Runtime.
 - Policy DSL to Security Manager.

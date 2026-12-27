@@ -25,7 +25,7 @@ It needs to integrate the following capabilities:
 
 1. **Unified REPL**: A unified interactive development entry point supporting runtime inspection, object inspection, definition loading, code compilation, and controlled dynamic modification.
 2. **Trace Explorer**: Browse the complete execution chain of Agent Run, Turn, Step, Model Request, Tool Call, Memory Retrieval, Execution, and Handoff.
-3. **Agent Inspector**: Inspect Agent Instance, Agent Run, Context Snapshot, current state, execution budget, and resource usage in real time.
+3. **Agent Inspector**: Inspect Agent Definitions, Agent Runs, Context Snapshots, current Run state, execution budget, and resource usage in real time.
 4. **Interactive Debugger**: Support breakpoints, stepping, variable inspection, Condition/Restart inspection, thread inspection, and controlled state modification.
 5. **Definition Studio**: Support editing, expansion, validation, compilation, version management, and activation of Agent, Tool, Workflow, Policy, Plugin, Memory, and Runtime Definitions.
 6. **Model Playground**: Support model request construction, Message IR inspection, Provider comparison, Stream Event viewing, and cost analysis.
@@ -710,13 +710,10 @@ Agent Inspector provides structured inspection capabilities for the Agent Runtim
 It must be able to correlate:
 
 ```text
-Agent Definition
+Agent Definition (RFC-0009 :agent-registry)
       |
       v
-Agent Instance
-      |
-      v
-Agent Run
+Agent Run (RFC-0007 :run-manager)
       |
       v
 Agent Turn
@@ -808,8 +805,7 @@ Agent Result
 
 Inspector MUST display:
 
-- Agent State.
-- Run State.
+- Run State (RFC-0007).
 - Current Turn.
 - Current Step.
 - Definition Version.
@@ -857,7 +853,7 @@ Inspector SHOULD support event-driven refresh.
 
 Subscription sources:
 
-- Agent State Transition.
+- Run State Transition.
 - Turn Started / Completed.
 - Step Started / Completed.
 - Model Request / Response.
@@ -2483,7 +2479,7 @@ workbench_audit_references
 
 | Data | Owner |
 |---|---|
-| Agent State | Agent Runtime |
+| Run State | Agent Runtime (Run Manager) |
 | Agent Run | Agent Runtime / Persistence |
 | Trace | Observability |
 | Event Log | Persistence |
@@ -3089,14 +3085,14 @@ After the implementation of RFC-0019 is complete, at least the following must be
 3. Provide a unified REPL Command Registry.
 4. Provide a CLI interface.
 5. Be able to inspect the Lisp Image and Runtime.
-6. Be able to inspect Agent Instances and Agent Runs.
+6. Be able to inspect Agent Definitions and Agent Runs.
 7. Be able to view Context Snapshots.
 8. Be able to view Definition Versions.
 9. Be able to correlate Agent Runs with Traces.
 10. Be able to view Model Request and Response References.
 11. Be able to view Tool Invocations and Execution Sessions.
 12. Be able to inspect the Memory Retrieval process.
-13. Support real-time Agent State updates.
+13. Support real-time Run state updates.
 14. Support Development Debug Sessions.
 15. Support Breakpoints.
 16. Support Step Into, Step Over, and Step Out (at execution points supported by the Adapter).

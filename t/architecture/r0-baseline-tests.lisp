@@ -536,3 +536,32 @@
           "RFC ~A still uses legacy plugin lifecycle state INSTALLED" (car entry))
       (is (not (search ":core/agent-manager" (cdr entry)))
           "RFC ~A still references retired :core/agent-manager" (car entry)))))
+
+(test rfc-agent-api-contracts-use-definition-registry-and-run-manager
+  (let ((rfc-0014 (%r0-read-file "docs/rfcs/RFC-0014-dsl-native-programming.md"))
+        (rfc-0016 (%r0-read-file "docs/rfcs/RFC-0016-lisp-image-lifecycle.md"))
+        (rfc-0020 (%r0-read-file "docs/rfcs/RFC-0020-testing-simulation-reliability.md"))
+        (glossary (%r0-read-file "docs/rfcs/glossary.md")))
+    (dolist (token '(":agent-registry" ":run-manager" ":agent-loop"
+                     "register-agent-definition" "run-manager-create-run"))
+      (is (search token rfc-0014)
+          "RFC-0014 must use RFC-0007/RFC-0009 agent contracts: ~A" token))
+    (dolist (token '(":agent-registry" ":run-manager"))
+      (is (search token rfc-0016)
+          "RFC-0016 must delegate agent definition/run contracts: ~A" token))
+    (dolist (token '("run-manager-create-run" "agent-definition"
+                     "run-state" "run-recovery"))
+      (is (search token rfc-0020)
+          "RFC-0020 must use Run Manager/Run state contracts: ~A" token))
+    (dolist (text (list rfc-0014 rfc-0016 rfc-0020))
+      (dolist (banned '("make-agent-instance" "initialize-agent" "agent-state"
+                        "agent-instance" "run-agent"))
+        (is (not (search banned text))
+            "RFC still uses legacy Agent Instance/State API ~A" banned)))
+    (is (not (search "Agent Instance" glossary)))
+    (is (not (search "Agent State Machine" glossary)))
+    (is (search "Run State Machine / Task State Machine" glossary))
+    (dolist (entry (%r0-all-rfc-texts))
+      (dolist (banned '("make-agent-instance" "initialize-agent"))
+        (is (not (search banned (cdr entry)))
+            "RFC ~A still uses legacy Agent API ~A" (car entry) banned)))))

@@ -136,12 +136,11 @@ Primary sources: RFC-0009, RFC-0011, RFC-0014, RFC-0021.
 | --- | --- | --- |
 | **Agent** | An independent intelligent execution entity; an Agent is who performs work, while a Task is what work is done. | RFC-0009, RFC-0011 |
 | **Agent Definition** | Static declaration of agent identity, configuration, capabilities, and policies. | RFC-0009, RFC-0014 |
-| **Agent Instance** | A running instance of an Agent Definition with concrete execution state. | RFC-0009 |
 | **Agent Session** | A persistent conversation and execution context spanning multiple turns/runs; distinct from the Session domain entity (RFC-0010). | RFC-0009, RFC-0010 |
 | **Agent Execution Context** | The per-run context containing messages, tools, budget, execution state, and correlation identifiers. | RFC-0009, RFC-0003 |
-| **Agent Runtime** | Runtime that executes agents with explicit lifecycle, context management, cancellation, checkpoints, and recovery. | RFC-0007, RFC-0009 |
+| **Agent Runtime** | Runtime that executes bounded Agent Runs with explicit lifecycle, context management, cancellation, checkpoints, and recovery; Agent Definitions come from RFC-0009 `:agent-registry` and Run lifecycle from RFC-0007 `:run-manager`. | RFC-0007, RFC-0009 |
 | **Agent Loop** | Bounded loop of model steps, tool steps, and observations with stop conditions and budget enforcement. | RFC-0007, RFC-0009 |
-| **Agent State Machine / Task State Machine** | Explicit state and transition models for an agent instance vs a task; keep Agent and Task states separate. | RFC-0009, RFC-0011 |
+| **Run State Machine / Task State Machine** | Explicit state and transition models for a Run (RFC-0007) vs a Task (RFC-0010); keep Run and Task states separate. Agent Definitions are immutable registry records (RFC-0009), not a mutable Agent state machine. | RFC-0007, RFC-0010 |
 | **Turn / Step** | A Turn is one model invocation plus its tool handling; a Step is an individual model step or tool step inside a turn. | RFC-0009 |
 | **Agent Run** | A single execution of an agent for a task, composed of turns, steps, model calls, tool calls, and recovery points. | RFC-0009, RFC-0017, RFC-0007 |
 | **Conversation / Final Response** | Ordered message sequence maintained by the agent vs the result returned when the loop terminates. | RFC-0009 |

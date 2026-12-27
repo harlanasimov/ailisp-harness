@@ -228,7 +228,7 @@ Conceptual development-session interfaces:
 
 These interfaces describe architectural capabilities, not mandatory function signatures.
 
-Image lifecycle, live programming, runtime introspection, and runtime change APIs are defined by RFC-0025. RFC-0016 MUST NOT expose duplicate Image Manager or Live Programming APIs. Runtime instance lifecycle/start/stop/drain/shutdown APIs belong to the bootstrap/application host (`ailh-boot`/`ailh-services`, future `ailh-operations`), not RFC-0016 or Kernel; development sessions consume host-owned Runtime instance services and do not define `create-runtime`/`start-runtime`/`stop-runtime` APIs.
+Image lifecycle, live programming, runtime introspection, and runtime change APIs are defined by RFC-0025. RFC-0016 MUST NOT expose duplicate Image Manager or Live Programming APIs. Runtime instance lifecycle/start/stop/drain/shutdown APIs belong to the bootstrap/application host (`ailh-boot`/`ailh-services`, future `ailh-operations`), not RFC-0016 or Kernel; development sessions consume host-owned Runtime instance services and do not define `create-runtime`/`start-runtime`/`stop-runtime` APIs. Development sessions do not expose legacy per-agent initialization or mutable Agent state APIs: Agent Definitions are registered through RFC-0009 `:agent-registry`, and execution creates Runs through RFC-0007 `:run-manager`.
 
 ## 11. Testing Strategy
 
