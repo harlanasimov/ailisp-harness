@@ -152,3 +152,70 @@ all service-driven consumers."))
              (eq (context-resolve-service context :agent-loop) loop))
         :healthy
         :degraded)))
+
+;;; RFC-0007 Agent Loop contract implementation
+
+(defmethod ailh-agent-protocol:agent-loop-initialize ((loop agent-loop) run)
+  (declare (ignore loop))
+  (run-request run))
+
+(defun %default-loop-runtime (loop run)
+  (let* ((request (run-request run))
+         (builder (and (listp request) (getf request :runtime-builder)))
+         (runtime (cond
+                    ((and (listp request) (getf request :runtime))
+                     (getf request :runtime))
+                    ((functionp builder)
+                     (funcall builder run))
+                    (t
+                     (apply #'agent-loop-build-runtime loop
+                            (and (listp request)
+                                 (copy-list (getf request :runtime-arguments))))))))
+    runtime))
+
+(defmethod ailh-agent-protocol:agent-loop-step ((loop default-agent-loop) run)
+  (let* ((request (run-request run))
+         (context (run-context run))
+         (controller (handler-case
+                         (and context
+                              (context-resolve-service context :context-controller))
+                       (error () nil))))
+    (when controller
+      (prepare-run-context controller run request context))
+    (let* ((runtime (%default-loop-runtime loop run))
+         (max-turns (and (listp request)
+                         (or (getf request :max-turns)
+                             (getf (getf request :metadata) :max-turns))))
+         (result (agent-loop-run loop runtime
+                                 :max-turns max-turns
+                                 :cancellation-token
+                                 (run-cancellation-token run))))
+      (list :outcome :completed
+            :value result
+            :usage (and (typep result 'agent-run-result)
+                        (let ((turns (agent-run-result-turns result)))
+                          (list :turns turns
+                                :steps turns
+                                :model-invocations turns)))))))
+
+(defmethod ailh-agent-protocol:agent-loop-continue-p ((loop default-agent-loop)
+                                                      run step result)
+  (declare (ignore loop run step))
+  (cond
+    ((null result) :completed)
+    ((keywordp result) result)
+    ((and (listp result) (getf result :outcome))
+     (getf result :outcome))
+    ((typep result 'agent-run-result)
+     :completed)
+    (t :completed)))
+
+(defmethod ailh-agent-protocol:agent-loop-cancel ((loop default-agent-loop)
+                                                  run condition)
+  (declare (ignore loop run condition))
+  nil)
+
+(defmethod ailh-agent-protocol:agent-loop-finalize ((loop default-agent-loop)
+                                                    run outcome result)
+  (declare (ignore loop run outcome result))
+  nil)

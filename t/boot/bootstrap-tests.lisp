@@ -171,7 +171,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 48 (length descriptors)))
+    (is (= 49 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -215,6 +215,7 @@
                  :core/agent-registry
                  :core/agent-loop
                  :core/agent-manager
+                 :core/run-manager
                  :core/observability
                  :core/skills
                  :core/workflow
@@ -239,7 +240,7 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 48 (length (getf report :plugins))))
+    (is (= 49 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
@@ -276,9 +277,10 @@
                  :core/model-gateway
                  :core/agent-registry
                  :core/agent-loop
-                 :core/agent-manager)
+                 :core/agent-manager
+                 :core/run-manager)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 48))
+    (is (<= (length (getf assembly :descriptors)) 49))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 
@@ -392,7 +394,7 @@
                       'ailh-boot:core-plugin-catalog))
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host :bundles '(:core-base))))
-             (is (= 33 (length loaded)))
+             (is (= 34 (length loaded)))
              (is (equal '(:core/prompt-registry
                           :core/workspace-instructions
                           :core/context-budgets
@@ -425,7 +427,8 @@
                           :core/model-gateway
                           :core/agent-registry
                           :core/agent-loop
-                          :core/agent-manager)
+                          :core/agent-manager
+                          :core/run-manager)
                         (mapcar #'ailh-kernel:plugin-descriptor-id loaded)))
              (let ((tree (ailh-boot:bootstrap-plugin-tree host)))
                (is (find :core/model-gateway (getf tree :catalog)

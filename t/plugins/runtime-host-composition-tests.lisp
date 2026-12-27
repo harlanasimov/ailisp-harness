@@ -96,6 +96,7 @@
                                     :core/agent-registry
                                     :core/agent-loop
                                     :core/agent-manager
+                                    :core/run-manager
                                     :core/builtin-tools
                                     :core/skills
                                     :core/workflow

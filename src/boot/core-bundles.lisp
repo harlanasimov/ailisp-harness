@@ -37,7 +37,8 @@
                        :core/model-gateway
                        :core/agent-registry
                        :core/agent-loop
-                       :core/agent-manager)
+                       :core/agent-manager
+                       :core/run-manager)
          :default-enabled-p t)
    (list :id :core-context
          :description "Prompt, context governance, content, and attachment core plugins."

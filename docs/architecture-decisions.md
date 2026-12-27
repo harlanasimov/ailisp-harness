@@ -455,8 +455,12 @@ restrictive value winning.
 This separates Agent definitions, Run execution, and orchestration policy;
 alternatives of keeping Run state in an Agent registry or exposing mutable Run
 records across services were rejected because they duplicate lifecycle authority
-and make cancellation/recovery inconsistent. Contract details are frozen in
-[Phase 2 contracts](phase-2-contracts.md).
+and make cancellation/recovery inconsistent. Implementation lives in `ailh-agent-runtime`: canonical Run values/conditions
+and service contracts are owned by `ailh-agent-protocol`, the Run Manager and
+`:core/run-manager` service publish Run lifecycle events and enforce limits,
+cancellation, timeout, and finalization cleanup, and legacy
+`ailh-agent-lifecycle` remains available for compatibility while consumers
+migrate. Contract details are frozen in [Phase 2 contracts](phase-2-contracts.md).
 
 ## D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
 

@@ -75,7 +75,11 @@
                 #:agent-runtime-tool-definitions
                 #:agent-runtime-dispatch-tool
                 #:agent-runtime-observe-lifecycle
-                #:agent-runtime-run)
+                #:agent-runtime-run
+                #:run-request
+                #:run-context
+                #:run-cancellation-token
+                #:prepare-run-context)
   (:import-from #:ailh-tools
                 #:tool-registry
                 #:make-tool-registry

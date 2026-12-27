@@ -97,13 +97,14 @@
          (agent-manager
            (ailh-boot:core-plugin-catalog-find-descriptor
             catalog :core/agent-manager)))
-    (is (= 48 (length descriptor-ids)))
-    (dolist (id '(:core/agent-registry :core/agent-loop :core/agent-manager))
+    (is (= 49 (length descriptor-ids)))
+    (dolist (id '(:core/agent-registry :core/agent-loop :core/agent-manager
+                  :core/run-manager))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 33 (length (getf base :plugin-ids))))
+    (is (= 34 (length (getf base :plugin-ids))))
     (is (equal '(:core/model-gateway :core/agent-registry :core/agent-loop
-                 :core/agent-manager)
-               (last (getf base :plugin-ids) 4)))
+                 :core/agent-manager :core/run-manager)
+               (last (getf base :plugin-ids) 5)))
     (is (string= "ailh-agent-lifecycle"
                  (ailh-kernel:plugin-descriptor-system agent-registry)))
     (is (string= "AILH-AGENT-LIFECYCLE:MAKE-AGENT-REGISTRY-CORE-PLUGIN"

@@ -38,7 +38,8 @@ injected collaborators."
                  :content-store content-store))
 
 (defmethod context-controller-for-run ((governor context-governor)
-                                       &key model budget)
+                                       run &key model budget context)
+  (declare (ignore run context))
   (let* ((base-meter (context-governor-token-meter governor))
          (effective-model (or model (token-meter-model base-meter)))
          (effective-budget (or budget (token-meter-budget base-meter))))
@@ -95,34 +96,44 @@ injected collaborators."
             (request-with-log-messages request log)))))))
 
 (defmethod agent-context-observe-response ((governor context-governor)
-                                           state request response)
-  (declare (ignore state))
+                                           state request response
+                                           &optional context)
+  (declare (ignore state context))
   (let ((usage (completion-response-usage response)))
     (when usage
       (token-meter-record-usage (context-governor-token-meter governor)
                                 request usage)))
   nil)
 
-(defmethod agent-context-report ((governor context-governor) agent &key request)
+(defmethod agent-context-report ((governor context-governor) agent
+                                 &key request context)
+  (declare (ignore context))
   (let* ((meter (context-governor-token-meter governor))
          (budget (token-meter-budget meter))
+         (run-p (typep agent 'run))
          (effective-request
            (or request
-               (make-completion-request
-                :model (agent-model agent)
-                :messages (conversation-messages (agent-conversation agent))
-                :temperature (agent-temperature agent)
-                :max-tokens (agent-max-tokens agent)
-                :tools (agent-runtime-tool-definitions agent))))
+               (if run-p
+                   (make-completion-request
+                    :model (token-meter-model meter)
+                    :messages nil)
+                   (make-completion-request
+                    :model (agent-model agent)
+                    :messages (conversation-messages (agent-conversation agent))
+                    :temperature (agent-temperature agent)
+                    :max-tokens (agent-max-tokens agent)
+                    :tools (agent-runtime-tool-definitions agent)))))
          (estimated (estimate-request-tokens meter effective-request))
          (pressure (context-budget-pressure
                     budget estimated
                     :request-max-tokens (completion-request-max-tokens effective-request)))
-         (log (agent-event-log agent))
+         (log (and (not run-p) (agent-event-log agent)))
          (compaction-events
-           (loop for event in (agent-runtime-log-events log)
-                 when (eq :compaction (agent-runtime-event-type event))
-                   collect event))
+           (if log
+               (loop for event in (agent-runtime-log-events log)
+                     when (eq :compaction (agent-runtime-event-type event))
+                       collect event)
+               nil))
          (last-compaction (and compaction-events (car (last compaction-events))))
          (policy (context-governor-compaction-policy governor)))
     (list :estimated-tokens estimated
@@ -167,11 +178,53 @@ injected collaborators."
 (defmethod agent-context-project-tool-output ((governor context-governor)
                                               state tool-call-id tool-name observation)
   (declare (ignore state))
+  (let* ((rfc-style-p (and (not (stringp observation)) (not (null observation))))
+         (effective-observation (if rfc-style-p
+                                    (if (stringp tool-name) tool-name
+                                        (princ-to-string tool-name))
+                                    observation))
+         (effective-tool-name (if rfc-style-p :run-tool tool-name)))
   (multiple-value-bind (artifact effective-observation)
       (spill-tool-output (context-governor-content-store governor)
-                         observation
+                         effective-observation
                          :policy (context-governor-spill-policy governor)
-                         :tool-id tool-name
+                         :tool-id effective-tool-name
                          :tool-call-id tool-call-id)
     (list :observation effective-observation
-          :artifact (and artifact (artifact-to-plist artifact)))))
+          :artifact (and artifact (artifact-to-plist artifact))))))
+
+
+;;; RFC-0009 run-level context controller methods
+
+(defmethod prepare-run-context ((governor context-governor) run request context)
+  (declare (ignore context))
+  (let* ((request-data (cond
+                         ((listp request) request)
+                         (t nil)))
+         (sources (and request-data (getf request-data :context-sources)))
+         (segments (and request-data (getf request-data :segments)))
+         (messages (and request-data (getf request-data :messages)))
+         (tools (and request-data (getf request-data :tool-definitions))))
+    (if (or sources segments messages tools)
+        (let ((snapshot (assemble-context-snapshot
+                         :run-id (and (typep run (quote run)) (run-id run))
+                         :session-id (and request-data (getf request-data :session-id))
+                         :context-sources sources
+                         :segments segments
+                         :messages messages
+                         :tool-definitions tools
+                         :model (and request-data (getf request-data :model)))))
+          (list :request request
+                :context-snapshot snapshot
+                :snapshot (context-snapshot-data snapshot)))
+        request)))
+
+(defmethod compact-run-context ((governor context-governor) run
+                                &key reason budget context)
+  (declare (ignore governor run budget context))
+  (list :compacted-p nil
+        :strategy nil
+        :reason (or reason "Run-level compaction requested.")
+        :summary nil
+        :tokens-before nil
+        :tokens-after nil))

@@ -64,16 +64,36 @@
          :reader %registry-runs)
    (run-order :initform '()
               :accessor %registry-run-order)
+   (event-kernel :initarg :event-kernel :initform nil
+                 :accessor agent-registry-event-kernel)
+   (event-context :initarg :event-context :initform nil
+                  :accessor agent-registry-event-context)
    (lock :initform (make-lock :name "agent-registry")
          :reader %registry-lock))
   (:documentation "Thread-safe registry of agent definitions, instances, and runs."))
 
-(defun make-agent-registry (&key definitions)
+(defun make-agent-registry (&key definitions event-kernel event-context)
   "Create an AGENT-REGISTRY, optionally seeded with DEFINITIONS."
-  (let ((registry (make-instance 'agent-registry)))
+  (let ((registry (make-instance 'agent-registry
+                                 :event-kernel event-kernel
+                                 :event-context event-context)))
     (dolist (definition definitions registry)
       (register-agent-definition registry definition))
     registry))
+
+(defun %registry-emit-event (registry type data &key correlation-id causation-id)
+  (let* ((context (agent-registry-event-context registry))
+         (kernel (or (agent-registry-event-kernel registry)
+                     (and context (context-kernel context))
+                     (current-kernel))))
+    (when kernel
+      (handler-case
+          (kernel-emit-event kernel type
+                             :data data
+                             :source :agent-registry
+                             :correlation-id correlation-id
+                             :causation-id causation-id)
+        (error () nil)))))
 
 (defun %definition-key (id version)
   (list id version))
@@ -105,6 +125,13 @@
         (unless (member version versions :test #'string=)
           (setf (gethash id (%registry-definition-index registry))
                 (append versions (list version)))))
+      (unless existing
+        (%registry-emit-event registry :agent/definition-registered
+                              (list :agent-id id
+                                    :definition-id id
+                                    :version version
+                                    :snapshot-id (agent-definition-snapshot-id definition))
+                              :correlation-id (format nil "~A:~A" id version)))
       definition)))
 
 (defgeneric unregister-agent-definition (registry id &key version)
@@ -149,8 +176,9 @@
         (gethash (%definition-key id effective-version)
                  (%registry-definitions registry))))))
 
-(defun list-agent-definitions (registry &key id)
+(defun list-agent-definitions (registry &key id context)
   "Return registered definitions in registration order, optionally filtered by ID."
+  (declare (ignore context))
   (check-type registry agent-registry)
   (with-lock ((%registry-lock registry))
     (loop for key in (%registry-definition-order registry)

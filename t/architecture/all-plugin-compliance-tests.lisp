@@ -124,13 +124,13 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=7 core=19 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=7 core=20 protocol/provider=2 plugin=1"
                   output))
       (is (search "Host allowlist: 7 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 56 (active=56, reserved=0, planned=0)"
+      (is (search "Service contracts: 57 (active=57, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -220,6 +220,7 @@
       "src/agent/context/plugin.lisp")
     ("MAKE-CONTEXT"
       "src/agent/lifecycle/registry.lisp"
+      "src/agent/runtime/run-manager.lisp"
       "src/agent/lifecycle/run.lisp"
       "src/boot/bootstrap.lisp"
       "src/kernel/fiber.lisp"
@@ -355,7 +356,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 67 (length actual)))
+    (is (= 68 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.
@@ -446,6 +447,7 @@ overrides instead of mutating shared executor hooks.")
 (defparameter *all-plugin-compliance-core-plugin-contract-test-matrix*
   '(("ailh-agent" . "t/plugins/agent-core-plugin-tests.lisp")
     ("ailh-agent-lifecycle" . "t/plugins/agent-core-plugin-tests.lisp")
+    ("ailh-agent-runtime" . "t/agent/runtime-contracts-tests.lisp")
     ("ailh-builtins" . "t/plugins/tools-integration-plugin-tests.lisp")
     ("ailh-content" . "t/plugins/storage-core-plugin-tests.lisp")
     ("ailh-context" . "t/plugins/context-core-plugin-tests.lisp")

@@ -16,6 +16,7 @@
    (:file "artifacts")
    (:file "overflow")
    (:file "compaction")
+   (:file "snapshot")
    (:file "plugin")
   )
 )

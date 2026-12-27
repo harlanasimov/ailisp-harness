@@ -51,6 +51,7 @@ The current allowlist is empty: core plugins are owned by core packages.")
   '("ailh-agent"
     "ailh-agent-codec"
     "ailh-agent-lifecycle"
+    "ailh-agent-runtime"
     "ailh-builtins"
     "ailh-content"
     "ailh-context"

@@ -121,7 +121,7 @@ ailh-platform
           -> capability modules (ailh-llm, ailh-content, ailh-security,
              ailh-execution-core, ailh-tools, ailh-agent, ailh-context,
              ailh-persistence, ailh-session, ailh-agent-lifecycle,
-             ailh-orchestration, ailh-orchestration-runtime-protocol,
+             ailh-agent-runtime, ailh-orchestration, ailh-orchestration-runtime-protocol,
              ailh-orchestration-runtime, ailh-skills, ailh-workflow,
              ailh-integrations, ailh-observability, ...)
               -> provider/integration plugins (ailh-llm-providers, :provider/*,
@@ -207,7 +207,7 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-tools`, `ailh-builtins`, `ailh-persistence`, `ailh-session`,
   `ailh-content`, `ailh-agent-protocol`, `ailh-agent`, `ailh-agent-codec`,
   `ailh-context`, `ailh-context-bridge`, `ailh-agent-lifecycle`,
-  `ailh-orchestration`, `ailh-orchestration-runtime-protocol`,
+  `ailh-agent-runtime`, `ailh-orchestration`, `ailh-orchestration-runtime-protocol`,
   `ailh-orchestration-runtime`, `ailh-workflow`, `ailh-skills`,
   `ailh-integrations`, `ailh-observability`.
 - L3 Host/application/control: `ailh-boot` (`src/boot/`),
@@ -560,8 +560,8 @@ Determine the owning layer before editing:
 - Tool/execution/security behavior: `ailh-tools`, `ailh-builtins`,
   `ailh-execution-core`, `ailh-execution-adapters`, `ailh-security`.
 - Agent/context/session behavior: `ailh-agent`,
-  `ailh-agent-lifecycle`, `ailh-context`, `ailh-context-bridge`,
-  `ailh-session`, `ailh-persistence`, `ailh-content`.
+  `ailh-agent-lifecycle`, `ailh-agent-runtime`, `ailh-context`,
+  `ailh-context-bridge`, `ailh-session`, `ailh-persistence`, `ailh-content`.
 - Orchestration/workflow/skills: `ailh-orchestration`,
   `ailh-orchestration-runtime-protocol`, `ailh-orchestration-runtime`,
   `ailh-workflow`, `ailh-skills`.

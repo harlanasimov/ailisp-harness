@@ -11,15 +11,16 @@ generic functions to compact logs before requests, recover from context
 overflow, record provider token anchors, and spill oversized tool outputs
 without making the agent runtime depend on a concrete context implementation."))
 
-(defgeneric context-controller-for-run (controller &key model budget)
-  (:documentation "Return a CONTEXT-CONTROLLER configured for one agent run.
+(defgeneric context-controller-for-run (controller run &key model budget context)
+  (:documentation "Return a CONTEXT-CONTROLLER configured for one agent RUN.
 
 MODEL is the agent model string and BUDGET is the effective context budget.
+RUN may be a canonical Run or NIL for legacy per-agent configuration.
 Controllers that are stateless or shared may return themselves."))
 
 (defmethod context-controller-for-run ((controller context-controller)
-                                       &key model budget)
-  (declare (ignore model budget))
+                                       run &key model budget context)
+  (declare (ignore run model budget context))
   controller)
 
 (defgeneric agent-context-prepare-request (controller state request)
@@ -36,10 +37,11 @@ Return NIL to leave normal retry/error handling in place, or a replacement
 COMPLETION-REQUEST to retry immediately after logging a zero-delay retry
 event."))
 
-(defgeneric agent-context-observe-response (controller state request response)
+(defgeneric agent-context-observe-response (controller state request response
+                                            &optional context)
   (:documentation "Observe a successful RESPONSE to REQUEST for token calibration."))
 
-(defgeneric agent-context-report (controller agent &key request)
+(defgeneric agent-context-report (controller agent &key request context)
   (:documentation "Return a safe report plist describing context usage, pressure,
 compaction policy/state, and usage anchors for AGENT, or NIL when unsupported.
 
@@ -71,12 +73,14 @@ optional :METADATA) that the agent records as a following ARTIFACT-EVENT."))
   nil)
 
 (defmethod agent-context-observe-response ((controller context-controller)
-                                           state request response)
-  (declare (ignore controller state request response))
+                                           state request response
+                                           &optional context)
+  (declare (ignore controller state request response context))
   nil)
 
-(defmethod agent-context-report ((controller context-controller) agent &key request)
-  (declare (ignore controller agent request))
+(defmethod agent-context-report ((controller context-controller) agent
+                                 &key request context)
+  (declare (ignore controller agent request context))
   nil)
 
 (defmethod agent-compact-context ((controller context-controller) agent &key reason)

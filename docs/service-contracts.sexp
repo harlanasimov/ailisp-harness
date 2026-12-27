@@ -331,7 +331,7 @@
    :composition-systems nil :events
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
-   "Replaceable agent loop service; runtime and subagent manager resolve it through the service registry and invoke agent-loop-build-runtime/agent-loop-run; context keys are not used. Default implementation builds AGENT runtimes and delegates run entry to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
+   "Replaceable agent loop service; Run Manager and runtime consumers resolve it through the service registry and invoke the RFC-0007 agent-loop-initialize/step/continue-p/cancel/finalize contract (legacy agent-loop-build-runtime/agent-loop-run remains compatible); context keys are not used. Default implementation delegates runtime execution to the stable AILH-AGENT-PROTOCOL AGENT-RUNTIME-RUN generic.")
   (:id :agent-manager :contract-version "1.0" :status :active :kind :core-service
    :category nil :owner-system "ailh-agent-lifecycle" :interface-system
    "ailh-agent-lifecycle" :implementation-systems nil :provider-plugin
@@ -342,6 +342,18 @@
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected nil :permissions nil :notes
    "Agent lifecycle service core plugin covering definitions/instances/runs, pause/resume, checkpoints, and recovery; consumes :agent-registry, :agent-loop, :tool-registry, :tool-executor, and optional persistence. Lifecycle build/run requires the manager's injected AGENT-LOOP and fails closed without it.")
+  (:id :run-manager :contract-version "1.0" :status :active :kind :core-service :category
+   nil :owner-system "ailh-agent-protocol" :interface-system "ailh-agent-protocol"
+   :implementation-systems ("ailh-agent-runtime") :provider-plugin :core/run-manager
+   :required-services (:agent-registry :agent-loop) :optional-services
+   (:persistence-service) :consumer-systems ("ailh-services") :composition-systems nil
+   :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound
+    :run/created :run/queued :run/started :run/step-started :run/step-completed
+    :run/waiting :run/resumed :run/finalizing :run/cancelled :run/completed :run/failed
+    :run/timed-out)
+   :protected nil :permissions nil :notes
+   "RFC-0007 canonical Run Manager service core plugin owning Run creation, lookup, scheduling coordination, state transitions, cancellation/timeout, active tracking, result reporting, and finalization cleanup; resolves :agent-registry and :agent-loop through the service registry and optional persistence/outbox stores.")
   (:id :context-controller :contract-version "1.0" :status :active :kind :core-service
    :category nil :owner-system "ailh-agent-protocol" :interface-system
    "ailh-agent-protocol" :implementation-systems ("ailh-context-bridge") :provider-plugin

@@ -101,6 +101,7 @@
                  (:file "agent-tests")
                  (:file "agent-event-tests")
                  (:file "agent-protocol-tests")
+                 (:file "runtime-contracts-tests")
                  (:module "lifecycle"
                   :pathname "lifecycle"
                   :serial t

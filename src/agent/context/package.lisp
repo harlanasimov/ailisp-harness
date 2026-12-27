@@ -33,6 +33,8 @@
                 #:service-registry-resolve
                 #:kernel-root-scope
                 #:plugin-contribution-validation-error)
+  (:import-from #:ailh-platform
+                #:platform-now)
   (:import-from #:ailh-ir
                 #:tool-definition
                 #:tool-definition-id
@@ -251,4 +253,80 @@
    #:context-budgets-core-plugin
    #:make-context-budgets-core-plugin
    #:context-compaction-core-plugin
-   #:make-context-compaction-core-plugin))
+   #:make-context-compaction-core-plugin
+   ;; Context snapshot model (RFC-0009)
+   #:invalid-context-segment
+   #:invalid-context-segment-reason
+   #:invalid-context-snapshot
+   #:invalid-context-snapshot-reason
+   #:invalid-context-source
+   #:invalid-context-source-reason
+   #:context-source-failure
+   #:context-source-failure-source-name
+   #:context-source-failure-required-p
+   #:context-source-failure-cause
+   #:context-assembly-error
+   #:context-assembly-error-reason
+   #:context-window-exceeded
+   #:context-window-exceeded-estimated-tokens
+   #:context-window-exceeded-available-tokens
+   #:context-provenance-error
+   #:context-provenance-error-reason
+   #:context-compaction-error
+   #:context-compaction-error-reason
+   #:context-segment
+   #:make-context-segment
+   #:context-segment-p
+   #:context-segment-source
+   #:context-segment-kind
+   #:context-segment-content
+   #:context-segment-reference
+   #:context-segment-token-cost
+   #:context-segment-priority
+   #:context-segment-untrusted-p
+   #:context-segment-provenance
+   #:context-segment-metadata
+   #:context-segment-data
+   #:context-source
+   #:make-context-source
+   #:context-source-name
+   #:context-source-kind
+   #:context-source-priority
+   #:context-source-required-p
+   #:context-source-untrusted-p
+   #:context-source-policy
+   #:context-source-fetcher
+   #:context-source-metadata
+   #:context-source-fetch
+   #:agent-context
+   #:make-agent-context
+   #:agent-context-id
+   #:agent-context-run-id
+   #:agent-context-session-id
+   #:agent-context-segments
+   #:agent-context-messages
+   #:agent-context-tool-definitions
+   #:agent-context-provenance
+   #:agent-context-metadata
+   #:agent-context-add-segment
+   #:context-snapshot
+   #:make-context-snapshot
+   #:context-snapshot-p
+   #:context-snapshot-id
+   #:context-snapshot-run-id
+   #:context-snapshot-session-id
+   #:context-snapshot-version
+   #:context-snapshot-segments
+   #:context-snapshot-messages
+   #:context-snapshot-tool-definitions
+   #:context-snapshot-token-estimate
+   #:context-snapshot-provenance
+   #:context-snapshot-metadata
+   #:context-snapshot-created-at
+   #:context-snapshot-model
+   #:context-snapshot-data
+   #:context-snapshot-frozen-p
+   #:context-snapshot-required-sources-p
+   #:context-snapshot-untrusted-segments
+   #:assemble-context-snapshot
+   #:enforce-context-window))

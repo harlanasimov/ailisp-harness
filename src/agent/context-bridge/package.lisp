@@ -48,6 +48,10 @@
                 #:agent-runtime-tool-definitions
                 #:context-controller
                 #:context-controller-for-run
+                #:prepare-run-context
+                #:compact-run-context
+                #:run
+                #:run-id
                 #:agent-context-prepare-request
                 #:agent-context-recover-request
                 #:agent-context-observe-response
@@ -66,6 +70,10 @@
                 #:artifact-to-plist
                 #:spill-tool-output)
   (:import-from #:ailh-context
+                #:assemble-context-snapshot
+                #:context-snapshot-p
+                #:context-snapshot-data
+                #:make-context-segment
                 #:token-meter
                 #:token-meter-model
                 #:make-token-meter

@@ -20,18 +20,19 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 39 packages, 217 edges
+Package dependency graph: 40 packages, 224 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-agent-protocol -> ailh-kernel
+  ailh-agent-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-agent-protocol, ailh-kernel, ailh-persistence, ailh-platform
   ailh-application -> ailh-content, ailh-context, ailh-llm, ailh-observability, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-persistence, ailh-session
   ailh-boot -> ailh-config, ailh-definition-registry, ailh-event-catalog, ailh-kernel, ailh-platform
   ailh-builtins -> ailh-config, ailh-content, ailh-execution-core, ailh-ir, ailh-json, ailh-kernel, ailh-platform, ailh-tools, ailh-transport
   ailh-cli -> ailh-protocols, ailh-services
   ailh-config -> ailh-kernel
   ailh-content -> ailh-config, ailh-kernel, ailh-llm, ailh-platform
-  ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm
+  ailh-context -> ailh-agent-protocol, ailh-content, ailh-ir, ailh-kernel, ailh-llm, ailh-platform
   ailh-context-bridge -> ailh-agent, ailh-agent-protocol, ailh-content, ailh-context, ailh-kernel, ailh-llm
   ailh-control -> ailh-agent, ailh-agent-protocol, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration-runtime-protocol, ailh-platform, ailh-session, ailh-tools
   ailh-definition-registry -> ailh-kernel, ailh-platform

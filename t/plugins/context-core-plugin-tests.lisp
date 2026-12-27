@@ -63,14 +63,14 @@
          (context-bundle
            (ailh-boot:core-plugin-bundle-assembly catalog
                                                   :bundles '(:core-context))))
-    (is (= 48 (length descriptor-ids)))
+    (is (= 49 (length descriptor-ids)))
     (dolist (id '(:core/prompt-registry
                   :core/workspace-instructions
                   :core/context-budgets
                   :core/context-compaction
                   :core/context))
       (is (member id descriptor-ids :test #'eq)))
-    (is (= 33 (length (getf base :plugin-ids))))
+    (is (= 34 (length (getf base :plugin-ids))))
     (is (= 9 (length (getf context-bundle :plugin-ids))))
     (dolist (bundle (list base context-bundle))
       (dolist (id '(:core/prompt-registry
@@ -534,7 +534,8 @@
            :reader context-factory-test-controller-budget)))
 
 (defmethod context-controller-for-run
-    ((controller context-factory-test-controller) &key model budget)
+    ((controller context-factory-test-controller) run &key model budget context)
+  (declare (ignore run context))
   (make-instance 'context-factory-test-controller
                  :marker :per-run
                  :model (or model (context-factory-test-controller-model controller))

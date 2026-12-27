@@ -176,6 +176,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-context` | `src/agent/context/`, `ailh-context.asd` | Prompt sections, scope-aware registry, workspace instructions, token budgets, compaction/spill policy, artifact event bridging |
 | L2 Capability domain | `ailh-context-bridge` | `src/agent/context-bridge/`, `ailh-context-bridge.asd` | Session-log/event specializations and context governor controller; `:core/context` |
 | L2 Capability domain | `ailh-agent-lifecycle` | `src/agent/lifecycle/`, `ailh-agent-lifecycle.asd` | Agent definitions/instances/runs, registry, manager, scheduling, pause/resume, checkpoints, recovery, per-instance scopes; `:core/agent-registry`, `:core/agent-manager` |
+| L2 Capability domain | `ailh-agent-runtime` | `src/agent/runtime/`, `ailh-agent-runtime.asd` | RFC-0007 canonical Run Manager, Run lifecycle/limits events, RFC-0009 Agent Definition registry API/DSL, handoff orchestration; `:core/run-manager` |
 | L2 Capability domain | `ailh-orchestration` | `src/orchestration/`, `ailh-orchestration.asd` | Task DAG/planning/jobs, coordination strategies, managed/fork subagents, orchestration records; `:core/orchestration-scheduler`, `:core/subagent-manager` |
 | L2 Capability domain | `ailh-orchestration-runtime-protocol` | `src/orchestration-runtime-protocol/`, `ailh-orchestration-runtime-protocol.asd` | Stable `:orchestration-runtime` service protocol and generic-function interface consumed by host/application layers |
 | L2 Capability domain | `ailh-orchestration-runtime` | `src/orchestration-runtime/`, `ailh-orchestration-runtime.asd` | Core orchestration runtime implementation, product tools, workflow/subagent actions, and `:core/orchestration` plugin |
@@ -1033,11 +1034,18 @@ middleware, scheduling, manager, pause/resume, checkpoints, recovery,
 owned scopes/contexts and disposal. Lifecycle build and run paths require the
 manager's injected `AGENT-LOOP` and fail closed without it; there is no direct
 `make-agent`/`run-agent` fallback. `ailh-agent-protocol` defines the stable
-consumer-facing protocol surface.
+consumer-facing protocol surface. `ailh-agent-runtime` implements the RFC-0007
+canonical Run model/Run Manager contract, `:core/run-manager` service plugin,
+RFC-0009 Agent Definition registry API/DSL, and handoff transfer orchestration
+over `:run-manager`; every Run owns a Context, Scope, cancellation token, and
+effective limits, and lifecycle events are published through registered event
+contracts.
 
 `ailh-context` and `ailh-context-bridge` provide prompt sections, workspace
-instructions, token budgets, context compaction/spill, artifact event bridging, and
-the `:core/context` governor. Agent execution resolves model, tool, context,
+instructions, token budgets, context compaction/spill, artifact event bridging,
+immutable Context Snapshot/segment/source/provenance models, and the
+`:core/context` governor with run-level `prepare-run-context`/`compact-run-context`
+contract methods. Agent execution resolves model, tool, context,
 security, and persistence services through the kernel rather than concrete
 classes; budget, step, token, time, and output limits are enforced explicitly
 (profile compatibility may retain the legacy `:max-turns` key mapped to step

@@ -106,7 +106,8 @@ and delegates run entry to the unchanged `ailh-agent-protocol` generic
 protocol-only runtimes, and participate in the manager lifecycle without
 changing protocol consumers.
 
-`ailh-agent-lifecycle` owns the agent registry and manager plugins:
+`ailh-agent-lifecycle` owns the agent registry and legacy manager plugins; `ailh-agent-runtime` owns the RFC-0007 Run Manager plugin:
+
 `:core/agent-registry` publishes the shared `:agent-registry` service;
 `:core/agent-manager` requires `:agent-registry`, `:agent-loop`, and
 `:model-gateway`, optionally resolves `:persistence-service`, constructs or

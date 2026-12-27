@@ -15,5 +15,7 @@
    (:file "event-log")
    (:file "tools")
    (:file "lifecycle")
+   (:file "run")
+   (:file "contracts")
   )
 )

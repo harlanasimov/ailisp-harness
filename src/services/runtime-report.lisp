@@ -43,6 +43,7 @@
                   runtime model :provider-id provider-id))
          (controller (context-controller-for-run
                       (runtime-context-controller runtime)
+                      nil
                       :model model
                       :budget budget)))
     (unless (typep controller 'context-controller)

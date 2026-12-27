@@ -171,9 +171,13 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   external `:trusted-plugins` authorization); disabling a backend provider
   makes the corresponding backend unavailable fail-closed. Agent plugin rows
   accept `:core/agent-loop` `:config (:default-max-turns N)` and
-  `:core/agent-manager` `:config (:runtime-id "...":persist-p t|nil)`; disabling
+  `:core/agent-manager` `:config (:runtime-id "..." :persist-p t|nil)`; disabling
   `:core/agent-manager` removes the `:agent-manager` service and profile
-  startup fails closed. Orchestration plugin rows accept
+  startup fails closed. The RFC-0007 Run Manager plugin row accepts
+  `:core/run-manager` `:config (:runtime-id "..." :persist-p t|nil
+  :max-concurrent-runs N|nil)` (requires `:agent-registry` and `:agent-loop`
+  services, optionally resolves `:persistence-service`); disabling it removes
+  the `:run-manager` service. Orchestration plugin rows accept
   `:core/workflow` `:config (:workflow-directories (...))`,
   `:core/orchestration-scheduler` `:config (:max-concurrent N :policy
   :fifo|:priority)`, `:core/subagent-manager` `:config

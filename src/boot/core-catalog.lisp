@@ -421,6 +421,14 @@ the :BUILT-IN source type."
                  (:id :tool-registry :contract-version "1.0")
                  (:id :tool-executor :contract-version "1.0"))
                :provided-services '((:id :agent-manager :version "1.0")))
+     (manifest :core/run-manager
+               "AILH-AGENT-RUNTIME:MAKE-RUN-MANAGER-CORE-PLUGIN"
+               "Built-in core RFC-0007 Run Manager lifecycle plugin."
+               :system "ailh-agent-runtime"
+               :required-dependencies '(:core/agent-registry :core/agent-loop)
+               :runtime-config-bindings '((:config-key :runtime-id :source :runtime-id))
+               :required-consumed-services '((:id :agent-registry :contract-version "1.0") (:id :agent-loop :contract-version "1.0"))
+               :provided-services '((:id :run-manager :version "1.0")))
      (manifest :core/observability
                "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"
                "Built-in observability hooks core plugin."

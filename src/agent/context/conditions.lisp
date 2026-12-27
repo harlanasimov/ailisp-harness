@@ -67,3 +67,82 @@
              (format stream "Invalid compaction: ~A"
                      (invalid-compaction-reason condition))))
   (:documentation "Context compaction request or configuration is invalid."))
+
+(define-condition invalid-context-segment (context-governance-error)
+  ((reason :initarg :reason
+           :reader invalid-context-segment-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid context segment: ~A"
+                     (invalid-context-segment-reason condition))))
+  (:documentation "Context snapshot segment definition is invalid."))
+
+(define-condition invalid-context-snapshot (context-governance-error)
+  ((reason :initarg :reason
+           :reader invalid-context-snapshot-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid context snapshot: ~A"
+                     (invalid-context-snapshot-reason condition))))
+  (:documentation "Context snapshot value is invalid."))
+
+(define-condition invalid-context-source (context-governance-error)
+  ((reason :initarg :reason
+           :reader invalid-context-source-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid context source: ~A"
+                     (invalid-context-source-reason condition))))
+  (:documentation "Context source contract or configuration is invalid."))
+
+(define-condition context-source-failure (context-governance-error)
+  ((source-name :initarg :source-name
+                :initform nil
+                :reader context-source-failure-source-name)
+   (required-p :initarg :required-p
+               :initform nil
+               :reader context-source-failure-required-p)
+   (cause :initarg :cause
+          :initform nil
+          :reader context-source-failure-cause))
+  (:report (lambda (condition stream)
+             (format stream "Context source ~S~:[~; (required)~] failed: ~A"
+                     (context-source-failure-source-name condition)
+                     (context-source-failure-required-p condition)
+                     (or (context-source-failure-cause condition)
+                         "source failure"))))
+  (:documentation "Signaled when a required context source fails to assemble."))
+
+(define-condition context-assembly-error (context-governance-error)
+  ((reason :initarg :reason
+           :reader context-assembly-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Context assembly failed: ~A"
+                     (context-assembly-error-reason condition))))
+  (:documentation "Signaled when deterministic context assembly fails."))
+
+(define-condition context-window-exceeded (context-governance-error)
+  ((estimated-tokens :initarg :estimated-tokens
+                     :initform nil
+                     :reader context-window-exceeded-estimated-tokens)
+   (available-tokens :initarg :available-tokens
+                     :initform nil
+                     :reader context-window-exceeded-available-tokens))
+  (:report (lambda (condition stream)
+             (format stream "Context window exceeded: estimated ~A tokens, available ~A."
+                     (context-window-exceeded-estimated-tokens condition)
+                     (context-window-exceeded-available-tokens condition))))
+  (:documentation "Signaled when a context snapshot exceeds the available input tokens."))
+
+(define-condition context-provenance-error (context-governance-error)
+  ((reason :initarg :reason
+           :reader context-provenance-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Invalid context provenance: ~A"
+                     (context-provenance-error-reason condition))))
+  (:documentation "Signaled when context provenance metadata is missing or invalid."))
+
+(define-condition context-compaction-error (context-governance-error)
+  ((reason :initarg :reason
+           :reader context-compaction-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "Context compaction failed: ~A"
+                     (context-compaction-error-reason condition))))
+  (:documentation "Signaled when run-level context compaction fails."))

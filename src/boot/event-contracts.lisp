@@ -47,6 +47,93 @@
                      :description (format nil "Plugin lifecycle event ~S." type))
      :replace t)))
 
+
+(defparameter +rfc-runtime-event-types+
+  '(:run/created
+    :run/queued
+    :run/started
+    :run/step-started
+    :run/step-completed
+    :run/waiting
+    :run/resumed
+    :run/finalizing
+    :run/cancelled
+    :run/completed
+    :run/failed
+    :run/timed-out
+    :model/request-started
+    :model/request-completed
+    :model/request-failed
+    :model/stream-started
+    :model/stream-completed
+    :model/stream-cancelled
+    :tool/started
+    :tool/completed
+    :tool/failed
+    :tool/approval-required
+    :context/assembled
+    :context/compacted
+    :context/source-failed
+    :context/snapshot-created
+    :agent/handoff-requested
+    :agent/handoff-accepted
+    :agent/handoff-completed
+    :agent/handoff-failed
+    :agent/definition-registered
+    :agent/definition-version-registered)
+  "RFC-0007 and RFC-0009 runtime event types published through the Event Dispatcher.")
+
+(defparameter +rfc-runtime-event-payload-schema+
+  '(:plist :allow-unknown-p t
+    :fields ((:run-id :any :required-p nil)
+             (:agent-id :any :required-p nil)
+             (:definition-id :any :required-p nil)
+             (:version :any :required-p nil)
+             (:context-id :any :required-p nil)
+             (:step-id :any :required-p nil)
+             (:handoff-id :any :required-p nil)
+             (:state :any :required-p nil)
+             (:outcome :any :required-p nil)
+             (:status :any :required-p nil)
+             (:kind :any :required-p nil)
+             (:sequence :any :required-p nil)
+             (:usage :any :required-p nil)
+             (:reason :any :required-p nil)
+             (:result :any :required-p nil)
+             (:result-reference :any :required-p nil)
+             (:error :any :required-p nil)
+             (:error-code :any :required-p nil)
+             (:error-class :any :required-p nil)
+             (:request :any :required-p nil)
+             (:response :any :required-p nil)
+             (:snapshot :any :required-p nil)
+             (:snapshot-id :any :required-p nil)
+             (:model :any :required-p nil)
+             (:provider-id :any :required-p nil)
+             (:tool-id :any :required-p nil)
+             (:tool-call-id :any :required-p nil)
+             (:source-name :any :required-p nil)
+             (:parent-run-id :any :required-p nil)
+             (:child-run-id :any :required-p nil)
+             (:task-id :any :required-p nil)
+             (:session-id :any :required-p nil)
+             (:metadata :any :required-p nil)))
+  "Permissive payload schema for RFC-0007/0009 runtime events; common identity fields are recognized while event-specific fields remain open.")
+
+(defun %register-rfc-runtime-event-contracts (registry)
+  (dolist (type +rfc-runtime-event-types+)
+    (register-event-type
+     registry
+     :type type
+     :version 1
+     :dispatch-mode :emit
+     :payload-schema +rfc-runtime-event-payload-schema+
+     :metadata (list :category :runtime-event
+                     :owner :agent-runtime
+                     :key-event-p t
+                     :description (format nil "RFC-0007/0009 runtime event ~S." type))
+     :replace t)))
+
 (defun register-bootstrap-event-contracts (&optional (registry (current-event-catalog)))
   "Register kernel dispatch event descriptors in REGISTRY."
   (register-event-type
@@ -99,6 +186,7 @@
                :description "Kernel service provider replacement rebound active consumers.")
    :replace t)
   (%register-bootstrap-lifecycle-event-contracts registry)
+  (%register-rfc-runtime-event-contracts registry)
   registry)
 
 (register-bootstrap-event-contracts)

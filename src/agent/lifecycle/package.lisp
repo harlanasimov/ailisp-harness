@@ -27,6 +27,8 @@
                 #:plugin-provide-service
                 #:diagnostics-emit
                 #:current-kernel
+                #:context-kernel
+                #:kernel-emit-event
                 #:kernel-service-registry
                 #:service-registry-resolve)
   (:import-from #:ailh-platform
@@ -134,6 +136,21 @@
    #:invalid-agent-middleware-reason
    #:agent-lifecycle-recovery-error
    #:agent-lifecycle-recovery-error-reason
+   #:agent-definition-invalid
+   #:agent-definition-invalid-definition-id
+   #:agent-definition-invalid-reason
+   #:agent-definition-not-found
+   #:agent-definition-not-found-id
+   #:agent-definition-not-found-version
+   #:agent-definition-version-conflict
+   #:agent-definition-version-conflict-id
+   #:agent-definition-version-conflict-version
+   #:agent-checkpoint-error
+   #:agent-checkpoint-error-reason
+   #:agent-checkpoint-error-run-id
+   #:agent-middleware-error
+   #:agent-middleware-error-phase
+   #:agent-middleware-error-reason
    ;; Middleware
    #:agent-middleware
    #:make-agent-middleware
@@ -175,6 +192,8 @@
    #:agent-definition-data
    #:agent-definition-from-data
    #:agent-definition-valid-p
+   #:define-agent
+   #:define-agent-policy
    ;; Registry and instances/runs
    #:agent-registry
    #:make-agent-registry
