@@ -35,6 +35,13 @@ configuration templates, grouped by purpose:
   core plugin catalog. Run it with
   `sbcl --noinform --non-interactive --load examples/mini-app/run.lisp`; see
   `mini-app/README.md`.
+- `mini-agent/` — standalone custom-agent example (`mini-agent` ASDF system).
+  It defines its own agent class, tool-calling loop, AILH-LLM provider, and
+  AILH-IR tool definition, reusing only `ailh-kernel`, `ailh-foundation`, and
+  `ailh-llm` without the Harness bootstrap host, profiles, or core plugin
+  catalog. Run it with
+  `sbcl --noinform --non-interactive --load examples/mini-agent/run.lisp`; see
+  `mini-agent/README.md`.
 - `market-data-mcp/` — local credential wrapper example for a market-data MCP
   server.
 

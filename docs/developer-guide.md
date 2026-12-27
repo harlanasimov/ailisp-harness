@@ -63,6 +63,8 @@ Git commit ID from `git describe --tags --always --dirty`.
   (`profiles/` with `:configuration`/`:bundles`/`:plugins` sections; `skills/` with
   `skill.sexp`; `plugins/hello/` reference plugin `ailh-plugin-hello`;
   `mini-app/` standalone application built directly on `ailh-kernel`;
+  `mini-agent/` custom-agent example built on `ailh-kernel`, `ailh-foundation`,
+  and `ailh-llm`;
   `market-data-mcp/` local wrapper example).
 - `templates/new-module/`: contributor scaffolding for new modules.
 - `scripts/`: CLI wrapper, quality gates, acceptance, benchmark, coverage,
