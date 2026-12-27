@@ -479,8 +479,10 @@ security boundaries.
 
 Future owner modules, layer assignments, allowed dependencies, and forbidden
 boundaries for these RFCs are recorded in the
-[Future RFC Module Map](future-module-map.md). No new protocol, registry,
-package, or feature implementation is part of this seam definition.
+[Future RFC Module Map](future-module-map.md). Phase 2 service/event/effect and
+domain contracts are frozen in [Phase 2 contracts](phase-2-contracts.md) and
+ADR D40–D45. No new protocol, registry, package, or feature implementation is
+part of this seam definition.
 
 ### New-module structure and template
 
@@ -692,6 +694,33 @@ CLI, control, ACP/SDK, and Emacs adapters consume the new Composition, Plugin,
 and Service contracts; inspect/control snapshots expose composition, plan, lock
 manifest, and effective services. Example profiles use the canonical
 `:version`/`:configuration`/`:bundles`/`:plugins` format.
+
+### Phase 2 contract design (R6)
+
+The Phase 2 service, event, effect, domain, and module contracts are frozen in
+[Phase 2 contracts](phase-2-contracts.md) and ADR D40–D45:
+
+- RFC-0009 defines `:run-manager` as the sole Run lifecycle authority over the
+  `created → queued → starting → running ↔ waiting → finalizing` state machine,
+  terminal outcomes (`completed`, `failed`, `cancelled`, `timed-out`),
+  replaceable `:agent-loop`, Run events, Scope/cancellation cleanup, and bounded
+  limits; it replaces the baseline Agent registry Run state.
+- RFC-0010 freezes Session (`ailh-session`), Workspace (`ailh-workspace`), Task
+  (`ailh-task`), and Artifact (`ailh-content`) as independent L2 domains with
+  stable-ID links; Artifact stays in `ailh-content` and no `ailh-artifact`
+  package is added.
+- RFC-0006/0007 route model requests, tool calls, context snapshots, and Agent
+  Runtime operations through `:model-gateway`, `:context-controller`,
+  `:tool-executor`, and Effect contracts; providers remain replaceable plugins.
+- RFC-0012/0030 separate Security Manager authorization, Execution Service
+  backend selection/state, and `ailh-isolation` provider enforcement with
+  canonical isolation levels 0–4.
+- RFC-0015/0028 separate durable persistence/event-store/outbox/checkpoint
+  storage from semantic recovery/undo orchestration and revalidate security on
+  restore.
+- RFC-0021/0022 route workflow activities, tool execution, and skill guidance
+  through service/effect contracts with Scope ownership and explicit
+  idempotency/reconciliation semantics.
 
 ### Kernel execution model (R1)
 

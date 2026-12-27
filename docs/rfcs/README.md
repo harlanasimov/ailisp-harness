@@ -18,6 +18,9 @@ isolation (RFC-0025–RFC-0030). Later RFCs build on the contracts and boundarie
 defined earlier unless their relationship section explicitly narrows the scope.
 The runtime architecture series (RFC-0002–RFC-0005, RFC-0009–RFC-0010,
 RFC-0025–RFC-0030) remains consistent with the All-Plugin composition model.
+Phase 2 implementation interfaces derived from RFC-0006, RFC-0007, RFC-0009,
+RFC-0010, RFC-0012, RFC-0015, RFC-0021, RFC-0022, RFC-0028, and RFC-0030 are
+frozen in [Phase 2 contracts](../phase-2-contracts.md) and ADR D40–D45.
 
 All RFCs use the All-Plugin Runtime composition model (RFC-0008):
 replaceable product capabilities are provided by built-in core plugins or

@@ -85,6 +85,18 @@ definition are recorded in [Architecture decisions](architecture-decisions.md).
 | RFC-0029 | Capability discovery and runtime composition | Baseline | Kernel service registry, plugin/service contracts and runtime composition exist; `ailh-capability` capability contracts, discovery/resolution queries and composition plans remain |
 | RFC-0030 | Production runtime isolation and security boundaries | Baseline | Security manager, execution isolation/quota plans, sandbox policy, protected plugin trust, redaction exist; `ailh-isolation` isolation levels, tenant isolation, OS sandbox/container/VM providers and incident containment remain |
 
+## Phase 2 contract design (R6 — design complete)
+
+R6 freezes the Phase 2 interfaces and ADRs before implementation: RFC-0009 Run
+Manager state/events/API replacing the baseline Run registry state; RFC-0010
+Session/Workspace/Task/Artifact ownership including independent
+`ailh-workspace`/`ailh-task` and Artifact staying in `ailh-content`; RFC-0006/
+0007 model gateway/runtime/context under service/event/effect contracts;
+RFC-0012/0030 execution backend vs isolation provider boundaries; RFC-0015/0028
+persistence vs recovery boundaries; and RFC-0021/0022 workflow/tool/skill
+adaptation. See [Phase 2 contracts](phase-2-contracts.md) and ADRs D40–D45.
+Implementation tasks remain tracked in M37–M48.
+
 ## Remaining milestones
 
 ### M36 — Core runtime contract convergence (refactored)

@@ -72,6 +72,12 @@ Git commit ID from `git describe --tags --always --dirty`.
 - `ailh*.asd`: ASDF system definitions.
 - `AGENTS.md`: engineering constraints for contributors and coding agents.
 
+Phase 2 service/event/effect and domain contracts are frozen in
+[Phase 2 contracts](phase-2-contracts.md) and ADR D40–D45 in
+[Architecture decisions](architecture-decisions.md); use them for Run Manager,
+domain, gateway/runtime/context, execution/isolation, persistence/recovery, and
+workflow/tool/skill work.
+
 Before modifying code, identify the public entry or package, ASDF dependency
 and component order, existing implementation and adjacent modules, covering
 test files/suites, and affected user documentation or protocol contracts. Trace

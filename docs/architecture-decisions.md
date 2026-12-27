@@ -424,3 +424,113 @@ consumes the composed runtime plugin tree. CLI, control, ACP/SDK, and Emacs
 adapters consume the new Composition/Plugin/Service contracts, inspect
 surfaces expose composition/plan/lock manifests, and example profiles use the
 canonical `:version`/`:configuration`/`:bundles`/`:plugins` format.
+
+## D40 — Make the Run Manager the sole owner of Run lifecycle state
+
+RFC-0009 replaces the baseline `agent-run-state`/`src/agent/lifecycle/registry.lisp`
+Run state with a versioned `:run-manager` service contract in
+`ailh-agent-protocol`, implemented by `ailh-agent-runtime` and provided by the
+`:core/run-manager` plugin. `:agent-registry` owns immutable Agent definitions
+and `:agent-loop` is the replaceable execution strategy; the legacy
+`:agent-manager` contract is retired. Run states are
+`created → queued → starting → running ↔ waiting → finalizing` with terminal
+`completed`, `failed`, `cancelled`, and `timed-out`; terminal Runs are
+immutable, cancellation/timeout propagate through cancellation tokens and child
+Scopes, and every transition is validated, observable through registered Run
+events, and persisted through the event store/outbox when persistence is
+configured. Limits are resolved from Agent/Profile/policy with the most
+restrictive value winning.
+
+This separates Agent definitions, Run execution, and orchestration policy;
+alternatives of keeping Run state in an Agent registry or exposing mutable Run
+records across services were rejected because they duplicate lifecycle authority
+and make cancellation/recovery inconsistent. Contract details are frozen in
+[Phase 2 contracts](phase-2-contracts.md).
+
+## D41 — Keep Session, Workspace, Task, and Artifact as independent L2 domains
+
+RFC-0010 freezes four independent domain modules with stable-ID links and
+explicit lifecycles. `ailh-session` owns interactions/session projections,
+new `ailh-workspace` owns workspace identity/ownership/resources/lifecycle,
+new `ailh-task` owns work units/dependencies/completion criteria, and
+`ailh-content` owns Artifact identity/metadata/versioning/provenance over the
+content/attachment stores. No new `ailh-artifact` module is introduced.
+`ailh-orchestration` and `ailh-workflow` consume `ailh-task`; `ailh-task` sits
+below scheduling and never constructs Runs. Domain entities use opaque
+Run/Task/Workspace/Session IDs for cross-entity links and never import
+agent/LLM/tool/orchestration/workflow implementations. Workspace file/process
+access is effect-mediated through workspace/execution providers, not direct
+filesystem I/O in the domain module. Closing/archiving/deleting one entity does
+not implicitly delete associated entities; retention policies are explicit.
+
+## D42 — Put model gateway, agent runtime, and context behind service/effect contracts
+
+RFC-0006/0007 contracts are provider-neutral and effect-mediated. `ailh-llm`
+owns message IR, model request/response/stream, capability negotiation,
+gateway/routing/middleware and provider-registry protocols; concrete provider
+payloads/credentials stay in `ailh-llm-providers` plugins. `ailh-agent-runtime`
+consumes `:model-gateway`, `:context-controller`, `:tool-executor`,
+`:security-manager`, and persistence/event contracts through service handles.
+Agent Runtime never calls providers directly: model calls are `:model/complete`
+or `:model/stream-open` Effects handled by `:core/model-gateway`, and tool calls
+are `:tool/execute` Effects handled by `:core/tool-executor`. Context is an
+explicit bounded `context-snapshot` with provenance and untrusted-data markers,
+assembled by `ailh-context`/`ailh-context-bridge` under `:context-budgets`,
+`:context-compaction`, and `:context-spill` contracts; it is not arbitrary
+context-key DI or a persistent domain entity. Cancellation/deadlines propagate
+through Run/Scope tokens and Effect context; recovery persists snapshots without
+replaying model/tool side effects.
+
+## D43 — Separate execution backend selection from isolation enforcement
+
+RFC-0012/0030 split responsibilities: `ailh-security` makes authorization and
+policy decisions; `ailh-isolation` defines isolation levels 0–4, profiles, and
+provider contracts and verifies external enforcement; `ailh-execution-core`
+defines execution request/result/session/profile/state-machine and the
+`:execution-service`/backend registry contracts; `ailh-execution-adapters`
+implement concrete backends and never evaluate authorization or import
+`ailh-tools`. Execution Service accepts only `:execution/submit` Effects,
+authorizes through Security Manager, selects a backend whose certified
+isolation capability is at least the profile requirement, opens an isolation
+session through a registered provider, and never downgrades isolation. Remote
+worker placement is orthogonal to isolation level: a remote backend must still
+meet the required enforced level. Missing or unverified enforcement fails
+closed; unknown external outcomes become `:indeterminate` and are never
+auto-retried.
+
+## D44 — Separate durable persistence from recovery decisions
+
+RFC-0015/0028 define `ailh-persistence` as the durable substrate (repositories,
+append-only event store, transactional outbox/inbox, idempotency records,
+runtime epoch/lease fencing, checkpoint payload store, definition snapshots,
+migrations) and `ailh-recovery` as semantic checkpoint/undo/recovery
+orchestration (checkpoint selection/validation/restore, undo/compensation
+records, recovery plans/attempts, reconciliation decisions, resumption policy).
+Persistence never imports recovery or domain implementations; recovery depends
+on persistence/security/domain public protocols and may not import
+`ailh-image`, `ailh-operations`, or `ailh-change`. Kernel event dispatch is
+process-local and best-effort; durable domain events commit with aggregate state
+through the outbox and may be dispatched afterward. Recovery revalidates
+current authorization/policy, does not restore revoked credentials or outdated
+permissions, treats uncertain external effects conservatively, and reports
+partial recovery explicitly.
+
+## D45 — Adapt workflow, tools, and skills through activity/effect contracts
+
+RFC-0021/0022 keep workflow, tool, and skill ownership separate.
+`ailh-workflow` owns durable definitions/instances/steps/activities, timers,
+signals, approvals, retries, compensation, and workflow recovery; it consumes
+`ailh-task`, persistence/security/recovery protocols and dispatches Agent/Tool/
+Execution work as `:workflow/activity-dispatch` Effects handled by registered
+activity handlers, with stable logical idempotency keys and persisted step
+results before downstream scheduling. `ailh-tools` separates tool definitions
+from provider bindings; every invocation goes through `:tool/execute` Effects
+and `:tool-executor` with authorization/approval/bounds/audit, while built-ins
+and MCP/LSP integrations are providers registered through Scope ownership.
+`ailh-skills` owns skill definitions/catalog/selection/loading as bounded
+reference guidance injected into context with provenance; skills never execute
+code or grant permission, and capability bundles/marketplace metadata attach
+through identity/governance/content/persistence contracts without a parallel
+registry. Workflow recovery remains at-least-once plus idempotency,
+reconciliation, explicit indeterminate outcomes, and compensation; exactly-once
+external side effects are not assumed.

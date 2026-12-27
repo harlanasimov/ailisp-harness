@@ -17,6 +17,7 @@ Related documents:
 - [Generated Contract and Event Matrix](contract-matrix.md)
 - [Orchestration Export and Module Map](orchestration-export-map.md)
 - [Future RFC Module Map](future-module-map.md)
+- [Phase 2 contracts](phase-2-contracts.md)
 - [Developer Guide](developer-guide.md)
 
 ## 1. Event contracts
@@ -82,6 +83,9 @@ Related documents:
 5. **Validation at boundaries.** Event, definition, configuration, stream, and
    tool payloads are validated before execution or persistence; untrusted input
    is never evaluated.
+6. **Phase 2 contracts.** Run Manager, domain-module split, model/context,
+   execution/isolation, persistence/recovery, and workflow/tool/skill contracts
+   are frozen in [Phase 2 contracts](phase-2-contracts.md) and ADR D40–D45.
 
 ## 6. Verification
 
