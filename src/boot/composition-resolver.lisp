@@ -454,18 +454,6 @@
 (defun %coerce-composition-profile (manager value)
   (cond
     ((profile-p value) value)
-    ((typep value 'bootstrap-profile)
-     (let* ((effective (bootstrap-profile-effective value))
-            (plugins (let ((rows (getf effective :plugins)))
-                       (if (listp rows) rows '()))))
-       (make-profile
-        :id (or (bootstrap-profile-name value) :profile)
-        :name (format nil "~(~A~)" (bootstrap-profile-name value))
-        :version +bundle-default-version+
-        :configuration effective
-        :plugins plugins
-        :source (and (bootstrap-profile-path value)
-                     (namestring (bootstrap-profile-path value))))))
     ((and value (symbolp value))
      (or (find-profile manager value)
          (error 'unknown-profile
@@ -611,9 +599,18 @@
            :sources (getf reference :sources)
            :configuration (getf reference :configuration)))
         (dolist (entry (getf profile-data :plugins))
-          (let ((constraints (%reference-constraint-plist entry)))
+          (let ((constraints (%reference-constraint-plist entry))
+                (row-id (getf entry :id))
+                (plugin-id (getf entry :plugin)))
+            ;; A replacing row (for example a runtime-selected provider variant)
+            ;; supersedes any bundle-selected plugin occupying the same row id.
+            (when (and (getf entry :replace)
+                       row-id
+                       (not (eq row-id plugin-id))
+                       (gethash row-id selection))
+              (remhash row-id selection))
             (%add-plugin-selection
-             selection (getf entry :plugin)
+             selection plugin-id
              :required (getf entry :required)
              :constraints (when constraints (list constraints))
              :sources (list (list :profile profile-id))
@@ -769,6 +766,7 @@
                                         :lock-manifest lock-manifest
                                         :plan nil
                                         :state :resolved
+                                        :schema (composition-manager-schema manager)
                                         :source (getf profile-data :source))))
                   (let ((plan
                           (make-instance 'composition-plan

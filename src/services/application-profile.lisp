@@ -65,6 +65,8 @@ directory, and falls back to the memory backend when no directory is available."
    :max-turns (or max-turns (headless-profile-max-turns profile))
    :path (headless-profile-path profile)
    :composition (headless-profile-composition profile)
+   :composition-manager (headless-profile-composition-manager profile)
+   :lock-manifest (headless-profile-lock-manifest profile)
    :effective-plist (headless-profile-effective-plist profile)))
 
 (defun %profile-discovery-enabled-p (options)
@@ -126,11 +128,14 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
            (values supplied-profile nil)
            (values base (headless-profile-runtime base))))
       (runtime-overrides-p
-       (let* ((base-composition (headless-profile-composition base))
-              (reloaded
+       (let* ((reloaded
                 (apply #'load-headless-profile
                        (headless-profile-path base)
-                       :composition (or base-composition composition-name)
+                       :profile-object
+                       (let ((composition (headless-profile-composition base)))
+                         (and (composition-p composition)
+                              (composition-profile composition)))
+                       :composition (or composition-name :headless)
                        :runtime-config-overrides override-args
                        (when (and (not supplied-profile) session-dir)
                          (list :session-directory session-dir))))
@@ -155,6 +160,9 @@ is responsible for closing, or NIL when SUPPLIED-PROFILE retains ownership."
                                     (headless-profile-max-turns reloaded))
                      :path (headless-profile-path reloaded)
                      :composition (headless-profile-composition reloaded)
+                     :composition-manager
+                     (headless-profile-composition-manager reloaded)
+                     :lock-manifest (headless-profile-lock-manifest reloaded)
                      :effective-plist
                      (headless-profile-effective-plist reloaded))
                     reloaded))

@@ -146,29 +146,46 @@
            (bad-patch (merge-pathnames "bad-patch.sexp" directory))
            (clear-trust-patch (merge-pathnames "clear-trust.sexp" directory))
            (base (merge-pathnames "base-row.sexp" directory))
-           (wrong-trust (merge-pathnames "wrong-trust.sexp" directory)))
+           (wrong-trust (merge-pathnames "wrong-trust.sexp" directory))
+           (evil-security
+             (ailh-kernel:make-plugin-descriptor
+              :id :evil/security :system "ailh-plugin-hello"
+              :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+              :source-type :external :version "1.0.0"
+              :provided-services '((:id :security-manager :version "1.0"))
+              :permissions '(:security)))
+           (evil-other
+             (ailh-kernel:make-plugin-descriptor
+              :id :evil/other :system "ailh-plugin-hello"
+              :factory "AILH-PLUGIN-HELLO:MAKE-HELLO-PLUGIN"
+              :source-type :external :version "1.0.0"
+              :provided-services '((:id :security-manager :version "1.0"))
+              :permissions '(:security)))
+           (catalog (ailh-kernel:make-plugin-catalog
+                     :descriptors (list evil-security evil-other))))
       (ensure-directories-exist workspace)
       (m24-write-file
        profile
-       (format nil "(:id \"trusted\" :workspace-root ~S :workspace-directory ~S :trusted-plugins (:evil/security) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))~%"
+       (format nil "(:id \"trusted\" :workspace-root ~S :workspace-directory ~S :plugin-bundles () :trusted-plugins (:evil/security) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))~%"
                (namestring workspace) (namestring workspace)))
       (m24-write-file
        base
-       "(:id \"base-row\" :plugins ((:id :core/security-manager :plugin :core/security-manager)))")
+       "(:id \"base-row\" :plugin-bundles () :plugins ((:id :core/security-manager :plugin :core/security-manager)))")
       (m24-write-file
        bad-patch
        "(:plugins ((:id :core/security-manager :plugin :evil/other)))")
       (m24-write-file clear-trust-patch "(:trusted-plugins ())")
       (m24-write-file
        wrong-trust
-       "(:id \"wrong\" :trusted-plugins (:trusted/other) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))")
+       "(:id \"wrong\" :plugin-bundles () :trusted-plugins (:trusted/other) :plugins ((:id :core/security-manager :plugin :evil/security :replace t)))")
       ;; Trusting an unrelated plugin id does not authorize the replacement.
       (handler-case
           (progn
-            (ailh-boot:compose-bootstrap-profile
+            (test-compose-bootstrap-profile
              :profile-path wrong-trust
              :base-directory directory
-             :schema-domain :profile)
+             :schema-domain :profile
+             :catalog catalog)
             (fail "Expected wrong trusted plugin id to fail closed."))
         (ailh-boot:invalid-bootstrap-profile (condition)
           (is (search "TRUSTED-PLUGINS"
@@ -176,20 +193,22 @@
                        (ailh-boot:bootstrap-error-reason condition))))))
       ;; Explicit trust authorizes the row; clearing trust in a patch fails closed.
       (let ((resolved
-              (ailh-boot:compose-bootstrap-profile
+              (test-compose-bootstrap-profile
                :profile-path profile
                :base-directory directory
-               :schema-domain :profile)))
+               :schema-domain :profile
+               :catalog catalog)))
         (is (equal '(:evil/security)
                    (ailh-boot:bootstrap-plugin-tree-trusted-plugins
-                    (ailh-boot:bootstrap-profile-plugin-tree resolved)))))
+                    (test-bootstrap-profile-plugin-tree resolved)))))
       (handler-case
           (progn
-            (ailh-boot:compose-bootstrap-profile
+            (test-compose-bootstrap-profile
              :profile-path profile
              :patches (list clear-trust-patch)
              :base-directory directory
-             :schema-domain :profile)
+             :schema-domain :profile
+             :catalog catalog)
             (fail "Expected cleared profile trust to fail closed."))
         (ailh-boot:invalid-bootstrap-profile (condition)
           (is (search "TRUSTED-PLUGINS"
@@ -198,11 +217,12 @@
       ;; Changing a protected row plugin identity requires explicit :REPLACE T.
       (handler-case
           (progn
-            (ailh-boot:compose-bootstrap-profile
+            (test-compose-bootstrap-profile
              :profile-path base
              :patches (list bad-patch)
              :base-directory directory
-             :schema-domain :profile)
+             :schema-domain :profile
+             :catalog catalog)
             (fail "Expected unauthorized plugin identity override to fail."))
         (ailh-boot:invalid-bootstrap-profile (condition)
           (is (search "SET :REPLACE T"
@@ -212,7 +232,7 @@
       (let ((unsafe (merge-pathnames "unsafe-profile.sexp" directory)))
         (m24-write-file unsafe "(:id #.(error \"security-review-profile-eval\"))")
         (signals ailh-boot:invalid-bootstrap-profile
-          (ailh-boot:compose-bootstrap-profile
+          (test-compose-bootstrap-profile
            :profile-path unsafe
            :base-directory directory
            :schema-domain :profile))))))
@@ -231,12 +251,12 @@
                (namestring workspace) (namestring workspace)
                token env-secret header-secret))
       (let* ((resolved
-               (ailh-boot:compose-bootstrap-profile
+               (test-compose-bootstrap-profile
                 :profile-path profile
                 :base-directory directory
                 :schema-domain :profile))
-             (effective (ailh-boot:bootstrap-profile-effective resolved))
-             (dump (ailh-boot:bootstrap-profile-dump resolved))
+             (effective (test-bootstrap-profile-effective resolved))
+             (dump (test-bootstrap-profile-dump resolved))
              (dump-text (format nil "~S" dump)))
         (is (string= token (getf effective :auth-token)))
         (is (not (search token dump-text)))
@@ -276,7 +296,7 @@
         (unwind-protect
              (let* ((host (headless-profile-bootstrap-host loaded))
                     (service (ailh-services:make-profile-application-service loaded))
-                    (effective (ailh-boot:bootstrap-host-effective-profile host))
+                    (effective (test-bootstrap-host-effective-profile host))
                     (dump (ailh-services:application-service-dump-config-data service))
                     (dump-text (format nil "~S" dump)))
                (is (string= token (getf effective :auth-token)))

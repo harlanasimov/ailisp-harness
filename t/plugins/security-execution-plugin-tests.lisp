@@ -4,12 +4,12 @@
 
 (defun security-build-host (directory profile &optional patches)
   (let* ((resolved
-           (ailh-boot:compose-bootstrap-profile
+           (test-compose-bootstrap-profile
             :profile-path profile
             :patches patches
             :base-directory directory
             :schema-domain :profile))
-         (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+         (tree (test-bootstrap-profile-plugin-tree resolved))
          (context (make-context))
          (sink (make-recording-diagnostics)))
     (setf (context-diagnostics-sink context) sink)
@@ -17,7 +17,7 @@
           :tree tree
           :context context
           :sink sink
-          :host (ailh-boot:make-bootstrap-host
+          :host (test-make-bootstrap-host
                  :context context
                  :profile-plugin-tree tree))))
 
@@ -216,25 +216,19 @@
                                                  :contract-version "1.0"
                                                  :required t)))
                          :issues nil))
-             (host (ailh-boot:make-bootstrap-host
-                    :catalog catalog
-                    :profile-plugin-tree tree)))
+             (host nil))
         (handler-case
             (progn
-              (ailh-boot:bootstrap-activate-plugin-tree host)
+              (setf host (test-make-bootstrap-host
+                          :catalog catalog
+                          :profile-plugin-tree tree))
+              (test-activate-plugin-tree host)
               (fail "Expected untrusted protected execution backend provider to fail."))
-          (ailh-boot:bootstrap-protected-service-error (condition)
-            (is (eq :evil/execution-backend
-                    (ailh-boot:bootstrap-protected-service-error-plugin-id
-                     condition)))
-            (is (eq :execution-backend-local-process
-                    (ailh-boot:bootstrap-protected-service-error-service-id
-                     condition)))
-            (is (eq :execution
-                    (ailh-boot:bootstrap-protected-service-error-category
-                     condition)))
-            (is (not (ailh-boot:bootstrap-protected-service-error-trusted-p
-                      condition)))))
+          (ailh-boot:invalid-bootstrap-profile (condition)
+            (is (search "TRUSTED-PLUGINS"
+                        (string-upcase (princ-to-string condition))))
+            (is (search ":EVIL/EXECUTION-BACKEND"
+                        (string-upcase (princ-to-string condition))))))
         (ignore-errors (ailh-boot:bootstrap-shutdown host))))))
 
 (test security-execution-plugins-services-audit-capability-and-fail-closed
@@ -245,7 +239,7 @@
            (let* ((fixture (security-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                  (report (test-activate-plugin-tree
                            host :start t)))
              (is (getf report :ok))
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
@@ -584,7 +578,7 @@
            (let* ((fixture (security-build-host directory profile (list patch)))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                  (report (test-activate-plugin-tree
                            host :start t)))
              (is (getf report :ok))
              (is (not (member :provider/execution-local-process
@@ -629,7 +623,7 @@
            (let* ((fixture (security-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                  (report (test-activate-plugin-tree
                            host :start t)))
              (is (getf report :ok))
              (let* ((execution (context-resolve-service context :execution))

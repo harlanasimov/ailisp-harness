@@ -59,7 +59,7 @@
   :implementation-systems nil :provider-plugin :core/tool-registry :required-services nil
   :optional-services nil :consumer-systems
   ("ailh-agent" "ailh-builtins" "ailh-control" "ailh-execution-adapters"
-   "ailh-integrations" "ailh-orchestration" "ailh-orchestration-runtime" "ailh-runtime"
+   "ailh-integrations" "ailh-orchestration" "ailh-orchestration-runtime" "ailh-services"
    "ailh-skills")
   :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
@@ -71,7 +71,7 @@
   (:tool-registry :security-manager :security-pipeline :execution-service)
   :optional-services (:tool-approval-provider :question-provider) :consumer-systems
   ("ailh-agent" "ailh-builtins" "ailh-control" "ailh-integrations" "ailh-orchestration"
-   "ailh-orchestration-runtime" "ailh-runtime" "ailh-skills")
+   "ailh-orchestration-runtime" "ailh-services" "ailh-skills")
   :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes
@@ -96,7 +96,7 @@
   :category nil :owner-system "ailh-builtins" :interface-system "ailh-builtins"
   :implementation-systems nil :provider-plugin :core/builtin-tools :required-services
   (:tool-registry :tool-executor :content-store :attachment-store) :optional-services
-  (:execution) :consumer-systems ("ailh-runtime") :composition-systems nil :events
+  (:execution) :consumer-systems ("ailh-services") :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes
   "First-party built-in tool bundle service; requires tool registry/executor and content/attachment store services; definitions are contributed as scoped :TOOL entries and handlers/permissions register through the guarded executor.")
@@ -104,7 +104,7 @@
   nil :owner-system "ailh-integrations" :interface-system "ailh-integrations"
   :implementation-systems nil :provider-plugin :core/mcp :required-services
   (:tool-registry :tool-executor) :optional-services (:prompt-registry) :consumer-systems
-  ("ailh-runtime") :composition-systems nil :events
+  ("ailh-services") :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes
   "MCP server manager integration service preserving allow/deny filters, guarded tool installation, prompt instructions, failure isolation, and cleanup.")
@@ -112,7 +112,7 @@
   nil :owner-system "ailh-integrations" :interface-system "ailh-integrations"
   :implementation-systems nil :provider-plugin :core/lsp :required-services
   (:tool-registry :tool-executor) :optional-services nil :consumer-systems
-  ("ailh-runtime") :composition-systems nil :events
+  ("ailh-services") :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes
   "LSP server manager integration service preserving navigation/edit tools, workspace boundaries, approval requirements, and cleanup.")
@@ -121,7 +121,7 @@
   :implementation-systems ("ailh-llm-providers") :provider-plugin :core/model-gateway
   :required-services nil :optional-services (:provider-registry) :consumer-systems
   ("ailh-agent" "ailh-agent-codec" "ailh-agent-lifecycle" "ailh-content" "ailh-context"
-   "ailh-context-bridge" "ailh-control" "ailh-orchestration" "ailh-runtime"
+   "ailh-context-bridge" "ailh-control" "ailh-orchestration" "ailh-services"
    "ailh-session" "ailh-skills" "ailh-workflow")
   :composition-systems ("ailh-services") :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
@@ -131,7 +131,7 @@
   :category nil :owner-system "ailh-llm" :interface-system "ailh-llm"
   :implementation-systems nil :provider-plugin :core/model-gateway :required-services nil
   :optional-services nil :consumer-systems
-  ("ailh-application" "ailh-llm-providers" "ailh-orchestration" "ailh-runtime")
+  ("ailh-application" "ailh-llm-providers" "ailh-orchestration" "ailh-services")
   :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes
@@ -148,14 +148,14 @@
   :category nil :owner-system "ailh-agent-lifecycle" :interface-system
   "ailh-agent-lifecycle" :implementation-systems nil :provider-plugin
   :core/agent-registry :required-services nil :optional-services nil :consumer-systems
-  ("ailh-runtime") :composition-systems nil :events
+  ("ailh-services") :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes
   "Agent definition/instance/run registry core plugin contract; shared by the :core/agent-manager lifecycle plugin.")
  (:id :agent-loop :contract-version "1.0" :status :active :kind :core-service :category
   nil :owner-system "ailh-agent" :interface-system "ailh-agent" :implementation-systems
   nil :provider-plugin :core/agent-loop :required-services nil :optional-services nil
-  :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration" "ailh-runtime")
+  :consumer-systems ("ailh-agent-lifecycle" "ailh-orchestration" "ailh-services")
   :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes
@@ -165,7 +165,7 @@
   "ailh-agent-lifecycle" :implementation-systems nil :provider-plugin :core/agent-manager
   :required-services
   (:agent-registry :agent-loop :model-gateway :tool-registry :tool-executor)
-  :optional-services (:persistence-service) :consumer-systems ("ailh-runtime")
+  :optional-services (:persistence-service) :consumer-systems ("ailh-services")
   :composition-systems nil :events
   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
   :protected nil :permissions nil :notes

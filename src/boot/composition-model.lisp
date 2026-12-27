@@ -543,6 +543,8 @@
                                :accessor composition-manager-active-execution-protector)
    (schema-domain :initarg :schema-domain :initform nil
                   :reader composition-manager-schema-domain)
+   (schema :initarg :schema :initform nil
+           :reader composition-manager-schema)
    (lock :initform (make-lock :name "composition-manager")
          :reader %composition-manager-lock))
   (:documentation "Composition Manager resolving Profiles and Bundles into deterministic validated plans, lock manifests, activations, and profile switches."))
@@ -566,7 +568,7 @@
     (&key (bundles nil) (profiles nil) catalog
           (core-catalog (default-core-plugin-catalog))
           host plugin-defaults environment overrides governance
-          approval-hook active-execution-protector schema-domain
+          approval-hook active-execution-protector schema-domain schema
           (seed-core-bundles t))
   "Create a COMPOSITION-MANAGER with optional preloaded bundles and profiles."
   (check-type core-catalog core-plugin-catalog)
@@ -593,7 +595,8 @@
                            governance "Composition manager :governance")
                           :approval-hook approval-hook
                           :active-execution-protector active-execution-protector
-                          :schema-domain schema-domain)))
+                          :schema-domain schema-domain
+                          :schema schema)))
     (when seed-core-bundles
       (%seed-core-bundles bundle-registry core-catalog))
     (dolist (bundle bundles)
@@ -860,7 +863,9 @@
    (state-history :initform '(:declared)
                   :accessor %composition-state-history)
    (source :initarg :source :initform nil
-           :reader composition-source))
+           :reader composition-source)
+   (schema :initarg :schema :initform nil
+           :reader composition-schema))
   (:documentation "Resolved composition of a Profile and its Bundles with configuration layers, deterministic plan, and lock manifest."))
 
 (defun composition-p (value)
@@ -882,6 +887,30 @@
 (defun composition-plugin-tree (composition)
   (check-type composition composition)
   (copy-tree (%composition-plugin-tree composition)))
+
+(defmethod kernel-configuration-p ((composition composition))
+  (declare (ignore composition))
+  t)
+
+(defmethod kernel-configuration-dump ((composition composition))
+  (list :schema (or (composition-schema composition)
+                    (list :schema-version 1))
+        :layers
+        (mapcar (lambda (layer)
+                  (list :name (if (typep layer 'composition-configuration-layer)
+                                  (composition-layer-kind layer)
+                                  (config-layer-name layer))
+                        :priority (config-layer-priority layer)
+                        :source (config-layer-source layer)
+                        :values (copy-tree (config-layer-values layer))))
+                (composition-configuration-layers composition))
+        :effective (composition-configuration composition)
+        :plugin-tree (composition-plugin-tree composition)
+        :composition (composition-id composition)
+        :composition-state (composition-state composition)
+        :lock-manifest (and (composition-lock-manifest composition)
+                            (composition-lock-manifest-to-plist
+                             (composition-lock-manifest composition)))))
 
 (defun composition-configuration (composition)
   (check-type composition composition)

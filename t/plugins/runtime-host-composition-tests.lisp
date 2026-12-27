@@ -134,9 +134,9 @@
                        (host-composition-service services :model-gateway)))
                (is (eq (runtime-agent-manager runtime)
                        (host-composition-service services :agent-manager)))
-               (is (eq (ailh-runtime:runtime-skill-registry runtime)
+               (is (eq (ailh-services:runtime-skill-registry runtime)
                        (host-composition-service services :skill-registry)))
-               (is (eq (ailh-runtime:runtime-workflow-registry runtime)
+               (is (eq (ailh-services:runtime-workflow-registry runtime)
                        (host-composition-service services :workflow-registry)))
                (is (eq (runtime-subagent-manager runtime)
                        (host-composition-service services :subagent-manager)))
@@ -192,13 +192,13 @@
                    (is (member tool-id tools :test #'eq)))
                  (is (member :demo
                              (ailh-skills:skill-registry-ids
-                              (ailh-runtime:runtime-skill-registry runtime))
+                              (ailh-services:runtime-skill-registry runtime))
                              :test #'eq))
                  (is (member :demo-workflow
                              (ailh-workflow:workflow-registry-ids
-                              (ailh-runtime:runtime-workflow-registry runtime))
+                              (ailh-services:runtime-workflow-registry runtime))
                              :test #'eq)))
-               (let* ((host-tree (ailh-boot:bootstrap-host-profile-plugin-tree host))
+               (let* ((host-tree (test-bootstrap-host-profile-plugin-tree host))
                       (rows (ailh-boot:bootstrap-plugin-tree-rows host-tree))
                       (content-row (find :provider/content-memory rows
                                          :key (lambda (row) (getf row :id))
@@ -323,27 +323,27 @@
        :value :not-a-prompt-registry
        :contract-version "1.0")
       (handler-case
-          (ailh-runtime:make-runtime
+          (ailh-services:make-runtime
            :context (make-context)
            :config config
            :service-registry wrong-registry)
-        (ailh-runtime:invalid-runtime-config (caught)
+        (ailh-services:invalid-runtime-config (caught)
           (setf condition caught)))
       (is (not (null condition)))
       (is (search ":PROMPT-REGISTRY"
                   (string-upcase
-                   (ailh-runtime:runtime-error-reason condition))))
+                   (ailh-services:runtime-error-reason condition))))
       (handler-case
           (progn
-            (ailh-runtime:make-runtime
+            (ailh-services:make-runtime
              :context (make-context)
              :config config
              :service-registry empty-registry)
             (is nil "Expected missing core services to fail closed."))
-        (ailh-runtime:invalid-runtime-config (caught)
+        (ailh-services:invalid-runtime-config (caught)
           (is (search ":PROMPT-REGISTRY"
                       (string-upcase
-                       (ailh-runtime:runtime-error-reason caught)))))))))
+                       (ailh-services:runtime-error-reason caught)))))))))
 
 (test runtime-assembly-requires-service-registry
   (m24-with-temp-dir (directory)
@@ -359,11 +359,11 @@
              :attachment-directory nil))
       (handler-case
           (progn
-            (ailh-runtime:make-runtime
+            (ailh-services:make-runtime
              :context (make-context)
              :config config)
             (is nil "Expected MAKE-RUNTIME without :service-registry to fail closed."))
-        (ailh-runtime:invalid-runtime-config (caught)
+        (ailh-services:invalid-runtime-config (caught)
           (is (search "SERVICE-REGISTRY"
                       (string-upcase
-                       (ailh-runtime:runtime-error-reason caught)))))))))
+                       (ailh-services:runtime-error-reason caught)))))))))

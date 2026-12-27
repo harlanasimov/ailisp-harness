@@ -86,9 +86,15 @@ Create `profile-deepseek.sexp` (never put API keys in a profile):
 
 ```lisp
 (:id "local"
- :session-directory "/tmp/ailisp-harness-sessions/"
- :plugin-bundles (:core-base :core-orchestration)
- :start-plugins t
+ :version "1.0.0"
+ :configuration
+ (:session-directory "/tmp/ailisp-harness-sessions/"
+  :start-plugins t
+  :provider-id :deepseek
+  :model "deepseek-chat"
+  :system-prompt "You are a concise assistant."
+  :max-turns 24)
+ :bundles (:core-base :core-orchestration)
  :plugins
  ((:id :core/builtin-tools
    :plugin :core/builtin-tools
@@ -97,11 +103,7 @@ Create `profile-deepseek.sexp` (never put API keys in a profile):
    :plugin :provider/deepseek
    :config (:provider-id :deepseek
             :model "deepseek-chat"
-            :credential-env "DEEPSEEK_API_KEY")))
- :provider-id :deepseek
- :model "deepseek-chat"
- :system-prompt "You are a concise assistant."
- :max-turns 24)
+            :credential-env "DEEPSEEK_API_KEY"))))
 ```
 
 Run a one-shot prompt or interactive chat:
@@ -130,8 +132,8 @@ catalog-only output and `--refresh` requires a successful remote query.
 
 For an OpenAI-compatible endpoint, use a `:provider/openai-compatible` plugin row
 with `:base-url`/`:endpoint` and the `OPENAI_API_KEY` credential environment
-variable. Profiles compose capabilities only through `:plugin-bundles` and
-`:plugins` rows; flat composition fields are not part of the profile schema.
+variable. Profiles compose capabilities through canonical `:configuration`, `:bundles`, and
+`:plugins` sections; flat runtime capability fields are not part of the profile schema.
 See the [User guide](docs/user-guide.md) and
 [Configuration](docs/configuration.md) for the full CLI and profile reference.
 Build a standalone executable with:
@@ -300,9 +302,9 @@ skip conditions, options, and outputs.
   boundary; see [User guide](docs/user-guide.md).
 - Control services: `serve` (stdio control), `serve socket`, `serve acp`,
   `serve sdk`; connect over loopback with `remote ...` when needed. CLI
-  `inspect plugin-tree|plugin-composition|service-providers|waiting-reasons|effective-config|health`
+  `inspect plugin-tree|plugin-composition|composition|lock-manifest|service-providers|waiting-reasons|effective-config|health`
   and `diagnostics` expose bootstrap-host composition and health; profiles use
-  `:plugin-bundles`/`:plugins` rows such as
+  `:configuration`/`:bundles`/`:plugins` sections such as
   `examples/profiles/profile.sexp.example`. Durable sessions record their
   effective plugin composition (plugin IDs/versions/service providers/contract
   versions) in `:plugin-composition` metadata; replay/fork/export/import
@@ -448,8 +450,8 @@ ailisp-harness/
   single-user loopback token protocol without TLS or multi-user authorization;
   OTLP export is synchronous HTTP JSON. Cross-session memory and other future
   RFC domains are not implemented (see [Roadmap](docs/roadmap.md)).
-- Profiles are trusted operator files using `:plugin-bundles`/`:plugins` rows
-  and credential references only. Live acceptance is opt-in and requires user
+- Profiles are trusted operator files using `:configuration`/`:bundles`/`:plugins`
+  sections and credential references only. Live acceptance is opt-in and requires user
   credentials and a user-configured market-data MCP; local price estimates are
   not provider invoices.
 

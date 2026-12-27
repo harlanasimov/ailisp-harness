@@ -142,8 +142,9 @@
     (let* ((schema (profile-config-schema)))
       (is (= (config-schema-version) (getf schema :schema-version)))
       (is (member :runtime (getf schema :domains)))
-      (is (not (null (getf schema :profile))))
-      (is (not (null (getf schema :runtime)))))
+      (is (member :profile (getf schema :domains)))
+      (is (not (null (getf schema :configurations))))
+      (is (not (null (getf schema :profile-bundles)))))
     (let ((runtime-schema (runtime-config-schema)))
       (is (find :workspace-root (getf runtime-schema :top-level)
                 :key (lambda (entry) (getf entry :key))))
@@ -156,15 +157,15 @@
     (signals invalid-management-profile
       (validate-profile-plist '(:unknown 1)))
     (signals invalid-runtime-config
-      (ailh-runtime:runtime-config-from-profile-plist '(:web (:unknown 1))))
+      (ailh-services:runtime-config-from-profile-plist '(:web (:unknown 1))))
     (signals invalid-runtime-config
-      (ailh-runtime:runtime-config-from-profile-plist '(:web (:max-redirects 99))))
+      (ailh-services:runtime-config-from-profile-plist '(:web (:max-redirects 99))))
     (signals invalid-runtime-config
       (runtime-config-from-profile-plist '(:terminal (:max-sessions 0))))
     (signals invalid-runtime-config
       (runtime-config-from-profile-plist '(:worktrees (:directory "../outside"))))
     (signals invalid-runtime-config
-      (ailh-runtime:runtime-config-from-profile-plist '(:context (:context-window 0))))
+      (ailh-services:runtime-config-from-profile-plist '(:context (:context-window 0))))
     (signals invalid-execution-config (make-terminal-config :max-sessions 0))
     (signals invalid-execution-config (make-terminal-config :default-mode :bogus))
     (signals invalid-execution-config (make-worktree-config :directory "../outside"))

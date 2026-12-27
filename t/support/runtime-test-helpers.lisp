@@ -150,7 +150,7 @@ a context-installed loop or a default loop; pass :AGENT-LOOP NIL to omit it or
 supply a custom loop. MCP/LSP managers are created only when MCP-SERVERS or
 LSP-SERVERS are supplied."
   (check-type context context)
-  (check-type config ailh-runtime:runtime-configuration)
+  (check-type config ailh-services:runtime-configuration)
   (let* ((builtin-tools-p (not (null (member :builtin-tools services :test #'eq))))
          (workspace-instructions-p
            (not (null (member :workspace-instructions services :test #'eq))))
@@ -296,7 +296,7 @@ LSP-SERVERS are supplied."
                   :runtime-id (runtime-config-id config)
                   :persistence-service persistence-service))))
          (skill-layers
-           (let ((layers (ailh-runtime:runtime-plugin-skill-layers config)))
+           (let ((layers (ailh-services:runtime-plugin-skill-layers config)))
              (loop for directory in skill-directories
                    for index from 0
                    for path = (if (pathnamep directory)
@@ -326,7 +326,7 @@ LSP-SERVERS are supplied."
                    (and (typep existing 'ailh-workflow:workflow-registry) existing)))
                (when orchestration-p
                  (ailh-orchestration-runtime-protocol:load-workflow-registry
-                  (append (ailh-runtime:runtime-plugin-workflow-directories config)
+                  (append (ailh-services:runtime-plugin-workflow-directories config)
                           (loop for directory in workflow-directories
                                 for path = (if (pathnamep directory)
                                                (uiop:ensure-directory-pathname directory)
@@ -342,7 +342,7 @@ LSP-SERVERS are supplied."
                  (make-subagent-manager
                   :backend
                   (let ((directory
-                          (ailh-runtime:runtime-config-subagent-session-directory
+                          (ailh-services:runtime-config-subagent-session-directory
                            config)))
                     (if directory
                         (make-file-session-backend :directory directory)
@@ -375,7 +375,7 @@ LSP-SERVERS are supplied."
                                  :prompt-registry prompt-registry
                                  :sampling-handler
                                  (or mcp-sampling-handler
-                                     (ailh-runtime:make-runtime-mcp-sampling-handler
+                                     (ailh-services:make-runtime-mcp-sampling-handler
                                       context
                                       :provider-id mcp-sampling-provider
                                       :model mcp-sampling-model)))))

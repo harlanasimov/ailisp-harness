@@ -422,6 +422,8 @@
    #:control-host-effective-config
    #:control-host-health
    #:control-host-plugin-composition
+   #:control-host-composition
+   #:control-host-lock-manifest
    #:make-control-approval-hook
    #:control-approval-hook
    ;; Human command registry

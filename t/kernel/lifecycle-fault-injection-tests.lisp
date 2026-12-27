@@ -760,7 +760,7 @@
   (let* ((platform (default-native-platform))
          (alpha (make-lifecycle-fault-plugin :alpha))
          (beta (make-lifecycle-fault-plugin :beta :fail-on :start))
-         (host (ailh-boot:make-bootstrap-host))
+         (host (test-make-bootstrap-host))
          (kernel (ailh-boot:bootstrap-host-kernel host)))
     (with-platform (platform)
       (unwind-protect
@@ -802,7 +802,7 @@
                 :beta
                 :fail-on :stop
                 :fail-attempts '(1)))
-         (host (ailh-boot:make-bootstrap-host))
+         (host (test-make-bootstrap-host))
          (kernel (ailh-boot:bootstrap-host-kernel host)))
     (with-platform (platform)
       (unwind-protect

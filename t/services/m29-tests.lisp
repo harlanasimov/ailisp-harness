@@ -189,8 +189,8 @@
       (ailh-boot:bootstrap-shutdown host))))
 
 (test close-service-hosts-shuts-down-owned-hosts
-  (let* ((host (ailh-boot:make-bootstrap-host))
-         (other (ailh-boot:make-bootstrap-host)))
+  (let* ((host (test-make-bootstrap-host))
+         (other (test-make-bootstrap-host)))
     (ailh-boot:bootstrap-register-service host :host/owned :value :value)
     (ailh-boot:bootstrap-start host)
     (is (eq :started (ailh-boot:bootstrap-host-state host)))

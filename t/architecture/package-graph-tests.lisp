@@ -82,13 +82,13 @@
                  "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
     (:application "ailh-application" "ailh-boot" "ailh-control"
                   "ailh-management"
-                  "ailh-protocols" "ailh-runtime" "ailh-services")
+                  "ailh-protocols" "ailh-services")
     (:ui "ailh-cli")
     (:product "ailh-product")))
 
 (defparameter *capability-forbidden-targets*
-  '("ailh-application" "ailh-boot" "ailh-control" "ailh-runtime"
-    "ailh-services" "ailh-protocols" "ailh-management" "ailh-cli"
+  '("ailh-application" "ailh-boot" "ailh-control" "ailh-services"
+    "ailh-protocols" "ailh-management" "ailh-cli"
     "ailh-product"))
 
 (defparameter *concrete-adapter-packages*
@@ -110,7 +110,7 @@
 
 (defun %ui-internal-state-packages ()
   (append (%dependency-layer-packages :capability)
-          (list "ailh-runtime" "ailh-management")))
+          (list "ailh-management")))
 
 (defun %ui-public-facade-packages ()
   '("ailh-services" "ailh-protocols"))
@@ -291,7 +291,7 @@
       (is (member dependency allowed :test #'string=)
           "agent runtime protocol must not depend on ~A" dependency))
     (dolist (forbidden '("ailh-agent" "ailh-llm-providers" "ailh-session"
-                         "ailh-persistence" "ailh-control" "ailh-runtime"
+                         "ailh-persistence" "ailh-control" "ailh-services"
                          "ailh-cli" "ailh-orchestration"))
       (is (not (member forbidden dependencies :test #'string=))
           "agent runtime protocol imports concrete runtime dependency ~A"
@@ -345,7 +345,7 @@
           "content must depend only on shared layers, found ~A" dependency))
     (dolist (forbidden '("ailh-agent" "ailh-agent-protocol" "ailh-session"
                          "ailh-persistence" "ailh-tools" "ailh-context"
-                         "ailh-control" "ailh-runtime" "ailh-orchestration"
+                         "ailh-control" "ailh-services" "ailh-orchestration"
                          "ailh-cli" "ailh-product"))
       (is (not (member forbidden dependencies :test #'string=))
           "content imports concrete domain/application package ~A" forbidden))))
@@ -359,7 +359,7 @@
     (is (member "ailh-execution-core" dependencies :test #'string=))
     (is (not (member "ailh-execution-adapters" dependencies :test #'string=)))
     (is (not (member "ailh-telemetry" dependencies :test #'string=)))
-    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
+    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
                          "ailh-services" "ailh-protocols" "ailh-cli"
                          "ailh-product"))
       (is (not (member forbidden dependencies :test #'string=))
@@ -407,7 +407,7 @@
     (dolist (forbidden '("ailh-execution-core"
                          "ailh-execution-adapters" "ailh-tools" "ailh-agent"
                          "ailh-session" "ailh-persistence" "ailh-orchestration"
-                         "ailh-control" "ailh-runtime" "ailh-cli" "ailh-product"))
+                         "ailh-control" "ailh-services" "ailh-cli" "ailh-product"))
       (is (not (member forbidden dependencies :test #'string=))
           "security imports concrete domain/application package ~A"
           forbidden))))
@@ -428,7 +428,7 @@
                    (search "| `ailh-foundation` | L1 | Retain |"
                            architecture)))
           "active production package ~A has no frozen R0 disposition" package))
-    (dolist (retired '("ailh-runtime" "ailh-agent" "ailh-agent-lifecycle"))
+    (dolist (retired '("ailh-services" "ailh-agent" "ailh-agent-lifecycle"))
       (is (search (format nil "`~A`" retired) architecture)
           "retired/renamed package ~A must remain documented in R0 map"
           retired))))

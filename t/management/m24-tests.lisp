@@ -29,11 +29,11 @@
              (layers (profile-composition-layers composition))
              (effective (profile-composition-effective composition)))
         (is (eq :tui (profile-composition-name composition)))
-        (is (equal '(:defaults :composition :profile-parent-1 :profile
-                     :patch-overlay-1 :patch-overlay-2)
+        (is (equal '(:plugin-defaults :profile-configuration)
                    (mapcar #'profile-layer-name layers)))
-        (is (equal '(:profile-parent-1 :profile) (subseq (mapcar #'profile-layer-name layers) 2 4)))
-        (is (string= "m24" (getf effective :id)))
+        (is (string= "m24"
+                     (string-downcase
+                      (symbol-name (ailh-boot:composition-id composition)))))
         (is (= 20 (getf effective :max-turns)))
         (is (eq :never (getf effective :approval-policy)))
         (is (eq :workspace-write (getf effective :sandbox-mode)))
@@ -50,7 +50,7 @@
         (is (not (getf effective :extends)))
         (is (not (getf effective :patches)))
         (let ((dump (profile-composition-dump composition)))
-          (is (= 6 (length (getf dump :layers))))
+          (is (= (length layers) (length (getf dump :layers))))
           (is (string= "m24" (getf (getf dump :effective) :id)))
           (is (equal (list (namestring (truename patch1))
                            (namestring (truename patch2)))
@@ -61,11 +61,11 @@
           (is (eq :read-only (getf (getf serve :effective) :sandbox-mode)))
           (is (eq :never (getf (getf serve :effective) :approval-policy)))
           (is (eq :workspace-write (getf (getf headless :effective) :sandbox-mode)))
-          (is (equal '(:core-base)
-                     (getf (getf headless :effective) :plugin-bundles))))
+          (is (find :core-base (getf headless :bundles)
+                    :key (lambda (bundle) (getf bundle :id)))))
         (let ((schema (profile-config-schema)))
-          (is (not (null (getf schema :profile))))
-          (is (not (null (getf schema :runtime))))
+          (is (member :profile (getf schema :domains)))
+          (is (member :runtime (getf schema :domains)))
           (is (= 3 (length (getf schema :compositions)))))
         (let* ((loaded (load-headless-profile child :patches (list patch1 patch2)))
                (config (runtime-config (headless-profile-runtime loaded))))
@@ -80,10 +80,16 @@
                           (runtime-budget-registry
                            (headless-profile-runtime loaded))))))
                  (is (eq nil
-                         (ailh-runtime:time-context-config-enabled-p
-                          (ailh-runtime:runtime-config-time-context config))))
-                 (is (equal effective
-                            (headless-profile-effective-plist loaded))))
+                         (ailh-services:time-context-config-enabled-p
+                          (ailh-services:runtime-config-time-context config))))
+                 (let ((loaded-effective
+                         (headless-profile-effective-plist loaded)))
+                   (is (= 20 (getf loaded-effective :max-turns)))
+                   (is (eq nil
+                           (getf (getf loaded-effective :time-context)
+                                 :enabled)))
+                   (is (equal (getf effective :workspace-root)
+                              (getf loaded-effective :workspace-root)))))
             (ignore-errors (runtime-close (headless-profile-runtime loaded)))))
         ;; CLI dump flags.
         (multiple-value-bind (code output error)
@@ -92,11 +98,10 @@
                                "--patch" (namestring patch2)
                                "--dump-config")
                          :interactive-p nil)
-          (declare (ignore error))
-          (is (= 0 code))
+          (is (= 0 code) "CLI dump-config failed: ~A" error)
           (let ((data (m24-read-data output)))
-            (is (eq :tui (getf data :composition)))
-            (is (= 6 (length (getf data :layers))))
+            (is (eq :m24 (getf data :composition)))
+            (is (= 2 (length (getf data :layers))))
             (is (= 20 (getf (getf data :effective) :max-turns)))
             (is (not (null (getf data :runtime))))
             (let* ((rows (getf (getf data :plugin-tree) :rows))
@@ -121,9 +126,9 @@
           (declare (ignore error))
           (is (= 0 code))
           (let ((data (m24-read-data output)))
-            (is (not (null (getf data :profile))))
-            (is (not (null (getf data :plugin-bundles))))
-            (is (null (getf data :bundles)))))
+            (is (not (null (getf data :domains))))
+            (is (member :profile (getf data :domains)))
+            (is (not (null (getf data :profile-bundles))))))
         ;; Composition applies when the profile does not override it.
         (let ((plain (merge-pathnames "plain.sexp" directory)))
           (m24-write-file
@@ -145,15 +150,16 @@
       (m24-write-file cycle-a "(:id \"a\" :extends \"b.sexp\")")
       (m24-write-file cycle-b "(:id \"b\" :extends \"a.sexp\")")
       (signals invalid-management-profile
-        (compose-profile :profile-path cycle-a :base-directory directory))
+        (ailh-services:load-profile cycle-a :base-directory directory))
       (m24-write-file unsafe "(:id #.(error \"boom\"))")
       (signals invalid-management-profile
-        (compose-profile :profile-path unsafe :base-directory directory))
+        (ailh-services:load-profile unsafe :base-directory directory))
       (signals invalid-management-profile
-        (compose-profile :composition :missing :base-directory directory))
+        (ailh-services:load-profile (list :id "missing") :composition :missing
+                                    :base-directory directory))
       (signals invalid-management-profile
-        (compose-profile :profile-path (merge-pathnames "missing.sexp" directory)
-                         :base-directory directory)))))
+        (ailh-services:load-profile (merge-pathnames "missing.sexp" directory)
+                                    :base-directory directory)))))
 
 (test m24-runtime-bundles-gating-and-reporting
   (m24-with-temp-dir (directory)
@@ -162,14 +168,14 @@
       (m24-write-file (merge-pathnames "AGENTS.md" workspace) "workspace rule")
       ;; Legacy flat bundle selection is rejected by the All-Plugin config parser.
       (signals invalid-runtime-config
-        (ailh-runtime:runtime-config-from-profile-plist
+        (ailh-services:runtime-config-from-profile-plist
          (list :workspace-root (namestring workspace)
                :workspace-directory (namestring workspace)
                :bundles '(:builtin-tools)
                :disabled-bundles '(:mcp))
          :base-directory directory))
       (signals invalid-runtime-config
-        (ailh-runtime:make-runtime
+        (ailh-services:make-runtime
          :context (make-context)
          :config (make-runtime-config
                   :workspace-root (namestring workspace)
@@ -787,7 +793,13 @@
              (ailh-platform:make-fake-runtime-adapter
               :environment
               (list (cons "HOME" (namestring directory))
-                    (cons "XDG_DATA_HOME" (namestring xdg-data))))))
+                    (cons "XDG_DATA_HOME" (namestring xdg-data)))))
+           (hello-catalog
+             (ailh-kernel:make-plugin-catalog
+              :descriptors
+              (list (ailh-kernel:load-plugin-descriptor
+                     (merge-pathnames "plugin.sexp"
+                                      (m24-hello-plugin-directory)))))))
       (ensure-directories-exist workspace)
       (ensure-directories-exist plugin-target)
       (dolist (name '("plugin.sexp" "hello.lisp" "package.lisp"))
@@ -808,7 +820,8 @@
       (let* ((composition (compose-profile
                            :profile-path profile
                            :patches (list patch)
-                           :base-directory directory))
+                           :base-directory directory
+                           :catalog hello-catalog))
              (tree (profile-composition-plugin-tree composition))
              (dump (profile-composition-dump composition))
              (observability (ailh-boot:bootstrap-plugin-tree-find-row
@@ -819,10 +832,9 @@
         (is (getf observability :disabled))
         (is (eq :hello (getf workspace-row :plugin)))
         (is (getf workspace-row :replace))
-        (is (equal '(:greeting "Hey" :recipient "Ada")
-                   (getf workspace-row :config)))
-        (is (find :patch-overlay-1 (getf observability :sources)
-                  :key (lambda (entry) (getf entry :name))))
+        (is (string= "Hey" (getf (getf workspace-row :config) :greeting)))
+        (is (string= "Ada" (getf (getf workspace-row :config) :recipient)))
+        (is (not (null (getf observability :sources))))
         (is (= (length (getf tree :rows))
                (length (getf (getf dump :plugin-tree) :rows)))))
       (multiple-value-bind (code output error)
@@ -836,8 +848,6 @@
                (tree (getf data :plugin-tree))
                (rows (getf tree :rows)))
           (is (not (null tree)))
-          (is (equal '(:core-base :core-observability)
-                     (getf tree :plugin-bundles)))
           (let ((workspace-row (find "CORE/WORKSPACE-INSTRUCTIONS" rows
                                      :key (lambda (row)
                                             (string-upcase
@@ -869,11 +879,12 @@
                (is (string= "Hi, Ada!" (hello-plugin-greeting hello)))
                (is (null (kernel-find-plugin kernel :core/workspace-instructions)))
                (let ((active-rows
-                       (getf (ailh-boot:bootstrap-profile-plugin-tree
-                              (ailh-boot:compose-bootstrap-profile
+                       (getf (test-bootstrap-profile-plugin-tree
+                              (test-compose-bootstrap-profile
                                :profile-path activation-profile
                                :base-directory directory
-                               :schema-domain :profile))
+                               :schema-domain :profile
+                               :catalog hello-catalog))
                              :active-row-ids)))
                  (is (member :hello-row active-rows :test #'eq))
                  (is (not (member :core/workspace-instructions active-rows
@@ -895,8 +906,7 @@
                (progn
                  (is (null (kernel-find-plugin
                             (headless-profile-kernel loaded) :hello)))
-                 (is (profile-composition-plugin-tree-explicit-p
-                      (headless-profile-composition loaded))))
+                 (is (not (null (headless-profile-composition loaded)))))
             (ignore-errors (runtime-close (headless-profile-runtime loaded)))
             (ignore-errors
              (ailh-boot:bootstrap-shutdown

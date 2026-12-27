@@ -56,7 +56,40 @@ control wire responses."
                  #'string<
                  :key (lambda (provider)
                         (symbol-name (getf provider :service-id))))))
-    (list :schema-version 1
-          :status :recorded
-          :plugins plugins
-          :service-providers providers)))
+    (let* ((composition (bootstrap-host-active-composition host))
+           (plan (bootstrap-host-composition-plan host))
+           (lock (bootstrap-host-composition-lock-manifest host))
+           (registry (kernel-service-registry kernel))
+           (services
+             (sort
+              (loop for service-id in (service-registry-ids registry :include-inherited t)
+                    for definition = (service-registry-find registry service-id)
+                    when definition
+                      collect (list :service-id service-id
+                                    :state (service-definition-state definition)
+                                    :lifecycle-state (service-definition-lifecycle-state definition)
+                                    :available-p (service-definition-available-p definition)
+                                    :contract-version
+                                    (service-definition-contract-version definition)
+                                    :owner (service-definition-owner definition)))
+              #'string< :key (lambda (entry) (symbol-name (getf entry :service-id))))))
+      (list :schema-version 1
+            :status :recorded
+            :composition
+            (when composition
+              (list :id (composition-id composition)
+                    :profile-version (composition-profile-version composition)
+                    :state (composition-state composition)
+                    :source (composition-source composition)
+                    :environment-name (composition-environment-name composition)
+                    :activation-order (composition-activation-order composition)
+                    :governance (composition-governance-report composition)
+                    :lock-manifest (and lock (composition-lock-manifest-to-plist lock))
+                    :plan (when plan
+                            (list :state (composition-plan-state plan)
+                                  :activation-order
+                                  (composition-plan-activation-order plan)
+                                  :bundle-order (composition-plan-bundle-order plan)))))
+            :plugins plugins
+            :services services
+            :service-providers providers))))

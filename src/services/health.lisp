@@ -1,6 +1,63 @@
-(in-package #:ailh-management)
+(in-package #:ailh-services)
 
 ;;; Health reporting and manual reload/restart diagnostics
+
+(defun %format-plugin-reasons (reasons)
+  (loop for reason in reasons
+        collect (cond
+                  ((and (listp reason) (getf reason :plugin-id))
+                   (format nil "dependency ~S ~A (status ~S)"
+                           (getf reason :plugin-id)
+                           (or (getf reason :kind) :unavailable)
+                           (getf reason :status)))
+                  ((and (listp reason) (getf reason :plugin-id))
+                   (format nil "dependency ~S ~A"
+                           (getf reason :plugin-id)
+                           (or (getf reason :kind) :unavailable)))
+                  (t (format nil "~S" reason)))))
+
+(defun %plugin-state-issue (plugin-id state &key waiting-reasons degraded-reasons error)
+  (let* ((blocked-p (and (eq state :resolved) (not (null waiting-reasons))))
+         (degraded-p (and (eq state :activated) (not (null degraded-reasons))))
+         (reasons (cond (blocked-p waiting-reasons)
+                        (degraded-p degraded-reasons)
+                        (t (or waiting-reasons degraded-reasons))))
+         (reason-text (and reasons (%format-plugin-reasons reasons)))
+         (base
+           (cond
+             (blocked-p
+              (list :issue :waiting-for-services
+                    :message
+                    (if reason-text
+                        (format nil "Kernel is running but plugin ~S is ~S awaiting required services/dependencies (~A)."
+                                plugin-id state reason-text)
+                        (format nil "Kernel is running but plugin ~S is ~S awaiting required services/dependencies."
+                                plugin-id state))))
+             (degraded-p
+              (list :issue :degraded-services
+                    :message
+                    (if reason-text
+                        (format nil "Kernel is running but plugin ~S is ~S degraded by missing optional services (~A)."
+                                plugin-id state reason-text)
+                        (format nil "Kernel is running but plugin ~S is ~S degraded by missing optional services."
+                                plugin-id state))))
+             ((eq state :failed)
+              (list :issue :plugin-failed
+                    :message
+                    (if error
+                        (format nil "Plugin ~S failed: ~A." plugin-id error)
+                        (format nil "Plugin ~S failed." plugin-id))
+                    :error error))
+             (t
+              (list :issue :not-started
+                    :message
+                    (format nil "Kernel is running but plugin ~S is ~S."
+                            plugin-id state))))))
+    (append base
+            (list :state state :status state)
+            (when (and reasons (or blocked-p degraded-p))
+              (list :reasons (copy-tree reasons))))))
+
 
 (defun %health-format-code (code)
   (if (keywordp code)
@@ -119,23 +176,32 @@
 
 (defun %composition-health-summary (composition)
   (when composition
-    (check-type composition profile-composition)
-    (list :composition (profile-composition-name composition)
-          :profile (and (profile-composition-path composition)
-                        (namestring (profile-composition-path composition)))
-          :base-directory (namestring (profile-composition-base-directory composition))
-          :patches (copy-list (profile-composition-patch-paths composition))
+    (check-type composition composition)
+    (list :composition (composition-id composition)
+          :profile (composition-id composition)
+          :profile-version (composition-profile-version composition)
+          :source (composition-source composition)
+          :state (composition-state composition)
+          :environment-name (composition-environment-name composition)
+          :bundles (composition-bundles composition)
+          :plugins (composition-plugins composition)
+          :activation-order (composition-activation-order composition)
+          :governance (composition-governance-report composition)
           :layers (mapcar (lambda (layer)
-                            (list :name (profile-layer-name layer)
-                                  :priority (profile-layer-priority layer)
-                                  :source (profile-layer-source layer)))
-                          (profile-composition-layers composition)))))
+                            (list :kind (composition-layer-kind layer)
+                                  :name (config-layer-name layer)
+                                  :priority (config-layer-priority layer)
+                                  :source (config-layer-source layer)
+                                  :source-id (composition-layer-source-id layer)))
+                          (composition-configuration-layers composition))
+          :lock-manifest (composition-lock-manifest-to-plist
+                          (composition-lock-manifest composition)))))
 
 (defun management-health-report (runtime &key kernel control-diagnostics
                                             plugin-store composition
                                             builtin-catalog
                                             bootstrap-diagnostics)
-  "Return a combined health report for runtime, kernel/plugins, profile, and bootstrap diagnostics."
+  "Return a combined health report for runtime, kernel/plugins, RFC-0005 composition, and bootstrap diagnostics."
   (%ensure-health-runtime runtime)
   (let* ((runtime-report (runtime-health-report runtime))
          (kernel-summary (%kernel-health-summary kernel control-diagnostics))

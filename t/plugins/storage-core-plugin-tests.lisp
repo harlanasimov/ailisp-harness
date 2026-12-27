@@ -13,12 +13,12 @@
 
 (defun storage-build-host (directory profile &optional patches)
   (let* ((resolved
-           (ailh-boot:compose-bootstrap-profile
+           (test-compose-bootstrap-profile
             :profile-path profile
             :patches patches
             :base-directory directory
             :schema-domain :profile))
-         (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+         (tree (test-bootstrap-profile-plugin-tree resolved))
          (context (make-context))
          (sink (make-recording-diagnostics)))
     (setf (context-diagnostics-sink context) sink)
@@ -26,7 +26,7 @@
           :tree tree
           :context context
           :sink sink
-          :host (ailh-boot:make-bootstrap-host
+          :host (test-make-bootstrap-host
                  :context context
                  :profile-plugin-tree tree))))
 
@@ -142,7 +142,7 @@
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
                   (report
-                    (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+                    (test-activate-plugin-tree host :start t)))
              (is (getf report :ok))
              (dolist (id '(:core/content-store :provider/content-memory
                            :core/attachment-store :provider/attachment-memory
@@ -307,7 +307,7 @@
                     (context (getf fixture :context))
                     (host (setf host (getf fixture :host)))
                     (report
-                      (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+                      (test-activate-plugin-tree host :start t)))
                (is (getf report :ok))
                (dolist (id '(:provider/content-file :provider/attachment-file
                              :provider/session-file :provider/persistence-file))
@@ -408,7 +408,7 @@
                     (context (getf fixture :context))
                     (host (setf host (getf fixture :host)))
                     (kernel (ailh-boot:bootstrap-host-kernel host)))
-               (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+               (test-activate-plugin-tree host :start t)
                (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
                       (services (kernel-service-registry kernel))
                       (content (service-registry-resolve services :content-store))
@@ -452,7 +452,7 @@
            (progn
              (handler-case
                  (progn
-                   (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+                   (test-activate-plugin-tree host :start t)
                    (fail "Expected bootstrap fail-fast error."))
                (ailh-boot:bootstrap-fail-fast-error (condition)
                  (setf condition-seen t)
@@ -465,7 +465,7 @@
                                       (getf issue :service-id))))
                            (ailh-boot:bootstrap-fail-fast-error-issues condition)))))
              (is (not (null condition-seen)))
-             (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+             (is (eq :created (ailh-boot:bootstrap-host-state host)))
              (let ((kernel (ailh-boot:bootstrap-host-kernel host)))
                (is (not (kernel-running-p kernel)))
                (is (null (service-registry-find

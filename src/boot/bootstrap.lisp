@@ -2,44 +2,20 @@
 
 
 (defun make-bootstrap-host
-    (&key context kernel config profile effective-profile profile-path composition
-          profile-plugin-tree catalog core-catalog composition-manager
+    (&key context kernel config catalog core-catalog composition-manager
           active-composition composition-plan composition-lock-manifest)
-  "Create and return a BOOTSTRAP-HOST.
+  "Create and return an RFC-0005 BOOTSTRAP-HOST.
 
-When PROFILE is a BOOTSTRAP-PROFILE its effective values, path, and composition
-are used as defaults. CONTEXT/KERNEL default to a fresh context and a kernel
-bound to it; CATALOG defaults to an empty plugin catalog."
-  (let* ((boot-profile-p (bootstrap-profile-p profile))
-         (effective (or effective-profile
-                        (and boot-profile-p
-                             (bootstrap-profile-effective profile))))
-         (path (or profile-path
-                   (and boot-profile-p
-                        (bootstrap-profile-path profile))))
-         (composition-name (or composition
-                               (and boot-profile-p
-                                     (bootstrap-profile-name profile))))
-         (resolved-context
+The host owns a capability-free context, kernel, catalog, and composition
+manager. Capability-specific runtime, session, control, and protocol objects
+are attached by outer host layers after the active composition is resolved."
+  (let* ((resolved-context
            (or context
                (and kernel (kernel-context kernel))
                (make-context)))
          (resolved-kernel
            (or kernel
-               (make-kernel :context resolved-context :config config)))
-         (raw-trusted
-           (cond
-             ((and (listp profile-plugin-tree)
-                   (config-plist-key-p profile-plugin-tree :trusted-plugins))
-              (getf profile-plugin-tree :trusted-plugins))
-             ((and (listp effective)
-                   (config-plist-key-p effective :trusted-plugins))
-              (getf effective :trusted-plugins))
-             (t nil)))
-         (trusted-plugins
-           (if raw-trusted
-               (%normalize-trusted-plugin-ids raw-trusted nil nil)
-               '())))
+               (make-kernel :context resolved-context :config config))))
     (when (and kernel (not (eq resolved-context (kernel-context kernel))))
       (error 'bootstrap-error
              :reason "Bootstrap host CONTEXT must match the supplied KERNEL context."))
@@ -57,13 +33,6 @@ bound to it; CATALOG defaults to an empty plugin catalog."
                    :kernel resolved-kernel
                    :catalog (or catalog (make-plugin-catalog))
                    :core-catalog (or core-catalog (default-core-plugin-catalog))
-                   :profile profile
-                   :effective-profile effective
-                   :profile-plugin-tree (and profile-plugin-tree
-                                             (copy-tree profile-plugin-tree))
-                   :trusted-plugins trusted-plugins
-                   :profile-path path
-                   :composition composition-name
                    :composition-manager composition-manager
                    :active-composition active-composition
                    :composition-plan composition-plan
@@ -230,22 +199,22 @@ assembled descriptors."
          host (%bootstrap-condition-issues condition :bundle-load))
         (error condition)))))
 
-(defun bootstrap-adopt-plugin-tree (host tree)
+(defun %bootstrap-adopt-plugin-tree (host tree)
   "Replace HOST's effective profile plugin tree with TREE and return it.
 
 Host composition uses this to record runtime-derived plugin row config and
 built-in bundle rows before activation so diagnostics inspect the same tree
 that is activated."
   (check-type host bootstrap-host)
-  (%bootstrap-require-active host 'bootstrap-adopt-plugin-tree)
-  (%bootstrap-require-not-failed host 'bootstrap-adopt-plugin-tree)
+  (%bootstrap-require-active host '%bootstrap-adopt-plugin-tree)
+  (%bootstrap-require-not-failed host '%bootstrap-adopt-plugin-tree)
   (unless (listp tree)
     (error 'bootstrap-plugin-tree-error
            :reason "Plugin tree must be a list."))
-  (setf (slot-value host 'profile-plugin-tree) (copy-tree tree))
-  (bootstrap-host-profile-plugin-tree host))
+  (setf (%bootstrap-host-active-plugin-tree host) (copy-tree tree))
+  (bootstrap-host-active-plugin-tree host))
 
-(defun bootstrap-activate-plugin-tree
+(defun %bootstrap-activate-plugin-tree
     (host &key (plugin-tree nil plugin-tree-supplied-p) (start t))
   "Activate the effective profile plugin TREE on HOST.
 
@@ -256,11 +225,11 @@ true (default), HOST is started after all active rows load and the returned
 report includes the kernel's service-driven start order and waiting/degraded
 state."
   (check-type host bootstrap-host)
-  (%bootstrap-require-active host 'bootstrap-activate-plugin-tree)
-  (%bootstrap-require-not-failed host 'bootstrap-activate-plugin-tree)
+  (%bootstrap-require-active host '%bootstrap-activate-plugin-tree)
+  (%bootstrap-require-not-failed host '%bootstrap-activate-plugin-tree)
   (let* ((tree (if plugin-tree-supplied-p
                    plugin-tree
-                   (bootstrap-host-profile-plugin-tree host)))
+                   (bootstrap-host-active-plugin-tree host)))
          (catalog (bootstrap-host-catalog host))
          (kernel (bootstrap-host-kernel host))
          (core-catalog (bootstrap-host-core-catalog host))
@@ -453,9 +422,8 @@ state is marked shut down."
           :mode (bootstrap-host-mode host)
           :mode-history (bootstrap-host-mode-history host)
           :kernel-state (kernel-state kernel)
-          :profile-path (let ((path (bootstrap-host-profile-path host)))
-                          (and path (namestring path)))
-          :composition (bootstrap-host-composition host)
+          :composition (let ((composition (bootstrap-host-active-composition host)))
+                         (and composition (composition-id composition)))
           :core-plugin-ids
           (core-plugin-catalog-plugin-ids (bootstrap-host-core-catalog host))
           :core-bundle-ids
@@ -482,13 +450,31 @@ state is marked shut down."
   "Return bootstrap host state, plugin tree, diagnostics, and kernel health for HOST."
   (check-type host bootstrap-host)
   (let* ((diagnostics (bootstrap-host-diagnostics host :stage :health))
-         (kernel-health (kernel-health-check (bootstrap-host-kernel host))))
+         (kernel-health (kernel-health-check (bootstrap-host-kernel host)))
+         (composition (bootstrap-host-active-composition host))
+         (lock (bootstrap-host-composition-lock-manifest host))
+         (plan (bootstrap-host-composition-plan host)))
     (list :ok (and (not (eq (bootstrap-host-state host) :failed))
                    (getf diagnostics :ok)
                    (getf kernel-health :ok))
           :bootstrap-state (bootstrap-host-state host)
           :mode (bootstrap-host-mode host)
-          :plugin-tree (bootstrap-plugin-tree host)
+          :plugin-tree (or (and plan (composition-plan-plugin-tree plan))
+                           (and composition (composition-plugin-tree composition))
+                           (bootstrap-plugin-tree host))
+          :composition (when composition
+                         (list :id (composition-id composition)
+                               :state (composition-state composition)
+                               :profile-version
+                               (composition-profile-version composition)
+                               :environment-name
+                               (composition-environment-name composition)
+                               :activation-order
+                               (composition-activation-order composition)
+                               :governance (composition-governance-report composition)
+                               :lock-manifest
+                               (and lock
+                                    (composition-lock-manifest-to-plist lock))))
           :kernel-health kernel-health
           :diagnostics diagnostics
           :issues (copy-tree (getf diagnostics :issues)))))

@@ -12,9 +12,9 @@
       (signals invalid-management-profile
         (validate-profile-plist '(:unknown 1)))
       (signals invalid-management-profile
-        (compose-profile :profile-path nil
-                         :composition :unknown
-                         :base-directory directory))
+        (ailh-services:load-profile (list :id "unknown-composition")
+                                    :composition :unknown
+                                    :base-directory directory))
       (signals management-health-error
         (runtime-health-report :not-a-runtime))
       (signals management-health-error
@@ -102,8 +102,8 @@
            (patch (merge-pathnames "patch.sexp" directory))
            (bad-patch (merge-pathnames "bad-patch.sexp" directory))
            (unsafe (merge-pathnames "unsafe.sexp" directory)))
-      (m24-write-file profile "(:id \"r505\" :time-context (:enabled t :timezones (:utc)) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:max-redirects 2)))))")
-      (m24-write-file patch "(:time-context (:market-session-p nil) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:max-bytes 20000)))))")
+      (m24-write-file profile "(:id \"r505\" :version \"1.0.0\" :configuration (:time-context (:enabled t :timezones (:utc))) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:max-redirects 2)))))")
+      (m24-write-file patch "(:configuration (:time-context (:market-session-p nil)) :plugins ((:id :core/builtin-tools :plugin :core/builtin-tools :config (:web-config (:max-bytes 20000)))))")
       (let* ((composition (compose-profile :profile-path profile
                                            :patches (list patch)
                                            :base-directory directory))
@@ -120,31 +120,31 @@
                              :max-bytes))))
         (is (every (lambda (layer) (typep layer 'ailh-config:config-layer))
                    layers)))
-      (m24-write-file bad-patch "(:max-turns 0)")
+      (m24-write-file bad-patch "(:configuration (:max-turns 0))")
       (handler-case
           (progn
-            (compose-profile :profile-path profile :patches (list bad-patch)
-                             :base-directory directory)
+            (ailh-services:load-profile profile :patches (list bad-patch)
+                                        :base-directory directory)
             (is nil "Expected invalid patch value to fail."))
         (invalid-management-profile (condition)
-          (is (eq :patch (ailh-management:invalid-management-profile-layer condition)))
-          (is (eq :max-turns (ailh-management:invalid-management-profile-key condition)))
+          (is (eq :patch (ailh-services:invalid-management-profile-layer condition)))
+          (is (eq :max-turns (ailh-services:invalid-management-profile-key condition)))
           (is (string= (namestring (truename bad-patch))
-                       (ailh-management:invalid-management-profile-source condition)))
-          (is (search "layer :PATCH" (ailh-management:management-error-reason condition)))
-          (is (search "key :MAX-TURNS" (ailh-management:management-error-reason condition)))
+                       (ailh-services:invalid-management-profile-source condition)))
+          (is (search "layer :PATCH" (ailh-services:management-error-reason condition)))
+          (is (search "key :MAX-TURNS" (ailh-services:management-error-reason condition)))
           (is (search (namestring (truename bad-patch))
-                      (ailh-management:management-error-reason condition)))))
+                      (ailh-services:management-error-reason condition)))))
       (m24-write-file unsafe "(:id #.(error \"boom\"))")
       (handler-case
           (progn
-            (compose-profile :profile-path unsafe :base-directory directory)
+            (ailh-services:load-profile unsafe :base-directory directory)
             (is nil "Expected unsafe profile reader to fail."))
         (invalid-management-profile (condition)
           (is (eq :profile
-                  (ailh-management:invalid-management-profile-layer condition)))
+                  (ailh-services:invalid-management-profile-layer condition)))
           (is (string= (namestring (truename unsafe))
-                       (ailh-management:invalid-management-profile-source condition))))))))
+                       (ailh-services:invalid-management-profile-source condition))))))))
 
 (test r503-default-plugin-directory-uses-xdg-data-home
   (let ((adapter (ailh-platform:make-fake-runtime-adapter
@@ -169,12 +169,12 @@
                                  ("XDG_CONFIG_HOME" . "/tmp/xdg-profile-config")))))
     (ailh-platform:with-runtime-adapter (adapter)
       (is (string= "/tmp/xdg-profile-config/ailisp-harness/profile.sexp"
-                   (namestring (ailh-management:default-profile-path))))))
+                   (namestring (ailh-services:default-profile-path))))))
   (let ((adapter (ailh-platform:make-fake-runtime-adapter
                   :environment '(("HOME" . "/home/xdg-profile")))))
     (ailh-platform:with-runtime-adapter (adapter)
       (is (string= "/home/xdg-profile/.ailisp-harness/profile.sexp"
-                   (namestring (ailh-management:default-profile-path)))))))
+                   (namestring (ailh-services:default-profile-path)))))))
 
 (test r503-default-user-paths-prefer-home-directory-and-support-xdg
   (session-with-temp-dir (directory)
@@ -190,7 +190,7 @@
                       (list (cons "HOME" (namestring home))))))
         (ailh-platform:with-runtime-adapter (adapter)
           (is (string= (namestring (merge-pathnames "profile.sexp" legacy))
-                       (namestring (ailh-management:default-profile-path))))
+                       (namestring (ailh-services:default-profile-path))))
           (is (string= (string-right-trim
                         "/"
                         (namestring (merge-pathnames "plugins/" legacy)))
@@ -198,7 +198,7 @@
                         "/"
                         (namestring (ailh-management:default-plugin-directory)))))
           (is (equal (list (merge-pathnames "profile.sexp" legacy))
-                     (ailh-management:default-profile-paths)))
+                     (ailh-services:default-profile-paths)))
           (is (equal (list (merge-pathnames "plugins/" legacy)
                            xdg-fallback-plugins)
                      (ailh-management:default-plugin-directories)))))
@@ -209,29 +209,30 @@
         (ailh-platform:with-runtime-adapter (adapter)
           (is (string= (namestring (merge-pathnames
                                     "ailisp-harness/profile.sexp" xdg-config))
-                       (namestring (ailh-management:default-profile-path))))
+                       (namestring (ailh-services:default-profile-path))))
           (is (equal (list (merge-pathnames "profile.sexp" legacy))
-                     (ailh-management:default-profile-paths)))
-          (is (= 1 (length (ailh-management:default-profile-paths)))))))))
+                     (ailh-services:default-profile-paths)))
+          (is (= 1 (length (ailh-services:default-profile-paths)))))))))
 
 (test r503-profile-template-is-secret-free-and-valid
   (let* ((root (asdf:system-source-directory "ailh"))
          (template (merge-pathnames "examples/profiles/profile.sexp.example" root))
          (text (uiop:read-file-string template))
-         (plist (read-safe-profile-file template)))
+         (plist (read-safe-profile-file template))
+         (config (getf plist :configuration)))
     (validate-profile-plist plist :allow-control-keys nil :source (namestring template))
     (is (string= "profile" (getf plist :id)))
-    (is (string= "/path/to/workspace" (getf plist :workspace-root)))
-    (is (string= "/path/to/sessions/" (getf plist :session-directory)))
+    (is (string= "/path/to/workspace" (getf config :workspace-root)))
+    (is (string= "/path/to/sessions/" (getf config :session-directory)))
     (is (search "/path/to/workspace" text))
-    (is (search ":plugin-bundles" text))
+    (is (search ":bundles" text))
     (is (search ":plugins" text))
     (is (search "DEEPSEEK_API_KEY" text))
     (is (not (search "sk-" text)))
     (let* ((composition (compose-profile :profile-path template :base-directory root))
-           (effective (profile-composition-effective composition)))
+           (effective (getf (profile-composition-dump composition) :effective)))
       (is (string= "profile" (getf effective :id)))
-      (is (eq :headless (profile-composition-name composition))))))
+      (is (eq :profile (profile-composition-name composition))))))
 
 (test r503-default-session-backend-uses-user-state-directory
   (session-with-temp-dir (directory)

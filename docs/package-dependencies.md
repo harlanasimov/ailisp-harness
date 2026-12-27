@@ -20,7 +20,7 @@ project root can be supplied for fixture and seeded-cycle tests.
 
 ```text
 <!-- generated-package-dependencies:start -->
-Package dependency graph: 40 packages, 221 edges
+Package dependency graph: 39 packages, 217 edges
   ailh-agent -> ailh-agent-protocol, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-platform, ailh-telemetry, ailh-tools, ailh-transport
   ailh-agent-codec -> ailh-agent, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm
   ailh-agent-lifecycle -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
@@ -44,7 +44,7 @@ Package dependency graph: 40 packages, 221 edges
   ailh-kernel -> ailh-platform
   ailh-llm -> ailh-config, ailh-ir, ailh-kernel, ailh-platform, ailh-telemetry
   ailh-llm-providers -> ailh-config, ailh-ir, ailh-json, ailh-kernel, ailh-llm, ailh-platform, ailh-transport
-  ailh-management -> ailh-boot, ailh-config, ailh-kernel, ailh-platform, ailh-runtime
+  ailh-management -> ailh-boot, ailh-config, ailh-kernel, ailh-platform
   ailh-observability -> ailh-event-catalog, ailh-json, ailh-kernel, ailh-platform, ailh-session, ailh-telemetry, ailh-transport
   ailh-orchestration -> ailh-agent, ailh-definition-registry, ailh-execution-core, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform, ailh-security, ailh-session, ailh-tools
   ailh-orchestration-runtime -> ailh-agent, ailh-ir, ailh-kernel, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-session, ailh-skills, ailh-tools, ailh-workflow
@@ -52,9 +52,8 @@ Package dependency graph: 40 packages, 221 edges
   ailh-persistence -> ailh-kernel, ailh-platform
   ailh-platform -> (none)
   ailh-protocols -> ailh-event-catalog, ailh-json, ailh-kernel, ailh-platform, ailh-services, ailh-transport
-  ailh-runtime -> ailh-agent, ailh-agent-lifecycle, ailh-agent-protocol, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-security -> ailh-definition-registry, ailh-event-catalog, ailh-kernel, ailh-platform
-  ailh-services -> ailh-application, ailh-boot, ailh-control, ailh-kernel, ailh-management, ailh-platform, ailh-runtime
+  ailh-services -> ailh-agent, ailh-agent-lifecycle, ailh-agent-protocol, ailh-application, ailh-boot, ailh-builtins, ailh-config, ailh-content, ailh-context, ailh-control, ailh-execution-adapters, ailh-execution-core, ailh-integrations, ailh-ir, ailh-kernel, ailh-llm, ailh-management, ailh-orchestration, ailh-orchestration-runtime-protocol, ailh-platform, ailh-security, ailh-session, ailh-skills, ailh-tools, ailh-workflow
   ailh-session -> ailh-agent, ailh-agent-codec, ailh-event-catalog, ailh-ir, ailh-kernel, ailh-llm, ailh-persistence, ailh-platform
   ailh-skills -> ailh-agent, ailh-definition-registry, ailh-ir, ailh-kernel, ailh-llm, ailh-session, ailh-tools
   ailh-telemetry -> ailh-kernel, ailh-platform
@@ -67,25 +66,25 @@ Cycles: none
 
 The architecture tests enforce the no-cycle guard on every run and use seeded
 cycle fixtures to prove that the guard fails when a cycle is introduced. The
-current graph has 40 packages, 217 edges, and zero cycles.
+current graph has 39 packages, 217 edges, and zero cycles.
 
 ## Dependency rules
 
 The architecture tests enforce four rule families:
 
 1. **Capability/application boundary:** capability packages cannot import
-   `ailh-application`, `ailh-control`, `ailh-runtime`, `ailh-services`,
+   `ailh-application`, `ailh-control`, `ailh-services`,
    `ailh-protocols`, `ailh-management`, `ailh-cli`, `ailh-boot`, or
    `ailh-product`.
 2. **Core/concrete-adapter boundary:** kernel, foundation, and capability
    modules outside the concrete adapter packages cannot import
    `ailh-llm-providers` or `ailh-execution-adapters`.
 3. **UI/internal-state boundary:** `ailh-cli` cannot import capability
-   packages, `ailh-runtime`, or `ailh-management`.
+   packages or `ailh-management`.
 4. **UI/public-facade boundary:** UI packages (currently `ailh-cli`) may
    import only `ailh-services` and `ailh-protocols`; direct edges to
-   `ailh-control`, kernel/foundation, capability, runtime/management, or
-   product packages are rejected.
+   `ailh-control`, kernel/foundation, capability, management, or product
+   packages are rejected.
 
 There are no temporary dependency exceptions. Seeded tests prove that each
 rule family rejects forbidden edges.
@@ -107,7 +106,7 @@ The R0 target module map in [Architecture](architecture.md#target-refactor-modul
 - **Capability discovery:** `ailh-capability` depends on kernel/platform/foundation plus event catalog and security public protocol; it must not depend on host/application/UI packages and must not replace domain registries or grant authorization.
 - **Recovery boundary:** `ailh-recovery` depends on `ailh-persistence`, domain public protocols, and `ailh-security` public protocols; it must not depend on `ailh-image`, `ailh-operations`, or `ailh-change`.
 - **L2/L3 direction:** capability modules (L2) must not import L3 modules (`ailh-image`, `ailh-change`, `ailh-dsl`, `ailh-operations`, `ailh-evaluation`) or host/application/UI modules.
-- **Host/application and UI:** `ailh-boot` depends only on `ailh-kernel`/`ailh-platform`/`ailh-foundation` and composes plugins through public contracts; `ailh-management`, `ailh-application`, `ailh-services`, `ailh-protocols`, and `ailh-control` are plugin-free and depend on public capability protocols. `ailh-runtime` is deleted. `ailh-cli`, `ailh-devtools`, and `ailh-testing` are L4 consumers of public services/protocols only.
+- **Host/application and UI:** `ailh-boot` depends only on `ailh-kernel`/`ailh-platform`/`ailh-foundation` and composes plugins through public contracts; `ailh-management`, `ailh-application`, `ailh-services`, `ailh-protocols`, and `ailh-control` are plugin-free and depend on public capability protocols. `ailh-runtime` is deleted; its runtime-configuration, profile-file, health, and host-facade responsibilities live in `ailh-services`. `ailh-management` is narrowed to plugin management. `ailh-cli`, `ailh-devtools`, and `ailh-testing` are L4 consumers of public services/protocols only.
 - **Agent runtime merge:** `ailh-agent-runtime` owns agent definitions, lifecycle, runs, manager, and scheduler; `ailh-agent` and `ailh-agent-lifecycle` disappear after the merge, and host/application modules depend on `ailh-agent-protocol` rather than agent internals.
 - **No cycles and no security-by-namespace:** every target dependency graph is acyclic; Common Lisp packages, symbols, lexical scopes, and dynamic bindings are never treated as security or isolation boundaries (RFC-0030).
 

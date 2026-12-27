@@ -314,11 +314,8 @@ SOURCE may be a BOOTSTRAP-HOST or COMPOSITION-MANAGER. Returns a plist with
         (%bootstrap-host-active-composition host) composition
         (%bootstrap-host-composition-plan host) plan
         (%bootstrap-host-composition-lock-manifest host) lock
-        (slot-value host 'profile) (composition-profile composition)
-        (slot-value host 'effective-profile) (composition-configuration composition)
-        (slot-value host 'profile-plugin-tree) (composition-plugin-tree composition)
-        (slot-value host 'composition) (composition-id composition)
-        (slot-value host 'profile-path) nil)
+        (%bootstrap-host-active-plugin-tree host)
+        (copy-tree (composition-plugin-tree composition)))
   (let ((trusted (bootstrap-plugin-tree-trusted-plugins
                   (composition-plugin-tree composition))))
     (setf (slot-value host 'trusted-plugins) trusted))
@@ -335,25 +332,26 @@ SOURCE may be a BOOTSTRAP-HOST or COMPOSITION-MANAGER. Returns a plist with
       (handler-case (kernel-unload-plugin kernel plugin-id)
         (error () nil)))))
 
-(defun %activate-fresh-host-composition (host manager composition &key (start t))
+(defun %activate-fresh-host-composition (host manager composition &key (start t) plugin-tree)
   (when (kernel-running-p (bootstrap-host-kernel host))
     (return-from %activate-fresh-host-composition
-      (%activate-started-host-composition host manager composition :start start)))
+      (%activate-started-host-composition host manager composition
+                                          :start start :plugin-tree plugin-tree)))
   (let* ((plan (composition-plan composition))
-         (tree (composition-plugin-tree composition))
+         (tree (or plugin-tree (composition-plugin-tree composition)))
          (profile-id (composition-id composition))
          (rows (bootstrap-plugin-tree-active-rows tree))
          (kernel (bootstrap-host-kernel host))
-         (old-tree (bootstrap-host-profile-plugin-tree host))
+         (old-tree (bootstrap-host-active-plugin-tree host))
          (old-state (bootstrap-host-state host))
          (old-kernel-state (kernel-state kernel))
          (old-loaded (%bootstrap-host-loaded-plugin-ids host))
          (old-running (kernel-running-p kernel)))
     (dolist (row rows)
       (%validate-row-descriptor-on-host host manager row tree profile-id))
-    (bootstrap-adopt-plugin-tree host tree)
+    (%bootstrap-adopt-plugin-tree host tree)
     (handler-case
-        (bootstrap-activate-plugin-tree host :plugin-tree tree :start start)
+        (%bootstrap-activate-plugin-tree host :plugin-tree tree :start start)
       (error (condition)
         (when (eq (kernel-state kernel) :stopped)
           (setf (kernel-state kernel) :created))
@@ -364,7 +362,7 @@ SOURCE may be a BOOTSTRAP-HOST or COMPOSITION-MANAGER. Returns a plist with
               (setf (kernel-state kernel) old-kernel-state
                     (bootstrap-host-state host) old-state
                     (%bootstrap-host-loaded-plugin-ids host) old-loaded)
-              (bootstrap-adopt-plugin-tree host old-tree))
+              (%bootstrap-adopt-plugin-tree host old-tree))
           (error () nil))
         (when old-running
           (handler-case (kernel-start kernel) (error () nil)))
@@ -400,9 +398,9 @@ SOURCE may be a BOOTSTRAP-HOST or COMPOSITION-MANAGER. Returns a plist with
                                    :test #'eq))
                          (kernel-plugins kernel))))
 
-(defun %activate-started-host-composition (host manager composition &key (start t))
+(defun %activate-started-host-composition (host manager composition &key (start t) plugin-tree)
   (let* ((plan (composition-plan composition))
-         (tree (composition-plugin-tree composition))
+         (tree (or plugin-tree (composition-plugin-tree composition)))
          (profile-id (composition-id composition))
          (kernel (bootstrap-host-kernel host))
          (rows (bootstrap-plugin-tree-active-rows tree))
@@ -439,7 +437,7 @@ SOURCE may be a BOOTSTRAP-HOST or COMPOSITION-MANAGER. Returns a plist with
                          (%bootstrap-host-loaded-plugin-ids host)))
         (error condition)))
     (setf (%bootstrap-host-loaded-plugin-ids host) loaded)
-    (bootstrap-adopt-plugin-tree host tree)
+    (%bootstrap-adopt-plugin-tree host tree)
     (%host-adopt-composition-slots
      host manager composition plan (composition-lock-manifest composition))
     (when start
@@ -459,10 +457,11 @@ the host when a manager is supplied. Returns the activated COMPOSITION."
       (%parse-composition-operation-arguments
        arguments '(:host :start :environment :environment-name :overrides
                    :runtime-overrides :plugin-defaults :governance
-                   :approval-hook :schema-domain))
+                   :approval-hook :schema-domain :plugin-tree))
     (let ((composition-value (first positional))
           (host (getf options :host))
-          (start (getf options :start t)))
+          (start (getf options :start t))
+          (plugin-tree (getf options :plugin-tree)))
       (when (cdr positional)
         (error 'invalid-composition
                :reason "ACTIVATE-COMPOSITION accepts at most one composition argument."))
@@ -513,10 +512,10 @@ the host when a manager is supplied. Returns the activated COMPOSITION."
         ((and (eq (bootstrap-host-state target-host) :started)
               (kernel-running-p (bootstrap-host-kernel target-host)))
          (%activate-started-host-composition target-host manager target-composition
-                                             :start start))
+                                             :start start :plugin-tree plugin-tree))
         (t
          (%activate-fresh-host-composition target-host manager target-composition
-                                           :start start))))))))
+                                           :start start :plugin-tree plugin-tree))))))))
 
 (defun %unload-plugin-from-host (host plugin-id)
   (let* ((kernel (bootstrap-host-kernel host))
@@ -761,13 +760,11 @@ COMPOSITION."
                       (composition-lock-manifest old-composition)
                       (%bootstrap-host-loaded-plugin-ids host) old-loaded
                       (bootstrap-host-state host) old-state)
-                (bootstrap-adopt-plugin-tree host old-tree)
-                (setf (slot-value host 'profile) (composition-profile old-composition)
-                      (slot-value host 'effective-profile)
-                      (composition-configuration old-composition)
-                      (slot-value host 'trusted-plugins)
+                (%bootstrap-adopt-plugin-tree host old-tree)
+                (setf (slot-value host 'trusted-plugins)
                       (%tree-trusted-plugin-ids old-tree)
-                      (slot-value host 'composition) (composition-id old-composition))
+                      (%bootstrap-host-active-plugin-tree host)
+                      (copy-tree old-tree))
                 (handler-case
                     (when (and (eq old-state :started)
                                (not (kernel-running-p kernel)))

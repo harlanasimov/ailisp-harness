@@ -99,7 +99,13 @@
                 #:compare-versions
                 #:effect
                 #:scope-resource-dispose
-                #:dispose-scope-resources)
+                #:dispose-scope-resources
+                #:service-definition-state
+                #:service-definition-lifecycle-state
+                #:service-definition-available-p
+                #:service-definition-version
+                #:service-definition-required-dependencies
+                #:service-definition-optional-dependencies)
   (:import-from #:ailh-definition-registry
                 #:definition-digest)
   (:import-from #:ailh-event-catalog
@@ -235,26 +241,7 @@
    #:plugin-descriptor-runtime-config-defaults
    #:compose-plugin-tree-config-defaults
    ;; Profile resolution
-   #:bootstrap-profile
-   #:bootstrap-profile-p
-   #:bootstrap-profile-layers
-   #:bootstrap-profile-effective
-   #:bootstrap-profile-path
-   #:bootstrap-profile-base-directory
-   #:bootstrap-profile-name
-   #:bootstrap-profile-patch-paths
-   #:shipped-bootstrap-compositions
-   #:bootstrap-profile-names
-   #:read-safe-bootstrap-profile-file
-   #:default-bootstrap-profile-path
-   #:default-bootstrap-profile-paths
-   #:validate-bootstrap-profile-plist
-   #:resolve-bootstrap-profile-directory
-   #:compose-bootstrap-profile
-   #:bootstrap-profile-dump
    #:bootstrap-redact-profile-values
-   #:bootstrap-profile-plugin-tree
-   #:bootstrap-profile-plugin-tree-explicit-p
    ;; Bootstrap host
    #:bootstrap-host
    #:make-bootstrap-host
@@ -262,20 +249,14 @@
    #:bootstrap-host-kernel
    #:bootstrap-host-catalog
    #:bootstrap-host-core-catalog
-   #:bootstrap-host-profile
-   #:bootstrap-host-effective-profile
-   #:bootstrap-host-profile-path
-   #:bootstrap-host-profile-plugin-tree
+   #:bootstrap-host-active-plugin-tree
    #:bootstrap-host-trusted-plugin-ids
-   #:bootstrap-host-composition
    #:bootstrap-host-state
    #:bootstrap-host-mode
    #:bootstrap-host-mode-history
    #:bootstrap-host-mode-services
    #:bootstrap-discover-plugins
    #:bootstrap-load-core-plugin-bundles
-   #:bootstrap-activate-plugin-tree
-   #:bootstrap-adopt-plugin-tree
    #:bootstrap-start
    #:bootstrap-shutdown
    #:bootstrap-shutdown-p

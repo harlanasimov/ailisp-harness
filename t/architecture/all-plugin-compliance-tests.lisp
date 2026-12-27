@@ -90,7 +90,6 @@
     "ailh-control"
     "ailh-management"
     "ailh-protocols"
-    "ailh-runtime"
     "ailh-services")
   "Reviewed host/application package allowlist.")
 
@@ -125,9 +124,9 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=8 core=19 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=7 core=19 protocol/provider=2 plugin=1"
                   output))
-      (is (search "Host allowlist: 8 reviewed packages" output))
+      (is (search "Host allowlist: 7 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
@@ -154,18 +153,18 @@
       (%all-plugin-boundary-write-package directory "src/ailh-kernel/package.lisp"
                                           "ailh-kernel"
                                           "(:import-from #:ailh-platform #:x)")
-      (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
-                                          "ailh-runtime"
+      (%all-plugin-boundary-write-package directory "src/ailh-services/package.lisp"
+                                          "ailh-services"
                                           "(:import-from #:ailh-kernel #:x)")
       (%all-plugin-boundary-write-package directory "src/ailh-tools/package.lisp"
                                           "ailh-tools"
                                           "(:import-from #:ailh-platform #:x)"
-                                          "(:import-from #:ailh-runtime #:x)")
+                                          "(:import-from #:ailh-services #:x)")
       (multiple-value-bind (code output error-output)
           (%run-all-plugin-boundary-check (list (namestring directory)))
         (is (= 1 code))
         (is (search "capability-host-boundary" output))
-        (is (search "ailh-tools -> ailh-runtime" output))
+        (is (search "ailh-tools -> ailh-services" output))
         (is (string= "" error-output))))))
 
 (defparameter *all-plugin-compliance-replaceable-core-constructors*
@@ -228,7 +227,8 @@
       "src/kernel/isolation.lisp"
       "src/kernel/kernel.lisp"
       "src/kernel/scopes.lisp"
-      "src/orchestration/subagent-runtime.lisp")
+      "src/orchestration/subagent-runtime.lisp"
+      "src/services/profile.lisp")
     ("MAKE-CONTEXT-GOVERNOR"
       "src/agent/context-bridge/governor.lisp"
       "src/agent/context-bridge/plugin.lisp")
@@ -266,7 +266,8 @@
     ("MAKE-PLUGIN-CATALOG"
       "src/boot/bootstrap.lisp"
       "src/boot/composition-model.lisp"
-      "src/management/plugins.lisp")
+      "src/management/plugins.lisp"
+      "src/services/profile-file.lisp")
     ("MAKE-PROFILE-APPLICATION-SERVICE"
       "src/cli/context.lisp"
       "src/services/application.lisp")
@@ -281,7 +282,7 @@
       "src/llm/providers/config.lisp"
       "src/llm/routing.lisp")
     ("MAKE-RUNTIME-CONFIG"
-      "src/runtime/runtime.lisp"
+      "src/services/runtime.lisp"
       "src/services/host-composition.lisp")
     ("MAKE-SECURITY-DECISION-PIPELINE"
       "src/security/pipeline.lisp")
@@ -351,7 +352,7 @@
     (is (equal allowed actual)
         "direct constructor sites must match the reviewed allowlist; unexpected=~S stale=~S"
         unexpected stale)
-    (is (= 62 (length actual)))
+    (is (= 64 (length actual)))
     ;; Seeded scan sanity: a new direct constructor call is detected, while
     ;; definitions, quoted symbols, function designators, strings, and nested
     ;; bindings are handled without false positives/negatives.
@@ -549,13 +550,13 @@ overrides instead of mutating shared executor hooks.")
   (let ((host nil)
         (report nil))
     (unwind-protect
-         (let* ((tree (ailh-boot:bootstrap-profile-plugin-tree profile))
+         (let* ((tree (test-bootstrap-profile-plugin-tree profile))
                 (expected (%all-plugin-compliance-sort-strings
                            (mapcar #'symbol-name (getf tree :plugin-ids)))))
-           (setf host (ailh-boot:make-bootstrap-host
+           (setf host (test-make-bootstrap-host
                        :profile profile
                        :profile-plugin-tree tree))
-           (setf report (ailh-boot:bootstrap-activate-plugin-tree
+           (setf report (test-activate-plugin-tree
                          host :start t))
            (is (getf report :ok) "~A should boot through the plugin tree" label)
            (is (getf report :started-p) "~A should start plugins" label)
@@ -610,7 +611,7 @@ overrides instead of mutating shared executor hooks.")
            (format nil "(:id \"compliance-bundle-~(~A~)\" :workspace-root ~S :workspace-directory ~S :session-directory nil :plugin-bundles ~S :start-plugins t)~%"
                    bundle (namestring directory) (namestring directory)
                    selection))
-          (let ((profile (ailh-boot:compose-bootstrap-profile
+          (let ((profile (test-compose-bootstrap-profile
                           :profile-path pathname
                           :base-directory directory
                           :schema-domain :profile)))
@@ -619,8 +620,8 @@ overrides instead of mutating shared executor hooks.")
 
 (test all-plugin-compliance-tree-boot-matrix-shipped-compositions
   (%all-plugin-compliance-with-temp-dir (directory)
-    (dolist (composition (ailh-boot:bootstrap-profile-names))
-      (let ((profile (ailh-boot:compose-bootstrap-profile
+    (dolist (composition (test-bootstrap-profile-names))
+      (let ((profile (test-compose-bootstrap-profile
                       :composition composition
                       :base-directory directory
                       :schema-domain :profile)))
@@ -676,7 +677,7 @@ overrides instead of mutating shared executor hooks.")
     (let ((examples (%all-plugin-compliance-profile-example-files)))
       (is (= 5 (length examples)))
       (dolist (example examples)
-        (let* ((form (ailh-boot:read-safe-bootstrap-profile-file example))
+        (let* ((form (test-read-safe-bootstrap-profile-file example))
                (sanitized (%all-plugin-compliance-sanitize-profile-form form directory))
                (pathname (merge-pathnames
                           (format nil "~A.sexp" (pathname-name example))
@@ -689,7 +690,7 @@ overrides instead of mutating shared executor hooks.")
                                   :external-format :utf-8)
             (write sanitized :stream stream)
             (terpri stream))
-          (setf profile (ailh-boot:compose-bootstrap-profile
+          (setf profile (test-compose-bootstrap-profile
                          :profile-path pathname
                          :base-directory directory
                          :schema-domain :profile))
@@ -721,11 +722,11 @@ overrides instead of mutating shared executor hooks.")
                    (namestring directory) (namestring directory) selection
                    (namestring directory) (namestring directory)
                    (namestring directory) (namestring directory)))
-          (let* ((profile (ailh-boot:compose-bootstrap-profile
+          (let* ((profile (test-compose-bootstrap-profile
                            :profile-path pathname
                            :base-directory directory
                            :schema-domain :profile))
-                 (tree (ailh-boot:bootstrap-profile-plugin-tree profile)))
+                 (tree (test-bootstrap-profile-plugin-tree profile)))
             (dolist (provider '(:provider/content-file
                                 :provider/attachment-file
                                 :provider/session-file

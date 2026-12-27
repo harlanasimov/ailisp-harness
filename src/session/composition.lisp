@@ -11,7 +11,10 @@
   "Accepted top-level composition status values.")
 
 (defparameter +session-plugin-composition-top-level-keys+
-  '(:schema-version :status :plugins :service-providers))
+  '(:schema-version :status :plugins :services :composition :service-providers))
+
+(defparameter +session-plugin-composition-service-keys+
+  '(:service-id :state :lifecycle-state :available-p :contract-version :owner))
 
 (defparameter +session-plugin-composition-plugin-keys+
   '(:plugin-id :version :status :provided-services))
@@ -164,22 +167,49 @@ when the schema is malformed or uses an unsupported version."
       (%session-composition-invalid
        "Session plugin composition :SERVICE-PROVIDERS must be a list, got ~S."
        providers))
-    (list :schema-version +session-plugin-composition-schema-version+
-          :status status
-          :plugins
-          (sort (loop for plugin in plugins
-                      for index from 1
-                      collect (%session-composition-normalize-plugin plugin index))
-                #'string<
-                :key (lambda (plugin)
-                       (symbol-name (getf plugin :plugin-id))))
-          :service-providers
-          (sort (loop for provider in providers
-                      for index from 1
-                      collect (%session-composition-normalize-provider provider index))
-                #'string<
-                :key (lambda (provider)
-                       (symbol-name (getf provider :service-id)))))))
+    (let* ((services (getf composition :services nil))
+           (composition-metadata (getf composition :composition nil)))
+      (unless (%proper-list-p services)
+        (%session-composition-invalid
+         "Session plugin composition :SERVICES must be a list, got ~S." services))
+      (when (and composition-metadata
+                 (not (and (%proper-list-p composition-metadata)
+                           (evenp (length composition-metadata)))))
+        (%session-composition-invalid
+         "Session plugin composition :COMPOSITION must be a property list."))
+      (append
+       (list :schema-version +session-plugin-composition-schema-version+
+             :status status
+             :plugins
+             (sort (loop for plugin in plugins
+                         for index from 1
+                         collect (%session-composition-normalize-plugin plugin index))
+                   #'string<
+                   :key (lambda (plugin)
+                          (symbol-name (getf plugin :plugin-id)))))
+       (when (getf composition :services)
+         (list :services
+               (sort (loop for service in services
+                           for index from 1
+                           collect
+                           (progn
+                             (%session-composition-plist
+                              service (format nil "Service entry ~D" index)
+                              +session-plugin-composition-service-keys+
+                              :required-keys '(:service-id))
+                             (copy-tree service)))
+                     #'string<
+                     :key (lambda (service)
+                            (symbol-name (getf service :service-id))))))
+       (when (getf composition :composition)
+         (list :composition (copy-tree composition-metadata)))
+       (list :service-providers
+             (sort (loop for provider in providers
+                         for index from 1
+                         collect (%session-composition-normalize-provider provider index))
+                   #'string<
+                   :key (lambda (provider)
+                          (symbol-name (getf provider :service-id)))))))))
 
 (defun session-plugin-composition-p (value)
   "Return true when VALUE is a valid recorded plugin composition."

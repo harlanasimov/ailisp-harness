@@ -109,13 +109,13 @@
                                        :required t)))
                      :issues nil))
          (context (make-context))
-         (host (ailh-boot:make-bootstrap-host
+         (host (test-make-bootstrap-host
                 :context context
                 :catalog catalog
                 :profile-plugin-tree tree)))
     (unwind-protect
          (progn
-           (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+           (test-activate-plugin-tree host :start t)
            (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
                   (service
                     (service-registry-resolve
@@ -150,7 +150,7 @@
                                       :sources '()))
                           :issues nil))
                   (disabled-host
-                    (ailh-boot:make-bootstrap-host
+                    (test-make-bootstrap-host
                      :catalog catalog
                      :profile-plugin-tree disabled-tree)))
              (unwind-protect

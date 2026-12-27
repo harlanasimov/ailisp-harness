@@ -34,28 +34,25 @@ bootstrap-host plugin tree row rather than manual catalog/kernel assembly:
 (let* ((catalog (ailh-kernel:make-plugin-catalog
                  :descriptors
                  (ailh-kernel:discover-plugin-descriptors #P"examples/plugins/")))
-       (tree (list :schema-version 1
-                   :plugin-bundles '()
-                   :disabled-plugin-bundles '()
-                   :trusted-plugins '()
-                   :rows
-                   (list (list :id :hello-row
-                               :plugin :hello
-                               :config '(:greeting "Hi"
-                                         :recipient "Ada"
-                                         :punctuation "?")
-                               :disabled nil
-                               :replace nil
-                               :active-p t
-                               :bundles '()
-                               :sources '()))
-                   :issues nil))
+       (manager (ailh-boot:make-composition-manager
+                 :catalog catalog :seed-core-bundles nil))
+       (profile (ailh-boot:make-profile
+                 :id :hello-profile :version "1.0.0"
+                 :bundles '()
+                 :plugins (list (list :id :hello-row
+                                      :plugin :hello
+                                      :config '(:greeting "Hi"
+                                                :recipient "Ada"
+                                                :punctuation "?")))))
+       (composition (ailh-boot:resolve-composition
+                     manager profile :schema-domain :profile))
        (host (ailh-boot:make-bootstrap-host
               :catalog catalog
-              :profile-plugin-tree tree)))
+              :composition-manager manager
+              :active-composition composition)))
   (unwind-protect
        (progn
-         (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+         (ailh-boot:activate-composition manager composition :host host :start t)
          (let* ((kernel (ailh-boot:bootstrap-host-kernel host)))
            ;; Service registry resolution:
            (ailh-kernel:service-registry-resolve
@@ -88,11 +85,13 @@ plugin store, while only active `:plugins` rows are loaded:
 
 ```lisp
 (:id "hello-profile"
- :workspace-root "/path/to/workspace"
- :workspace-directory "/path/to/workspace"
- :session-directory "/path/to/sessions/"
- :plugin-bundles (:core-base)
- :start-plugins t
+ :version "1.0.0"
+ :configuration
+ (:workspace-root "/path/to/workspace"
+  :workspace-directory "/path/to/workspace"
+  :session-directory "/path/to/sessions/"
+  :start-plugins t)
+ :bundles (:core-base)
  :plugins
  ((:id :hello-row
    :plugin :hello

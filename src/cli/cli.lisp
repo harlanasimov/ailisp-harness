@@ -52,7 +52,7 @@ Usage:
   ailisp-harness [--profile FILE] [--plugin-dir DIR] health [--json]
   ailisp-harness [--profile FILE] reload [all|skills|mcp|lsp]
   ailisp-harness [--profile FILE] diagnostics [report|summary]
-  ailisp-harness [--profile FILE] inspect [plugin-tree|service-providers|waiting-reasons|effective-config|health]
+  ailisp-harness [--profile FILE] inspect [plugin-tree|plugin-composition|composition|lock-manifest|service-providers|waiting-reasons|effective-config|health]
   ailisp-harness errors
   ailisp-harness [--profile FILE] run [--session ID|--continue] [--json] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--stream|--no-stream] PROMPT...|-
   ailisp-harness [--profile FILE] chat [--session ID|--pick-session|--continue] [--compact] [--attach FILE]... [--image FILE]... [--file FILE]... [--tui|--plain] [--stream|--no-stream]
@@ -275,6 +275,8 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                   (method (cdr (assoc target
                                       '(("plugin-tree" . :inspect/plugin-tree)
                                         ("plugin-composition" . :inspect/plugin-composition)
+                                        ("composition" . :inspect/composition)
+                                        ("lock-manifest" . :inspect/lock-manifest)
                                         ("service-providers" . :inspect/service-providers)
                                         ("waiting-reasons" . :inspect/waiting-reasons)
                                         ("effective-config" . :inspect/effective-config)
@@ -282,7 +284,7 @@ Exit codes: 0 ok, 1 runtime error, 2 usage, 3 not found, 4 profile/config error.
                                       :test #'string=))))
              (unless method
                (%usage-error
-                (format nil "inspect supports plugin-tree, plugin-composition, service-providers, waiting-reasons, effective-config, or health; got ~A."
+                (format nil "inspect supports plugin-tree, plugin-composition, composition, lock-manifest, service-providers, waiting-reasons, effective-config, or health; got ~A."
                         target)))
              (%print-data output
                           (%cli-request service method nil

@@ -81,7 +81,7 @@
                          :key (lambda (entry) (getf entry :key)))))))
       (flet ((invalid (plist)
                (signals invalid-runtime-config
-                 (ailh-runtime:runtime-config-from-profile-plist
+                 (ailh-services:runtime-config-from-profile-plist
                   plist :base-directory directory))))
         (invalid (list :workspace-root (namestring workspace)
                        :sandbox-mode :bogus))
@@ -429,7 +429,7 @@
            (progn
              (setf loaded (load-headless-profile profile-file))
              (setf runtime (headless-profile-runtime loaded))
-             (is (typep runtime 'ailh-runtime:runtime))
+             (is (typep runtime 'ailh-services:runtime))
              (is (string= "m19-profile" (runtime-config-id (runtime-config runtime))))
              (is (eq (runtime-tool-registry runtime)
                      (context-runtime-tool-registry
@@ -558,7 +558,7 @@
                                      :services '(:orchestration)
                                      :start-managers nil))))
                     (catalog (runtime-skill-catalog runtime))
-                    (registry (ailh-runtime:runtime-workflow-registry runtime)))
+                    (registry (ailh-services:runtime-workflow-registry runtime)))
                (is (not (null catalog)))
                (is (eq :user (ailh-skills::skill-catalog-layer-of catalog :xdg-default)))
                (is (string= "FROM_XDG"
@@ -606,7 +606,7 @@
                                      :services '(:orchestration)
                                      :start-managers nil))))
                     (catalog (runtime-skill-catalog runtime))
-                    (registry (ailh-runtime:runtime-workflow-registry runtime)))
+                    (registry (ailh-services:runtime-workflow-registry runtime)))
                (is (not (null catalog)))
                (is (eq :user
                        (ailh-skills::skill-catalog-layer-of

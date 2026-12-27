@@ -132,7 +132,12 @@
         :reason (or reason :dependency-unavailable))))))
 
 (defun %bootstrap-tree-rows (host)
-  (let ((tree (bootstrap-host-profile-plugin-tree host)))
+  (let* ((composition (bootstrap-host-active-composition host))
+         (plan (bootstrap-host-composition-plan host))
+         (tree (or (and composition
+                        (or (and plan (composition-plan-plugin-tree plan))
+                            (composition-plugin-tree composition)))
+                   (bootstrap-host-active-plugin-tree host))))
     (when (and (listp tree) (listp (getf tree :rows)))
       (copy-tree (getf tree :rows)))))
 
@@ -489,7 +494,8 @@
     (nreverse issues)))
 
 (defun %bootstrap-bundle-issues (host stage)
-  (let ((tree (bootstrap-host-profile-plugin-tree host)))
+  (let ((tree (unless (bootstrap-host-active-composition host)
+                (bootstrap-host-active-plugin-tree host))))
     (when (listp tree)
       (handler-case
           (let* ((catalog (bootstrap-host-core-catalog host))
@@ -585,13 +591,26 @@ incompatibility, bundle errors, and partial startup."
                                              (getf issue :code)))
                    when (plusp count)
                      append (list code count))))
-      (let ((contracts (bootstrap-contract-diagnostics)))
+      (let ((contracts (bootstrap-contract-diagnostics))
+            (composition (bootstrap-host-active-composition host))
+            (plan (bootstrap-host-composition-plan host))
+            (lock (bootstrap-host-composition-lock-manifest host)))
         (list :ok (null normalized)
               :stage stage
               :state (bootstrap-host-state host)
               :code (getf (first normalized) :code)
               :issues normalized
               :summary summary
+              :composition
+              (when composition
+                (list :id (composition-id composition)
+                      :state (composition-state composition)
+                      :profile-version (composition-profile-version composition)
+                      :environment-name (composition-environment-name composition)
+                      :activation-order (composition-activation-order composition)
+                      :plan-state (and plan (composition-plan-state plan))
+                      :lock-digest (and lock (composition-lock-manifest-digest lock))
+                      :governance (composition-governance-report composition)))
               :contracts (list :ok (getf contracts :ok)
                                :summary (getf contracts :summary)
                                :issues (copy-tree (getf contracts :issues))))))))

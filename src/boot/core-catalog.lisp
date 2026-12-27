@@ -33,7 +33,7 @@ the :BUILT-IN source type."
                    (copy-list (or capabilities resolved-permissions))))
              (append
               (list :id id
-                    :system (or system "ailh-runtime")
+                    :system (or system "ailh-services")
                     :factory factory
                     :description description
                     :version "1.0.0"

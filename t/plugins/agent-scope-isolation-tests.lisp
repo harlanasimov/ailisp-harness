@@ -195,7 +195,7 @@
                             :services '(:orchestration)
                             :start-managers nil))))
                   (preset-a
-                    (ailh-runtime:make-agent-preset
+                    (ailh-services:make-agent-preset
                      :id :isolation-preset-a
                      :system-prompt "Preset A system prompt."
                      :provider-id :shared
@@ -208,7 +208,7 @@
                      :skills (list skill-a)
                      :providers (list scoped-provider)))
                   (preset-b
-                    (ailh-runtime:make-agent-preset
+                    (ailh-services:make-agent-preset
                      :id :isolation-preset-b
                      :system-prompt "Preset B system prompt."
                      :provider-id :shared
@@ -346,7 +346,7 @@
                  (is (not (member :tool-b (e2e-request-tool-ids request-a))))
                  (is (member :tool-b (e2e-request-tool-ids request-b)))
                  (is (not (member :tool-a (e2e-request-tool-ids request-b)))))
-             (is (= 2 (length (ailh-runtime:runtime-agents runtime))))
+             (is (= 2 (length (ailh-services:runtime-agents runtime))))
              (is (not (ailh-agent:agent-disposed-p agent-a)))
              (is (not (ailh-agent:agent-disposed-p agent-b)))
              ;; Disposing one agent releases its owned scope/context only.
@@ -378,7 +378,7 @@
              (is (ailh-agent:agent-disposed-p agent-b))
              (is (scope-disposed-p (agent-scope agent-b)))
              (is (context-disposed-p (agent-context agent-b)))
-             (is (null (ailh-runtime:runtime-agents runtime)))
+             (is (null (ailh-services:runtime-agents runtime)))
              (setf runtime nil))
         (when agent-a
           (ignore-errors (ailh-agent:dispose-agent agent-a)))
@@ -404,18 +404,18 @@
       (install-provider-registry
        context (make-provider-registry :providers (list provider)))
       (signals invalid-runtime-config
-        (ailh-runtime:make-agent-preset :max-turns 0))
+        (ailh-services:make-agent-preset :max-turns 0))
       (signals invalid-runtime-config
-        (ailh-runtime:make-agent-preset :temperature -1))
+        (ailh-services:make-agent-preset :temperature -1))
       (signals invalid-runtime-config
-        (ailh-runtime:make-agent-preset :tool-definitions (list :not-a-tool)))
+        (ailh-services:make-agent-preset :tool-definitions (list :not-a-tool)))
       (signals invalid-runtime-config
-        (ailh-runtime:make-agent-preset
+        (ailh-services:make-agent-preset
          :tool-definitions (list tool tool)))
       (signals invalid-runtime-config
-        (ailh-runtime:make-agent-preset :skills (list skill skill)))
+        (ailh-services:make-agent-preset :skills (list skill skill)))
       (let* ((preset
-               (ailh-runtime:make-agent-preset
+               (ailh-services:make-agent-preset
                 :id :isolation-data-preset
                 :system-prompt "Preset data prompt."
                 :provider-id :fake
@@ -428,22 +428,22 @@
                 :prompt-sections (list prompt)
                 :skills (list skill)
                 :metadata '(:owner "tests")))
-             (data (ailh-runtime:agent-preset-data preset))
-             (restored (ailh-runtime:agent-preset-from-data data)))
-        (is (eq :isolation-data-preset (ailh-runtime:agent-preset-id restored)))
+             (data (ailh-services:agent-preset-data preset))
+             (restored (ailh-services:agent-preset-from-data data)))
+        (is (eq :isolation-data-preset (ailh-services:agent-preset-id restored)))
         (is (string= "Preset data prompt."
-                     (ailh-runtime:agent-preset-system-prompt restored)))
-        (is (eq :fake (ailh-runtime:agent-preset-provider-id restored)))
-        (is (string= "preset-model" (ailh-runtime:agent-preset-model restored)))
-        (is (= 5 (ailh-runtime:agent-preset-max-turns restored)))
-        (is (= 0.4 (ailh-runtime:agent-preset-temperature restored)))
-        (is (= 256 (ailh-runtime:agent-preset-max-tokens restored)))
-        (is (ailh-runtime:agent-preset-streaming-p restored))
-        (is (= 1 (length (ailh-runtime:agent-preset-tool-definitions restored))))
-        (is (= 1 (length (ailh-runtime:agent-preset-prompt-sections restored))))
-        (is (= 1 (length (ailh-runtime:agent-preset-skills restored))))
+                     (ailh-services:agent-preset-system-prompt restored)))
+        (is (eq :fake (ailh-services:agent-preset-provider-id restored)))
+        (is (string= "preset-model" (ailh-services:agent-preset-model restored)))
+        (is (= 5 (ailh-services:agent-preset-max-turns restored)))
+        (is (= 0.4 (ailh-services:agent-preset-temperature restored)))
+        (is (= 256 (ailh-services:agent-preset-max-tokens restored)))
+        (is (ailh-services:agent-preset-streaming-p restored))
+        (is (= 1 (length (ailh-services:agent-preset-tool-definitions restored))))
+        (is (= 1 (length (ailh-services:agent-preset-prompt-sections restored))))
+        (is (= 1 (length (ailh-services:agent-preset-skills restored))))
         (is (equal '(:owner "tests")
-                   (ailh-runtime:agent-preset-metadata restored))))
+                   (ailh-services:agent-preset-metadata restored))))
       (unwind-protect
            (let* ((config
                     (make-runtime-config
@@ -461,7 +461,7 @@
                             :services '()
                             :start-managers nil)
                            :agent-preset
-                           (ailh-runtime:make-agent-preset
+                           (ailh-services:make-agent-preset
                             :provider-id :fake
                             :model "runtime-preset-model"
                             :system-prompt "Runtime preset prompt."
@@ -499,8 +499,8 @@
                               (e2e-request-system-message
                                (getf (first (fake-provider-calls provider))
                                      :request))))))
-               (is (= 3 (length (ailh-runtime:runtime-agents runtime))))
-               (dolist (agent (ailh-runtime:runtime-agents runtime))
+               (is (= 3 (length (ailh-services:runtime-agents runtime))))
+               (dolist (agent (ailh-services:runtime-agents runtime))
                  (ailh-agent:dispose-agent agent))))
         (when runtime
           (ignore-errors (runtime-close runtime)))))))

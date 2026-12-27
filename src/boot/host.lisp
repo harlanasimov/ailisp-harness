@@ -6,15 +6,8 @@
    (catalog :initarg :catalog :accessor bootstrap-host-catalog)
    (core-catalog :initarg :core-catalog :initform nil
                  :reader bootstrap-host-core-catalog)
-   (profile :initarg :profile :initform nil :reader bootstrap-host-profile)
-   (effective-profile :initarg :effective-profile :initform nil
-                      :reader bootstrap-host-effective-profile)
-   (profile-plugin-tree :initarg :profile-plugin-tree :initform nil
-                        :reader bootstrap-host-profile-plugin-tree)
-   (profile-path :initarg :profile-path :initform nil
-                 :reader bootstrap-host-profile-path)
-   (composition :initarg :composition :initform nil
-                :reader bootstrap-host-composition)
+   (active-plugin-tree :initform nil
+                       :accessor %bootstrap-host-active-plugin-tree)
    (loaded-plugin-ids :initform '()
                       :accessor %bootstrap-host-loaded-plugin-ids)
    (state :initform :created :accessor bootstrap-host-state)
@@ -77,6 +70,11 @@ dependency order, and launches registered host modes."))
   "Return HOST's active COMPOSITION, or NIL."
   (check-type host bootstrap-host)
   (%bootstrap-host-active-composition host))
+
+(defun bootstrap-host-active-plugin-tree (host)
+  "Return HOST's adopted effective composition plugin tree, or NIL."
+  (check-type host bootstrap-host)
+  (copy-tree (%bootstrap-host-active-plugin-tree host)))
 
 (defun bootstrap-host-composition-plan (host)
   "Return HOST's active composition plan, or NIL."

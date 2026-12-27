@@ -59,29 +59,30 @@
       (ensure-directories-exist workspace)
       (m24-write-file
        base
-       (format nil "(:id \"base\" :workspace-root ~S :workspace-directory ~S :sandbox-mode :workspace-write :max-turns 6 :time-context (:enabled t :timezones (:utc)))~%"
+       (format nil "(:id \"base\" :version \"1.0.0\" :configuration (:workspace-root ~S :workspace-directory ~S :sandbox-mode :workspace-write :max-turns 6 :time-context (:enabled t :timezones (:utc))))~%"
                (namestring workspace) (namestring workspace)))
       (m24-write-file
        profile
-       "(:id \"r507\" :extends \"base.sexp\" :composition :tui :max-turns 10 :time-context (:market-session-p nil))")
+       "(:id \"r507\" :version \"1.0.0\" :extends \"base.sexp\" :configuration (:max-turns 10 :time-context (:market-session-p nil)))")
       (m24-write-file
        patch1
-       "(:approval-policy :never :max-turns 20 :time-context (:enabled nil))")
+       "(:configuration (:approval-policy :never :max-turns 20 :time-context (:enabled nil)))")
       (m24-write-file
        patch2
-       "(:max-turns 15 :allow-network-p t)")
-      (let* ((composition (compose-profile :profile-path profile
-                                           :patches (list patch1 patch2)
-                                           :base-directory directory))
+       "(:configuration (:max-turns 15 :allow-network-p t))")
+      (let* ((loaded (load-profile profile
+                                   :patches (list patch1 patch2)
+                                   :base-directory directory))
+             (composition (resolve-profile loaded :schema-domain :profile))
              (layers (profile-composition-layers composition))
              (effective (profile-composition-effective composition))
              (dump (profile-composition-dump composition)))
-        (is (equal '(:defaults :composition :profile-parent-1 :profile
-                     :patch-overlay-1 :patch-overlay-2)
+        (is (equal '(:plugin-defaults :profile-configuration)
                    (mapcar #'profile-layer-name layers)))
         (is (every (lambda (layer) (typep layer 'ailh-config:config-layer))
                    layers))
-        (is (string= "r507" (getf effective :id)))
+        (is (= (length layers) (length (getf dump :layers))))
+        (is (string= "r507" (getf (getf dump :effective) :id)))
         (is (= 15 (getf effective :max-turns)))
         (is (eq :never (getf effective :approval-policy)))
         (is (eq :workspace-write (getf effective :sandbox-mode)))
@@ -89,42 +90,36 @@
         (is (eq nil (getf (getf effective :time-context) :enabled)))
         (is (equal '(:utc) (getf (getf effective :time-context) :timezones)))
         (is (eq nil (getf (getf effective :time-context) :market-session-p)))
-        (is (not (getf effective :composition)))
         (is (not (getf effective :extends)))
         (is (not (getf effective :patches)))
-        (is (= 6 (length (getf dump :layers))))
+        (is (= (length layers) (length (getf dump :layers))))
         (is (string= "r507" (getf (getf dump :effective) :id)))
         (is (equal (list (namestring (truename patch1))
                          (namestring (truename patch2)))
                    (getf dump :patches))))
-      (m24-write-file bad-patch "(:max-turns 0)")
+      (m24-write-file bad-patch "(:configuration (:max-turns 0))")
       (handler-case
           (progn
-            (compose-profile :profile-path profile
-                             :patches (list bad-patch)
-                             :base-directory directory)
+            (test-compose-bootstrap-profile
+             :profile-path profile
+             :patches (list bad-patch)
+             :base-directory directory
+             :schema-domain :profile)
             (fail "Expected an invalid patch to fail profile composition."))
-        (invalid-management-profile (condition)
-          (is (eq :patch
-                  (ailh-management:invalid-management-profile-layer condition)))
-          (is (eq :max-turns
-                  (ailh-management:invalid-management-profile-key condition)))
-          (is (string= (namestring (truename bad-patch))
-                       (ailh-management:invalid-management-profile-source condition)))
-          (let ((reason (ailh-management:management-error-reason condition)))
-            (is (search "layer :PATCH" reason))
-            (is (search "key :MAX-TURNS" reason))
-            (is (search (namestring (truename bad-patch)) reason)))))
+        (ailh-boot:invalid-bootstrap-profile (condition)
+          (let ((reason (princ-to-string condition)))
+            (is (search "MAX-TURNS" (string-upcase reason))))))
       (m24-write-file unsafe "(:id #.(error \"boom\"))")
       (handler-case
           (progn
-            (compose-profile :profile-path unsafe :base-directory directory)
+            (load-profile unsafe :base-directory directory)
             (fail "Expected an unsafe profile reader to fail."))
-        (invalid-management-profile (condition)
+        (ailh-services:invalid-management-profile (condition)
           (is (eq :profile
-                  (ailh-management:invalid-management-profile-layer condition)))
+                  (ailh-services:invalid-management-profile-layer condition)))
           (is (string= (namestring (truename unsafe))
-                       (ailh-management:invalid-management-profile-source condition))))))))
+                       (ailh-services:invalid-management-profile-source condition))))))))
+
 
 (test r507-control-lifecycle-contract
   (let* ((token "r507-token")

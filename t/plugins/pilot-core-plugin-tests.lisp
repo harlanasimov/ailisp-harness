@@ -108,7 +108,7 @@
     (setf (context-diagnostics-sink context) sink)
     (unwind-protect
          (progn
-           (setf host (ailh-boot:make-bootstrap-host :context context))
+           (setf host (test-make-bootstrap-host :context context))
            (let ((loaded (ailh-boot:bootstrap-load-core-plugin-bundles
                           host
                           :bundles '(:core-base :core-observability
@@ -219,23 +219,25 @@
        patch
        "(:plugins ((:id :custom/observability-row :plugin :custom/observability :replace t :service-binding :observability-hooks :config (:id :custom/observability :service-name \"replacement-observability\"))))")
       (unwind-protect
-           (let* ((resolved (ailh-boot:compose-bootstrap-profile
+           (let* ((catalog (ailh-kernel:make-plugin-catalog
+                            :descriptors
+                            (ailh-kernel:discover-plugin-descriptors
+                             plugin-root)))
+                  (resolved (test-compose-bootstrap-profile
                              :profile-path profile
                              :patches (list patch)
                              :base-directory directory
+                             :catalog catalog
                              :schema-domain :profile))
-                  (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+                  (tree (test-bootstrap-profile-plugin-tree resolved))
                   (context (make-context))
-                           (sink (make-recording-diagnostics)))
+                  (sink (make-recording-diagnostics)))
              (setf (context-diagnostics-sink context) sink)
-                      (setf host (ailh-boot:make-bootstrap-host
+             (setf host (test-make-bootstrap-host
                          :context context
-                         :catalog (ailh-kernel:make-plugin-catalog
-                                   :descriptors
-                                   (ailh-kernel:discover-plugin-descriptors
-                                    plugin-root))
+                         :catalog catalog
                          :profile-plugin-tree tree))
-             (let ((report (ailh-boot:bootstrap-activate-plugin-tree
+             (let ((report (test-activate-plugin-tree
                             host :start t)))
                (is (getf report :ok))
                (is (member :custom/observability

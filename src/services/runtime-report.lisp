@@ -1,4 +1,4 @@
-(in-package #:ailh-runtime)
+(in-package #:ailh-services)
 
 ;;; Runtime prompt, diagnostics, report, and reload helpers
 

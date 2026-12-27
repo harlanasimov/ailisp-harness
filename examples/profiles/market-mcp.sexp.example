@@ -12,14 +12,18 @@
 ; Never put credentials in a profile. Use a credential wrapper for the MCP
 ; server; see README.md in this directory.
 (:id "market-mcp-health"
- :workspace-root "/path/to/workspace"
- :workspace-directory "/path/to/workspace"
- :session-directory "/path/to/sessions/"
- :sandbox-mode :workspace-write
- :approval-policy :never
- :allow-network-p nil
- :plugin-bundles (:core-base)
- :start-plugins t
+ :version "1.0.0"
+ :configuration
+ (
+:workspace-root "/path/to/workspace"
+:workspace-directory "/path/to/workspace"
+:session-directory "/path/to/sessions/"
+:sandbox-mode :workspace-write
+:approval-policy :never
+:allow-network-p nil
+:start-plugins t
+ )
+ :bundles (:core-base)
  :plugins
  ((:id :core/builtin-tools
    :plugin :core/builtin-tools
@@ -45,4 +49,5 @@
       :deny-tools ("write" "trade" "order")
       :tool-loading-policy :eager
       :auto-approve-read-only-p t
-      :require-approval-for-writes-p t))))))
+      :require-approval-for-writes-p t)))))
+)

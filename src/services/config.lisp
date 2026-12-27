@@ -1,4 +1,4 @@
-(in-package #:ailh-runtime)
+(in-package #:ailh-services)
 
 ;;; Runtime configuration class, constructors, and profile translation
 

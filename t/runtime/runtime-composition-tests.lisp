@@ -81,7 +81,7 @@
         (is (getf schema :top-level))
         (is (getf schema :time-context)))
       (signals invalid-runtime-config
-        (ailh-runtime:runtime-config-from-profile-plist
+        (ailh-services:runtime-config-from-profile-plist
          (list :workspace-root (namestring workspace)
                :context (list :context-window 0))
          :base-directory directory)))))
@@ -100,7 +100,7 @@
         (is (equal (config-default-value registry :runtime :approval-policy)
                    (runtime-config-approval-policy config)))
         (is (= (config-default-value registry :attachment :attachment-max-files)
-               (ailh-runtime:runtime-config-attachment-max-files config))))
+               (ailh-services:runtime-config-attachment-max-files config))))
       (handler-case
           (progn
             (runtime-config-from-profile-plist
@@ -111,13 +111,13 @@
             (is nil "Expected invalid sandbox mode value to fail."))
         (invalid-runtime-config (condition)
           (is (eq :profile
-                  (ailh-runtime:invalid-runtime-config-layer condition)))
+                  (ailh-services:invalid-runtime-config-layer condition)))
           (is (eq :sandbox-mode
-                  (ailh-runtime:invalid-runtime-config-key condition)))
-          (is (search ":SANDBOX-MODE" (ailh-runtime:runtime-error-reason condition)))
-          (is (search "source profile.sexp" (ailh-runtime:runtime-error-reason condition)))
+                  (ailh-services:invalid-runtime-config-key condition)))
+          (is (search ":SANDBOX-MODE" (ailh-services:runtime-error-reason condition)))
+          (is (search "source profile.sexp" (ailh-services:runtime-error-reason condition)))
           (is (string= "profile.sexp"
-                       (ailh-runtime:invalid-runtime-config-source condition)))))
+                       (ailh-services:invalid-runtime-config-source condition)))))
       (handler-case
           (progn
             (runtime-config-from-profile-plist
@@ -126,12 +126,12 @@
              :source "profile.sexp")
             (is nil "Expected unknown profile key to fail."))
         (invalid-runtime-config (condition)
-          (is (eq :profile (ailh-runtime:invalid-runtime-config-layer condition)))
-          (is (eq :unknown (ailh-runtime:invalid-runtime-config-key condition)))
+          (is (eq :profile (ailh-services:invalid-runtime-config-layer condition)))
+          (is (eq :unknown (ailh-services:invalid-runtime-config-key condition)))
           (is (string= "profile.sexp"
-                       (ailh-runtime:invalid-runtime-config-source condition)))
-          (is (search "layer :PROFILE" (ailh-runtime:runtime-error-reason condition)))
-          (is (search "source profile.sexp" (ailh-runtime:runtime-error-reason condition))))))))
+                       (ailh-services:invalid-runtime-config-source condition)))
+          (is (search "layer :PROFILE" (ailh-services:runtime-error-reason condition)))
+          (is (search "source profile.sexp" (ailh-services:runtime-error-reason condition))))))))
 
 (test r502-user-state-and-cache-directory-defaults
   (session-with-temp-dir (directory)
@@ -154,16 +154,16 @@
           (ailh-platform:with-runtime-adapter (adapter)
             (let ((config (make-config)))
               (is (string= (trim (merge-pathnames ".ailisp-harness/attachments/" home))
-                           (trim (ailh-runtime:runtime-config-attachment-directory config))))
+                           (trim (ailh-services:runtime-config-attachment-directory config))))
               (is (string= (trim (merge-pathnames ".ailisp-harness/subagent-sessions/" home))
-                           (trim (ailh-runtime:runtime-config-subagent-session-directory config))))
+                           (trim (ailh-services:runtime-config-subagent-session-directory config))))
               (is (string= (trim (merge-pathnames ".ailisp-harness/artifacts/" home))
                            (trim (runtime-config-artifact-directory config)))))
             (let ((config (make-config :attachment-directory nil
                                        :subagent-session-directory nil
                                        :artifact-directory nil)))
-              (is (null (ailh-runtime:runtime-config-attachment-directory config)))
-              (is (null (ailh-runtime:runtime-config-subagent-session-directory config)))
+              (is (null (ailh-services:runtime-config-attachment-directory config)))
+              (is (null (ailh-services:runtime-config-subagent-session-directory config)))
               (is (null (runtime-config-artifact-directory config))))))
         (ensure-directories-exist legacy)
         (let ((adapter (ailh-platform:make-fake-runtime-adapter
@@ -172,9 +172,9 @@
           (ailh-platform:with-runtime-adapter (adapter)
             (let ((config (make-config)))
               (is (string= (trim (merge-pathnames "attachments/" legacy))
-                           (trim (ailh-runtime:runtime-config-attachment-directory config))))
+                           (trim (ailh-services:runtime-config-attachment-directory config))))
               (is (string= (trim (merge-pathnames "subagent-sessions/" legacy))
-                           (trim (ailh-runtime:runtime-config-subagent-session-directory config))))
+                           (trim (ailh-services:runtime-config-subagent-session-directory config))))
               (is (string= (trim (merge-pathnames "artifacts/" legacy))
                            (trim (runtime-config-artifact-directory config)))))))
         (let ((adapter (ailh-platform:make-fake-runtime-adapter
@@ -187,10 +187,10 @@
                    (runtime nil))
               (is (string= (trim (merge-pathnames
                                   "ailisp-harness/attachments/" xdg-state))
-                           (trim (ailh-runtime:runtime-config-attachment-directory config))))
+                           (trim (ailh-services:runtime-config-attachment-directory config))))
               (is (string= (trim (merge-pathnames
                                   "ailisp-harness/subagent-sessions/" xdg-state))
-                           (trim (ailh-runtime:runtime-config-subagent-session-directory config))))
+                           (trim (ailh-services:runtime-config-subagent-session-directory config))))
               (is (string= (trim (merge-pathnames
                                   "ailisp-harness/artifacts/" xdg-cache))
                            (trim (runtime-config-artifact-directory config))))

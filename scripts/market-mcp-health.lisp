@@ -9,7 +9,6 @@
   (let ((*standard-output* *error-output*))
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
     (asdf:load-system "ailh-control")
-    (asdf:load-system "ailh-management")
     (asdf:load-system "ailh-services")
     (asdf:load-system "ailh-integrations")
     (asdf:load-system "ailh-llm-providers")
@@ -17,15 +16,14 @@
 
 (defpackage #:ailh-market-mcp-health
   (:use #:cl)
-  (:import-from #:ailh-management
-                #:compose-profile
-                #:profile-composition-plugin-tree)
   (:import-from #:ailh-services
+                #:load-profile
+                #:resolve-profile
+                #:composition-plugin-tree
                 #:load-headless-profile
                 #:headless-profile-runtime
                 #:headless-profile-context
-                #:headless-profile-bootstrap-host)
-  (:import-from #:ailh-runtime
+                #:headless-profile-bootstrap-host
                 #:runtime-diagnostics
                 #:runtime-context
                 #:runtime-tool-registry
@@ -185,7 +183,7 @@
 
 (defun %plugin-row-mcp-servers (composition)
   "Return active :CORE/MCP plugin-row :SERVERS, or NIL."
-  (let* ((tree (profile-composition-plugin-tree composition))
+  (let* ((tree (composition-plugin-tree composition))
          (row (find-if
                (lambda (candidate)
                  (and (eq :core/mcp (getf candidate :plugin))
@@ -195,7 +193,7 @@
       (getf (getf row :config) :servers))))
 
 (defun run-health (profile-path server-filter call-tool arguments-json)
-  (let* ((composition (compose-profile :profile-path profile-path))
+  (let* ((composition (resolve-profile profile-path))
          (row-servers (%plugin-row-mcp-servers composition))
          (configured-ids (mapcar (lambda (server)
                                    (princ-to-string (getf server :id)))

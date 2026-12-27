@@ -1,14 +1,23 @@
 (asdf:defsystem "ailh-services"
-  :description "AILisp Harness application service facade over control, runtime, management, and observability services."
+  :description "AILisp Harness host/application facade: headless profile/composition, runtime configuration/assembly, control/runtime/management adapters, and host modes."
   :version (:read-file-line "VERSION")
   :license "AGPL-3.0-only"
-  :depends-on ("ailh-application" "ailh-boot" "ailh-control" "ailh-kernel" "ailh-management" "ailh-platform" "ailh-runtime")
+  :depends-on ("ailh-agent" "ailh-agent-lifecycle" "ailh-agent-protocol" "ailh-application" "ailh-boot" "ailh-builtins" "ailh-content" "ailh-context" "ailh-control" "ailh-execution-adapters" "ailh-execution-core" "ailh-foundation" "ailh-integrations" "ailh-kernel" "ailh-llm" "ailh-management" "ailh-orchestration" "ailh-orchestration-runtime-protocol" "ailh-platform" "ailh-security" "ailh-session" "ailh-skills" "ailh-tools" "ailh-workflow")
   :in-order-to ((test-op (test-op "ailh-tests")))
   :pathname "src/services"
   :serial t
   :components (
    (:file "package")
    (:file "conditions")
+   (:file "config-normalize")
+   (:file "time-context")
+   (:file "config")
+   (:file "profile-file")
+   (:file "runtime")
+   (:file "agent-preset")
+   (:file "agent-scope")
+   (:file "runtime-report")
+   (:file "health")
    (:file "host-composition")
    (:file "profile")
    (:file "application-profile")

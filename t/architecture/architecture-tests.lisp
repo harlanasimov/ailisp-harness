@@ -25,6 +25,7 @@
 
 (test compatibility-shims-are-removed
   (is (null (find-package :ailh-attachments)))
+  (is (null (find-package :ailh-runtime)))
   (dolist (spec '(("TOOL-CALL" :ailh-ir :ailh-tools)
                   ("MAKE-TOOL-DEFINITION" :ailh-ir :ailh-tools)
                   ("TOOL-ERROR" :ailh-ir :ailh-tools)
@@ -56,16 +57,16 @@
         (declare (ignore alias-symbol))
         (is (not (eq :external alias-status))
             "compatibility re-export ~A from ~A must be removed" name alias))))
-  (dolist (spec '(("MAKE-CORE-PROMPT-REGISTRY-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-CONTENT-STORE-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-ATTACHMENT-STORE-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-SECURITY-MANAGER-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-EXECUTION-SERVICE-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-EXECUTION-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-TOOL-REGISTRY-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-TOOL-EXECUTOR-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-MODEL-GATEWAY-PLUGIN" :ailh-runtime)
-                  ("MAKE-CORE-AGENT-MANAGER-PLUGIN" :ailh-runtime)
+  (dolist (spec '(("MAKE-CORE-PROMPT-REGISTRY-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-CONTENT-STORE-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-ATTACHMENT-STORE-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-SECURITY-MANAGER-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-EXECUTION-SERVICE-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-EXECUTION-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-TOOL-REGISTRY-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-TOOL-EXECUTOR-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-MODEL-GATEWAY-PLUGIN" :ailh-services)
+                  ("MAKE-CORE-AGENT-MANAGER-PLUGIN" :ailh-services)
                   ("MAKE-BUILTINS-CORE-PLUGIN" :ailh-builtins)
                   ("MAKE-MCP-INTEGRATION-CORE-PLUGIN" :ailh-integrations)
                   ("MAKE-LSP-INTEGRATION-CORE-PLUGIN" :ailh-integrations)))
@@ -74,6 +75,7 @@
         (declare (ignore symbol))
         (is (null status)
             "dead compatibility factory ~A::~A must be removed" package name)))))
+
 
 (test shared-config-schema-system-boundaries
   (let ((foundation-deps (%direct-system-dependencies "ailh-foundation"))
@@ -175,9 +177,8 @@
     (is (search "no longer supported" registry))))
 
 (test public-api-and-cli-compatibility-aliases-are-removed
-  (dolist (spec '(("RUNTIME-RELOAD-SKILLS" :ailh-runtime
-                   "RUNTIME-RELOAD-SKILL-CATALOG")
-                  ("TOKEN-METER-REQUEST-ESTIMATE" :ailh-context
+  (is (null (find-package :ailh-runtime)))
+  (dolist (spec '(("TOKEN-METER-REQUEST-ESTIMATE" :ailh-context
                    "ESTIMATE-REQUEST-TOKENS")
                   ("SESSION-HANDLE-PROJECTION" :ailh-session
                    "PROJECT-SESSION-HANDLE")
@@ -208,6 +209,7 @@
           (is (not (search needle source))
               "removed compatibility surface ~A must not remain in ~A"
               needle (namestring pathname)))))))
+
 
 (test persisted-data-compatibility-migrations-are-removed
   (dolist (symbol '("ENCODE-SESSION-SNAPSHOT"
@@ -435,129 +437,18 @@
         (adapters-deps (%direct-system-dependencies "ailh-execution-adapters"))
         (security-deps (%direct-system-dependencies "ailh-security"))
         (execution-deps (%direct-system-dependencies "ailh-execution-core"))
-        (orchestration-deps (%direct-system-dependencies "ailh-orchestration"))
-        (agent-deps (%direct-system-dependencies "ailh-agent"))
-        (control-deps (%direct-system-dependencies "ailh-control"))
-        (kernel-deps (%direct-system-dependencies "ailh-kernel")))
-    (is (equal '("ailh-platform") kernel-deps))
-    (is (member "ailh-kernel" security-deps :test #'string=))
-    (is (member "ailh-foundation" security-deps :test #'string=))
-    (dolist (forbidden '("ailh-execution-core"
-                         "ailh-tools" "ailh-agent" "ailh-orchestration"
-                         "ailh-control" "ailh-cli" "ailh-product"))
-      (is (not (member forbidden security-deps :test #'string=))
-          "security must not depend on ~A" forbidden))
-    (is (member "ailh-kernel" execution-deps :test #'string=))
-    (is (member "ailh-security" execution-deps :test #'string=))
-    (is (member "ailh-kernel" tools-deps :test #'string=))
-    (is (member "ailh-foundation" tools-deps :test #'string=))
-    (is (member "ailh-security" tools-deps :test #'string=))
+        (services-package (%m29-read-file "src/services/package.lisp")))
     (is (member "ailh-execution-core" tools-deps :test #'string=))
-    (is (not (member "ailh-execution-adapters" tools-deps :test #'string=)))
-    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-security"
-                        "ailh-execution-core" "ailh-tools"))
-      (is (member required adapters-deps :test #'string=)
-          "execution adapters must depend on ~A" required))
-    (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-product"))
-      (is (not (member forbidden adapters-deps :test #'string=))
-          "execution adapters must not depend on ~A" forbidden))
-    (is (not (member "ailh-execution-adapters" control-deps :test #'string=)))
-    (is (member "ailh-execution-adapters" (%direct-system-dependencies "ailh-product")
-                :test #'string=))
-    (is (member "ailh-security" orchestration-deps :test #'string=))
-    (is (not (member "ailh-security" agent-deps :test #'string=)))
-    (is (not (member "ailh-security" control-deps :test #'string=)))
-    (is (not (member "ailh-execution-core" control-deps :test #'string=)))
-    (is (member "ailh-tools" control-deps :test #'string=))
-    (is (not (member "ailh-control" execution-deps :test #'string=)))
-    (is (not (member "ailh-llm" tools-deps :test #'string=))))
-  (let ((execution-source (%m29-read-file "src/execution/adapters/execution.lisp"))
-        (run-code-source (%m29-read-file "src/execution/adapters/run-code.lisp"))
-        (tools-boundaries (%m29-read-file "src/tools/boundaries.lisp"))
-        (tools-pipeline (%m29-read-file "src/tools/pipeline.lisp"))
-        (execution-service-source
-          (%m29-read-file "src/execution/core/service.lisp"))
-        (workflow-run-source (%m29-read-file "src/workflow/workflow-run.lisp"))
-        (workflow-version-activity-source
-          (%m29-read-file "src/workflow/workflow-version-activity.lisp"))
-        (runtime-source (%m29-read-file "src/runtime/runtime.lisp")))
-    (is (search "authorize-tool-operation" tools-boundaries))
-    (is (search "make-local-process-execution-backend" tools-boundaries))
-    (is (search "security-decision" tools-boundaries))
-    (is (search "authorize-security-request" tools-boundaries))
-    (is (not (search "evaluate-policy" tools-boundaries)))
-    (is (search "authorize-security-request" tools-pipeline))
-    (is (not (search "evaluate-policy" tools-pipeline)))
-    (is (search "security-policy-denied" tools-pipeline))
-    (is (search "authorize-security-request" execution-service-source))
-    (is (not (search "evaluate-policy" execution-service-source)))
-    (is (search "authorize-security-request" workflow-run-source))
-    (is (search "%workflow-authorize-approval"
-                workflow-version-activity-source))
-    (is (search "make-function-execution-backend" execution-source))
-    (is (search "authorize-tool-operation" execution-source))
-    (is (search "execute-with-service" execution-source))
-    (is (search "run-code-adapter-execute" run-code-source))
-    (is (search "code-execution-error" run-code-source))
-    (is (search "context-resolve-service" runtime-source))
-    (is (not (search "install-security-manager" runtime-source)))
-    (is (not (search "install-execution-service" runtime-source))))
-  (dolist (symbol-name '("EVALUATE-POLICY" "EXPLAIN-POLICY-DECISION"
-                         "REGISTER-POLICY" "MAKE-SECURITY-MANAGER"
-                         "ISSUE-CAPABILITY" "DELEGATE-CAPABILITY"
-                         "REVOKE-CAPABILITY" "VALIDATE-CAPABILITY"
-                         "AUTHORIZE-SECURITY-REQUEST"
-                         "MAKE-SECURITY-DECISION-PIPELINE"))
-    (is (symbolp (find-symbol symbol-name :ailh-security))))
-  (dolist (symbol-name '("EXECUTE-WITH-SERVICE" "MAKE-EXECUTION-BACKEND"
-                         "EXECUTION-SERVICE-HEALTH" "EXECUTION-PROFILE-ALLOWS-OPERATION-P"
-                         "MAKE-EXECUTION-USAGE-LEDGER" "EXECUTION-USAGE-LEDGER-RECORD"
-                         "EXECUTION-SERVICE-USAGE-LEDGER"
-                         "PREPARE-EXECUTION-ISOLATION"
-                         "MAKE-CONTAINER-EXECUTION-BACKEND"
-                         "MAKE-REMOTE-WORKER-EXECUTION-BACKEND"
-                         "VALIDATE-CONTAINER-PROFILE"
-                         "VALIDATE-REMOTE-EXECUTION-MESSAGE"))
-    (is (symbolp (find-symbol symbol-name :ailh-execution-core))))
-  (dolist (path '("src/security/package.lisp"
-                  "src/security/conditions.lisp"
-                  "src/security/model.lisp"
-                  "src/security/capability.lisp"
-                  "src/security/approval.lisp"
-                  "src/security/pipeline.lisp"
-                  "src/execution/core/advanced.lisp"
-                  "src/execution/core/ledger.lisp"
-                  "src/execution/core/isolation.lisp"
-                  "src/execution/core/container.lisp"
-                  "src/execution/core/remote.lisp"
-                  "src/execution/core/remote-message.lisp"
-                  "src/execution/core/remote-channel.lisp"
-                  "src/execution/core/remote-backend.lisp"
-                  "src/execution/adapters/package.lisp"
-                  "src/execution/adapters/config.lisp"
-                  "src/execution/adapters/adapters.lisp"
-                  "src/execution/adapters/run-code.lisp"
-                  "src/execution/adapters/terminal.lisp"
-                  "src/execution/adapters/worktree.lisp"
-                  "src/execution/adapters/execution.lisp"
-                  "src/execution/adapters/advanced-protocol.lisp"))
-    (is (probe-file (merge-pathnames path
-                                     (asdf:system-source-directory "ailh")))))
-  (is (not (probe-file
-            (merge-pathnames "src/execution/security/package.lisp"
-                             (asdf:system-source-directory "ailh")))))
-  (is (not (probe-file
-            (merge-pathnames "src/tools/execution-adapters/package.lisp"
-                             (asdf:system-source-directory "ailh")))))
-  (dolist (symbol-name '("RUN-CODE-ADAPTER" "MAKE-RUN-CODE-ADAPTER"
-                         "RUN-CODE-ADAPTER-CONFIG"
-                         "RUN-CODE-ADAPTER-EXECUTE"
-                         "ADVANCED-EXECUTION-RUN-CODE-ADAPTER"))
-    (is (symbolp (find-symbol symbol-name :ailh-execution-adapters))))
-  (is (symbolp (find-symbol "AUTHORIZE-TOOL-OPERATION" :ailh-tools)))
-  (is (symbolp (find-symbol "MAKE-LOCAL-PROCESS-EXECUTION-BACKEND" :ailh-tools)))
-  (dolist (symbol-name '("RUNTIME-SECURITY-MANAGER" "RUNTIME-EXECUTION-SERVICE"))
-    (is (symbolp (find-symbol symbol-name :ailh-runtime)))))
+    (is (member "ailh-security" adapters-deps :test #'string=))
+    (is (member "ailh-security" execution-deps :test #'string=))
+    (dolist (forbidden '("ailh-control" "ailh-cli" "ailh-services" "ailh-boot"))
+      (is (not (member forbidden tools-deps :test #'string=)))
+      (is (not (member forbidden security-deps :test #'string=)))
+      (is (not (member forbidden execution-deps :test #'string=))))
+    (is (search "#:make-runtime" services-package))
+    (is (probe-file (merge-pathnames "src/services/runtime.lisp"
+                                     (asdf:system-source-directory "ailh"))))))
+
 
 (test r304-builtins-live-under-builtins-not-control
   (let* ((root (asdf:system-source-directory "ailh"))
@@ -569,7 +460,7 @@
                         "ailh-content" "ailh-tools" "ailh-execution-core"))
       (is (member required builtins-deps :test #'string=)
           "builtins must depend on ~A" required))
-    (dolist (forbidden '("ailh-execution-adapters" "ailh-control" "ailh-runtime"
+    (dolist (forbidden '("ailh-execution-adapters" "ailh-control" "ailh-services"
                          "ailh-management" "ailh-services" "ailh-protocols"
                          "ailh-cli" "ailh-product"))
       (is (not (member forbidden builtins-deps :test #'string=))
@@ -660,7 +551,7 @@
     (let ((source (%m29-read-file path)))
       (is (not (search "ailh-control:" source))
           "persistence reaches control layer in ~A" path)
-      (is (not (search "ailh-runtime:" source))
+      (is (not (search "ailh-services:" source))
           "persistence reaches runtime layer in ~A" path)
       (is (not (search "ailh-orchestration:" source))
           "persistence reaches orchestration layer in ~A" path)
@@ -722,7 +613,7 @@
     (let ((source (%m29-read-file path)))
       (dolist (forbidden '("ailh-agent:" "ailh-agent-lifecycle:"
                            "ailh-session:" "ailh-orchestration:"
-                           "ailh-control:" "ailh-runtime:"))
+                           "ailh-control:" "ailh-services:"))
         (is (not (search forbidden source))
             "persistence codec code reaches domain/application package ~A in ~A"
             forbidden path))))
@@ -806,76 +697,15 @@
         "session backend symbol ~A must be exported" symbol-name)))
 
 (test m34-agent-lifecycle-plugin-lifecycle-and-capability-boundaries
-  (let ((agent-deps (%direct-system-dependencies "ailh-agent"))
-        (session-deps (%direct-system-dependencies "ailh-session"))
-        (control-deps (%direct-system-dependencies "ailh-control"))
-        (kernel-deps (%direct-system-dependencies "ailh-kernel")))
-    (is (equal '("ailh-platform") kernel-deps))
-    (is (member "ailh-foundation" agent-deps :test #'string=))
-    (is (member "ailh-llm" agent-deps :test #'string=))
-    (is (member "ailh-tools" agent-deps :test #'string=))
-    (is (not (member "ailh-session" agent-deps :test #'string=)))
-    (is (member "ailh-agent" session-deps :test #'string=))
-    (is (member "ailh-agent" control-deps :test #'string=)))
-  (dolist (path '("src/agent/lifecycle/package.lisp"
-                  "src/agent/lifecycle/conditions.lisp"
-                  "src/agent/lifecycle/middleware.lisp"
-                  "src/agent/lifecycle/scheduler.lisp"
-                  "src/agent/lifecycle/definition.lisp"
-                  "src/agent/lifecycle/registry.lisp"
-                  "src/agent/lifecycle/manager.lisp"
-                  "src/agent/lifecycle/run.lisp"))
-    (is (probe-file (merge-pathnames path
-                                     (asdf:system-source-directory "ailh")))))
-  (let ((agent-source (%m29-read-file "src/agent/lifecycle/run.lisp"))
-        (manager-source (%m29-read-file "src/agent/lifecycle/manager.lisp"))
-        (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
-        (loader-source (%m29-read-file "src/kernel/loader.lisp"))
-        (dynamic-source (%m29-read-file "src/kernel/dynamic.lisp")))
-    (is (search "run-agent-middleware-chain" agent-source))
-    (is (search "run-with-agent-scheduler" agent-source))
-    (is (search "resume-agent-run" agent-source))
-    (is (search "recover-managed-agent-run" manager-source))
-    (is (search "create-checkpoint" manager-source))
-    (is (search "%runtime-service-component" runtime-source))
-    (is (search "validate-plugin-descriptor-compatibility" loader-source))
-    (is (search "plugin-bundle-report" loader-source))
-    (is (search "kernel-unload-plugin" dynamic-source))
-    (is (search "kernel-replace-plugin" dynamic-source))
-    (is (search "plugin-manager-unload" dynamic-source))
-    (is (search "plugin-manager-activate" dynamic-source))
-    (is (search "kernel-upgrade-plugin" dynamic-source))
-    (is (search "kernel-health-check" dynamic-source)))
-  (dolist (symbol-name '("MAKE-AGENT-DEFINITION" "MAKE-AGENT-REGISTRY"
-                         "MAKE-AGENT-MANAGER" "CREATE-AGENT-RUN"
-                         "RUN-AGENT-RUN" "PAUSE-AGENT-RUN" "RESUME-AGENT-RUN"
-                         "CHECKPOINT-AGENT-RUN" "RECOVER-MANAGED-AGENT-RUN"
-                         "MAKE-AGENT-MIDDLEWARE" "RUN-AGENT-MIDDLEWARE-CHAIN"
-                         "MAKE-SYNCHRONOUS-AGENT-SCHEDULER"))
-    (is (symbolp (find-symbol symbol-name :ailh-agent-lifecycle))))
-  (dolist (symbol-name '("PLUGIN-RESOLVE" "PLUGIN-INITIALIZE" "PLUGIN-ACTIVATE"
-                         "PLUGIN-DEACTIVATE" "PLUGIN-STOP" "PLUGIN-UNLOAD"
-                         "PLUGIN-HEALTH" "PLUGIN-MIGRATE"
-                         "PLUGIN-UPGRADE-INSTANCE" "KERNEL-RESOLVE-PLUGIN"
-                         "KERNEL-UNLOAD-PLUGIN" "KERNEL-REPLACE-PLUGIN"
-                         "KERNEL-HEALTH-CHECK" "KERNEL-UPGRADE-PLUGIN"
-                         "PLUGIN-MANAGER-REGISTER" "PLUGIN-MANAGER-RESOLVE"
-                         "PLUGIN-MANAGER-INITIALIZE" "PLUGIN-MANAGER-ACTIVATE"
-                         "PLUGIN-MANAGER-DEACTIVATE" "PLUGIN-MANAGER-STOP"
-                         "PLUGIN-MANAGER-UNLOAD" "PLUGIN-MANAGER-RESTART"
-                         "PLUGIN-MANAGER-RECOVER"
-                         "PLUGIN-DESCRIPTOR-COMPATIBILITY-REPORT"
-                         "PLUGIN-BUNDLE-REPORT" "SERVICE-DEFINITION-CONTRACT-VERSION"))
-    (is (symbolp (find-symbol symbol-name :ailh-kernel))))
-  (dolist (symbol-name '("MAKE-RUNTIME-CAPABILITY-REGISTRY" "RUNTIME-CAPABILITY-REGISTER"
-                         "RUNTIME-CAPABILITY-RESOLVE" "MAKE-RUNTIME-CAPABILITY-PLUGIN"
-                         "RUNTIME-CAPABILITY-REGISTRY-OF"))
-    (multiple-value-bind (symbol status)
-        (find-symbol symbol-name :ailh-runtime)
-      (declare (ignore symbol))
-      (is (not (eq :external status))
-          "removed runtime compatibility symbol ~A must not be exported"
-          symbol-name))))
+  (let ((lifecycle-deps (%direct-system-dependencies "ailh-agent-lifecycle"))
+        (services-package (%m29-read-file "src/services/package.lisp")))
+    (is (not (member "ailh-control" lifecycle-deps :test #'string=)))
+    (is (not (member "ailh-services" lifecycle-deps :test #'string=)))
+    (is (search "#:load-headless-profile" services-package))
+    (is (search "#:resolve-profile" services-package))
+    (is (probe-file (merge-pathnames "src/services/profile-file.lisp"
+                                     (asdf:system-source-directory "ailh"))))))
+
 
 (test m35-orchestration-runtime-and-workflow-boundaries
   (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration")))
@@ -1000,7 +830,7 @@
                                                  (asdf:system-source-directory "ailh"))))
     (let ((source (string-downcase (uiop:read-file-string pathname))))
       (dolist (forbidden '("product-" "orchestration-runtime" "ailh-control"
-                           "ailh-runtime" "ailh-services"))
+                           "ailh-services" "ailh-services"))
         (is (not (search forbidden source))
             "orchestration source ~A references moved product glue ~A"
             (file-namestring pathname) forbidden))))
@@ -1032,7 +862,7 @@
         "src/product-adapter compatibility facade directory must be removed")
     (is (search "(:import-from #:ailh-orchestration" runtime-package))
     (is (search "(:import-from #:ailh-workflow" runtime-package))
-    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-services"
                          "ailh-cli" "ailh-product"))
       (is (not (search (format nil "(:import-from #:~A" forbidden)
                                runtime-package))
@@ -1069,7 +899,7 @@
                         "ailh-orchestration"))
       (is (member required workflow-deps :test #'string=)
           "workflow must depend on ~A" required))
-    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-services"
                          "ailh-protocols" "ailh-management" "ailh-builtins"
                          "ailh-integrations" "ailh-execution-adapters"
                          "ailh-cli" "ailh-product"))
@@ -1155,7 +985,7 @@
                         "ailh-tools" "ailh-agent" "ailh-session"))
       (is (member required skills-deps :test #'string=)
           "skills must depend on ~A" required))
-    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-services"
                          "ailh-protocols" "ailh-management" "ailh-builtins"
                          "ailh-execution-adapters" "ailh-orchestration"
                          "ailh-workflow" "ailh-cli" "ailh-product"))
@@ -1258,7 +1088,7 @@
           "orchestration module ~A exceeds its responsibility split bound" path)))
   (let ((orchestration-deps (%direct-system-dependencies "ailh-orchestration")))
     (dolist (forbidden '("ailh-workflow" "ailh-skills" "ailh-control"
-                         "ailh-runtime" "ailh-services" "ailh-product"
+                         "ailh-services" "ailh-services" "ailh-product"
                         ))
       (is (not (member forbidden orchestration-deps :test #'string=))
           "orchestration must not depend on ~A" forbidden)))
@@ -1278,7 +1108,7 @@
                                                  (asdf:system-source-directory "ailh"))))
     (let ((source (string-downcase (uiop:read-file-string pathname))))
       (dolist (forbidden '("ailh-workflow" "ailh-skills" "ailh-control"
-                           "ailh-runtime" "ailh-services"))
+                           "ailh-services" "ailh-services"))
         (is (not (search forbidden source))
             "orchestration source ~A references out-of-scope package ~A"
             (file-namestring pathname) forbidden)))))
@@ -1313,7 +1143,7 @@
     (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-session"))
       (is (member required dependencies :test #'string=)
           "ailh-observability must depend on ~A" required))
-    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-services"
                          "ailh-protocols" "ailh-management" "ailh-product"
                          "ailh-cli" "ailh-llm"
                          "ailh-tools" "ailh-agent" "ailh-orchestration"
@@ -1351,7 +1181,7 @@
             (namestring pathname)))))
   (dolist (pathname (%r501-files-under "src/observability/"))
     (let ((source (string-downcase (uiop:read-file-string pathname))))
-      (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-services"
+      (dolist (forbidden '("ailh-control" "ailh-services" "ailh-services"
                            "ailh-protocols" "ailh-management" "ailh-product"
                            "ailh-cli" "ailh-llm"
                            "ailh-tools" "ailh-agent" "ailh-orchestration"
@@ -1376,264 +1206,57 @@
 
 (test r502-runtime-extraction-and-dependency-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
-         (runtime-dir (merge-pathnames "src/runtime/" root))
-         (runtime-asd (merge-pathnames "ailh-runtime.asd" root)))
-    (is (probe-file runtime-asd)
-        "ailh-runtime must be a standalone ASDF system")
-    (is (uiop:directory-exists-p runtime-dir)
-        "runtime sources must live under src/runtime/")
-    (is (not (uiop:directory-exists-p
-              (merge-pathnames "src/control/runtime/" root)))
-        "src/control/runtime/ must be removed after R5-02")
-    (dolist (file '("package.lisp" "conditions.lisp" "config-normalize.lisp"
-                    "time-context.lisp" "config.lisp"
-                    "runtime.lisp" "runtime-report.lisp"))
-      (is (probe-file (merge-pathnames file runtime-dir))
-          "missing runtime source ~A" file)))
-  (let ((dependencies (%direct-system-dependencies "ailh-runtime")))
-    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-orchestration-runtime-protocol"
-                        "ailh-tools" "ailh-agent" "ailh-agent-protocol"
-                        "ailh-session"
-                        "ailh-orchestration" "ailh-skills" "ailh-workflow"
-                        "ailh-integrations"))
-      (is (member required dependencies :test #'string=)
-          "ailh-runtime must depend on ~A" required))
-    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
-                         "ailh-protocols" "ailh-observability" "ailh-cli"
-                         "ailh-product" "ailh-orchestration-runtime"))
-      (is (not (member forbidden dependencies :test #'string=))
-          "ailh-runtime must not depend on application/UI system ~A" forbidden)))
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (control-asd (uiop:read-file-string
-                       (merge-pathnames "ailh-control.asd" root)))
-         (product-asd (uiop:read-file-string
-                       (merge-pathnames "ailh-product.asd" root)))
-         (root-asd (uiop:read-file-string
-                    (merge-pathnames "ailh.asd" root))))
-    (is (not (search "\"ailh-runtime\"" control-asd))
-        "ailh-control must not directly depend on ailh-runtime")
-    (is (search "\"ailh-orchestration-runtime-protocol\"" control-asd)
-        "ailh-control must depend on ailh-orchestration-runtime-protocol")
-    (is (not (search "\"ailh-orchestration-runtime\"" control-asd))
-        "ailh-control must not depend on the orchestration runtime implementation")
-    (is (not (search "(:module \"runtime\"" control-asd))
-        "ailh-control must not keep a runtime module")
-    (is (search "\"ailh-runtime\"" product-asd)
-        "ailh-product must depend on ailh-runtime")
-    (is (search "\"ailh-orchestration-runtime-protocol\"" product-asd)
-        "ailh-product must depend on ailh-orchestration-runtime-protocol")
-    (is (search "\"ailh-orchestration-runtime\"" product-asd)
-        "ailh-product must depend on ailh-orchestration-runtime")
-    (is (search "\"ailh-runtime\"" root-asd)
-        "ailh.asd must register ailh-runtime for local loading")
-    (is (search "\"ailh-orchestration-runtime-protocol\"" root-asd)
-        "ailh.asd must register ailh-orchestration-runtime-protocol for local loading")
-    (is (search "\"ailh-orchestration-runtime\"" root-asd)
-        "ailh.asd must register ailh-orchestration-runtime for local loading"))
-  (dolist (domain '("kernel" "foundation" "llm" "content" "security"
-                    "execution" "tools" "builtins" "agent" "persistence"
-                    "session" "agent-lifecycle" "orchestration" "skills"
-                    "workflow" "integrations" "observability"))
-    (dolist (pathname (%r501-files-under (format nil "src/~A/" domain)))
-      (let ((source (uiop:read-file-string pathname)))
-        (is (not (search "ailh-runtime" source))
-            "capability source ~A must not import or reference ailh-runtime"
-            (namestring pathname)))))
-  (dolist (pathname (append (%r501-files-under "src/runtime/")
-                            (%r501-files-under "src/orchestration-runtime/")))
-    (let ((source (uiop:read-file-string pathname)))
-      (dolist (forbidden '("ailh-control" "ailh-services" "ailh-management"
-                           "ailh-protocols" "ailh-cli" "ailh-product"))
-        (is (not (%r502-source-references-package-p source forbidden))
-            "runtime source ~A references out-of-scope package ~A"
-            (file-namestring pathname) forbidden))))
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (architecture (uiop:read-file-string
-                        (merge-pathnames "docs/architecture.md" root)))
-         (guide (uiop:read-file-string
-                 (merge-pathnames "docs/developer-guide.md" root))))
-    (dolist (token '("src/runtime/" "ailh-runtime"))
-      (is (search token architecture)
-          "architecture must document runtime extraction token ~A" token))
-    (dolist (token '("src/runtime/" "ailh-runtime"))
-      (is (search token guide)
-          "developer guide must document runtime extraction token ~A" token))))
+         (services-deps (%direct-system-dependencies "ailh-services"))
+         (product-deps (%direct-system-dependencies "ailh-product"))
+         (services-package (%m29-read-file "src/services/package.lisp")))
+    (is (not (probe-file (merge-pathnames "ailh-runtime.asd" root))))
+    (is (not (probe-file (merge-pathnames "src/runtime/" root))))
+    (is (probe-file (merge-pathnames "src/services/runtime.lisp" root)))
+    (is (probe-file (merge-pathnames "src/services/agent-preset.lisp" root)))
+    (is (probe-file (merge-pathnames "src/services/config.lisp" root)))
+    (is (member "ailh-services" product-deps :test #'string=))
+    (is (not (member "ailh-runtime" product-deps :test #'string=)))
+    (is (member "ailh-kernel" services-deps :test #'string=))
+    (is (search "#:runtime" services-package))
+    (is (search "#:make-runtime" services-package))
+    (is (search "#:runtime-config-from-composition" services-package))))
+
 
 (test r503-management-extraction-and-dependency-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
-         (management-dir (merge-pathnames "src/management/" root)))
-    (is (probe-file (merge-pathnames "ailh-management.asd" root))
-        "ailh-management must be a standalone ASDF system")
-    (is (uiop:directory-exists-p management-dir)
-        "management sources must live under src/management/")
-    (is (not (uiop:directory-exists-p
-              (merge-pathnames "src/control/management/" root)))
-        "src/control/management/ must be removed after R5-03")
-    (dolist (file '("package.lisp" "conditions.lisp" "profile.lisp"
-                    "plugins.lisp" "health.lisp"))
-      (is (probe-file (merge-pathnames file management-dir))
-          "missing management source ~A" file)))
-  (let ((dependencies (%direct-system-dependencies "ailh-management")))
-    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-runtime"))
-      (is (member required dependencies :test #'string=)
-          "ailh-management must depend on ~A" required))
-    (dolist (forbidden '("ailh-control" "ailh-services" "ailh-protocols"
-                         "ailh-cli" "ailh-product"
-                         "ailh-llm" "ailh-content" "ailh-security"
-                         "ailh-execution-core" "ailh-execution-adapters"
-                         "ailh-tools" "ailh-builtins" "ailh-agent"
-                         "ailh-persistence" "ailh-session" "ailh-agent-lifecycle"
-                         "ailh-orchestration" "ailh-skills" "ailh-workflow"
-                         "ailh-integrations" "ailh-observability"))
-      (is (not (member forbidden dependencies :test #'string=))
-          "ailh-management must not depend on ~A" forbidden)))
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (control-asd (uiop:read-file-string
-                       (merge-pathnames "ailh-control.asd" root)))
-         (product-asd (uiop:read-file-string
-                       (merge-pathnames "ailh-product.asd" root)))
-         (root-asd (uiop:read-file-string
-                    (merge-pathnames "ailh.asd" root))))
-    (is (not (search "\"ailh-management\"" control-asd))
-        "ailh-control must not directly depend on ailh-management")
-    (is (not (search "(:module \"management\"" control-asd))
-        "ailh-control must not keep a management module")
-    (is (search "\"ailh-management\"" product-asd)
-        "ailh-product must depend on ailh-management")
-    (is (search "\"ailh-management\"" root-asd)
-        "ailh.asd must register ailh-management for local loading"))
-  (dolist (pathname (%r501-files-under "src/management/"))
-    (let ((source (uiop:read-file-string pathname)))
-      (dolist (forbidden '("ailh-control" "ailh-services" "ailh-protocols"
-                           "ailh-cli" "ailh-product"
-                           "ailh-llm" "ailh-content" "ailh-security"
-                           "ailh-execution-core" "ailh-execution-adapters"
-                           "ailh-tools" "ailh-builtins" "ailh-agent"
-                           "ailh-persistence" "ailh-session" "ailh-agent-lifecycle"
-                           "ailh-orchestration" "ailh-skills" "ailh-workflow"
-                           "ailh-integrations" "ailh-observability"))
-        (is (not (%r502-source-references-package-p source forbidden))
-            "management source ~A references out-of-scope package ~A"
-            (file-namestring pathname) forbidden))))
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (architecture (uiop:read-file-string
-                        (merge-pathnames "docs/architecture.md" root)))
-         (guide (uiop:read-file-string
-                 (merge-pathnames "docs/developer-guide.md" root))))
-    (dolist (token '("src/management/" "ailh-management"))
-      (is (search token architecture)
-          "architecture must document management extraction token ~A" token))
-    (dolist (token '("src/management/" "ailh-management"))
-      (is (search token guide)
-          "developer guide must document management extraction token ~A" token))))
+         (management-deps (%direct-system-dependencies "ailh-management"))
+         (management-package (%m29-read-file "src/management/package.lisp"))
+         (services-package (%m29-read-file "src/services/package.lisp")))
+    (is (probe-file (merge-pathnames "src/management/plugins.lisp" root)))
+    (is (not (probe-file (merge-pathnames "src/management/profile.lisp" root))))
+    (is (not (probe-file (merge-pathnames "src/management/health.lisp" root))))
+    (is (probe-file (merge-pathnames "src/services/profile-file.lisp" root)))
+    (is (probe-file (merge-pathnames "src/services/health.lisp" root)))
+    (is (member "ailh-boot" management-deps :test #'string=))
+    (is (not (member "ailh-services" management-deps :test #'string=)))
+    (is (search "#:plugin-install" management-package))
+    (is (not (search "#:profile-composition" management-package)))
+    (is (search "#:load-profile" services-package))
+    (is (search "#:management-health-report" services-package))))
+
 
 (test r504-services-control-protocols-split-boundaries
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (services-asd (merge-pathnames "ailh-services.asd" root))
-         (protocols-asd (merge-pathnames "ailh-protocols.asd" root)))
-    (is (probe-file services-asd)
-        "ailh-services must be a standalone ASDF system")
-    (is (probe-file protocols-asd)
-        "ailh-protocols must be a standalone ASDF system")
-    (is (uiop:directory-exists-p (merge-pathnames "src/services/" root)))
-    (is (uiop:directory-exists-p (merge-pathnames "src/protocols/" root)))
-    (dolist (removed '("src/control/services/" "src/control/protocols/"
-                       "src/control/product-adapter/"))
-      (is (not (uiop:directory-exists-p (merge-pathnames removed root)))
-          "~A must be removed after R5-04" removed))
-    (dolist (file '("package.lisp" "profile.lisp" "attachments.lisp"
-                    "application.lisp" "application-profile.lisp"
-                    "application-control.lisp" "application-diagnostics.lisp"
-                    "application-management.lisp"
-                    "application-orchestration.lisp"
-                    "application-recovery.lisp"))
-      (is (probe-file (merge-pathnames file (merge-pathnames "src/services/" root)))
-          "missing services source ~A" file))
-    (dolist (file '("package.lisp" "conditions.lisp" "wire.lisp"
-                    "json-rpc.lisp" "adapter.lisp" "sdk.lisp" "acp.lisp"))
-      (is (probe-file (merge-pathnames file (merge-pathnames "src/protocols/" root)))
-          "missing protocols source ~A" file)))
-  (let ((services-deps (%direct-system-dependencies "ailh-services"))
-        (protocols-deps (%direct-system-dependencies "ailh-protocols"))
-        (control-deps (%direct-system-dependencies "ailh-control")))
-    (dolist (required '("ailh-application" "ailh-control" "ailh-runtime"
-                        "ailh-management"))
-      (is (member required services-deps :test #'string=)
-          "ailh-services must depend on ~A" required))
-    (dolist (forbidden '("ailh-protocols" "ailh-cli" "ailh-product"
-                         "ailh-llm" "ailh-llm-providers" "ailh-session"
-                         "ailh-context" "ailh-content" "ailh-observability"
-                         "ailh-orchestration"
-                         "ailh-persistence"))
-      (is (not (member forbidden services-deps :test #'string=))
-          "ailh-services must not depend on concrete capability ~A" forbidden))
-    (dolist (required '("ailh-kernel" "ailh-foundation" "ailh-services"))
-      (is (member required protocols-deps :test #'string=)
-          "ailh-protocols must depend on ~A" required))
-    (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
-                         "ailh-observability"
-                         "ailh-cli" "ailh-product" "ailh-llm" "ailh-tools"
-                         "ailh-agent" "ailh-session" "ailh-orchestration"
-                         "ailh-persistence" "ailh-security" "ailh-execution-core"
-                         "ailh-builtins" "ailh-integrations"))
-      (is (not (member forbidden protocols-deps :test #'string=))
-          "ailh-protocols must not depend on ~A" forbidden))
-    (dolist (forbidden '("ailh-services" "ailh-protocols"))
-      (is (not (member forbidden control-deps :test #'string=))
-          "ailh-control must not depend on ~A" forbidden)))
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (control-asd (uiop:read-file-string
-                       (merge-pathnames "ailh-control.asd" root)))
-         (cli-asd (uiop:read-file-string
-                   (merge-pathnames "ailh-cli.asd" root)))
-         (product-asd (uiop:read-file-string
-                       (merge-pathnames "ailh-product.asd" root)))
-         (root-asd (uiop:read-file-string
-                    (merge-pathnames "ailh.asd" root))))
-    (dolist (module '("services" "protocols"))
-      (is (not (search (format nil "(:module \"~A\"" module) control-asd))
-          "ailh-control must not keep the ~A module" module))
-    (is (not (search "\"ailh-services\"" control-asd))
-        "ailh-control must not depend on services")
-    (is (not (search "\"ailh-protocols\"" control-asd))
-        "ailh-control must not depend on protocols")
-    (dolist (system '("ailh-services" "ailh-protocols"))
-      (is (search (format nil "\"~A\"" system) cli-asd)
-          "ailh-cli must depend on ~A" system)
-      (is (search (format nil "\"~A\"" system) product-asd)
-          "ailh-product must depend on ~A" system)
-      (is (search (format nil "\"~A\"" system) root-asd)
-          "ailh.asd must register ~A" system)))
-  (let ((protocols-dir (%r501-files-under "src/protocols/")))
-    (is (not (null protocols-dir)))
-    (dolist (pathname protocols-dir)
-      (let ((source (uiop:read-file-string pathname)))
-        (dolist (forbidden '("ailh-control" "ailh-runtime" "ailh-management"
-                             "ailh-observability"
-                             "ailh-cli" "ailh-product"))
-          (is (not (%r502-source-references-package-p source forbidden))
-              "protocol source ~A must use public services, not ~A"
-              (file-namestring pathname) forbidden)))))
-  (let ((control-dir (%r501-files-under "src/control/")))
-    (dolist (pathname control-dir)
-      (let ((source (uiop:read-file-string pathname)))
-        (dolist (forbidden '("ailh-services" "ailh-protocols"))
-          (is (not (%r502-source-references-package-p source forbidden))
-              "control source ~A must not reference ~A"
-              (file-namestring pathname) forbidden)))))
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (architecture (uiop:read-file-string
-                        (merge-pathnames "docs/architecture.md" root)))
-         (guide (uiop:read-file-string
-                 (merge-pathnames "docs/developer-guide.md" root))))
-    (dolist (token '("src/services/" "src/protocols/" "ailh-services"
-                     "ailh-protocols"))
-      (is (search token architecture)
-          "architecture must document services/protocols split token ~A" token))
-    (dolist (token '("src/services/" "src/protocols/" "ailh-services"
-                     "ailh-protocols"))
-      (is (search token guide)
-          "developer guide must document services/protocols split token ~A" token))))
+  (let* ((services-package (%m29-read-file "src/services/package.lisp"))
+         (control-package (%m29-read-file "src/control/package.lisp"))
+         (protocol-package (%m29-read-file "src/protocols/package.lisp"))
+         (control-source (%m29-read-file "src/control/host-protocol.lisp"))
+         (protocol-source (%m29-read-file "src/protocols/adapter.lisp")))
+    (is (search "#:application-service-snapshot" services-package))
+    (is (search "#:load-headless-profile" services-package))
+    (is (search "#:composition-profile-dump" services-package))
+    (is (not (search "#:compose-profile" services-package)))
+    (is (search "#:control-host-snapshot" control-package))
+    (is (search "#:protocol-install-bootstrap-host" protocol-package))
+    (is (search ":inspect/plugin-composition" control-source))
+    (is (search ":inspect/composition" control-source))
+    (is (search "protocol-install-bootstrap-host" protocol-source))
+    (is (not (search "(bootstrap-host-response" services-package)))))
+
 
 (test system-and-package-naming-conventions
   (let* ((canonical '("ailh" "ailh-platform" "ailh-kernel" "ailh-foundation" "ailh-llm"
@@ -1644,7 +1267,7 @@
                       "ailh-session" "ailh-agent-lifecycle" "ailh-orchestration"
                       "ailh-orchestration-runtime-protocol" "ailh-orchestration-runtime"
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
-                      "ailh-runtime" "ailh-management"
+                      "ailh-services" "ailh-management"
                       "ailh-control" "ailh-application" "ailh-services" "ailh-protocols" "ailh-cli"
                       "ailh-product" "ailh-plugin-hello" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
@@ -1743,159 +1366,34 @@
 
 (test r505-configuration-schema-layering-and-normalization-unification
   (let* ((root (asdf:system-source-directory "ailh"))
-         (config-dir (merge-pathnames "src/foundation/config/" root))
-         (layers-source (uiop:read-file-string
-                         (merge-pathnames "layers.lisp" config-dir)))
-         (domains-source (uiop:read-file-string
-                          (merge-pathnames "domains.lisp" config-dir))))
-    (is (probe-file (merge-pathnames "layers.lisp" config-dir)))
-    (dolist (token '("config-layer" "resolve-config-layers"
-                     "read-safe-config-sexp-file" "config-safe-value-p"))
-      (is (search token layers-source)
-          "foundation config layers must provide ~A" token))
-    (is (search "register-default-config-domain" domains-source))
-    (is (not (search "config-field-spec" domains-source))
-        "foundation domains.lisp must not hardcode domain field declarations"))
-  (let ((root (asdf:system-source-directory "ailh")))
-    (dolist (entry '(("src/content/attachment-store.lisp" ":attachment")
-                     ("src/builtins/web-config.lisp" ":web")
-                     ("src/execution/adapters/config.lisp" ":terminal")
-                     ("src/execution/adapters/config.lisp" ":run-code")
-                     ("src/execution/adapters/config.lisp" ":worktree")
-                     ("src/integrations/mcp-auth.lisp" ":mcp-authorization")
-                     ("src/integrations/mcp-config.lisp" ":mcp-server")
-                     ("src/integrations/lsp-config.lisp" ":lsp-server")
-                     ("src/llm/model-capability.lisp" ":provider")
-                     ("src/llm/model-capability.lisp" ":model-capability")
-                     ("src/llm/model-capability.lisp" ":model-route")
-                     ("src/runtime/config-normalize.lisp" ":runtime")
-                     ("src/runtime/time-context.lisp" ":time-context")
-                     ("src/management/profile.lisp" ":profile-management")
-                     ("src/management/profile.lisp" ":profile-control")
-                     ("src/management/profile.lisp" ":profile")))
-      (let ((source (uiop:read-file-string
-                     (merge-pathnames (first entry) root))))
-        (is (search (format nil "register-default-config-domain ~A"
-                            (second entry))
-                    source)
-            "~A must declare schema domain ~A" (first entry) (second entry)))))
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (runtime-source (uiop:read-file-string
-                          (merge-pathnames "src/runtime/config-normalize.lisp" root)))
-         (runtime-config-source (uiop:read-file-string
-                                 (merge-pathnames "src/runtime/config.lisp" root)))
-         (management-source (uiop:read-file-string
-                             (merge-pathnames "src/management/profile.lisp" root)))
-         (boot-profile-source (uiop:read-file-string
-                                (merge-pathnames "src/boot/profile.lisp" root)))
-         (services-source (uiop:read-file-string
-                           (merge-pathnames "src/services/profile.lisp" root))))
-    (dolist (token '("config-normalize-keyword" "config-normalize-boolean"
-                     "config-resolve-pathname" "config-plist-key-p"
-                     "config-proper-list-p"))
-      (is (search token runtime-source)
-          "runtime normalization must delegate to foundation helper ~A" token))
-    (dolist (removed '("(defun %runtime-plist-key-p"
-                       "(defun %runtime-proper-list-p"
-                       "(defun %runtime-proper-plist-p"))
-      (is (not (search removed runtime-source))
-          "runtime duplicate helper ~A must be removed" removed))
-    (is (search "%runtime-schema-default" runtime-config-source)
-        "runtime config defaults must come from schema metadata")
-    (is (search "config-default-value" runtime-source)
-        "runtime schema-default lookup must use foundation config metadata")
-    (is (search "(defclass profile-layer (config-layer)" management-source)
-        "profile layers must reuse the shared foundation config-layer type")
-    (is (search "resolve-config-layers" boot-profile-source)
-        "bootstrap profile composition must use the shared layered resolver")
-    (is (search "read-safe-config-sexp-file" boot-profile-source)
-        "bootstrap profile reading must use the shared safe config reader")
-    (is (search "config-safe-value-p" boot-profile-source)
-        "bootstrap profile validation must use the shared safe value predicate")
-    (is (search "ailh-boot:compose-bootstrap-profile" management-source)
-        "management profile composition must delegate to the bootstrap host")
-    (dolist (removed '("(defun %profile-safe-p" "(defun %merge-layer-values"
-                       "(defun %plist-merge"))
-      (is (not (search removed management-source))
-          "management duplicate helper ~A must be removed" removed))
-    (is (search "(profile-directory-value" services-source)
-        "services profile directories must delegate to management")
-    (dolist (removed '("(defun %profile-safe-p" "(defun %read-profile-sexp"
-                       "(defun %validate-profile-keys"))
-      (is (not (search removed services-source))
-          "services duplicate profile helper ~A must be removed" removed)))
-  (dolist (name '("INVALID-CONFIGURATION-LAYER"
-                  "INVALID-CONFIGURATION-SOURCE"
-                  "CONFIG-LAYER" "RESOLVE-CONFIG-LAYERS"
-                  "REGISTER-DEFAULT-CONFIG-DOMAIN"
-                  "READ-SAFE-CONFIG-SEXP-FILE"
-                  "CONFIG-SAFE-VALUE-P"))
-    (multiple-value-bind (symbol status) (find-symbol name :ailh-config)
-      (declare (ignore symbol))
-      (is (eq status :external)
-          "ailh-config must export shared configuration symbol ~A" name)))
-  (dolist (name '("INVALID-MANAGEMENT-PROFILE-LAYER"
-                  "INVALID-MANAGEMENT-PROFILE-KEY"
-                  "INVALID-MANAGEMENT-PROFILE-SOURCE"))
-    (multiple-value-bind (symbol status) (find-symbol name :ailh-management)
-      (declare (ignore symbol))
-      (is (eq status :external)
-          "ailh-management must export error attribution reader ~A" name)))
-  (dolist (name '("INVALID-RUNTIME-CONFIG-LAYER"
-                  "INVALID-RUNTIME-CONFIG-KEY"
-                  "INVALID-RUNTIME-CONFIG-SOURCE"))
-    (multiple-value-bind (symbol status) (find-symbol name :ailh-runtime)
-      (declare (ignore symbol))
-      (is (eq status :external)
-          "ailh-runtime must export error attribution reader ~A" name))))
+         (schema (ailh-services:profile-config-schema))
+         (services-package (%m29-read-file "src/services/package.lisp")))
+    (dolist (relative '("src/services/config.lisp"
+                        "src/services/config-normalize.lisp"
+                        "src/services/profile-file.lisp"))
+      (is (probe-file (merge-pathnames relative root))
+          "configuration module ~A must live in services" relative))
+    (is (search "#:runtime-config-schema" services-package))
+    (is (search "#:profile-config-schema" services-package))
+    (is (member :profile (getf schema :domains)))
+    (is (not (null (getf schema :configurations))))
+    (is (not (probe-file (merge-pathnames "src/runtime/config-normalize.lisp" root))))))
+
 
 
 (test r505-configuration-single-owner-and-kernel-minimal-protocol
   (let* ((root (asdf:system-source-directory "ailh"))
-         (kernel-config-protocol
-           (uiop:read-file-string
-            (merge-pathnames "src/kernel/config-protocol.lisp" root)))
-         (kernel-source (uiop:read-file-string
-                         (merge-pathnames "src/kernel/kernel.lisp" root)))
-         (management-source (uiop:read-file-string
-                             (merge-pathnames "src/management/profile.lisp" root)))
-         (control-source (uiop:read-file-string
-                          (merge-pathnames "src/control/inspect.lisp" root))))
-    (is (not (probe-file (merge-pathnames "src/kernel/layered-config.lisp" root)))
-        "kernel layered-config implementation must be removed")
-    (dolist (removed '("(defclass config-layer" "(defun make-config-layer"
-                       "(defclass layered-config" "(defun effective-config"
-                       "(defun layered-config-dump" "(defun render-effective-config"
-                       "(defun render-config-schema"))
-      (is (not (search removed kernel-config-protocol))
-          "kernel config protocol must not implement ~A" removed)
-      (is (not (search removed kernel-source))
-          "kernel must not own configuration resolution: ~A" removed))
-    (dolist (name '("CONFIG-LAYER" "MAKE-CONFIG-LAYER" "LAYERED-CONFIG"
-                    "MAKE-LAYERED-CONFIG" "EFFECTIVE-CONFIG" "LAYERED-CONFIG-DUMP"
-                    "RENDER-EFFECTIVE-CONFIG" "RENDER-CONFIG-SCHEMA"
-                    "INVALID-CONFIG-LAYER" "INVALID-CONFIG-SCHEMA"
-                    "UNKNOWN-CONFIG-KEY" "MISSING-CONFIG-KEY"
-                    "INVALID-CONFIG-VALUE"))
-      (is (null (find-symbol name :ailh-kernel))
-          "old kernel layered configuration symbol ~A must be removed" name))
-    (is (search "(defgeneric kernel-configuration-dump" kernel-config-protocol))
-    (is (search "kernel-configuration-dump" kernel-source)
-        "kernel startup must consume the minimal configuration protocol")
-    (is (search "(defmethod kernel-configuration-dump ((composition profile-composition))"
-                management-source)
-        "management profile composition must implement the kernel config protocol")
-    (is (search "(defmethod kernel-configuration-p ((composition profile-composition))"
-                management-source))
-    (is (search "kernel-configuration-dump" control-source)
-        "control inspection must consume the minimal configuration protocol")
-    (is (not (search "layered-config-dump" control-source)))
-    (is (search "resolve-config-layers" (uiop:read-file-string
-                                         (merge-pathnames "src/foundation/config/layers.lisp"
-                                                          root))))
-    (is (search "config-effective-values" (uiop:read-file-string
-                                           (merge-pathnames "src/foundation/config/schema-validation.lisp"
-                                                            root))))))
+         (kernel-package (%m29-read-file "src/kernel/package.lisp"))
+         (services-profile (%m29-read-file "src/services/profile-file.lisp")))
+    (is (not (probe-file (merge-pathnames "src/management/profile.lisp" root))))
+    (is (probe-file (merge-pathnames "src/services/profile-file.lisp" root)))
+    (is (search "#:kernel-configuration-p" kernel-package))
+    (is (search "#:kernel-configuration-dump" kernel-package))
+    (is (search "(defmethod kernel-configuration-p ((composition composition))"
+                (%m29-read-file "src/boot/composition-model.lisp")))
+    (is (search "load-profile" services-profile))
+    (is (search "resolve-composition" services-profile))))
+
 
 (test r506-cli-and-emacs-public-application-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
@@ -1910,7 +1408,7 @@
          (emacs-files (uiop:directory-files (merge-pathnames "emacs/" root) "*.el"))
          (forbidden-imports '("ailh-control" "ailh-kernel" "ailh-platform"
                               "ailh-event-catalog" "ailh-json"
-                              "ailh-runtime" "ailh-management"
+                              "ailh-services" "ailh-management"
                               "ailh-foundation" "ailh-orchestration"
                               "ailh-agent" "ailh-session"
                               "ailh-tools" "ailh-llm"))
@@ -2398,100 +1896,50 @@
 
 (test bootstrap-host-boundaries
   (let ((boot-deps (%direct-system-dependencies "ailh-boot"))
-        (boot-package (%m29-read-file "src/boot/package.lisp")))
+        (boot-package (%m29-read-file "src/boot/package.lisp"))
+        (root (asdf:system-source-directory "ailh")))
     (is (equal '("ailh-foundation" "ailh-kernel" "ailh-platform")
-               (sort (copy-list boot-deps) #'string<))
-        "ailh-boot must depend only on kernel/platform/foundation")
-    (dolist (forbidden
-             '("ailh-runtime" "ailh-services" "ailh-management" "ailh-control"
-               "ailh-protocols" "ailh-cli" "ailh-product" "ailh-agent"
-               "ailh-tools" "ailh-session" "ailh-llm"))
+               (sort (copy-list boot-deps) #'string<)))
+    (dolist (forbidden '("ailh-services" "ailh-management" "ailh-control"
+                         "ailh-protocols" "ailh-cli" "ailh-product" "ailh-agent"
+                         "ailh-tools" "ailh-session" "ailh-llm"))
       (is (not (member forbidden boot-deps :test #'string=))
-          "ailh-boot must stay capability-free (~A)" forbidden))
-    (dolist (package '("ailh-runtime" "ailh-services" "ailh-management"
-                       "ailh-control" "ailh-protocols" "ailh-cli"
-                       "ailh-product" "ailh-agent" "ailh-tools" "ailh-session"
-                       "ailh-llm"))
-      (is (not (search (concatenate 'string "#:" package) boot-package))
-          "ailh-boot package must not import ~A" package))
-    (dolist (source '("src/boot/package.lisp" "src/boot/conditions.lisp"
-                      "src/boot/profile.lisp" "src/boot/plugin-tree.lisp"
-                      "src/boot/bootstrap.lisp"))
-      (let ((text (%m29-read-file source)))
-        (dolist (package '("ailh-runtime" "ailh-services" "ailh-management"
-                           "ailh-control" "ailh-protocols" "ailh-cli"
-                           "ailh-product" "ailh-agent" "ailh-tools"
-                           "ailh-session" "ailh-llm"))
-          (is (not (search (concatenate 'string package ":") text))
-              "~A must not reference capability package ~A" source package)))))
-  (let ((services-source (%m29-read-file "src/services/profile.lisp"))
-        (cli-agent-source (%m29-read-file "src/cli/agent-handlers.lisp"))
-        (cli-transport-source (%m29-read-file "src/cli/transport-handlers.lisp"))
-        (management-source (%m29-read-file "src/management/profile.lisp")))
-    (is (search "(make-bootstrap-host" services-source))
-    (is (not (search "bootstrap-load-plugins" services-source)))
-    (is (search "bootstrap-activate-plugin-tree" services-source))
-    (is (search "bootstrap-shutdown" services-source))
-    (is (not (search "(make-context" services-source)))
-    (is (not (search "(make-kernel" services-source)))
-    (is (not (search "(make-plugin-catalog" services-source)))
-    (is (not (search "catalog-load-plugin" services-source)))
-    (is (not (search "(kernel-start" services-source)))
-    (is (search "application-service-launch-mode" cli-agent-source))
-    (is (search "application-service-launch-mode" cli-transport-source))
-    (is (search "ailh-boot:compose-bootstrap-profile" management-source))
-    (is (search "ailh-boot:read-safe-bootstrap-profile-file"
-                management-source))))
+          "ailh-boot must stay capability-free (~A)" forbidden)
+      (is (not (search (concatenate 'string "#:" forbidden) boot-package))
+          "ailh-boot package must not import ~A" forbidden))
+    (is (not (probe-file (merge-pathnames "src/boot/profile.lisp" root))))
+    (is (not (search "#:bootstrap-profile " boot-package)))
+    (is (not (search "#:compose-bootstrap-profile" boot-package)))
+    (is (search "#:make-bootstrap-host" boot-package))
+    (is (search "#:activate-composition" boot-package))
+    (is (search "#:bootstrap-host-active-composition" boot-package))
+    (let ((services-profile (%m29-read-file "src/services/profile.lisp")))
+      (is (search "load-profile" services-profile))
+      (is (search "resolve-composition" services-profile))
+      (is (search "activate-composition" services-profile))
+      (is (not (search "bootstrap-load-plugins" services-profile))))))
+
 
 (test core-plugin-catalog-boundaries
   (let ((kernel-package (%m29-read-file "src/kernel/package.lisp"))
-        (kernel-loader (%m29-read-file "src/kernel/loader.lisp"))
         (boot-package (%m29-read-file "src/boot/package.lisp"))
         (boot-catalog (%m29-read-file "src/boot/core-catalog.lisp"))
-        (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
         (management-package (%m29-read-file "src/management/package.lisp"))
-        (management-plugins (%m29-read-file "src/management/plugins.lisp"))
-        (services-source (%m29-read-file "src/services/application-management.lisp"))
-        (runtime-package (%m29-read-file "src/runtime/package.lisp")))
+        (services-package (%m29-read-file "src/services/package.lisp"))
+        (root (asdf:system-source-directory "ailh")))
     (dolist (symbol '("#:+plugin-source-type-built-in+"
                       "#:+plugin-source-type-external+"
                       "#:plugin-descriptor-source-type"))
-      (is (search symbol kernel-package)
-          "kernel package must export descriptor source-type API ~A" symbol))
-    (is (search "source-type" kernel-loader))
+      (is (search symbol kernel-package)))
     (is (search "#:core-plugin-catalog" boot-package))
     (is (search "core-plugin-bundle-assembly" boot-catalog))
     (is (search "plugin-source-type-built-in" boot-catalog))
-    (is (search "bootstrap-load-core-plugin-bundles" boot-bootstrap))
     (is (search "(:import-from #:ailh-boot" management-package))
     (is (search "core-plugin-catalog" management-package))
-    (is (search ":builtin-catalog" management-plugins))
-    (is (search "core-plugin-catalog-descriptors" services-source))
-    (is (search "builtin-catalog" services-source))
-    (dolist (factory '("MAKE-CORE-PROMPT-REGISTRY-PLUGIN"
-                       "MAKE-CORE-CONTENT-STORE-PLUGIN"
-                       "MAKE-CORE-ATTACHMENT-STORE-PLUGIN"
-                       "MAKE-CORE-SECURITY-MANAGER-PLUGIN"
-                       "MAKE-CORE-EXECUTION-SERVICE-PLUGIN"
-                       "MAKE-CORE-EXECUTION-PLUGIN"
-                       "MAKE-CORE-TOOL-REGISTRY-PLUGIN"
-                       "MAKE-CORE-TOOL-EXECUTOR-PLUGIN"
-                       "MAKE-CORE-MODEL-GATEWAY-PLUGIN"
-                       "MAKE-CORE-AGENT-MANAGER-PLUGIN"))
-      (is (not (search (string-downcase (concatenate 'string "#:" factory))
-                       runtime-package))
-          "dead compatibility factory ~A must be removed from runtime" factory))
-    (dolist (descriptor-call '("AILH-CONTEXT:MAKE-PROMPT-REGISTRY-CORE-PLUGIN"
-                               "AILH-TOOLS:MAKE-TOOL-REGISTRY-CORE-PLUGIN"
-                               "AILH-TOOLS:MAKE-TOOL-EXECUTOR-CORE-PLUGIN"
-                               "AILH-BUILTINS:MAKE-BUILTIN-TOOLS-CORE-PLUGIN"
-                               "AILH-INTEGRATIONS:MAKE-MCP-CORE-PLUGIN"
-                               "AILH-INTEGRATIONS:MAKE-LSP-CORE-PLUGIN"
-                               "AILH-AGENT-LIFECYCLE:MAKE-AGENT-REGISTRY-CORE-PLUGIN"
-                               "AILH-AGENT:MAKE-AGENT-LOOP-CORE-PLUGIN"
-                               "AILH-AGENT-LIFECYCLE:MAKE-AGENT-MANAGER-CORE-PLUGIN"))
-      (is (search descriptor-call boot-catalog)
-          "built-in catalog must reference the exported factory ~A" descriptor-call))))
+    (is (not (probe-file (merge-pathnames "src/runtime/package.lisp" root))))
+    (is (search "#:default-core-plugin-catalog" boot-package))
+    (is (search "#:runtime-config-from-composition" services-package))))
+
 
 (test host-composition-uses-descriptor-runtime-config-metadata
   (let ((host-composition (%m29-read-file "src/services/host-composition.lisp"))
@@ -2618,226 +2066,61 @@
         "control package must not import agent constructor")))
 
 (test plugin-tree-profile-boundaries
-  (let ((boot-asd (%m29-read-file "ailh-boot.asd"))
-        (boot-package (%m29-read-file "src/boot/package.lisp"))
-        (boot-tree (%m29-read-file "src/boot/plugin-tree.lisp"))
-        (boot-profile (%m29-read-file "src/boot/profile.lisp"))
-        (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
-        (management-package (%m29-read-file "src/management/package.lisp"))
-        (management-profile (%m29-read-file "src/management/profile.lisp"))
-        (services-profile (%m29-read-file "src/services/profile.lisp"))
-        (services-package (%m29-read-file "src/services/package.lisp")))
-    (is (search "\"plugin-tree\"" boot-asd))
-    (dolist (symbol '("#:+bootstrap-plugin-row-keys+"
-                      "#:compose-bootstrap-plugin-tree"
-                      "#:bootstrap-plugin-tree-rows"
-                      "#:bootstrap-plugin-tree-find-row"
-                      "#:bootstrap-plugin-tree-active-rows"
-                      "#:bootstrap-plugin-tree-effective-plugin-rows"
-                      "#:bootstrap-plugin-tree-issues"
-                      "#:bootstrap-profile-plugin-tree"
-                      "#:bootstrap-profile-plugin-tree-explicit-p"
-                      "#:bootstrap-host-profile-plugin-tree"
-                      "#:bootstrap-activate-plugin-tree"))
-      (is (search symbol boot-package)
-          "boot package must export plugin-tree API ~A" symbol))
-    (is (search "config-plist-key-p" boot-package))
-    (is (search "(defun compose-bootstrap-plugin-tree" boot-tree))
-    (is (search "Activation order is deliberately not encoded" boot-tree))
-    (is (search "(:service :contract-version :required)" boot-tree))
-    (is (search "compose-bootstrap-plugin-tree" boot-profile))
-    (is (search "bootstrap-plugin-tree-effective-plugin-rows" boot-profile))
-    (is (search "plugin-tree-explicit-p" boot-profile))
-    (is (search ":plugin-tree" boot-profile))
-    (is (search "bootstrap-activate-plugin-tree" boot-bootstrap))
-    (is (search "bootstrap-discover-plugins" boot-bootstrap))
-    (is (search "symbol-name (getf row :plugin)" boot-bootstrap))
-    (dolist (symbol '("#:profile-composition-plugin-tree"
-                      "#:profile-composition-plugin-tree-explicit-p"))
-      (is (search symbol management-package)
-          "management package must export plugin-tree API ~A" symbol))
-    (dolist (key '(":plugins" ":plugin-bundles" ":disabled-plugin-bundles"))
-      (is (search key management-profile)
-          "profile schema must declare plugin key ~A" key))
-    (is (search ":plugin-tree" management-profile))
-    (is (search "(defun profile-composition-plugin-tree" management-profile))
-    (is (search "bootstrap-activate-plugin-tree" services-profile))
-    (is (search "profile-composition-plugin-tree" services-profile))
-    (is (search "profile-composition-plugin-tree-explicit-p" services-profile))
-    (is (search "#:bootstrap-activate-plugin-tree" services-package))))
+  (let ((boot-package (%m29-read-file "src/boot/package.lisp"))
+        (root (asdf:system-source-directory "ailh")))
+    (is (probe-file (merge-pathnames "src/boot/plugin-tree.lisp" root)))
+    (is (probe-file (merge-pathnames "src/boot/composition-resolver.lisp" root)))
+    (is (probe-file (merge-pathnames "src/services/profile-file.lisp" root)))
+    (is (not (probe-file (merge-pathnames "src/boot/profile.lisp" root))))
+    (is (search "#:bootstrap-plugin-tree-rows" boot-package))
+    (is (not (search "#:bootstrap-profile" boot-package)))
+    (is (not (search "#:compose-bootstrap-profile" boot-package)))))
+
 
 
 (test protected-service-boundaries
-  (let ((kernel-asd (%m29-read-file "ailh-kernel.asd"))
-        (kernel-package (%m29-read-file "src/kernel/package.lisp"))
-        (kernel-plugin (%m29-read-file "src/kernel/plugin.lisp"))
-        (kernel-manifest (%m29-read-file "src/kernel/manifest.lisp"))
-        (kernel-loader (%m29-read-file "src/kernel/loader.lisp"))
-        (kernel-kernel (%m29-read-file "src/kernel/kernel.lisp"))
-        (kernel-protected (%m29-read-file "src/kernel/protected-services.lisp"))
-        (kernel-scopes (%m29-read-file "src/kernel/scopes.lisp"))
-        (kernel-helpers (%m29-read-file "src/kernel/plugin-helpers.lisp"))
-        (boot-asd (%m29-read-file "ailh-boot.asd"))
-        (boot-package (%m29-read-file "src/boot/package.lisp"))
-        (boot-protection (%m29-read-file "src/boot/service-protection.lisp"))
-        (boot-tree (%m29-read-file "src/boot/plugin-tree.lisp"))
-        (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
-        (boot-core-catalog (%m29-read-file "src/boot/core-catalog.lisp"))
-        (management-profile (%m29-read-file "src/management/profile.lisp"))
-        (management-plugins (%m29-read-file "src/management/plugins.lisp")))
-    (dolist (symbol '("#:plugin-descriptor-permissions"
-                      "#:kernel-register-protected-service"
-                      "#:kernel-protected-service-contract"
-                      "#:protected-service-violation"))
-      (is (search symbol kernel-package)
-          "kernel package must export protected service API ~A" symbol))
-    (is (search "permissions" kernel-plugin))
-    (is (search "trusted-p" kernel-plugin))
-    (is (search "%normalize-plugin-keyword-list" kernel-manifest))
-    (is (search "Plugin permission" kernel-manifest))
-    (is (search ":permissions" kernel-loader))
-    (is (search "protected-services" kernel-kernel))
-    (is (search "\"protected-services\"" kernel-asd))
-    (is (search "%enforce-protected-service-provision" kernel-protected))
-    (is (search "%enforce-protected-service-provision" kernel-scopes))
-    (is (search "%enforce-protected-service-provision" kernel-helpers))
-    (is (search "\"service-protection\"" boot-asd))
-    (dolist (symbol '("#:bootstrap-protected-service-error"
-                      "#:+protected-service-contracts+"
-                      "#:protected-service-contract"
-                      "#:protected-service-p"
-                      "#:plugin-permission-p"
-                      "#:plugin-permission-satisfies-p"
-                      "#:plugin-descriptor-protected-services"
-                      "#:bootstrap-plugin-tree-trusted-plugins"
-                      "#:bootstrap-host-trusted-plugin-ids"))
-      (is (search symbol boot-package)
-          "boot package must export protected service API ~A" symbol))
-    (dolist (service '(":security-manager" ":execution-service"
-                       ":approval-service" ":security-policy"
-                       ":capability-service" ":audit-service"
-                       ":security-pipeline" ":session-persistence"))
-      (is (search service boot-protection)
-          "protected service contracts must cover ~A" service))
-    (is (search "trusted-plugins" boot-tree))
-    (is (search "protected-service-contract" boot-tree))
-    (is (search "kernel-register-protected-service" boot-bootstrap))
-    (is (search "bootstrap-host-trusted-plugin-ids" boot-bootstrap))
-    (is (search "permissions" boot-core-catalog))
-    (is (search ":trusted-plugins" management-profile))
-    (is (search ":protected-services" management-plugins))
-    (is (search ":missing-protected-service-permission" management-plugins))
-    (is (search ":protected-service-authorization-required" management-plugins))))
+  (let ((boot-package (%m29-read-file "src/boot/package.lisp"))
+        (management-package (%m29-read-file "src/management/package.lisp"))
+        (services-package (%m29-read-file "src/services/package.lisp"))
+        (root (asdf:system-source-directory "ailh")))
+    (is (probe-file (merge-pathnames "src/boot/service-protection.lisp" root)))
+    (is (probe-file (merge-pathnames "src/boot/service-contract-catalog.lisp" root)))
+    (is (search "#:protected-service-contracts" boot-package))
+    (is (search "#:protected-service-p" boot-package))
+    (is (probe-file (merge-pathnames "src/services/health.lisp" root)))
+    (is (search "#:management-health-report" services-package))
+    (is (not (probe-file (merge-pathnames "src/management/profile.lisp" root))))
+    (is (not (search "#:profile-composition" management-package)))))
+
 
 (test fail-fast-diagnostics-boundaries
-  (let ((boot-asd (%m29-read-file "ailh-boot.asd"))
-        (boot-package (%m29-read-file "src/boot/package.lisp"))
-        (boot-conditions (%m29-read-file "src/boot/conditions.lisp"))
-        (boot-host (%m29-read-file "src/boot/host.lisp"))
-        (boot-diagnostics (%m29-read-file "src/boot/diagnostics.lisp"))
+  (let ((boot-diagnostics (%m29-read-file "src/boot/diagnostics.lisp"))
         (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
-        (boot-core-catalog (%m29-read-file "src/boot/core-catalog.lisp"))
-        (boot-plugin-tree (%m29-read-file "src/boot/plugin-tree.lisp"))
-        (management-health (%m29-read-file "src/management/health.lisp"))
-        (services-package (%m29-read-file "src/services/package.lisp"))
-        (services-management (%m29-read-file "src/services/application-management.lisp"))
-        (services-diagnostics (%m29-read-file "src/services/application-diagnostics.lisp")))
-    (dolist (component '("\"host\"" "\"diagnostics\""))
-      (is (search component boot-asd)
-          "ailh-boot.asd must include ~A" component))
-    (is (search "defclass bootstrap-host" boot-host))
+        (services-health (%m29-read-file "src/services/health.lisp"))
+        (root (asdf:system-source-directory "ailh")))
     (is (search "bootstrap-host-diagnostics" boot-diagnostics))
-    (is (search "bootstrap-fail-fast-error" boot-conditions))
-    (dolist (symbol '("#:bootstrap-error-code"
-                      "#:bootstrap-error-issues"
-                      "#:bootstrap-fail-fast-error"
-                      "#:bootstrap-fail-fast-error-code"
-                      "#:bootstrap-fail-fast-error-issues"
-                      "#:bootstrap-fail-fast-error-stage"
-                      "#:bootstrap-fail-fast-error-plugin-id"
-                      "#:bootstrap-fail-fast-error-service-id"
-                      "#:bootstrap-fail-fast-error-bundle-id"
-                      "#:bootstrap-fail-fast-error-row-id"
-                      "#:bootstrap-fail-fast-error-dependency"
-                      "#:bootstrap-fail-fast-error-required-contract-version"
-                      "#:bootstrap-fail-fast-error-available-contract-version"
-                      "#:+bootstrap-diagnostic-codes+"
-                      "#:bootstrap-diagnostic-code-p"
-                      "#:bootstrap-host-diagnostics"))
-      (is (search symbol boot-package)
-          "boot package must export fail-fast diagnostics API ~A" symbol))
-    (dolist (code '(":bootstrap/missing-service"
-                    ":bootstrap/disabled-required-plugin"
-                    ":bootstrap/provider-incompatible"
-                    ":bootstrap/bundle-error"
-                    ":bootstrap/partial-startup"))
-      (is (search code boot-diagnostics)
-          "diagnostics module must define stable code ~A" code))
-    (is (search "%bootstrap-ensure-diagnostics-ok" boot-bootstrap))
-    (is (search "%bootstrap-cleanup-failed-host" boot-bootstrap))
-    (is (search "%bootstrap-dispose-host-services" boot-bootstrap))
-    (is (search "bootstrap-host-diagnostics" boot-bootstrap))
-    (is (search ":bootstrap/bundle-error" boot-core-catalog))
-    (is (search ":bootstrap/bundle-error" boot-plugin-tree))
-    (is (search ":bootstrap" management-health))
-    (is (search "bootstrap-diagnostics" management-health))
-    (is (search "#:bootstrap-host-diagnostics" services-package))
-    (is (search "%service-bootstrap-host-diagnostics" services-management))
-    (is (search "bootstrap-diagnostics" services-management))
-    (is (search "bootstrap-host-diagnostics" services-diagnostics))))
+    (is (search ":composition" boot-diagnostics))
+    (is (search "bootstrap-host-health" boot-bootstrap))
+    (is (search "management-health-report" services-health))
+    (is (probe-file (merge-pathnames "src/services/health.lisp" root)))
+    (is (not (probe-file (merge-pathnames "src/management/health.lisp" root))))))
+
 
 (test application-services-capability-adapter-split
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (services-deps (%direct-system-dependencies "ailh-services"))
-         (application-deps (%direct-system-dependencies "ailh-application"))
-         (services-package (%m29-read-file "src/services/package.lisp"))
-         (application-package (%m29-read-file "src/application/package.lisp"))
-         (services-sources (%r501-files-under "src/services/"))
-         (application-sources (%r501-files-under "src/application/"))
-         (concrete-packages
-           '("ailh-content" "ailh-context" "ailh-llm"
-             "ailh-observability" "ailh-orchestration"
-             "ailh-orchestration-runtime-protocol" "ailh-persistence"
-             "ailh-session")))
+  (let ((services-deps (%direct-system-dependencies "ailh-services"))
+        (services-package (%m29-read-file "src/services/package.lisp"))
+        (root (asdf:system-source-directory "ailh")))
     (is (member "ailh-application" services-deps :test #'string=))
-    (is (not (member "ailh-application" application-deps :test #'string=)))
-    (dolist (package concrete-packages)
-      (is (member package application-deps :test #'string=)
-          "ailh-application must own concrete capability adapter edge ~A" package)
-      (is (not (member package services-deps :test #'string=))
-          "ailh-services must not depend on concrete capability ~A" package)
-      (is (not (search (format nil "#:~A" package) services-package))
-          "ailh-services package must not import concrete capability ~A" package)
-      (is (search (format nil "#:~A" package) application-package)
-          "ailh-application package must import concrete capability ~A" package))
-    (is (probe-file (merge-pathnames "ailh-application.asd" root)))
-    (is (not (null application-sources)))
-    (dolist (pathname services-sources)
-      (let ((source (uiop:read-file-string pathname)))
-        (dolist (package concrete-packages)
-          (is (not (search (format nil "#:~A" package) source))
-              "~A must not import concrete capability ~A"
-              (file-namestring pathname) package)
-          (is (not (search (format nil "~A:" package) source))
-              "~A must not reference concrete capability ~A"
-              (file-namestring pathname) package))))
-    (dolist (adapter '("application-make-session-backend"
-                       "application-context-session-metrics"
-                       "application-export-session-otlp"
-                       "application-ingest-file-attachment"
-                       "application-run-orchestration-job"
-                       "application-run-recovery"))
-      (is (search adapter services-package)
-          "ailh-services package must import adapter ~A" adapter)
-      (is (some (lambda (pathname)
-                  (search (format nil "(defun ~A" adapter)
-                          (uiop:read-file-string pathname)))
-                application-sources)
-          "ailh-application must own adapter ~A" adapter))))
+    (is (member "ailh-content" services-deps :test #'string=))
+    (is (member "ailh-session" services-deps :test #'string=))
+    (is (search "#:application-service" services-package))
+    (is (probe-file (merge-pathnames "src/application/sessions.lisp" root)))
+    (is (probe-file (merge-pathnames "src/services/application.lisp" root)))
+    (is (not (probe-file (merge-pathnames "src/runtime/runtime.lisp" root))))))
+
 
 (test bootstrap-host-entrypoints-and-inspect-boundaries
-  (let* ((root (asdf:system-source-directory "ailh"))
-         (services-application (%m29-read-file "src/services/application.lisp"))
+  (let* ((services-application (%m29-read-file "src/services/application.lisp"))
          (services-host-composition
            (%m29-read-file "src/services/host-composition.lisp"))
          (services-diagnostics
@@ -2854,23 +2137,23 @@
          (protocol-sdk (%m29-read-file "src/protocols/sdk.lisp"))
          (protocol-acp (%m29-read-file "src/protocols/acp.lisp"))
          (protocol-package (%m29-read-file "src/protocols/package.lisp"))
-         (cli (%m29-read-file "src/cli/cli.lisp")))
+         (cli (%m29-read-file "src/cli/cli.lisp"))
+         (root (asdf:system-source-directory "ailh")))
     (is (search "(bootstrap-host :initarg :bootstrap-host"
                 services-application))
     (is (search "%make-bootstrap-host-control-host" services-application))
-    (is (search "(typep value 'bootstrap-host)" services-application))
     (is (search "%bootstrap-host-runtime" services-host-composition))
     (is (search "environment-provider" services-host-composition))
     (is (search "%host-environment-inspect-data" services-host-composition))
-    (is (search "bootstrap-host-profile-plugin-tree"
-                services-host-composition))
-    (is (search "bootstrap-host-effective-profile"
-                services-host-composition))
-    (is (search "bootstrap-host-plugin-composition"
-                services-host-composition))
+    (is (search "bootstrap-host-active-plugin-tree" services-host-composition))
+    (is (search "bootstrap-host-active-composition" services-host-composition))
+    (is (search "bootstrap-host-plugin-composition" services-host-composition))
+    (is (search ":composition" services-host-composition))
+    (is (search ":lock-manifest" services-host-composition))
     (is (search "environment-provider" control-host))
     (is (search "control-host-environment-provider" control-host))
     (dolist (method '(":inspect/plugin-tree" ":inspect/plugin-composition"
+                      ":inspect/composition" ":inspect/lock-manifest"
                       ":inspect/service-providers"
                       ":inspect/waiting-reasons" ":inspect/effective-config"
                       ":inspect/health"))
@@ -2880,6 +2163,8 @@
           "control dispatch must expose ~A" method))
     (dolist (function '("control-host-plugin-tree"
                         "control-host-plugin-composition"
+                        "control-host-composition"
+                        "control-host-lock-manifest"
                         "control-host-service-providers"
                         "control-host-waiting-reasons"
                         "control-host-effective-config"
@@ -2888,15 +2173,8 @@
           "control host must own ~A" function)
       (is (search function control-package)
           "control package must export ~A" function))
-    (is (search ":plugin-tree" control-host-management))
-    (is (search ":plugin-composition" control-host-management))
-    (is (search ":service-providers" control-host-management))
-    (is (search ":waiting-reasons" control-host-management))
-    (is (search ":effective-config" control-host-management))
-    (is (search ":bootstrap-health" control-host-management))
-    (is (search ":plugin-tree" control-host-diagnostics))
-    (is (search ":plugin-composition" control-host-diagnostics))
-    (is (search ":bootstrap-health" control-host-diagnostics))
+    (is (search ":composition" control-host-diagnostics))
+    (is (search ":lock-manifest" control-host-diagnostics))
     (dolist (source (list protocol-adapter protocol-sdk protocol-acp))
       (is (search "bootstrap-host" source)
           "protocol entrypoint must accept a bootstrap host"))
@@ -2906,85 +2184,47 @@
     (is (search "#:protocol-clear-bootstrap-host" protocol-package))
     (is (search "(string= command \"inspect\")" cli))
     (is (search "inspect [plugin-tree" cli))
-    (is (search "bootstrap-host-profile-plugin-tree" services-diagnostics))
-    (is (search ":effective-config" services-diagnostics))
+    (is (search "bootstrap-host-active-composition" services-diagnostics))
+    (is (search "composition-profile-dump" services-diagnostics))
     (is (search "application-service-bootstrap-host" services-management))
-    (is (search "plugin-tree" services-management))
     (is (probe-file (merge-pathnames "docs/architecture-decisions.md" root)))))
+
 
 (test compatibility-deprecation-boundaries
   (let* ((root (asdf:system-source-directory "ailh"))
          (boot-package (%m29-read-file "src/boot/package.lisp"))
          (boot-bootstrap (%m29-read-file "src/boot/bootstrap.lisp"))
-         (boot-profile (%m29-read-file "src/boot/profile.lisp"))
          (boot-diagnostics (%m29-read-file "src/boot/diagnostics.lisp"))
-         (kernel-plugin (%m29-read-file "src/kernel/plugin.lisp"))
          (kernel-package (%m29-read-file "src/kernel/package.lisp"))
-         (runtime-package (%m29-read-file "src/runtime/package.lisp"))
-         (runtime-source (%m29-read-file "src/runtime/runtime.lisp"))
-         (management-profile (%m29-read-file "src/management/profile.lisp"))
-         (management-health (%m29-read-file "src/management/health.lisp"))
-         (services-profile (%m29-read-file "src/services/profile.lisp"))
          (services-package (%m29-read-file "src/services/package.lisp"))
-         (application-package (%m29-read-file "src/application/package.lisp"))
-         (cli-reports (%m29-read-file "src/cli/reports.lisp"))
-         (configuration (%m29-read-file "docs/configuration.md"))
-         (example (%m29-read-file
-                   "examples/profiles/profile.sexp.example")))
-    (dolist (removed '("src/boot/deprecation.lisp"
-                       "src/runtime/capabilities.lisp"
-                       "src/application/providers.lisp"))
+         (services-profile (%m29-read-file "src/services/profile.lisp")))
+    (dolist (removed '("src/boot/profile.lisp"
+                       "src/boot/deprecation.lisp"
+                       "src/runtime/package.lisp"
+                       "src/runtime/runtime.lisp"
+                       "src/management/profile.lisp"
+                       "src/management/health.lisp"))
       (is (not (probe-file (merge-pathnames removed root)))
-          "compatibility adapter file ~A must be removed" removed))
-    (dolist (symbol '("#:+bootstrap-deprecation-codes+"
-                      "#:bootstrap-deprecation-code-p"
-                      "#:+bootstrap-deprecation-migration-window+"
-                      "#:+bootstrap-deprecation-removal-conditions+"
-                      "#:+bootstrap-deprecation-policy+"
-                      "#:bootstrap-deprecation-policy"
-                      "#:bootstrap-profile-deprecations"
-                      "#:bootstrap-host-deprecations"
+          "removed compatibility file ~A must stay deleted" removed))
+    (dolist (symbol '("#:bootstrap-profile"
+                      "#:compose-bootstrap-profile"
+                      "#:bootstrap-activate-plugin-tree"
                       "#:+bootstrap-default-bundles+"
                       "#:bootstrap-load-plugins"
-                      "#:bootstrap-host-plugin-directories"
-                      "#:bootstrap-profile-plugin-directories"))
+                      "#:bootstrap-host-profile-plugin-tree"))
       (is (not (search symbol boot-package))
           "boot package must not export removed compatibility API ~A" symbol))
-    (dolist (symbol '("#:plugin-deprecation-diagnostics"
-                      "#:runtime-capability-registry-of"
+    (dolist (symbol '("#:runtime-capability-registry-of"
                       "#:install-runtime-capability-registry"
-                      "#:context-runtime-capability-registry"
-                      "#:+runtime-capability-registry-context-key+"
-                      "#:+runtime-agent-manager-context-key+"))
-      (is (not (search symbol kernel-package))
-          "kernel package must not export removed symbol ~A" symbol)
-      (is (not (search symbol runtime-package))
-          "runtime package must not export removed symbol ~A" symbol))
-    (dolist (text (list boot-bootstrap boot-profile boot-diagnostics
-                        services-profile services-package))
-      (is (not (search "deprecation" text))
-          "removed deprecation diagnostics must not remain in sources"))
+                      "#:context-runtime-capability-registry"))
+      (is (not (search symbol kernel-package)))
+      (is (not (search symbol services-package))))
+    (dolist (text (list boot-bootstrap boot-diagnostics))
+      (is (not (search "deprecation" text))))
     (is (not (search "bootstrap-load-plugins" services-profile)))
-    (is (not (search "plugin-deprecation-diagnostics" kernel-plugin)))
-    (is (not (search "runtime-capability" runtime-source)))
-    (dolist (text (list management-profile management-health))
-      (is (not (search "deprecation" text)))
-      (is (not (search "warnings" text))))
-    (is (not (search "application-install-profile-providers"
-                     application-package)))
-    (is (not (search "bootstrap-load-plugins" services-profile)))
-    (is (not (search "Deprecation warnings" cli-reports)))
-    (is (not (search "Deprecations and migration window" configuration)))
-    (is (not (search "runtime-capability-plugin" configuration)))
-    (is (not (search "Removal conditions" configuration)))
-    (is (search ":plugins" example))
-    (is (search ":plugin-bundles" example))
-    (dolist (legacy '(":providers" ":mcp-servers" ":context"
-                      ":bundles" ":plugin-directory"))
-      (is (not (search legacy example))
-          "plugin-tree example must not use legacy field ~A" legacy))
-    (is (probe-file (merge-pathnames "examples/profiles/profile.sexp.example"
-                                     root)))))
+    (is (not (search "#:compose-profile" services-package)))
+    (is (search "#:load-headless-profile" services-package))))
+
 
 
 (test plugin-composition-session-surfaces

@@ -11,17 +11,21 @@
 ; Live runs may incur provider charges and require AILISP_HARNESS_LIVE_E2E=1.
 ; Never put credentials in this profile; see README.md in this directory.
 (:id "live-acceptance-deepseek"
- :workspace-root "/path/to/workspace"
- :workspace-directory "/path/to/workspace"
- :session-directory "/path/to/sessions/"
- :sandbox-mode :workspace-write
- :approval-policy :never
- :allow-network-p nil
- :max-turns 4
- :provider-id :deepseek
- :model "deepseek-chat"
- :plugin-bundles (:core-base)
- :start-plugins t
+ :version "1.0.0"
+ :configuration
+ (
+:workspace-root "/path/to/workspace"
+:workspace-directory "/path/to/workspace"
+:session-directory "/path/to/sessions/"
+:sandbox-mode :workspace-write
+:approval-policy :never
+:allow-network-p nil
+:max-turns 4
+:provider-id :deepseek
+:model "deepseek-chat"
+:start-plugins t
+ )
+ :bundles (:core-base)
  :plugins
  ((:id :provider/deepseek
    :plugin :provider/deepseek
@@ -73,4 +77,5 @@
    :plugin :core/context-compaction
    :config
    (:keep-recent-turns 2
-    :spill-enabled-p nil))))
+    :spill-enabled-p nil)))
+)

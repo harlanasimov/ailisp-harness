@@ -11,7 +11,7 @@
                                           kernel-max-version)
   (ailh-kernel:make-plugin-descriptor
    :id id
-   :system "ailh-runtime"
+   :system "ailh-services"
    :version version
    :kernel-min-version kernel-min-version
    :kernel-max-version kernel-max-version
@@ -31,7 +31,7 @@
                                     provided-services)
   (ailh-kernel:make-plugin-descriptor
    :id id
-   :system "ailh-runtime"
+   :system "ailh-services"
    :version version
    :required-dependencies required-dependencies
    :required-services required-services
@@ -60,7 +60,7 @@
     manager))
 
 (defun r4-host (manager)
-  (ailh-boot:make-bootstrap-host
+  (test-make-bootstrap-host
    :composition-manager manager
    :catalog (ailh-boot:composition-manager-catalog manager)
    :core-catalog (ailh-boot:composition-manager-core-catalog manager)))
@@ -479,41 +479,42 @@
         (ailh-boot:resolve-composition manager :r4/cycle-parent)))))
 
 (test composition-legacy-profile-compose-supports-new-precedence-layers
-  (let* ((resolved (ailh-boot:compose-bootstrap-profile
+  (let* ((resolved (test-compose-bootstrap-profile
                     :composition :headless
                     :plugin-defaults '(:max-turns 4)
                     :environment '(:max-turns 9 :sandbox-mode :read-only)
                     :overrides '(:max-turns 11 :approval-policy :never)
                     :schema-domain :profile))
-         (effective (ailh-boot:bootstrap-profile-effective resolved))
+         (effective (test-bootstrap-profile-effective resolved))
          (names (mapcar #'ailh-config:config-layer-name
-                        (ailh-boot:bootstrap-profile-layers resolved))))
+                        (test-bootstrap-profile-layers resolved))))
     (is (= 11 (getf effective :max-turns)))
     (is (eq :read-only (getf effective :sandbox-mode)))
     (is (eq :never (getf effective :approval-policy)))
-    (is (equal '(:defaults :composition :plugin-defaults
+    (is (equal '(:plugin-defaults :profile-configuration
                  :environment-configuration :explicit-runtime-overrides)
                names))))
 
 (test composition-management-and-runtime-consume-resolutions
-  (let* ((profile-composition
-           (ailh-management:compose-profile
-            :composition :headless
-            :plugin-defaults '(:max-turns 4)
-            :environment '(:sandbox-mode :read-only)
-            :overrides '(:allow-network-p t)))
+  (let* ((profile (load-profile (list :id "r4/composition")
+                                :composition :headless))
+         (manager (make-headless-composition-manager))
          (composition
-           (ailh-management:resolve-profile-composition profile-composition))
+           (resolve-profile profile
+                            :manager manager
+                            :plugin-defaults '(:max-turns 4)
+                            :environment '(:sandbox-mode :read-only)
+                            :overrides '(:allow-network-p t)))
          (effective (ailh-boot:composition-configuration composition))
          (runtime-config
-           (ailh-runtime:runtime-config-from-composition
+           (ailh-services:runtime-config-from-composition
             effective :id "r4-composition" :source "composition")))
     (is (ailh-boot:composition-p composition))
     (is (eq :read-only (getf effective :sandbox-mode)))
     (is (eq t (getf effective :allow-network-p)))
-    (is (typep runtime-config 'ailh-runtime:runtime-configuration))
-    (is (eq :read-only (ailh-runtime:runtime-config-sandbox-mode runtime-config)))
-    (is (eq t (ailh-runtime:runtime-config-allow-network-p runtime-config)))))
+    (is (typep runtime-config 'ailh-services:runtime-configuration))
+    (is (eq :read-only (ailh-services:runtime-config-sandbox-mode runtime-config)))
+    (is (eq t (ailh-services:runtime-config-allow-network-p runtime-config)))))
 
 (test composition-governance-config-permissions-bundles-and-approval-fail-closed
   (let* ((descriptor (r4-bare-descriptor :r4/gov-config-probe))

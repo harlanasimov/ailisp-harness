@@ -216,7 +216,7 @@
 
 (defparameter *reviewed-export-budgets*
   '((:ailh-kernel "src/kernel/package.lisp" . 712)
-    (:ailh-services "src/services/package.lisp" . 190)))
+    (:ailh-services "src/services/package.lisp" . 340)))
 
 (test kernel-and-services-export-budgets
   (let ((root (asdf:system-source-directory "ailh")))
@@ -275,10 +275,7 @@
                     "CONTROL-PROTOCOL-ERROR-REASON"
                     "CONTROL-CLIENT-ERROR"
                     "CONTROL-CLIENT-TRANSPORT-ERROR"
-                    "CONTROL-REMOTE-ERROR"
-                    "READ-SAFE-PROFILE-FILE"
-                    "FORMAT-HEALTH-REPORT"
-                    "FORMAT-PLUGIN-REPORT"))
+                    "CONTROL-REMOTE-ERROR"))
       (multiple-value-bind (symbol status) (find-symbol name package)
         (declare (ignore symbol))
         (is (not (eq status :external))
@@ -292,6 +289,9 @@
                     "SERVICE-CONTROL-CLIENT-ERROR"
                     "SERVICE-CONTROL-CLIENT-TRANSPORT-ERROR"
                     "SERVICE-CONTROL-REMOTE-ERROR"
+                    "READ-SAFE-PROFILE-FILE"
+                    "FORMAT-HEALTH-REPORT"
+                    "FORMAT-PLUGIN-REPORT"
                     "SERVICE-READ-PROFILE-FILE"
                     "SERVICE-FORMAT-HEALTH-REPORT"
                     "SERVICE-FORMAT-PLUGIN-REPORT"))

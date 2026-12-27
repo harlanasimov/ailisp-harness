@@ -6,7 +6,6 @@
   (asdf:load-system "ailh-control")
   (asdf:load-system "ailh-context")
   (asdf:load-system "ailh-observability")
-  (asdf:load-system "ailh-runtime")
   (asdf:load-system "ailh-services")
   (asdf:load-system "ailh-llm-providers"))
 
@@ -19,14 +18,15 @@
                 #:agent #:agent-inject-message #:agent-run-result-final-message #:agent-run-result-stop-reason #:agent-run-result-turns
                 #:run-agent)
   (:import-from #:ailh-boot
-                #:compose-bootstrap-profile #:bootstrap-profile-plugin-tree
                 #:bootstrap-plugin-tree-rows #:bootstrap-plugin-tree-find-row
                 #:bootstrap-plugin-tree-active-rows
                 #:bootstrap-plugin-tree-effective-plugin-rows
-                #:bootstrap-plugin-tree-trusted-plugins
-                #:make-bootstrap-host #:bootstrap-activate-plugin-tree
-                #:bootstrap-shutdown #:bootstrap-host-health
-                #:bootstrap-host-plugin-composition)
+                #:make-bootstrap-host #:bootstrap-shutdown
+                #:bootstrap-host-health #:bootstrap-host-plugin-composition
+                #:make-composition-manager
+                #:resolve-composition #:register-profile
+                #:activate-composition #:composition-plugin-tree
+                #:composition-manager-catalog #:composition-manager-core-catalog)
   (:import-from #:ailh-kernel
                 #:+ailisp-harness-version+ #:context #:make-context
                 #:context-execution-id
@@ -48,12 +48,13 @@
                 #:json-encode)
   (:import-from #:ailh-observability
                 #:make-otlp-exporter #:otlp-trace-payload #:otlp-metrics-payload)
-  (:import-from #:ailh-runtime
+  (:import-from #:ailh-services
+                #:load-profile #:profile-id
+                #:make-headless-composition-manager
+                #:load-headless-profile #:headless-profile-runtime
+                #:headless-profile-context #:headless-profile-bootstrap-host
                 #:runtime #:runtime-tool-registry #:runtime-closed-p
                 #:runtime-create-agent #:runtime-close)
-  (:import-from #:ailh-services
-                #:load-headless-profile #:headless-profile-runtime
-                #:headless-profile-context #:headless-profile-bootstrap-host)
   (:import-from #:ailh-session
                 #:session-id #:open-session-handle #:session-handle-log #:session-handle-append-events #:session-handle-flush
                 #:session-handle-close #:make-file-session-backend #:session-log-tool-usage #:session-log-token-usage #:session-log-compaction-state
@@ -435,14 +436,16 @@
         (start (get-internal-real-time)))
     (dotimes (cycle cycles)
       (declare (ignore cycle))
-      (let* ((profile (compose-bootstrap-profile
-                       :composition :headless
-                       :base-directory directory))
-             (tree (bootstrap-profile-plugin-tree profile))
+      (let* ((manager (make-headless-composition-manager))
+             (profile (load-profile (list :id "benchmark")
+                                    :composition :headless
+                                    :base-directory directory))
+             (composition (resolve-composition manager profile :schema-domain :profile))
+             (tree (composition-plugin-tree composition))
              (rows (bootstrap-plugin-tree-rows tree))
              (active (bootstrap-plugin-tree-active-rows tree))
              (effective (bootstrap-plugin-tree-effective-plugin-rows tree))
-             (trusted (bootstrap-plugin-tree-trusted-plugins tree)))
+             (trusted (getf tree :trusted-plugins)))
         (unless (and (plusp (length rows))
                      (= (length rows) (length effective)))
           (error "Plugin-tree benchmark invariant failed: rows/effective mismatch."))
@@ -476,27 +479,30 @@
               digest))))
 
 (defun run-startup-workload (directory cycles)
-  (let* ((profile (compose-bootstrap-profile
-                   :composition :headless
-                   :base-directory directory))
-         (tree (bootstrap-profile-plugin-tree profile))
+  (let* ((manager (make-headless-composition-manager))
+         (profile (load-profile (list :id "benchmark")
+                                :composition :headless
+                                :base-directory directory))
          (startup-summary nil))
+    (register-profile manager profile)
     (flet ((one-cycle ()
              (let ((host (make-bootstrap-host
-                          :profile profile
-                          :profile-plugin-tree tree)))
+                          :composition-manager manager
+                          :catalog (composition-manager-catalog manager)
+                          :core-catalog (composition-manager-core-catalog manager))))
                (unwind-protect
-                    (let* ((report (bootstrap-activate-plugin-tree host :start t))
+                    (let* ((active (activate-composition
+                                    manager (profile-id profile)
+                                    :host host :start t))
                            (composition (bootstrap-host-plugin-composition host))
                            (health (bootstrap-host-health host))
                            (plugins (getf composition :plugins))
                            (providers (getf composition :service-providers)))
-                      (unless (and (getf report :ok)
+                      (unless (and active
                                    (getf health :ok)
                                    (plusp (length plugins))
                                    (plusp (length providers)))
-                        (error "Startup benchmark invariant failed: report=~S health=~S"
-                               (getf report :ok) (getf health :ok)))
+                        (error "Startup benchmark invariant failed: health=~S" (getf health :ok)))
                       (list :plugins (length plugins)
                             :providers (length providers)
                             :plugin-ids (sort (mapcar (lambda (entry)

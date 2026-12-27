@@ -4,7 +4,7 @@ This directory contains user-facing, runnable or copyable examples and safe
 configuration templates, grouped by purpose:
 
 - `profiles/` — secret-free `.sexp.example` profile templates, all using the
-  `:plugin-bundles` + `:plugins` rows composition model. Start with
+  `:configuration` + `:bundles` + `:plugins` composition model. Start with
   [`profiles/README.md`](profiles/README.md) to choose a template and follow
   the copy/replace/run steps: `profile.sexp.example` is the basic starter,
   `market-mcp.sexp.example` checks a market-data MCP server without an LLM,

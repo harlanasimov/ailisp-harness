@@ -473,12 +473,12 @@
                 #:http-provider-credential-provider #:http-provider-attribution-headers #:http-provider-diagnostics
                 #:deepseek-provider #:make-deepseek-provider #:openai-compatible-provider
                 #:make-openai-compatible-provider #:make-provider-from-config #:install-provider-from-config)
-  (:import-from #:ailh-management
-                #:management-health-error #:invalid-management-profile #:invalid-plugin-store #:plugin-store-error #:+management-profile-keys+ #:+profile-keys+ #:+profile-composition-control-keys+ #:profile-layer-name
-                #:profile-composition-layers #:profile-composition-effective #:profile-composition-name #:profile-composition-names #:read-safe-profile-file #:validate-profile-plist
-                #:compose-profile #:profile-composition-dump #:profile-composition-plugin-tree #:profile-composition-plugin-tree-explicit-p #:default-profile-config-dump #:profile-config-schema #:make-plugin-store #:plugin-store-descriptors
-                #:plugin-store-find-descriptor #:plugin-install #:plugin-install-system #:plugin-remove #:plugin-why #:plugin-doctor
-                #:plugin-reload #:plugin-restart #:plugin-store-upgrade #:runtime-health-report #:management-health-report #:runtime-reload-all #:format-health-report #:format-plugin-report)
+  (:import-from #:ailh-management #:invalid-plugin-store #:plugin-store-error
+                                 #:make-plugin-store #:plugin-store-descriptors
+                                 #:plugin-store-find-descriptor #:plugin-install
+                                 #:plugin-install-system #:plugin-remove #:plugin-why
+                                 #:plugin-doctor #:plugin-reload #:plugin-restart
+                                 #:plugin-store-upgrade)
   (:import-from #:ailh-observability
                 #:observability-error #:invalid-otlp-config #:otlp-export-error #:make-otlp-exporter #:otlp-exporter-endpoint #:otlp-exporter-traces-endpoint #:otlp-exporter-metrics-endpoint
                 #:otlp-export-events #:otlp-export-session-log #:otlp-trace-payload #:otlp-metrics-payload #:session-telemetry-summary #:otlp-export-traces
@@ -691,30 +691,6 @@
                 #:make-control-adapter #:control-adapter-service #:control-adapter-result #:sdk-server
                 #:make-sdk-server #:sdk-serve-stream #:acp-server #:make-acp-server #:acp-serve-stream
                 #:acp-server-sessions)
-  (:import-from #:ailh-runtime
-                #:make-runtime #:make-runtime-config #:runtime-config-from-profile-plist
-                #:invalid-runtime-config #:+runtime-profile-keys+
-                #:runtime-config-instruction-max-file-bytes #:runtime-config-instruction-max-total-bytes
-                #:runtime-config-additional-roots #:runtime-config-terminal #:runtime-config-run-code
-                #:runtime-config-worktrees #:runtime-config-subagent-max-active
-                #:runtime-config-subagent-max-depth #:runtime-config-attachment-directory
-                #:runtime-config-attachment-max-files #:runtime-config-attachment-max-image-bytes
-                #:runtime-config-attachment-max-file-bytes #:runtime-config-attachment-max-total-bytes
-
- #:runtime-config-schema #:runtime-config-effective-plist #:runtime-config-id #:runtime-config-workspace-root #:runtime-config-workspace-directory
-                #:runtime-config-instruction-filenames #:runtime-config-sandbox-mode #:runtime-config-approval-policy #:runtime-config-allow-network-p
-                #:runtime-skill-catalog #:runtime-subagent-manager #:runtime-orchestration #:runtime-orchestration-report #:runtime-register-job #:runtime-skill-text
-                #:runtime-register-workflow #:runtime-config-enabled-tools #:runtime-config-disabled-tools #:runtime-config-time-context
-                #:time-context-config-effective-plist #:time-context-prompt-text
-                #:runtime-budget-registry #:runtime-config-artifact-directory #:context-runtime-tool-registry
-                #:context-runtime-tool-executor #:runtime #:runtime-config #:runtime-context #:runtime-prompt-registry
-                #:runtime-workspace-instruction-loader #:runtime-content-store #:runtime-tool-registry #:runtime-tool-executor #:runtime-mcp-manager #:runtime-lsp-manager
-                #:runtime-closed-p #:runtime-make-agent-factory #:runtime-create-agent #:runtime-close #:runtime-effective-config #:runtime-diagnostics
-                #:runtime-attachment-store #:runtime-execution #:runtime-security-manager #:runtime-execution-service #:runtime-model-gateway #:runtime-agent-manager
-                #:runtime-reload-mcp #:runtime-reload-lsp #:runtime-reload-skill-catalog #:runtime-model-report
-                #:runtime-compaction-policy #:runtime-spill-policy #:runtime-prompt-report
-
-)
   (:import-from #:ailh-security
                 #:invalid-security-request #:invalid-security-policy #:invalid-policy-decision #:capability-invalid #:capability-denied #:capability-expired
                 #:capability-revoked #:capability-revoked-revocation-reason #:capability-revoked-ancestor-id #:capability-delegation-denied #:capability-delegation-denied-decision #:make-security-principal
@@ -876,16 +852,89 @@
                 #:tool-definition-side-effect-p #:tool-definition-timeout #:tool-parameter-default
                 #:tool-parameter-default-supplied-p #:tool-parameter-description #:tool-parameter-name
                 #:tool-parameter-required-p #:tool-parameter-type)
-  (:import-from #:ailh-services
-                #:make-headless-profile
-                #:service-attachment-complete #:service-ingest-attachments #:headless-profile-composition
-                #:headless-profile-context #:headless-profile-effective-plist #:headless-profile-id
-                #:headless-profile-kernel #:headless-profile-max-turns #:headless-profile-model
-                #:headless-profile-plane #:headless-profile-provider-id #:headless-profile-runtime #:headless-profile-bootstrap-host #:headless-profile-path
-                #:headless-profile-session-backend #:invalid-cli-arguments #:invalid-headless-profile
-                #:load-headless-profile
-                #:close-service-hosts #:application-mode-required-services
-                #:application-service-mode-services #:application-service-resolve-host-service)
+  (:import-from #:ailh-services #:make-headless-profile #:service-attachment-complete
+                               #:service-ingest-attachments
+                               #:headless-profile-composition
+                               #:headless-profile-context
+                               #:headless-profile-effective-plist
+                               #:headless-profile-id #:headless-profile-kernel
+                               #:headless-profile-max-turns #:headless-profile-model
+                               #:headless-profile-plane
+                               #:headless-profile-provider-id
+                               #:headless-profile-runtime
+                               #:headless-profile-bootstrap-host
+                               #:headless-profile-path
+                               #:headless-profile-session-backend
+                               #:invalid-cli-arguments #:invalid-headless-profile
+                               #:load-headless-profile #:close-service-hosts
+                               #:application-mode-required-services
+                               #:application-service-mode-services
+                               #:application-service-resolve-host-service
+                               #:+management-profile-keys+
+                               #:+profile-file-model-keys+ #:+profile-keys+
+                               #:+runtime-profile-keys+ #:composition-profile-dump
+                               #:context-runtime-tool-executor
+                               #:context-runtime-tool-registry
+                               #:default-profile-config-dump #:format-health-report
+                               #:format-plugin-report
+                               #:headless-profile-composition-manager
+                               #:headless-profile-composition-plan
+                               #:headless-profile-lock-manifest
+                               #:invalid-management-profile #:invalid-runtime-config
+                               #:load-profile #:make-headless-composition-manager
+                               #:make-runtime #:make-runtime-config
+                               #:management-health-error #:management-health-report
+                               #:profile-config-schema #:profile-configuration-dump
+                               #:profile-configuration-names #:read-safe-profile-file
+                               #:resolve-profile #:runtime #:runtime-agent-manager
+                               #:runtime-attachment-store #:runtime-budget-registry
+                               #:runtime-close #:runtime-closed-p
+                               #:runtime-compaction-policy #:runtime-config
+                               #:runtime-config-additional-roots
+                               #:runtime-config-allow-network-p
+                               #:runtime-config-approval-policy
+                               #:runtime-config-artifact-directory
+                               #:runtime-config-attachment-directory
+                               #:runtime-config-attachment-max-file-bytes
+                               #:runtime-config-attachment-max-files
+                               #:runtime-config-attachment-max-image-bytes
+                               #:runtime-config-attachment-max-total-bytes
+                               #:runtime-config-disabled-tools
+                               #:runtime-config-effective-plist
+                               #:runtime-config-enabled-tools
+                               #:runtime-config-from-profile-plist
+                               #:runtime-config-id
+                               #:runtime-config-instruction-filenames
+                               #:runtime-config-instruction-max-file-bytes
+                               #:runtime-config-instruction-max-total-bytes
+                               #:runtime-config-run-code
+                               #:runtime-config-sandbox-mode #:runtime-config-schema
+                               #:runtime-config-subagent-max-active
+                               #:runtime-config-subagent-max-depth
+                               #:runtime-config-terminal
+                               #:runtime-config-time-context
+                               #:runtime-config-workspace-directory
+                               #:runtime-config-workspace-root
+                               #:runtime-config-worktrees #:runtime-content-store
+                               #:runtime-context #:runtime-create-agent
+                               #:runtime-diagnostics #:runtime-effective-config
+                               #:runtime-execution #:runtime-execution-service
+                               #:runtime-health-report #:runtime-lsp-manager
+                               #:runtime-make-agent-factory #:runtime-mcp-manager
+                               #:runtime-model-gateway #:runtime-model-report
+                               #:runtime-orchestration #:runtime-orchestration-report
+                               #:runtime-prompt-registry #:runtime-prompt-report
+                               #:runtime-register-job #:runtime-register-workflow
+                               #:runtime-reload-all #:runtime-reload-lsp
+                               #:runtime-reload-mcp #:runtime-reload-skill-catalog
+                               #:runtime-security-manager #:runtime-skill-catalog
+                               #:runtime-skill-text #:runtime-spill-policy
+                               #:runtime-subagent-manager #:runtime-tool-executor
+                               #:runtime-tool-registry
+                               #:runtime-workspace-instruction-loader
+                               #:shipped-profile-configurations
+                               #:time-context-config-effective-plist
+                               #:time-context-prompt-text #:validate-profile-plist)
   (:import-from #:ailh-transport
                 #:http-header-value #:http-request-body #:http-request-headers #:http-request-method
                 #:http-request-url #:http-response #:http-transport #:http-transport-error #:http-transport-send

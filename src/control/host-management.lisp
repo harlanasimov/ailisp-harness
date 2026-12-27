@@ -57,6 +57,16 @@
   (check-type host control-host)
   (copy-tree (getf (%control-host-environment-data host) :effective-config)))
 
+(defun control-host-composition (host)
+  "Return the active RFC-0005 composition exposed through HOST, if any."
+  (check-type host control-host)
+  (copy-tree (getf (%control-host-environment-data host) :composition)))
+
+(defun control-host-lock-manifest (host)
+  "Return the active composition lock manifest exposed through HOST, if any."
+  (check-type host control-host)
+  (copy-tree (getf (%control-host-environment-data host) :lock-manifest)))
+
 (defun control-host-plugin-composition (host)
   "Return the effective plugin composition exposed through HOST, if any."
   (check-type host control-host)
@@ -193,6 +203,10 @@ The structured result includes :PLUGINS, :PLUGIN-STATES, :SERVICE-GRAPH,
             :config config
             :plugin-tree (copy-tree (getf environment :plugin-tree))
             :plugin-composition (copy-tree (getf environment :plugin-composition))
+            :composition (copy-tree (getf environment :composition))
+            :lock-manifest (copy-tree (getf environment :lock-manifest))
+            :composition-plan
+            (copy-tree (getf environment :composition-plan))
             :service-providers (copy-tree service-providers)
             :waiting-reasons (copy-tree waiting-reasons)
             :effective-config (copy-tree (getf environment :effective-config))

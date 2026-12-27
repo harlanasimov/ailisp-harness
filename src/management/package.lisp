@@ -104,57 +104,14 @@
                 #:plugin-descriptor-protected-services
                 #:plugin-permission-satisfies-p
                 #:bootstrap-redact-profile-values)
-  (:import-from #:ailh-runtime
-                #:runtime-config-schema
-                #:runtime
-                #:runtime-diagnostics
-                #:runtime-reload-mcp
-                #:runtime-reload-lsp
-                #:runtime-reload-skill-catalog
-                #:runtime-closed-p)
-  (:documentation "Profile composition, local plugin management, bundles, health, and reload UX.")
+  (:documentation "Local plugin store, installation, doctor, and lifecycle management.")
   (:export
    ;; Conditions
    #:management-error
    #:management-error-reason
-   #:invalid-management-profile
-   #:invalid-management-profile-layer
-   #:invalid-management-profile-key
-   #:invalid-management-profile-source
    #:invalid-plugin-store
    #:plugin-store-error
    #:plugin-store-error-plugin-id
-   #:management-health-error
-   ;; Profile composition
-   #:+management-profile-keys+
-   #:+profile-keys+
-   #:+profile-composition-control-keys+
-   #:profile-layer
-   #:profile-layer-name
-   #:profile-layer-priority
-   #:profile-layer-source
-   #:profile-layer-values
-   #:profile-composition
-   #:profile-composition-layers
-   #:profile-composition-effective
-   #:profile-composition-plugin-tree
-   #:profile-composition-plugin-tree-explicit-p
-   #:profile-composition-path
-   #:profile-composition-base-directory
-   #:profile-composition-name
-   #:profile-composition-patch-paths
-   #:shipped-profile-compositions
-   #:profile-composition-names
-   #:read-safe-profile-file
-   #:default-profile-path
-   #:default-profile-paths
-   #:validate-profile-plist
-   #:compose-profile
-   #:profile-composition-dump
-   #:resolve-profile-composition
-   #:default-profile-config-dump
-   #:profile-config-schema
-   #:profile-directory-value
    ;; Local plugin store and management
    #:default-plugin-directory
    #:default-plugin-directories
@@ -174,8 +131,4 @@
    #:plugin-store-upgrade
    #:plugin-store-directory-report
    ;; Health and reload
-   #:runtime-health-report
-   #:management-health-report
-   #:runtime-reload-all
-   #:format-health-report
-   #:format-plugin-report))
+   ))

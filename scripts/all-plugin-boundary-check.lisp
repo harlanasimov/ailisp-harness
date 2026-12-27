@@ -27,13 +27,12 @@
   "Non-plugin kernel, platform, foundation, and stable protocol libraries.")
 
 (defparameter *host-application-packages*
-  '("ailh-boot"
+  '("ailh-application"
+    "ailh-boot"
     "ailh-cli"
     "ailh-control"
     "ailh-management"
     "ailh-protocols"
-    "ailh-runtime"
-    "ailh-application"
     "ailh-services")
   "Host/application composition packages; capability, protocol, provider, and
 plugin packages must not import these. Host/application packages are
@@ -625,7 +624,8 @@ through versioned service contracts.")
                          (stringp interface))
                 (dolist (consumer consumers)
                   (let ((dependencies (%graph-dependencies graph consumer)))
-                    (unless (member interface dependencies :test #'string=)
+                    (unless (or (string= consumer interface)
+                                (member interface dependencies :test #'string=))
                       (push (%contract-violation
                              :service-contract-consumer-interface-boundary
                              id consumer interface

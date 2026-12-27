@@ -381,14 +381,21 @@ during merge."
 (defun %row-protected-service-contracts (row catalog)
   (let* ((binding (getf row :service-binding))
          (binding-id (and binding (getf binding :service)))
+         (row-id (getf row :id))
          (plugin-id (getf row :plugin))
          (descriptor (core-plugin-catalog-find-descriptor catalog plugin-id))
+         (row-descriptor (and row-id
+                              (core-plugin-catalog-find-descriptor catalog row-id)))
          (service-ids
            (remove-duplicates
             (append (when binding-id (list binding-id))
                     (when descriptor
                       (mapcar (lambda (contract) (getf contract :id))
-                              (plugin-descriptor-provided-services descriptor))))
+                              (plugin-descriptor-provided-services descriptor)))
+                    (when (and row-descriptor
+                               (not (eq row-descriptor descriptor)))
+                      (mapcar (lambda (contract) (getf contract :id))
+                              (plugin-descriptor-provided-services row-descriptor))))
             :test #'eq))
          (contracts '()))
     (dolist (service-id service-ids)

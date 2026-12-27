@@ -62,12 +62,13 @@
                    :descriptors
                    (ailh-kernel:discover-plugin-descriptors plugin-root)))
          (resolved
-           (ailh-boot:compose-bootstrap-profile
+           (test-compose-bootstrap-profile
             :profile-path profile
             :patches patches
             :base-directory directory
+            :catalog catalog
             :schema-domain :profile))
-         (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+         (tree (test-bootstrap-profile-plugin-tree resolved))
          (context (make-context))
          (sink (make-recording-diagnostics)))
     (setf (context-diagnostics-sink context) sink)
@@ -75,7 +76,7 @@
           :tree tree
           :context context
           :sink sink
-          :host (ailh-boot:make-bootstrap-host
+          :host (test-make-bootstrap-host
                  :context context
                  :catalog catalog
                  :profile-plugin-tree tree))))
@@ -159,7 +160,7 @@
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+                  (report (test-activate-plugin-tree host :start t)))
              (is (getf report :ok))
              (dolist (id '(:provider/openai-compatible :custom/skills
                            :custom/observability))
@@ -251,7 +252,7 @@
                     (host (setf host (getf fixture :host)))
                     (kernel (ailh-boot:bootstrap-host-kernel host))
                     (report
-                      (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+                      (test-activate-plugin-tree host :start t)))
                (is (getf report :ok))
                (dolist (id '(:provider/deepseek :core/skills :core/observability))
                  (is (not (member id (getf report :loaded-plugin-ids)
@@ -278,7 +279,7 @@
                     (host (setf host (getf fixture :host)))
                     (kernel (ailh-boot:bootstrap-host-kernel host))
                     (report
-                      (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+                      (test-activate-plugin-tree host :start t)))
                (is (getf report :ok))
                (dolist (id '(:provider/deepseek :core/skills :core/observability))
                  (is (member id (getf report :loaded-plugin-ids) :test #'eq)))
@@ -323,7 +324,7 @@
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host))))
-             (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+             (test-activate-plugin-tree host :start t)
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
                     (services (kernel-service-registry kernel))
                     (replacement-provider
@@ -414,7 +415,7 @@
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host))))
-             (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+             (test-activate-plugin-tree host :start t)
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
                     (services (kernel-service-registry kernel)))
                (handler-case
@@ -526,7 +527,7 @@
                   (condition-seen nil))
              (handler-case
                  (progn
-                   (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+                   (test-activate-plugin-tree host :start t)
                    (fail "Expected BOOTSTRAP-FAIL-FAST-ERROR."))
                (ailh-boot:bootstrap-fail-fast-error (condition)
                  (setf condition-seen t)
@@ -538,7 +539,7 @@
                            (ailh-boot:bootstrap-fail-fast-error-issues
                             condition))))))
              (is (not (null condition-seen)))
-             (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+             (is (eq :created (ailh-boot:bootstrap-host-state host)))
              (let ((kernel (ailh-boot:bootstrap-host-kernel host)))
                (is (not (ailh-kernel:kernel-running-p kernel)))
                (is (null (service-registry-find
@@ -553,6 +554,6 @@
              (is (not (context-service-present-p context :skill-registry)))
              (is (not (context-service-present-p context :model-gateway)))
              (is (not (context-service-present-p context :provider-registry)))
-             (is (not (getf (ailh-boot:bootstrap-host-health host) :ok)))
+             (is (null (ailh-boot:bootstrap-host-active-composition host)))
              (setf host nil))
         (replacement-shutdown-host host)))))

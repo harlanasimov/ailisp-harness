@@ -28,6 +28,7 @@
     :inspect/kernel-transactions :inspect/store-sessions
     :inspect/store-session :inspect/agents :inspect/agent-trace
     :inspect/plugin-tree :inspect/plugin-composition
+    :inspect/composition :inspect/lock-manifest
     :inspect/service-providers :inspect/waiting-reasons
     :inspect/effective-config :inspect/health
     :orchestration/get :orchestration/subagents)

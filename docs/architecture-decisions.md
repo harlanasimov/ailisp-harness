@@ -12,11 +12,10 @@ agents, LLM providers, tools, sessions, workflows, or host modes.
 
 ## D2 — Compose runtime capabilities through the bootstrap host and plugin tree
 
-`ailh-boot` resolves layered profiles and plugin rows
-(`:plugin-bundles`, `:disabled-plugin-bundles`, `:trusted-plugins`,
-`:plugins`), composes the active plugin tree, activates plugins
-transactionally, and exposes composition, configuration, health, and host-mode
-launch. Profiles describe capabilities as plugins and service contracts, not
+`ailh-boot` resolves RFC-0005 Profiles/Bundles/Compositions, composes the
+active plugin tree from canonical `:configuration`/`:bundles`/`:plugins`
+sections and `:governance`, activates plugins transactionally, and exposes
+composition, configuration, health, and host-mode launch. Profiles describe capabilities as plugins and service contracts, not
 as direct package wiring.
 
 ## D3 — Publish built-in capabilities as core plugins and replaceable providers
@@ -28,10 +27,12 @@ service contracts, and required services fail closed when unavailable.
 
 ## D4 — Route runtime assembly through kernel services
 
-`ailh-runtime` resolves active capability services through the kernel service
+`ailh-services` resolves active capability services through the kernel service
 registry and binds them into runtime/agent contexts. Host-facing operations
-live in `ailh-application`, `ailh-management`, and `ailh-services`;
-protocol/control codecs live in `ailh-protocols` and `ailh-control`. Runtime
+live in `ailh-application`, `ailh-management` (plugin store only), and
+`ailh-services` (runtime, profiles, health, host facades); protocol/control
+codecs live in `ailh-protocols` and `ailh-control`. `ailh-runtime` was deleted
+in R5. Runtime
 configuration is core-only, capability consumers use public protocol
 interfaces, and direct concrete construction is limited to reviewed embedding
 and test seams.
@@ -299,7 +300,7 @@ is frozen in `docs/architecture.md` (R0 table): retain `ailh-platform`,
 modules unless explicitly merged; rename `ailh-agent` and merge
 `ailh-agent-lifecycle` into `ailh-agent-runtime`; delete `ailh-runtime` by
 folding composition into `ailh-boot`/`ailh-services`; narrow `ailh-management`
-to plugin store/management/health; add the RFC-owned modules `ailh-workspace`,
+to plugin store/management; add the RFC-owned modules `ailh-workspace`,
 `ailh-task`, `ailh-recovery`, `ailh-identity`, `ailh-governance`,
 `ailh-capability`, `ailh-isolation`, `ailh-memory`, `ailh-inference`,
 `ailh-image`, `ailh-change`, `ailh-dsl`, `ailh-operations`, `ailh-evaluation`,
@@ -411,3 +412,15 @@ remains Activated and is surfaced through health and degraded/recovered events,
 while unavailable required services keep a plugin blocked in Resolved state.
 Restart, recovery, and transactional replacement go through the same manager
 so recovery cannot bypass dependency or compatibility validation.
+
+## D39 — Converge host/application layers into one composition-only host
+
+R5 deletes `ailh-runtime`; its runtime configuration, profiles, context
+bindings, health reports, and time context move to `ailh-services`.
+`ailh-management` retains only plugin-store management and conditions.
+`ailh-boot` owns the RFC-0005 Composition Manager and bootstrap host with no
+legacy profile object or separate host plugin-tree/profile slots; activation
+consumes the composed runtime plugin tree. CLI, control, ACP/SDK, and Emacs
+adapters consume the new Composition/Plugin/Service contracts, inspect
+surfaces expose composition/plan/lock manifests, and example profiles use the
+canonical `:version`/`:configuration`/`:bundles`/`:plugins` format.

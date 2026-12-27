@@ -1,4 +1,4 @@
-(in-package #:ailh-runtime)
+(in-package #:ailh-services)
 
 ;;; Runtime assembly: tools, context governance, MCP/LSP managers, agent factory
 

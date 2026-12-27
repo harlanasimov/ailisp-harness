@@ -53,9 +53,10 @@ provided by a plugin in a service-driven plugin tree:
 
 Key runtime rules:
 
-1. Production runtime composition uses a profile `:plugin-bundles` and
-   `:plugins` rows. Rows merge by `:id` and carry `:plugin`, `:config`,
-   `:disabled`, `:replace`, and optional `:service-binding` fields.
+1. Production runtime composition uses canonical RFC-0005 profiles with
+   `:version`, `:configuration`, `:bundles`, and `:plugins` sections. Plugin
+   rows merge by `:id` and carry `:plugin`, `:config`, `:disabled`, `:replace`,
+   and optional `:service-binding` fields.
 2. Built-in core plugin catalogs provide descriptors and core bundles; active
    rows are authoritative and only referenced external descriptors are loaded
    from the per-user plugin store.
@@ -90,12 +91,13 @@ The R4 Composition Manager resolves Profile/Bundle composition with the fixed
 RFC-0005 precedence `Plugin Defaults -> Bundle Configuration -> Profile
 Configuration -> Environment Configuration -> Explicit Runtime Overrides`;
 each tier is an ordered `composition-configuration-layer` with a fingerprint in
-the lock manifest. The legacy `compose-bootstrap-profile` path keeps shipped
-defaults/composition layers and accepts optional `:plugin-defaults`,
-`:environment`, and `:overrides` layers in the same relative order.
+the lock manifest. `ailh-services` resolves canonical profile files and
+composes runtime plugin trees through the Composition Manager; effective
+configuration and plugin-tree assembly share the same composition result.
 
-Profile composition fields are `:plugin-bundles`, `:disabled-plugin-bundles`,
-`:trusted-plugins`, and `:plugins`. Runtime selection and safety keys such as
+Profile composition fields are `:version`, `:configuration`, `:bundles`, and
+`:plugins`, with optional `:extends` and `:governance` sections. Runtime
+selection and safety keys such as
 `:provider-id`, `:model`, workspace paths, sandbox/approval policy,
 `:max-turns`, and timeout limits remain profile settings; capability settings
 live in plugin-row `:config`. Secrets are references (environment variables or
@@ -142,11 +144,10 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-skills` | `src/skills/`, `ailh-skills.asd` | Skill definitions/registries, deterministic selection, `skill.sexp` loading, layered catalogs, lazy loader binding; `:core/skills` |
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
-| L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, plugin-tree composition/activation, protected services, diagnostics, mode launch |
-| L3 Host and application | `ailh-runtime` | `src/runtime/`, `ailh-runtime.asd` | Service-driven runtime assembly, profile/config normalization, context service bindings, runtime reports |
-| L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Layered profile schema/control, local plugin store/management, health reports, reload helpers |
+| L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, Composition Manager (Profile/Bundle/Composition/Plan/Lock), plugin-tree activation, protected services, diagnostics, mode launch |
+| L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Narrow plugin management: plugin store descriptors, install/update records, and management conditions |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |
-| L3 Host and application | `ailh-services` | `src/services/`, `ailh-services.asd` | Headless profile/attachment loading and host-facing application service facades over control/runtime/management |
+| L3 Host and application | `ailh-services` | `src/services/`, `ailh-services.asd` | Headless profile and canonical profile-file loading, runtime configuration/assembly, host composition and health/diagnostics facades, attachments, and application service facades |
 | L3 Host and application | `ailh-protocols` | `src/protocols/`, `ailh-protocols.asd` | Control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapters over public application services |
 | L3 Host and application | `ailh-control` | `src/control/`, `ailh-control.asd` | Control host/plane/client/transport/inspect/human-command operations and event handling |
 | L4 Experience | `ailh-cli` | `src/cli/`, `ailh-cli.asd` | Headless CLI, TUI/REPL, command routing, reports, and mode entrypoints through the bootstrap host |
@@ -170,14 +171,14 @@ contracts, not direct package wiring.
 5. Provider and integration plugins implement service contracts and are
    selected via profile rows. Protected providers require contract permissions
    and explicit profile trust authorization.
-6. `ailh-runtime` resolves composed services from the plugin service registry;
-   the core `ailh-orchestration-runtime` package owns the `:core/orchestration`
-   plugin and its product tools, while consumers including `ailh-control`,
-   `ailh-runtime`, and `ailh-application` depend only on the stable
-   `ailh-orchestration-runtime-protocol` service interface. All
-   host/application packages remain plugin-free; no capability source may
-   import `ailh-runtime`. The All-Plugin boundary checker rejects any
-   host/application core-plugin factory.
+6. `ailh-services` resolves composed runtime configuration and services from
+   the plugin service registry; the core `ailh-orchestration-runtime` package
+   owns the `:core/orchestration` plugin and its product tools, while consumers
+   including `ailh-control`, `ailh-services`, and `ailh-application` depend only
+   on the stable `ailh-orchestration-runtime-protocol` service interface. All
+   host/application packages remain plugin-free, and `ailh-runtime` no longer
+   exists. The All-Plugin boundary checker rejects any host/application
+   core-plugin factory.
 7. `ailh-management`, `ailh-services`, `ailh-protocols`, and `ailh-control`
    depend only on public application/service APIs. CLI and host modes resolve
    services through the bootstrap host rather than reaching into internals.
@@ -211,9 +212,10 @@ systems live in top-level `ailh-*.asd` files. Major source areas are:
   durable workflows, and skills.
 - `src/integrations/`, `src/observability/` — MCP/LSP integrations and
   observability.
-- `src/boot/`, `src/runtime/`, `src/application/`,
-  `src/services/`, `src/management/`, `src/protocols/`, `src/control/`,
-  `src/cli/` — host composition and application/protocol layers.
+- `src/boot/`, `src/application/`, `src/services/`, `src/management/`,
+  `src/protocols/`, `src/control/`, `src/cli/` — host composition and
+  application/protocol layers. `src/runtime/` is deleted; runtime assembly and
+  profile/config normalization live in `src/services/`.
 - `examples/`, `templates/new-module/`, `t/`, `docs/`, `scripts/`, `emacs/` —
   examples, scaffolding, tests, documentation, tooling, and Emacs interface.
 
@@ -268,12 +270,12 @@ modules are created only when their RFC phase starts.
 | `ailh-operations` | L3 | New | Deployment/operations/HA (RFC-0018) | Deployment/upgrade/backup/restore, supervision, worker registration, failover |
 | `ailh-evaluation` | L3 | New | Evaluation/quality (RFC-0017) | Datasets, evaluators, scoring, regression comparison, quality gates |
 | `ailh-boot` | L3 | Retain (expand) | Bootstrap host + composition (RFC-0002/0005) | Capability-free host; owns Profile/Bundle/Composition Manager and plugin-tree boot |
-| `ailh-management` | L3 | Retain (narrow) | Plugin management (RFC-0008) | Plugin store, install/update/health/reload; profile composition moves to `ailh-boot` |
+| `ailh-management` | L3 | Retain (narrow) | Plugin management (RFC-0008) | Plugin store and management conditions; profile composition lives in `ailh-boot`, health and profile utilities in `ailh-services` |
 | `ailh-application` | L3 | Retain | Application services | Host-facing application services over public capability protocols |
-| `ailh-services` | L3 | Retain | Host composition/facade | Host-mode composition, service facades, mode entry points |
+| `ailh-services` | L3 | Retain | Host composition/facade | Canonical profile loading, runtime configuration/assembly, host composition/health facades, service facades, mode entry points |
 | `ailh-protocols` | L3 | Retain | Wire/protocol adapters | Control wire/JSON-RPC 2.0/ACP/SDK protocol adapters |
 | `ailh-control` | L3 | Retain | Control plane | Control host/plane/client/transport/inspect/human commands |
-| `ailh-runtime` | L3 | Delete | Composition host (RFC-0005) | Fold service assembly into `ailh-boot`/`ailh-services`; no separate runtime module remains |
+| `ailh-runtime` | L3 | Delete | Composition host (RFC-0005) | Deleted in R5; folded into `ailh-boot`/`ailh-services`, no separate runtime module remains |
 | `ailh-cli` | L4 | Retain | CLI/TUI | Headless CLI/TUI through public services/protocols only |
 | `ailh-devtools` | L4 | New | Developer workbench (RFC-0019) | Workbench read models/commands, trace explorer, inspectors, consoles |
 | `ailh-testing` | L4 | New | Testing/simulation (RFC-0020) | Simulation DSL, deterministic fixtures, fault scenarios, contract suites |
@@ -465,7 +467,7 @@ security boundaries.
 | RFC-0003 | Plugin lifecycle, context, scope, resource ownership, and effect-handler pipeline | `ailh-kernel` plugin manager, manifest, lifecycle/scopes/controls, `ailh-boot` activation transaction; R1 uses `resource-owner`/`scope-resource` for cleanup and Effect/Effect Handler/Effect Pipeline for controlled operations; R2 provides the full discover-to-unload state machine and manifest declarations |
 | RFC-0008 | Plugin packaging, manifest schema, lifecycle entry points, dependency ordering, and controlled recovery | `ailh-kernel` manifest/plugin-manager/loader, `ailh-boot` core catalog and plugin tree, `ailh-management` plugin store; R2 manifest v2 plus discovery/register/resolve/initialize/activate/deactivate/stop/unload/restart/recover |
 | RFC-0004 | Service registry lifecycle/replacement and typed event dispatch/delivery semantics | `ailh-kernel` registry/event bus, `ailh-event-catalog`; R3 implements explicit service states/dependency constraints/consumer-impact replacement, event metadata/filters/async dispatch/failure isolation/authorization, and explicit in-memory delivery semantics |
-| RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-runtime` remains the runtime-config consumer |
+| RFC-0005 | Plugin composition, profiles, bundles, configuration precedence, lock manifests, profile switching | `ailh-boot` (composition/lock/profile switching), `ailh-config`, narrow `ailh-management`; R4 implements Bundle/Profile/Composition/Plan/Lock models, deterministic recursive bundle resolution, fixed five-tier precedence, governed resolution, life-cycle activation/deactivation, diff-based profile switching with active-execution protection and rollback, and schema-version 1 lock manifests; `ailh-services` is the runtime-config consumer and canonical profile-file facade |
 | RFC-0009 | Agent run lifecycle, run manager, replaceable agent loop, limits, run events | `ailh-agent-protocol`; baseline `ailh-agent`/`ailh-agent-lifecycle`, target `ailh-agent-runtime` |
 | RFC-0010 | Session, workspace, task, and artifact domain model | `ailh-session`, `ailh-content`, `ailh-persistence`; target `ailh-workspace` and `ailh-task`; `ailh-orchestration` consumes `ailh-task` |
 | RFC-0025 | Lisp image lifecycle, live programming, definition management, runtime introspection | `ailh-kernel` introspection; future `ailh-image` and `ailh-devtools` |
@@ -525,19 +527,21 @@ update the package layer map and documentation guards before adding code.
 
 `ailh-boot` is the capability-free bootstrap host:
 
-- `compose-bootstrap-profile` resolves layered profile files, `:extends`
-  chains, composition names, `:patches` overlays, built-in bundles, and active
-  plugin rows through the shared safe config reader/validator/resolver, with
-  optional `:plugin-defaults`, `:environment`, and `:overrides` layers.
+- `ailh-services:load-profile` and `ailh-services:resolve-profile` load and
+  resolve canonical RFC-0005 profile files through the Composition Manager.
+  `ailh-boot` owns Profile/Bundle/Composition resolution; no separate boot
+  profile model exists.
 - `make-bootstrap-host` creates or adopts a context, kernel, and plugin catalog
-  and holds the resolved profile, effective tree, lifecycle state, mode, mode
-  history, and optional R4 composition manager/active composition/plan/lock
-  manifest/profile-switch history slots.
+  and holds the active composition, active plugin tree, lifecycle state, mode,
+  mode history, composition manager, plan, lock manifest, and profile-switch
+  history. Legacy host profile/tree slots and profile entry points are removed.
 - `bootstrap-discover-plugins` registers descriptors; core catalog assembly
   provides built-in descriptors (`:built-in` source type) and core bundles;
   external `plugin.sexp` descriptors default to `:external`.
-- `bootstrap-activate-plugin-tree` loads and starts active rows, enforces
-  dependencies and protected services, and records plugin-tree health/issues.
+- `activate-composition` resolves, validates, activates, and deactivates
+  compositions through the kernel plugin manager, accepts a runtime-derived
+  `:plugin-tree`, and records the active composition and plugin-tree
+  health/issues on the host.
 - Built-in and external descriptors may carry declarative `:runtime-config`
   metadata (runtime-value bindings and provider-row variants); external
   `plugin.sexp` manifests load `:metadata` through the same bounded safe-value
@@ -549,8 +553,8 @@ update the package layer map and documentation guards before adding code.
 - `bootstrap-start` starts the kernel tree; `bootstrap-shutdown` stops it in
   reverse dependency order and is idempotent. Failures mark the host failed and
   retain diagnostics.
-- `bootstrap-plugin-tree`, `bootstrap-host-health`, and
-  `bootstrap-host-diagnostics` expose catalog, plugin statuses, start order,
+- `bootstrap-host-health` and `bootstrap-host-diagnostics` expose
+  composition/plan/lock/governance summaries, plugin statuses, start order,
   waiting reasons, effective configuration, and stable diagnostic codes.
 - Mode launchers registered with `bootstrap-register-mode` are invoked by
   `bootstrap-launch-mode` and restore the previous mode on failure.
@@ -670,10 +674,24 @@ capability-free:
   explicitly allowed, preserves shared plugins, and rolls back unloads/loads
   on failure while recording history on the bootstrap host. Deactivation
   unloads active plugins in reverse dependency order.
-- **Integration:** `ailh-management` exposes `resolve-profile-composition` to
-  resolve composed management profiles through the Composition Manager, and
-  `ailh-runtime:runtime-config-from-composition` consumes resolved effective
-  configuration without depending on `ailh-boot`.
+- **Integration:** `ailh-services` exposes canonical profile-file loading and
+  `runtime-config-from-composition` to consume resolved effective
+  configuration without reverse dependency on `ailh-boot` internals;
+  `ailh-boot` remains the composition owner and `ailh-management` is narrowed
+  to plugin management. Host composition passes the composed runtime plugin
+  tree into `activate-composition`.
+
+### Host/application convergence (R5)
+
+`ailh-runtime` is deleted and its runtime configuration, runtime reports,
+profile-file facade, time context, and health helpers are folded into
+`ailh-services`. `ailh-management` is narrowed to plugin-store management
+conditions and descriptors. `ailh-boot` owns the Composition Manager and
+bootstrap host state with no legacy profile model or separate host tree slots.
+CLI, control, ACP/SDK, and Emacs adapters consume the new Composition, Plugin,
+and Service contracts; inspect/control snapshots expose composition, plan, lock
+manifest, and effective services. Example profiles use the canonical
+`:version`/`:configuration`/`:bundles`/`:plugins` format.
 
 ### Kernel execution model (R1)
 

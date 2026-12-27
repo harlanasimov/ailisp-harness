@@ -99,20 +99,49 @@ memory addresses so repeated inspect calls remain equal and serializable."
   (let* ((kernel (bootstrap-host-kernel host))
          (snapshot (and kernel (make-kernel-snapshot kernel)))
          (plugin-states (and snapshot (kernel-snapshot-plugin-states snapshot)))
-         (plugin-tree (or (bootstrap-host-profile-plugin-tree host)
+         (composition (bootstrap-host-active-composition host))
+         (plan (bootstrap-host-composition-plan host))
+         (lock (bootstrap-host-composition-lock-manifest host))
+         (plugin-tree (or (and plan (composition-plan-plugin-tree plan))
+                          (and composition (composition-plugin-tree composition))
+                          (bootstrap-host-active-plugin-tree host)
                           (bootstrap-plugin-tree host)))
          (runtime (when (bootstrap-service-bound-p
                          host +host-runtime-service-id+)
                     (bootstrap-resolve-service
                      host +host-runtime-service-id+
                      :contract-version +host-service-contract-version+)))
-         (effective-profile (copy-tree (bootstrap-host-effective-profile host)))
+         (effective-profile (and composition (copy-tree (composition-configuration composition))))
          (effective-runtime (and runtime
                                  (copy-tree (runtime-effective-config runtime))))
          (plugin-composition (bootstrap-host-plugin-composition host)))
     (bootstrap-redact-profile-values
      (list :plugin-tree (%inspect-safe-value plugin-tree)
            :plugin-composition (%inspect-safe-value plugin-composition)
+           :composition
+           (%inspect-safe-value
+            (and composition
+                 (list :id (composition-id composition)
+                       :profile-version
+                       (composition-profile-version composition)
+                       :state (composition-state composition)
+                       :source (composition-source composition)
+                       :environment-name
+                       (composition-environment-name composition)
+                       :activation-order
+                       (composition-activation-order composition)
+                       :governance
+                       (composition-governance-report composition))))
+           :lock-manifest
+           (%inspect-safe-value
+            (and lock (composition-lock-manifest-to-plist lock)))
+           :composition-plan
+           (%inspect-safe-value
+            (and plan
+                 (list :state (composition-plan-state plan)
+                       :activation-order
+                       (composition-plan-activation-order plan)
+                       :bundle-order (composition-plan-bundle-order plan))))
            :service-providers
            (%inspect-safe-value (%host-service-provider-rows plugin-states))
            :waiting-reasons
@@ -121,7 +150,15 @@ memory addresses so repeated inspect calls remain equal and serializable."
            (%inspect-safe-value
             (list :profile effective-profile
                   :runtime effective-runtime
-                  :plugin-tree plugin-tree))
+                  :plugin-tree plugin-tree
+                  :composition
+                  (and composition
+                       (list :id (composition-id composition)
+                             :profile-version
+                             (composition-profile-version composition)
+                             :state (composition-state composition)
+                             :effective-configuration
+                             (composition-configuration composition)))))
            :health (%inspect-safe-value (bootstrap-host-health host))
            :diagnostics
            (%inspect-safe-value
@@ -207,7 +244,7 @@ in entrypoints."
 
 (defun compose-runtime-profile-plugin-tree
     (tree config &key context provider-id model
-                      catalog
+                      catalog override-runtime-keys-p
                       (core-catalog (default-core-plugin-catalog)))
   "Apply runtime-derived configuration defaults to profile plugin TREE.
 
@@ -220,6 +257,7 @@ selection comes from the profile plugin tree."
    tree
    (runtime-plugin-config-values config context
                                  :provider-id provider-id :model model)
+   :override-runtime-keys-p override-runtime-keys-p
    :descriptor-resolver
    (lambda (plugin-id)
      (or (and catalog

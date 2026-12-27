@@ -6,24 +6,27 @@
 ;   export DEEPSEEK_API_KEY="..."
 ;   ./scripts/ailisp-harness --profile ~/.ailisp-harness/profile.sexp run "Hello"
 ;
-; Add :core-orchestration to :plugin-bundles for skills, workflows, tasks, or
+; Add :core-orchestration to :bundles for skills, workflows, tasks, or
 ; subagents. See README.md in this directory for all templates.
 (:id "profile"
- ;; Workspace and durable session storage.
- :workspace-root "/path/to/workspace"
- :workspace-directory "/path/to/workspace"
- :session-directory "/path/to/sessions/"
- ;; Safe defaults for local work.
- :sandbox-mode :workspace-write
- :approval-policy :ask
- :allow-network-p nil
- :max-turns 24
- ;; Model selection used by run/chat.
- :provider-id :deepseek
- :model "deepseek-chat"
- ;; Capabilities come from built-in bundles plus explicit plugin rows.
- :plugin-bundles (:core-base)
- :start-plugins t
+ :version "1.0.0"
+ :configuration
+ (
+:workspace-root "/path/to/workspace"
+:workspace-directory "/path/to/workspace"
+:session-directory "/path/to/sessions/"
+;; Safe defaults for local work.
+:sandbox-mode :workspace-write
+:approval-policy :ask
+:allow-network-p nil
+:max-turns 24
+;; Model selection used by run/chat.
+:provider-id :deepseek
+:model "deepseek-chat"
+;; Capabilities come from built-in bundles plus explicit plugin rows.
+:start-plugins t
+ )
+ :bundles (:core-base)
  :plugins
  ((:id :provider/deepseek
    :plugin :provider/deepseek
@@ -38,4 +41,5 @@
   (:id :core/builtin-tools
    :plugin :core/builtin-tools
    :config
-   (:auto-register-p t))))
+   (:auto-register-p t)))
+)

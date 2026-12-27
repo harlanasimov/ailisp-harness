@@ -13,11 +13,11 @@
 
 (defun scoped-build-host (directory profile)
   (let* ((resolved
-           (ailh-boot:compose-bootstrap-profile
+           (test-compose-bootstrap-profile
             :profile-path profile
             :base-directory directory
             :schema-domain :profile))
-         (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+         (tree (test-bootstrap-profile-plugin-tree resolved))
          (context (make-context))
          (sink (make-recording-diagnostics)))
     (setf (context-diagnostics-sink context) sink)
@@ -25,7 +25,7 @@
           :tree tree
           :context context
           :sink sink
-          :host (ailh-boot:make-bootstrap-host
+          :host (test-make-bootstrap-host
                  :context context
                  :profile-plugin-tree tree))))
 
@@ -263,7 +263,7 @@
                   (host (setf host (getf fixture :host))))
              (handler-case
                  (progn
-                   (ailh-boot:bootstrap-activate-plugin-tree host :start t)
+                   (test-activate-plugin-tree host :start t)
                    (fail "Expected built-in tools to fail without :content-store."))
                (ailh-boot:bootstrap-fail-fast-error (condition)
                  (setf fails-fast-p t)
@@ -300,7 +300,7 @@
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                  (report (test-activate-plugin-tree
                            host :start t)))
              (is (getf report :ok))
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
@@ -481,7 +481,7 @@
            (let* ((fixture (scoped-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                  (report (test-activate-plugin-tree
                            host :start t)))
              (is (getf report :ok))
              (is (not (member :core/builtin-tools
@@ -540,7 +540,7 @@
       (unwind-protect
            (let* ((fixture (scoped-build-host directory profile))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                  (report (test-activate-plugin-tree
                            host :start t)))
              (is (getf report :ok))
              (let* ((kernel (ailh-boot:bootstrap-host-kernel host))
@@ -583,7 +583,7 @@
            (let* ((fixture (scoped-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree
+                  (report (test-activate-plugin-tree
                            host :start t))
                   (prompt-registry nil)
                   (mcp-config (m17-mcp-config

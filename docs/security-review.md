@@ -340,8 +340,8 @@ security-relevant change is complete.
   attestation.** Plugin management is local copy/manifest based; operators are
   responsible for plugin provenance and file permissions.
 - **Profile composition is explicit plugin rows only.** Flat composition
-  keys are rejected by schema; explicit `:plugin-bundles`/`:plugins` rows and
-  profile `:trusted-plugins` are authoritative. Loading any explicit external
+  keys are rejected by schema; canonical `:configuration`/`:bundles`/`:plugins`
+  sections and profile `:governance (:trusted-plugins ...)` are authoritative. Loading any explicit external
   plugin still executes trusted ASDF plugin code; review plugin provenance
   before installation.
 - **Redaction is schema/heuristic based at known output boundaries.** Known

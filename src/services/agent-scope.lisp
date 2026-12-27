@@ -1,4 +1,4 @@
-(in-package #:ailh-runtime)
+(in-package #:ailh-services)
 
 ;;; Scoped agent resolution for plugin contributions
 

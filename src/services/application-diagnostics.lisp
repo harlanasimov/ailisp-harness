@@ -89,16 +89,22 @@ The :PLUGIN-TREE entry is the adopted bootstrap-host effective tree when a host
 is available so --dump-config reflects runtime row translation and activation."
   (let* ((profile (application-service-profile service))
          (composition (or (and profile (headless-profile-composition profile))
-                          (compose-profile :composition :headless)))
+                          (resolve-profile
+                           (load-profile (list :id "default")
+                                         :composition :headless))))
          (host (application-service-bootstrap-host service))
          (diagnostics (and host
                            (bootstrap-host-diagnostics host :stage :config-dump)))
          (runtime-config (application-service-runtime-effective-config service))
-         (base (copy-tree (profile-composition-dump composition)))
+         (base (copy-tree (composition-profile-dump composition)))
+         (active-composition (and host (bootstrap-host-active-composition host)))
          (effective-tree (or (and host
-                                  (bootstrap-host-profile-plugin-tree host))
+                                  (bootstrap-host-active-plugin-tree host))
+                             (and active-composition
+                                  (composition-plugin-tree active-composition))
                              (getf base :plugin-tree)))
-         (effective-profile (or (and host (bootstrap-host-effective-profile host))
+         (effective-profile (or (and active-composition
+                                     (composition-configuration active-composition))
                                 (getf base :effective)))
          (plugin-composition (and host
                                   (%inspect-safe-value

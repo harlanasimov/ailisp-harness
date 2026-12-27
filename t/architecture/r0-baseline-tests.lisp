@@ -62,7 +62,7 @@
     (is (search "The former **Complete** status is retired" roadmap))
     (is (search "## RFC refactor status" roadmap))
     (is (not (search "| Complete |" roadmap)))
-    (is (search "### M36 — Core runtime contract convergence (partial)" roadmap))
+    (is (search "### M36 — Core runtime contract convergence (refactored)" roadmap))
     (with-input-from-string (stream roadmap)
       (loop for line = (read-line stream nil nil)
             while line
@@ -78,7 +78,7 @@
                        "### M41" "### M42" "### M43" "### M44" "### M45"
                        "### M46" "### M47" "### M48"))
       (is (search heading roadmap)))
-    (dolist (status '("(baseline)" "(partial)" "(planned)"))
+    (dolist (status '("(baseline)" "(refactored)" "(planned)"))
       (is (search status roadmap)
           "milestone headings must use refactor status ~A" status))))
 

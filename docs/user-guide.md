@@ -45,20 +45,22 @@ placeholders.
 
 ```lisp
 (:id "local"
- :workspace-root "/path/to/workspace"
- :workspace-directory "/path/to/workspace"
- :session-directory "/tmp/ailisp-harness-sessions/"
- :plugin-bundles (:core-base :core-orchestration)
- :start-plugins t
+ :version "1.0.0"
+ :configuration
+ (:workspace-root "/path/to/workspace"
+  :workspace-directory "/path/to/workspace"
+  :session-directory "/tmp/ailisp-harness-sessions/"
+  :start-plugins t
+  :max-turns 24)
+ :bundles (:core-base :core-orchestration)
  :plugins
  ((:id :core/builtin-tools
    :plugin :core/builtin-tools
-   :config (:auto-register-p t)))
- :max-turns 24)
+   :config (:auto-register-p t))))
 ```
 
-Composition uses `:plugin-bundles` and `:plugins` rows; flat provider, route,
-and plugin-directory fields are not part of the schema. Relative paths resolve
+Composition uses canonical `:configuration`, `:bundles`, and `:plugins` sections;
+flat provider, route, and plugin-directory fields are not part of the schema. Relative paths resolve
 from the profile file's directory.
 
 ### 1.3 Configure an LLM provider
@@ -68,11 +70,17 @@ credential references, never profile literals:
 
 ```lisp
 (:id "local"
- :workspace-root "/path/to/workspace"
- :workspace-directory "/path/to/workspace"
- :session-directory "/tmp/ailisp-harness-sessions/"
- :plugin-bundles (:core-base :core-orchestration)
- :start-plugins t
+ :version "1.0.0"
+ :configuration
+ (:workspace-root "/path/to/workspace"
+  :workspace-directory "/path/to/workspace"
+  :session-directory "/tmp/ailisp-harness-sessions/"
+  :start-plugins t
+  :provider-id :deepseek
+  :model "deepseek-chat"
+  :system-prompt "You are a concise assistant."
+  :max-turns 24)
+ :bundles (:core-base :core-orchestration)
  :plugins
  ((:id :core/builtin-tools
    :plugin :core/builtin-tools
@@ -81,11 +89,7 @@ credential references, never profile literals:
    :plugin :provider/deepseek
    :config (:provider-id :deepseek
             :model "deepseek-chat"
-            :credential-env "DEEPSEEK_API_KEY")))
- :provider-id :deepseek
- :model "deepseek-chat"
- :system-prompt "You are a concise assistant."
- :max-turns 24)
+            :credential-env "DEEPSEEK_API_KEY"))))
 ```
 
 ```sh
@@ -273,8 +277,10 @@ precedence, plugin-row details, and layered composition rules.
 - Identity/session: `:id`, `:workspace-root`, `:workspace-directory`,
   `:session-directory`, `:attachment-directory`, `:artifact-directory`,
   `:subagent-session-directory`.
-- Composition: `:plugin-bundles`, `:disabled-plugin-bundles`, `:plugins`,
-  `:trusted-plugins`, `:start-plugins`, `:composition`, `:extends`, `:patches`.
+- Composition: `:version`, `:configuration`, `:bundles`, `:plugins`,
+  `:governance` (`:trusted-plugins`), `:extends`, `:patches`; selection and
+  safety keys such as `:start-plugins` and `:composition` live in
+  `:configuration` (or the profile's `:composition` option).
 - Runtime: `:provider-id`, `:model`, `:system-prompt`, `:max-turns`,
   `:sandbox-mode`, `:approval-policy`, `:allow-network-p`,
   `:additional-roots`, `:enabled-tools`, `:disabled-tools`,
@@ -288,16 +294,22 @@ Plugin rows (`:id`, `:plugin`, `:config`, `:disabled`, `:replace`,
 compaction, web behavior, and providers. Raw provider credentials are rejected;
 use environment variable or credential-reference names.
 
-Layered composition order is built-in default → composition → `:extends`
-chain → current profile → internal patches → CLI patches. `:time-context` and
-plugin-row `:config` deep-merge; other fields replace. Cycles, invalid keys,
-and unsafe forms fail closed. Use `--dump-config` to inspect layer sources and
-the effective result.
+The RFC-0005 Composition Manager applies fixed five-tier precedence:
+Plugin Defaults → Bundle Configuration → Profile Configuration → Environment
+Configuration → Explicit Runtime Overrides. `:extends` chains, shipped
+composition defaults, and profile-local/CLI patches resolve into Profile
+Configuration; `:time-context` and plugin-row `:config` deep-merge while other
+fields replace. Cycles, invalid keys, and unsafe forms fail closed. Use
+`--dump-config` to inspect layer sources and the effective result.
 
 ### 3.2 MCP, LSP, and web example
 
 ```lisp
-(:plugins
+(:id "research"
+ :version "1.0.0"
+ :configuration (:allow-network-p t :approval-policy :never)
+ :bundles (:core-base :core-orchestration)
+ :plugins
  ((:id :core/builtin-tools
    :plugin :core/builtin-tools
    :config (:web-config (:enabled t
@@ -353,8 +365,8 @@ Load a system through ASDF (for example `(asdf:load-system "ailh-agent")`).
        (progn
          (ailh-boot:bootstrap-host-health host)
          (ailh-boot:bootstrap-host-plugin-composition host)
-         (ailh-runtime:runtime-diagnostics runtime))
-    (when runtime (ailh-runtime:runtime-close runtime))))
+         (ailh-services:runtime-diagnostics runtime))
+    (when runtime (ailh-services:runtime-close runtime))))
 ```
 
 Host runtime accessors expose diagnostics, effective configuration, skills,

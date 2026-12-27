@@ -54,11 +54,10 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-skills` | `src/skills/`, `ailh-skills.asd` | Skill definitions/registries, deterministic selection, `skill.sexp` loading, layered catalogs, lazy loader binding; `:core/skills` |
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
-| L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, plugin-tree composition/activation, protected services, diagnostics, mode launch |
-| L3 Host and application | `ailh-runtime` | `src/runtime/`, `ailh-runtime.asd` | Service-driven runtime assembly, profile/config normalization, context service bindings, runtime reports |
-| L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Layered profile schema/control, local plugin store/management, health reports, reload helpers |
+| L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, RFC-0005 Composition Manager, plugin-tree activation, protected services, diagnostics, mode launch |
+| L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Narrow plugin-store management descriptors and conditions |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |
-| L3 Host and application | `ailh-services` | `src/services/`, `ailh-services.asd` | Headless profile/attachment loading and host-facing application service facades over control/runtime/management |
+| L3 Host and application | `ailh-services` | `src/services/`, `ailh-services.asd` | Canonical profile loading, runtime assembly/config, host composition and health facades, attachments, and application service facades |
 | L3 Host and application | `ailh-protocols` | `src/protocols/`, `ailh-protocols.asd` | Control wire/JSON-RPC 2.0 codecs, SDK/ACP stdio servers, and control adapters over public application services |
 | L3 Host and application | `ailh-control` | `src/control/`, `ailh-control.asd` | Control host/plane/client/transport/inspect/human-command operations and event handling |
 | L4 Experience | `ailh-cli` | `src/cli/`, `ailh-cli.asd` | Headless CLI, TUI/REPL, command routing, reports, and mode entrypoints through the bootstrap host |
@@ -68,9 +67,10 @@ Production packages are grouped by runtime role. Every package declares one
 
 The bootstrap host (`ailh-boot`) owns the built-in core plugin catalog and
 composes the active plugin tree from layered profiles. Profiles select
-bundles and plugin rows (`:plugin-bundles`, `:disabled-plugin-bundles`,
-`:trusted-plugins`, `:plugins`); built-in core plugin IDs use the `:core/*`
-namespace and provider plugins use `:provider/*`.
+canonical `:configuration`, `:bundles`, `:plugins`, and optional `:governance`
+sections; built-in core plugin IDs use the `:core/*` namespace and provider
+plugins use `:provider/*`. `ailh-runtime` is deleted; runtime and profile
+facades live in `ailh-services`.
 
 Plugin descriptors in `plugin.sexp` (manifest version 2) declare identity,
 ASDF system, factory, version, Kernel compatibility, structured

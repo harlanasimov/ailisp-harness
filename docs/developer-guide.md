@@ -60,7 +60,7 @@ Git commit ID from `git describe --tags --always --dirty`.
   `conformance/`, `property/`, `portability/`, `stress/`) plus deterministic
   fixtures.
 - `examples/`: runnable examples and templates grouped by purpose
-  (`profiles/` with `:plugin-bundles`/`:plugins` rows; `skills/` with
+  (`profiles/` with `:configuration`/`:bundles`/`:plugins` sections; `skills/` with
   `skill.sexp`; `plugins/hello/` reference plugin `ailh-plugin-hello`;
   `market-data-mcp/` local wrapper example).
 - `templates/new-module/`: contributor scaffolding for new modules.
@@ -89,10 +89,10 @@ All-Plugin runtime composition:
   R4 adds the Bundle/Profile/Composition Manager with deterministic resolution,
   fixed five-tier configuration precedence, governed activation/deactivation,
   diff-based profile switching with rollback, and schema-version 1 composition
-  lock manifests. `ailh-management:resolve-profile-composition` bridges
-  management profiles into that manager, and
-  `ailh-runtime:runtime-config-from-composition` parses resolved effective
-  configuration into runtime config.
+  lock manifests. `ailh-services` loads canonical profile files and
+  `runtime-config-from-composition` parses resolved effective configuration
+  into runtime config; `ailh-management` is narrowed to plugin-store
+  management and its conditions.
 - `ailh-kernel`, `ailh-platform`, and `ailh-foundation` (`ailh-config`) are
   non-plugin primitives shared by the host and plugins.
 - Protocol/service-definition libraries define stable generic functions,
@@ -120,9 +120,9 @@ ailh-platform
              ailh-integrations, ailh-observability, ...)
               -> provider/integration plugins (ailh-llm-providers, :provider/*,
                  :core/mcp, :core/lsp, ailh-plugin-hello)
-                  -> host/application layers (ailh-boot, ailh-runtime,
-                     ailh-application, ailh-management,
-                     ailh-services, ailh-protocols, ailh-control)
+                  -> host/application layers (ailh-boot, ailh-application,
+                     ailh-management, ailh-services, ailh-protocols,
+                     ailh-control)
                       -> ailh-cli and host-launched modes
 ```
 
@@ -179,9 +179,9 @@ Important constraints:
   (`ailh-execution-core`); concrete terminal, browser/computer-use, worktree,
   and run-code adapters live in `ailh-execution-adapters`, which consumes
   execution/tool/security protocols without reverse imports.
-- `ailh-runtime` is the application/control runtime layer; capability modules
-  must not import it (no capability domain references `ailh-runtime`).
-  Consumers of the `:orchestration-runtime` service depend on
+- `ailh-services` owns the application/control runtime and host composition
+  facade; `ailh-runtime` no longer exists and capability modules must not import
+  `ailh-services`. Consumers of the `:orchestration-runtime` service depend on
   `ailh-orchestration-runtime-protocol`, not on the core plugin implementation
   package `ailh-orchestration-runtime`.
 - `ailh-management`, `ailh-services`, `ailh-protocols`, and `ailh-control`
@@ -205,10 +205,11 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-orchestration-runtime`, `ailh-workflow`, `ailh-skills`,
   `ailh-integrations`, `ailh-observability`.
 - L3 Host/application/control: `ailh-boot` (`src/boot/`),
-  `ailh-runtime` (`src/runtime/`), `ailh-management` (`src/management/`),
-  `ailh-application`
+  `ailh-management` (`src/management/`), `ailh-application`
   (`src/application/`), `ailh-services` (`src/services/`), `ailh-protocols`
-  (`src/protocols/`), `ailh-control` (`src/control/`).
+  (`src/protocols/`), `ailh-control` (`src/control/`). `ailh-runtime` was
+  deleted in R5; runtime assembly, profile files, and health live in
+  `ailh-services`.
 - L4 Experience: `ailh-cli`; reference plugin: `ailh-plugin-hello`.
 
 The package map in [Architecture](architecture.md) lists source directories and
@@ -382,9 +383,10 @@ preserves module boundaries:
      scoped contributions/cleanup, disabled/replaced rows, health/diagnostics,
      and profile boot. Protected services also need fail-closed authorization
      tests. Update `t/architecture/` compliance guards.
-   - Profiles select the plugin through `:plugin-bundles` and `:plugins` rows;
-     row `:config` is validated by the plugin's shared config spec. Flat
-     profile composition fields are not part of the profile schema.
+   - Profiles select the plugin through canonical `:configuration`, `:bundles`,
+     and `:plugins` sections; row `:config` is validated by the plugin's shared
+     config spec. Flat profile composition fields are not part of the profile
+     schema.
 2. **External/extension plugin**
    - Start from `examples/plugins/hello/`: depend only on `ailh-kernel` and
      declared provider interfaces; write `plugin.sexp` manifest v2 with
@@ -404,22 +406,23 @@ preserves module boundaries:
      `(:id :my-row :plugin :my-plugin :config (...) :service-binding
      :my-service)`, or a service binding plist
      `(:service ID :contract-version "1.0" :required T)`. Protected services
-     require manifest permissions and explicit profile `:trusted-plugins`
-     authorization; otherwise composition/activation fails closed. See
+     require manifest permissions and explicit profile
+     `:governance (:trusted-plugins (...))` authorization; otherwise
+     composition/activation fails closed. See
      [the hello README](../examples/plugins/hello/README.md) for a complete
      bootstrap-host programmatic example and profile row.
 3. **Profile-only composition or patch**
-   - Reuse existing plugins: add/override `:plugins` rows and
-     `:plugin-bundles`/`:disabled-plugin-bundles` (or layer `:patches`) instead
-     of adding Lisp code. Use `:disabled t` to remove a default row and
-     `:replace t` to swap a plugin implementation by row id. Keep runtime
-     selection/safety keys (`:provider-id`, `:model`, `:max-turns`,
-     `:sandbox-mode`, `:approval-policy`, `:allow-network-p`, workspace paths)
-     at profile top level.
+   - Reuse existing plugins: add/override `:plugins` rows and `:bundles` (or
+     layer `:patches`) instead of adding Lisp code. Use `:disabled t` to remove
+     a default row and `:replace t` to swap a plugin implementation by row id.
+     Keep runtime selection/safety keys (`:provider-id`, `:model`,
+     `:max-turns`, `:sandbox-mode`, `:approval-policy`, `:allow-network-p`,
+     workspace paths) inside `:configuration`.
 
-CLI `inspect plugin-tree|plugin-composition|service-providers|waiting-reasons|
-effective-config|health` and `diagnostics` show effective rows, effective
-plugin composition, service providers, waiting reasons, and health. Profiles
+CLI `inspect plugin-tree|plugin-composition|composition|lock-manifest|
+service-providers|waiting-reasons|effective-config|health` and `diagnostics`
+show effective rows, composition/plan/lock state, service providers, waiting
+reasons, and health. Profiles
 start from `examples/profiles/profile.sexp.example` or
 `equity-research.sexp.example` for research.
 

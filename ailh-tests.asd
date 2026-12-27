@@ -21,7 +21,8 @@
                  (:file "hardening-test-helpers")
                  (:file "cli-test-helpers")
                  (:file "control-test-helpers")
-                 (:file "conformance-sample-module")))
+                 (:file "conformance-sample-module")
+                 (:file "composition-test-helpers")))
    (:module "boot"
     :pathname "boot"
     :serial t

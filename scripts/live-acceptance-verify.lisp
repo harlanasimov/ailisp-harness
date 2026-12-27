@@ -9,17 +9,16 @@
     (asdf:load-asd (merge-pathnames "ailh.asd" root))
     (asdf:load-system "ailh-control")
     (asdf:load-system "ailh-management")
+    (asdf:load-system "ailh-services")
     (asdf:load-system "ailh-integrations")
     (asdf:load-system "ailh-llm-providers")))
 
 (defpackage #:ailh-live-acceptance
   (:use #:cl)
-  (:import-from #:ailh-management
-                #:compose-profile
-                #:profile-composition-effective
-                #:profile-composition-base-directory
-                #:profile-composition-plugin-tree)
-  (:import-from #:ailh-runtime
+  (:import-from #:ailh-services
+                #:resolve-profile
+                #:composition-configuration
+                #:composition-plugin-tree
                 #:runtime-config-from-profile-plist
                 #:runtime-config-workspace-root)
   (:import-from #:ailh-llm-providers
@@ -168,7 +167,7 @@
     (t (error "~A must be 0 or 1, got ~S." name value))))
 
 (defun %active-plugin-row (composition plugin-id)
-  (let* ((tree (profile-composition-plugin-tree composition))
+  (let* ((tree (composition-plugin-tree composition))
          (row (find-if
                (lambda (candidate)
                  (and (eq plugin-id (getf candidate :plugin))
@@ -182,7 +181,7 @@
           append (list key value)))
 
 (defun %plugin-row-provider-configs (composition)
-  (let* ((tree (profile-composition-plugin-tree composition))
+  (let* ((tree (composition-plugin-tree composition))
          (rows (getf tree :rows))
          (configs '()))
     (dolist (row rows (nreverse configs))
@@ -208,9 +207,9 @@
 (defun inspect-profile (profile-path expected-provider require-mcp-value)
   (let* ((expected (%parse-required-provider expected-provider))
          (require-mcp (%parse-flag require-mcp-value "require-mcp"))
-         (composition (compose-profile :profile-path profile-path))
-         (effective (profile-composition-effective composition))
-         (base (profile-composition-base-directory composition))
+         (composition (resolve-profile profile-path))
+         (effective (composition-configuration composition))
+         (base (uiop:pathname-directory-pathname (pathname profile-path)))
          (id (or (getf effective :id) "default"))
          (mcp-servers (%plugin-row-mcp-servers composition))
          (runtime-config (runtime-config-from-profile-plist
@@ -343,9 +342,9 @@
                        &optional markdown-output)
   (let* ((require-mcp (%parse-flag require-mcp-value "require-mcp"))
          (events (%read-ndjson events-path))
-         (composition (compose-profile :profile-path profile-path))
-         (effective (profile-composition-effective composition))
-         (base (profile-composition-base-directory composition))
+         (composition (resolve-profile profile-path))
+         (effective (composition-configuration composition))
+         (base (uiop:pathname-directory-pathname (pathname profile-path)))
          (session-directory (%require-profile-session-directory effective base))
          (backend (make-file-session-backend :directory session-directory))
          (handle nil))

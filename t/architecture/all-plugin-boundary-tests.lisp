@@ -80,10 +80,10 @@
   (multiple-value-bind (code output error-output)
       (%run-all-plugin-boundary-check nil)
     (is (= 0 code))
-    (is (search "All-Plugin boundary check: 40 production packages, 1 plugin packages, 1 plugin manifests" output))
-    (is (search "Roles: protocol=11 host/application=8 core=19 protocol/provider=2 plugin=1" output))
-    (is (search "Host allowlist: 8 reviewed packages" output))
-    (is (search "ailh-application, ailh-boot, ailh-cli, ailh-control, ailh-management, ailh-protocols, ailh-runtime, ailh-services" output))
+    (is (search "All-Plugin boundary check: 39 production packages, 1 plugin packages, 1 plugin manifests" output))
+    (is (search "Roles: protocol=11 host/application=7 core=19 protocol/provider=2 plugin=1" output))
+    (is (search "Host allowlist: 7 reviewed packages" output))
+    (is (search "ailh-application, ailh-boot, ailh-cli, ailh-control, ailh-management, ailh-protocols, ailh-services" output))
     (is (search "Host core plugin exceptions: none" output))
     (is (search "Package cycles: none" output))
     (is (search "Plugin manifest cycles: none" output))
@@ -96,8 +96,8 @@
   (%all-plugin-boundary-with-temp-dir (directory)
     (%all-plugin-boundary-write-package directory "src/ailh-platform/package.lisp"
                                         "ailh-platform")
-    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
-                                        "ailh-runtime")
+    (%all-plugin-boundary-write-package directory "src/ailh-services/package.lisp"
+                                        "ailh-services")
     (%all-plugin-boundary-write-package directory "src/ailh-orchestration-runtime/package.lisp"
                                         "ailh-orchestration-runtime")
     (%all-plugin-boundary-write-file
@@ -119,13 +119,13 @@
 (defun builtin-core-plugin-manifests ()
   (flet ((manifest (id factory description) (list :id id :factory factory :description description)))
     (list (manifest :core/orchestration \"AILH-ORCHESTRATION-RUNTIME:MAKE-ORCHESTRATION-RUNTIME-CORE-PLUGIN\" \"Orchestration\")
-          (manifest :core/unreviewed \"AILH-RUNTIME:MAKE-UNREVIEWED-CORE-PLUGIN\" \"Unreviewed\"))))
+          (manifest :core/unreviewed \"AILH-SERVICES:MAKE-UNREVIEWED-CORE-PLUGIN\" \"Unreviewed\"))))
 ")
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
       (is (search "unreviewed-host-core-plugin" output))
-      (is (search "ailh-runtime -> core/unreviewed" output))
+      (is (search "ailh-services -> core/unreviewed" output))
       (is (string= "" error-output)))))
 
 (test all-plugin-boundary-guard-rejects-service-contract-context-key-fields
@@ -134,8 +134,8 @@
                                         "ailh-platform")
     (%all-plugin-boundary-write-package directory "src/ailh-llm/package.lisp"
                                         "ailh-llm")
-    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
-                                        "ailh-runtime")
+    (%all-plugin-boundary-write-package directory "src/ailh-services/package.lisp"
+                                        "ailh-services")
     ;; Reintroduced context-key fields are rejected as unknown contract fields.
     (%all-plugin-boundary-write-contracts
      directory
@@ -158,8 +158,8 @@
             :owner "ailh-llm"
             :interface "ailh-llm")))
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/consumer.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/consumer.lisp"
+     "(in-package #:ailh-services)
 (defun bad-context-read (context)
   (ailh-kernel:context-get context :ailh-llm/model-gateway nil))
 ")
@@ -167,13 +167,13 @@
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
       (is (search "context-key-bypasses-service-registry" output))
-      (is (search "src/ailh-runtime/consumer.lisp" output))
+      (is (search "src/ailh-services/consumer.lisp" output))
       (is (search "ailh-llm/model-gateway" output))
       (is (string= "" error-output)))
     ;; Constants that alias a service context key are still rejected.
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/consumer.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/consumer.lisp"
+     "(in-package #:ailh-services)
 (defparameter +runtime-gateway-key+ :ailh-llm/model-gateway)
 (defun bad-indirect-context-read (context)
   (ailh-kernel:context-get context +runtime-gateway-key+ nil))
@@ -185,8 +185,8 @@
       (is (string= "" error-output)))
     ;; Plugin lifecycle files are not exempt either.
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/plugin.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/plugin.lisp"
+     "(in-package #:ailh-services)
 (defun compatibility-binding-read (context)
   (ailh-kernel:context-get context :ailh-llm/model-gateway nil))
 ")
@@ -194,12 +194,12 @@
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
       (is (search "context-key-bypasses-service-registry" output))
-      (is (search "src/ailh-runtime/plugin.lisp" output))
+      (is (search "src/ailh-services/plugin.lisp" output))
       (is (string= "" error-output)))
     ;; Dynamic context keys are rejected outside kernel/context.lisp.
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/plugin.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/plugin.lisp"
+     "(in-package #:ailh-services)
 (defun dynamic-context-read (context key)
   (ailh-kernel:context-get context key nil))
 ")
@@ -211,21 +211,21 @@
       (is (string= "" error-output)))
     ;; The removed runtime pointer key is rejected as a service-like read.
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/consumer.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/consumer.lisp"
+     "(in-package #:ailh-services)
 (defun legacy-runtime-read (context)
-  (ailh-kernel:context-get context :ailh-runtime/runtime nil))
+  (ailh-kernel:context-get context :ailh-services/runtime nil))
 ")
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
       (is (search "context-key-bypasses-service-registry" output))
-      (is (search "ailh-runtime/runtime" output))
+      (is (search "ailh-services/runtime" output))
       (is (string= "" error-output)))
     ;; The removed credential-provider context key is rejected as service-like.
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/consumer.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/consumer.lisp"
+     "(in-package #:ailh-services)
 (defun legacy-credential-read (context)
   (ailh-kernel:context-get context :ailh-llm-providers/credential-provider nil))
 ")
@@ -242,13 +242,13 @@
                    :browser-adapter
                    :computer-use-adapter))
       (%all-plugin-boundary-write-file
-       directory "src/ailh-runtime/consumer.lisp"
-       "(in-package #:ailh-runtime)
+       directory "src/ailh-services/consumer.lisp"
+       "(in-package #:ailh-services)
 (defun ok () t)
 ")
       (%all-plugin-boundary-write-file
-       directory "src/ailh-runtime/plugin.lisp"
-       (format nil "(in-package #:ailh-runtime)
+       directory "src/ailh-services/plugin.lisp"
+       (format nil "(in-package #:ailh-services)
 (defun legacy-injection-read (context)
   (ailh-kernel:context-get context ~S nil))
 " key))
@@ -260,13 +260,13 @@
         (is (string= "" error-output))))
     ;; Arbitrary non-infrastructure injection keys are rejected.
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/consumer.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/consumer.lisp"
+     "(in-package #:ailh-services)
 (defun ok () t)
 ")
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/plugin.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/plugin.lisp"
+     "(in-package #:ailh-services)
 (defun arbitrary-injection-read (context)
   (ailh-kernel:context-get context :custom-injection nil))
 ")
@@ -278,13 +278,13 @@
       (is (string= "" error-output)))
     ;; The diagnostics infrastructure key is restricted to kernel diagnostics.
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/consumer.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/consumer.lisp"
+     "(in-package #:ailh-services)
 (defun ok () t)
 ")
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/plugin.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/plugin.lisp"
+     "(in-package #:ailh-services)
 (defun diagnostics-read (context)
   (ailh-kernel:context-get context :ailh-kernel/diagnostics nil))
 ")
@@ -296,8 +296,8 @@
       (is (string= "" error-output)))
     ;; Legacy context key access is rejected even inside kernel source files.
     (%all-plugin-boundary-write-file
-     directory "src/ailh-runtime/plugin.lisp"
-     "(in-package #:ailh-runtime)
+     directory "src/ailh-services/plugin.lisp"
+     "(in-package #:ailh-services)
 (defun ok () t)
 ")
     (%all-plugin-boundary-write-file
@@ -323,8 +323,8 @@
     (%all-plugin-boundary-write-package directory "src/ailh-llm-providers/package.lisp"
                                         "ailh-llm-providers"
                                         "(:import-from #:ailh-llm #:x)")
-    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
-                                        "ailh-runtime"
+    (%all-plugin-boundary-write-package directory "src/ailh-services/package.lisp"
+                                        "ailh-services"
                                         "(:import-from #:ailh-llm #:x)"
                                         "(:import-from #:ailh-llm-providers #:x)")
     (%all-plugin-boundary-write-contracts
@@ -334,12 +334,12 @@
             :owner "ailh-llm"
             :interface "ailh-llm"
             :implementations '("ailh-llm-providers")
-            :consumers '("ailh-runtime"))))
+            :consumers '("ailh-services"))))
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
       (is (search "service-contract-consumer-implementation-boundary" output))
-      (is (search "ailh-runtime -> ailh-llm-providers" output))
+      (is (search "ailh-services -> ailh-llm-providers" output))
       (is (search "[contract model-gateway]" output))
       (is (string= "" error-output)))))
 
@@ -349,8 +349,8 @@
                                         "ailh-platform")
     (%all-plugin-boundary-write-package directory "src/ailh-llm/package.lisp"
                                         "ailh-llm")
-    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
-                                        "ailh-runtime"
+    (%all-plugin-boundary-write-package directory "src/ailh-services/package.lisp"
+                                        "ailh-services"
                                         "(:import-from #:ailh-platform #:x)")
     (%all-plugin-boundary-write-contracts
      directory
@@ -358,12 +358,12 @@
             :model-gateway
             :owner "ailh-llm"
             :interface "ailh-llm"
-            :consumers '("ailh-runtime"))))
+            :consumers '("ailh-services"))))
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
       (is (search "service-contract-consumer-interface-boundary" output))
-      (is (search "ailh-runtime -> ailh-llm" output))
+      (is (search "ailh-services -> ailh-llm" output))
       (is (string= "" error-output)))))
 
 (test all-plugin-boundary-guard-rejects-service-contract-cycle
@@ -410,18 +410,18 @@
     (%all-plugin-boundary-write-package directory "src/ailh-kernel/package.lisp"
                                         "ailh-kernel"
                                         "(:import-from #:ailh-platform #:x)")
-    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
-                                        "ailh-runtime"
+    (%all-plugin-boundary-write-package directory "src/ailh-services/package.lisp"
+                                        "ailh-services"
                                         "(:import-from #:ailh-kernel #:x)")
     (%all-plugin-boundary-write-package directory "src/ailh-tools/package.lisp"
                                         "ailh-tools"
                                         "(:import-from #:ailh-platform #:x)"
-                                        "(:import-from #:ailh-runtime #:x)")
+                                        "(:import-from #:ailh-services #:x)")
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
       (is (search "capability-host-boundary" output))
-      (is (search "ailh-tools -> ailh-runtime" output))
+      (is (search "ailh-tools -> ailh-services" output))
       (is (search "Violations: 1" output))
       (is (string= "" error-output)))))
 
@@ -432,17 +432,17 @@
     (%all-plugin-boundary-write-package directory "src/ailh-kernel/package.lisp"
                                         "ailh-kernel"
                                         "(:import-from #:ailh-platform #:x)")
-    (%all-plugin-boundary-write-package directory "src/ailh-runtime/package.lisp"
-                                        "ailh-runtime"
+    (%all-plugin-boundary-write-package directory "src/ailh-services/package.lisp"
+                                        "ailh-services"
                                         "(:import-from #:ailh-kernel #:x)")
     (%all-plugin-boundary-write-package directory "examples/plugins/demo/package.lisp"
                                         "demo-plugin"
-                                        "(:import-from #:ailh-runtime #:x)")
+                                        "(:import-from #:ailh-services #:x)")
     (multiple-value-bind (code output error-output)
         (%run-all-plugin-boundary-check (list (namestring directory)))
       (is (= 1 code))
       (is (search "plugin-host-boundary" output))
-      (is (search "demo-plugin -> ailh-runtime" output))
+      (is (search "demo-plugin -> ailh-services" output))
       (is (search "Violations: 1" output))
       (is (string= "" error-output)))))
 

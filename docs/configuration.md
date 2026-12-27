@@ -24,10 +24,9 @@ Configuration uses one schema and resolution path:
   `execution-adapters` registers `:terminal`, `:run-code-language`, `:run-code`,
   and `:worktree`; `integrations` registers `:mcp-authorization`,
   `:mcp-server`, and `:lsp-server`; `llm` registers `:provider`,
-  `:model-capability`, `:model-route-target`, and `:model-route`; `runtime`
-  registers `:time-context` and `:runtime` (core runtime settings only);
-  `management` registers `:profile-management`, `:profile-control`, and
-  `:profile`.
+  `:model-capability`, `:model-route-target`, and `:model-route`;
+  `ailh-services` registers `:time-context`, `:runtime` (core runtime
+  settings only), `:profile-management`, `:profile-control`, and `:profile`.
 - **Domain constructors and runtime/profile loaders consume schema metadata**:
   defaults come from `config-default-value` (or schema `:include-defaults`),
   validation/normalization use `normalize-config-plist`/`validate-config-plist`
@@ -45,16 +44,16 @@ Configuration uses one schema and resolution path:
 
 ## Layer precedence and merging
 
-Profile composition layers are ordered by `config-layer-priority` (lower first)
-and resolved by `resolve-config-layers` for the `:profile` domain. Precedence,
+RFC-0005 Profile/Bundle composition layers are ordered by fixed precedence,
 from lowest to highest:
 
-1. schema default value (and shipped defaults layer);
-2. shipped composition (`:headless`, `:tui`, `:serve`);
-3. `:extends` parent profile chain (parents before the leaf);
-4. current profile;
-5. profile-local `:patches`;
-6. explicit CLI `--patch` overlays.
+1. Plugin Defaults;
+2. Bundle Configuration;
+3. Profile Configuration (shipped composition `:headless`/`:tui`/`:serve`,
+   `:extends` parents, current profile, profile-local `:patches`, and CLI
+   `--patch` overlays are resolved into this tier);
+4. Environment Configuration;
+5. Explicit Runtime Overrides.
 
 Each layer is validated in isolation, then merged into the effective plist;
 fields declared with `:merge-policy :deep-merge` merge nested plist keys,
@@ -63,28 +62,33 @@ are the deep-merge fields). The effective plist is validated again after merging
 `include-defaults` (or `config-effective-values`) overlays schema defaults in
 schema order when callers need complete effective values.
 
-Composition control keys (`:extends`, `:patches`, `:composition`) are stripped
-before runtime configuration. The leaf profile selects `:composition` when no
-explicit composition override is supplied.
+Composition control keys (`:extends`, `:patches`, `:composition`) are control
+metadata and are stripped before runtime configuration. The leaf profile
+selects `:composition` when no explicit composition override is supplied.
 
 ## Profile plugin rows and effective plugin tree
 
-Profiles and patches describe the plugin tree additively through
-`:plugin-bundles`, `:disabled-plugin-bundles`, `:trusted-plugins`, and
-`:plugins`; flat composition fields are not part of the `:profile` schema.
-All shipped examples in `examples/profiles/` use plugin rows;
-`profile.sexp.example` is the smallest complete provider example and
-`equity-research.sexp.example` combines provider, web, MCP, and context plugin
-rows. A minimal shape is:
+Profiles and patches describe the plugin tree additively through canonical
+RFC-0005 sections: `:configuration` (runtime selection/safety keys),
+`:bundles` (selected built-in or registered bundles), `:plugins` (plugin
+rows), and optional `:governance` (`:trusted-plugins`); flat composition fields
+are not part of the profile schema. All shipped examples in
+`examples/profiles/` use this canonical format; `profile.sexp.example` is the
+smallest complete provider example and `equity-research.sexp.example` combines
+provider, web, MCP, and context plugin rows. A minimal shape is:
 
 ```lisp
 (:id "local"
- :workspace-root "/path/to/workspace"
- :workspace-directory "/path/to/workspace"
- :session-directory "/tmp/ailisp-harness-sessions/"
- :allow-network-p t
- :plugin-bundles (:core-base :core-orchestration)
- :start-plugins t
+ :version "1.0.0"
+ :configuration
+ (:workspace-root "/path/to/workspace"
+  :workspace-directory "/path/to/workspace"
+  :session-directory "/tmp/ailisp-harness-sessions/"
+  :allow-network-p t
+  :provider-id :deepseek
+  :model "deepseek-chat"
+  :max-turns 24)
+ :bundles (:core-base :core-orchestration)
  :plugins
  ((:id :core/builtin-tools
    :plugin :core/builtin-tools
@@ -105,20 +109,17 @@ rows. A minimal shape is:
    :plugin :provider/deepseek
    :config (:provider-id :deepseek
             :model "deepseek-chat"
-            :credential-env "DEEPSEEK_API_KEY")))
- :provider-id :deepseek
- :model "deepseek-chat"
- :max-turns 24)
+            :credential-env "DEEPSEEK_API_KEY"))))
 ```
 
-`:provider-id`/`:model`, sandbox/approval/network policy, workspace paths,
-`:time-context`, attachment limits, and turn limits remain runtime
-selection/safety keys; composable providers, web/MCP/LSP servers, skills,
-workflows, and context budget/compaction settings are selected through plugin
-bundles and rows. Legacy flat runtime capability keys (for example `:bundles`,
-`:mcp-servers`, `:lsp-servers`, `:web`, `:skill-directories`, or `:context`)
-are rejected. Explicit-tree profiles set `:start-plugins t` to start the
-composed plugin tree during boot. External plugin descriptors for an
+`:configuration` holds runtime selection/safety keys: `:provider-id`/`:model`,
+`:start-plugins`, sandbox/approval/network policy, workspace paths,
+`:time-context`, attachment limits, and turn limits; composable providers,
+web/MCP/LSP servers, skills, workflows, and context budget/compaction settings
+are selected through plugin bundles and rows. Flat runtime capability keys
+(for example `:mcp-servers`, `:lsp-servers`, `:web`, `:skill-directories`, or
+`:context`) are rejected. Explicit-tree profiles set `:start-plugins t` in
+`:configuration` to start the composed plugin tree during boot. External plugin descriptors for an
 explicit tree are discovered from the default per-user plugin store
 (`$HOME/.ailisp-harness/plugins/`, or `$XDG_DATA_HOME/ailisp-harness/plugins/`
 when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
@@ -131,10 +132,10 @@ when `XDG_DATA_HOME` is set); only active `:plugins` rows are loaded.
   `:replace` (boolean), and `:service-binding` (NIL, a service id symbol, or
   `(:service ID :contract-version VERSION :required BOOL)`; defaults are
   `"1.0"` and `T`).
-- `:plugin-bundles` and `:disabled-plugin-bundles` select or disable built-in
-  core plugin bundles. `:plugin-bundles` defaults to `:core-base`; bundle rows
-  seed default plugin rows and service bindings before profile/patch rows are
-  applied. Built-in bundles are `:core-base` (default thirty-three core rows,
+- `:bundles` selects built-in core or registered bundles and defaults to
+  `:core-base`; bundle rows seed default plugin rows and service bindings
+  before profile/patch rows are applied. Governance trust uses
+  `:governance (:trusted-plugins (...))`. Built-in bundles are `:core-base` (default thirty-three core rows,
   including prompt/workspace/context-budget/context-compaction/context-controller
   rows, content/attachment/session/persistence core and memory-provider rows,
   protected security, execution usage-ledger, execution-service, execution

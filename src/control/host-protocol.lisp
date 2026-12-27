@@ -260,6 +260,10 @@
      (control-host-plugin-tree host))
     (:inspect/plugin-composition
      (control-host-plugin-composition host))
+    (:inspect/composition
+     (control-host-composition host))
+    (:inspect/lock-manifest
+     (control-host-lock-manifest host))
     (:inspect/service-providers
      (control-host-service-providers host))
     (:inspect/waiting-reasons

@@ -13,11 +13,11 @@
 
 (defun orchestration-build-host (directory profile &key provider-responses)
   (let* ((resolved
-           (ailh-boot:compose-bootstrap-profile
+           (test-compose-bootstrap-profile
             :profile-path profile
             :base-directory directory
             :schema-domain :profile))
-         (tree (ailh-boot:bootstrap-profile-plugin-tree resolved))
+         (tree (test-bootstrap-profile-plugin-tree resolved))
          (context (make-context))
          (sink (make-recording-diagnostics))
          (provider (and provider-responses
@@ -32,7 +32,7 @@
           :context context
           :sink sink
           :provider provider
-          :host (ailh-boot:make-bootstrap-host
+          :host (test-make-bootstrap-host
                  :context context
                  :profile-plugin-tree tree))))
 
@@ -221,7 +221,7 @@
                   (context (getf fixture :context))
                   (sink (getf fixture :sink))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+                  (report (test-activate-plugin-tree host :start t)))
              (is (getf report :ok))
              (dolist (id '(:core/skills :core/workflow :core/orchestration-scheduler
                            :core/subagent-manager :core/orchestration))
@@ -421,9 +421,9 @@
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
                (is (eq orchestration-runtime (runtime-orchestration runtime)))
-               (is (eq workflow-registry (ailh-runtime:runtime-workflow-registry runtime)))
+               (is (eq workflow-registry (ailh-services:runtime-workflow-registry runtime)))
                (is (eq subagent-manager (runtime-subagent-manager runtime)))
-               (is (eq skill-registry (ailh-runtime:runtime-skill-registry runtime)))
+               (is (eq skill-registry (ailh-services:runtime-skill-registry runtime)))
                (is (member "ORCHESTRATION-FLOW"
                            (getf (getf (runtime-orchestration-report runtime)
                                        :workflows)
@@ -501,7 +501,7 @@
            (let* ((fixture (orchestration-build-host directory profile))
                   (context (getf fixture :context))
                   (host (setf host (getf fixture :host)))
-                  (report (ailh-boot:bootstrap-activate-plugin-tree host :start t)))
+                  (report (test-activate-plugin-tree host :start t)))
              (is (getf report :ok))
              (is (not (member :core/orchestration-scheduler
                               (getf report :loaded-plugin-ids) :test #'eq)))
@@ -531,7 +531,7 @@
                        :workspace-root (namestring workspace)
                        :workspace-directory (namestring workspace))))
                (is (null (runtime-orchestration runtime)))
-               (is (null (ailh-runtime:runtime-workflow-registry runtime)))
+               (is (null (ailh-services:runtime-workflow-registry runtime)))
                (is (null (runtime-subagent-manager runtime)))
                (dolist (tool-id (ailh-orchestration-runtime:orchestration-tool-ids))
                  (is (null (ailh-tools:tool-registry-find

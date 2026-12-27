@@ -1,4 +1,4 @@
-(in-package #:ailh-runtime)
+(in-package #:ailh-services)
 
 ;;; Per-agent scope presets and overrides
 

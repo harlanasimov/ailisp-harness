@@ -1,7 +1,7 @@
 # Profile Examples
 
 Each `.sexp.example` file is a safe, secret-free profile template using
-`:plugin-bundles` and `:plugins` rows. Copy a template to a private location,
+`:configuration`, `:bundles`, and `:plugins` sections. Copy a template to a private location,
 replace every `/path/to/...` placeholder, and export credentials through
 environment variables before running.
 
@@ -19,7 +19,7 @@ the [User guide](../../docs/user-guide.md).
 | `live-acceptance-deepseek.sexp.example` | Opt-in live acceptance with DeepSeek and a user market MCP | DeepSeek | `DEEPSEEK_API_KEY`, MCP server |
 | `live-acceptance-openai.sexp.example` | Opt-in live acceptance with an OpenAI-compatible endpoint and a user market MCP | OpenAI-compatible | `OPENAI_API_KEY`, MCP server |
 
-Add `:core-orchestration` to `:plugin-bundles` when you need skills, workflows,
+Add `:core-orchestration` to `:bundles` when you need skills, workflows,
 tasks, or subagents beyond the starter profile.
 
 ## Quick start: basic profile

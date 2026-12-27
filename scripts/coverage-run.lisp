@@ -35,7 +35,7 @@
                       "ailh-orchestration-runtime"
                       "ailh-integrations"
                       "ailh-observability"
-                      "ailh-runtime"
+                      "ailh-services"
                       "ailh-management"
                       "ailh-control"
                       "ailh-application"

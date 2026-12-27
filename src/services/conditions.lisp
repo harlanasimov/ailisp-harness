@@ -1,5 +1,19 @@
 (in-package #:ailh-services)
 
+;;; Runtime configuration and assembly conditions for host composition.
+
+(define-condition runtime-error (harness-error)
+  ((reason :initarg :reason :reader runtime-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "~A" (runtime-error-reason condition))))
+  (:documentation "Base condition for default runtime assembly failures."))
+
+(define-condition invalid-runtime-config (runtime-error)
+  ((layer :initarg :layer :initform nil :reader invalid-runtime-config-layer)
+   (key :initarg :key :initform nil :reader invalid-runtime-config-key)
+   (source :initarg :source :initform nil :reader invalid-runtime-config-source))
+  (:documentation "Signaled when a profile runtime configuration is invalid."))
+
 ;;; Service-owned conditions and UI error classification.
 
 (define-condition service-error (harness-error)
@@ -146,3 +160,18 @@ service harness conditions map to :ERROR; unknown conditions map to :UNEXPECTED.
   `(handler-case (progn ,@body)
      (control-protocol-error (condition)
        (%signal-service-control-error condition))))
+
+(define-condition invalid-management-profile (service-error)
+  ((reason :initarg :reason :reader management-error-reason)
+   (layer :initarg :layer :initform nil :reader invalid-management-profile-layer)
+   (key :initarg :key :initform nil :reader invalid-management-profile-key)
+   (source :initarg :source :initform nil :reader invalid-management-profile-source))
+  (:report (lambda (condition stream)
+             (format stream "~A" (management-error-reason condition))))
+  (:documentation "Signaled for malformed, unsafe, or inconsistent profile definitions."))
+
+(define-condition management-health-error (service-error)
+  ((reason :initarg :reason :reader management-error-reason))
+  (:report (lambda (condition stream)
+             (format stream "~A" (management-error-reason condition))))
+  (:documentation "Signaled when health reporting or reload cannot proceed."))
