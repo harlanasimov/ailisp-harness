@@ -7,6 +7,7 @@
 | Status | Proposed |
 | Category | Agent Runtime |
 | Version | 1.0 |
+| Depends on | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007 |
 
 ## 1. Abstract
 

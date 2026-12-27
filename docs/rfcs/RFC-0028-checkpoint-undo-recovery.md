@@ -4,7 +4,7 @@
 - **Status:** Proposed
 - **Category:** Runtime Execution and Reliability
 - **Version:** 1.0
-- **Depends On:** RFC-0002, RFC-0003, RFC-0007, RFC-0010, RFC-0025, RFC-0026, RFC-0027
+- **Depends On:** RFC-0002, RFC-0003, RFC-0007, RFC-0009, RFC-0010, RFC-0015, RFC-0023, RFC-0024, RFC-0025, RFC-0026, RFC-0027
 
 ## 1. Abstract
 

@@ -7,6 +7,7 @@
 | Status | Proposed |
 | Category | Lisp Runtime |
 | Version | 1.0 |
+| Depends on | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0007, RFC-0014, RFC-0023, RFC-0024 |
 
 ## 1. Abstract
 

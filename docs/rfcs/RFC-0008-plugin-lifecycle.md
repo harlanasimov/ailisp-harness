@@ -7,7 +7,7 @@
 - **Persistence:** Persistence service/backend plugins (RFC-0015/RFC-0028)
 - **Primary Object Model:** CLOS
 - **Package Management:** ASDF + manifest v2 plugin packages
-- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0009
+- **Dependencies:** RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005
 
 ---
 

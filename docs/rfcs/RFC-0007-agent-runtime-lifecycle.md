@@ -7,7 +7,7 @@
 | Status | Proposed |
 | Category | Agent Runtime Execution Substrate |
 | Version | 1.1 |
-| Depends on | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0008 |
+| Depends on | RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006 |
 
 ## 1. Abstract
 

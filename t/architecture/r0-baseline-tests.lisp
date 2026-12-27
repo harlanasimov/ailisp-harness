@@ -114,3 +114,128 @@
       (is (search "ailh-boot:service-contract-inventory-data" script))
       (is (search "src/boot/service-contract-catalog-core.lisp" inventory))
       (is (search "generated" inventory)))))
+
+(defun %r0-rfc-pathnames ()
+  (sort (copy-list
+         (uiop:directory-files
+          (merge-pathnames "docs/rfcs/" (asdf:system-source-directory "ailh"))
+          "RFC-*.md"))
+        #'string< :key #'namestring))
+
+(defun %r0-rfc-number (pathname)
+  (let* ((name (file-namestring pathname))
+         (number (parse-integer name :start 4 :end 8 :junk-allowed t)))
+    (or number
+        (error "RFC filename must start with RFC-NNNN-: ~A" name))))
+
+(defun %r0-rfc-header-lines (pathname)
+  (with-open-file (stream pathname :direction :input :external-format :utf-8)
+    (loop repeat 60
+          for line = (read-line stream nil nil)
+          while line
+          collect line)))
+
+(defun %r0-rfc-dependency-line-p (line)
+  (let ((normalized (string-downcase
+                     (string-trim '(#\Space #\Tab #\Return) line))))
+    (or (and (search "- **depends on" normalized) t)
+        (and (search "- **dependencies" normalized) t)
+        (and (search "| depends on |" normalized) t)
+        (and (search "| dependencies |" normalized) t)
+        (and (search "| dependent specifications |" normalized) t))))
+
+(defun %r0-rfc-dependency-range-line-p (line)
+  (let ((normalized (string-downcase line)))
+    (some (lambda (needle)
+            (and (search needle normalized) t))
+          '(" through " " to rfc-" "~" "–rfc-" "– rfc-" "—rfc-" "— rfc-" "- rfc-"))))
+
+(defun %r0-rfc-numbers-in-line (line)
+  (let ((result '())
+        (start 0))
+    (loop
+      (let ((position (search "RFC-" line :start2 start)))
+        (unless position (return))
+        (let ((end (+ position 8)))
+          (when (<= end (length line))
+            (let ((number (handler-case
+                              (parse-integer line :start (+ position 4) :end end
+                                                  :junk-allowed t)
+                            (error () nil))))
+              (when number (push number result)))))
+        (setf start (+ position 4))))
+    (sort (remove-duplicates result) #'<)))
+
+(defun %r0-rfc-dependency-lines (pathname)
+  (remove-if-not #'%r0-rfc-dependency-line-p
+                 (%r0-rfc-header-lines pathname)))
+
+(defun %r0-rfc-dependency-cycle (graph)
+  (labels ((visit (node path)
+             (dolist (dependency (cdr (assoc node graph)))
+               (when (member dependency path :test #'=)
+                 (return-from visit (reverse (cons dependency path))))
+               (let ((cycle (visit dependency (cons node path))))
+                 (when cycle
+                   (return-from visit cycle))))
+             nil))
+    (dolist (entry graph)
+      (let ((cycle (visit (car entry) (list (car entry)))))
+        (when cycle (return-from %r0-rfc-dependency-cycle cycle))))))
+
+(test rfc-dependency-declarations-are-explicit-and-acyclic
+  (let* ((files (%r0-rfc-pathnames))
+         (graph
+           (loop for file in files
+                 for number = (%r0-rfc-number file)
+                 for dependency-lines = (%r0-rfc-dependency-lines file)
+                 for dependencies = (remove-duplicates
+                                     (loop for line in dependency-lines
+                                           append (%r0-rfc-numbers-in-line line)))
+                 do (progn
+                      (when (>= number 6)
+                        (is (not (null dependency-lines))
+                            "RFC-~4,'0D must declare explicit dependencies" number))
+                      (is (not (member number dependencies))
+                          "RFC-~4,'0D must not depend on itself" number)
+                      (dolist (line dependency-lines)
+                        (is (not (%r0-rfc-dependency-range-line-p line))
+                            "RFC-~4,'0D dependency declaration must not use a range: ~A"
+                            number line))
+                      (dolist (dependency dependencies)
+                        (is (member dependency (mapcar #'%r0-rfc-number files))
+                            "RFC-~4,'0D references missing RFC-~4,'0D"
+                            number dependency)))
+                 collect (cons number dependencies)))
+         (deps-of (lambda (number)
+                    (cdr (assoc number graph)))))
+    (is (null (%r0-rfc-dependency-cycle graph))
+        "RFC dependency graph must be acyclic: ~S"
+        (%r0-rfc-dependency-cycle graph))
+    (dolist (number '(2 3 4 5))
+      (is (null (funcall deps-of number))
+          "Kernel contract RFC-~4,'0D must not depend on upper RFCs" number))
+    (is (every (lambda (dependency) (<= dependency 6))
+               (funcall deps-of 7))
+        "RFC-0007 (Run execution substrate) may only depend on RFC-0001–RFC-0006")
+    (is (every (lambda (dependency) (<= dependency 5))
+               (funcall deps-of 8))
+        "RFC-0008 (plugin packaging) may only depend on RFC-0001–RFC-0005")
+    (dolist (dependency '(2 3 4 5 8))
+      (is (member dependency (funcall deps-of 6))
+          "RFC-0006 must declare direct dependency RFC-~4,'0D" dependency))
+    (dolist (dependency '(2 3 4 5 7))
+      (is (member dependency (funcall deps-of 10))
+          "RFC-0010 must declare direct dependency RFC-~4,'0D" dependency))
+    (dolist (dependency '(6 9 12 23 24))
+      (is (member dependency (funcall deps-of 27))
+          "RFC-0027 must declare direct dependency RFC-~4,'0D" dependency))
+    (dolist (dependency '(9 15 23 24))
+      (is (member dependency (funcall deps-of 28))
+          "RFC-0028 must declare direct dependency RFC-~4,'0D" dependency))
+    (is (member 12 (funcall deps-of 30))
+        "RFC-0030 must declare direct dependency RFC-0012")
+    (is (%r0-rfc-dependency-range-line-p "RFC-0001 to RFC-0016"))
+    (is (%r0-rfc-dependency-range-line-p "RFC-0001 ~ RFC-0018"))
+    (is (not (%r0-rfc-dependency-range-line-p
+              "RFC-0001 — AILisp Harness Architecture")))))

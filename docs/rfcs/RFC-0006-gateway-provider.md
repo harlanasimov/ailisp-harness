@@ -5,6 +5,7 @@
 - **Version:** 0.1
 - **Date:** 2026-12-22
 - **Depends on:** RFC-0001 — AILisp Harness Architecture
+- **Depends on:** RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0008
 - **Target Implementation:** Common Lisp / SBCL
 - **Primary Runtime Model:** CLOS + ASDF
 - **Initial Providers:** OpenAI-compatible APIs, Anthropic, Google Gemini
