@@ -62,7 +62,7 @@
                           :reader kernel-governance-authorizer)
    (on-failure :initarg :on-failure
                :initform nil
-               :reader kernel-on-failure)
+               :accessor kernel-on-failure)
    (failures :initform '()
              :accessor %kernel-failures)
    (cleanup-failures :initform '()

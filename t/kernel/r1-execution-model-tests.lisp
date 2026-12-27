@@ -290,6 +290,42 @@
         (is (eq :failed (effect-result-status result)))
         (is (typep (effect-result-condition result) 'simple-error))))))
 
+(test r1-kernel-governance-hook-governs-effect-pipeline
+  (let* ((denied-operation :effect/execute)
+         (requests '())
+         (kernel (make-kernel
+                  :authorize (lambda (request)
+                               (push request requests)
+                               (if (eq (getf request :operation) denied-operation)
+                                   (values nil "effect denied by governance")
+                                   t))))
+         (pipeline (kernel-effect-pipeline kernel))
+         (context (kernel-context kernel))
+         (handler-calls 0))
+    (effect-pipeline-register-handler
+     pipeline
+     (make-effect-handler
+      :kernel/governed
+      (lambda (effect handler-context)
+        (declare (ignore effect handler-context))
+        (incf handler-calls))))
+    (let ((result (submit-effect pipeline
+                                 (make-effect :kernel/governed :context context))))
+      (is (eq :unauthorized (effect-result-status result)))
+      (is (typep (effect-result-condition result) 'effect-unauthorized))
+      (is (string= "effect denied by governance"
+                   (effect-unauthorized-reason (effect-result-condition result))))
+      (is (= 0 handler-calls))
+      (let ((request (find :effect/execute requests
+                           :key (lambda (entry) (getf entry :operation)))))
+        (is (not (null request)))
+        (is (eq :kernel/governed (getf request :effect-type)))
+        (is (eq context (getf request :context)))))
+    (setf denied-operation nil)
+    (let ((result (submit-effect pipeline
+                                 (make-effect :kernel/governed :context context))))
+      (is (eq :succeeded (effect-result-status result)))
+      (is (= 1 handler-calls)))))
 (test r1-effect-pipeline-cancellation-deadline-and-reserved-contracts
   (with-platform ((make-fake-platform))
     (let* ((context (make-context))

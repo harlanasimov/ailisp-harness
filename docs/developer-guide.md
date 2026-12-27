@@ -310,9 +310,15 @@ Existing shared contracts are the attachment points for future modules:
 - Kernel governance uses the single optional `make-kernel :authorize` hook
   (checked via `kernel-authorize`) for plugin load/instantiate/lifecycle,
   Scope resources/contributions, Service Registry mutations, Event Bus
-  operations, and catalog loading; denial signals `kernel-governance-denied`.
+  operations, Effect submission (`:effect/execute`), and catalog loading;
+  denial signals `kernel-governance-denied`.
   Fatal consistency failures use `kernel-report-failure`/`kernel-failure` and
-  notify the host `:on-failure` callback, which owns Runtime shutdown.
+  notify the host `:on-failure` callback, which owns Runtime shutdown; the
+  bootstrap host wires that callback to controlled shutdown, records
+  `:bootstrap/kernel-failure` diagnostics, and marks the host `:failed`.
+  The bootstrap host assigns the Context runtime instance identifier when the
+  host creates the Context (or accepts an explicit `:RUNTIME-ID`), satisfying
+  the host-assigned runtime metadata boundary.
 - Controlled Effects track in-flight ownership with
   `effect-pipeline-active-effects`, support `effect-pipeline-cancel` /
   `effect-pipeline-drain`, expose

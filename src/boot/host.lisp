@@ -22,6 +22,8 @@
    (trusted-plugins :initarg :trusted-plugins :initform '()
                     :reader %bootstrap-host-trusted-plugins)
    (failure-diagnostics :initform nil :accessor %bootstrap-host-failure-diagnostics)
+   (kernel-failure-handling-p :initform nil
+                              :accessor %bootstrap-host-kernel-failure-handling-p)
    (composition-manager :initarg :composition-manager :initform nil
                         :accessor %bootstrap-host-composition-manager)
    (active-composition :initarg :active-composition :initform nil

@@ -1,42 +1,161 @@
 (in-package #:ailh-boot)
 
+(declaim (ftype (function (t) t) bootstrap-shutdown))
+(declaim (ftype (function (t t) t) %bootstrap-handle-kernel-failure))
+
+(defparameter *bootstrap-runtime-instance-counter* 0
+  "Monotonic counter for host-assigned runtime instance identifiers.")
+
+(defparameter *bootstrap-runtime-instance-lock*
+  (make-lock :name "bootstrap-runtime-instance")
+  "Lock protecting *BOOTSTRAP-RUNTIME-INSTANCE-COUNTER*.")
+
+(defun %next-bootstrap-runtime-instance-id ()
+  "Return a fresh host-assigned runtime instance identifier."
+  (with-lock (*bootstrap-runtime-instance-lock*)
+    (format nil "runtime-instance-~D"
+            (incf *bootstrap-runtime-instance-counter*))))
+
+(defun %validate-bootstrap-runtime-id (value)
+  (unless (or (and (stringp value) (plusp (length value)))
+              (and value (symbolp value)))
+    (error 'bootstrap-error
+           :reason (format nil
+                           "Bootstrap host :RUNTIME-ID must be a non-empty string or non-nil symbol, got ~S."
+                           value)))
+  value)
+
+(defun %bootstrap-kernel-failure-issue (report)
+  (let* ((condition (getf report :condition))
+         (operation (getf report :operation))
+         (reason (getf report :reason)))
+    (%bootstrap-diagnostic-issue
+     :bootstrap/kernel-failure
+     (format nil
+             "Kernel fatal consistency failure during ~S triggered controlled host shutdown."
+             operation)
+     :stage :runtime
+     :reason :kernel-failure
+     :detail (format nil "operation=~S reason=~S condition=~A"
+                     operation reason condition))))
+
+(defun %bootstrap-handle-kernel-failure (host report)
+  "Record REPORT on HOST and perform controlled host-orchestrated shutdown.
+
+Returns true when this call initiated shutdown, or NIL when another callback
+invocation is already handling the failure. Reentrant reports (for example
+during Kernel stop cleanup) are isolated so shutdown cannot recurse."
+  (check-type host bootstrap-host)
+  (let ((handling-p nil))
+    (with-lock ((%bootstrap-host-lock host))
+      (unless (%bootstrap-host-kernel-failure-handling-p host)
+        (setf (%bootstrap-host-kernel-failure-handling-p host) t
+              handling-p t)))
+    (when handling-p
+      (unwind-protect
+           (let ((shutdown-error nil))
+             (let ((existing (%bootstrap-host-failure-diagnostics host)))
+               (%bootstrap-record-failure-diagnostics
+                host
+                (append (copy-tree existing)
+                        (list (%bootstrap-kernel-failure-issue report)))))
+             (handler-case
+                 (bootstrap-shutdown host)
+               (error (condition)
+                 (setf shutdown-error condition)))
+             (with-lock ((%bootstrap-host-lock host))
+               (setf (bootstrap-host-state host) :failed))
+             (when shutdown-error
+               (error shutdown-error))
+             t)
+        (with-lock ((%bootstrap-host-lock host))
+          (setf (%bootstrap-host-kernel-failure-handling-p host) nil))))
+    handling-p))
+
+(defun %bootstrap-install-kernel-failure-handler (host kernel)
+  "Wire HOST's controlled shutdown into KERNEL while preserving existing callbacks."
+  (let ((existing (kernel-on-failure kernel)))
+    (setf (kernel-on-failure kernel)
+          (lambda (report)
+            (let ((existing-error nil))
+              (when existing
+                (handler-case
+                    (funcall existing report)
+                  (error (condition)
+                    (setf existing-error condition))))
+              (%bootstrap-handle-kernel-failure host report)
+              (when existing-error
+                (error existing-error)))))
+    kernel))
 
 (defun make-bootstrap-host
     (&key context kernel config catalog core-catalog composition-manager
-          active-composition composition-plan composition-lock-manifest)
+          active-composition composition-plan composition-lock-manifest
+          runtime-id)
   "Create and return an RFC-0005 BOOTSTRAP-HOST.
 
 The host owns a capability-free context, kernel, catalog, and composition
 manager. Capability-specific runtime, session, control, and protocol objects
-are attached by outer host layers after the active composition is resolved."
+are attached by outer host layers after the active composition is resolved.
+
+The host assigns the Context's runtime instance identifier when absent (or
+accepts RUNTIME-ID explicitly) and installs an :ON-FAILURE callback on the
+Kernel that triggers controlled host shutdown on fatal Kernel consistency
+failures."
+  (when runtime-id
+    (%validate-bootstrap-runtime-id runtime-id))
   (let* ((resolved-context
            (or context
                (and kernel (kernel-context kernel))
                (make-context)))
-         (resolved-kernel
-           (or kernel
-               (make-kernel :context resolved-context :config config))))
+         (host-holder (list nil))
+         (resolved-kernel nil))
     (when (and kernel (not (eq resolved-context (kernel-context kernel))))
       (error 'bootstrap-error
              :reason "Bootstrap host CONTEXT must match the supplied KERNEL context."))
+    (when (and runtime-id
+               (context-runtime-id resolved-context)
+               (not (equal runtime-id
+                           (context-runtime-id resolved-context))))
+      (error 'bootstrap-error
+             :reason "Bootstrap host :RUNTIME-ID must match the supplied Context runtime identifier."))
+    (unless (context-runtime-id resolved-context)
+      (setf (context-runtime-id resolved-context)
+            (or runtime-id (%next-bootstrap-runtime-instance-id))))
     (when (and core-catalog (not (typep core-catalog 'core-plugin-catalog)))
       (error 'invalid-core-plugin-catalog
              :reason "Bootstrap host core catalog must be a CORE-PLUGIN-CATALOG."))
+    (setf resolved-kernel
+          (or kernel
+              (make-kernel
+               :context resolved-context
+               :config config
+               :on-failure
+               (lambda (report)
+                 (let ((host (first host-holder)))
+                   (when host
+                     (%bootstrap-handle-kernel-failure host report)))))))
     (dolist (contract +protected-service-contracts+)
       (kernel-register-protected-service
        resolved-kernel
        (getf contract :id)
        :permission (getf contract :permission)
        :contract-version (getf contract :contract-version)))
-    (make-instance 'bootstrap-host
-                   :context resolved-context
-                   :kernel resolved-kernel
-                   :catalog (or catalog (make-plugin-catalog))
-                   :core-catalog (or core-catalog (default-core-plugin-catalog))
-                   :composition-manager composition-manager
-                   :active-composition active-composition
-                   :composition-plan composition-plan
-                   :composition-lock-manifest composition-lock-manifest)))
+    (let ((host
+            (make-instance 'bootstrap-host
+                           :context resolved-context
+                           :kernel resolved-kernel
+                           :catalog (or catalog (make-plugin-catalog))
+                           :core-catalog (or core-catalog
+                                             (default-core-plugin-catalog))
+                           :composition-manager composition-manager
+                           :active-composition active-composition
+                           :composition-plan composition-plan
+                           :composition-lock-manifest composition-lock-manifest)))
+      (setf (first host-holder) host)
+      (when kernel
+        (%bootstrap-install-kernel-failure-handler host resolved-kernel))
+      host)))
 
 (defun bootstrap-shutdown-p (host)
   "Return true when HOST has been shut down."

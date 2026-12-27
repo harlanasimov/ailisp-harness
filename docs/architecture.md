@@ -618,8 +618,11 @@ isolated instances are limited to embedding/tests). `ailh-boot`/`ailh-services`
 start/drain/stop/shutdown orchestration, composition resolution, Kernel and
 plugin-tree creation, and health facades. `ailh-services:runtime` is the
 host-assembled runtime facade over that composition, not a separate lifecycle
-authority. Runtime IDs/epochs in Context/sessions/telemetry are metadata;
-durable lease/fencing records belong to `ailh-persistence` (RFC-0015), while
+authority. Runtime IDs/epochs in Context/sessions/telemetry are metadata; the
+bootstrap host assigns the Context runtime identifier when a Context has none
+(or accepts an explicit `:RUNTIME-ID`), keeping runtime-instance metadata
+host-owned. Durable lease/fencing records belong to `ailh-persistence`
+(RFC-0015), while
 lease coordination, worker registry, and scheduler recovery are future
 `ailh-operations` plugin services (RFC-0018). Kernel exposes only single-Kernel
 start/stop and Context/Scope/Fiber/Effect/Service/Event/Plugin mechanisms; it
@@ -895,15 +898,19 @@ the default scheduling/cancellation implementation:
   an optional single governance hook (default allow-all) evaluated through
   `kernel-authorize` at plugin load/instantiate/register/activate/restart/
   recover/replace, Scope resource/contribution acquisition, Service Registry
-  lifecycle mutations, Event Bus publish/subscribe, and pre-load catalog paths.
+  lifecycle mutations, Event Bus publish/subscribe, Effect submission
+  (`:effect/execute`), and pre-load catalog paths.
   Denials signal `kernel-governance-denied`; existing component-level
   authorizers remain additive. Fatal consistency failures are recorded as
   `kernel-failure` through `kernel-report-failure`, surfaced by
   `kernel-failures`, and delivered to the optional host `:on-failure` callback;
-  the host owns Runtime shutdown (no Kernel Runtime Manager). `kernel-start` /
-  `kernel-stop` and per-plugin lifecycle operations are serialized with
-  reentrant locks; `kernel-stop` failure and unrecoverable service
-  reconciliation failures escalate to the host callback.
+  the host owns Runtime shutdown (no Kernel Runtime Manager). The bootstrap
+  host wires that callback to controlled shutdown: it stops the plugin tree,
+  disposes host services, records a `:bootstrap/kernel-failure` diagnostic, and
+  marks the host `:failed`, preserving any pre-existing Kernel failure callback.
+  `kernel-start` / `kernel-stop` and per-plugin lifecycle operations are
+  serialized with reentrant locks; `kernel-stop` failure and unrecoverable
+  service reconciliation failures escalate to the host callback.
 - **Upper-layer adoption (K10–K12):** `context-kernel` resolves the Kernel
   associated with a Context through the service registry and is the public
   bridge used by tools, agents, LLM requests, orchestration, workflow, and

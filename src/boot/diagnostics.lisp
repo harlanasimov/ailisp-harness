@@ -6,7 +6,8 @@
     :bootstrap/provider-incompatible
     :bootstrap/bundle-error
     :bootstrap/partial-startup
-    :bootstrap/missing-required-plugin)
+    :bootstrap/missing-required-plugin
+    :bootstrap/kernel-failure)
   "Stable diagnostic codes emitted by bootstrap fail-fast checks.")
 
 (defun bootstrap-diagnostic-code-p (code)
@@ -21,6 +22,7 @@
     (:bootstrap/bundle-error :bundle-error)
     (:bootstrap/partial-startup :partial-startup)
     (:bootstrap/missing-required-plugin :missing-required-plugin)
+    (:bootstrap/kernel-failure :kernel-failure)
     (otherwise code)))
 
 (defun %bootstrap-diagnostic-issue

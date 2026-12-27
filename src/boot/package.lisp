@@ -9,9 +9,11 @@
                 #:+default-plugin-lifecycle-entry-points+
                 #:context
                 #:make-context
+                #:context-runtime-id
                 #:kernel
                 #:make-kernel
                 #:kernel-context
+                #:kernel-on-failure
                 #:kernel-state
                 #:kernel-running-p
                 #:kernel-start

@@ -1,6 +1,7 @@
 (in-package #:ailh-kernel)
 
 (declaim (ftype (function (t t) t) kernel-find-plugin))
+(declaim (ftype (function (t t &rest t) t) kernel-authorize))
 (declaim (ftype (function (&rest t) t) %record-effect-result))
 
 (defparameter +default-effect-audit-limit+ 1000
@@ -456,6 +457,26 @@ binds lifecycle ownership checks to that Kernel."
           ((null plugin) "unknown-plugin")
           ((not (eq (plugin-state plugin) :activated)) "plugin-not-active"))))))
 
+(defun %effect-kernel-authorize (pipeline effect context scope plugin-id)
+  "Evaluate Kernel governance for EFFECT and return (VALUES ALLOWED-P REASON)."
+  (let ((kernel (%effect-pipeline-kernel pipeline)))
+    (if (null kernel)
+        (values t nil)
+        (handler-case
+            (progn
+              (kernel-authorize kernel :effect/execute
+                                :effect effect
+                                :effect-id (effect-id effect)
+                                :effect-type (effect-type effect)
+                                :plugin-id plugin-id
+                                :context context
+                                :scope scope
+                                :reason "Effect submission.")
+              (values t nil))
+          (kernel-governance-denied (condition)
+            (values nil (or (kernel-governance-denied-reason condition)
+                            "Kernel governance denied the Effect.")))))))
+
 (defun %effect-execution-matches-p (execution plugin-id scope)
   (and (or (null plugin-id)
            (eq plugin-id (effect-execution-plugin-id execution)))
@@ -839,15 +860,24 @@ Construction alone never executes the Effect."
                                                         :effect effect
                                                         :reason auth-reason)
                              :reason (or auth-reason "unauthorized"))
-                     (let ((handler (effect-pipeline-handler pipeline
-                                                             (effect-type effect))))
-                       (if (null handler)
-                           (finish :no-handler
-                                   :condition (make-condition
-                                               'unknown-effect-handler
-                                               :effect-type (effect-type effect))
-                                   :reason "no-handler")
-                           (let* ((execution-token
+                     (multiple-value-bind (kernel-authorized kernel-reason)
+                         (%effect-kernel-authorize pipeline effect effective-context
+                                                   effective-scope effective-plugin-id)
+                       (if (not kernel-authorized)
+                           (finish :unauthorized
+                                   :condition (make-condition 'effect-unauthorized
+                                                              :effect effect
+                                                              :reason kernel-reason)
+                                   :reason (or kernel-reason "governance-denied"))
+                           (let ((handler (effect-pipeline-handler pipeline
+                                                                   (effect-type effect))))
+                             (if (null handler)
+                                 (finish :no-handler
+                                         :condition (make-condition
+                                                     'unknown-effect-handler
+                                                     :effect-type (effect-type effect))
+                                         :reason "no-handler")
+                                 (let* ((execution-token
                                     (ailh-platform:make-cancellation-token
                                      :parent token))
                                   (execution
@@ -946,4 +976,4 @@ Construction alone never executes the Effect."
                                                     :condition condition
                                                     :reason "handler-failed"
                                                     :handler handler)))))
-                                (%effect-unregister-active pipeline execution))))))))))))))
+                                (%effect-unregister-active pipeline execution))))))))))))))))

@@ -301,6 +301,10 @@ in health, doctor, and `--dump-config` output):
   running.
 - `:bootstrap/missing-required-plugin` — required plugin dependency is absent
   rather than disabled.
+- `:bootstrap/kernel-failure` — the Kernel reported a fatal consistency failure
+  through `kernel-report-failure`; the bootstrap host recorded the failure and
+  performed controlled shutdown (stopping the plugin tree, disposing host
+  services, and marking the host `:failed`).
 
 `bootstrap-start`, `bootstrap-activate-plugin-tree`, and
 `bootstrap-load-core-plugin-bundles` fail closed on fatal diagnostics. On

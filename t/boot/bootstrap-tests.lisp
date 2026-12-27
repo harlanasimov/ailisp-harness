@@ -763,6 +763,104 @@
                                      :host/plugin-host-service)))
     (is (eq :shutdown (ailh-boot:bootstrap-host-state host)))))
 
+(test bootstrap-host-assigns-runtime-instance-metadata
+  (let* ((host (ailh-boot:make-bootstrap-host))
+         (context (ailh-boot:bootstrap-host-context host))
+         (runtime-id (context-runtime-id context)))
+    (is (stringp runtime-id))
+    (is (plusp (length runtime-id))))
+  (let* ((context (make-context :runtime-id "runtime-explicit-context"))
+         (host (ailh-boot:make-bootstrap-host :context context)))
+    (is (eq context (ailh-boot:bootstrap-host-context host)))
+    (is (string= "runtime-explicit-context"
+                 (context-runtime-id
+                  (ailh-boot:bootstrap-host-context host)))))
+  (let* ((host (ailh-boot:make-bootstrap-host
+                :runtime-id "runtime-explicit-host")))
+    (is (string= "runtime-explicit-host"
+                 (context-runtime-id
+                  (ailh-boot:bootstrap-host-context host)))))
+  (let ((context (make-context :runtime-id "runtime-context")))
+    (signals ailh-boot:bootstrap-error
+      (ailh-boot:make-bootstrap-host :context context
+                                     :runtime-id "runtime-other"))
+    (is (string= "runtime-context" (context-runtime-id context))))
+  (signals ailh-boot:bootstrap-error
+    (ailh-boot:make-bootstrap-host :runtime-id "")))
+
+(test bootstrap-host-shuts-down-controllably-on-kernel-fatal-failure
+  (let* ((host (ailh-boot:make-bootstrap-host))
+         (kernel (ailh-boot:bootstrap-host-kernel host))
+         (events (make-event-log))
+         (plugin (make-recording-plugin :fatal-probe :events events)))
+    (kernel-register-plugin kernel plugin)
+    (ailh-boot:bootstrap-register-service host :host/fatal-probe :value :ready)
+    (ailh-boot:bootstrap-start host)
+    (is (eq :started (ailh-boot:bootstrap-host-state host)))
+    (is (eq :activated (plugin-state plugin)))
+    (is (eq :running (kernel-state kernel)))
+    (ailh-kernel:kernel-report-failure
+     kernel :probe-consistency
+     (make-condition 'simple-error
+                     :format-control "broken invariant")
+     :reason "invariant-failed")
+    (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+    (is (eq :stopped (kernel-state kernel)))
+    (is (eq :stopped (plugin-state plugin)))
+    (is (member '(:fatal-probe . :stop) (coerce events 'list) :test #'equal))
+    (is (null (service-registry-find
+               (kernel-service-registry kernel)
+               :host/fatal-probe)))
+    (is (= 1 (length (ailh-kernel:kernel-failures kernel))))
+    (let ((report (ailh-boot:bootstrap-host-diagnostics host :stage :health)))
+      (is (not (getf report :ok)))
+      (is (eq :bootstrap/kernel-failure (getf report :code)))
+      (is (plusp (getf (getf report :summary)
+                       :bootstrap/kernel-failure 0))))
+    (let ((health (ailh-boot:bootstrap-host-health host)))
+      (is (not (getf health :ok)))
+      (is (eq :failed (getf health :bootstrap-state))))
+    (signals ailh-boot:bootstrap-state-error
+      (ailh-boot:bootstrap-start host))))
+
+(test bootstrap-host-kernel-failure-shutdown-is-reentrant-safe
+  (let* ((host (ailh-boot:make-bootstrap-host))
+         (kernel (ailh-boot:bootstrap-host-kernel host))
+         (plugin (make-recording-plugin :stop-failure :fail-on :stop)))
+    (kernel-register-plugin kernel plugin)
+    (ailh-boot:bootstrap-start host)
+    (ailh-kernel:kernel-report-failure
+     kernel :reentrant-probe
+     (make-condition 'simple-error
+                     :format-control "reentrant failure")
+     :reason "reentrant-failure")
+    (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+    (is (eq :stopped (kernel-state kernel)))
+    (is (>= (length (ailh-kernel:kernel-failures kernel)) 1))
+    (let ((report (ailh-boot:bootstrap-host-diagnostics host :stage :health)))
+      (is (not (getf report :ok)))
+      (is (eq :bootstrap/kernel-failure (getf report :code))))))
+
+(test bootstrap-host-preserves-kernel-failure-callback-on-supplied-kernel
+  (let* ((context (make-context))
+         (notifications '())
+         (kernel (make-kernel
+                  :context context
+                  :on-failure (lambda (report)
+                                (push (getf report :operation)
+                                      notifications))))
+         (host (ailh-boot:make-bootstrap-host :kernel kernel)))
+    (is (not (null (context-runtime-id context))))
+    (ailh-boot:bootstrap-start host)
+    (ailh-kernel:kernel-report-failure
+     kernel :supplied-kernel-probe
+     (make-condition 'simple-error
+                     :format-control "supplied failure")
+     :reason "supplied-failure")
+    (is (equal '(:supplied-kernel-probe) notifications))
+    (is (eq :failed (ailh-boot:bootstrap-host-state host)))
+    (is (eq :stopped (kernel-state kernel)))))
+
 (test protected-service-contracts-profile-trust-and-diagnostics
   (let ((contracts (ailh-boot:protected-service-contracts)))
     (dolist (category '(:security :execution :approval :policy :session-persistence))
