@@ -274,7 +274,13 @@ Existing shared contracts are the attachment points for future modules:
   owner, and function or property-list filters; dispatch supports `:emit`,
   `:cascade`, `:parallel`, `:serial`, `:bail`, and `:async` (wait with
   `event-context-wait`, optionally bounded by `:timeout`, and cancel with
-  `event-context-cancel`). Parallel/async listeners run in managed Fibers with
+  `event-context-cancel`). Listeners accept an optional per-listener `:timeout`
+  exposed by `event-listener-timeout`; expired handlers record
+  `event-handler-timeout` in `event-context-errors` and diagnostics without
+  invoking the handler after the boundary. Event Bus registration,
+  listener snapshots, active async context tracking, and wait/cancel
+  bookkeeping are lock-protected and safe under concurrent register/unregister/
+  dispatch. Parallel/async listeners run in managed Fibers with
   `event-context-execution-context`; handler failures are isolated, recorded,
   and reported through diagnostics, and optional `:authorize` hooks enforce
   governance at subscription, publication, and worker execution boundaries.
@@ -289,8 +295,11 @@ Existing shared contracts are the attachment points for future modules:
   resolve; use explicit `service-registry-initialize`/`activate`/`deactivate`/
   `fail` with `:auto-activate nil` for staged lifecycles, and
   `service-registry-consumer-impact`/`service-registry-replace` for controlled
-  replacement. Optional `:authorize` hooks govern registration, resolution,
-  replacement, subscription, and publication.
+  replacement. `service-registry-unregister` returns the removal flag and
+  consumer impact report, and accepts `:check-dependents t` (signals
+  `service-has-dependents` unless `:force t`) for guarded teardown while
+  keeping default behavior compatible. Optional `:authorize` hooks govern
+  registration, resolution, replacement, subscription, and publication.
 - Versioned definitions use `ailh-definition-registry`:
   `definition-descriptor-of` and `definition-registry-register`.
 - Agent protocol consumers use `ailh-agent-protocol`; agent context integration
@@ -309,6 +318,24 @@ Existing shared contracts are the attachment points for future modules:
   `effect-pipeline-drain`, expose
   `current-effect-cancellation-token` to handlers, reject Effects for
   deactivated/unactivated owning plugins, and are drained on plugin/Kernel stop.
+  Effects classify side effects with `effect-side-effect` (default `:external`,
+  optional `:pure`); handlers declare `:retry-policy` exposed by
+  `effect-handler-retry-policy`; `effect-retry-eligible-p` gates retries to
+  retryable handlers on pure or explicitly idempotent work. Use
+  `submit-effects-in-sequence` / `submit-effects-in-parallel` for ordered
+  composition. Audit history is bounded by `effect-pipeline-audit-limit`
+  with `effect-pipeline-audit-dropped-count`, audit sink failures retained in
+  `effect-pipeline-audit-sink-errors`, and `effect-pipeline-clear-audit` for
+  explicit reset.
+- Kernel observability keeps bounded history controlled by
+  `make-kernel :history-limit` / `kernel-history-limit`; inspect
+  `kernel-cleanup-failures` and `make-kernel-snapshot` fields
+  `kernel-snapshot-active-fibers`, `kernel-snapshot-active-effects`,
+  `kernel-snapshot-pending-events`, `kernel-snapshot-cleanup-failures`,
+  `kernel-snapshot-supervisor-failures`, `kernel-snapshot-observer-errors`, and
+  `kernel-snapshot-supervisor`. Clear retained state with
+  `kernel-clear-observer-errors`, `kernel-clear-transactions`,
+  `kernel-clear-cleanup-failures`, and `kernel-clear-history`.
 - Security/governance extension seams (RFC-0023/RFC-0024) use
   `security-governance-hook`, `security-approval-hook`,
   `authorize-security-request`, and `execution-adapters` boundaries without

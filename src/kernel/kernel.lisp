@@ -3,6 +3,16 @@
 (defparameter +default-shutdown-timeout+ 30.0
   "Default bounded timeout in seconds for Kernel and plugin shutdown operations.")
 
+(defparameter +default-kernel-history-limit+ 100
+  "Default maximum number of retained observer, transaction, failure, and cleanup records.")
+
+(declaim (ftype (function (list t (or null integer)) list)
+                %bounded-history-append))
+(declaim (ftype (function (kernel t t) t)
+                %kernel-record-cleanup-failure))
+(declaim (ftype (function (kernel t t &key (:condition t) (:data t)) t)
+                %emit-event))
+
 (defclass kernel ()
   ((context :initarg :context
             :reader kernel-context)
@@ -55,6 +65,11 @@
                :reader kernel-on-failure)
    (failures :initform '()
              :accessor %kernel-failures)
+   (cleanup-failures :initform '()
+                     :accessor %kernel-cleanup-failures)
+   (history-limit :initarg :history-limit
+                  :initform +default-kernel-history-limit+
+                  :reader kernel-history-limit)
    (operation-lock :initform (make-lock :name "kernel-operations")
                    :reader %kernel-operation-lock)
    (plugin-manager :initarg :plugin-manager
@@ -62,7 +77,8 @@
   (:documentation "Plugin kernel owning a registry, context, observers, and lifecycle."))
 
 (defun make-kernel (&key context observers config event-contract-registry
-                          (authorize nil) (on-failure nil))
+                          (authorize nil) (on-failure nil)
+                          (history-limit +default-kernel-history-limit+))
   "Create and return a kernel in state :CREATED.
 
 If CONTEXT is NIL a fresh context is created; otherwise CONTEXT is used as the
@@ -80,6 +96,13 @@ inconsistency is recorded; the host remains responsible for Runtime shutdown."
   (check-type observers list)
   (check-type authorize (or null function))
   (check-type on-failure (or null function))
+  (unless (or (null history-limit)
+              (and (integerp history-limit) (plusp history-limit)))
+    (error 'invalid-kernel-configuration
+           :configuration history-limit
+           :reason (format nil
+                           "Kernel :HISTORY-LIMIT must be NIL or a positive integer, got ~S."
+                           history-limit)))
   (unless (or (null config) (kernel-configuration-p config))
     (error 'invalid-kernel-configuration
            :configuration config
@@ -107,9 +130,11 @@ inconsistency is recorded; the host remains responsible for Runtime shutdown."
                           :config config
                           :authorize authorize
                           :on-failure on-failure
+                          :history-limit history-limit
                           :fiber-supervisor
                           (make-fiber-supervisor
-                           :id (%next-object-id "kernel-fiber-supervisor"))
+                           :id (%next-object-id "kernel-fiber-supervisor")
+                           :failure-limit history-limit)
                           :effect-pipeline (make-effect-pipeline))))
     (unless (context-runtime-id context)
       (setf (context-runtime-id context) (%next-object-id "runtime")))
@@ -210,13 +235,6 @@ Return true when at least one observer was removed, NIL otherwise."
           (remove observer before :test #'eq))
     (/= (length before) (length (%kernel-observers kernel)))))
 
-(defun kernel-observer-errors (kernel)
-  "Return observer failures recorded by KERNEL as (OBSERVER . CONDITION) pairs.
-
-Pairs are returned in chronological order."
-  (check-type kernel kernel)
-  (copy-list (%kernel-observer-errors kernel)))
-
 (defun %ensure-kernel-state (kernel allowed-states operation)
   (unless (member (kernel-state kernel) allowed-states)
     (error 'invalid-kernel-state
@@ -235,41 +253,6 @@ Pairs are returned in chronological order."
 (defun %require-plugin (kernel plugin-id)
   (or (kernel-find-plugin kernel plugin-id)
       (error 'unknown-plugin :plugin-id plugin-id)))
-
-(defun %emit-event (kernel type plugin &key condition data)
-  "Emit a lifecycle EVENT to observers and diagnostics for KERNEL.
-
-Observer errors are isolated, recorded in KERNEL, and reported through
-diagnostics; they never interrupt kernel lifecycle operations."
-  (let* ((plugin-id (plugin-id plugin))
-         (event (make-instance 'lifecycle-event
-                               :type type
-                               :kernel kernel
-                               :plugin plugin
-                               :plugin-id plugin-id
-                               :condition condition
-                               :data data)))
-    (dolist (observer (copy-list (%kernel-observers kernel)))
-      (handler-case
-          (observe-lifecycle-event observer event)
-        (error (observer-error)
-          (setf (%kernel-observer-errors kernel)
-                (append (%kernel-observer-errors kernel)
-                        (list (cons observer observer-error))))
-          (diagnostics-emit (kernel-context kernel)
-                            :warn
-                            (format nil "Lifecycle observer ~S failed: ~A"
-                                    observer observer-error)
-                            :data (list :event-type type
-                                        :plugin-id plugin-id
-                                        :condition observer-error)))))
-    (diagnostics-emit (kernel-context kernel)
-                      (if (eq type :failed) :error :info)
-                      (format nil "Plugin ~S lifecycle event ~S." plugin-id type)
-                      :data (list :event-type type
-                                  :plugin-id plugin-id
-                                  :condition condition))
-    event))
 
 (defun kernel-register-plugin (kernel plugin)
   "Register PLUGIN with KERNEL's plugin manager and return PLUGIN.
@@ -537,7 +520,10 @@ in ordering. Ties are broken by registration order."
   (let ((scope (gethash plugin-id (%kernel-plugin-scopes kernel))))
     (when scope
       (remhash plugin-id (%kernel-plugin-scopes kernel))
-      (scope-dispose scope :signal-errors nil :timeout timeout))))
+      (let ((errors (scope-dispose scope :signal-errors nil :timeout timeout)))
+        (dolist (error-entry errors)
+          (%kernel-record-cleanup-failure kernel plugin-id error-entry))
+        errors))))
 
 (defmacro %with-plugin-lifecycle ((kernel plugin) &body body)
   (let ((plugin-var (gensym "PLUGIN"))

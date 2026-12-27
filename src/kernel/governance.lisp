@@ -62,7 +62,16 @@ Kernel does not shut itself down; host/runtime orchestration performs shutdown."
          (callback (kernel-on-failure kernel)))
     (%with-kernel-operation-lock (kernel)
       (setf (%kernel-failures kernel)
-            (append (%kernel-failures kernel) (list failure))))
+            (%bounded-history-append
+             (%kernel-failures kernel) failure
+             (kernel-history-limit kernel))))
+    (diagnostics-emit
+     (kernel-context kernel) :error
+     (format nil "Kernel fatal consistency failure during ~S~@[ (~A)~]: ~A."
+             operation reason cause)
+     :data (list :operation operation
+                 :reason reason
+                 :condition failure))
     (when callback
       (handler-case
           (funcall callback report)

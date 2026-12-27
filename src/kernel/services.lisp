@@ -811,20 +811,30 @@ new local ids."
             (unless (member id ids :test #'eq)
               (setf ids (append ids (list id)))))))))
 
-(defun service-registry-unregister (registry id)
-  "Unregister local service ID from REGISTRY, returning true when removed.
+(defun service-registry-unregister (registry id &key (check-dependents nil) force)
+  "Unregister local service ID from REGISTRY.
 
 Looks only in REGISTRY's local definitions so a child registry cannot remove a
-parent definition; removing a local override restores parent lookup."
+parent definition; removing a local override restores parent lookup. Returns
+(VALUES REMOVED-P IMPACT-REPORT), where IMPACT-REPORT is the
+SERVICE-REGISTRY-CONSUMER-IMPACT plist for ID when present. When
+CHECK-DEPENDENTS is true and dependent consumers exist, signals
+SERVICE-HAS-DEPENDENTS unless FORCE is true."
   (check-type registry service-registry)
   (let ((definition (%service-registry-local-definition registry id)))
     (if definition
-        (progn
+        (let* ((impact (service-registry-consumer-impact registry id))
+               (dependents (getf impact :consumers)))
+          (when (and check-dependents (not force) dependents)
+            (error 'service-has-dependents
+                   :service-id id
+                   :dependents dependents))
           (%service-registry-authorize registry :unregister id
                                        :owner (service-definition-owner definition)
                                        :reason "Service unregistration.")
-          (%service-registry-remove-local registry id definition))
-        nil)))
+          (values (%service-registry-remove-local registry id definition)
+                  impact))
+        (values nil nil))))
 
 (defun %resolve-service-dependency
     (registry declaration parent stack context)

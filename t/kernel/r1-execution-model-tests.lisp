@@ -674,3 +674,138 @@
                 until (zerop (effect-pipeline-active-effect-count pipeline))
                 do (sleep 0.005))
           (is (zerop (effect-pipeline-active-effect-count pipeline))))))))
+
+;;; K7 — Effect side-effect classification, retry policy, composition, and audit bounds
+
+(test r4-effect-side-effect-retry-policy-and-composition
+  (let ((platform (default-native-platform)))
+    (with-platform (platform)
+      (let* ((pipeline (make-effect-pipeline))
+             (external (make-effect :r4/retry))
+             (pure (make-effect :r4/retry :side-effect :pure))
+             (retry-handler
+               (make-effect-handler
+                :r4/retry
+                (lambda (effect context)
+                  (declare (ignore effect context))
+                  :ok)
+                :retry-policy '(:retryable-p t :max-attempts 3
+                                :backoff-seconds 0.1)))
+             (idempotent-handler
+               (make-effect-handler
+                :r4/retry
+                (lambda (effect context)
+                  (declare (ignore effect context))
+                  :ok)
+                :retry-policy '(:retryable-p t :idempotent-p t)))
+             (non-retry-handler
+               (make-effect-handler
+                :r4/retry
+                (lambda (effect context)
+                  (declare (ignore effect context))
+                  :ok))))
+        (is (eq :external (effect-side-effect external)))
+        (is (eq :pure (effect-side-effect pure)))
+        (signals invalid-effect
+          (make-effect :r4/retry :side-effect :unknown))
+        (is (equal '(:retryable-p t :max-attempts 3 :backoff-seconds 0.1)
+                   (effect-handler-retry-policy retry-handler)))
+        (signals invalid-effect
+          (make-effect-handler
+           :r4/bad-retry
+           (lambda (effect context)
+             (declare (ignore effect context))
+             :ok)
+           :retry-policy '(:retryable-p :maybe)))
+        (is (not (effect-retry-eligible-p external retry-handler)))
+        (is (effect-retry-eligible-p pure retry-handler))
+        (is (effect-retry-eligible-p external idempotent-handler))
+        (is (not (effect-retry-eligible-p external non-retry-handler)))
+        (let ((calls '()))
+          (effect-pipeline-register-handler
+           pipeline
+           (make-effect-handler
+            :r4/step
+            (lambda (effect context)
+              (declare (ignore context))
+              (let ((payload (effect-payload effect)))
+                (push payload calls)
+                (if (eq payload :bad)
+                    (error "bad step")
+                    payload)))))
+          (let ((results
+                  (submit-effects-in-sequence
+                   pipeline
+                   (list (make-effect :r4/step :payload :one)
+                         (make-effect :r4/step :payload :two)
+                         (make-effect :r4/step :payload :three)))))
+            (is (= 3 (length results)))
+            (is (every #'effect-result-succeeded-p results))
+            (is (equal '(:one :two :three) (reverse calls))))
+          (setf calls nil)
+          (let ((results
+                  (submit-effects-in-sequence
+                   pipeline
+                   (list (make-effect :r4/step :payload :bad)
+                         (make-effect :r4/step :payload :skipped)))))
+            (is (= 1 (length results)))
+            (is (eq :failed (effect-result-status (first results))))
+            (is (equal '(:bad) (reverse calls)))))
+        (when (platform-threading-supported-p platform)
+          (effect-pipeline-register-handler
+           pipeline
+           (make-effect-handler
+            :r4/parallel
+            (lambda (effect context)
+              (declare (ignore context))
+              (effect-payload effect))))
+          (let ((results
+                  (submit-effects-in-parallel
+                   pipeline
+                   (list (make-effect :r4/parallel :payload :a)
+                         (make-effect :r4/parallel :payload :b)
+                         (make-effect :r4/parallel :payload :c)))))
+            (is (= 3 (length results)))
+            (is (equal '(:a :b :c)
+                       (mapcar #'effect-result-value results)))))))))
+
+(test r4-effect-audit-bounds-and-sink-errors
+  (let* ((context (make-context))
+         (sink (make-recording-diagnostics))
+         (pipeline (make-effect-pipeline
+                    :audit-limit 2
+                    :audit-sink (lambda (record)
+                                  (declare (ignore record))
+                                  (error "sink boom")))))
+    (setf (context-diagnostics-sink context) sink)
+    (signals invalid-effect
+      (make-effect-pipeline :audit-limit 0))
+    (effect-pipeline-register-handler
+     pipeline
+     (make-effect-handler
+      :r4/audit
+      (lambda (effect context)
+        (declare (ignore effect context))
+        :ok)))
+    (loop repeat 3
+          do (let ((result (submit-effect
+                            pipeline
+                            (make-effect :r4/audit :context context))))
+               (is (eq :succeeded (effect-result-status result)))))
+    (is (= 2 (effect-pipeline-audit-limit pipeline)))
+    (is (= 2 (length (effect-pipeline-audit-records pipeline))))
+    (is (= 1 (effect-pipeline-audit-dropped-count pipeline)))
+    (let ((errors (effect-pipeline-audit-sink-errors pipeline)))
+      (is (= 3 (length errors)))
+      (is (every (lambda (entry)
+                   (typep (getf entry :condition) 'simple-error))
+                 errors)))
+    (is (some (lambda (entry)
+                (and (eq :error (getf entry :level))
+                     (search "AUDIT SINK FAILED"
+                             (string-upcase (getf entry :message)))))
+              (recording-diagnostics-entries sink)))
+    (is (eq pipeline (effect-pipeline-clear-audit pipeline)))
+    (is (null (effect-pipeline-audit-records pipeline)))
+    (is (null (effect-pipeline-audit-sink-errors pipeline)))
+    (is (zerop (effect-pipeline-audit-dropped-count pipeline)))))

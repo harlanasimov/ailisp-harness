@@ -707,3 +707,35 @@ callback, which owns Runtime shutdown orchestration.
 Compatibility/migration: omitting `:authorize` preserves allow-all behavior,
 existing service/event authorizers continue to apply, and no new Runtime
 Manager, lease, or worker-registry Kernel primitives are introduced.
+
+## D54 — Complete Kernel SHOULD contracts, edge semantics, and observability
+
+RFC-0002/0003/0004 also specify SHOULD-level Effect contracts, safe edge
+semantics for Event/Service operations, and operational introspection. Effects
+gain a `:side-effect` classification (default `:external`, optional `:pure`),
+handlers gain a validated `:retry-policy`, and `effect-retry-eligible-p` only
+allows retry when a handler is retryable and the Effect is pure or the handler
+is explicitly idempotent. Sequential/parallel Effect composition helpers route
+through `submit-effect` with ordered results and bounded parallel deadlines.
+Effect pipeline audit history is bounded (`:audit-limit`, default 1000) with
+dropped counts, audit sink failures are retained and emitted as diagnostics,
+and audit state is explicitly clearable.
+
+Event listeners accept optional `:timeout` values and enforce them with
+`event-handler-timeout`. Event Bus lock scope excludes user handlers, and async
+contexts are tracked until wait/cancel completion. `service-registry-unregister`
+returns a consumer impact report and offers opt-in `:check-dependents` /
+`:force` guarded teardown while preserving default compatibility for existing
+lifecycle and rollback paths.
+
+Kernel and supervisor history are bounded (`:history-limit`,
+`fiber-supervisor-failure-limit`, defaults 100) and clearable; cleanup failures
+are recorded as structured diagnostics; `kernel-snapshot` exposes active
+fibers, in-flight Effects, pending async Events, cleanup failures, supervisor
+failures, observer errors, and supervisor summaries, and `describe-kernel`
+prints these counts.
+
+Compatibility/migration: all new arguments and classifications have backward-
+compatible defaults (`:side-effect :external`, `:check-dependents nil`, bounded
+history/audit with NIL opt-out), existing Effect/Event/Service contracts remain
+valid, and no new dependency or Kernel Runtime primitive is introduced.

@@ -16,6 +16,8 @@ introspection, diagnostics, and plugin loading.")
    #:kernel-plugin-manager #:kernel-governance-authorizer #:kernel-authorize
    #:kernel-on-failure #:kernel-report-failure #:kernel-failures #:kernel-clear-failures
    #:kernel-add-observer #:kernel-remove-observer #:kernel-observers #:kernel-observer-errors
+   #:kernel-clear-observer-errors #:kernel-clear-transactions #:kernel-cleanup-failures
+   #:kernel-clear-cleanup-failures #:kernel-clear-history #:kernel-history-limit
    ;; Plugin protocol
    #:plugin #:plugin-id #:plugin-name #:plugin-version #:plugin-state #:plugin-state-history
    #:plugin-manifest #:transition-plugin-state #:plugin-required-dependencies
@@ -68,7 +70,11 @@ introspection, diagnostics, and plugin loading.")
    #:plugin-info-config #:plugin-info-class-name #:kernel-snapshot #:make-kernel-snapshot
    #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order
    #:kernel-snapshot-context-metadata #:kernel-snapshot-plugin-states
-   #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions #:describe-plugin
+   #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions
+   #:kernel-snapshot-active-fibers #:kernel-snapshot-active-effects
+   #:kernel-snapshot-pending-events #:kernel-snapshot-cleanup-failures
+   #:kernel-snapshot-supervisor-failures #:kernel-snapshot-observer-errors
+   #:kernel-snapshot-supervisor #:describe-plugin
    #:describe-kernel
    ;; Plugin manifests/descriptors, catalog, and loader
    #:+supported-plugin-manifest-version+ #:+default-plugin-lifecycle-entry-points+
@@ -140,7 +146,7 @@ introspection, diagnostics, and plugin loading.")
    #:event-context-wait #:event-context-cancel
    #:event-listener #:event-listener-type #:event-listener-handler
    #:event-listener-priority #:event-listener-once-p #:event-listener-scope
-   #:event-listener-owner #:event-listener-filter #:event-listener-effect
+   #:event-listener-owner #:event-listener-filter #:event-listener-effect #:event-listener-timeout
    #:event-bus-authorizer #:event-bus-unregister #:unsubscribe-event
    #:+event-dispatch-modes+
    #:event-dispatch-mode-p #:event-bus #:make-event-bus #:event-bus-contract-registry
@@ -163,7 +169,7 @@ introspection, diagnostics, and plugin loading.")
    #:fiber-running-p #:fiber-completed-p #:fiber-failed-p #:fiber-cancelled-p
    #:fiber-execution-metadata #:current-fiber #:fiber-supervisor-p #:make-fiber-supervisor
    #:fiber-supervisor-id #:fiber-supervisor-fibers #:fiber-supervisor-failures
-   #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure
+   #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure #:fiber-supervisor-failure-limit
    #:fiber-supervisor-cancel #:fiber-supervisor-wait
    ;; Controlled Effect pipeline
    #:+effect-type-service-call+ #:+effect-type-event-publish+ #:+effect-type-tool-execute+ #:effect
@@ -174,14 +180,17 @@ introspection, diagnostics, and plugin loading.")
    #:effect-handler-owner #:effect-handler-capabilities
    #:effect-handler-execution-requirements #:effect-handler-result-semantics
    #:effect-handler-error-semantics #:effect-handler-resource-ownership
-   #:effect-handler-execute
+   #:effect-handler-retry-policy #:effect-handler-execute
    #:make-effect-handler #:effect-pipeline #:make-effect-pipeline
    #:effect-pipeline-register-handler #:effect-pipeline-unregister-handler
    #:effect-pipeline-handler #:effect-pipeline-handlers #:effect-pipeline-audit-records
+   #:effect-pipeline-audit-limit #:effect-pipeline-audit-dropped-count
+   #:effect-pipeline-audit-sink-errors #:effect-pipeline-clear-audit
    #:effect-pipeline-check-policy #:effect-pipeline-check-authorization #:effect-result
    #:effect-result-effect #:effect-result-status #:effect-result-value #:effect-result-condition
    #:effect-result-handler #:effect-result-context #:effect-result-audit-record
    #:effect-result-succeeded-p #:submit-effect #:current-effect-cancellation-token
+   #:effect-retry-eligible-p #:submit-effects-in-sequence #:submit-effects-in-parallel
    #:effect-pipeline-active-effects #:effect-pipeline-active-effect-count
    #:effect-pipeline-cancel #:effect-pipeline-drain
    #:kernel-transactions #:plugin-register-resource
@@ -248,7 +257,7 @@ introspection, diagnostics, and plugin loading.")
    #:effect-denied-effect #:effect-denied-reason #:effect-unauthorized #:effect-unauthorized-effect
    #:effect-unauthorized-reason #:effect-timeout #:effect-timeout-effect #:effect-timeout-seconds
    #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason
-   #:effect-drain-timeout #:effect-drain-timeout-plugin-id
+   #:effect-side-effect #:effect-drain-timeout #:effect-drain-timeout-plugin-id
    #:effect-drain-timeout-remaining-effects #:effect-drain-timeout-timeout-seconds #:fiber-error
    #:invalid-fiber #:invalid-fiber-reason #:fiber-cancelled #:fiber-cancelled-fiber
    #:fiber-cancelled-reason #:invalid-plugin-contribution #:invalid-plugin-contribution-namespace
@@ -284,10 +293,14 @@ introspection, diagnostics, and plugin loading.")
    #:service-replacement-incompatible-incompatible-consumers
    #:service-replacement-incompatible-reason #:service-authorization-denied
    #:service-authorization-denied-service-id #:service-authorization-denied-operation
-   #:service-authorization-denied-reason #:event-error #:invalid-event
+   #:service-authorization-denied-reason
+   #:service-has-dependents #:service-has-dependents-service-id
+   #:service-has-dependents-dependents #:event-error #:invalid-event
    #:invalid-event-reason #:invalid-event-handler #:invalid-event-handler-reason
    #:event-authorization-denied #:event-authorization-denied-event-type
    #:event-authorization-denied-operation #:event-authorization-denied-reason
+   #:event-handler-timeout #:event-handler-timeout-event-type
+   #:event-handler-timeout-listener #:event-handler-timeout-timeout-seconds
    #:invalid-kernel-configuration
    #:invalid-kernel-configuration-value #:invalid-kernel-configuration-reason
    #:plugin-transaction-error #:plugin-transaction-error-operation

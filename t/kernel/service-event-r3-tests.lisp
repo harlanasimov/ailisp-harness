@@ -1005,3 +1005,166 @@
                     (typep (getf entry :condition)
                            'event-authorization-denied))
                   (event-context-errors context)))))))
+
+;;; K8 — Event handler timeout, bus synchronization, and unregister impact
+
+(test r4-event-listener-timeout-enforcement
+  (let* ((contracts (make-event-contract-registry
+                     :inherit-default-contracts nil
+                     :isolated t))
+         (bus (make-event-bus :contract-registry contracts)))
+    (signals invalid-event-handler
+      (event-bus-register bus :demo/timeout #'identity :timeout -1))
+    (let* ((called nil)
+           (zero-effect
+             (event-bus-register
+              bus :demo/timeout-zero
+              (lambda (context)
+                (declare (ignore context))
+                (setf called t)
+                :unexpected)
+              :timeout 0)))
+      (declare (ignore zero-effect))
+      (let ((context (dispatch-event bus
+                                     (make-runtime-event :demo/timeout-zero)
+                                     :mode :emit)))
+        (is (not called))
+        (is (= 1 (length (event-context-errors context))))
+        (let ((condition
+                (getf (first (event-context-errors context)) :condition)))
+          (is (typep condition 'event-handler-timeout))
+          (is (eq :demo/timeout-zero
+                  (event-handler-timeout-event-type condition)))
+          (is (zerop (event-handler-timeout-timeout-seconds condition))))))
+    (let* ((slow-effect
+             (event-bus-register
+              bus :demo/timeout-slow
+              (lambda (context)
+                (declare (ignore context))
+                (sleep 0.5)
+                :late)
+              :timeout 0.02))
+           (listener (first (event-bus-listeners bus
+                                                 :type :demo/timeout-slow))))
+      (declare (ignore slow-effect))
+      (is (= 0.02 (event-listener-timeout listener)))
+      (let ((context (dispatch-event bus
+                                     (make-runtime-event :demo/timeout-slow)
+                                     :mode :emit)))
+        (is (= 1 (length (event-context-errors context))))
+        (let ((condition
+                (getf (first (event-context-errors context)) :condition)))
+          (is (typep condition 'event-handler-timeout))
+          (is (eq listener (event-handler-timeout-listener condition)))
+          (is (= 0.02 (event-handler-timeout-timeout-seconds condition))))))
+    (let* ((ok-effect
+             (event-bus-register
+              bus :demo/timeout-fast
+              (lambda (context)
+                (declare (ignore context))
+                :fast)
+              :timeout 1)))
+      (declare (ignore ok-effect))
+      (let ((context (dispatch-event bus
+                                     (make-runtime-event :demo/timeout-fast)
+                                     :mode :emit)))
+        (is (null (event-context-errors context)))
+        (is (equal '(:fast) (event-context-results context)))))))
+
+(test r4-event-bus-concurrent-register-and-dispatch
+  (let ((platform (default-native-platform)))
+    (when (platform-threading-supported-p platform)
+      (with-platform (platform)
+        (let* ((contracts (make-event-contract-registry
+                           :inherit-default-contracts nil
+                           :isolated t))
+               (bus (make-event-bus :contract-registry contracts))
+               (lock (make-lock :name "r4-bus-count"))
+               (call-count 0)
+               (error-count 0)
+               (threads '()))
+          (unwind-protect
+               (progn
+                 (loop repeat 2
+                       do (push
+                           (spawn-thread
+                            (lambda ()
+                              (loop repeat 5
+                                    do (event-bus-register
+                                        bus :demo/concurrent
+                                        (lambda (context)
+                                          (declare (ignore context))
+                                          (with-lock (lock)
+                                            (incf call-count))
+                                          :ok)))))
+                           threads))
+                 (mapc #'join-thread threads)
+                 (setf threads nil)
+                 (is (= 10 (event-bus-listener-count bus)))
+                 (loop repeat 2
+                       do (push
+                           (spawn-thread
+                            (lambda ()
+                              (loop repeat 5
+                                    do (let ((context
+                                               (dispatch-event
+                                                bus
+                                                (make-runtime-event :demo/concurrent)
+                                                :mode :emit)))
+                                         (when (event-context-errors context)
+                                           (with-lock (lock)
+                                             (incf error-count)))))))
+                           threads))
+                 (mapc #'join-thread threads)
+                 (setf threads nil)
+                 (is (zerop error-count))
+                 (is (= 100 call-count)))
+            (dolist (thread threads)
+              (ignore-errors (join-thread thread)))
+            (dolist (listener (event-bus-listeners bus))
+              (ignore-errors (event-bus-unregister bus listener)))))))))
+
+(test r4-service-unregister-dependents-impact-report
+  (let ((registry (make-service-registry)))
+    (service-registry-register registry :base :value 1)
+    (service-registry-register
+     registry :required-consumer
+     :value :required-consumer
+     :auto-activate nil
+     :required-dependencies '(:base))
+    (service-registry-register
+     registry :optional-consumer
+     :value :optional-consumer
+     :auto-activate nil
+     :optional-dependencies '(:base))
+    (let ((condition nil))
+      (handler-case
+          (service-registry-unregister registry :base :check-dependents t)
+        (service-has-dependents (signaled) (setf condition signaled)))
+      (is (typep condition 'service-has-dependents))
+      (is (eq :base (service-has-dependents-service-id condition)))
+      (is (= 2 (length (service-has-dependents-dependents condition)))))
+    (is (not (null (service-registry-find registry :base))))
+    (multiple-value-bind (removed impact)
+        (service-registry-unregister registry :base
+                                     :check-dependents t :force t)
+      (is (eq t removed))
+      (is (eq :base (getf impact :service-id)))
+      (is (= 2 (getf impact :consumer-count)))
+      (is (= 2 (length (getf impact :consumers)))))
+    (is (null (service-registry-find registry :base))))
+  (let ((registry (make-service-registry)))
+    (service-registry-register registry :base :value 1)
+    (service-registry-register
+     registry :consumer
+     :value :consumer
+     :auto-activate nil
+     :required-dependencies '(:base))
+    (multiple-value-bind (removed impact)
+        (service-registry-unregister registry :base)
+      (is (eq t removed))
+      (is (= 1 (getf impact :consumer-count))))
+    (multiple-value-bind (removed impact)
+        (service-registry-unregister registry :missing)
+      (is (null removed))
+      (is (null impact)))))

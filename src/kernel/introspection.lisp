@@ -314,6 +314,24 @@ the current plugin scope's owned effect summaries."
                                    plugin-scope-map
                                    nil)))
 
+(defun %introspection-fiber-summary (fiber)
+  (list :id (fiber-id fiber)
+        :name (fiber-name fiber)
+        :status (fiber-status fiber)
+        :parent-id (and (fiber-parent fiber) (fiber-id (fiber-parent fiber)))
+        :context-id (and (fiber-context fiber) (context-id (fiber-context fiber)))
+        :scope-id (and (fiber-scope fiber) (scope-id (fiber-scope fiber)))
+        :metadata (copy-tree (fiber-metadata fiber))))
+
+(defun %introspection-pending-event-summary (context)
+  (let ((event (event-context-event context))
+        (scope (event-context-scope context)))
+    (list :event-id (runtime-event-id event)
+          :event-type (runtime-event-type event)
+          :mode (event-context-mode context)
+          :scope-id (and scope (scope-id scope))
+          :pending-tasks (%event-context-pending-task-count context))))
+
 (defclass kernel-snapshot ()
   ((state :initarg :state
           :reader kernel-snapshot-state)
@@ -328,31 +346,66 @@ the current plugin scope's owned effect summaries."
    (service-graph :initarg :service-graph
                   :reader kernel-snapshot-service-graph)
    (scoped-contributions :initarg :scoped-contributions
-                         :reader kernel-snapshot-scoped-contributions))
-  (:documentation "Read-only snapshot of a kernel's state, plugins, services, and scoped contributions."))
+                         :reader kernel-snapshot-scoped-contributions)
+   (active-fibers :initarg :active-fibers
+                  :reader kernel-snapshot-active-fibers)
+   (active-effects :initarg :active-effects
+                   :reader kernel-snapshot-active-effects)
+   (pending-events :initarg :pending-events
+                   :reader kernel-snapshot-pending-events)
+   (cleanup-failures :initarg :cleanup-failures
+                     :reader kernel-snapshot-cleanup-failures)
+   (supervisor-failures :initarg :supervisor-failures
+                        :reader kernel-snapshot-supervisor-failures)
+   (observer-errors :initarg :observer-errors
+                    :reader kernel-snapshot-observer-errors)
+   (supervisor :initarg :supervisor
+               :reader kernel-snapshot-supervisor))
+  (:documentation "Read-only snapshot of kernel, plugin, service, scope, execution, and cleanup state."))
 
 (defun make-kernel-snapshot (kernel)
   "Return a detached KERNEL-SNAPSHOT of KERNEL.
 
-The snapshot holds copied metadata, plugin infos in registration order,
-started plugin ids in start order, structured context metadata, plugin state summaries,
-the effective service graph, and scoped contribution summaries."
+The snapshot holds copied metadata, plugin infos, service graph, scoped
+contributions, active fibers, in-flight Effects, pending async Events,
+supervisor failures, cleanup failures, and observer errors."
   (check-type kernel kernel)
-  (make-instance 'kernel-snapshot
-                 :state (kernel-state kernel)
-                 :plugins (mapcar (lambda (plugin)
-                                    (make-plugin-info plugin kernel))
-                                  (%kernel-plugins kernel))
-                 :start-order (mapcar #'plugin-id (%kernel-start-order kernel))
-                 :context-metadata
-                 (let ((metadata (context-metadata (kernel-context kernel))))
-                   (let ((scope (getf metadata :active-scope)))
-                     (setf (getf metadata :active-scope)
-                           (and scope (scope-id scope))))
-                   metadata)
-                 :plugin-states (%kernel-plugin-states kernel)
-                 :service-graph (%kernel-service-graph kernel)
-                 :scoped-contributions (%kernel-scoped-contributions kernel)))
+  (%with-kernel-operation-lock (kernel)
+    (let* ((supervisor (kernel-fiber-supervisor kernel))
+           (active-fibers
+             (mapcar #'%introspection-fiber-summary
+                     (fiber-supervisor-fibers supervisor)))
+           (supervisor-failures (fiber-supervisor-failures supervisor))
+           (pending-events
+             (loop for context in (%event-bus-active-contexts-copy
+                                   (kernel-event-bus kernel))
+                   when (event-context-pending-p context)
+                     collect (%introspection-pending-event-summary context))))
+      (make-instance 'kernel-snapshot
+                     :state (kernel-state kernel)
+                     :plugins (mapcar (lambda (plugin)
+                                        (make-plugin-info plugin kernel))
+                                      (%kernel-plugins kernel))
+                     :start-order (mapcar #'plugin-id (%kernel-start-order kernel))
+                     :context-metadata
+                     (let ((metadata (context-metadata (kernel-context kernel))))
+                       (let ((scope (getf metadata :active-scope)))
+                         (setf (getf metadata :active-scope)
+                               (and scope (scope-id scope))))
+                       metadata)
+                     :plugin-states (%kernel-plugin-states kernel)
+                     :service-graph (%kernel-service-graph kernel)
+                     :scoped-contributions (%kernel-scoped-contributions kernel)
+                     :active-fibers active-fibers
+                     :active-effects (effect-pipeline-active-effects
+                                      (kernel-effect-pipeline kernel))
+                     :pending-events pending-events
+                     :cleanup-failures (kernel-cleanup-failures kernel)
+                     :supervisor-failures (mapcar #'copy-list supervisor-failures)
+                     :observer-errors (kernel-observer-errors kernel)
+                     :supervisor (list :id (fiber-supervisor-id supervisor)
+                                       :active-fiber-count (length active-fibers)
+                                       :failure-count (length supervisor-failures))))))
 
 (defun describe-plugin (plugin &optional (stream *standard-output*))
   "Write a human-readable description of PLUGIN to STREAM and return PLUGIN."
@@ -377,10 +430,16 @@ the effective service graph, and scoped contribution summaries."
   (check-type kernel kernel)
   (let ((snapshot (make-kernel-snapshot kernel)))
     (format stream
-            "Kernel~%  state: ~S~%  context keys: ~{~S~^, ~}~%  start order: ~{~S~^, ~}~%  plugins:~%"
+            "Kernel~%  state: ~S~%  context keys: ~{~S~^, ~}~%  start order: ~{~S~^, ~}~%  active fibers: ~D~%  active effects: ~D~%  pending events: ~D~%  cleanup failures: ~D~%  supervisor failures: ~D~%  observer errors: ~D~%  plugins:~%"
             (kernel-snapshot-state snapshot)
             (kernel-snapshot-context-metadata snapshot)
-            (kernel-snapshot-start-order snapshot))
+            (kernel-snapshot-start-order snapshot)
+            (length (kernel-snapshot-active-fibers snapshot))
+            (length (kernel-snapshot-active-effects snapshot))
+            (length (kernel-snapshot-pending-events snapshot))
+            (length (kernel-snapshot-cleanup-failures snapshot))
+            (length (kernel-snapshot-supervisor-failures snapshot))
+            (length (kernel-snapshot-observer-errors snapshot)))
     (dolist (info (kernel-snapshot-plugins snapshot))
       (format stream
               "    ~S [~A] version=~A status=~S dependencies=~{~S~^, ~} optional=~{~S~^, ~}~%"

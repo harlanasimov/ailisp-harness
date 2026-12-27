@@ -806,8 +806,11 @@ the default scheduling/cancellation implementation:
   bounded shutdown timeout used for plugin stop and scope cleanup. Kernels
   create a default supervisor accessible via `kernel-fiber-supervisor`, and
   fibers created under a kernel attach to it unless an explicit supervisor is
-  supplied. Cancelling a fiber's execution Scope cancels the fiber, and
-  `current-context` is bound inside each fiber execution.
+  supplied. Supervisor failure history is bounded by
+  `fiber-supervisor-failure-limit` (default 100) and can be cleared with
+  `fiber-supervisor-clear-failures`. Cancelling a fiber's execution Scope
+  cancels the fiber, and `current-context` is bound inside each fiber
+  execution.
 - **Platform default:** `ailh-platform` provides `platform-fiber`,
   `make-platform-fiber`, `platform-fiber-start`/`join`/`cancel`, and
   cancellation tokens with `cancellation-token-parent`,
@@ -850,8 +853,44 @@ the default scheduling/cancellation implementation:
   `effect-pipeline-unregister-handler`. Reserve `:service/call`,
   `:event/publish`, and `:tool/execute` handler contracts are created with
   `make-service-call-effect`, `make-event-publish-effect`, and
-  `make-tool-execution-effect`; `submit-effect` is the only execution path.
-  Every kernel owns a pipeline accessible via `kernel-effect-pipeline`.
+  `make-tool-execution-effect`, each accepting `:side-effect` (`:pure` or
+  default `:external`); `submit-effect` is the only execution path. Effect
+  handlers declare a validated `:retry-policy` (`:retryable-p`,
+  `:idempotent-p`, `:max-attempts`, `:backoff-seconds`);
+  `effect-retry-eligible-p` only permits retry for explicitly retryable
+  handlers and either `:pure` Effects or explicitly idempotent handlers.
+  `submit-effects-in-sequence` and `submit-effects-in-parallel` compose
+  submissions through the same guarded pipeline, with ordered results and
+  timeout cancellation for parallel batches. Pipeline audit history is bounded
+  by `:audit-limit` (default 1000), tracks `effect-pipeline-audit-dropped-count`,
+  records audit sink failures in `effect-pipeline-audit-sink-errors` and
+  diagnostics instead of swallowing them, and can be cleared with
+  `effect-pipeline-clear-audit`. Every kernel owns a pipeline accessible via
+  `kernel-effect-pipeline`.
+- **Event and service edge semantics:** Event listeners accept an optional
+  per-listener `:timeout`; a slow handler fails with `event-handler-timeout`
+  (recorded in the event context and reported through diagnostics) without
+  crossing the timeout boundary. Event Bus registration, listener snapshots,
+  active async contexts, and cancellation/wait bookkeeping are synchronized
+  without invoking user handlers while holding the bus lock; subscribing and
+  unregistering are safe concurrently with dispatch, and async contexts remain
+  tracked as pending events until joined or cancelled. `service-registry-unregister`
+  returns `(values removed-p impact-report)` using
+  `service-registry-consumer-impact`; optional `:check-dependents t` signals
+  `service-has-dependents` when dependent consumers exist unless `:force t` is
+  explicit. The default `:check-dependents nil` preserves existing lifecycle
+  and rollback paths while still returning the impact report.
+- **Kernel observability and bounded history:** `make-kernel :history-limit`
+  (default 100, NIL disables truncation) bounds kernel failure, observer error,
+  transaction, cleanup failure, and supervisor failure histories. Cleanup
+  failures from plugin Scope disposal are recorded through
+  `kernel-cleanup-failures` and emitted as error diagnostics;
+  `kernel-clear-observer-errors`, `kernel-clear-transactions`,
+  `kernel-clear-cleanup-failures`, and `kernel-clear-history` clear retained
+  history. `make-kernel-snapshot` captures detached active fiber summaries,
+  in-flight Effects, pending async Events, cleanup failures, supervisor
+  failures, observer errors, and a supervisor summary; `describe-kernel`
+  prints these counts alongside plugin state.
 - **Governance and fatal failure escalation:** `make-kernel :authorize` installs
   an optional single governance hook (default allow-all) evaluated through
   `kernel-authorize` at plugin load/instantiate/register/activate/restart/

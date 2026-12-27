@@ -3,6 +3,9 @@
 (defvar *current-fiber* nil
   "Dynamically bound fiber executing the current code path.")
 
+(defparameter +default-fiber-failure-limit+ 100
+  "Default maximum number of retained fiber failure reports.")
+
 (defclass fiber-supervisor ()
   ((id :initarg :id
        :reader fiber-supervisor-id)
@@ -10,6 +13,9 @@
            :accessor %fiber-supervisor-fibers)
    (failures :initform '()
              :accessor %fiber-supervisor-failures-slot)
+   (failure-limit :initarg :failure-limit
+                  :initform +default-fiber-failure-limit+
+                  :reader fiber-supervisor-failure-limit)
    (on-failure :initarg :on-failure
                :initform nil
                :reader fiber-supervisor-on-failure)
@@ -21,14 +27,23 @@
   "Return true when OBJECT is a FIBER-SUPERVISOR."
   (typep object 'fiber-supervisor))
 
-(defun make-fiber-supervisor (&key id on-failure)
+(defun make-fiber-supervisor (&key id on-failure
+                                   (failure-limit +default-fiber-failure-limit+))
   "Create and return a FIBER-SUPERVISOR.
 
 ON-FAILURE, when supplied, is called with a failure-report plist for every
-failed fiber and must not control execution directly."
+failed fiber and must not control execution directly. FAILURE-LIMIT bounds
+retained reports (NIL disables the bound)."
   (check-type on-failure (or null function))
+  (unless (or (null failure-limit)
+              (and (integerp failure-limit) (plusp failure-limit)))
+    (error 'invalid-fiber
+           :reason (format nil
+                           "Fiber failure limit must be NIL or a positive integer, got ~S."
+                           failure-limit)))
   (make-instance 'fiber-supervisor
                  :id (or id (%next-object-id "fiber-supervisor"))
+                 :failure-limit failure-limit
                  :on-failure on-failure))
 
 (defun fiber-supervisor-fibers (supervisor)
@@ -77,8 +92,12 @@ failed fiber and must not control execution directly."
                  :timestamp (ailh-platform:platform-universal-time)))
          (callback (fiber-supervisor-on-failure supervisor)))
     (with-lock ((%fiber-supervisor-lock supervisor))
-      (setf (%fiber-supervisor-failures-slot supervisor)
-            (cons report (%fiber-supervisor-failures-slot supervisor))))
+      (let ((failures
+              (cons report (%fiber-supervisor-failures-slot supervisor)))
+            (limit (fiber-supervisor-failure-limit supervisor)))
+        (when (and limit (> (length failures) limit))
+          (setf failures (subseq failures 0 limit)))
+        (setf (%fiber-supervisor-failures-slot supervisor) failures)))
     (when callback
       (handler-case
           (funcall callback report)

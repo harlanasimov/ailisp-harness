@@ -867,6 +867,19 @@ orchestration remains responsible for shutdown."))
                      (service-factory-error-cause condition))))
   (:documentation "Signaled when a service factory signals an error."))
 
+(define-condition service-has-dependents (service-error)
+  ((service-id :initarg :service-id
+               :reader service-has-dependents-service-id)
+   (dependents :initarg :dependents
+               :initform nil
+               :reader service-has-dependents-dependents))
+  (:report (lambda (condition stream)
+             (format stream "Service ~S has ~D dependent consumer~:P: ~{~S~^, ~}."
+                     (service-has-dependents-service-id condition)
+                     (length (service-has-dependents-dependents condition))
+                     (service-has-dependents-dependents condition))))
+  (:documentation "Signaled when unregistering a service with dependent consumers without :FORCE."))
+
 (define-condition event-error (kernel-v2-error)
   ()
   (:documentation "Base condition for typed event listener and dispatch errors."))
@@ -893,6 +906,22 @@ orchestration remains responsible for shutdown."))
                      (event-authorization-denied-operation condition)
                      (event-authorization-denied-reason condition))))
   (:documentation "Signaled when a configured event governance authorizer denies publication or subscription."))
+
+(define-condition event-handler-timeout (event-error)
+  ((event-type :initarg :event-type
+               :initform nil
+               :reader event-handler-timeout-event-type)
+   (listener :initarg :listener
+             :initform nil
+             :reader event-handler-timeout-listener)
+   (timeout-seconds :initarg :timeout-seconds
+                    :initform nil
+                    :reader event-handler-timeout-timeout-seconds))
+  (:report (lambda (condition stream)
+             (format stream "Event ~S listener exceeded its ~A second handler timeout."
+                     (event-handler-timeout-event-type condition)
+                     (event-handler-timeout-timeout-seconds condition))))
+  (:documentation "Signaled/recorded when an event listener exceeds its per-listener timeout."))
 
 (define-condition invalid-event-handler (event-error)
   ((reason :initarg :reason

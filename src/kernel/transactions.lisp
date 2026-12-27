@@ -48,8 +48,11 @@ active replacement plugin scope at finish)."))
                                     :kernel kernel
                                     :effect-objects
                                     (%plugin-scope-effect-objects kernel plugin-id))))
-    (setf (%kernel-transactions kernel)
-          (append (%kernel-transactions kernel) (list transaction)))
+    (%with-kernel-operation-lock (kernel)
+      (setf (%kernel-transactions kernel)
+            (%bounded-history-append
+             (%kernel-transactions kernel) transaction
+             (kernel-history-limit kernel))))
     transaction))
 
 (defun %finish-plugin-transaction (transaction status &key condition rollback-errors)

@@ -302,6 +302,10 @@
                 #:plugin-info-version #:plugin-info-status #:plugin-info-state #:plugin-info-dependencies #:plugin-info-optional-dependencies #:plugin-info-version-requirements #:plugin-info-required-service-injections #:plugin-info-optional-service-injections #:plugin-info-waiting-reasons #:plugin-info-degraded-reasons #:plugin-info-service-providers #:plugin-info-owned-resources #:plugin-info-config
                 #:plugin-info-class-name #:make-kernel-snapshot #:kernel-snapshot-state #:kernel-snapshot-plugins #:kernel-snapshot-start-order #:kernel-snapshot-context-metadata
                 #:kernel-snapshot-plugin-states #:kernel-snapshot-service-graph #:kernel-snapshot-scoped-contributions
+                #:kernel-snapshot-active-fibers #:kernel-snapshot-active-effects
+                #:kernel-snapshot-pending-events #:kernel-snapshot-cleanup-failures
+                #:kernel-snapshot-supervisor-failures #:kernel-snapshot-observer-errors
+                #:kernel-snapshot-supervisor
                 #:describe-plugin #:describe-kernel #:make-plugin-descriptor #:plugin-descriptor-id #:plugin-descriptor-system #:plugin-descriptor-factory
                 #:plugin-descriptor-description #:plugin-descriptor-source #:plugin-descriptor-version #:plugin-descriptor-kernel-min-version #:plugin-descriptor-kernel-max-version #:plugin-descriptor-manifest-version
                 #:plugin-descriptor-required-dependencies #:plugin-descriptor-optional-dependencies #:plugin-descriptor-dependency-requirements #:plugin-descriptor-provided-services #:plugin-descriptor-permissions #:kernel-register-protected-service #:kernel-protected-service-contract #:protected-service-violation #:protected-service-violation-service-id #:protected-service-violation-plugin-id #:protected-service-violation-required-permission #:protected-service-violation-trusted-p #:protected-service-violation-reason #:plugin-descriptor-required-services #:plugin-descriptor-optional-services #:plugin-descriptor-compatibility-report #:validate-plugin-descriptor-compatibility
@@ -341,6 +345,8 @@
                 #:service-replacement-incompatible-incompatible-consumers #:service-replacement-incompatible-reason
                 #:service-authorization-denied #:service-authorization-denied-service-id
                 #:service-authorization-denied-operation #:service-authorization-denied-reason
+                #:service-has-dependents #:service-has-dependents-service-id
+                #:service-has-dependents-dependents
                 #:runtime-event-id #:runtime-event-version #:runtime-event-timestamp #:runtime-event-correlation-id
                 #:runtime-event-causation-id #:runtime-event-payload #:runtime-event-kernel
                 #:event-context-event #:event-context-value #:event-context-results #:event-context-errors #:event-context-stopped-p #:event-context-scope
@@ -355,11 +361,13 @@
                 #:kernel-config #:kernel-service-registry #:kernel-event-bus #:kernel-effective-config #:kernel-plugin-scope #:kernel-root-scope #:kernel-transactions #:plugin-register-resource
                 #:kernel-fiber-supervisor #:kernel-effect-pipeline #:kernel-governance-authorizer
                 #:kernel-authorize #:kernel-on-failure #:kernel-report-failure #:kernel-failures
-                #:kernel-clear-failures
+                #:kernel-clear-failures #:kernel-clear-observer-errors #:kernel-clear-transactions
+                #:kernel-cleanup-failures #:kernel-clear-cleanup-failures
+                #:kernel-clear-history #:kernel-history-limit
                 #:fiber #:make-fiber #:fiber-id #:fiber-name #:fiber-parent #:fiber-children #:fiber-supervisor #:fiber-context #:fiber-scope #:fiber-resource-owner
                 #:fiber-cancellation-token #:fiber-metadata #:fiber-status #:fiber-start #:fiber-join #:fiber-cancel #:fiber-result #:fiber-condition
                 #:fiber-running-p #:fiber-completed-p #:fiber-failed-p #:fiber-cancelled-p #:fiber-execution-metadata #:current-fiber
-                #:fiber-supervisor-p #:make-fiber-supervisor #:fiber-supervisor-id #:fiber-supervisor-fibers #:fiber-supervisor-failures
+                #:fiber-supervisor-p #:make-fiber-supervisor #:fiber-supervisor-id #:fiber-supervisor-fibers #:fiber-supervisor-failures #:fiber-supervisor-failure-limit
                 #:fiber-supervisor-clear-failures #:fiber-supervisor-report-failure #:fiber-supervisor-cancel #:fiber-supervisor-wait
                 #:+effect-type-service-call+ #:+effect-type-event-publish+ #:+effect-type-tool-execute+
                 #:effect #:make-effect #:effect-id #:effect-type #:effect-payload #:effect-context #:effect-scope #:effect-cancellation-token
@@ -371,9 +379,13 @@
                 #:effect-handler-execute #:make-effect-handler
                 #:effect-pipeline #:make-effect-pipeline #:effect-pipeline-register-handler
                 #:effect-pipeline-unregister-handler #:effect-pipeline-handler #:effect-pipeline-handlers
-                #:effect-pipeline-audit-records #:effect-pipeline-check-policy #:effect-pipeline-check-authorization
+                #:effect-pipeline-audit-records #:effect-pipeline-audit-limit
+                #:effect-pipeline-audit-dropped-count #:effect-pipeline-audit-sink-errors
+                #:effect-pipeline-clear-audit #:effect-pipeline-check-policy #:effect-pipeline-check-authorization
                 #:effect-result #:effect-result-effect #:effect-result-status #:effect-result-value #:effect-result-condition #:effect-result-handler
                 #:effect-result-context #:effect-result-audit-record #:effect-result-succeeded-p #:submit-effect
+                #:effect-side-effect #:effect-handler-retry-policy #:effect-retry-eligible-p
+                #:submit-effects-in-sequence #:submit-effects-in-parallel
                 #:current-effect-cancellation-token #:effect-pipeline-active-effects
                 #:effect-pipeline-active-effect-count #:effect-pipeline-cancel
                 #:effect-pipeline-drain
@@ -395,6 +407,9 @@
                 #:unknown-effect-handler #:unknown-effect-handler-type #:effect-denied #:effect-denied-effect #:effect-denied-reason
                 #:effect-unauthorized #:effect-unauthorized-effect #:effect-unauthorized-reason #:effect-timeout #:effect-timeout-effect #:effect-timeout-seconds
                 #:effect-cancelled #:effect-cancelled-effect #:effect-cancelled-reason
+                #:event-handler-timeout #:event-handler-timeout-event-type
+                #:event-handler-timeout-listener #:event-handler-timeout-timeout-seconds
+                #:event-listener-timeout
                 #:effect-drain-timeout #:effect-drain-timeout-plugin-id
                 #:effect-drain-timeout-remaining-effects #:effect-drain-timeout-timeout-seconds
                 #:fiber-error #:invalid-fiber #:invalid-fiber-reason

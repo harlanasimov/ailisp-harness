@@ -1,6 +1,8 @@
 (in-package #:ailh-kernel)
 
 (declaim (ftype (function (t t &rest t) t) kernel-authorize))
+(declaim (ftype (function (t t) t) %event-bus-register-active-context
+                %event-bus-unregister-active-context))
 
 (defparameter +event-dispatch-modes+ '(:emit :cascade :parallel :serial :bail :async)
   "Closed set of typed event dispatch modes.
@@ -140,6 +142,9 @@ defaults to a generated unique identifier."
    (scope :initarg :scope
           :initform nil
           :reader event-context-scope)
+   (bus :initarg :bus
+        :initform nil
+        :reader %event-context-bus)
    (execution-context :initarg :execution-context
                       :initform nil
                       :accessor event-context-execution-context)
@@ -212,11 +217,18 @@ When VALUE is supplied it also becomes the context value. Returns CONTEXT."
   (check-type context event-context)
   (eq (event-context-mode context) :async))
 
+(defun %event-context-async-task-list (context)
+  (with-lock ((%event-context-async-lock context))
+    (copy-list (%event-context-async-tasks context))))
+
+(defun %event-context-pending-task-count (context)
+  (count-if (lambda (task) (not (event-async-task-merged-p task)))
+            (%event-context-async-task-list context)))
+
 (defun event-context-pending-p (context)
   "Return true when CONTEXT has asynchronous listeners not yet joined."
   (check-type context event-context)
-  (some (lambda (task) (not (event-async-task-merged-p task)))
-        (%event-context-async-tasks context)))
+  (not (zerop (%event-context-pending-task-count context))))
 
 (defun %record-event-error (context listener condition)
   (setf (%event-context-errors context)
@@ -285,7 +297,7 @@ CONTEXT. Safe to call multiple times."
                            timeout)))
   (let ((deadline (and timeout
                        (ailh-platform:make-platform-deadline timeout))))
-    (dolist (task (%event-context-async-tasks context))
+    (dolist (task (%event-context-async-task-list context))
       (unless (event-async-task-merged-p task)
         (let* ((fiber (event-async-task-fiber task))
                (remaining (and deadline
@@ -301,7 +313,11 @@ CONTEXT. Safe to call multiple times."
              (%merge-event-task context task))
             (t
              (%join-event-task task :timeout remaining)
-             (%merge-event-task context task)))))))
+             (%merge-event-task context task))))))
+    (unless (event-context-pending-p context)
+      (let ((bus (%event-context-bus context)))
+        (when bus
+          (%event-bus-unregister-active-context bus context)))))
   context)
 
 (defun event-context-cancel (context &optional reason)
@@ -310,7 +326,7 @@ CONTEXT. Safe to call multiple times."
 Returns CONTEXT. Results/errors already recorded remain observable; call
 EVENT-CONTEXT-WAIT after cancellation to join and merge the terminated tasks."
   (check-type context event-context)
-  (dolist (task (%event-context-async-tasks context) context)
+  (dolist (task (%event-context-async-task-list context) context)
     (unless (event-async-task-merged-p task)
       (let ((fiber (event-async-task-fiber task)))
         (when fiber
@@ -337,6 +353,9 @@ EVENT-CONTEXT-WAIT after cancellation to join and merge the terminated tasks."
    (filter :initarg :filter
            :initform nil
            :reader event-listener-filter)
+   (timeout :initarg :timeout
+            :initform nil
+            :reader event-listener-timeout)
    (sequence :initarg :sequence
              :reader %event-listener-sequence)
    (effect :initarg :effect
@@ -364,7 +383,11 @@ EVENT-CONTEXT-WAIT after cancellation to join and merge the terminated tasks."
            :initform nil
            :accessor %event-bus-kernel)
    (next-sequence :initform 0
-                  :accessor %event-bus-next-sequence))
+                  :accessor %event-bus-next-sequence)
+   (active-contexts :initform '()
+                    :accessor %event-bus-active-contexts)
+   (lock :initform (make-lock :name "event-bus")
+         :reader %event-bus-lock))
   (:documentation "Typed event listener bus dispatching against an EVENT-CONTRACT-REGISTRY.
 
 Delivery is strictly in-memory: process-local, best-effort, non-durable across
@@ -384,6 +407,23 @@ with a plist (:OPERATION :PUBLISH/:SUBSCRIBE :EVENT-TYPE :EVENT :SCOPE :OWNER)."
     (check-type registry event-contract-registry)
     (check-type authorize (or null function))
     (make-instance 'event-bus :contract-registry registry :authorize authorize)))
+
+(defun %event-bus-register-active-context (registry context)
+  (with-lock ((%event-bus-lock registry))
+    (unless (member context (%event-bus-active-contexts registry) :test #'eq)
+      (setf (%event-bus-active-contexts registry)
+            (append (%event-bus-active-contexts registry) (list context)))))
+  context)
+
+(defun %event-bus-unregister-active-context (registry context)
+  (with-lock ((%event-bus-lock registry))
+    (setf (%event-bus-active-contexts registry)
+          (remove context (%event-bus-active-contexts registry) :test #'eq)))
+  context)
+
+(defun %event-bus-active-contexts-copy (registry)
+  (with-lock ((%event-bus-lock registry))
+    (copy-list (%event-bus-active-contexts registry))))
 
 (defun %event-bus-authorize (registry operation type &key event scope owner reason)
   (let ((authorizer (event-bus-authorizer registry)))
@@ -435,21 +475,25 @@ with a plist (:OPERATION :PUBLISH/:SUBSCRIBE :EVENT-TYPE :EVENT :SCOPE :OWNER)."
     (t nil)))
 
 (defun %remove-event-listener (registry listener)
-  (unless (%event-listener-disposed-p listener)
-    (setf (%event-listener-disposed-p listener) t)
-    (setf (%event-bus-listeners registry)
-          (remove listener (%event-bus-listeners registry) :test #'eq))
-    (let ((effect (%event-listener-effect listener)))
-      (when (and effect
-                 (typep effect 'scope-resource)
-                 (not (scope-resource-disposed-p effect)))
-        (handler-case
-            (scope-resource-dispose effect)
-          (error () nil))))
-    t))
+  (let ((removed-p nil)
+        (effect nil))
+    (with-lock ((%event-bus-lock registry))
+      (unless (%event-listener-disposed-p listener)
+        (setf (%event-listener-disposed-p listener) t
+              (%event-bus-listeners registry)
+              (remove listener (%event-bus-listeners registry) :test #'eq)
+              removed-p t
+              effect (%event-listener-effect listener))))
+    (when (and removed-p effect
+               (typep effect 'scope-resource)
+               (not (scope-resource-disposed-p effect)))
+      (handler-case
+          (scope-resource-dispose effect)
+        (error () nil)))
+    removed-p))
 
 (defun event-bus-register (registry type handler &key (priority 0) once-p
-                                                          scope owner filter)
+                                                          scope owner filter timeout)
   "Register HANDLER for event TYPE in REGISTRY and return an EFFECT.
 
 PRIORITY defaults to 0; higher priority listeners run first (ties retain
@@ -473,32 +517,45 @@ SCOPE or its descendants, and the returned effect is attached to SCOPE."
       (error 'invalid-event-handler
              :reason (format nil "Event listener :ONCE-P must be T or NIL, got ~S."
                              once-p)))
+    (unless (or (null timeout)
+                (and (realp timeout) (>= timeout 0)))
+      (error 'invalid-event-handler
+             :reason (format nil "Event listener timeout must be NIL or a non-negative real, got ~S."
+                             timeout)))
     (when scope
       (check-type scope scope)
       (%require-live-scope scope 'event-bus-register))
     (%event-bus-authorize registry :subscribe type
                           :scope scope :owner owner)
-    (let* ((normalized-filter (%normalize-event-filter filter))
-           (listener (make-instance 'event-listener
-                                    :type type
-                                    :handler normalized
-                                    :priority priority
-                                    :once-p once-p
-                                    :scope scope
-                                    :owner owner
-                                    :filter normalized-filter
-                                    :sequence (incf (%event-bus-next-sequence registry))))
-           (effect (make-scope-resource
-                    (lambda ()
-                      (%remove-event-listener registry listener))
-                    :description (format nil "event listener ~S" type)
-                    :owner owner)))
-      (setf (%event-listener-effect listener) effect)
-      (setf (%event-bus-listeners registry)
-            (append (%event-bus-listeners registry) (list listener)))
-      (when scope
-        (scope-add-resource scope effect))
-      (own-resource-in-current-owner effect :exclude-scope scope)
+    (let ((listener nil) (effect nil) (normalized-filter nil))
+      (with-lock ((%event-bus-lock registry))
+        (setf normalized-filter (%normalize-event-filter filter)
+              listener (make-instance 'event-listener
+                                      :type type
+                                      :handler normalized
+                                      :priority priority
+                                      :once-p once-p
+                                      :scope scope
+                                      :owner owner
+                                      :filter normalized-filter
+                                      :timeout timeout
+                                      :sequence (incf (%event-bus-next-sequence registry)))
+              effect (make-scope-resource
+                      (lambda ()
+                        (%remove-event-listener registry listener))
+                      :description (format nil "event listener ~S" type)
+                      :owner owner)
+              (%event-listener-effect listener) effect
+              (%event-bus-listeners registry)
+              (append (%event-bus-listeners registry) (list listener))))
+      (handler-case
+          (progn
+            (when scope
+              (scope-add-resource scope effect))
+            (own-resource-in-current-owner effect :exclude-scope scope))
+        (error (condition)
+          (%remove-event-listener registry listener)
+          (error condition)))
       effect)))
 
 (defun %listener-sort-key-before-p (left right)
@@ -516,24 +573,29 @@ filters are evaluated against it."
   (check-type registry event-bus)
   (when event
     (check-type event runtime-event))
-  (let ((eligible
-          (remove-if-not
-           (lambda (listener)
-             (and (not (%event-listener-disposed-p listener))
-                  (or (null type) (eq (event-listener-type listener) type))
-                  (let ((listener-scope (event-listener-scope listener)))
-                    (or (null listener-scope)
-                        (and scope (scope-ancestor-p listener-scope scope))))
-                  (or (null event)
-                      (%event-filter-matches-p
-                       (event-listener-filter listener) event))))
-           (%event-bus-listeners registry))))
+  (let* ((snapshot
+           (with-lock ((%event-bus-lock registry))
+             (remove-if #'%event-listener-disposed-p
+                        (copy-list (%event-bus-listeners registry)))))
+         (eligible
+           (remove-if-not
+            (lambda (listener)
+              (and (or (null type) (eq (event-listener-type listener) type))
+                   (let ((listener-scope (event-listener-scope listener)))
+                     (or (null listener-scope)
+                         (and scope (scope-ancestor-p listener-scope scope))))
+                   (or (null event)
+                       (%event-filter-matches-p
+                        (event-listener-filter listener) event))))
+            snapshot)))
     (sort (copy-list eligible) #'%listener-sort-key-before-p)))
 
 (defun event-bus-listener-count (registry)
   "Return the number of live listeners in REGISTRY."
   (check-type registry event-bus)
-  (count-if-not #'%event-listener-disposed-p (%event-bus-listeners registry)))
+  (with-lock ((%event-bus-lock registry))
+    (count-if-not #'%event-listener-disposed-p
+                  (%event-bus-listeners registry))))
 
 (defun event-listener-effect (listener)
   (check-type listener event-listener)
@@ -562,9 +624,34 @@ filters are evaluated against it."
 (defun %invoke-event-listener (listener context)
   "Invoke LISTENER with CONTEXT, recording result/error; return (values result error)."
   (let ((result nil)
-        (failure nil))
+        (failure nil)
+        (timeout (event-listener-timeout listener)))
     (handler-case
-        (setf result (funcall (event-listener-handler listener) context))
+        (setf result
+              (cond
+                ((null timeout)
+                 (funcall (event-listener-handler listener) context))
+                ((<= timeout 0)
+                 (error (make-condition
+                         'event-handler-timeout
+                         :event-type (runtime-event-type (event-context-event context))
+                         :listener listener
+                         :timeout-seconds timeout)))
+                (t
+                 (handler-case
+                     (ailh-platform:call-with-platform-timeout
+                      timeout
+                      (lambda ()
+                        (funcall (event-listener-handler listener) context)))
+                   (ailh-platform:platform-timeout (condition)
+                     (error (make-condition
+                             'event-handler-timeout
+                             :event-type (runtime-event-type
+                                          (event-context-event context))
+                             :listener listener
+                             :timeout-seconds
+                             (or (ailh-platform:platform-timeout-seconds condition)
+                                 timeout))))))))
       (error (condition)
         (setf failure condition)))
     (setf (%event-context-results context)
@@ -607,6 +694,7 @@ filters are evaluated against it."
                    :mode (event-context-mode context)
                    :kernel (event-context-kernel context)
                    :scope (event-context-scope context)
+                   :bus (%event-context-bus context)
                    :execution-context
                    (event-context-execution-context context)
                    :diagnostics-context diagnostics-context)))
@@ -684,7 +772,10 @@ worker context."
           (mapcar (lambda (listener)
                     (%start-event-task registry listener context))
                   listeners)))
-    (setf (%event-context-async-tasks context) tasks))
+    (with-lock ((%event-context-async-lock context))
+      (setf (%event-context-async-tasks context) tasks))
+    (when tasks
+      (%event-bus-register-active-context registry context)))
   context)
 
 (defun %dispatch-cascade (listeners context continuation)
@@ -790,6 +881,7 @@ Modes:
                                    :mode mode
                                    :kernel kernel
                                    :scope scope
+                                   :bus registry
                                    :execution-context
                                    (%event-base-context
                                     diagnostics-context scope kernel)

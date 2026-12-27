@@ -1,6 +1,16 @@
 (in-package #:ailh-kernel)
 
 (declaim (ftype (function (t t) t) kernel-find-plugin))
+(declaim (ftype (function (&rest t) t) %record-effect-result))
+
+(defparameter +default-effect-audit-limit+ 1000
+  "Default maximum number of retained Effect audit records.")
+
+(defparameter +default-effect-audit-sink-error-limit+ 100
+  "Default maximum number of retained Effect audit-sink error records.")
+
+(defparameter +effect-side-effect-classifications+ '(:pure :external)
+  "Valid Effect side-effect classifications.")
 
 (defparameter +effect-type-service-call+ :service/call
   "Reserved Effect type for service invocation handler contracts.")
@@ -34,6 +44,9 @@
    (metadata :initarg :metadata
              :initform nil
              :reader effect-metadata)
+   (side-effect :initarg :side-effect
+                :initform :external
+                :reader effect-side-effect)
    (created-at :initarg :created-at
                :reader effect-created-at))
   (:documentation "Declarative controlled operation descriptor.
@@ -42,15 +55,21 @@ Constructing an EFFECT never executes it. Execution requires submission to an
 EFFECT-PIPELINE with context resolution, policy/authorization checks, a
 registered handler, and audit/trace recording."))
 
-(defun make-effect (type &key payload context scope cancellation-token deadline metadata)
+(defun make-effect (type &key payload context scope cancellation-token deadline metadata
+                                      (side-effect :external))
   "Create and return a declarative EFFECT of TYPE without executing it.
 
 TYPE is a non-nil symbol such as :SERVICE/CALL, :EVENT/PUBLISH, :TOOL/EXECUTE,
 or a custom handler contract keyword. DEADLINE is NIL, a non-negative number of
-seconds, or a platform deadline object."
+seconds, or a platform deadline object. SIDE-EFFECT is :EXTERNAL (default,
+fail-safe) or :PURE."
   (unless (and type (symbolp type))
     (error 'invalid-effect
            :reason (format nil "Effect type must be a non-nil symbol, got ~S." type)))
+  (unless (member side-effect +effect-side-effect-classifications+ :test #'eq)
+    (error 'invalid-effect
+           :reason (format nil "Effect side-effect must be one of ~S, got ~S."
+                           +effect-side-effect-classifications+ side-effect)))
   (when (and deadline
              (not (typep deadline 'ailh-platform:deadline))
              (not (and (realp deadline) (>= deadline 0))))
@@ -66,10 +85,12 @@ seconds, or a platform deadline object."
                  :cancellation-token cancellation-token
                  :deadline deadline
                  :metadata metadata
+                 :side-effect side-effect
                  :created-at (ailh-platform:platform-universal-time)))
 
 (defun make-service-call-effect (service-id &key operation payload context scope
-                                             cancellation-token deadline metadata)
+                                             cancellation-token deadline metadata
+                                             (side-effect :external))
   "Create a reserved :SERVICE/CALL Effect descriptor without executing it."
   (make-effect +effect-type-service-call+
                :payload (list :service-id service-id
@@ -79,10 +100,12 @@ seconds, or a platform deadline object."
                :scope scope
                :cancellation-token cancellation-token
                :deadline deadline
-               :metadata metadata))
+               :metadata metadata
+               :side-effect side-effect))
 
 (defun make-event-publish-effect (event-type &key payload context scope
-                                             cancellation-token deadline metadata)
+                                             cancellation-token deadline metadata
+                                             (side-effect :external))
   "Create a reserved :EVENT/PUBLISH Effect descriptor without executing it."
   (make-effect +effect-type-event-publish+
                :payload (list :event-type event-type
@@ -91,10 +114,12 @@ seconds, or a platform deadline object."
                :scope scope
                :cancellation-token cancellation-token
                :deadline deadline
-               :metadata metadata))
+               :metadata metadata
+               :side-effect side-effect))
 
 (defun make-tool-execution-effect (tool-id &key arguments context scope
-                                              cancellation-token deadline metadata)
+                                              cancellation-token deadline metadata
+                                              (side-effect :external))
   "Create a reserved :TOOL/EXECUTE Effect descriptor without executing it."
   (make-effect +effect-type-tool-execute+
                :payload (list :tool-id tool-id
@@ -103,7 +128,8 @@ seconds, or a platform deadline object."
                :scope scope
                :cancellation-token cancellation-token
                :deadline deadline
-               :metadata metadata))
+               :metadata metadata
+               :side-effect side-effect))
 
 (defclass effect-handler ()
   ((id :initarg :id
@@ -131,7 +157,10 @@ seconds, or a platform deadline object."
                     :accessor %effect-handler-error-semantics)
    (resource-ownership :initarg :resource-ownership
                        :initform nil
-                       :accessor %effect-handler-resource-ownership))
+                       :accessor %effect-handler-resource-ownership)
+   (retry-policy :initarg :retry-policy
+                 :initform nil
+                 :accessor %effect-handler-retry-policy))
   (:documentation "Base class for registered Effect handlers.
 
 A handler declares its type, identity, owner, required capabilities, execution
@@ -159,6 +188,35 @@ registration can be scope-owned and audited."))
   (if (and (listp value) value)
       (copy-tree value)
       value))
+
+(defun %effect-handler-retry-policy-p (value)
+  (or (null value)
+      (and (%effect-handler-proper-plist-p value)
+           (let ((seen '()) (valid-p t))
+             (loop for (key item) on value by #'cddr
+                   do (cond
+                        ((or (member key seen :test #'eq)
+                             (not (member key
+                                          '(:retryable-p :idempotent-p
+                                            :max-attempts :backoff-seconds)
+                                          :test #'eq)))
+                         (setf valid-p nil))
+                        ((and (member key '(:retryable-p :idempotent-p) :test #'eq)
+                              (not (member item '(t nil) :test #'eq)))
+                         (setf valid-p nil))
+                        ((and (eq key :max-attempts)
+                              (not (and (integerp item) (plusp item))))
+                         (setf valid-p nil))
+                        ((and (eq key :backoff-seconds)
+                              (not (and (realp item) (>= item 0))))
+                         (setf valid-p nil)))
+                      (push key seen))
+             valid-p))))
+
+(defun effect-handler-retry-policy (handler)
+  "Return a copy of HANDLER's declared per-type retry/idempotency policy."
+  (check-type handler effect-handler)
+  (copy-tree (%effect-handler-retry-policy handler)))
 
 (defun effect-handler-id (handler)
   "Return HANDLER's identity, defaulting to its Effect type."
@@ -205,7 +263,8 @@ registration can be scope-owned and audited."))
         (requirements (%effect-handler-execution-requirements handler))
         (result-semantics (%effect-handler-result-semantics handler))
         (error-semantics (%effect-handler-error-semantics handler))
-        (resource-ownership (%effect-handler-resource-ownership handler)))
+        (resource-ownership (%effect-handler-resource-ownership handler))
+        (retry-policy (%effect-handler-retry-policy handler)))
     (when (and owner (not (%valid-scope-key-p owner)))
       (error 'invalid-effect
              :reason (format nil
@@ -236,6 +295,11 @@ registration can be scope-owned and audited."))
              :reason (format nil
                              "Effect handler resource ownership must be NIL, a keyword, string, or property list, got ~S."
                              resource-ownership)))
+    (unless (%effect-handler-retry-policy-p retry-policy)
+      (error 'invalid-effect
+             :reason (format nil
+                             "Effect handler retry policy must be NIL or a valid plist over :RETRYABLE-P, :IDEMPOTENT-P, :MAX-ATTEMPTS, and :BACKOFF-SECONDS, got ~S."
+                             retry-policy)))
     (setf (%effect-handler-capabilities handler) (copy-list capabilities)
           (%effect-handler-execution-requirements handler)
           (copy-tree requirements)
@@ -244,7 +308,9 @@ registration can be scope-owned and audited."))
           (%effect-handler-error-semantics handler)
           (%copy-effect-handler-semantics error-semantics)
           (%effect-handler-resource-ownership handler)
-          (%copy-effect-handler-semantics resource-ownership)))
+          (%copy-effect-handler-semantics resource-ownership)
+          (%effect-handler-retry-policy handler)
+          (copy-tree retry-policy)))
   handler)
 
 (defgeneric effect-handler-execute (handler effect context)
@@ -264,11 +330,12 @@ supplied through the Effect pipeline."))
 (defun make-effect-handler (type function &key id description owner
                                            capabilities execution-requirements
                                            result-semantics error-semantics
-                                           resource-ownership)
+                                           resource-ownership retry-policy)
   "Create an EFFECT-HANDLER for TYPE invoking FUNCTION with (EFFECT CONTEXT).
 
 Optional metadata declares handler identity, owner, required capabilities,
-execution requirements, result/error semantics, and resource ownership."
+execution requirements, result/error semantics, resource ownership, and
+per-type retry/idempotency policy."
   (unless (and type (symbolp type))
     (error 'invalid-effect
            :reason (format nil "Effect handler type must be a non-nil symbol, got ~S." type)))
@@ -291,6 +358,7 @@ execution requirements, result/error semantics, and resource ownership."
                    :result-semantics result-semantics
                    :error-semantics error-semantics
                    :resource-ownership resource-ownership
+                   :retry-policy retry-policy
                    :function fn)))
 
 (defvar *current-effect-cancellation-token* nil
@@ -332,21 +400,38 @@ execution requirements, result/error semantics, and resource ownership."
    (audit-sink :initarg :audit-sink
                :initform nil
                :reader effect-pipeline-audit-sink)
+   (audit-limit :initarg :audit-limit
+                :initform +default-effect-audit-limit+
+                :reader effect-pipeline-audit-limit)
+   (audit-dropped-count :initform 0
+                        :accessor %effect-pipeline-audit-dropped-count)
+   (audit-sink-errors :initform '()
+                      :accessor %effect-pipeline-audit-sink-errors)
    (audit-records :initform '()
                   :accessor %effect-pipeline-audit-records))
   (:documentation "Controlled execution pipeline for declarative Effects."))
 
-(defun make-effect-pipeline (&key policy-checker authorization-checker audit-sink kernel)
+(defun make-effect-pipeline (&key policy-checker authorization-checker audit-sink
+                                  (audit-limit +default-effect-audit-limit+)
+                                  kernel)
   "Create an EFFECT-PIPELINE with optional policy, authorization, and audit hooks.
 
-KERNEL, when supplied, binds lifecycle ownership checks to that Kernel."
+AUDIT-LIMIT bounds retained audit records (default
++default-effect-audit-limit+; NIL disables the bound). KERNEL, when supplied,
+binds lifecycle ownership checks to that Kernel."
   (dolist (checker (list policy-checker authorization-checker))
     (when checker (check-type checker function)))
   (when audit-sink (check-type audit-sink function))
+  (unless (or (null audit-limit)
+              (and (integerp audit-limit) (plusp audit-limit)))
+    (error 'invalid-effect
+           :reason (format nil "Effect audit limit must be NIL or a positive integer, got ~S."
+                           audit-limit)))
   (make-instance 'effect-pipeline
                  :policy-checker policy-checker
                  :authorization-checker authorization-checker
                  :audit-sink audit-sink
+                 :audit-limit audit-limit
                  :kernel kernel))
 
 (defun %effect-scope-plugin-id (scope)
@@ -617,12 +702,6 @@ object does not remove a different handler registered for the same type."
     (loop for handler being the hash-values of (%effect-pipeline-handlers pipeline)
           collect handler)))
 
-(defun effect-pipeline-audit-records (pipeline)
-  "Return detached audit records recorded by PIPELINE in chronological order."
-  (check-type pipeline effect-pipeline)
-  (with-lock ((%effect-pipeline-lock pipeline))
-    (mapcar #'copy-list (reverse (copy-list (%effect-pipeline-audit-records pipeline))))))
-
 (defgeneric effect-pipeline-check-policy (pipeline effect context)
   (:documentation "Return (VALUES ALLOWED-P REASON) for EFFECT policy checks."))
 
@@ -676,50 +755,6 @@ object does not remove a different handler registered for the same type."
 
 (defun %effect-deadline-expired-p (deadline)
   (and deadline (ailh-platform:deadline-expired-p deadline)))
-
-(defun %effect-audit-record (effect context scope handler plugin-id status condition reason
-                             started-at finished-at)
-  (list :effect-id (effect-id effect)
-        :effect-type (effect-type effect)
-        :status status
-        :reason reason
-        :condition condition
-        :handler-type (and handler (effect-handler-type handler))
-        :handler-id (and handler (effect-handler-id handler))
-        :handler-owner (and handler (effect-handler-owner handler))
-        :context-id (context-id context)
-        :runtime-id (context-runtime-id context)
-        :execution-id (context-execution-id context)
-        :plugin-id (or plugin-id (context-plugin-id context))
-        :trace-id (context-trace-id context)
-        :correlation-id (context-correlation-id context)
-        :scope-id (and scope (scope-id scope))
-        :metadata (copy-tree (effect-metadata effect))
-        :started-at started-at
-        :finished-at finished-at))
-
-(defun %record-effect-result (pipeline effect context scope handler plugin-id status
-                              &key value condition reason started-at)
-  (let* ((finished-at (ailh-platform:platform-universal-time))
-         (audit-record (%effect-audit-record effect context scope handler plugin-id status
-                                            condition reason started-at finished-at))
-         (result (make-instance 'effect-result
-                                :effect effect
-                                :status status
-                                :value value
-                                :condition condition
-                                :handler handler
-                                :context context
-                                :audit-record audit-record)))
-    (with-lock ((%effect-pipeline-lock pipeline))
-      (setf (%effect-pipeline-audit-records pipeline)
-            (cons audit-record (%effect-pipeline-audit-records pipeline))))
-    (let ((sink (effect-pipeline-audit-sink pipeline)))
-      (when sink
-        (handler-case
-            (funcall sink audit-record)
-          (error () nil))))
-    result))
 
 (defun submit-effect (pipeline effect &key context)
   "Submit EFFECT through PIPELINE and return an EFFECT-RESULT.
