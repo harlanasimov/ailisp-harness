@@ -56,6 +56,7 @@ The current allowlist is empty: core plugins are owned by core packages.")
     "ailh-content"
     "ailh-context"
     "ailh-context-bridge"
+    "ailh-example"
     "ailh-execution-core"
     "ailh-integrations"
     "ailh-llm"

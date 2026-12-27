@@ -430,11 +430,8 @@ the :BUILT-IN source type."
                :provided-services '((:id :run-manager :version "1.0")))
      (manifest :core/workspace "AILH-WORKSPACE:MAKE-WORKSPACE-CORE-PLUGIN" "Built-in RFC-0010 Workspace domain plugin." :system "ailh-workspace" :provided-services '((:id :workspace-service :version "1.0")))
      (manifest :core/task "AILH-TASK:MAKE-TASK-CORE-PLUGIN" "Built-in RFC-0010 Task domain plugin." :system "ailh-task" :provided-services '((:id :task-service :version "1.0")))
-     (manifest :core/observability
-               "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"
-               "Built-in observability hooks core plugin."
-               :system "ailh-observability"
-               :provided-services '((:id :observability-hooks :version "1.0")))
+     (manifest :core/observability "AILH-OBSERVABILITY:MAKE-OBSERVABILITY-CORE-PLUGIN"
+               "Built-in observability hooks core plugin." :system "ailh-observability" :provided-services '((:id :observability-hooks :version "1.0")))
      (manifest :core/skills
                "AILH-SKILLS::MAKE-SKILLS-CORE-PLUGIN"
                "Built-in skills registry core plugin."
@@ -515,7 +512,8 @@ the :BUILT-IN source type."
                :required-consumed-services
                '((:id :provider-registry :contract-version "1.0"))
                :optional-consumed-services
-               '((:id :credential-provider :contract-version "1.0"))))))
+               '((:id :credential-provider :contract-version "1.0")))
+     (manifest :core/example "AILH-EXAMPLE:MAKE-EXAMPLE-CORE-PLUGIN" "Built-in minimal example core plugin module following the core plugin template." :system "ailh-example" :provided-services '((:id :example/service :version "1.0"))))))
 (defun %builtin-descriptor-from-manifest (manifest)
   (unless (and (listp manifest) (evenp (length manifest)) manifest)
     (error 'invalid-core-plugin-catalog

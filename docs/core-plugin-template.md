@@ -5,6 +5,11 @@ plugins under the All-Plugin architecture. It describes the plugin structure,
 service publication rules, lifecycle cleanup, and boundaries enforced by the
 kernel, bootstrap host, service contract guard, and tests.
 
+A minimal complete worked example of this template is
+[`ailh-example`](../src/example/) (`:core/example`, opt-in `:core-example`
+bundle, service `:example/service`, contract catalog entry, and core plugin
+contract tests in `t/plugins/example-core-plugin-tests.lisp`).
+
 Related documents:
 
 - [Architecture](architecture.md)

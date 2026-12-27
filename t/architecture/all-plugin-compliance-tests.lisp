@@ -124,13 +124,13 @@
         (%run-all-plugin-boundary-check nil)
       (is (= 0 code))
       (is (string= "" error-output))
-      (is (search "Roles: protocol=11 host/application=7 core=22 protocol/provider=2 plugin=1"
+      (is (search "Roles: protocol=11 host/application=7 core=23 protocol/provider=2 plugin=1"
                   output))
       (is (search "Host allowlist: 7 reviewed packages" output))
       (is (search "Host core plugin exceptions: none" output))
       (is (search "Package cycles: none" output))
       (is (search "Plugin manifest cycles: none" output))
-      (is (search "Service contracts: 60 (active=60, reserved=0, planned=0)"
+      (is (search "Service contracts: 61 (active=61, reserved=0, planned=0)"
                   output))
       (is (search "Service contract dependency cycles: none" output))
       (is (search "Violations: none" output)))
@@ -453,6 +453,7 @@ overrides instead of mutating shared executor hooks.")
     ("ailh-content" . "t/plugins/storage-core-plugin-tests.lisp")
     ("ailh-context" . "t/plugins/context-core-plugin-tests.lisp")
     ("ailh-context-bridge" . "t/plugins/context-core-plugin-tests.lisp")
+    ("ailh-example" . "t/plugins/example-core-plugin-tests.lisp")
     ("ailh-execution-adapters" . "t/plugins/security-execution-plugin-tests.lisp")
     ("ailh-execution-core" . "t/plugins/security-execution-plugin-tests.lisp")
     ("ailh-integrations" . "t/plugins/tools-integration-plugin-tests.lisp")

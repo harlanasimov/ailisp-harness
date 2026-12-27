@@ -57,6 +57,7 @@ Production packages are grouped by runtime role. Every package declares one
 | L2 Capability domain | `ailh-skills` | `src/skills/`, `ailh-skills.asd` | Skill definitions/registries, deterministic selection, `skill.sexp` loading, layered catalogs, lazy loader binding; `:core/skills` |
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
+| L2 Capability domain | `ailh-example` | `src/example/`, `ailh-example.asd` | Minimal built-in core plugin module template example (item model/validation, adapter protocol/runtime, `:core/example` providing `:example/service`, opt-in `:core-example` bundle) |
 | L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, RFC-0005 Composition Manager, plugin-tree activation, protected services, diagnostics, mode launch |
 | L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Narrow plugin-store management descriptors and conditions |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |

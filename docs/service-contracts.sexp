@@ -174,6 +174,13 @@
    (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
    :protected t :permissions (:execution) :notes
    "Protected local-process execution backend provider contract.")
+  (:id :example/service :contract-version "1.0" :status :active :kind :core-service
+   :category nil :owner-system "ailh-example" :interface-system "ailh-example"
+   :implementation-systems nil :provider-plugin :core/example :required-services nil
+   :optional-services nil :consumer-systems nil :composition-systems nil :events
+   (:kernel/service-available :kernel/service-unavailable :kernel/service-rebound)
+   :protected nil :permissions nil :notes
+   "Example runtime rendering service served by the built-in :core/example plugin; demonstrates adding a minimal core plugin module with contract catalog and boundary registration.")
   (:id :execution-backend-terminal :contract-version "1.0" :status :active :kind
    :core-service :category :execution :owner-system "ailh-execution-core"
    :interface-system "ailh-execution-core" :implementation-systems

@@ -184,6 +184,7 @@ contracts, not direct package wiring.
 | L2 Capability domain | `ailh-skills` | `src/skills/`, `ailh-skills.asd` | Skill definitions/registries, deterministic selection, `skill.sexp` loading, layered catalogs, lazy loader binding; `:core/skills` |
 | L2 Capability domain | `ailh-integrations` | `src/integrations/`, `ailh-integrations.asd` | MCP/LSP protocol-backed integrations, server isolation/health, scoped tools/instructions; `:core/mcp`, `:core/lsp` |
 | L2 Capability domain | `ailh-observability` | `src/observability/`, `ailh-observability.asd` | Event/span/metric bridge, OTLP exporters, provenance/cost hooks, future evaluation/quality seams; `:core/observability` |
+| L2 Capability domain | `ailh-example` | `src/example/`, `ailh-example.asd` | Minimal core plugin module template example: item model/validation, adapter protocol/runtime, `:core/example` plugin providing `:example/service` (opt-in `:core-example` bundle) |
 | L3 Host and application | `ailh-boot` | `src/boot/`, `ailh-boot.asd` | Capability-free bootstrap host, built-in core catalog, Composition Manager (Profile/Bundle/Composition/Plan/Lock), plugin-tree activation, protected services, diagnostics, mode launch |
 | L3 Host and application | `ailh-management` | `src/management/`, `ailh-management.asd` | Narrow plugin management: plugin store descriptors, install/update records, and management conditions |
 | L3 Host and application | `ailh-application` | `src/application/`, `ailh-application.asd` | Host-facing application services over profiles, sessions, diagnostics, management, orchestration, and recovery |
@@ -302,6 +303,7 @@ modules are created only when their RFC phase starts.
 | `ailh-workflow` | L2 | Retain (decouple) | Workflow (RFC-0021) | Durable workflows/activities; consumes `ailh-task`; must not depend on `ailh-orchestration` |
 | `ailh-skills` | L2 | Retain | Skills (RFC-0022) | Skill definitions/catalog/selection; marketplace attaches through identity/governance/capability protocols |
 | `ailh-observability` | L2 | Retain | Observability (RFC-0017) | Telemetry bridges, provenance/cost hooks, OTLP export |
+| `ailh-example` | L2 | New | Core plugin template example | Minimal built-in core plugin module demonstrating protocol/model/conditions/validation/runtime/adapter boundaries and `:core/example` |
 | `ailh-memory` | L2 | New | Memory (RFC-0013) | Memory models, scopes/provenance, retrieval, knowledge graph, backend protocols |
 | `ailh-inference` | L2 | New | Recursive inference (RFC-0027) | RLM/RIR nodes, Context Environment, budgets, result composition, traces |
 | `ailh-image` | L3 | New | Lisp image/live programming (RFC-0025) | Sole image/live-programming/introspection owner; RFC-0016 development workflows consume public RFC-0025 APIs |

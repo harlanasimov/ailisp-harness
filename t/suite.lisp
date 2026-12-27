@@ -323,6 +323,10 @@
   :in :ailh
   :description "Pilot core plugins for observability, skills, model gateway, and providers.")
 
+(def-suite :ailh-example-core-plugin
+  :in :ailh
+  :description "Minimal example core plugin module following the core plugin template.")
+
 (def-suite :ailh-plugin-contributions
   :in :ailh
   :description "End-to-end scoped plugin contributions resolved by runtime agents.")

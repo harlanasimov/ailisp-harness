@@ -134,5 +134,9 @@
                        :core/credential-provider
                        :provider/deepseek
                        :provider/openai-compatible)
+         :default-enabled-p nil)
+   (list :id :core-example
+         :description "Minimal built-in example core plugin module."
+         :plugin-ids '(:core/example)
          :default-enabled-p nil)))
 

@@ -99,6 +99,7 @@ Dependencies are service IDs.
 | `:execution` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution` / `ailh-execution-adapters` | `:execution-service`, `:security-manager` / `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | Yes (`:execution`) | `ailh-builtins`, `ailh-tools` (`C`) |
 | `:execution-usage-ledger` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:core/execution-usage-ledger` / — | — / — | Yes (`:execution`) | provider-only replacement contract |
 | `:execution-backend-local-process` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-local-process` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only replacement contract |
+| `:example/service` | `1.0` active | `ailh-example` / `ailh-example` | `:core/example` / — | — / — | No | provider-only replacement contract |
 | `:execution-backend-terminal` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-terminal` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only replacement contract |
 | `:execution-backend-browser` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-browser` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only replacement contract |
 | `:execution-backend-computer` | `1.0` active | `ailh-execution-core` / `ailh-execution-core` | `:provider/execution-computer` / `ailh-execution-adapters` | `:execution-service` / — | Yes (`:execution`) | provider-only replacement contract |
@@ -205,8 +206,8 @@ profile/patch rules (`:disabled t`, `:replace t`); for example
 `:provider/execution-*` rows can be replaced by alternate backend providers.
 
 <!-- generated-service-contract-summary:start -->
-The core catalog contains 51 built-in descriptors and the service contract
-inventory contains 60 contracts (60 active, 0 reserved, 0 planned), including
+The core catalog contains 52 built-in descriptors and the service contract
+inventory contains 61 contracts (61 active, 0 reserved, 0 planned), including
 21 protected contracts. The table above and these counts are generated from
 the canonical service contract source catalog and the built-in core catalog by
 `scripts/contract-matrix.sh --write`. The generated machine-readable artifact is

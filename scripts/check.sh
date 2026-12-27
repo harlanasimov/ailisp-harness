@@ -9,6 +9,7 @@ output="$(sbcl --noinform --non-interactive \
   --eval '(asdf:compile-system "ailh-platform" :force t)' \
   --eval '(asdf:compile-system "ailh-kernel" :force t)' \
   --eval '(asdf:compile-system "ailh-foundation" :force t)' \
+  --eval '(asdf:compile-system "ailh-example" :force t)' \
   --eval '(asdf:compile-system "ailh-llm" :force t)' \
   --eval '(asdf:compile-system "ailh-llm-providers" :force t)' \
   --eval '(asdf:compile-system "ailh-content" :force t)' \

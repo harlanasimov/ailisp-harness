@@ -171,7 +171,7 @@
          (descriptors (ailh-boot:core-plugin-catalog-descriptors catalog))
          (report (ailh-boot:core-plugin-catalog-report catalog))
          (assembly (ailh-boot:core-plugin-bundle-assembly catalog)))
-    (is (= 51 (length descriptors)))
+    (is (= 52 (length descriptors)))
     (is (every (lambda (descriptor)
                  (eq :built-in
                      (ailh-kernel:plugin-descriptor-source-type descriptor)))
@@ -226,12 +226,13 @@
                  :core/orchestration
                  :core/credential-provider
                  :provider/deepseek
-                 :provider/openai-compatible)
+                 :provider/openai-compatible
+                 :core/example)
                (ailh-boot:core-plugin-catalog-plugin-ids catalog)))
     (is (equal '(:core-base :core-context :core-storage :core-tools
                  :core-integrations :core-execution :core-model
                  :core-observability :core-skills :core-orchestration
-                 :core-providers)
+                 :core-providers :core-example)
                (ailh-boot:core-plugin-catalog-bundle-ids catalog)))
     (is (equal '(:core-base)
                (getf (ailh-boot:core-plugin-bundle-assembly catalog
@@ -242,7 +243,7 @@
     (is (getf report :ok))
     (is (null (getf report :issues)))
     (is (eq :built-in (getf report :source-type)))
-    (is (= 51 (length (getf report :plugins))))
+    (is (= 52 (length (getf report :plugins))))
     (is (equal '(:core-base :core-model :core-providers)
                (ailh-boot:core-plugin-descriptor-bundle-ids
                 catalog :core/model-gateway)))
@@ -284,7 +285,7 @@
                  :core/workspace
                  :core/task)
                (getf assembly :plugin-ids)))
-    (is (<= (length (getf assembly :descriptors)) 51))
+    (is (<= (length (getf assembly :descriptors)) 52))
     (signals ailh-boot:core-plugin-bundle-error
       (ailh-boot:assemble-core-plugin-bundles catalog :bundles '(:missing-bundle)))))
 

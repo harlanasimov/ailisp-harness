@@ -63,6 +63,25 @@
             (mini-harness-host harness)
             :mini
             :arguments (list :prompt "hello mini harness"))
+           (let ((session (mini-harness-session-demo harness))
+                 (context (mini-harness-context-demo harness))
+                 (workflow (mini-harness-workflow-demo harness))
+                 (mcp (mini-harness-mcp-config-demo harness)))
+             (format t "session persistence: backend=~S messages=~D events=~D~%"
+                     (getf session :backend-kind)
+                     (getf session :message-count)
+                     (getf session :event-count))
+             (format t "context controller: snapshot-produced=~S messages=~D model=~S~%"
+                     (not (null (getf context :snapshot-id)))
+                     (getf context :snapshot-message-count)
+                     (getf context :snapshot-model))
+             (format t "workflow registry: ~{~S~^, ~}~%"
+                     (getf workflow :workflow-ids))
+             (format t "mcp config: server=~S transport=~S command=~S~%"
+                     (getf mcp :server-id)
+                     (getf mcp :transport)
+                     (getf mcp :command))
+             (mini-harness-protected-service-demo))
            (format t "host diagnostics ok: ~S~%"
                    (getf (bootstrap-host-diagnostics
                           (mini-harness-host harness) :stage :inspect)

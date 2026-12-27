@@ -15,6 +15,7 @@
     (dolist (system '("ailh-platform"
                       "ailh-kernel"
                       "ailh-foundation"
+                      "ailh-example"
                       "ailh-security"
                       "ailh-tools"
                       "ailh-execution-core"

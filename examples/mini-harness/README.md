@@ -13,7 +13,13 @@ programmatic-host approach:
    `bootstrap-launch-mode`);
 5. resolve core services from the Kernel context and drive an agent through
    them (agent loop, model gateway, provider registry, tool registry, guarded
-   tool executor, ...).
+   tool executor, ...);
+6. exercise real core services end to end: durable session persistence,
+   context controller snapshot assembly, workflow registry registration, and a
+   safe MCP server configuration;
+7. demonstrate protected-service governance: an external plugin providing the
+   protected `:approval-service` contract fails closed without
+   `:governance (:trusted-plugins ...)` and activates after explicit trust.
 
 The example registers one custom tool and one deterministic offline provider to
 show how to extend the composed core capabilities without editing core plugin
@@ -30,6 +36,17 @@ code.
 - `src/extensions.lisp` — `install-demo-tool` (IR tool definition + guarded
   executor handler + permission) and `install-offline-provider` (scripted
   `ailh-llm` fake provider in the core provider registry).
+- `src/scenarios.lisp` — real core-service scenarios through resolved services:
+  `mini-harness-session-demo` (durable session open/append/flush/query/
+  project/export via `:session-persistence`), `mini-harness-context-demo`
+  (per-run controller and snapshot via `:context-controller`),
+  `mini-harness-workflow-demo` (`:workflow-registry`), and
+  `mini-harness-mcp-config-demo` (register-only MCP server configuration in
+  `:mcp-manager`; no external process runs).
+- `src/governance.lisp` — protected-service governance demo: external
+  descriptor with `:permissions (:approval)`, untrusted fail-closed attempt
+  (`invalid-bootstrap-profile`), and trusted activation via profile
+  `:governance (:trusted-plugins (:mini-harness/protected-demo))`.
 - `src/main.lisp` — custom `:mini` host mode registration and `run-app`.
 - `run.lisp` — runnable SBCL script.
 
@@ -51,6 +68,15 @@ prompt: "hello mini harness"
 agent stop: :COMPLETED
 agent turns: 2
 agent final: "Mini-harness final answer."
+session persistence: backend=:MEMORY messages=2 events=4
+context controller: snapshot-produced=T messages=1 model="mini-harness-model"
+workflow registry: :MINI-HARNESS/DEMO
+mcp config: server="mini-harness-demo" transport=:STDIO command="/bin/sh"
+protected service governance:
+  untrusted external plugin: FAIL-CLOSED (:COMPOSITION-VALIDATION, AILH-BOOT:INVALID-BOOTSTRAP-PROFILE)
+  trusted-p: NIL, reason: Plugin row :PROTECTED-ROW: External plugin :MINI-HARNESS/PROTECTED-DEMO requires explicit profile :TRUSTED-PLUGINS authorization to provide or replace protected service :APPROVAL-SERVICE.
+  trusted external plugin: AUTHORIZED (:ACTIVATED)
+  protected service: :APPROVAL-SERVICE (MINI-HARNESS:MINI-HARNESS-APPROVAL-SERVICE)
 host diagnostics ok: T
 host state after shutdown: :SHUTDOWN
 ```
@@ -90,7 +116,20 @@ host state after shutdown: :SHUTDOWN
    provider first requests a `:mini-harness/echo` tool call and then returns the
    final answer, so the run exercises the core agent loop, model gateway,
    provider registry, and guarded tool pipeline.
-7. **Shutdown.** `shutdown-mini-harness` calls `bootstrap-shutdown`, stopping
+7. **Core-service scenarios.** `run-app` then exercises the composed services:
+   it writes, flushes, queries, projects, and exports a durable session through
+   `:session-persistence`; builds a per-run context controller with
+   `context-controller-for-run` and assembles a context snapshot with
+   `prepare-run-context`; registers and finds a workflow in
+   `:workflow-registry`; and registers a safe MCP server configuration in
+   `:mcp-manager` without starting an external process.
+8. **Protected-service governance.** `mini-harness-protected-service-demo`
+   creates an external descriptor for a plugin providing the protected
+   `:approval-service` contract with `:permissions (:approval)`. Without
+   `:governance (:trusted-plugins ...)`, composition validation fails closed
+   (`invalid-bootstrap-profile`); with trusted governance, the plugin activates
+   and publishes the protected service.
+9. **Shutdown.** `shutdown-mini-harness` calls `bootstrap-shutdown`, stopping
    the plugin tree and Kernel.
 
 ## Customizing
@@ -121,7 +160,8 @@ host state after shutdown: :SHUTDOWN
   composition; alternatively resolve `:agent-manager` / `:run-manager` services
   and build your own control loop around them.
 - **Profile/control protocols.** This example intentionally bypasses
-  `ailh-services`/`ailh-control`; if you need profile files, runtime-config
-  assembly, session/agent orchestration facades, or control/ACP/SDK protocols,
-  reuse `ailh-services`/`ailh-application`/`ailh-control` or write thin
-  equivalents.
+  `ailh-services`/`ailh-control`; for profile-driven composition on the same
+  bootstrap host, see [`../mini-harness-profile/`](../mini-harness-profile/README.md).
+  If you need profile files, runtime-config assembly, session/agent
+  orchestration facades, or control/ACP/SDK protocols, reuse
+  `ailh-services`/`ailh-application`/`ailh-control` or write thin equivalents.

@@ -186,6 +186,7 @@
                  (:file "tools-integration-plugin-tests")
                  (:file "agent-core-plugin-tests")
                  (:file "orchestration-core-plugin-tests")
+                 (:file "example-core-plugin-tests")
                  (:file "agent-scope-isolation-tests")
                  (:file "runtime-host-composition-tests")
                  (:file "security-review-tests")))

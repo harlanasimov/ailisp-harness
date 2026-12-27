@@ -67,6 +67,8 @@ Git commit ID from `git describe --tags --always --dirty`.
   and `ailh-llm`;
   `mini-harness/` programmatic custom harness built on `ailh-boot` and core
   plugin bundles;
+  `mini-harness-profile/` profile-driven harness variant with `:disabled`/
+  `:replace`/`:service-binding` rows and protected-service governance;
   `market-data-mcp/` local wrapper example).
 - `templates/new-module/`: contributor scaffolding for new modules.
 - `scripts/`: CLI wrapper, quality gates, acceptance, benchmark, coverage,
@@ -128,7 +130,7 @@ ailh-platform
              ailh-persistence, ailh-session, ailh-agent-lifecycle,
              ailh-agent-runtime, ailh-orchestration, ailh-orchestration-runtime-protocol,
              ailh-orchestration-runtime, ailh-skills, ailh-workflow,
-             ailh-integrations, ailh-observability, ...)
+             ailh-integrations, ailh-observability, ailh-example, ...)
               -> provider/integration plugins (ailh-llm-providers, :provider/*,
                  :core/mcp, :core/lsp, ailh-plugin-hello)
                   -> host/application layers (ailh-boot, ailh-application,
@@ -215,7 +217,7 @@ Every production package is owned by an ASDF system and assigned to a layer:
   `ailh-context`, `ailh-context-bridge`, `ailh-agent-lifecycle`,
   `ailh-agent-runtime`, `ailh-orchestration`, `ailh-orchestration-runtime-protocol`,
   `ailh-orchestration-runtime`, `ailh-workflow`, `ailh-skills`,
-  `ailh-integrations`, `ailh-observability`.
+  `ailh-integrations`, `ailh-observability`, `ailh-example`.
 - L3 Host/application/control: `ailh-boot` (`src/boot/`),
   `ailh-management` (`src/management/`), `ailh-application`
   (`src/application/`), `ailh-services` (`src/services/`), `ailh-protocols`
@@ -436,13 +438,22 @@ and the module template preserves the required responsibility split.
 ### 4.6 Adding core and extension plugins
 
 The composition model has three authoring paths. Choose the lightest path that
-preserves module boundaries:
+preserves module boundaries. The [examples README](../examples/README.md) maps
+the complete secondary-development matrix: kernel-only application
+(`mini-app`), custom agent (`mini-agent`), programmatic host (`mini-harness`),
+profile-driven host with governance (`mini-harness-profile`), external plugin
+distribution (`plugins/hello` + `profiles/`), and an in-repository core plugin
+module (`ailh-example` in `src/example/`).
 
 1. **Built-in core plugin** (capability owned by an in-repository ASDF system)
-   - Follow the [Core Plugin Template](core-plugin-template.md): implement the
-     plugin class/factory with a shared kernel config spec, declare service
-     contracts (including version, description, and protected permission when
-     applicable), register scoped contributions/events, implement
+   - Follow the [Core Plugin Template](core-plugin-template.md); `src/example/`
+     (`ailh-example`, `:core/example`, opt-in `:core-example` bundle) is the
+     minimal worked in-repository example of this path, including the
+     descriptor, service-contract catalog entry, contract test, and boundary
+     guard registration. Then implement the plugin class/factory with a shared
+     kernel config spec, declare service contracts (including version,
+     description, and protected permission when applicable), register scoped
+     contributions/events, implement
      `plugin-initialize`/`plugin-activate`/`plugin-deactivate`/`plugin-stop`/
      `plugin-unload` with reversible cleanup through the plugin scope resource owner
      (`plugin-register-resource`), and provide `plugin-health`/diagnostics. Do
@@ -496,7 +507,11 @@ preserves module boundaries:
      `:governance (:trusted-plugins (...))` authorization; otherwise
      composition/activation fails closed. See
      [the hello README](../examples/plugins/hello/README.md) for a complete
-     bootstrap-host programmatic example and profile row.
+     bootstrap-host programmatic example and profile row, and
+     [`examples/mini-harness-profile/`](../examples/mini-harness-profile/README.md)
+     for a profile-driven composition that binds `:hello/greeting`, disables
+     and replaces rows, and demonstrates protected-service fail-closed vs.
+     trusted-plugin authorization.
 3. **Profile-only composition or patch**
    - Reuse existing plugins: add/override `:plugins` rows and `:bundles` (or
      layer `:patches`) instead of adding Lisp code. Use `:disabled t` to remove
@@ -575,6 +590,11 @@ Determine the owning layer before editing:
   `ailh-workflow`, `ailh-skills`.
 - Integrations/observability: `ailh-integrations`, `ailh-observability`,
   `ailh-telemetry`.
+- Core plugin module example: `ailh-example` (`src/example/`,
+  `:core/example` in the opt-in `:core-example` bundle) is a minimal
+  in-repository core plugin module following
+  [the core plugin template](core-plugin-template.md) and
+  `templates/new-module/`.
 - Application/control/protocol/CLI: `ailh-application`, `ailh-services`,
   `ailh-protocols`, `ailh-control`, `ailh-cli`.
 

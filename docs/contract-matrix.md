@@ -10,8 +10,8 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 
 | Metric | Value |
 | --- | ---: |
-| Inventory contracts | 60 |
-| Core-catalog contract entries | 55 |
+| Inventory contracts | 61 |
+| Core-catalog contract entries | 56 |
 | Protected contracts | 21 |
 | Event descriptors | 100 |
 | Key events | 83 |
@@ -41,6 +41,7 @@ Regenerate with `./scripts/contract-matrix.sh --write`; verify with `--check`.
 | `:execution` | `1.0` | `:active` | `:core-service` | yes | `:core/execution` | `:execution-service`, `:security-manager` | `:execution-backend-local-process`, `:execution-backend-terminal`, `:execution-backend-browser`, `:execution-backend-computer`, `:execution-backend-worktree`, `:browser-adapter`, `:computer-use-adapter` | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | `ailh-builtins`, `ailh-tools` |
 | `:execution-usage-ledger` | `1.0` | `:active` | `:core-service` | yes | `:core/execution-usage-ledger` | — | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:execution-backend-local-process` | `1.0` | `:active` | `:core-service` | yes | `:provider/execution-local-process` | `:execution-service` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
+| `:example/service` | `1.0` | `:active` | `:core-service` | no | `:core/example` | — | — | `ailh-example` / `ailh-example` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:execution-backend-terminal` | `1.0` | `:active` | `:core-service` | yes | `:provider/execution-terminal` | `:execution-service` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:execution-backend-browser` | `1.0` | `:active` | `:core-service` | yes | `:provider/execution-browser` | `:execution-service` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |
 | `:execution-backend-computer` | `1.0` | `:active` | `:core-service` | yes | `:provider/execution-computer` | `:execution-service` | — | `ailh-execution-core` / `ailh-execution-core` | `:kernel/service-available`, `:kernel/service-unavailable`, `:kernel/service-rebound` | — |

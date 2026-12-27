@@ -1268,7 +1268,7 @@
                       "ailh-skills" "ailh-workflow" "ailh-integrations" "ailh-observability"
                       "ailh-services" "ailh-management"
                       "ailh-control" "ailh-application" "ailh-services" "ailh-protocols" "ailh-cli"
-                      "ailh-product" "ailh-plugin-hello" "ailh-tests"))
+                      "ailh-product" "ailh-example" "ailh-plugin-hello" "ailh-tests"))
          (registered (mapcar #'string-downcase (asdf:registered-systems))))
     (is (not (member "ailh-product-adapter" registered :test #'string=))
         "ailh-product-adapter compatibility facade must not be registered")

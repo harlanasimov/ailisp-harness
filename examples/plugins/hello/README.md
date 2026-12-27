@@ -103,7 +103,11 @@ For an external plugin that replaces a protected service (security, execution,
 approval, policy, capability, audit, session persistence, or execution backend
 providers), add its plugin id to `:governance (:trusted-plugins (...))` and
 declare the required permissions in `plugin.sexp`; otherwise composition/activation fails closed.
-Publish a versioned kernel service contract from the plugin manifest.
+Publish a versioned kernel service contract from the plugin manifest. See
+[`examples/mini-harness-profile/`](../../mini-harness-profile/README.md) for a
+runnable profile-driven composition that binds this plugin's
+`:hello/greeting` service and demonstrates protected-service fail-closed vs.
+trusted-plugin authorization.
 
 ## Copying as a new plugin
 
